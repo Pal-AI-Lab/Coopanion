@@ -355,6 +355,8 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   let fadeWhenFullscreen = false, fullscreenFaded = false;
   /** The setting: the window reaches down over a taskbar at the bottom (see coverArea). */
   let overTaskbar = true;
+  /** Windows: WDA_EXCLUDEFROMCAPTURE, reapplied whenever the window shows. */
+  let hideFromCapture = false;
   /**
    * Every click passes through while the tray says so or the second setting meets a fullscreen window,
    * except while the page lends them to the pet (the click-through pause key held, the typing box open).
@@ -463,7 +465,10 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     // The page cannot tell for itself that it is hidden (background throttling is off, so it always reads as
     // visible and keeps getting frames): the window tells it, so it stops drawing, and for the settings window's
     // 「在桌面上 / 已隐藏」.
-    win.on('show', () => win?.webContents.send('pet:shown', true));
+    win.on('show', () => {
+      if (hideFromCapture) win?.setContentProtection(true);
+      win?.webContents.send('pet:shown', true);
+    });
     win.on('hide', () => { win?.webContents.send('pet:shown', false); mouse.release(); });
     // Zoom stays at 1: the cursor below is sent in DIPs and the page hit-tests with them as CSS pixels,
     // so any zoom flips the window between click-through and interactive. A drawing tablet's shortcut
@@ -568,7 +573,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   onPet('pet:fadeWhenFullscreen', (_e, on) => { fadeWhenFullscreen = !!on; });
   onPet('pet:overTaskbar', (_e, on) => { if (overTaskbar !== !!on) { overTaskbar = !!on; place(); } });
   // Windows: WDA_EXCLUDEFROMCAPTURE, which leaves the window out of what other programs capture of the screen
-  onPet('pet:hideFromCapture', (_e, on) => win.setContentProtection(!!on));
+  onPet('pet:hideFromCapture', (_e, on) => { hideFromCapture = !!on; win.setContentProtection(hideFromCapture); });
   onPet('pet:clickThrough', (_e, on) => { trayThrough = !!on; lockMouse(); });
   onPet('pet:lendClicks', (_e, on) => { clicksLent = !!on; lockMouse(); });
   onPet('pet:watchWindows', (_e, on) => watchWindows(!!on));
