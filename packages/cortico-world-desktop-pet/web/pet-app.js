@@ -614,12 +614,14 @@ function fitLine(text) {
   bubble.style.maxWidth = balancedWidth(bubble) + 'px';
   p.replaceChildren();
 }
+const isCssAnimation = (a) => (typeof CSSAnimation === 'function' && a instanceof CSSAnimation)
+  || (typeof CSSTransition === 'function' && a instanceof CSSTransition);
 /**
  * A copy of the bubble shrinks toward its tail and fades where it stood (pet.css `.bubble.leaving`), so the bubble
- * itself is free at once for the next one. None at low motion, or for a bubble still hidden.
+ * itself is free at once for the next one. None at low motion, or for a bubble still hidden or already fading out.
  */
 function leaveBubble() {
-  if (bubble.hidden || lowMotion()) return;
+  if (bubble.hidden || bubble.classList.contains('fading') || lowMotion()) return;
   const ghost = bubble.cloneNode(true);
   ghost.removeAttribute('id');
   ghost.classList.remove('pop');
@@ -631,13 +633,13 @@ function leaveBubble() {
   const parts = [bubble, ...bubble.querySelectorAll('*')], copies = [ghost, ...ghost.querySelectorAll('*')];
   for (const a of bubble.getAnimations?.({ subtree: true }) ?? []) {
     const i = parts.indexOf(a.effect?.target);
-    if (i < 0 || a instanceof CSSAnimation || a instanceof CSSTransition) continue;
+    if (i < 0 || isCssAnimation(a)) continue;
     copies[i].style.width = `${parts[i].offsetWidth}px`;
     copies[i].style.height = `${parts[i].offsetHeight}px`;
   }
   const fields = parts.filter((el) => el.matches('textarea, input'));
   for (const el of fields) copies[parts.indexOf(el)].value = el.value;
-  bubble.after(ghost);
+  bubble.before(ghost);
   for (const el of fields) copies[parts.indexOf(el)].scrollTop = el.scrollTop;
   setTimeout(() => ghost.remove(), POP_OUT_MS() + 60);
 }
@@ -647,6 +649,7 @@ function closeBubble() {
   // a step taken off the bubble unanswered puts back the skin a card tried on
   if (item?.kind === 'dialog') { talk.motion = null; takeOff(false); }
   leaveBubble();
+  for (const a of bubble.getAnimations?.({ subtree: true }) ?? []) if (!isCssAnimation(a)) a.cancel();
   bubble.hidden = true; bubble.innerHTML = '';
   // the lines it answered fade a moment after (stepLines)
   if (item) item.endedAt = T;
@@ -1260,11 +1263,13 @@ function openInput() {
   openBubble('ask', `${sideColumn(t('bubble.close'), false, true)}<div class="b-imgs" hidden></div><form class="b-own b-type"><textarea rows="1" autocomplete="off" placeholder="${esc(t('bubble.typePlaceholder'))}" aria-label="${esc(t('bubble.typeLabel'))}"></textarea><span class="b-acts"><span class="b-count" hidden></span>${expand}<button type="submit" aria-label="${esc(t('bubble.send'))}" title="${esc(t('bubble.send'))}">${ICONS.send}</button></span></form><span class="b-hint b-limit" role="status" hidden></span><span class="b-hint b-note" hidden></span>`);
   const form = bubble.querySelector('form'), input = form.querySelector('textarea');
   const tray = bubble.querySelector('.b-imgs'), note = bubble.querySelector('.b-note');
-  // the scrollbar outside the box (pet.css .b-track): its track runs from under the close button to the text's bottom
+  let shown = null, moving = [], wideAnim = null, heightAnim = null;
+  // the scrollbar outside the box (pet.css .b-track): its track runs from under the close button to the text's bottom,
+  // hidden while the field's height is animating so it never reaches past the bubble's moving edge
   const track = bubble.querySelector('.b-track'), thumb = track.querySelector('.b-thumb');
   const drawBar = () => {
     const over = input.scrollHeight - input.clientHeight;
-    track.hidden = over <= 1;
+    track.hidden = !!heightAnim || over <= 1;
     // text cut off at an edge fades out there (pet.css `.b-own textarea.scrolls`)
     input.classList.toggle('scrolls', !track.hidden);
     input.classList.toggle('more-above', !track.hidden && input.scrollTop > 1);
@@ -1356,35 +1361,52 @@ function openInput() {
   // at low motion it is there at once. The text keeps its final width and is cut at the moving edge, and the frame
   // loop runs at full rate meanwhile so the bubble's placement keeps up with its size. The sizes it starts from are
   // taken on `beforeinput`, while the screen still shows them.
-  let shown = null, moving = [];
   input.addEventListener('beforeinput', () => { shown = { h: form.offsetHeight, w: bubble.offsetWidth, tall: form.classList.contains('tall') }; });
-  const settle = () => { form.style.removeProperty('overflow'); input.style.removeProperty('width'); input.style.removeProperty('flex'); };
-  const reflow = () => {
-    const was = shown;
-    shown = null;
+  const unlock = () => { form.style.removeProperty('overflow'); input.style.removeProperty('width'); input.style.removeProperty('flex'); };
+  const stopMotion = () => {
+    const hadWide = !!wideAnim && wideAnim.playState !== 'finished' && wideAnim.playState !== 'idle';
     for (const a of moving) a.cancel();
     moving = [];
-    settle();
+    wideAnim = null;
+    heightAnim = null;
+    unlock();
+    return hadWide;
+  };
+  const settle = () => {
+    moving = [];
+    wideAnim = null;
+    heightAnim = null;
+    unlock();
+    drawBar();
+  };
+  const reflow = (was, hadWide) => {
     if (!was) return;
     const root = document.documentElement, duration = cssMs(root, '--motion-slow', 280);
     const timing = { duration, easing: getComputedStyle(root).getPropertyValue('--motion-return').trim() || 'ease-out' };
     const textWidth = input.offsetWidth;
-    const wide = was.tall !== form.classList.contains('tall') ? growFrom(bubble, { w: was.w }, timing) : undefined;
+    const wide = hadWide || was.tall !== form.classList.contains('tall') ? growFrom(bubble, { w: was.w }, timing) : undefined;
     if (wide) { input.style.width = `${textWidth}px`; input.style.flex = 'none'; }
-    moving = [wide, growFrom(form, { h: was.h }, timing)].filter(Boolean);
-    if (!moving.length) return;
+    const tall = growFrom(form, { h: was.h }, timing);
+    wideAnim = wide ?? null;
+    heightAnim = tall ?? null;
+    const batch = [wide, tall].filter(Boolean);
+    moving = batch;
+    if (!batch.length) return;
     // clipped and not scrollable: a scrollable field would scroll the caret into view, the buttons in its corner with it
     form.style.overflow = 'clip';
     smoothFor(duration + 50);
-    Promise.all(moving.map((a) => a.finished)).then(settle, () => {});
+    Promise.all(batch.map((a) => a.finished)).then(() => { if (moving === batch && item === it) settle(); }, () => {});
   };
   // text past one row takes the field's whole width (pet.css `.b-type.tall`), until it is cleared: going back to one row
   // as soon as it fits beside the buttons would swing the layout to and fro at the edge
   input.addEventListener('input', () => {
+    const was = shown;
+    shown = null;
+    const hadWide = stopMotion();
     if (!input.value) form.classList.remove('tall');
     // more than a row and a half, with the textarea's 4px padding above and below: a second row has begun
     else if (input.scrollHeight > parseFloat(getComputedStyle(input).lineHeight) * 1.5 + 8) form.classList.add('tall');
-    reflow();
+    reflow(was, hadWide);
     drawBar();
     // the bubble's width followed the text: placed again now, it widens on both sides on this frame, not first to the right
     layout();
@@ -2575,7 +2597,7 @@ function writePointer(now) {
 }
 
 // the menu itself covers the whole page without taking clicks; its two columns are what can be pointed at
-const UI_SELECTOR = '.bubble:not(.status):not(.fading):not([hidden]), .menu:not([hidden]):not(.leaving) > *, .tools:not([hidden]):not(.leaving), .wheel:not([hidden]):not(.leaving), .head-slider:not([hidden]):not(.leaving)';
+const UI_SELECTOR = '.bubble:not(.status):not(.fading):not(.leaving):not([hidden]), .menu:not([hidden]):not(.leaving) > *, .tools:not([hidden]):not(.leaving), .wheel:not([hidden]):not(.leaving), .head-slider:not([hidden]):not(.leaving)';
 const overUi = (e) => e.target.closest && e.target.closest(UI_SELECTOR);
 
 /**

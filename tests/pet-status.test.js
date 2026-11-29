@@ -60,7 +60,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     mountHints() {}, tipOf, tipWithoutNote,
     motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide,
   };
-  win.eval(`const { applyTheme, balancedWidth, clamp, f, ICONS, layBeside, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepFade, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
+  win.eval(`const { applyTheme, balancedWidth, clamp, f, ICONS, layBeside, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepFade, inputRects, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
   return { ...win.page, bubble: win.document.querySelector('#bubble'), bodyChanges, doc: win.document, sockets, win };
 }
 
@@ -1189,5 +1189,273 @@ describe('typed text past its cap', () => {
     fill(p, field, 'abcde');
     submit(form);
     expect(sent(p).find((m) => m.t === 'dialog')).toMatchObject({ id: 'd', text: 'abcde' });
+  });
+});
+
+describe('bubble close, input reflow and send button', () => {
+  /** Minimal Web Animations implementation on JSDOM elements so growFrom and getAnimations behave as in a browser. */
+  function installWaapi(win) {
+    const active = new Map();
+    const listOf = (el) => active.get(el) ?? [];
+    const remove = (el, anim) => {
+      const list = active.get(el);
+      if (!list) return;
+      const i = list.indexOf(anim);
+      if (i >= 0) list.splice(i, 1);
+      if (!list.length) active.delete(el);
+    };
+    const all = [];
+    win.Element.prototype.animate = function animate(keyframes, options) {
+      const target = this;
+      let resolve, reject;
+      const finished = new Promise((res, rej) => { resolve = res; reject = rej; });
+      // prevent unhandled rejection notices when a test cancels an animation not awaited elsewhere
+      finished.catch(() => {});
+      const anim = {
+        effect: { target },
+        keyframes,
+        options,
+        playState: 'running',
+        cancelled: false,
+        finished,
+        cancel() {
+          if (anim.playState === 'idle') return;
+          anim.playState = 'idle';
+          anim.cancelled = true;
+          remove(target, anim);
+          reject(new Error('AbortError'));
+        },
+        finish() {
+          if (anim.playState !== 'running') return;
+          anim.playState = 'finished';
+          remove(target, anim);
+          resolve(anim);
+        },
+      };
+      if (!active.has(target)) active.set(target, []);
+      active.get(target).push(anim);
+      all.push(anim);
+      return anim;
+    };
+    win.Element.prototype.getAnimations = function getAnimations({ subtree = false } = {}) {
+      const out = [...listOf(this)];
+      if (subtree) for (const el of this.querySelectorAll('*')) out.push(...listOf(el));
+      return out;
+    };
+    return { all, activeOf: (el) => [...listOf(el)] };
+  }
+
+  /** Simulated layout box for openInput: natural sizes respond to `.tall`, locked width and active width animations. */
+  function bindInputLayout(p, waapi) {
+    const form = p.bubble.querySelector('form');
+    const input = form.querySelector('textarea');
+    const track = p.bubble.querySelector('.b-track');
+    let lineCount = 1;
+    let maxRows = 6;
+    let singleWidth = 160;
+    const tallWidth = 300;
+    const rowH = 20;
+    input.style.lineHeight = `${rowH}px`;
+    const activeWidth = () => {
+      const a = waapi.activeOf(p.bubble).find((x) => x.keyframes?.[0]?.width);
+      if (!a) return null;
+      return Math.round((parseFloat(a.keyframes[0].width) + parseFloat(a.keyframes[1].width)) / 2);
+    };
+    const activeHeight = () => {
+      const a = waapi.activeOf(form).find((x) => x.keyframes?.[0]?.height);
+      if (!a) return null;
+      return Math.round((parseFloat(a.keyframes[0].height) + parseFloat(a.keyframes[1].height)) / 2);
+    };
+    Object.defineProperty(p.bubble, 'offsetWidth', {
+      configurable: true,
+      get: () => activeWidth() ?? (form.classList.contains('tall') ? tallWidth : singleWidth),
+    });
+    Object.defineProperty(p.bubble, 'offsetHeight', {
+      configurable: true,
+      get: () => form.offsetHeight + 24,
+    });
+    p.bubble.getBoundingClientRect = () => ({
+      left: 100, top: 100, right: 100 + p.bubble.offsetWidth, bottom: 100 + p.bubble.offsetHeight,
+      width: p.bubble.offsetWidth, height: p.bubble.offsetHeight,
+    });
+    Object.defineProperty(form, 'offsetHeight', {
+      configurable: true,
+      get: () => activeHeight() ?? (Math.min(lineCount, maxRows) * rowH + 8 + (form.classList.contains('tall') ? 31 : 7)),
+    });
+    Object.defineProperty(input, 'offsetWidth', {
+      configurable: true,
+      get: () => {
+        if (input.style.width) return parseFloat(input.style.width);
+        return (form.classList.contains('tall') ? tallWidth : singleWidth) - 30;
+      },
+    });
+    Object.defineProperty(input, 'clientHeight', {
+      configurable: true,
+      get: () => Math.min(lineCount, maxRows) * rowH + 8,
+    });
+    Object.defineProperty(input, 'scrollHeight', {
+      configurable: true,
+      get: () => {
+        // when width is locked to the narrow empty width (130px) while non-empty text sits inside, it wraps to 2 rows
+        const lockedNarrow = input.style.width && parseFloat(input.style.width) <= 130 && input.value.length >= 6;
+        const rows = lockedNarrow ? Math.max(2, lineCount) : lineCount;
+        return rows * rowH + 8;
+      },
+    });
+    input.getBoundingClientRect = () => ({
+      left: 112, top: 112, right: 112 + input.offsetWidth, bottom: 112 + input.clientHeight,
+      width: input.offsetWidth, height: input.clientHeight,
+    });
+    track.getBoundingClientRect = () => ({ left: 410, top: 130, right: 416, bottom: 130, width: 6, height: 0 });
+    const edit = (value, { rows = 1, width = singleWidth } = {}) => {
+      input.dispatchEvent(new p.win.Event('beforeinput', { bubbles: true }));
+      input.value = value;
+      lineCount = rows;
+      singleWidth = width;
+      input.dispatchEvent(new p.win.Event('input', { bubbles: true }));
+    };
+    return { form, input, track, edit };
+  }
+
+  it('closes a bubble with a ghost behind #bubble, cancels its WAAPI animations and keeps it out of UI_SELECTOR and inputRects', () => {
+    const p = page({ host: true });
+    const waapi = installWaapi(p.win);
+    p.openInput();
+    const { edit } = bindInputLayout(p, waapi);
+    edit('第一行\n第二行', { rows: 2 });
+    const bubbleAnims = waapi.activeOf(p.bubble);
+    expect(bubbleAnims).toHaveLength(1);
+
+    p.closeBubble();
+
+    const ghost = p.doc.querySelector('.bubble.leaving');
+    expect(ghost).not.toBeNull();
+    // ghost sits before #bubble in DOM order so an immediately reopened bubble paints above it
+    expect(ghost.nextElementSibling).toBe(p.bubble);
+    expect(ghost.style.width).toBe('230px');
+    expect(ghost.querySelector('textarea').value).toBe('第一行\n第二行');
+    // script WAAPI animations on #bubble are cancelled after leaveBubble reads the current size
+    expect(bubbleAnims[0].cancelled).toBe(true);
+    expect(waapi.activeOf(p.bubble)).toEqual([]);
+    // leaving ghost never blocks pointer hit-testing or Wayland input rects
+    expect(p.overUi(ghost)).toBe(false);
+    ghost.getBoundingClientRect = () => ({ left: 100, top: 100, right: 330, bottom: 190, width: 230, height: 90 });
+    expect(p.inputRects()).toEqual([]);
+  });
+
+  it('skips leaving ghosts for fading lines and at low motion', () => {
+    const p = page();
+    p.onOrder({ t: 'say', id: 's', beats: [{ text: '点掉这一句' }] });
+    p.step(.01); p.step(1);
+    p.bubble.dispatchEvent(new p.win.MouseEvent('click', { bubbles: true }));
+    expect(p.bubble.classList.contains('fading')).toBe(true);
+    p.step(p.LINE_FADE);
+    expect(p.bubble.hidden).toBe(true);
+    expect(p.doc.querySelector('.bubble.leaving')).toBeNull();
+
+    p.onOrder({ t: 'prefs', motion: 'low' });
+    p.openInput();
+    p.closeBubble();
+    expect(p.doc.querySelector('.bubble.leaving')).toBeNull();
+  });
+
+  it('unlocks input width before measuring scrollHeight when retyping during a multiline shrink', async () => {
+    const p = page();
+    const waapi = installWaapi(p.win);
+    p.openInput();
+    const { form, input, edit } = bindInputLayout(p, waapi);
+
+    edit('第一行\n第二行', { rows: 2 });
+    expect(form.classList.contains('tall')).toBe(true);
+    for (const a of [...waapi.all]) a.finish();
+    await new Promise((r) => setTimeout(r, 0));
+
+    // clear multiline text: shrink animation starts and locks input.style.width to the narrow empty width
+    edit('', { rows: 1, width: 160 });
+    expect(form.classList.contains('tall')).toBe(false);
+    expect(waapi.activeOf(p.bubble)).toHaveLength(1);
+    expect(input.style.width).toBe('130px');
+
+    // retype single-line text before the 280ms shrink ends: must unlock width before reading scrollHeight
+    edit('这是一行普通文本', { rows: 1, width: 220 });
+    expect(form.classList.contains('tall')).toBe(false);
+  });
+
+  it('continues width motion when typing mid-transition, and stays quiet on plain single-line edits', async () => {
+    const p = page();
+    const waapi = installWaapi(p.win);
+    p.openInput();
+    const { form, edit } = bindInputLayout(p, waapi);
+
+    // normal single-line typing widens naturally without starting a bubble width animation
+    edit('hello', { rows: 1, width: 180 });
+    expect(form.classList.contains('tall')).toBe(false);
+    expect(waapi.activeOf(p.bubble)).toEqual([]);
+
+    // wrapping to two lines starts a bubble width animation (180 -> 300, midpoint 240)
+    edit('hello\nworld', { rows: 2 });
+    expect(form.classList.contains('tall')).toBe(true);
+    const first = waapi.activeOf(p.bubble)[0];
+    expect(first.keyframes).toEqual([{ width: '180px' }, { width: '300px' }]);
+
+    // typing another char mid-animation continues smoothly from the mid-transition width (240 -> 300)
+    edit('hello\nworld!', { rows: 2 });
+    expect(first.cancelled).toBe(true);
+    const resumed = waapi.activeOf(p.bubble)[0];
+    expect(resumed).toBeDefined();
+    expect(resumed.keyframes).toEqual([{ width: '240px' }, { width: '300px' }]);
+
+    // once settled, further edits on the same tall layout do not restart width animation
+    for (const a of [...waapi.all]) a.finish();
+    await new Promise((r) => setTimeout(r, 0));
+    edit('hello\nworld!!', { rows: 2 });
+    expect(waapi.activeOf(p.bubble)).toEqual([]);
+  });
+
+  it('hides the external scrollbar while the input box height animates and draws it once settled', async () => {
+    const p = page();
+    const waapi = installWaapi(p.win);
+    p.openInput();
+    const { form, input, track, edit } = bindInputLayout(p, waapi);
+
+    edit('1\n2\n3\n4\n5\n6\n7\n8', { rows: 8 });
+    expect(waapi.activeOf(form)).toHaveLength(1);
+    expect(track.hidden).toBe(true);
+
+    for (const a of [...waapi.all]) a.finish();
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(track.hidden).toBe(false);
+    expect(parseFloat(track.style.height)).toBeGreaterThanOrEqual(24);
+    expect(input.classList.contains('scrolls')).toBe(true);
+  });
+
+  it('uses the round arrow icon with accessible labels on both typing and question own-answer send buttons, and anchors bubbles by bottom edge', () => {
+    const p = page();
+    const expectedIcon = p.doc.createElement('div');
+    expectedIcon.innerHTML = ICONS.send;
+    p.openInput();
+    const inputBtn = p.bubble.querySelector('button[type="submit"]');
+    expect(inputBtn.innerHTML).toBe(expectedIcon.innerHTML);
+    expect(inputBtn.getAttribute('aria-label')).toBe(t('bubble.send'));
+    expect(inputBtn.getAttribute('title')).toBe(t('bubble.send'));
+    expect(inputBtn.textContent).toBe('');
+
+    p.closeBubble();
+    p.onOrder({ t: 'ask', id: 'q', question: '要什么', options: ['A'], own: true });
+    p.step(.01); p.step(2); p.step(.01);
+    const ownBtn = p.bubble.querySelector('.b-own button[type="submit"]');
+    expect(ownBtn.innerHTML).toBe(expectedIcon.innerHTML);
+    expect(ownBtn.getAttribute('aria-label')).toBe(t('bubble.send'));
+    expect(ownBtn.getAttribute('title')).toBe(t('bubble.send'));
+    expect(ownBtn.textContent).toBe('');
+
+    const el = p.doc.createElement('div');
+    expect(p.setBottom(el, 300, 80)).toBe(220);
+    expect(el.style.top).toBe('auto');
+    expect(el.style.bottom).toBe(`${p.win.innerHeight - 300}px`);
+    expect(p.setBottom(el, 40, 80)).toBe(8);
+    expect(el.style.top).toBe('8px');
+    expect(el.style.bottom).toBe('auto');
   });
 });
