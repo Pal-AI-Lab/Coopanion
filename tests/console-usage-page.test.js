@@ -154,3 +154,18 @@ it('draws at most as many World colours as the palette has, folding the smallest
 it('offers only a day or coarser over a custom range with an open end, which may reach back to the first record', () => {
   expect(['minute', 'hour', 'day', 'week', 'month', 'auto'].filter((unit) => bucketFits(unit, NaN))).toEqual(['day', 'week', 'month', 'auto']);
 });
+
+it('keeps the folded and unattributed World parts neutral when they are split again by model', async () => {
+  const { compositeColors, compId, FOLD_KEY, UNATTRIBUTED_KEY } = await import('../console/features/cost/chart.ts');
+  const { hexToHsl } = await import('../console/base/theme/palette.ts');
+  const token = (name) => ({ 'ink-dim': '#7b7974', 'line-strong': '#5f5e5a' })[name] ?? '#336699';
+  const models = [{ dim: 'model', key: 'm1' }, { dim: 'model', key: 'm2' }];
+  const fold = { dim: 'world', key: FOLD_KEY, keys: ['a', 'b'] };
+  const rest = { dim: 'world', key: UNATTRIBUTED_KEY };
+  const colors = compositeColors([fold, rest].flatMap((world) => models.map((model) => [world, model])), ['world', 'model'], token);
+  const saturation = (comp) => Number(/^hsl\(\d+,(\d+)%/.exec(colors[compId(comp)])[1]);
+  for (const model of models) {
+    expect(saturation([fold, model])).toBeLessThanOrEqual(Math.round(hexToHsl('#7b7974').s));
+    expect(saturation([rest, model])).toBeLessThanOrEqual(Math.round(hexToHsl('#5f5e5a').s));
+  }
+});
