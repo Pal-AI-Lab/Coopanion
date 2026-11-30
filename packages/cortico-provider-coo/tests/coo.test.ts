@@ -129,7 +129,7 @@ describe('Coo Pet Provider', () => {
     }
   });
 
-  it('sends images only from the newest delivered batch on; earlier ones keep their text line', async () => {
+  it('sends the screenshots of earlier batches with each request, as it does the newest', async () => {
     const bodies: Array<Record<string, unknown>> = [];
     const reply = { id: 'r', object: 'response', model: 'm', status: 'completed', created_at: 1, output: [], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
     vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
@@ -154,37 +154,8 @@ describe('Coo Pet Provider', () => {
     }
     const outputs = (bodies[0].input as Array<{ type: string; call_id?: string; output?: unknown }>)
       .filter((i) => i.type === 'function_call_output' && (i.call_id === 'c1' || i.call_id === 'c2'));
-    expect(outputs[0].output).toBe(blobLine(shot('blob:a.jpg')));
+    expect(outputs[0].output).toContainEqual(expect.objectContaining({ type: 'input_image' }));
     expect(outputs[1].output).toContainEqual(expect.objectContaining({ type: 'input_image' }));
-  });
-
-  it('sends a tool result image the model has not answered yet when a batch is delivered after it, and drops it once answered', async () => {
-    const bodies: Array<Record<string, unknown>> = [];
-    const reply = { id: 'r', object: 'response', model: 'm', status: 'completed', created_at: 1, output: [], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
-    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
-      bodies.push(JSON.parse(init.body) as Record<string, unknown>);
-      return new Response(JSON.stringify(reply), { status: 200, headers: { 'content-type': 'application/json' } });
-    });
-    const instance = COO.create('deepseek', entry(), { ...host(), readBlob: () => Buffer.from('jpeg') } as never);
-    const [frame] = RESERVED_FRAME_NAMES;
-    const shot = { handle: 'blob:a.jpg', mime: 'image/jpeg', name: 'screen.jpg', fallbackText: '屏幕截图' };
-    const delivered = [
-      message('user', '截图看看'),
-      functionCall('c1', 'look', '{}'), functionResult('c1', blobLine(shot), { blobs: [shot] }),
-      message('user', '[system] 1 new event.'),
-      functionCall('f1', frame!, '{}'), functionResult('f1', '[打字] 看到了吗'),
-    ];
-    const answered = [...delivered, functionCall('c2', 'wait', '{}'), functionResult('c2', 'ok')];
-    const shotOutput = async (context: typeof delivered) => {
-      await instance.client.respond({ model: 'deepseek-flash', input: context.map((r) => r.item) } as unknown as Request, { context });
-      return (bodies.at(-1)!.input as Array<{ type: string; call_id?: string; output?: unknown }>).find((i) => i.type === 'function_call_output' && i.call_id === 'c1')!.output;
-    };
-    try {
-      expect(await shotOutput(delivered)).toContainEqual(expect.objectContaining({ type: 'input_image' }));
-      expect(await shotOutput(answered)).toBe(blobLine(shot));
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 
   it('gives DeepSeek over Chat placeholder reasoning on tool calls after the newest user message while thinking is on', async () => {
@@ -462,7 +433,7 @@ describe('audio on a Gemini endpoint', () => {
     expect(COO.accepts!(entry(), spec('deepseek-flash'), 'audio/wav')).toBe(false);
   });
 
-  it('puts the newest heard audio in the request body as inline data; earlier audio keeps only its text line', async () => {
+  it('puts heard audio in the request body as inline data, earlier recordings included', async () => {
     const bodies: Array<{ contents: Array<{ role: string; parts: Array<Record<string, any>> }> }> = [];
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (url: string, init: { body: string }) => {
@@ -485,7 +456,53 @@ describe('audio on a Gemini endpoint', () => {
     }
     expect(urls[0]).toContain('/models/gemini-x-flash:generateContent');
     const parts = bodies[0].contents.flatMap((c) => c.parts);
-    expect(parts.filter((p) => p.inlineData)).toEqual([{ inlineData: { mimeType: 'audio/wav', data: wav['log:new.wav'].toString('base64') } }]);
+    expect(parts.filter((p) => p.inlineData)).toEqual(['log:old.wav', 'log:new.wav'].map((handle) => ({ inlineData: { mimeType: 'audio/wav', data: wav[handle].toString('base64') } })));
     expect(parts.some((p) => typeof p.text === 'string' && p.text.includes('traffic'))).toBe(true);
+  });
+
+});
+
+describe('audio on a Doubao endpoint', () => {
+  const doubao = () => entry({ baseUrl: siteOf(VENDORS.find((v) => v.id === 'doubao')!, 'cn').baseUrl, spec: { model: 'doubao-seed-x', thinking: false } });
+  const spec = { model: 'doubao-seed-x', thinking: false };
+
+  it('accepts the audio types the service takes on a multimodal Doubao endpoint only', () => {
+    expect(COO.accepts!(doubao(), spec, 'audio/wav')).toBe(true);
+    expect(COO.accepts!(doubao(), spec, 'audio/mpeg')).toBe(true);
+    expect(COO.accepts!(doubao(), spec, 'audio/ogg')).toBe(false);
+    expect(COO.accepts!(doubao(), spec, 'video/mp4')).toBe(false);
+    expect(COO.accepts!({ ...doubao(), multimodal: false }, spec, 'audio/wav')).toBe(false);
+    expect(COO.accepts!(entry(), spec, 'audio/wav')).toBe(false);
+  });
+
+  it('sends audio as input_audio in the item that carries it, in a tool result before its images', async () => {
+    const bodies: Array<{ input: Array<Record<string, any>> }> = [];
+    const reply = { id: 'r', object: 'response', model: 'm', status: 'completed', created_at: 1, output: [], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body));
+      return new Response(JSON.stringify(reply), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    const bytes: Record<string, Buffer> = { 'log:old.wav': Buffer.from('RIFF-old'), 'log:new.wav': Buffer.from('RIFF-new'), 'log:tool.mp3': Buffer.from('ID3'), 'log:a.jpg': Buffer.from('jpeg') };
+    const instance = COO.create('doubao', doubao(), { ...host(), readBlob: (handle: string) => bytes[handle] ?? null } as never);
+    const ref = (handle: string, mime: string) => ({ handle, mime, fallbackText: handle });
+    const heard = (handle: string) => ({ ...message('user', blobLine(ref(handle, 'audio/wav'))), context: { blobs: [ref(handle, 'audio/wav')] } });
+    const both = [ref('log:tool.mp3', 'audio/mpeg'), ref('log:a.jpg', 'image/jpeg')];
+    const audio = (handle: string, mime: string) => ({ type: 'input_audio', audio_url: `data:${mime};base64,${bytes[handle]!.toString('base64')}` });
+    const ask = [heard('log:old.wav'), message('assistant', 'heard it'), heard('log:new.wav')];
+    const tool = [...ask, functionCall('c1', 'listen', '{}'), functionResult('c1', 'clip', { blobs: both })];
+    try {
+      await instance.client.respond({ model: 'doubao-seed-x', input: ask.map((r) => r.item) } as unknown as Request, { context: ask });
+      await instance.client.respond({ model: 'doubao-seed-x', input: tool.map((r) => r.item) } as unknown as Request, { context: tool });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const audioParts = (input: Array<Record<string, any>>) => input.flatMap((i) => (Array.isArray(i.content) ? i.content : []).filter((p: any) => p.type === 'input_audio'));
+    expect(audioParts(bodies[0].input)).toEqual([audio('log:old.wav', 'audio/wav'), audio('log:new.wav', 'audio/wav')]);
+    const input = bodies[1].input;
+    const at = input.findIndex((i) => i.type === 'function_call_output' && i.call_id === 'c1');
+    // the tool result keeps its audio and its image, audio first; nothing follows it
+    expect(input[at].output.map((p: any) => p.type).filter((t: string) => t !== 'input_text')).toEqual(['input_audio', 'input_image']);
+    expect(input[at].output).toContainEqual(audio('log:tool.mp3', 'audio/mpeg'));
+    expect(input.slice(at + 1)).toEqual([]);
   });
 });

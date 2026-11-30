@@ -3,7 +3,7 @@ import type { ConfigGroup } from 'cortico/core/config-schema.ts';
 import type { Language } from 'cortico/core/language.ts';
 import type { WorldSection } from 'cortico/world.ts';
 import type { SegmentConfig } from './asr/segmenter.ts';
-import { DEFAULT_HOTKEY, DEFAULT_TYPE_KEY } from './asr/hotkey.ts';
+import { DEFAULT_HOTKEY, DEFAULT_THROUGH_PAUSE_KEY, DEFAULT_TYPE_KEY } from './asr/hotkey.ts';
 import { capFor, petText } from './i18n/index.ts';
 import { CUA_DEFAULTS, cuaConfigGroup, type CuaConfig } from './cua/config.ts';
 
@@ -13,7 +13,7 @@ export const DESKTOP_PET_ID = 'desktop-pet';
 export const USER_MAX = 20;
 
 /** The actions that can show as buttons beside the pet on hover, in their order; the right-click menu shows the same ones. */
-export const PET_ACTIONS = ['chat', 'voice', 'roam', 'theme', 'sound', 'hide', 'size', 'dress', 'worlds'] as const;
+export const PET_ACTIONS = ['chat', 'voice', 'roam', 'theme', 'sound', 'hide', 'through', 'size', 'fade', 'dress', 'cua', 'worlds'] as const;
 export type PetAction = typeof PET_ACTIONS[number];
 /** Most hover buttons. */
 export const MAX_HOVER_BUTTONS = 6;
@@ -101,6 +101,9 @@ export function speechFor(s: SpeechSettings): { enabled: boolean; pitchHz: numbe
 export type RoamMode = 'free' | 'calm' | 'off';
 /** Which side of each palette the pet pages draw: dark = light figure for dark surroundings. */
 export type PetTheme = 'dark' | 'light';
+/** `window.motion`: how much the interface moves (web/motion-level.js). */
+export const MOTION_CHOICES = ['system', 'low', 'medium', 'high'] as const;
+export type MotionChoice = typeof MOTION_CHOICES[number];
 /**
  * Which touches wake the bot: poke = clicks only, petting and carrying wait for the next wake; all; none = every touch
  * waits; custom = the kinds in `touch.wakeKinds`.
@@ -186,14 +189,23 @@ export interface DesktopPetConfigSection extends WorldSection {
     bubbleSize: number;
     /** The text in the bubbles and the icons on its line, 1 = as drawn by pet.css; the bubbles keep their widths. */
     fontSize: number;
-    /** How fast the bot's bubbles type and how long they stay, as a multiplier: typing runs at 20 × this characters a second and every hold is divided by it. */
+    /** How fast the bot's bubbles type and how long they stay, as a multiplier: typing runs at 20 × this characters a second and every automatic hold is divided by it. */
     bubbleSpeed: number;
+    /** Seconds each part of a line stays once typed out, 1–BUBBLE_HOLD_MAX; 0 holds it by its length and `bubbleSpeed`. */
+    sayBubbleHoldSec: number;
     /** How far the light halo reaches out from the body, in pixels (its outer blur); 0 turns it off. */
     glow: number;
     /** The pet page draws 60 frames a second at rest too; off, it drops to 30 while the body stands, sits or sleeps. */
     /** Frames a second while the body moves (and at rest with `lockFrameRate`); 0 follows the display. */
     frameRate: number;
     lockFrameRate: boolean;
+    /** How much the interface moves, in the settings window and the pet's pages (web/motion-level.js); 'system' follows the system's reduced-motion setting. */
+    motion: MotionChoice;
+    /** How transparent the body and its bubbles are, in percent: 0 is opaque, FADE_MAX the most, in steps of FADE_STEP. */
+    fade: number;
+    /** While a fullscreen window covers the pet's display, `fullscreenFade` takes the place of `fade`. */
+    fadeWhenFullscreen: boolean;
+    fullscreenFade: number;
     /** Hide the pet window while a fullscreen window covers the display it is on. */
     hideWhenFullscreen: boolean;
     /** Let every click pass through the pet window while a fullscreen window covers the display it is on. */
@@ -227,10 +239,14 @@ export interface DesktopPetConfigSection extends WorldSection {
   doubleClickChat: boolean;
   /** A hotkey, written as the talk key is (`src/asr/hotkey.ts`), that opens the typing box from any window while `enabled`. */
   typeKey: { enabled: boolean; hotkey: string };
+  /** A hotkey, written as the talk key is, whose hold lets clicks reach the pet while click-through is on, while `enabled`. */
+  throughPauseKey: { enabled: boolean; hotkey: string };
   /** Show the current activity above the pet, including file names. */
   statusBubble: boolean;
-  /** Keep what the person typed, said or sent from the chat page above the pet until it replies. */
+  /** Keep what the person typed, said or sent from the chat page above the pet, for `saidBubbleHoldSec`. */
   saidBubbles: boolean;
+  /** Seconds an input bubble stays from when it was sent or recognized, 1–BUBBLE_HOLD_MAX; 0 keeps it until the bot's reply closes. */
+  saidBubbleHoldSec: number;
   /** How far the bot may change its own looks and habits (src/self.ts); read through `selfAdjustMode`. */
   selfAdjust: SelfAdjust;
   /** Under `custom`: per item, true = changed at once, false = asked first. */
@@ -254,6 +270,8 @@ export interface DesktopPetConfigSection extends WorldSection {
   };
   asr: {
     enabled: boolean;
+    /** Whether the recognition service starts while voice input is enabled. */
+    serviceEnabled: boolean;
     /** Empty: by the app language (`asrEngineFor`). Earlier versions wrote `auto` here, which reads as empty. */
     engine: AsrEngine | '';
     /** An ISO 639-1 code or `auto`; empty follows the app language. FunASR and Whisper read a code they do not take as `auto`. */
@@ -276,6 +294,15 @@ export interface DesktopPetConfigSection extends WorldSection {
       /** Hold mode: the microphone opens when the talk key goes down and closes after it goes up; off keeps it open while voice input is on. */
       openOnPress: boolean;
     };
+    /** A speech batch's recording, for an endpoint that takes `audio/wav` (`modelFacts.accepts`); with any other endpoint the batch goes as text. */
+    recording: {
+      /** Attach the batch's recording to the speech event. */
+      enabled: boolean;
+      /** With the recording attached, the recognized text goes too; off, the recording goes alone. */
+      transcript: boolean;
+      /** A batch with a longer recording goes as text alone. */
+      maxMinutes: number;
+    };
   };
 }
 
@@ -285,12 +312,26 @@ export const SCALE_MIN = .5, SCALE_MAX = 10;
 export function scaleOf(v: unknown): number | null {
   return typeof v === 'number' && v >= SCALE_MIN && v <= SCALE_MAX ? Math.round(v * 20) / 20 : null;
 }
+/** `window.fade` and `window.fullscreenFade` in percent: fully transparent would leave nothing to point at. */
+export const FADE_MAX = 95, FADE_STEP = 5;
+/** A fade as it is kept: a multiple of FADE_STEP in 0..FADE_MAX; null for anything but a number in range. */
+export function fadeOf(v: unknown): number | null {
+  return typeof v === 'number' && v >= 0 && v <= FADE_MAX ? Math.round(v / FADE_STEP) * FADE_STEP : null;
+}
 /** The range of `window.bubbleSize` and `window.fontSize`. */
 export const BUBBLE_SIZE_MIN = .8, BUBBLE_SIZE_MAX = 1.6;
 /** The range of `window.bubbleSpeed`. */
 export const BUBBLE_SPEED_MIN = .5, BUBBLE_SPEED_MAX = 2;
+/** The longest fixed hold of `window.sayBubbleHoldSec` and `saidBubbleHoldSec`: about twice the automatic hold of a 200-character line at BUBBLE_SPEED_MIN, (1.6 + 200 × .07) / .5 ≈ 31 s. */
+export const BUBBLE_HOLD_MAX = 60;
 /** The halo's reach in pixels: 0 is off; past GLOW_MAX it reads as a gray cloud rather than an outline. */
 export const GLOW_MAX = 16, GLOW_DEFAULT = 7;
+/**
+ * The range and default of `asr.recording.maxMinutes`. A minute of the 16 kHz mono 16-bit recording is 1.92 MB of
+ * WAV, 2.56 MB as Base64, so the maximum 7 minutes is 17.9 MB. Of the endpoints that take audio, Doubao's Ark
+ * docs allow one Base64 audio of up to 25 MB (9.7 minutes) and the Gemini API docs a request of up to 100 MB.
+ */
+export const RECORDING_MINUTES_MIN = 1, RECORDING_MINUTES_MAX = 7, RECORDING_MINUTES_DEFAULT = 5;
 /** The range of `asr.segment.thresholdDb`, in dBFS. */
 export const THRESHOLD_DB_MIN = -80, THRESHOLD_DB_MAX = 0;
 
@@ -298,7 +339,7 @@ export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
   enabled: false,
   port: 7797,
   user: '',
-  window: { enabled: true, electronFile: '', scale: 1, bubbleSize: 1, fontSize: 1, bubbleSpeed: 1, glow: GLOW_DEFAULT, frameRate: 60, lockFrameRate: false, hideWhenFullscreen: false, passWhenFullscreen: false, overTaskbar: true, hideFromCapture: false, exportOverlay: false },
+  window: { enabled: true, electronFile: '', scale: 1, bubbleSize: 1, fontSize: 1, bubbleSpeed: 1, sayBubbleHoldSec: 0, glow: GLOW_DEFAULT, frameRate: 60, lockFrameRate: false, motion: 'system', fade: 0, fadeWhenFullscreen: false, fullscreenFade: 40, hideWhenFullscreen: false, passWhenFullscreen: false, overTaskbar: true, hideFromCapture: false, exportOverlay: false },
   roam: 'calm',
   sound: true,
   sounds: { move: true, touch: true, face: true, snore: true, talk: true, ui: true, alert: true, snoreSeconds: 0, panByPosition: true, volume: 100 },
@@ -310,8 +351,10 @@ export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
   hoverButtons: 'chat,voice',
   doubleClickChat: false,
   typeKey: { enabled: false, hotkey: DEFAULT_TYPE_KEY },
+  throughPauseKey: { enabled: false, hotkey: DEFAULT_THROUGH_PAUSE_KEY },
   statusBubble: true,
   saidBubbles: true,
+  saidBubbleHoldSec: 0,
   selfAdjust: 'default',
   selfAdjustCustom: { ...SELF_DEFAULT },
   skin: {
@@ -324,6 +367,7 @@ export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
   touch: { enabled: true, wakeOn: 'poke', wakeKinds: ['poke'] },
   asr: {
     enabled: true,
+    serviceEnabled: true,
     engine: '',
     language: '',
     threads: 0,
@@ -332,6 +376,7 @@ export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
     api: { baseUrl: '', model: '' },
     segment: { thresholdDb: -42, minSpeechMs: 180, dispatchSilenceMs: 250, silenceMs: 600, maxUtteranceMs: 15_000, preRollMs: 320, minUtteranceMs: 350 },
     mic: { mode: 'hold', hotkey: DEFAULT_HOTKEY, deviceId: '', openOnPress: false },
+    recording: { enabled: true, transcript: true, maxMinutes: RECORDING_MINUTES_DEFAULT },
   },
 };
 
@@ -356,19 +401,25 @@ export function desktopPetConfigGroups(language: Language = 'zh'): ConfigGroup[]
         [`${K}.doubleClickChat`]: { type: 'boolean', title: c.doubleClickChat.title, description: c.doubleClickChat.description, 'x-hot': true },
         [`${K}.statusBubble`]: { type: 'boolean', title: c.statusBubble.title, description: c.statusBubble.description, 'x-hot': true },
         [`${K}.saidBubbles`]: { type: 'boolean', title: c.saidBubbles.title, description: c.saidBubbles.description, 'x-hot': true },
+        [`${K}.saidBubbleHoldSec`]: { type: 'integer', title: c.saidBubbleHoldSec.title, description: c.saidBubbleHoldSec.description, minimum: 0, maximum: BUBBLE_HOLD_MAX, 'x-hot': true },
         [`${K}.selfAdjust`]: { type: 'string', title: c.selfAdjust.title, enum: [...SELF_ADJUST], description: c.selfAdjust.description, 'x-hot': true },
         [`${K}.window.enabled`]: { type: 'boolean', title: c.windowEnabled.title, 'x-hot': false },
         [`${K}.window.scale`]: { type: 'number', title: c.scale.title, minimum: SCALE_MIN, maximum: SCALE_MAX, multipleOf: .05, 'x-hot': true },
         [`${K}.window.bubbleSize`]: { type: 'number', title: c.bubbleSize.title, description: c.bubbleSize.description, minimum: BUBBLE_SIZE_MIN, maximum: BUBBLE_SIZE_MAX, multipleOf: .05, 'x-hot': true },
         [`${K}.window.fontSize`]: { type: 'number', title: c.fontSize.title, description: c.fontSize.description, minimum: BUBBLE_SIZE_MIN, maximum: BUBBLE_SIZE_MAX, multipleOf: .05, 'x-hot': true },
         [`${K}.window.bubbleSpeed`]: { type: 'number', title: c.bubbleSpeed.title, description: c.bubbleSpeed.description, minimum: BUBBLE_SPEED_MIN, maximum: BUBBLE_SPEED_MAX, multipleOf: .05, 'x-hot': true },
+        [`${K}.window.sayBubbleHoldSec`]: { type: 'integer', title: c.sayBubbleHoldSec.title, description: c.sayBubbleHoldSec.description, minimum: 0, maximum: BUBBLE_HOLD_MAX, 'x-hot': true },
         [`${K}.window.glow`]: { type: 'number', title: c.glow.title, description: c.glow.description, minimum: 0, maximum: GLOW_MAX, multipleOf: 1, 'x-hot': true },
         [`${K}.window.frameRate`]: { type: 'integer', title: c.frameRate.title, minimum: 0, description: c.frameRate.description, 'x-hot': true },
         [`${K}.window.lockFrameRate`]: { type: 'boolean', title: c.lockFrameRate.title, description: c.lockFrameRate.description, 'x-hot': true },
+        [`${K}.window.motion`]: { type: 'string', title: c.motion.title, enum: [...MOTION_CHOICES], description: c.motion.description, 'x-hot': true },
+        [`${K}.window.fade`]: { type: 'integer', title: c.fade.title, description: c.fade.description, minimum: 0, maximum: FADE_MAX, multipleOf: FADE_STEP, 'x-suffix': '%', 'x-hot': true },
         // only the window process on Windows can tell another program is full screen (host/electron-main.cjs `fullscreen`), reaches over the taskbar (`coverArea`) and is left out of captures; unregistered, the 「习惯」 page hides them too
         ...(process.platform === 'win32' ? {
           [`${K}.window.hideWhenFullscreen`]: { type: 'boolean', title: c.hideWhenFullscreen.title, description: c.hideWhenFullscreen.description, 'x-hot': true },
           [`${K}.window.passWhenFullscreen`]: { type: 'boolean', title: c.passWhenFullscreen.title, description: c.passWhenFullscreen.description, 'x-hot': true },
+          [`${K}.window.fadeWhenFullscreen`]: { type: 'boolean', title: c.fadeWhenFullscreen.title, description: c.fadeWhenFullscreen.description, 'x-hot': true },
+          [`${K}.window.fullscreenFade`]: { type: 'integer', title: c.fullscreenFade.title, minimum: 0, maximum: FADE_MAX, multipleOf: FADE_STEP, 'x-suffix': '%', 'x-hot': true },
           [`${K}.window.overTaskbar`]: { type: 'boolean', title: c.overTaskbar.title, description: c.overTaskbar.description, 'x-hot': true },
           [`${K}.window.hideFromCapture`]: { type: 'boolean', title: c.hideFromCapture.title, description: c.hideFromCapture.description, 'x-hot': true },
         } : {}),
@@ -410,6 +461,7 @@ export function desktopPetConfigGroups(language: Language = 'zh'): ConfigGroup[]
       title: c.asrGroup,
       properties: {
         [`${K}.asr.enabled`]: { type: 'boolean', title: c.asrEnabled.title, 'x-hot': true },
+        [`${K}.asr.serviceEnabled`]: { type: 'boolean', title: c.asrServiceEnabled.title, description: c.asrServiceEnabled.description, 'x-hot': true },
         [`${K}.asr.engine`]: { type: 'string', title: c.asrEngine.title, enum: ['', 'funasr', 'whisper', 'system', 'api'], description: c.asrEngine.description, 'x-hot': true },
         [`${K}.asr.api.baseUrl`]: { type: 'string', title: c.asrApiUrl.title, description: c.asrApiUrl.description, 'x-hot': true },
         [`${K}.asr.api.model`]: { type: 'string', title: c.asrApiModel.title, description: c.asrApiModel.description, 'x-hot': true },
@@ -419,6 +471,9 @@ export function desktopPetConfigGroups(language: Language = 'zh'): ConfigGroup[]
         [`${K}.asr.segment.thresholdDb`]: { type: 'number', title: c.thresholdDb.title, minimum: THRESHOLD_DB_MIN, maximum: THRESHOLD_DB_MAX, 'x-suffix': 'dBFS', 'x-hot': true },
         [`${K}.asr.segment.silenceMs`]: { type: 'integer', title: c.silenceMs.title, minimum: 200, maximum: 5000, 'x-suffix': 'ms', 'x-hot': true },
         [`${K}.asr.segment.maxUtteranceMs`]: { type: 'integer', title: c.maxUtteranceMs.title, minimum: 2000, maximum: 60000, 'x-suffix': 'ms', 'x-hot': true },
+        [`${K}.asr.recording.enabled`]: { type: 'boolean', title: c.recording.title, description: c.recording.description, 'x-hot': true },
+        [`${K}.asr.recording.transcript`]: { type: 'boolean', title: c.recordingTranscript.title, description: c.recordingTranscript.description, 'x-hot': true },
+        [`${K}.asr.recording.maxMinutes`]: { type: 'integer', title: c.recordingMaxMinutes.title, description: c.recordingMaxMinutes.description, minimum: RECORDING_MINUTES_MIN, maximum: RECORDING_MINUTES_MAX, 'x-suffix': c.recordingMaxMinutes.suffix, 'x-hot': true },
       },
     },
   };

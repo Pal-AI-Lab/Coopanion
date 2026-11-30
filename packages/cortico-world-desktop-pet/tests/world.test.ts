@@ -7,11 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { dryMountWorld, fakeWorldContext } from 'cortico/extensions/dry-mount.ts';
 import { renderTemplate } from 'cortico/core/template.ts';
 import { DESKTOP_PET, desktopPetDefinition } from '../src/definition.ts';
-import { DESKTOP_PET_DEFAULTS, SELF_DEFAULT, type DesktopPetConfigSection } from '../src/config.ts';
+import { BUBBLE_HOLD_MAX, DESKTOP_PET_DEFAULTS, FADE_MAX, SELF_DEFAULT, type DesktopPetConfigSection } from '../src/config.ts';
 import { DesktopPetWorld, type DesktopPetWorldOptions, type PetBotControls } from '../src/world.ts';
 import { chatItem } from '../src/chat.ts';
 import { FakeHost } from './helpers/fake-host.ts';
 import { FakePage } from './helpers/page.ts';
+import { ScriptedModel, startBot } from './helpers/harness.ts';
 import { HOST_ENV } from '../src/window-host.ts';
 import { petText } from '../src/i18n/index.ts';
 
@@ -198,6 +199,17 @@ describe('with a pet page', () => {
     await expect.poll(() => host.events.length).toBe(1);
     const third = await say('嗯。');
     expect(seconds(third, /前面还有约 (\d+) 秒/) || 0).toBeLessThanOrEqual(seconds(second, /这段约 (\d+) 秒/));
+  });
+
+  it('pet_say counts a fixed speech hold into its own seconds and into the queue the next line waits behind', async () => {
+    const { world } = await mounted((c) => { c.window.sayBubbleHoldSec = BUBBLE_HOLD_MAX; });
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    const say = async (script: string) => (await tool(world, 'pet_say').handler({ script }, ctx) as { text: string }).text;
+    const seconds = (text: string, pattern: RegExp) => Number(text.match(pattern)?.[1]);
+    expect(seconds(await say('你好。'), /这段约 (\d+) 秒/)).toBeGreaterThanOrEqual(BUBBLE_HOLD_MAX);
+    // whole seconds, and the first line has run for the moment between the two calls
+    expect(seconds(await say('你好。'), /前面还有约 (\d+) 秒/)).toBeGreaterThanOrEqual(BUBBLE_HOLD_MAX - 1);
   });
 
   it('pet_ask delivers the chosen option as an answer event that wakes', async () => {
@@ -599,6 +611,22 @@ describe('with a pet page', () => {
     await expect.poll(() => told).toEqual([true, false, true, false]);
   });
 
+  it("onClickThroughChange: the pet's own button and the tray both turn click-through on and off, each change told once", async () => {
+    const told: boolean[] = [];
+    const { world } = await mounted(undefined, { onClickThroughChange: (on) => { told.push(on); } });
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    page.send({ t: 'prefs', clickThrough: true });
+    await page.next((m) => m.t === 'prefs' && m.clickThrough === true);
+    await expect.poll(() => told).toEqual([true]);
+    expect((await world.webUi().invoke!('pet', 'state', []) as { clickThrough: boolean }).clickThrough).toBe(true);
+    // the tray sends the state it already shows: nothing new to tell
+    await world.webUi().invoke!('pet', 'setClickThrough', [true]);
+    await world.webUi().invoke!('pet', 'setClickThrough', [false]);
+    await page.next((m) => m.t === 'prefs' && m.clickThrough === false);
+    expect(told).toEqual([true, false]);
+  });
+
   it('confirm waits a minute from when the page shows it, and three minutes in all while it is not shown', async () => {
     const { world } = await mounted();
     const page = await FakePage.open(origin(world));
@@ -742,6 +770,52 @@ describe('with a pet page', () => {
     win.send({ t: 'control', action: 'quit' });
     win.send({ t: 'control', action: 'settings' });
     await expect.poll(() => calls).toEqual(['settings']);
+  });
+
+  it('once the risks were confirmed, the computer use button turns it on from the page too', async () => {
+    const { world, cfg, persisted } = await mounted((c) => { c.cua.risksConfirmed = true; });
+    (world as unknown as { cua: { unsupported: () => string | null } }).cua.unsupported = () => null;
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    expect(page.init.cua).toMatchObject({ on: false, confirmed: true });
+    page.send({ t: 'prefs', cua: true });
+    expect((await page.next((m) => m.t === 'prefs' && (m.cua as { on?: boolean })?.on === true)).cua).toMatchObject({ on: true });
+    expect(persisted).toEqual([{ cua: { enabled: true } }]);
+    expect(cfg.cua.enabled).toBe(true);
+  });
+
+  it('the transparency a page sets is kept in steps of FADE_STEP, as usual and during full screen, and reaches the page', async () => {
+    const { world, persisted, host } = await mounted((c) => { c.window.fade = 20; });
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    expect(page.init).toMatchObject({ fade: 20, fadeWhenFullscreen: false, fullscreenFade: DESKTOP_PET_DEFAULTS.window.fullscreenFade });
+    page.send({ t: 'prefs', fade: 47 });
+    page.send({ t: 'prefs', fullscreenFade: FADE_MAX });
+    // fully transparent would leave nothing to point at
+    page.send({ t: 'prefs', fade: 100 });
+    page.send({ t: 'text', text: 'ping' });
+    await expect.poll(() => host.events.length).toBe(1);
+    expect(persisted).toEqual([{ window: { fade: 45 } }, { window: { fullscreenFade: FADE_MAX } }]);
+  });
+
+  it('the computer use button switches it off from the page, and on only through the settings window\'s switch', async () => {
+    const calls: string[] = [];
+    const { world, cfg, persisted } = await mounted((c) => { c.cua.enabled = true; }, { controls: { openCuaSettings: () => calls.push('cua') } });
+    // a system that runs computer use, whatever the test runs on
+    (world as unknown as { cua: { unsupported: () => string | null } }).cua.unsupported = () => null;
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    expect(page.init.cua).toEqual({ on: true, confirmed: false, canOpen: true });
+    // on: the settings window's switch is not opened, and a page cannot turn it on
+    page.send({ t: 'control', action: 'cua' });
+    page.send({ t: 'prefs', cua: true });
+    page.send({ t: 'prefs', cua: false });
+    // a system without a display read as unsupported when the World started: its next sync may push the stub's `on` first
+    expect((await page.next((m) => m.t === 'prefs' && (m.cua as { on?: boolean })?.on === false)).cua).toEqual({ on: false, confirmed: false, canOpen: true });
+    expect(persisted).toEqual([{ cua: { enabled: false } }]);
+    expect(cfg.cua.enabled).toBe(false);
+    page.send({ t: 'control', action: 'cua' });
+    await expect.poll(() => calls).toEqual(['cua']);
   });
 
   it('rejects requests whose Host is not a loopback name', async () => {
@@ -1076,5 +1150,37 @@ describe('size on screen', () => {
     expect(await (await post('/api/looks', { looks })).json()).toEqual([
       { id: 'a', name: 'A', skin: coo, scale: 3 }, { id: 'b', name: 'B', skin: whale }, { id: 'c', name: 'C', skin: coo },
     ]);
+  });
+});
+
+describe('holidays', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('tells the bot of New Year once that day; that turn lights the fireworks once', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 1, 12));
+    const fireworks = { name: 'pet_act', args: { actions: ['fireworks_2027'] } };
+    const model = new ScriptedModel((turn) => (turn.n === 0 ? { calls: [fireworks, fireworks] } : { calls: [{ name: 'end_turn' }] }));
+    const bot = await startBot({
+      worlds: [DESKTOP_PET as never], model,
+      sections: { 'desktop-pet': { port: 0, window: { ...DESKTOP_PET_DEFAULTS.window, enabled: false }, asr: { ...DESKTOP_PET_DEFAULTS.asr, enabled: false } } },
+    });
+    cleanup.push(() => bot.stop());
+    const world = bot.assembly.mounted.find((w) => w.id === 'desktop-pet') as unknown as DesktopPetWorld;
+    const page = await windowPage(world);
+    cleanup.push(() => page.close());
+    const seen = (n: number) => JSON.stringify(model.turns[n]?.records ?? []);
+
+    await expect.poll(() => model.turns.length, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+    expect(seen(0)).toContain('fireworks_2027');
+    expect(seen(1)).toContain('[pet_act 没执行]');
+
+    // shown again the same day: the stored event keeps it from being sent twice
+    page.send({ t: 'visibility', hidden: true });
+    page.send({ t: 'visibility', hidden: false });
+    page.send({ t: 'text', text: 'later' });
+    await expect.poll(() => model.turns.some((t) => JSON.stringify(t.records).includes('later')), { timeout: 20_000 }).toBe(true);
+    expect(bot.core.store.range({ source: 'desktop-pet' }).filter((e) => e.type === 'desktop-pet.holiday')).toHaveLength(1);
+    expect(page.messages.filter((m) => m.t === 'act').map((m) => m.actions)).toEqual([['fireworks_2027']]);
   });
 });

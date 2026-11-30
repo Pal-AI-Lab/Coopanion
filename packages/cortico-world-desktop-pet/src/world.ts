@@ -4,7 +4,7 @@
  * Output goes through four tools that drive the pet page (bubble, options, going somewhere,
  * expressions and motions). Input arrives as events: speech heard through the pet window's
  * microphone (transcribed in this process by FunASR's SenseVoice or by Whisper, by Windows' own recognizer, or by an
- * OpenAI-compatible transcription service), typed text, answers to `pet_ask`, and touches
+ * OpenAI-compatible transcription service; the recording goes along when the endpoint takes audio), typed text, answers to `pet_ask`, and touches
  * (poke, petting, being thrown). The page reports what actually happened; receipts and
  * events state only that.
  *
@@ -19,6 +19,7 @@
  * input uses by default. The console's text follows the console request's language.
  */
 import type { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -30,8 +31,9 @@ import { nowIso, shortTime } from 'cortico/core/util.ts';
 import type { Language } from 'cortico/core/language.ts';
 import type { DeepPartial } from 'cortico/world.ts';
 import {
-  DESKTOP_PET_ID, MAX_HOVER_BUTTONS, MAX_LOOK_NAME, MAX_SAVED_LOOKS, PET_ACTIONS, SELF_KEYS, THRESHOLD_DB_MAX, THRESHOLD_DB_MIN, TOUCH_KINDS, USER_MAX, asrEngineFor,
-  desktopPetConfigGroups, directSettings, hoverButtonList, scaleOf, selfAdjustMode, speechFor, touchWakes,
+  DESKTOP_PET_ID, MAX_HOVER_BUTTONS, MAX_LOOK_NAME, MAX_SAVED_LOOKS, PET_ACTIONS, RECORDING_MINUTES_MAX, RECORDING_MINUTES_MIN, SELF_KEYS, THRESHOLD_DB_MAX,
+  THRESHOLD_DB_MIN, TOUCH_KINDS, USER_MAX, asrEngineFor,
+  desktopPetConfigGroups, directSettings, fadeOf, hoverButtonList, scaleOf, selfAdjustMode, speechFor, touchWakes,
   type AsrEngine, type DesktopPetConfigSection, type MicMode, type PetSkin, type PetTheme, type SavedLook, type RoamMode, type SelfKey,
 } from './config.ts';
 import { capFor, cutChars, petText, type PetText } from './i18n/index.ts';
@@ -43,8 +45,8 @@ import { describeHostReason } from './host-reason.ts';
 import { RuntimeStore, type ModelSpec } from './runtime/store.ts';
 import { SENSEVOICE, SherpaAsr, WHISPER, type SherpaModelKind, type SherpaModule, type SherpaState } from './asr/sherpa.ts';
 import { SystemRecognizer, systemRecognizerSupported, type SystemRecognizerState, type SystemSentence } from './asr/system-recognizer.ts';
-import { TranscriptionApi, type TranscriptionState } from './asr/transcription-api.ts';
-import { Packer, Segmenter, rmsDb, type SegmentConfig, type SegmentSink, type Utterance } from './asr/segmenter.ts';
+import { SAMPLE_RATE, TranscriptionApi, wavFile, type TranscriptionState } from './asr/transcription-api.ts';
+import { Packer, SILENT_BELOW_DB, Segmenter, peakDb, rmsDb, type SegmentConfig, type SegmentSink, type Utterance } from './asr/segmenter.ts';
 import { comboLabel, hotkeyBadge, hotkeyLabel, parseHotkey, splitTaps, TAP_MAX_MS, watchHotkey, type HotkeyTrigger, type KeyWatcher } from './asr/hotkey.ts';
 import { joinSpeech, looksHallucinated } from './asr/result.ts';
 import { toSimplified } from './asr/simplify.ts';
@@ -58,7 +60,7 @@ import { CUA_OFF_TOOL_DECLS } from './cua/tools.ts';
 import type { Answer } from './cua/engine-ipc.ts';
 import { PackImporter } from './pack-import.ts';
 import { dressTable, planSettings, sayScale, type SettingChange } from './self.ts';
-import { MODEL_TEXT, type ModelLanguage, type ModelText, type NoPortrait } from './model-text.ts';
+import { FIREWORKS_WORD, MODEL_TEXT, type ModelLanguage, type ModelText, type NoPortrait } from './model-text.ts';
 
 /** The console panels, titled in `language`. */
 function desktopPetPanelDecls(language: Language = 'zh'): WorldPanelDecl[] {
@@ -102,6 +104,9 @@ const CONFIRM_UNSHOWN_MS = 180_000;
 const CHAT_PAGE_EVENTS = 300;
 /** A message from the chat page: text cut to this, up to IMAGES_MAX images of at most IMAGE_MAX_BYTES each, as the console World takes them. */
 const CHAT_TEXT_MAX = 4000;
+/** Text cut to these: the pet's typing box, and a written answer to `pet_ask` from either page. The pages are told each cap and hold back longer text. */
+const BOX_TEXT_MAX = 500;
+const ANSWER_TEXT_MAX = 500;
 const IMAGES_MAX = 8;
 const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 const IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -120,6 +125,13 @@ const HOLD_PRE_ROLL_FRAMES = Math.ceil((TAP_MAX_MS + 2 * HOTKEY_POLL_MS) / FRAME
  * segmenter is flushed when the key goes up, and frames that arrive later are not used.
  */
 const MIC_RELEASE_MS = 500;
+/** Holidays the bot is told of, by the person's local date: `MM-DD` every year, `YYYY-MM-DD` once. */
+const HOLIDAYS: Record<keyof ModelText['holiday'], string> = { christmas: '12-25', newYear2027: '2027-01-01' };
+const HOLIDAY_TYPE = 'desktop-pet.holiday';
+/** How often the World looks for a holiday that began while the pet is on the desktop. */
+const HOLIDAY_CHECK_MS = 60_000;
+/** The New Year fireworks as `pet_act` takes them while they are offered; the pet page draws them. */
+const FIREWORKS: VocabWord = { id: FIREWORKS_WORD, kind: 'motion', names: {}, about: {}, seconds: 0 };
 
 /**
  * Run controls an embedding app lends the pet's menu. Each button shows only when its control is
@@ -252,6 +264,8 @@ export interface DesktopPetWorldOptions {
   onBotChange?: () => void;
   /** Called when the pet window comes onto the desktop or leaves it: shown or hidden, opened or closed. */
   onDesktopChange?: (onDesktop: boolean) => void;
+  /** Called when click-through is turned on or off, by the pet panel's `setClickThrough` or the pet's own button. */
+  onClickThroughChange?: (on: boolean) => void;
   /** What the status bubble shows for a tool call. */
   describeTool?: DescribeTool;
   /** The language of what the bot reads from this World (`model-text.ts`), read at each use; Chinese when absent. */
@@ -317,6 +331,7 @@ const DIALOG_CPS = 4;
 
 let seq = 0;
 const nextId = (p: string) => `${p}${Date.now().toString(36)}${(seq++).toString(36)}`;
+const samplesIn = (parts: readonly Int16Array[]) => parts.reduce((n, p) => n + p.length, 0);
 const pct = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
 /** The first expression among a beat's words for the chat page's tag: its id, and its first name in each language of the body's vocabulary. */
@@ -359,6 +374,31 @@ function draftImages(raw: unknown): DraftImage[] {
   });
 }
 
+interface AudioSpeechBatch {
+  id: string;
+  parts: Int16Array[] | null;
+  text: string[];
+  reports: { text: string; ms: number; error?: string; dropped?: boolean }[];
+  pending: number;
+  closed: boolean;
+  sent: boolean;
+  cancels: number;
+  trigger: TriggerMode;
+  /** Encoded at the capture boundary; earlier text fallbacks may briefly hold delivery. */
+  blobs: BlobInput[];
+  reported: boolean;
+  transcriptShown: boolean;
+  /** The delivered recording's event, which the chat page shows the transcript on once it arrives. */
+  event: Promise<EventEnvelope | null> | null;
+}
+
+interface SpeechJob {
+  utterance: Utterance;
+  audio?: AudioSpeechBatch;
+  generation: number;
+  cancels: number;
+}
+
 export class DesktopPetWorld implements World {
   readonly id = DESKTOP_PET_ID;
   private host: WorldHost | null = null;
@@ -386,9 +426,21 @@ export class DesktopPetWorld implements World {
   private committing = false;
   private readonly segmenter: Segmenter;
   private readonly packer = new Packer({ minChars: 1 });
-  private readonly queue: Utterance[] = [];
+  /**
+   * PCM for the pending batch. Null keeps the batch text-only: a sentence was transcribed while its recording could
+   * not go along (`recordingGoes`), or the batch's recording ran past `asr.recording.maxMinutes`.
+   */
+  private heardPcm: Int16Array[] | null = [];
+  private readonly queue: SpeechJob[] = [];
   private transcribing = false;
+  private activeSpeechJob: SpeechJob | null = null;
+  private audioBatch: AudioSpeechBatch | null = null;
+  private audioDisplay: AudioSpeechBatch | null = null;
+  /** Closed recordings in capture order. Only an earlier text fallback can hold a later WAV. */
+  private readonly audioDeliveries: AudioSpeechBatch[] = [];
+  private captureEnabled = false;
   private packTimer: NodeJS.Timeout | null = null;
+  private audioSettleTimer: NodeJS.Timeout | null = null;
   private wasSpeaking = false;
   private screen: { w: number; h: number } | null = null;
   /** The pet window said it is hidden (its menu's or the tray's 「隐藏」); reset when a page connects. */
@@ -404,6 +456,9 @@ export class DesktopPetWorld implements World {
   private touch: TouchBatch | null = null;
   /** A touch has woken the bot and no turn has ended since; touches until then wait for the next wake. */
   private touchWoke = false;
+  /** The New Year event reached the bot in this turn and the fireworks are not lit yet. */
+  private fireworksOffered = false;
+  private holidayTimer: NodeJS.Timeout | null = null;
   /** The local date of the last event's time stamp; the next event on another date names its date again. */
   private stampDay = '';
   private prefsKey = '';
@@ -439,6 +494,11 @@ export class DesktopPetWorld implements World {
   private typeWatcher: KeyWatcher | null = null;
   private typeKeyProblem: string | null = null;
   private typeKeyKey = '';
+  /** The click-through pause key's watcher while `throughPauseKey.enabled`, why it cannot be read, and whether it is held now. */
+  private throughPauseWatcher: KeyWatcher | null = null;
+  private throughPauseKeyProblem: string | null = null;
+  private throughPauseKeyKey = '';
+  private throughPaused = false;
   private level = -100;
   private readonly chat = new ChatSockets();
   private readonly activity = new ActivityGroup();
@@ -722,14 +782,18 @@ export class DesktopPetWorld implements World {
       log: host.log,
     });
     this.cuaSeen = this.cfg.cua.enabled;
-    if (this.cfg.asr.enabled) void this.startVoiceBackend();
+    this.captureEnabled = this.cfg.asr.enabled;
+    if (this.recognitionWanted()) void this.startVoiceBackend();
     await this.syncHotkey();
     await this.syncTypeKey();
+    await this.syncThroughPauseKey();
     this.prefsKey = this.prefsSignature();
     this.prefsTimer = setInterval(() => this.syncPrefs(), PREFS_SYNC_MS);
+    this.holidayTimer = setInterval(() => { if (this.desktopTold) this.tellHoliday(); }, HOLIDAY_CHECK_MS);
   }
 
   async stop(): Promise<void> {
+    this.discardSpeech();
     this.voiceGeneration++;
     this.runningEngine = null;
     this.status.clear();
@@ -737,6 +801,8 @@ export class DesktopPetWorld implements World {
     this.quiet = null;
     if (this.prefsTimer) clearInterval(this.prefsTimer);
     this.prefsTimer = null;
+    if (this.holidayTimer) clearInterval(this.holidayTimer);
+    this.holidayTimer = null;
     this.savePosition();
     await this.importer?.cancel();
     if (this.packTimer) clearTimeout(this.packTimer);
@@ -750,6 +816,10 @@ export class DesktopPetWorld implements World {
     this.typeWatcher?.stop();
     this.typeWatcher = null;
     this.typeKeyKey = '';
+    this.throughPauseWatcher?.stop();
+    this.throughPauseWatcher = null;
+    this.throughPauseKeyKey = '';
+    this.throughPaused = false;
     if (this.micReleaseTimer) clearTimeout(this.micReleaseTimer);
     this.micReleaseTimer = null;
     for (const c of this.confirms.values()) { clearTimeout(c.timer); c.resolve('unavailable'); }
@@ -774,6 +844,7 @@ export class DesktopPetWorld implements World {
 
   onTurnEnded(): void {
     this.touchWoke = false;
+    this.fireworksOffered = false;
     this.cua.onTurnEnded();
   }
 
@@ -814,6 +885,7 @@ export class DesktopPetWorld implements World {
    * first, then a `delivered` record the history places the message at.
    */
   onEventsSettled(events: readonly EventEnvelope[], outcome: 'delivered' | 'discarded'): void {
+    if (outcome === 'delivered' && events.some((e) => e.senderKey === `${HOLIDAY_TYPE}.newYear2027`)) this.fireworksOffered = true;
     const cursors = events
       .filter((e) => this.pendingChat.delete(e.cursor) || (e.cursor < this.startCursor && chatItem(e)?.kind === 'user'))
       .map((e) => e.cursor);
@@ -846,8 +918,9 @@ export class DesktopPetWorld implements World {
    * - `answer { askId, index | text }`: the open `pet_ask` answered on the page
    *
    * `init` and `ask` frames carry the id of the question that can still be answered (`askId`, null
-   * when none). `init` and `older` carry `refs`: the `withdrawn` and `delivered` records in that
+   * when none). `init` and `older` carry `refs`: the `withdrawn`, `delivered` and `transcript` records in that
    * stretch of history about messages before it, which the page applies to the pages it loads later.
+   * A recording's transcript recognized after its delivery goes to every page as `transcript { cursor, text }`.
    */
   private async onChat(msg: Record<string, unknown>, socket: WorldStreamSocket, language: Language): Promise<void> {
     const host = this.host;
@@ -860,6 +933,7 @@ export class DesktopPetWorld implements World {
           activity: this.activity.steps.length ? { steps: this.activity.steps, startedAt: this.activity.startedAt } : null,
           paused: this.opts.controls?.isPaused?.() ?? false, user: this.userName, bot: this.botName(),
           imagesSeen: host?.modelFacts.accepts('image/jpeg') ?? false,
+          textMax: CHAT_TEXT_MAX, answerMax: ANSWER_TEXT_MAX,
         });
         if (this.draft !== null) { this.chat.send(socket, { t: 'draft', ...this.draft }); this.draft = null; }
         return;
@@ -916,7 +990,7 @@ export class DesktopPetWorld implements World {
     const refs = chatRefs(events);
     return {
       items: chatHistory(events),
-      refs: { withdrawn: refs.withdrawn.filter((c) => c < first), delivered: refs.delivered.filter(([c]) => c < first) },
+      refs: { withdrawn: refs.withdrawn.filter((c) => c < first), delivered: refs.delivered.filter(([c]) => c < first), transcripts: refs.transcripts.filter(([c]) => c < first) },
       more, before: more ? first : null,
     };
   }
@@ -954,14 +1028,20 @@ export class DesktopPetWorld implements World {
       startX: this.cfg.rememberPosition ? this.cfg.petX : null,
       startY: this.cfg.rememberPosition ? this.cfg.petY : null,
       hoverButtons: hoverButtonList(this.cfg.hoverButtons),
+      cua: this.cuaButton(),
       doubleClickChat: this.cfg.doubleClickChat,
       scale: this.cfg.window.scale,
       bubbleSize: this.cfg.window.bubbleSize,
       fontSize: this.cfg.window.fontSize,
       bubbleSpeed: this.cfg.window.bubbleSpeed,
+      sayBubbleHoldSec: this.cfg.window.sayBubbleHoldSec,
       glow: this.cfg.window.glow,
       frameRate: this.cfg.window.frameRate,
       lockFrameRate: this.cfg.window.lockFrameRate,
+      motion: this.cfg.window.motion,
+      fade: this.cfg.window.fade,
+      fadeWhenFullscreen: this.cfg.window.fadeWhenFullscreen,
+      fullscreenFade: this.cfg.window.fullscreenFade,
       hideWhenFullscreen: this.cfg.window.hideWhenFullscreen,
       passWhenFullscreen: this.cfg.window.passWhenFullscreen,
       overTaskbar: this.cfg.window.overTaskbar,
@@ -975,8 +1055,15 @@ export class DesktopPetWorld implements World {
       status: this.status.status,
       statusBubble: this.cfg.statusBubble,
       saidBubbles: this.cfg.saidBubbles,
+      saidBubbleHoldSec: this.cfg.saidBubbleHoldSec,
       bot: this.botInfo(),
     };
+  }
+
+  /** The computer use button: it switches computer use off, and on once the risks were confirmed, else through the settings window's switch. */
+  private cuaButton(): { on: boolean; confirmed: boolean; canOpen: boolean } {
+    const runs = this.cua.unsupported() === null;
+    return { on: this.cuaOn, confirmed: runs && this.cfg.cua.risksConfirmed === true, canOpen: runs && !!this.opts.controls?.openCuaSettings };
   }
 
   private botName(): string {
@@ -994,6 +1081,7 @@ export class DesktopPetWorld implements World {
       buttons: { pause, settings: !!c?.openSettings, dress: !!c?.openDress, worlds: !!c?.openWorlds, quit: !!c?.quit, chat: !!c?.openChat },
       // the typing box warns, as the chat page does, that the model gets only the count of pasted images
       imagesSeen: this.host?.modelFacts.accepts('image/jpeg') ?? false,
+      textMax: { box: BOX_TEXT_MAX, chat: CHAT_TEXT_MAX },
       paused: pause && c?.isPaused ? c.isPaused() : null,
       quitLabel,
       quitPrompt: quitLabel ? this.ui.menu.quitPrompt(quitLabel) : '',
@@ -1013,21 +1101,31 @@ export class DesktopPetWorld implements World {
     this.followFigure();
     this.segmenter.configure(this.segmentConfig());
     if (!this.holdPreRollEnabled()) this.holdPreRoll.length = 0;
-    const turnedOn = this.cfg.asr.enabled && !this.voiceEnabled;
-    this.voiceEnabled = this.cfg.asr.enabled;
-    if (!this.cfg.asr.enabled && this.runningEngine) void this.stopVoiceBackend();
-    else if (turnedOn || (this.cfg.asr.enabled && this.runningEngine && this.runningEngine !== this.engine())) void this.startVoiceBackend();
+    if (this.captureEnabled && !this.cfg.asr.enabled) this.discardSpeech();
+    this.captureEnabled = this.cfg.asr.enabled;
+    if (this.cfg.asr.enabled && this.audioBatch && !this.micWanted()) {
+      const tail = this.segmenter.flush();
+      if (tail) this.enqueue(tail);
+      this.committing = true;
+      this.schedulePack();
+    }
+    const wanted = this.recognitionWanted();
+    const turnedOn = wanted && !this.voiceEnabled;
+    this.voiceEnabled = wanted;
+    if (!wanted && this.runningEngine) void this.stopVoiceBackend();
+    else if (turnedOn || (wanted && this.runningEngine && this.runningEngine !== this.engine())) void this.startVoiceBackend();
     // the system recognizer serves one language; a new one needs a new helper
-    else if (this.cfg.asr.enabled && this.runningEngine === 'system' && this.system?.languageChanged) void this.startVoiceBackend();
+    else if (wanted && this.runningEngine === 'system' && this.system?.languageChanged) void this.startVoiceBackend();
     // the transcription service starts again for a new address or model, a failed one included; `setApi` starts it for a new API Key
-    else if (this.cfg.asr.enabled && this.runningEngine === 'api' && this.api?.configChanged) void this.startVoiceBackend();
+    else if (wanted && this.runningEngine === 'api' && this.api?.configChanged) void this.startVoiceBackend();
     // FunASR and Whisper load the model for one language and thread count
-    else if (this.cfg.asr.enabled && this.runningEngine && this.runningEngine !== 'system' && this.runningEngine !== 'api' && this.sherpa(this.runningEngine)?.configChanged) void this.startVoiceBackend();
+    else if (wanted && this.runningEngine && this.runningEngine !== 'system' && this.runningEngine !== 'api' && this.sherpa(this.runningEngine)?.configChanged) void this.startVoiceBackend();
     // computer use switched off ends the engine process; the next call after it is switched on starts another
     if (this.cuaSeen && !this.cfg.cua.enabled) void this.cua.switchedOff();
     this.cuaSeen = this.cfg.cua.enabled;
     void this.syncHotkey();
     void this.syncTypeKey();
+    void this.syncThroughPauseKey();
     // the person changed what a quiet holds back: theirs wins
     if (this.quiet && (this.cfg.sound !== this.quiet.base.sound || this.cfg.roam !== this.quiet.base.roam)) this.endQuiet();
     this.server.syncOverlay();
@@ -1041,9 +1139,16 @@ export class DesktopPetWorld implements World {
     this.server.broadcast({ t: 'prefs', ...this.snapshot() });
   }
 
+  private recognitionWanted(): boolean {
+    return this.cfg.asr.enabled && this.cfg.asr.serviceEnabled !== false;
+  }
+
+  private audioOnly(): boolean {
+    return this.recordingGoes() && !this.cfg.asr.recording.transcript;
+  }
+
   private micWanted(): boolean {
-    const phase = this.backendState()?.phase;
-    return this.cfg.asr.enabled && (phase === 'running');
+    return this.cfg.asr.enabled && (this.audioOnly() || (this.recognitionWanted() && this.backendState()?.phase === 'running'));
   }
 
   /** Hold mode with `asr.mic.openOnPress`: the microphone is open only around a held talk key. */
@@ -1072,11 +1177,11 @@ export class DesktopPetWorld implements World {
   /** What the pet's microphone button shows: switched on, able to hear, and why not. */
   private voiceBrief(): Record<string, unknown> {
     const b = this.backendState();
-    const ready = b?.phase === 'running';
+    const ready = this.micWanted();
     return {
       enabled: this.cfg.asr.enabled,
       ready,
-      detail: ready ? null : b?.phase === 'starting' ? this.ui.voice.starting : b?.detail ?? this.ui.voice.notRunning,
+      detail: ready ? null : this.cfg.asr.serviceEnabled === false ? this.ui.voice.serviceStopped : b?.phase === 'starting' ? this.ui.voice.starting : b?.detail ?? this.ui.voice.notRunning,
       hint: this.talkHint(),
       mode: this.cfg.asr.mic.mode,
       key: hotkeyBadge(this.cfg.asr.mic.hotkey),
@@ -1126,6 +1231,14 @@ export class DesktopPetWorld implements World {
     this.opts.persist({ looks });
   }
 
+  /** Click-through lasts for the run and is not saved; the page enforces it and `onClickThroughChange` hears each change. */
+  private setClickThrough(on: boolean): void {
+    const changed = on !== this.clickThrough;
+    this.clickThrough = on;
+    this.server.sendPet({ t: 'prefs', clickThrough: on });
+    if (changed) this.opts.onClickThroughChange?.(on);
+  }
+
   private savePrefs(prefs: Record<string, unknown>): void {
     const patch: DeepPartial<DesktopPetConfigSection> = {};
     if (prefs.roam === 'free' || prefs.roam === 'calm' || prefs.roam === 'off') patch.roam = prefs.roam as RoamMode;
@@ -1133,8 +1246,13 @@ export class DesktopPetWorld implements World {
     // the menu's sound or roam button during a quiet: the person's choice, kept, and the quiet is over
     if (this.quiet && (patch.roam !== undefined || patch.sound !== undefined)) this.endQuiet();
     if (prefs.theme === 'dark' || prefs.theme === 'light') patch.theme = prefs.theme as PetTheme;
-    const scale = scaleOf(prefs.scale);
-    if (scale !== null) patch.window = { scale };
+    const scale = scaleOf(prefs.scale), fade = fadeOf(prefs.fade), fullscreenFade = fadeOf(prefs.fullscreenFade);
+    if (scale !== null || fade !== null || fullscreenFade !== null) {
+      patch.window = { ...(scale !== null ? { scale } : {}), ...(fade !== null ? { fade } : {}), ...(fullscreenFade !== null ? { fullscreenFade } : {}) };
+    }
+    if (prefs.cua === false) patch.cua = { enabled: false };
+    // a page turns it on only after the person confirmed the risks in the settings window
+    else if (prefs.cua === true && this.cfg.cua.risksConfirmed && this.cua.unsupported() === null) patch.cua = { enabled: true };
     if (typeof prefs.mic === 'boolean') patch.asr = { enabled: prefs.mic };
     if (Array.isArray(prefs.hoverButtons)) {
       const ids = prefs.hoverButtons.filter((id): id is string => typeof id === 'string' && (PET_ACTIONS as readonly string[]).includes(id));
@@ -1150,7 +1268,8 @@ export class DesktopPetWorld implements World {
       patch.asr = { ...patch.asr, mic: m };
     }
     if (Object.keys(patch).length) this.opts.persist(patch);
-    if (typeof prefs.mic === 'boolean' && prefs.mic) void this.startVoiceBackend();
+    if (typeof prefs.clickThrough === 'boolean') this.setClickThrough(prefs.clickThrough);
+    if (typeof prefs.mic === 'boolean' && prefs.mic && this.recognitionWanted()) void this.startVoiceBackend();
     this.syncPrefs();
   }
 
@@ -1206,7 +1325,7 @@ export class DesktopPetWorld implements World {
       }
       case 'visibility': this.petHidden = msg.hidden === true; this.tellDesktop(); return;
       case 'text': {
-        const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 500) : '';
+        const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, BOX_TEXT_MAX) : '';
         const images = parseChatImages(msg.images, this.userName, petText(this.appLanguage).chat, this.t);
         if (!images.ok) { this.log?.warn(`打字框发来的图片没有收下:${images.reason}`); return; }
         if (!text && images.blobs.length === 0) return;
@@ -1294,6 +1413,7 @@ export class DesktopPetWorld implements World {
     else if (action === 'settings') c.openSettings?.();
     else if (action === 'dress') c.openDress?.();
     else if (action === 'worlds') c.openWorlds?.();
+    else if (action === 'cua' && this.cuaCanOpen) c.openCuaSettings?.();
     else if (action === 'quit') c.quit?.();
     this.syncPrefs();
   }
@@ -1368,6 +1488,21 @@ export class DesktopPetWorld implements World {
     if (on === this.desktopTold) return;
     this.desktopTold = on;
     this.opts.onDesktopChange?.(on);
+    if (on) this.tellHoliday();
+  }
+
+  /** Tells the bot of today's holiday once that day; a reconnect or a restart finds the event already stored. */
+  private tellHoliday(): void {
+    const host = this.host;
+    if (!host) return;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: this.opts.timezone }).format(new Date());
+    const id = (Object.keys(HOLIDAYS) as Array<keyof typeof HOLIDAYS>).find((h) => today.endsWith(HOLIDAYS[h]));
+    if (!id) return;
+    const senderKey = `${HOLIDAY_TYPE}.${id}`;
+    // today's event is less than a day old: the bound keeps the lookup off the older history
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    if (host.store.range({ source: this.id, senderKey, fromTs: since, limit: 1 }).length) return;
+    void this.push(HOLIDAY_TYPE, senderKey, this.t.holiday[id], 'debounce');
   }
 
   private onPageGone(): void {
@@ -1393,7 +1528,7 @@ export class DesktopPetWorld implements World {
       return;
     }
     const index = typeof msg.index === 'number' && ask.options[msg.index] !== undefined ? msg.index : null;
-    const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 500) : '';
+    const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, ANSWER_TEXT_MAX) : '';
     if (index === null && !text) return;
     this.setAsk(null);
     if (from === 'chat') this.server.sendPet({ t: 'ask-close', id: ask.id });
@@ -1540,17 +1675,17 @@ export class DesktopPetWorld implements World {
     return this.recognizer()?.state() ?? null;
   }
 
-  /** Starts the engine in force and stops the one that ran before. */
+  /** Starts the engine in force and stops the one that ran before. Each recognizer shares one start between concurrent calls. */
   async startVoiceBackend(): Promise<BackendState | null> {
     const generation = this.voiceGeneration;
     await this.voiceStopping;
-    if (generation !== this.voiceGeneration || !this.cfg.asr.enabled) return this.backendState();
+    if (generation !== this.voiceGeneration || !this.recognitionWanted()) return this.backendState();
     const engine = this.engine();
     const recognizer = this.recognizer(engine);
     if (!recognizer) return null;
     if (this.runningEngine !== engine) {
       if (this.runningEngine) await this.recognizer(this.runningEngine)?.stop();
-      if (generation !== this.voiceGeneration || !this.cfg.asr.enabled || engine !== this.engine()) return this.backendState();
+      if (generation !== this.voiceGeneration || !this.recognitionWanted() || engine !== this.engine()) return this.backendState();
       this.runningEngine = engine;
     }
     await recognizer.start();
@@ -1662,6 +1797,46 @@ export class DesktopPetWorld implements World {
     } else this.typeWatcher = watcher;
   }
 
+  /**
+   * Starts, restarts or stops the click-through pause key's watcher. It activates on a hold during which no other key or mouse
+   * button went down, so a modifier held for a shortcut does not count; the page then lets clicks reach the pet until release.
+   */
+  private async syncThroughPauseKey(): Promise<void> {
+    const { enabled, hotkey } = this.cfg.throughPauseKey;
+    const key = enabled && this.host ? hotkey : '';
+    if (key === this.throughPauseKeyKey) return;
+    this.throughPauseKeyKey = key;
+    this.throughPauseWatcher?.stop();
+    this.throughPauseWatcher = null;
+    this.throughPauseKeyProblem = null;
+    this.setThroughPaused(false);
+    if (!key) return;
+    const parsed = parseHotkey(hotkey);
+    const watch = this.opts.watchHotkey ?? watchHotkey;
+    const text = { ...this.ui.hotkey, ...this.ui.throughPauseKey };
+    const watcher = parsed ? await watch(parsed, (down) => this.setThroughPaused(down), HOTKEY_POLL_MS, undefined, text, 'holdAlone') : this.ui.voice.badKey(hotkey);
+    if (key !== this.throughPauseKeyKey) { if (typeof watcher !== 'string') watcher.stop(); return; }
+    if (typeof watcher === 'string') {
+      this.throughPauseKeyProblem = watcher;
+      this.log?.warn(`暂停穿透键不可用:${watcher}`);
+    } else this.throughPauseWatcher = watcher;
+  }
+
+  /** The talk key is in use and pressed exactly as the click-through pause key: one hold sets off both. */
+  private throughPauseSharesTalk(): boolean {
+    const { mode, hotkey } = this.cfg.asr.mic;
+    const a = parseHotkey(hotkey), b = parseHotkey(this.cfg.throughPauseKey.hotkey);
+    if (!this.cfg.asr.enabled || mode === 'always' || !a || !b || a.taps !== b.taps) return false;
+    const keys = new Set(b.keys);
+    return new Set(a.keys).size === keys.size && a.keys.every((vk) => keys.has(vk));
+  }
+
+  private setThroughPaused(on: boolean): void {
+    if (on === this.throughPaused) return;
+    this.throughPaused = on;
+    this.server.sendPet({ t: 'throughPause', on });
+  }
+
   /** One line telling the person how to be heard. */
   private talkHint(): string {
     const { hotkey } = this.cfg.asr.mic;
@@ -1694,6 +1869,7 @@ export class DesktopPetWorld implements World {
     this.server.sendPet({ t: 'talk-key', down: on && this.cfg.asr.enabled && this.micWanted() });
     if (!this.cfg.asr.enabled || !this.micWanted()) return;
     if (on) {
+      this.audioDisplay = null;
       this.listenOpen = true;
       // With openOnPress, the first microphone frame starts the listening bubble.
       if (this.micOnPress()) this.setMicHeld(true);
@@ -1724,10 +1900,23 @@ export class DesktopPetWorld implements World {
       this.releaseMicSoon();
       this.server.sendPet({ t: 'talk-key', down: false });
     }
+    this.discardSpeech();
+    this.log?.info('倾听气泡里点了取消,这次收音已丢弃');
+  }
+
+  private discardSpeech(): void {
+    this.clearAudioSettleTimer();
     this.segmenter.flush();
+    if (this.packTimer) clearTimeout(this.packTimer);
+    this.packTimer = null;
+    this.interim = '';
+    this.audioBatch = null;
+    this.audioDisplay = null;
+    this.audioDeliveries.length = 0;
     this.queue.length = 0;
     this.cancels++;
     this.packer.take();
+    this.heardPcm = [];
     this.committing = false;
     this.partial = '';
     this.wasSpeaking = false;
@@ -1735,7 +1924,6 @@ export class DesktopPetWorld implements World {
       this.listenOpen = false;
       this.server.sendPet({ t: 'listen', phase: 'none' });
     }
-    this.log?.info('倾听气泡里点了取消,这次收音已丢弃');
   }
 
   /**
@@ -1755,9 +1943,47 @@ export class DesktopPetWorld implements World {
     this.schedulePack();
   }
 
+  private validSpeechJob(job: SpeechJob): boolean {
+    return job.cancels === this.cancels && job.generation === this.voiceGeneration && this.recognitionWanted();
+  }
+
+  private textWork(): boolean {
+    const current = this.activeSpeechJob;
+    return (!!current && !current.audio && this.validSpeechJob(current))
+      || this.queue.some((job) => !job.audio && this.validSpeechJob(job));
+  }
+
+  /** Finish already recognized legacy text before a new recording-only batch starts. */
+  private settleTextForAudio(): void {
+    if (!this.audioOnly() || this.textWork() || !this.packer.pending) return;
+    this.committing = true;
+    this.schedulePack();
+  }
+
   private enqueue(u: Utterance): void {
     this.counts.utterances++;
-    this.queue.push(u);
+    this.settleTextForAudio();
+    if (this.audioBatch || (this.audioOnly() && !this.textWork() && !this.packer.pending)) {
+      // hold mode keeps every held stretch (`segmentConfig`), a silent one included; that one is not sent as a recording
+      if (this.cfg.asr.mic.mode === 'hold' && peakDb(u.pcm) < SILENT_BELOW_DB) return;
+      const batch: AudioSpeechBatch = this.audioBatch ??= {
+        id: randomUUID(), parts: [], text: [], reports: [], pending: 0, closed: false, sent: false, cancels: this.cancels,
+        trigger: this.cfg.asr.mic.mode === 'always' ? 'flush' : 'interrupt',
+        blobs: [], reported: false, transcriptShown: false, event: null,
+      };
+      if (batch.parts) {
+        const parts = [...batch.parts, u.pcm];
+        batch.parts = samplesIn(parts) <= this.cfg.asr.recording.maxMinutes * 60 * SAMPLE_RATE ? parts : null;
+      }
+      if (this.recognitionWanted() && this.backendState()?.phase === 'running') {
+        batch.pending++;
+        this.queue.push({ utterance: u, audio: batch, generation: this.voiceGeneration, cancels: this.cancels });
+        void this.drain();
+      }
+      return;
+    }
+    if (!this.recognitionWanted()) return;
+    this.queue.push({ utterance: u, generation: this.voiceGeneration, cancels: this.cancels });
     this.server.sendPet({ t: 'listen', phase: 'transcribing' });
     void this.drain();
   }
@@ -1765,6 +1991,7 @@ export class DesktopPetWorld implements World {
   private onAudio(frame: Int16Array): void {
     if (!this.cfg.asr.enabled || !this.micWanted()) { this.holdPreRoll.length = 0; return; }
     const open = this.gateOpen();
+    if (open) this.clearAudioSettleTimer();
     if (open) for (const u of this.segmenter.push(frame)) this.enqueue(u);
     else if (this.holdPreRollEnabled()) {
       this.holdPreRoll.push({ frame, atMs: performance.now() });
@@ -1772,7 +1999,10 @@ export class DesktopPetWorld implements World {
     } else this.holdPreRoll.length = 0;
     this.level = open ? this.segmenter.level : rmsDb(frame);
     const speaking = open && this.segmenter.active;
-    if (speaking && !this.wasSpeaking) this.server.sendPet({ t: 'listen', phase: 'start' });
+    if (speaking && !this.wasSpeaking) {
+      this.audioDisplay = null;
+      this.server.sendPet({ t: 'listen', phase: 'start' });
+    }
     this.wasSpeaking = speaking;
     const now = Date.now();
     if (now - this.lastLevelAt >= 100) {
@@ -1787,30 +2017,50 @@ export class DesktopPetWorld implements World {
     this.transcribing = true;
     try {
       while (this.queue.length) {
-        const u = this.queue.shift()!;
-        const cancels = this.cancels;
-        const recognizer = this.recognizer();
-        const res = u.result
-          ? await u.result
-          : recognizer
-            ? await recognizer.transcribe(u.pcm)
-            : { text: '', ms: 0, error: this.ui.voice.notRunning };
-        if (cancels !== this.cancels) continue;
-        let text = res.text;
-        if (this.simplifies) text = toSimplified(text);
-        if (res.error || looksHallucinated(text)) {
-          this.counts.dropped++;
-          this.remember({ text: res.error ? this.ui.voice.failedLine(res.error) : text, at: Date.now(), ms: res.ms, dropped: true });
-          this.voiceFrame({ type: 'dropped', text: res.error ?? text, ms: res.ms });
-          // the page was showing this sentence as it was heard: take it back
-          if (u.result) this.showHeard();
-          continue;
+        const job = this.queue.shift()!;
+        const { utterance: u, audio } = job;
+        this.activeSpeechJob = job;
+        const valid = () => this.validSpeechJob(job);
+        try {
+          if (!valid()) continue;
+          const recognizer = this.recognizer();
+          const res = u.result
+            ? await u.result
+            : recognizer
+              ? await recognizer.transcribe(u.pcm)
+              : { text: '', ms: 0, error: this.ui.voice.notRunning };
+          if (!valid()) continue;
+          let text = res.text;
+          if (this.simplifies) text = toSimplified(text);
+          const dropped = !!res.error || looksHallucinated(text);
+          if (audio) {
+            audio.reports.push({ text, ms: res.ms, ...(res.error ? { error: res.error } : {}), dropped });
+            if (!dropped) audio.text.push(text);
+            continue;
+          }
+          if (dropped) {
+            this.counts.dropped++;
+            this.remember({ text: res.error ? this.ui.voice.failedLine(res.error) : text, at: Date.now(), ms: res.ms, dropped: true });
+            this.voiceFrame({ type: 'dropped', text: res.error ?? text, ms: res.ms });
+            if (u.result) this.showHeard();
+            continue;
+          }
+          this.remember({ text, at: Date.now(), ms: res.ms });
+          this.voiceFrame({ type: 'text', text, ms: res.ms });
+          if (this.packer.add(text) && this.heardPcm !== null) {
+            const parts = this.recordingGoes() ? [...this.heardPcm, u.pcm] : null;
+            this.heardPcm = parts && samplesIn(parts) <= this.cfg.asr.recording.maxMinutes * 60 * SAMPLE_RATE ? parts : null;
+          }
+          this.pendingText(text);
+          this.showHeard();
+        } finally {
+          this.activeSpeechJob = null;
+          if (audio) {
+            audio.pending--;
+            this.finishAudioTranscript(audio);
+          }
+          this.schedulePack();
         }
-        this.packer.add(text);
-        this.remember({ text, at: Date.now(), ms: res.ms });
-        this.voiceFrame({ type: 'text', text, ms: res.ms });
-        this.pendingText(text);
-        this.showHeard();
       }
     } finally {
       this.transcribing = false;
@@ -1835,6 +2085,9 @@ export class DesktopPetWorld implements World {
     begin: (frames) => {
       this.sentence = null;
       this.interim = '';
+      // The independent audio path recognizes finished segments without streaming into the input bubble.
+      this.settleTextForAudio();
+      if (!this.recognitionWanted() || this.audioBatch || (this.audioOnly() && !this.textWork() && !this.packer.pending)) return;
       const recognizer = this.recognizer();
       if (!recognizer) return;
       const s: SystemSentence | null = recognizer.sentence((text) => {
@@ -1845,7 +2098,7 @@ export class DesktopPetWorld implements World {
       this.sentence = s;
       if (s) for (const f of frames) s.write(f);
     },
-    frame: (f) => this.sentence?.write(f),
+    frame: (f) => { if (this.recognitionWanted()) this.sentence?.write(f); },
     end: (kept) => {
       const s = this.sentence;
       this.sentence = null;
@@ -1862,9 +2115,140 @@ export class DesktopPetWorld implements World {
     this.server.sendPet({ t: 'listen', phase: 'partial', text: this.partial, interim: this.interim });
   }
 
-  /** Delivers the packed text once nothing upstream is still open. */
+  /** `asr.recording.enabled` is on and the current endpoint takes `audio/wav`. */
+  private recordingGoes(): boolean {
+    return this.cfg.asr.recording.enabled && this.host?.modelFacts.accepts('audio/wav') === true;
+  }
+
+  /** Takes the recording of the delivered sentences: one WAV while `recordingGoes`, else nothing. */
+  private recording(transcript: boolean): BlobInput[] {
+    const parts = this.heardPcm;
+    this.heardPcm = [];
+    return this.recordingBlobs(parts, transcript);
+  }
+
+  private recordingBlobs(parts: Int16Array[] | null, transcript: boolean): BlobInput[] {
+    if (!parts?.length || !this.recordingGoes()) return [];
+    const pcm = new Int16Array(samplesIn(parts));
+    let at = 0;
+    for (const p of parts) { pcm.set(p, at); at += p.length; }
+    const seconds = Math.round(pcm.length / SAMPLE_RATE * 10) / 10;
+    const fallbackText = transcript ? this.t.recording(this.userName, seconds) : this.t.recordingAlone(this.userName, seconds);
+    return [{ bytes: wavFile(pcm), mime: 'audio/wav', name: 'speech.wav', fallbackText }];
+  }
+
+  /** Close at the capture boundary. Only an earlier unresolved text fallback delays sending a WAV. */
+  private closeAudioBatch(batch: AudioSpeechBatch): void {
+    this.clearAudioSettleTimer();
+    batch.closed = true;
+    this.audioDisplay = batch;
+    batch.blobs = this.recordingBlobs(batch.parts, false);
+    batch.parts = null;
+    this.audioDeliveries.push(batch);
+    this.finishAudioTranscript(batch);
+    this.deliverAudioBatches();
+    if (!batch.sent && this.audioDisplay === batch) {
+      this.listenOpen = true;
+      this.server.sendPet({ t: 'listen', phase: 'transcribing' });
+    }
+  }
+
+  /** Deliver recording-only batches in capture order, including any text fallback on overflow. */
+  private deliverAudioBatches(): void {
+    while (this.audioDeliveries.length) {
+      const batch = this.audioDeliveries[0]!;
+      // WAV is ready immediately; a missing/over-limit WAV must first await ASR text.
+      if (!batch.blobs.length && batch.pending > 0 && this.recognitionWanted()) break;
+      this.audioDeliveries.shift();
+      batch.sent = true;
+      if (batch.blobs.length) {
+        this.counts.delivered++;
+        const label = this.ui.voice.recorded;
+        if (this.audioDisplay === batch) {
+          this.listenOpen = false;
+          this.server.sendPet({ t: 'listen', phase: 'heard', text: label, recordingId: batch.id });
+        }
+        batch.event = this.push('desktop-pet.speech', 'desktop-pet.voice', this.t.heardRecorded(this.userName), batch.trigger, { meta: { text: label }, blobs: batch.blobs });
+        this.showAudioTranscript(batch);
+        continue;
+      }
+      const text = joinSpeech(batch.text);
+      if (this.audioDisplay === batch) this.listenOpen = false;
+      if (text) {
+        this.counts.delivered++;
+        if (this.audioDisplay === batch) this.server.sendPet({ t: 'listen', phase: 'heard', text });
+        void this.push('desktop-pet.speech', 'desktop-pet.voice', this.t.heard(this.userName, text), batch.trigger, { meta: { text } });
+      } else {
+        const error = this.ui.voice.recordingUnavailable;
+        this.remember({ text: this.ui.voice.failedLine(error), at: Date.now(), ms: 0, dropped: true });
+        this.voiceFrame({ type: 'dropped', text: error, ms: 0 });
+        if (this.audioDisplay === batch) this.server.sendPet({ t: 'listen', phase: 'heard', text: error });
+      }
+    }
+  }
+
+  /** A transcript that arrives after its recording was delivered replaces the recording's line in the bubble and on the chat page; it is never delivered. */
+  private showAudioTranscript(batch: AudioSpeechBatch): void {
+    if (!batch.reported || !batch.sent || !batch.blobs.length || batch.transcriptShown) return;
+    batch.transcriptShown = true;
+    const text = joinSpeech(batch.text);
+    if (!text) return;
+    this.server.sendPet({ t: 'listen', phase: 'recording-text', recordingId: batch.id, text });
+    void batch.event?.then(async (e) => {
+      if (!e) return;
+      await this.record({ kind: 'transcript', cursor: e.cursor, text }, `转写了 #${e.cursor}:${text}`);
+      this.chat.broadcast({ t: 'transcript', cursor: e.cursor, text });
+    });
+  }
+
+  private finishAudioTranscript(batch: AudioSpeechBatch): void {
+    if (!batch.closed || batch.pending || batch.cancels !== this.cancels || !this.cfg.asr.enabled || batch.reported) return;
+    batch.reported = true;
+    for (const result of batch.reports.splice(0)) {
+      if (result.dropped) this.counts.dropped++;
+      const text = result.error ? this.ui.voice.failedLine(result.error) : result.text;
+      this.remember({ text, at: Date.now(), ms: result.ms, ...(result.dropped ? { dropped: true } : {}) });
+      this.voiceFrame({ type: result.dropped ? 'dropped' : 'text', text: result.error ?? result.text, ms: result.ms });
+    }
+    this.deliverAudioBatches();
+    this.showAudioTranscript(batch);
+  }
+
+  private clearAudioSettleTimer(): void {
+    if (this.audioSettleTimer) clearTimeout(this.audioSettleTimer);
+    this.audioSettleTimer = null;
+  }
+
+  /** Delivers at the capture boundary, waiting for ASR only for a text batch. */
   private schedulePack(): void {
-    const upstream = this.transcribing || this.queue.length > 0;
+    if (this.audioBatch) {
+      const remaining = this.segmenter.settleRemainingMs;
+      const hold = !this.committing && (this.segmenter.active || remaining > 0);
+      // The segmenter's silence clock advances only with frames. Each new frame resets this
+      // deadline; if frames stop during the closing pause, finish the inactive segment once.
+      if (hold && !this.segmenter.active && remaining > 0 && !this.audioSettleTimer) {
+        const batch = this.audioBatch;
+        this.audioSettleTimer = setTimeout(() => {
+          this.audioSettleTimer = null;
+          if (this.audioBatch !== batch || this.segmenter.active) return;
+          this.segmenter.flush();
+          this.schedulePack();
+        }, remaining);
+      }
+      if (!hold) {
+        const batch = this.audioBatch;
+        this.audioBatch = null;
+        this.committing = false;
+        this.listenOpen = false;
+        this.partial = '';
+        this.closeAudioBatch(batch);
+      }
+      return;
+    }
+    const upstream = this.textWork();
+    // A closed recording may be queued behind an older text fallback, even if its own ASR has finished.
+    // Keep the pending bubble open until that recording really has been delivered.
+    if (!upstream && !this.packer.pending && !this.segmenter.active && this.audioDisplay?.closed && !this.audioDisplay.sent) return;
     // a commit does not wait for the closing pause, nor for speech begun after it
     const hold = upstream || (!this.committing && (this.segmenter.active || this.segmenter.settleRemainingMs > 0));
     const text = this.committing && !upstream ? this.packer.take() : this.packer.due(hold);
@@ -1885,10 +2269,14 @@ export class DesktopPetWorld implements World {
       this.server.sendPet({ t: 'listen', phase: 'heard', text });
       // speech through the talk key stops the round; always listening also hears a TV or other people, so it only wakes
       const trigger = this.cfg.asr.mic.mode === 'always' ? 'flush' : 'interrupt';
-      void this.push('desktop-pet.speech', 'desktop-pet.voice', this.t.heard(this.userName, text), trigger, { meta: { text } });
+      const transcript = this.cfg.asr.recording.transcript;
+      const blobs = this.recording(transcript);
+      // the recognized text is left out only while the recording goes in its place
+      const heard = blobs.length && !transcript ? this.t.heardRecorded(this.userName) : this.t.heard(this.userName, text);
+      void this.push('desktop-pet.speech', 'desktop-pet.voice', heard, trigger, { meta: { text }, ...(blobs.length ? { blobs } : {}) });
       return;
     }
-    if (this.segmenter.active || this.transcribing || this.queue.length > 0) this.listenOpen = true;
+    if (this.segmenter.active || upstream) this.listenOpen = true;
     else if (!hold && !this.packer.pending && this.listenOpen && !this.talking) {
       // the episode ended with nothing worth delivering; an open talk key keeps it going
       this.listenOpen = false;
@@ -1950,7 +2338,7 @@ export class DesktopPetWorld implements World {
     void this.record({ kind: 'say', beats: beats.map((b) => ({ text: b.text, ...moodOf(b.actions, this.vocab()) })) }, beats.map((b) => b.text).join(''), shown.blobs);
     if (!spoken) return { text: this.t.imagesShown(shown.blobs.length, this.chat.size > 0) };
     const now = Date.now();
-    const selfSec = estimateSeconds(beats, this.cfg.window.bubbleSpeed, this.cfg.speech.enabled ? speechTextSteps : undefined);
+    const selfSec = estimateSeconds(beats, this.cfg.window.bubbleSpeed, this.cfg.speech.enabled ? speechTextSteps : undefined, this.cfg.window.sayBubbleHoldSec);
     this.sayEnds = this.sayEnds.filter((l) => l.at > now);
     const free = this.sayEnds.at(-1)?.at ?? now;
     const waitSec = (free - now) / 1000;
@@ -2111,10 +2499,11 @@ export class DesktopPetWorld implements World {
 
   private async act(args: Record<string, unknown>): Promise<ToolOutcome> {
     const list = Array.isArray(args.actions) ? args.actions : typeof args.actions === 'string' ? [args.actions] : [];
-    const vocab = this.vocab();
+    const vocab = this.fireworksOffered ? [...this.vocab(), FIREWORKS] : this.vocab();
     const { actions, dropped } = parseActions(list, vocab);
     if (!actions.length) return { text: this.t.actNone(dropped), failed: true };
     if (!this.server.sendPet({ t: 'act', id: nextId('c'), actions })) return this.notConnected('pet_act');
+    if (actions.includes(FIREWORKS.id)) this.fireworksOffered = false;
     const lasting = actions.filter((a) => vocab.find((v) => v.id === a)?.lasting);
     return { text: this.t.actReceipt(actions, lasting, dropped) };
   }
@@ -2196,7 +2585,7 @@ export class DesktopPetWorld implements World {
       },
       {
         label: c.voice,
-        state: !this.cfg.asr.enabled ? 'offline' : v?.phase === 'running' ? 'online' : v?.phase === 'starting' ? 'loading' : v?.phase === 'error' ? 'error' : 'offline',
+        state: !this.cfg.asr.enabled ? 'offline' : this.micWanted() ? 'online' : v?.phase === 'starting' ? 'loading' : v?.phase === 'error' ? 'error' : 'offline',
         hint: v?.detail ?? v?.phase ?? c.notStarted,
       },
       ...(this.cfg.cua.enabled ? [this.cua.lamp(language)] : []),
@@ -2235,7 +2624,7 @@ export class DesktopPetWorld implements World {
         // hides the window as the pet's menu does; it stays connected and comes back with openWindow
         case 'hideWindow': this.server.sendPet({ t: 'hide' }); return this.petState();
         // the tray's "click through": kept for this run only, and sent again to a window that reconnects
-        case 'setClickThrough': this.clickThrough = args[0] === true; this.server.sendPet({ t: 'prefs', clickThrough: this.clickThrough }); return this.petState();
+        case 'setClickThrough': this.setClickThrough(args[0] === true); return this.petState();
         case 'installElectron': void this.store.electron.install(); return this.petState();
         // the Habits page's custom picks (/api/config writes no list or map): `custom` and its picks in one write, as the person's change
         case 'setWakeKinds': {
@@ -2262,6 +2651,16 @@ export class DesktopPetWorld implements World {
           await this.syncHotkey();
           return this.petState();
         }
+        // the click-through pause key, set as the typing key is
+        case 'setThroughPauseKey': {
+          const raw = args[0] && typeof args[0] === 'object' ? args[0] as Record<string, unknown> : {};
+          const throughPauseKey: { enabled?: boolean; hotkey?: string } = {};
+          if (typeof raw.enabled === 'boolean') throughPauseKey.enabled = raw.enabled;
+          if (typeof raw.hotkey === 'string' && parseHotkey(raw.hotkey)) throughPauseKey.hotkey = raw.hotkey;
+          this.opts.persist({ throughPauseKey });
+          await this.syncThroughPauseKey();
+          return this.petState();
+        }
         case 'guide': {
           if (!this.opts.controls?.guide) throw new Error(this.ui.console.noGuide);
           this.opts.controls.guide();
@@ -2273,12 +2672,18 @@ export class DesktopPetWorld implements World {
       switch (method) {
         case 'state': return this.voiceState();
         case 'install': void this.installVoice(); return this.voiceState();
-        case 'start': await this.startVoiceBackend(); return this.voiceState();
-        case 'stop': await this.stopVoiceBackend(); return this.voiceState();
+        case 'start':
+          this.opts.persist({ asr: { serviceEnabled: true } });
+          await this.startVoiceBackend();
+          return this.voiceState();
+        case 'stop':
+          this.opts.persist({ asr: { serviceEnabled: false } });
+          await this.stopVoiceBackend();
+          return this.voiceState();
         case 'setEngine': {
           const engine = args[0];
           if (engine === 'funasr' || engine === 'whisper' || engine === 'system' || engine === 'api') this.opts.persist({ asr: { engine } });
-          if (this.cfg.asr.enabled) await this.startVoiceBackend();
+          if (this.recognitionWanted()) await this.startVoiceBackend();
           return this.voiceState();
         }
         // the transcription service: address and model go to the config, the API Key to the deployment's secrets
@@ -2289,13 +2694,22 @@ export class DesktopPetWorld implements World {
           if (typeof raw.model === 'string') api.model = raw.model.trim();
           if (Object.keys(api).length) this.opts.persist({ asr: { api } });
           if (typeof raw.key === 'string' && raw.key.trim()) this.opts.storeAsrApiKey?.(raw.key.trim());
-          if (this.cfg.asr.enabled && this.engine() === 'api') await this.startVoiceBackend();
+          if (this.recognitionWanted() && this.engine() === 'api') await this.startVoiceBackend();
           return this.voiceState();
         }
         case 'setEnabled': this.savePrefs({ mic: args[0] === true }); return this.voiceState();
         case 'setMic': {
           this.savePrefs({ micSettings: args[0] });
           await this.syncHotkey();
+          return this.voiceState();
+        }
+        case 'setRecording': {
+          const raw = args[0] && typeof args[0] === 'object' ? args[0] as Record<string, unknown> : {};
+          const recording: Partial<DesktopPetConfigSection['asr']['recording']> = {};
+          if (typeof raw.enabled === 'boolean') recording.enabled = raw.enabled;
+          if (typeof raw.transcript === 'boolean') recording.transcript = raw.transcript;
+          if (Number.isInteger(raw.maxMinutes)) recording.maxMinutes = Math.max(RECORDING_MINUTES_MIN, Math.min(RECORDING_MINUTES_MAX, raw.maxMinutes as number));
+          if (Object.keys(recording).length) this.opts.persist({ asr: { recording } });
           return this.voiceState();
         }
         // the meter's mark; the segmenter reads the live section, so the next frame is measured against it
@@ -2317,7 +2731,7 @@ export class DesktopPetWorld implements World {
     if (slot.state().phase !== 'ready') { this.syncPrefs(); return; }
     // downloading the model is choosing it
     if (this.engine() !== engine) this.opts.persist({ asr: { engine } });
-    if (this.cfg.asr.enabled) await this.startVoiceBackend();
+    if (this.recognitionWanted()) await this.startVoiceBackend();
     else this.syncPrefs();
   }
 
@@ -2344,6 +2758,11 @@ export class DesktopPetWorld implements World {
       selfAdjust: { mode: selfAdjustMode(this.cfg.selfAdjust), custom: this.selfCustom() },
       /** The Habits page's typing key: the setting, the keys named in the app language, and why it cannot be read. */
       typeKey: { ...this.cfg.typeKey, keyLabel: comboLabel(this.cfg.typeKey.hotkey, process.platform, this.ui), problem: this.typeKeyProblem },
+      /** The Habits page's click-through pause key, as `typeKey`. */
+      throughPauseKey: {
+        ...this.cfg.throughPauseKey, keyLabel: comboLabel(this.cfg.throughPauseKey.hotkey, process.platform, this.ui),
+        problem: this.throughPauseKeyProblem ?? (this.throughPauseSharesTalk() ? this.ui.throughPauseKey.sharesTalk : null),
+      },
     };
   }
 
@@ -2357,6 +2776,7 @@ export class DesktopPetWorld implements World {
     const model = this.store[modelEngine];
     return {
       enabled: this.cfg.asr.enabled,
+      serviceEnabled: this.cfg.asr.serviceEnabled !== false,
       engine: this.engine(),
       engineSetting: this.cfg.asr.engine,
       systemSupported: systemRecognizerSupported(),
@@ -2375,6 +2795,12 @@ export class DesktopPetWorld implements World {
         hotkeyProblem: this.hotkeyProblem,
         open: this.gateOpen(),
         devices: this.devices,
+      },
+      /** `asr.recording`, the range of its `maxMinutes`, and whether the current endpoint takes the recording. */
+      recording: {
+        ...this.cfg.asr.recording,
+        range: [RECORDING_MINUTES_MIN, RECORDING_MINUTES_MAX],
+        endpointTakesAudio: this.host?.modelFacts.accepts('audio/wav') === true,
       },
       level: this.level,
       thresholdDb: this.cfg.asr.segment.thresholdDb,

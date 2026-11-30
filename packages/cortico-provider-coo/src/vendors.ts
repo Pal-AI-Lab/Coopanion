@@ -71,12 +71,19 @@ export interface Vendor {
   effort?: EffortMap;
   /** Replaces `effort` and `Site.effort` for these models. */
   modelEffort?: Readonly<Record<string, EffortMap>>;
+  /** The level a new endpoint starts on; unset starts on high. */
+  defaultEffort?: Effort;
   /** The service streams reasoning in Responses events the standard parser rejects; see `LenientReasoningAssembly`. */
   lenientReasoning?: true;
   /** Responses fallback: read the full resource before exposing tools when streamed item completion is unreliable. */
   nonStreamingResponses?: true;
   /** Responses: `function_call_output.output` takes a string only, so images in tool results go in a user message after them. */
   toolOutputText?: true;
+  /**
+   * Responses: audio attachments go as `input_audio` parts (`withAudio` in responses.ts) to an endpoint
+   * marked multimodal, which decides it as it does for a Gemini endpoint; there is no per-model list.
+   */
+  audioInput?: true;
   /** Responses: past reasoning goes back as the signed blocks the service returned, not as text. */
   encryptedReasoning?: true;
   /**
@@ -174,6 +181,7 @@ export const VENDORS: readonly Vendor[] = [
     sites: { global: { baseUrl: 'https://ark.cn-beijing.volces.com/api/v3', protocol: 'responses', keyUrl: 'https://ark.volcengine.com/region:cn-beijing/apikey' } },
     model: 'doubao-seed-2-1-lite-260915', models: ['doubao-seed-2-0-mini-260428'],
     vision: ['doubao-seed-2-1-lite-260915', 'doubao-seed-2-0-mini-260428'],
+    audioInput: true,
   },
   {
     // takes none / minimal / low / medium / high; on MiniMax-M3 any level but none turns reasoning on without setting its depth
@@ -237,12 +245,17 @@ export const VENDORS: readonly Vendor[] = [
     vision: ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'],
   },
   {
-    // thinking is sent in the Gemini API's own form (`thinkingConfig` in gemini/wire.ts); the Pro model is a preview
+    // thinking is sent in the Gemini API's own form (`thinkingConfig` in gemini/wire.ts); the Pro model is a preview;
+    // the four Gemini 4 models read 2026-11-19: all stable, input text, image, video, audio and PDF
     id: 'gemini', names: brand('Gemini'), keyHint: PASTE_KEY, secret: 'GEMINI_API_KEY',
     sites: { global: { baseUrl: 'https://generativelanguage.googleapis.com/v1beta', protocol: 'gemini', keyUrl: 'https://aistudio.google.com/apikey' } },
-    model: 'gemini-3.5-flash-lite', models: ['gemini-3.8-flash', 'gemini-3.1-pro-preview'],
-    vision: ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.1-pro-preview'],
-    contextWindows: { 'gemini-3.5-flash-lite': 1_048_576, 'gemini-3.8-flash': 1_048_576, 'gemini-3.1-pro-preview': 1_048_576 },
+    defaultEffort: 'low',
+    model: 'gemini-4-hydrogen', models: ['gemini-4-argon', 'gemini-4-carbon', 'gemini-4-neon', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro-preview'],
+    vision: ['gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-4-neon', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.1-pro-preview'],
+    contextWindows: {
+      'gemini-4-hydrogen': 1_048_576, 'gemini-4-argon': 1_048_576, 'gemini-4-carbon': 1_048_576, 'gemini-4-neon': 1_048_576,
+      'gemini-3.5-flash-lite': 1_048_576, 'gemini-3.8-flash': 1_048_576, 'gemini-3.1-pro-preview': 1_048_576,
+    },
   },
   {
     // grok-4.3 takes none / low / medium / high / xhigh; grok-4.7 always reasons and takes low / medium / high / xhigh
@@ -349,7 +362,7 @@ export function vendorEntry(v: Vendor, model = v.model, region: Region = 'cn') {
     kind: 'coo',
     baseUrl: siteOf(v, region).baseUrl,
     secret: v.secret,
-    spec: { model, thinking: true, reasoningEffort: 'high', maxTokens: 8192 },
+    spec: { model, thinking: true, reasoningEffort: v.defaultEffort ?? 'high', maxTokens: 8192 },
     multimodal: (v.vision ?? []).includes(model),
     pricing: [],
     options: {},

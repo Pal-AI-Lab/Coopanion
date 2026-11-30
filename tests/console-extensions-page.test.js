@@ -14,6 +14,7 @@ const { mountExtensionContent, parseInstallInput, arrangeHits, restartOutcome, o
 const { mountWorlds } = await import('../console/advanced/features/worlds/index.ts');
 const { worldLibrary } = await import('../console/advanced/features/worlds/library.ts');
 const { mountProviders } = await import('../console/advanced/features/providers/index.ts');
+const { ConsolePageHost } = await import('../console/advanced/console-pages/host.ts');
 const { S: extensionStrings } = await import('../console/advanced/features/extensions/strings.ts');
 const { S: providerStrings } = await import('../console/advanced/features/providers/strings.ts');
 const { S: worldStrings } = await import('../console/advanced/features/worlds/strings.ts');
@@ -178,6 +179,51 @@ const switchTo = async (ctx, kind) => {
   await flush();
 };
 const filterMarket = (root, value) => { const input = root.querySelector('.world-catalog input[type=search]'); input.value = value; input.dispatchEvent(new Event('input')); };
+
+it('cancels a loading World details drawer and preserves settings when reopened', async () => {
+  stub({ detail: { name: 'alpha-mod', description: 'Fixture package details' } });
+  const fetch = globalThis.fetch;
+  const { promise: listReady, resolve: finishList } = Promise.withResolvers();
+  vi.stubGlobal('fetch', (url, init) => String(url) === '/api/extensions' ? listReady.then(() => fetch(url, init)) : fetch(url, init));
+  const { ctx, root, lifecycle } = mkCtx();
+  lives.push(lifecycle);
+  const host = new ConsolePageHost({
+    doc: document, root, overlayHost: document.body, router: ctx.router,
+    fetchManifest: async () => ({
+      protocolVersion: CONSOLE_PROTOCOL_VERSION,
+      framework: { capabilities: { extensions: true } },
+      providers: [{ id: 'world:alpha', kind: 'world', label: '甲扩展', availability: 'active', panels: [{ id: 'main', title: 'Main' }] }],
+    }),
+    loader: { resolvePanel: async () => ({ mount: ({ root }) => { root.append(document.createElement('input')); } }) },
+    memo: { get: (_, fallback) => fallback, set() {} },
+    onError: (error) => { throw error; },
+  });
+  lifecycle.add(() => host.unmount());
+  await host.load();
+  await host.show('world:alpha');
+  const input = root.querySelector('.panelslot input');
+  input.value = 'Unsubmitted settings';
+  const info = root.querySelector('.pagetitle-identity button');
+  const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  info.click();
+  info.click();
+  expect(document.querySelectorAll('.extension-detail')).toHaveLength(1);
+  expect(document.activeElement.closest('[role=dialog]')).toBeTruthy();
+  escape(); finishList(); await flush();
+  expect(document.querySelector('.extension-detail')).toBeNull();
+  expect(document.activeElement).toBe(info);
+
+  info.click();
+  await vi.waitFor(() => expect(document.querySelector('.extension-intro')?.textContent).toBe('Fixture package details'));
+  const confirmation = ctx.ui.confirm({ title: 'Confirm update' });
+  escape();
+  expect(await confirmation).toBe(false);
+  expect(document.querySelector('.extension-detail')).toBeTruthy();
+  escape();
+  expect(document.querySelector('.extension-detail')).toBeNull();
+  expect(root.querySelector('.panelslot input').value).toBe('Unsubmitted settings');
+});
+
 describe('package authors', () => {
   const detailAuthor = () => [...document.querySelectorAll('.extension-detail .kvtable tr')]
     .find(row => row.children[0].textContent === '作者')?.children[1].textContent;
@@ -1200,6 +1246,58 @@ describe('World library and catalog', () => {
     root.querySelector('.world-market [aria-label="清除筛选"]').click(); await flush();
     expect(root.querySelectorAll('.world-catalog .extension-market-card')).toHaveLength(2);
     expect(category('all').getAttribute('aria-pressed')).toBe('true');
+  });
+  it('shows a sidebar tag without a hint in full on hover only while a word of it is cut', async () => {
+    const index = { tags: { lengthy: { label: 'Lengthy caution', style: 'notice' } } };
+    const { root } = await openWorlds({ hits: { hits: [{ ...HITS.hits[0], tags: ['lengthy'] }], index } });
+    const row = root.querySelector('.world-catalog-filters .extension-tagbar .extension-tag.is-exclusion');
+    const shown = () => [...root.ownerDocument.querySelectorAll('.extension-hint')].some(tip => tip.textContent === 'Lengthy caution');
+    expect(row.querySelector('.extension-tag-help')).toBeNull();
+    row.dispatchEvent(new PointerEvent('pointerenter'));
+    expect(shown()).toBe(false);
+    row.dispatchEvent(new PointerEvent('pointerleave'));
+    // The test window has no layout: the first word is made wider than its box.
+    const word = row.querySelector('.extension-tag-word');
+    Object.defineProperties(word, { scrollWidth: { value: 120 }, clientWidth: { value: 80 } });
+    row.dispatchEvent(new PointerEvent('pointerenter'));
+    expect(shown()).toBe(true);
+  });
+  it('keeps each word of a sidebar tag whole, puts the question mark after the last one and restores the name when the row is left', async () => {
+    const index = { tags: { experimental: { label: 'Experimental feature', style: 'notice', hint: 'Still changing' } } };
+    const { root } = await openWorlds({ hits: { hits: [{ ...HITS.hits[0], tags: ['experimental'] }], index } });
+    const row = root.querySelector('.world-catalog-filters .extension-tagbar .extension-tag.is-exclusion');
+    const name = row.querySelector('.extension-tag-name');
+    expect(name.textContent).toBe('Experimental feature');
+    expect([...name.querySelectorAll('.extension-tag-word')].map(word => word.textContent)).toEqual(['Experimental', 'feature']);
+    expect(name.querySelector('.extension-tag-tail .extension-tag-word').textContent).toBe('feature');
+    expect(name.querySelector('.extension-tag-word + .extension-tag-help')).not.toBeNull();
+    expect(row.getAttribute('aria-description')).toBe('Still changing');
+    // jsdom has no layout: every box is empty, so nothing is cut and only the structure is checked.
+    const hadRect = 'getBoundingClientRect' in Range.prototype;
+    if (!hadRect) Range.prototype.getBoundingClientRect = () => new DOMRect();
+    try { row.dispatchEvent(new PointerEvent('pointerenter')); } finally { if (!hadRect) delete Range.prototype.getBoundingClientRect; }
+    expect(row.classList.contains('is-hinting')).toBe(true);
+    expect(name.textContent).toBe('Experimental feature');
+    row.dispatchEvent(new PointerEvent('pointerleave'));
+    expect(row.classList.contains('is-hinting')).toBe(false);
+    expect(name.querySelector('.extension-tag-tail .extension-tag-word').textContent).toBe('feature');
+    expect(root.querySelector('.extension-market-card .extension-tag-help')).toBeNull();
+    // Clicking redraws the sidebar under the pointer: the new row shows its mark without waiting for a pointerenter.
+    const rowAt = () => root.querySelector('.world-catalog-filters .extension-tagbar .extension-tag.is-exclusion');
+    const originalPoint = document.elementFromPoint;
+    document.elementFromPoint = () => rowAt().querySelector('.extension-tag-word');
+    if (!hadRect) Range.prototype.getBoundingClientRect = () => new DOMRect();
+    try {
+      row.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5 }));
+      row.click(); await flush();
+      expect(rowAt()).not.toBe(row);
+      expect(rowAt().classList.contains('is-excluded')).toBe(true);
+      expect(rowAt().classList.contains('is-hinting')).toBe(true);
+      rowAt().click(); await flush();
+    } finally {
+      if (originalPoint) document.elementFromPoint = originalPoint; else delete document.elementFromPoint;
+      if (!hadRect) delete Range.prototype.getBoundingClientRect;
+    }
   });
   it.each(['world', 'provider'])('keeps %s market nodes, focus and scrolling when the install source changes', async kind => {
     const { root, ctx } = await openWorlds();

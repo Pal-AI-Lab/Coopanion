@@ -25,6 +25,7 @@ interface PetState {
 }
 interface VoiceState {
   enabled: boolean;
+  serviceEnabled: boolean;
   /** The engine in force, and the setting it came from */
   engine: Engine;
   engineSetting: Engine;
@@ -46,6 +47,8 @@ interface VoiceState {
     open: boolean;
     devices: Array<{ id: string; label: string }>;
   };
+  /** `asr.recording`; `range` is the allowed `maxMinutes`. */
+  recording: { enabled: boolean; transcript: boolean; maxMinutes: number; range: [number, number]; endpointTakesAudio: boolean };
   level: number;
   thresholdDb: number;
   recent: Array<{ text: string; at: number; ms: number; dropped?: boolean }>;
@@ -59,12 +62,13 @@ const MB = (n: number) => `${Math.round(n / 1048576)} MB`;
 const progress = (a: Artifact) => (a.total ? `${Math.round((a.done / a.total) * 100)}%` : MB(a.done));
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-function statusRow(ctx: WebUiPanelContext, name: string) {
+/** `note`: the detail explains the setting, shown whole in the text font; otherwise it is a status line cut to two lines. */
+function statusRow(ctx: WebUiPanelContext, name: string, note = false) {
   const { ui } = ctx;
   const row = ui.h('div', 'mountrow');
   const dot = ui.h('span', 'navdot');
   const state = ui.h('span', 'mstate', '—');
-  const detail = ui.h('span', 'mdetail');
+  const detail = ui.h('span', note ? 'mdetail pet-note' : 'mdetail');
   const acts = ui.h('span', 'macts');
   row.append(dot, ui.h('span', 'mname', name), state, detail, acts);
   return {
@@ -192,7 +196,7 @@ const voicePanel: WebUiPanel = {
     master.append(masterText, enabled);
     const settings = ui.h('div', 'pet-voicebody');
 
-    const eng = statusRow(ctx, t.engine);
+    const eng = statusRow(ctx, t.engine, true);
     const engineSel = ui.select();
     eng.acts.append(engineSel);
 
@@ -210,18 +214,38 @@ const voicePanel: WebUiPanel = {
     const deviceSel = ui.select();
     micRow.acts.append(deviceSel);
 
-    const modeRow = statusRow(ctx, t.mode);
+    const modeRow = statusRow(ctx, t.mode, true);
     const modeSel = ui.select();
     modeSel.replaceChildren(...(Object.keys(t.modes) as MicMode[]).map((m) => { const o = ui.h('option', null, t.modes[m]); o.value = m; return o; }));
     const pressSel = ui.select();
     modeRow.acts.append(modeSel, pressSel);
     // hold mode only: the microphone opens with the talk key
-    const onPressRow = statusRow(ctx, t.openOnPress);
+    const onPressRow = statusRow(ctx, t.openOnPress, true);
     const onPress = ui.h('input', 'pet-switch');
     onPress.type = 'checkbox';
     onPress.setAttribute('role', 'switch');
     onPress.addEventListener('change', () => void call('setMic', onPress, [{ openOnPress: onPress.checked }])());
     onPressRow.acts.append(onPress);
+    const switchIn = (row: ReturnType<typeof statusRow>, change: (on: boolean) => void) => {
+      const input = ui.h('input', 'pet-switch');
+      input.type = 'checkbox';
+      input.setAttribute('role', 'switch');
+      input.addEventListener('change', () => change(input.checked));
+      row.acts.append(input);
+      return input;
+    };
+    const recRow = statusRow(ctx, t.recording, true);
+    const rec = switchIn(recRow, (enabled) => void call('setRecording', rec, [{ enabled }])());
+    // the transcript and the limit only matter while a recording goes along
+    const transcriptRow = statusRow(ctx, t.transcript, true);
+    const transcript = switchIn(transcriptRow, (on) => void call('setRecording', transcript, [{ transcript: on }])());
+    const maxRow = statusRow(ctx, t.recordingMax, true);
+    const maxInput = ui.input({
+      type: 'number', cls: 'pet-minutes',
+      onChange: (value) => void call('setRecording', maxInput, [{ maxMinutes: Number(value) }])(),
+    });
+    maxInput.step = '1';
+    maxRow.acts.append(maxInput, ui.h('span', 'pet-unit', t.minutes));
     // the talk key has a row of its own above how it listens: the key, and a button to set another
     const keyRow = statusRow(ctx, t.talkKeyName);
     const keyBtn = ui.button(t.changeKey, { size: 'sm' });
@@ -247,7 +271,7 @@ const voicePanel: WebUiPanel = {
     meterRow.append(meterDot, ui.h('span', 'mname', t.level), meterWrap);
 
     const log = ui.log({ max: 100, empty: t.noResults });
-    settings.append(eng.row, srv.row, rt.row, ...api.rows, micRow.row, keyRow.row, modeRow.row, onPressRow.row, meterRow);
+    settings.append(eng.row, srv.row, rt.row, ...api.rows, micRow.row, keyRow.row, modeRow.row, onPressRow.row, meterRow, recRow.row, transcriptRow.row, maxRow.row);
     s.append(master, settings);
     const results = ui.sheet({ title: t.results, desc: t.resultsHint });
     results.body.append(log.el);
@@ -270,7 +294,10 @@ const voicePanel: WebUiPanel = {
       enabled.checked = next.enabled;
       master.classList.toggle('on', next.enabled);
       const onPressOn = next.input.mode === 'hold' && next.input.openOnPress;
-      masterHint.textContent = !next.enabled ? t.disabledHint : onPressOn ? t.enabledHintOnPress : t.enabledHint;
+      const audioOnly = next.recording.enabled && next.recording.endpointTakesAudio && !next.recording.transcript;
+      masterHint.textContent = !next.enabled ? t.disabledHint
+        : !next.serviceEnabled && !audioOnly ? text.voice.serviceStopped
+          : onPressOn ? t.enabledHintOnPress : t.enabledHint;
       settings.classList.toggle('off', !next.enabled);
       const engines: Partial<Record<Engine, string>> = { funasr: t.funasr, whisper: t.whisper };
       // Windows' own recognizer exists only there
@@ -283,13 +310,14 @@ const voicePanel: WebUiPanel = {
       if (document.activeElement !== engineSel) engineSel.value = next.engine;
       eng.set(ENGINE_NAMES[next.engine] ?? (next.engine === 'api' ? t.apiName : t.system), 'on', { funasr: t.funasrHint, whisper: t.whisperHint, system: t.systemHint, api: t.apiHint }[next.engine]);
       const sv = next.server;
-      if (!sv) srv.set('—', 'off');
+      if (!next.serviceEnabled) srv.set(t.stopped, 'off');
+      else if (!sv) srv.set('—', 'off');
       else if (sv.phase === 'running') srv.set(t.ready, 'on', sv.url);
       else if (sv.phase === 'starting') srv.set(t.starting, 'busy', sv.url);
       else if (sv.phase === 'error') srv.set(t.error, 'bad', sv.detail ?? '');
       else srv.set(t.stopped, 'off', sv.url);
-      btnStart.disabled = !next.enabled || sv?.phase === 'running' || sv?.phase === 'starting';
-      btnStop.disabled = sv?.phase !== 'running';
+      btnStart.disabled = !next.enabled || (next.serviceEnabled && (sv?.phase === 'running' || sv?.phase === 'starting'));
+      btnStop.disabled = !next.enabled || !next.serviceEnabled;
 
       const m = next.model;
       if (m.phase === 'working') rt.set(t.downloading(progress(m)), 'busy', m.detail ?? '');
@@ -332,6 +360,16 @@ const voicePanel: WebUiPanel = {
       onPressRow.row.style.display = input.mode === 'hold' ? '' : 'none';
       onPress.checked = input.openOnPress;
       onPressRow.set(input.openOnPress ? t.switchOn : t.switchOff, input.openOnPress ? 'on' : 'off', t.openOnPressHint);
+      const r = next.recording;
+      const goes = r.enabled && r.endpointTakesAudio;
+      rec.checked = r.enabled;
+      recRow.set(r.enabled ? t.switchOn : t.switchOff, goes ? 'on' : 'off', r.endpointTakesAudio ? t.recordingHint : t.recordingNoAudio);
+      transcriptRow.row.style.display = maxRow.row.style.display = goes ? '' : 'none';
+      transcript.checked = r.transcript;
+      transcriptRow.set(r.transcript ? t.switchOn : t.switchOff, r.transcript ? 'on' : 'off', t.transcriptHint);
+      [maxInput.min, maxInput.max] = r.range.map(String) as [string, string];
+      if (document.activeElement !== maxInput) maxInput.value = String(r.maxMinutes);
+      maxRow.set('', 'on', t.recordingMaxHint);
       // the loudness threshold only decides where speech starts when the key is not held down
       mark.hidden = input.mode === 'hold';
       if (document.activeElement !== mark) placeMark(next.thresholdDb);
