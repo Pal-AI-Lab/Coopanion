@@ -226,13 +226,6 @@ export async function imeTextWriter(text: string, cancelled: () => boolean) {
   if (!/(?=[^\x00-\x7f])\p{P}/u.test(text)) return;
   const foreground = GetForegroundWindow();
   if (!foreground) return;
-  const pid = [0];
-  const thread = GetWindowThreadProcessId(foreground, pid);
-  if (!thread) return;
-  const layout = GetKeyboardLayout(thread);
-  const app = processName(pid[0]);
-  if (!app || isTerminal(app)) return;
-
   const focus = () => {
     const gui = { cbSize: koffi.sizeof(GUITHREADINFO), flags: 0, hwndActive: null, hwndFocus: null };
     if (!GetGUIThreadInfo(0, gui) || !gui.hwndFocus || !gui.hwndActive
@@ -241,6 +234,12 @@ export async function imeTextWriter(text: string, cancelled: () => boolean) {
   };
   const window = focus();
   if (!window || !IsWindowUnicode(window)) return;
+  const pid = [0];
+  const thread = GetWindowThreadProcessId(window, pid);
+  if (!thread) return;
+  const layout = GetKeyboardLayout(thread);
+  const app = processName(pid[0]);
+  if (!app || isTerminal(app)) return;
   const ime = ImmGetDefaultIMEWnd(window);
   const open = [0];
   // WM_IME_CONTROL / IMC_GETOPENSTATUS reads the mode of the foreground control.
@@ -250,12 +249,12 @@ export async function imeTextWriter(text: string, cancelled: () => boolean) {
     const current = focus();
     return current && koffi.address(current) === koffi.address(window);
   };
-  const code = [0];
-  const wantsChars = SendMessageTimeoutW(window, 0x0087, 0, 0, SMTO_ABORTIFHUNG, 250, code) && (code[0] & 0x80);
+  const code: Array<number | bigint> = [0];
+  const wantsChars = SendMessageTimeoutW(window, 0x0087, 0, 0, SMTO_ABORTIFHUNG, 250, code) && (BigInt(code[0]) & 0x80n);
   let selection: import('./win32-text-selection.ts').FocusedSelection | undefined;
   if (wantsChars) {
     // A dialog may consume Enter before it reaches its edit control.
-    if (text.includes('\n') && (!SendMessageTimeoutW(window, 0x0087, 13, 0, SMTO_ABORTIFHUNG, 250, code) || !(code[0] & 4))) return;
+    if (text.includes('\n') && (!SendMessageTimeoutW(window, 0x0087, 13, 0, SMTO_ABORTIFHUNG, 250, code) || !(BigInt(code[0]) & 4n))) return;
   } else {
     const { writableSelection } = await import('./win32-text-selection.ts');
     // A provider may initialize its accessibility tree on the first focus query.
@@ -268,6 +267,23 @@ export async function imeTextWriter(text: string, cancelled: () => boolean) {
     if (!selection) {
       if (!sameControl()) return { write: () => 0, close: () => {} };
       return;
+    }
+    // Windowless XAML editors may not route window messages to their focused element.
+    if (selection.framework === 'XAML' && !selection.nativeWindow) {
+      const target = selection;
+      return {
+        keyboard: true,
+        write: (chunk: string) => {
+          let sent = 0;
+          for (const char of chunk) {
+            if (!sameControl() || GetKeyboardLayout(thread) !== layout || !target.focused()) break;
+            typeUnicode(char);
+            sent++;
+          }
+          return sent;
+        },
+        close: () => target.close(),
+      };
     }
   }
   // 仅向拥有焦点 HWND 的编辑器发送已确认的 IME 字符。虚拟子控件由宿主分派 WM_CHAR。

@@ -21,8 +21,8 @@
 import type { Button, ChildToMain, EngineRequest, HoldResult, InputResult, MainToChild, ScreenInfo, ScreenshotResult, Target, TypeResult, WindowEntry, Yield, ZoomResult } from './engine-ipc.ts';
 import type { KeyCode } from './engine/keys.ts';
 // the operating system's own calls: Win32 on Windows, CoreGraphics and AppleScript on macOS, X11 on Linux
-const windows = process.platform === 'win32' ? await import('./engine/win32.ts') : undefined;
-const os = windows ?? (process.platform === 'darwin' ? await import('./engine/darwin.ts') : await import('./engine/linux.ts'));
+const windows: typeof import('./engine/win32.ts') | undefined = process.platform === 'win32' ? await import('./engine/win32.ts') : undefined;
+const os: Omit<typeof import('./engine/win32.ts'), 'imeTextWriter'> = windows ?? (process.platform === 'darwin' ? await import('./engine/darwin.ts') : await import('./engine/linux.ts'));
 import { downscale, drawCursor, encodeJpeg, fit } from './engine/image.ts';
 import { EngineFailure } from './engine/fail.ts';
 import { crop, displayAt, layoutOf, ordered, physicalSize, toLocal, toNative, type NativeDisplay } from './engine/display.ts';
@@ -189,10 +189,11 @@ async function handle(req: EngineRequest, cancelled: Cancelled): Promise<unknown
       }
     }); }
     case 'type': {
+      const w = await waitIdle(req.yield, cancelled, userActivity);
+      if (w.yielded || w.cancelled) return { ...info(), ...w, typed: 0, stoppedBy: null } satisfies TypeResult;
       const writer = await windows?.imeTextWriter(req.text, cancelled);
       try {
-        const w = await waitIdle(req.yield, cancelled, userActivity);
-        if (w.yielded || w.cancelled) return { ...info(), ...w, typed: 0, stoppedBy: null } satisfies TypeResult;
+        if (cancelled()) return { ...info(), ...w, typed: 0, stoppedBy: 'cancel' } satisfies TypeResult;
         const graphemes = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(req.text)].map((s) => s.segment);
         let typed = 0;
         let stoppedBy: TypeResult['stoppedBy'] = null;
@@ -211,7 +212,8 @@ async function handle(req: EngineRequest, cancelled: Cancelled): Promise<unknown
           if (writer) {
             const sent = writer.write(chunk);
             typed += sent;
-            if (sent < count) { stoppedBy = 'user'; break; }
+            if ('keyboard' in writer && writer.keyboard && sent > 0) markOwn();
+            if (sent < count) { stoppedBy = cancelled() ? 'cancel' : 'target'; break; }
           } else {
             os.typeUnicode(chunk);
             typed += count;

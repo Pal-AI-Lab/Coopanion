@@ -20,6 +20,7 @@ const processId = method(20, 'long __stdcall CurrentProcessId(void *, _Out_ int 
 const hasFocus = method(26, 'long __stdcall CurrentHasKeyboardFocus(void *, _Out_ int *)');
 const isPassword = method(35, 'long __stdcall CurrentIsPassword(void *, _Out_ int *)');
 const nativeWindowHandle = method(36, 'long __stdcall CurrentNativeWindowHandle(void *, _Out_ void **)');
+const frameworkId = method(40, 'long __stdcall CurrentFrameworkId(void *, _Out_ void **)');
 const selection = method(5, 'long __stdcall GetSelection(void *, _Out_ void **)');
 const length = method(3, 'long __stdcall RangeCount(void *, _Out_ int *)');
 const rangeAt = method(4, 'long __stdcall RangeAt(void *, int, _Out_ void **)');
@@ -31,6 +32,8 @@ const uninitialize = ole.func('void __stdcall CoUninitialize()');
 const create = ole.func('long __stdcall CoCreateInstance(void *, void *, uint32_t, void *, _Out_ void **)');
 const parseGuid = ole.func('long __stdcall CLSIDFromString(str16 text, void *guid)');
 const clearVariant = koffi.load('oleaut32.dll').func('long __stdcall VariantClear(void *)');
+const freeString = koffi.load('oleaut32.dll').func('void __stdcall SysFreeString(void *)');
+const stringLength = koffi.load('oleaut32.dll').func('uint32_t __stdcall SysStringLen(void *)');
 function guid(text: string): Buffer {
   const buf = Buffer.alloc(16);
   parseGuid(text, buf);
@@ -53,7 +56,7 @@ function automation() {
   return client;
 }
 
-export interface FocusedSelection { nativeWindow: unknown; focused(): boolean; close(): void }
+export interface FocusedSelection { nativeWindow: unknown; framework: string | null; focused(): boolean; close(): void }
 
 export function writableSelection(pid: number): FocusedSelection | undefined {
   const uia = automation();
@@ -78,8 +81,14 @@ export function writableSelection(pid: number): FocusedSelection | undefined {
     } finally { clearVariant(value); }
     const hwnd = [null];
     const nativeWindow = nativeWindowHandle(target, hwnd) === 0 ? hwnd[0] : null;
+    const name = [null];
+    let framework: string | null = null;
+    try {
+      const status = frameworkId(target, name);
+      if (status === 0 && name[0]) framework = String.fromCharCode(...koffi.decode(name[0], 'uint16_t', stringLength(name[0])));
+    } finally { if (name[0]) freeString(name[0]); }
     retained = true;
-    return { nativeWindow, focused, close: () => release(target) };
+    return { nativeWindow, framework, focused, close: () => release(target) };
   } finally {
     for (const ptr of [range[0], ranges[0], pattern[0]]) if (ptr) release(ptr);
     if (!retained) release(target);

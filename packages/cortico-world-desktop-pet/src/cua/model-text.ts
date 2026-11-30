@@ -96,7 +96,7 @@ const zh = {
     return `已在 (${x}, ${y}) 滚动${parts.join('、')}。`;
   },
   typeEmpty: 'text 是空的。',
-  typedPart: (typed: number, total: number, by: 'cancel' | 'user') => `已发送 ${typed}/${total} 个字符:${by === 'cancel' ? '收到打断' : '用户开始操作'},输入已停止。继续前请核对输入框末尾。`,
+  typedPart: (typed: number, total: number, by: 'cancel' | 'user' | 'target') => `已发送 ${typed}/${total} 个字符:${by === 'cancel' ? '收到打断' : by === 'user' ? '用户开始操作' : '焦点或键盘布局发生变化'},输入已停止。继续前请核对输入框末尾。`,
   typed: (total: number) => `已发送 ${total} 个字符，请核对输入框内容。`,
   keyBad: (why: string) => `${why}。`,
   keyUnknown: (name: string) => `不认识的键「${name}」`,
@@ -212,7 +212,7 @@ const en: typeof zh = {
     return `Scrolled ${parts.join(' and ')} at (${x}, ${y}).`;
   },
   typeEmpty: 'text is empty.',
-  typedPart: (typed, total, by) => `Sent ${typed}/${total} characters before ${by === 'cancel' ? 'the interrupt' : 'the person took over'}. Check the end of the field before continuing.`,
+  typedPart: (typed, total, by) => `Sent ${typed}/${total} characters before ${by === 'cancel' ? 'the interrupt' : by === 'user' ? 'the person took over' : 'the focus or keyboard layout changed'}. Check the end of the field before continuing.`,
   typed: (total) => `Sent ${total} character${total === 1 ? '' : 's'}. Check the field's contents.`,
   keyBad: (why) => `${why}.`,
   keyUnknown: (name) => `unknown key "${name}"`,

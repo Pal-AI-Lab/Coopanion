@@ -582,7 +582,7 @@ export class Cua {
     await this.permitTerminal(signal, (window, terminal) => (terminal ? this.ui.ask.terminal.type(this.who, window, text, minutes) : null));
     const res = await this.call<TypeResult>({ op: 'type', text, chunkDelayMs: this.cfg.typeChunkDelayMs, yield: this.yieldCfg }, signal);
     const total = [...text].length;
-    let done = res.stoppedBy === 'cancel' || res.stoppedBy === 'user' ? this.t.typedPart(res.typed, total, res.stoppedBy) : this.t.typed(total);
+    let done = res.stoppedBy ? this.t.typedPart(res.typed, total, res.stoppedBy) : this.t.typed(total);
     if (res.stoppedBy === 'user') {
       this.logYield('pet_cua_type', res);
       done += this.t.yieldDetails(res.activity, res.foreground, res.foregroundApp);

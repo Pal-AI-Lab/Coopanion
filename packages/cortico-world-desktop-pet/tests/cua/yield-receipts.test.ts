@@ -70,6 +70,16 @@ async function receiptWorld(result: InputResult, language: ModelLanguage) {
 }
 
 describe.each(['zh', 'en'] as const)('yield receipts in %s', (language) => {
+  it('reports a target change without claiming user activity', async () => {
+    const result = { ...yielded('systemInput', 0), yielded: false, typed: 2, stoppedBy: 'target' as const };
+    result.activity.blockedBy = [];
+    const { call, logs } = await receiptWorld(result, language);
+    const receipt = await call('pet_cua_type', { text: 'example' });
+    expect(receipt.text).toContain('2/7');
+    expect(receipt.text).toContain(language === 'zh' ? '焦点或键盘布局' : 'focus or keyboard layout');
+    expect(receipt.text).not.toContain(language === 'zh' ? '阻挡信号' : 'blocking signals');
+    expect(logs).toHaveLength(0);
+  });
   it.each(['systemInput', 'pointerMovement', 'both'] as const)('names %s, counts, ticks and the foreground program, with one diagnostic per yielded call', async (kind) => {
     const result = yielded(kind);
     const { call, logs } = await receiptWorld(result, language);

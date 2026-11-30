@@ -111,7 +111,7 @@ export interface InputResult extends ScreenInfo {
 /** `typed` counts code points sent; `stoppedBy` is null when the whole text went out. */
 export interface TypeResult extends InputResult {
   typed: number;
-  stoppedBy: 'user' | 'cancel' | null;
+  stoppedBy: 'user' | 'cancel' | 'target' | null;
 }
 
 /** `heldMs` is how long the keys stayed down, less than the `holdMs` asked for when a cancel ended the hold. */

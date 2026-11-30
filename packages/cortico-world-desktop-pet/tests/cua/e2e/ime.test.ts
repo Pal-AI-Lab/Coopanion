@@ -48,6 +48,8 @@ it.runIf(process.platform === 'win32').for(['multiline', 'selection', 'form', 's
       expect(Number(receipt![1])).toBeGreaterThanOrEqual([...actual.text].length);
       expect(Number(receipt![1])).toBeLessThan([...text].length);
       expect(cancel.signal.aborted).toBe(false);
+      expect(result.text).toMatch(/焦点或键盘布局发生变化|focus or keyboard layout changed/);
+      expect(result.text).not.toContain('阻挡信号');
     } else if (scenario === 'form') {
       expect(actual.text).toBe(text.trimEnd());
       expect(actual.submits).toBe(1);
