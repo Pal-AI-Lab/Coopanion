@@ -15,7 +15,8 @@
  * a request the service rejects for its attachments is sent again without them (Cortico's `AttachmentFallback`). Prices are built in for DeepSeek, OpenAI, Anthropic, Gemini and xAI.
  * Streamed reasoning from services marked `lenientReasoning` is rewritten into standard events
  * (`LenientReasoningAssembly`). `nonStreamingResponses` services use a non-streaming fallback so
- * tools execute only after the complete response has been read and validated.
+ * tools execute only after the complete response has been read and validated. `assistantTextRequired`
+ * services are sent no assistant message without text.
  */
 import type { BaseProvider, ProviderModule, ProviderInstance } from 'cortico/providers/base.ts';
 import type { LLMProviderEntry, ReasoningTier } from 'cortico/core/types.ts';
@@ -198,6 +199,7 @@ export const COO = {
           reasoningReplay: vendor?.encryptedReasoning ? 'encrypted' : 'plaintext',
           sendSyntheticReasoning: vendor?.syntheticReasoning,
         }, { effort, lenientReasoning: vendor?.lenientReasoning, nonStreamingResponses: vendor?.nonStreamingResponses, toolOutputText: vendor?.toolOutputText,
+          assistantTextRequired: vendor?.assistantTextRequired,
           ...(vendor?.audioInput ? { audio: media } : {}) })),
     };
   },
