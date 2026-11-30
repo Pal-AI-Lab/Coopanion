@@ -166,6 +166,7 @@ Windows 上每 0.8 秒用 GDI 取一小块身体周围的屏幕像素来比,其�
 页面协议新增 `{ t: 'status', status: { kind, text, detail?, count?, endsAt? } | null }`(`endsAt`:正在运行的等待结束的时刻,Date.now() 毫秒,页面按它倒数);`init` 和 `prefs` 同样带
 `status`、`statusBubble`,供重连时恢复。`status` 变化只发状态消息,不会触发整份偏好广播;原来的 `thinking` 消息由它替代,
 kit 的身体(`web/kit/body.js`)另收 `set({ thoughtShown })`,表示页面正在气泡里显示思考。
+自行绘制转身的形象可以设置 `figure.drawsFacing: true`。此时形象按当前视角提供轮廓框、触碰圆和气泡锚点，kit 保留其横向比例。
 每个身体还收 `set({ status })`:状态气泡此刻的类别(上表的 `kind`,如 `read`、`type`),没有状态时为 null;kit 把它放进交给 `figure.draw` 的 `frame.status`,
 形象可以自己演出在忙什么。只给类别，不给文件名、打字内容这些细节。
 

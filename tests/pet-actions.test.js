@@ -333,6 +333,16 @@ describe('how near the screen edges the body goes', () => {
   // facing right it reaches 30 units ahead of the middle line and 40 behind
   const lopsided = () => ({ draw() {}, extent: [88, 0, 158, 256] });
 
+  it('keeps the projected geometry of a figure that draws its own turn', () => {
+    const pet = barePet(undefined, { figure: { ...lopsided(), drawsFacing: true }, startFacing: 1 });
+    pet.act('turn');
+    for (let i = 0; i < 50; i++) {
+      run(pet, 1 / 60);
+      expect(pet.toStage(148, 128).x - pet.toStage(108, 128).x).toBeGreaterThan(35 * S);
+    }
+    expect(walkFar(pet, -500)).toBeCloseTo(40 * S + 8, -1);
+  });
+
   it('a figure narrower than the square walks up to its own extent from either edge, and the hover buttons sit by its wider side', () => {
     const pet = barePet(undefined, { figure: lopsided() });
     expect(walkFar(pet, W + 500)).toBeCloseTo(W - 30 * S - 8, -1);

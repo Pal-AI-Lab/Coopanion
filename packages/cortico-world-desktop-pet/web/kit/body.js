@@ -133,6 +133,7 @@ const SCRUFF_Y = 36;
  * `figure.anchors`, `figure.extent` ([x0, y0, x1, y1]) and `figure.hits` ([[x, y, r]]) are in logo units; each
  * is read every frame, so a getter may follow the skin. `extent` is the body facing right, mirrored about x=128
  * when it faces left; each side comes as near the screen edge as `extent` reaches on it.
+ * With `figure.drawsFacing`, the figure draws its own turn and supplies its extent and anchors in the drawn orientation.
  * `figure.setSkin(skin)` hears each skin change.
  */
 export function createPet(els, opts) {
@@ -174,7 +175,8 @@ export function createPet(els, opts) {
    */
   const sideReach = (e = figureExtent(), face = pet.faceVis) => {
     if (!e) return [DEFAULT_HALF_WIDTH, DEFAULT_HALF_WIDTH];
-    const a = (e[0] - 128) * face, b = (e[2] - 128) * face;
+    const scale = custom?.drawsFacing ? 1 : face;
+    const a = (e[0] - 128) * scale, b = (e[2] - 128) * scale;
     return [-Math.min(a, b), Math.max(a, b)];
   };
   /** The wider of the body's two sides, in logo units. */
@@ -727,7 +729,7 @@ export function createPet(els, opts) {
     if (fc.shake) AX += Math.sin(T * 60) * 1.4;
     else if (pet.pulse?.kind === 'shiver') AX += Math.sin(T * 75) * 1.1 * envelope((T - pet.pulse.t0) / pet.pulse.dur, .08, .85);
     // a figure may keep tilt and lean off the whole group and bend its own parts instead
-    const kx = S * pet.faceVis * sx, ky = S * sy, lean = pet.lean * pet.faceVis;
+    const kx = S * (custom?.drawsFacing ? 1 : pet.faceVis) * sx, ky = S * sy, lean = pet.lean * pet.faceVis;
     const rot = custom?.groupTilt ? custom.groupTilt(pet.mode, pet.tilt, lean) : pet.tilt + lean;
     pet.xf = { AX, AY, ax, ay, kx, ky, rot };
     if (drag) {
