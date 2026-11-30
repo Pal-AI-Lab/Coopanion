@@ -63,8 +63,7 @@ Function IdentifyInstallation
   ${EndIf}
 FunctionEnd
 
-!macro writeFailure PREFIX
-Function ${PREFIX}WriteFailure
+Function WriteFailure
   ClearErrors
   ${StdUtils.GetParentPath} $0 "$installLog"
   CreateDirectory "$0"
@@ -75,10 +74,6 @@ Function ${PREFIX}WriteFailure
     FileClose $0
   ${EndIf}
 FunctionEnd
-!macroend
-
-!insertmacro writeFailure ""
-!insertmacro writeFailure "un."
 
 Function RememberUpdateFailure
   ${If} ${Silent}
@@ -86,14 +81,10 @@ Function RememberUpdateFailure
   ${AndIfNot} ${isForceRun}
     ${StdUtils.GetParentPath} $1 "$installLog"
     ClearErrors
-    FileOpen $0 "$1\last-update-error.tmp" w
+    FileOpen $0 "$1\last-update-error.txt" w
     ${IfNot} ${Errors}
       FileWriteUTF16LE /BOM $0 "$INSTDIR$\r$\n${VERSION}$\r$\n"
       FileClose $0
-      ${IfNot} ${Errors}
-        System::Call 'kernel32::MoveFileExW(w "$1\last-update-error.tmp", w "$1\last-update-error.txt", i 9)'
-      ${EndIf}
-      Delete "$1\last-update-error.tmp"
     ${EndIf}
   ${EndIf}
 FunctionEnd
@@ -411,7 +402,6 @@ incomplete:
   StrCpy $result "recovery pending"
   Call WriteFailure
   Call RememberUpdateFailure
-  !insertmacro releaseInstallerLock
   ${If} ${isForceRun}
     MessageBox MB_OK|MB_ICONSTOP|MB_SETFOREGROUND|MB_TOPMOST "$(installRecoveryNeeded)"
   ${Else}
@@ -427,7 +417,6 @@ failed:
   ${AndIf} ${FileExists} "$appExe"
     Call StartInstalledApp
   ${EndIf}
-  !insertmacro releaseInstallerLock
   ${If} ${isForceRun}
     MessageBox MB_OK|MB_ICONSTOP|MB_SETFOREGROUND|MB_TOPMOST "$(installFailed)"
   ${Else}
