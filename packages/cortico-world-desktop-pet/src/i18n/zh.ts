@@ -58,9 +58,10 @@ export default {
     linuxNoKey: 'Linux 上无法读取该按键（不支持鼠标侧键），请更换说话键',
     linuxNoDisplay: '按键收音在 Linux 上需要 X11（或 XWayland）：没有找到 DISPLAY',
     linuxNoX11: '按键收音连不上 X11 显示',
+    linuxPermission: '在 Wayland 上读取键盘需要 input 组权限：运行 sudo usermod -aG input $USER 后重新登录',
     unsupported: '按键收音只在 Windows、macOS 和 Linux 上可用',
   },
-  /** 打字键读不了的原因;另两种(读不了键盘、没有输入监控权限)与说话键共用 `hotkey` 里的 */
+  /** 打字键读不了的原因;另外几种(读不了键盘、没有输入监控权限、缺 input 组权限)与说话键共用 `hotkey` 里的 */
   typeKey: {
     macNoKey: 'Mac 上没有这个按键，请更换打字键',
     linuxNoKey: 'Linux 上无法读取该按键（不支持鼠标侧键），请更换打字键',

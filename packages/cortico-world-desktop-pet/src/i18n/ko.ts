@@ -45,6 +45,7 @@ const ko: Translation<PetText> = {
     linuxNoKey: 'Linux에서는 이 키를 읽을 수 없습니다(마우스 측면 버튼은 작동하지 않음). 다른 말하기 키를 선택하세요',
     linuxNoDisplay: '말하기 키를 Linux에서 쓰려면 X11(또는 XWayland)이 필요합니다. DISPLAY가 설정되어 있지 않습니다',
     linuxNoX11: '말하기 키가 X11 디스플레이에 연결할 수 없습니다',
+    linuxPermission: 'Wayland에서 키보드를 읽으려면 input 그룹이 필요합니다: sudo usermod -aG input $USER를 실행한 뒤 다시 로그인하세요',
     unsupported: '말하기 키는 Windows, macOS, Linux에서만 작동합니다',
   },
   typeKey: {

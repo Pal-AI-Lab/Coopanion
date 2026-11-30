@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_HOTKEY, TAP_GAP_MS, TAP_MAX_MS, hotkeyBadge, hotkeyLabel, macModifierDown, macReadable, parseHotkey, tapTracker, type HotkeyTrigger } from '../src/asr/hotkey.ts';
+import { DEFAULT_HOTKEY, EVIOCGKEY, TAP_GAP_MS, TAP_MAX_MS, evdevCodes, evdevReadable, hotkeyBadge, hotkeyLabel, linuxSessionType, macModifierDown, macReadable, parseHotkey, tapTracker, type HotkeyTrigger } from '../src/asr/hotkey.ts';
 
 describe('parseHotkey', () => {
   it('reads modifiers, letters, digits, function keys and mouse side buttons', () => {
@@ -179,5 +182,46 @@ describe('the Mac key table', () => {
       expect(down(either, flags), either).toBe(true);
       if (left) expect(down(left, flags), `${left} while ${right} is held`).toBe(false);
     }
+  });
+});
+
+describe('the Linux session and the evdev key table', () => {
+  it('a Wayland session reads the input devices, an X11 session the X server', () => {
+    expect(linuxSessionType({ XDG_SESSION_TYPE: 'wayland' })).toBe('wayland');
+    expect(linuxSessionType({ WAYLAND_DISPLAY: 'wayland-0' })).toBe('wayland');
+    expect(linuxSessionType({}, null)).toBe('x11');
+    // the session's own word beats a stray socket name from a nested compositor
+    expect(linuxSessionType({ XDG_SESSION_TYPE: 'x11', WAYLAND_DISPLAY: 'wayland-0' })).toBe('x11');
+  });
+
+  it('with the session variables lost, the compositor socket under /run/user answers', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'run-user-'));
+    expect(linuxSessionType({}, dir)).toBe('x11');
+    mkdirSync(join(dir, 'wayland-0'));
+    expect(linuxSessionType({}, dir)).toBe('wayland');
+    rmSync(dir, { recursive: true });
+  });
+
+  it('maps the evdev codes by key position', () => {
+    expect(evdevCodes(0xa4)).toEqual([56]); // Left Alt
+    expect(evdevCodes(0x11)).toEqual([29, 97]); // Ctrl on either side
+    expect(evdevCodes(0x41)).toEqual([30]); // A
+    expect(evdevCodes(0x30)).toEqual([11]); // 0
+    expect(evdevCodes(0x39)).toEqual([10]); // 9
+    expect(evdevCodes(0x70)).toEqual([59]); // F1
+    expect(evdevCodes(0x7b)).toEqual([88]); // F12
+    expect(evdevCodes(0x87)).toEqual([194]); // F24
+    expect(evdevCodes(0x05)).toEqual([0x113]); // Mouse4 = BTN_SIDE
+  });
+
+  it('covers every key a hotkey can name, side buttons included', () => {
+    const names = ['Ctrl', 'LeftCtrl', 'RightCtrl', 'Alt', 'LeftAlt', 'RightAlt', 'Shift', 'LeftShift', 'RightShift', 'Win', 'RightWin',
+      'Space', 'Tab', 'CapsLock', 'Backquote', 'Enter', 'Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'Pause', 'ScrollLock',
+      'Mouse3', 'Mouse4', 'Mouse5', 'F1', 'F12', 'F24', 'A', 'Z', 'Q', 'M', '0', '9'];
+    for (const n of names) expect(parseHotkey(n)!.keys.every(evdevReadable), n).toBe(true);
+  });
+
+  it('EVIOCGKEY asks for a 96-byte key state', () => {
+    expect(EVIOCGKEY).toBe(0x80604518);
   });
 });

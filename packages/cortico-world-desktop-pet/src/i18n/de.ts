@@ -45,6 +45,7 @@ const de: Translation<PetText> = {
     linuxNoKey: 'Linux kann diese Taste nicht lesen (Maus-Seitentasten funktionieren nicht); wähle eine andere Sprechtaste',
     linuxNoDisplay: 'Die Sprechtaste braucht unter Linux X11 (oder XWayland): DISPLAY ist nicht gesetzt',
     linuxNoX11: 'Die Sprechtaste kann sich nicht mit dem X11-Display verbinden',
+    linuxPermission: 'Das Lesen der Tastatur braucht unter Wayland die Gruppe input: führe sudo usermod -aG input $USER aus und melde dich ab und wieder an',
     unsupported: 'Die Sprechtaste funktioniert nur unter Windows, macOS und Linux',
   },
   typeKey: {

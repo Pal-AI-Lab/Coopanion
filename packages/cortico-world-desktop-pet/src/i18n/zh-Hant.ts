@@ -45,6 +45,7 @@ const zhHant: Translation<PetText> = {
     linuxNoKey: 'Linux 上無法讀取該按鍵（不支援滑鼠側鍵），請更換說話鍵',
     linuxNoDisplay: '按鍵收音在 Linux 上需要 X11（或 XWayland）：沒有設定 DISPLAY',
     linuxNoX11: '按鍵收音連不上 X11 顯示',
+    linuxPermission: '在 Wayland 上讀取鍵盤需要 input 群組權限：執行 sudo usermod -aG input $USER 後重新登入',
     unsupported: '按鍵收音只能在 Windows、macOS 和 Linux 上使用',
   },
   typeKey: {

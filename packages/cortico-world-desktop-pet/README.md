@@ -280,7 +280,7 @@ API Key 不进 config:「语音输入」面板经 `storeSecret` 存进部署 `.e
 共用按键且 `asr.mic.openOnPress` 关闭时,World 在内存里保留最近 18 帧音频(360 ms,覆盖从实际按下到确认长按的最长间隔:300 ms 判定,加上发现按下和发现超时各最多晚一次 30 ms 轮询,按 20 ms 帧向上取整),确认长按后先把这些帧交给分句器,再接后续音频;快速双击不进入识别。松开、取消、改绑、关闭语音或麦克风断开时清空缓存,超过这段时限的帧也不补入下一句。
 默认 `LeftAlt*2`:快速按一下左 Alt(Mac 上是左 Option),紧接着按住说话。按完快速的那一下,World 给桌宠页发 `listen` 的 `ready`,Coo 先抬头看一眼,按住时立刻进入聆听。
 在哪个窗口里按都算;「语音输入」面板的说话键按钮录下组合键,旁边的下拉框选「双击再按住」(`*2`)或「直接按住」(不带 `*`),录键时保留当前的按法。桌宠麦克风按钮的角标显示说话键的简写(`Alt×2`、`F8`、`M4`),一直收音时显示 `AUTO`。
-Windows 上经 koffi 轮询 Win32 `GetAsyncKeyState` 读取;macOS 上轮询 CoreGraphics 的 `CGEventSourceKeyState`,要在「系统设置 → 隐私与安全性 → 输入监控」里允许,第一次会弹出询问;Linux 上轮询 X11 的 `XQueryKeymap`(Wayland 下经 XWayland,只在 X11 窗口有键盘焦点时读得到;鼠标侧键读不到)。说话键或打字键按住期间,每次轮询还读一遍其余的键和鼠标键,判断这一下是不是组合键的一部分。读不到时不识别说话,面板上写明原因。
+Windows 上经 koffi 轮询 Win32 `GetAsyncKeyState` 读取;macOS 上轮询 CoreGraphics 的 `CGEventSourceKeyState`,要在「系统设置 → 隐私与安全性 → 输入监控」里允许,第一次会弹出询问;Linux 上轮询 X11 的 `XQueryKeymap`(鼠标侧键读不到),Wayland 会话里轮询 `/dev/input` 的 evdev 键态(`EVIOCGKEY`),要在 input 组里(运行 `sudo usermod -aG input $USER` 后重新登录),鼠标侧键也能读。说话键或打字键按住期间,每次轮询还读一遍其余的键和鼠标键,判断这一下是不是组合键的一部分。读不到时不识别说话,面板上写明原因。
 `asr.mic.deviceId` 选麦克风,留空用系统默认;设备列表由桌宠页上报,设备名称需要麦克风权限。
 所选设备在列表里时用它收音,系统默认改变不影响;不在时用系统默认输入设备,回到列表后切回。拔掉设备,或者 World 换了端口(Chromium 按页面来源生成 deviceId),所选设备都会不在列表里。
 用系统默认收音时默认输入设备改变,或者所选设备拔掉、插回,桌宠页关闭旧音频流,在新的目标设备上重新收音。

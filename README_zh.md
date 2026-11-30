@@ -98,6 +98,8 @@ App Store 在前台时，Coo 会退到其他窗口后面，免得挡住购买时
 > 桌宠是一个透明的置顶窗口，桌面要开着窗口合成（GNOME 和 KDE 默认开着）。托盘图标要桌面支持状态栏图标（GNOME 需要装 AppIndicator 扩展）；没有托盘也能右键 Coo 打开设置。操作电脑要用到 `xdotool` 和 `zenity`，deb 会自动装上；Wayland 下截屏还需要 `grim`、`spectacle`、`scrot` 或 ImageMagick 中的一个。
 >
 > Wayland 会话里 Coopanion 经 XWayland 运行，XWayland 只在光标停在 X11 窗口上时知道光标在哪。光标在桌面或原生 Wayland 窗口上时，Coo 的眼睛不跟着它转；悬停按钮要等光标移到 Coo 身上才出现。
+>
+> Wayland 会话里，说话键等全局按键直接读取输入设备，需要把账号加入 input 组：执行 `sudo usermod -aG input $USER` 后重新登录。X11 会话读取 X 服务器，无需额外权限。
 
 ## 快速上手
 

@@ -45,6 +45,7 @@ const it: Translation<PetText> = {
     linuxNoKey: 'Linux non può leggere questo tasto (i tasti laterali del mouse non funzionano); scegli un altro tasto per parlare',
     linuxNoDisplay: 'Su Linux il tasto per parlare richiede X11 (o XWayland): DISPLAY non è impostato',
     linuxNoX11: 'Il tasto per parlare non riesce a collegarsi al display X11',
+    linuxPermission: 'Leggere la tastiera su Wayland richiede il gruppo input: esegui sudo usermod -aG input $USER, poi esci e rientra',
     unsupported: 'Il tasto per parlare funziona solo su Windows, macOS e Linux',
   },
   typeKey: {

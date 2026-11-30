@@ -1,7 +1,8 @@
 /**
  * The talk key, the typing key and the click-through pause key: hotkeys held or pressed anywhere on the desktop, read by polling through koffi:
  * GetAsyncKeyState on Windows, CGEventSourceFlagsState / CGEventSourceKeyState / CGEventSourceButtonState on macOS,
- * XQueryKeymap on Linux (X11 or XWayland). macOS
+ * XQueryKeymap on X11, EVIOCGKEY on /dev/input under Wayland, where the X server knows the keyboard
+ * only while an X window holds it. macOS
  * reads the keyboard only for an app the person allowed under Privacy & Security → Input
  * Monitoring; the first watch asks for it, and until it is given `watchHotkey` returns why.
  * Elsewhere, or when koffi does not load, `watchHotkey` returns the reason instead of a watcher.
@@ -17,6 +18,7 @@
  * Key names shown to a person, and the reasons a key cannot be read, come from the text table passed in
  * (src/i18n), Chinese when none is.
  */
+import { existsSync, openSync, readdirSync } from 'node:fs';
 import { petText, type PetText } from '../i18n/index.ts';
 
 const NAMED: Record<string, number> = {
@@ -223,7 +225,99 @@ const LINUX_POINTER_BUTTONS = 0b111 << 8;
 /** The Windows virtual-key codes X11 can read here. */
 export const linuxReadable = (vk: number): boolean => linuxKeysyms(vk).length > 0 || LINUX_BUTTONS[vk] !== undefined;
 
+/**
+ * The desktop session this process belongs to: a Wayland session reads the input devices, an X11
+ * session the X server. The session's variables can be lost on the way to a process (a launch
+ * outside the session), so with both silent the compositor's socket under /run/user/$UID answers.
+ */
+export function linuxSessionType(env: NodeJS.ProcessEnv = process.env, runUserDir: string | null = process.getuid ? `/run/user/${process.getuid()}` : null): 'wayland' | 'x11' {
+  if (env.XDG_SESSION_TYPE === 'wayland') return 'wayland';
+  if (env.XDG_SESSION_TYPE === 'x11') return 'x11';
+  if (env.WAYLAND_DISPLAY) return 'wayland';
+  if (!runUserDir) return 'x11';
+  try { return readdirSync(runUserDir).some((n) => n.startsWith('wayland-')) ? 'wayland' : 'x11'; }
+  catch { return 'x11'; }
+}
+
+/**
+ * evdev key codes (linux/input-event-codes.h) for the Windows virtual-key codes `parseHotkey` gives;
+ * a virtual-key code with several evdev codes is down when any of their keys is. evdev codes are the
+ * keys' positions on the board, so the keyboard answers whatever layout the session runs, and the
+ * mouse buttons sit in the same key state, side buttons included, which the X server cannot read.
+ */
+const EVDEV_CODES: Record<number, number[]> = {
+  0x11: [29, 97], 0xa2: [29], 0xa3: [97],
+  // right Alt is AltGr (KEY_ISO_LEVEL3_SHIFT) on many layouts
+  0x12: [56, 100, 124], 0xa4: [56], 0xa5: [100, 124],
+  0x10: [42, 54], 0xa0: [42], 0xa1: [54],
+  0x5b: [125, 126], 0x5c: [126],
+  0x20: [57], 0x09: [15], 0x14: [58], 0xc0: [41], 0x0d: [28],
+  0x2d: [110], 0x2e: [111], 0x24: [102], 0x23: [107], 0x21: [104], 0x22: [109],
+  0x13: [119], 0x91: [70],
+  0x04: [0x112], 0x05: [0x113], 0x06: [0x114],
+  0x41: [30], 0x42: [48], 0x43: [46], 0x44: [32], 0x45: [18], 0x46: [33], 0x47: [34], 0x48: [35], 0x49: [23],
+  0x4a: [36], 0x4b: [37], 0x4c: [38], 0x4d: [50], 0x4e: [49], 0x4f: [24], 0x50: [25], 0x51: [16], 0x52: [19],
+  0x53: [31], 0x54: [20], 0x55: [22], 0x56: [47], 0x57: [17], 0x58: [45], 0x59: [21], 0x5a: [44],
+  0x30: [11], 0x31: [2], 0x32: [3], 0x33: [4], 0x34: [5], 0x35: [6], 0x36: [7], 0x37: [8], 0x38: [9], 0x39: [10],
+};
+// F1–F10 follow one another (KEY_F1 is 59), F11 and F12 sit apart (87, 88), F13–F24 start again (183)
+export const evdevCodes = (vk: number): number[] => EVDEV_CODES[vk]
+  ?? (vk >= 0x70 && vk <= 0x79 ? [vk - 0x70 + 59] : vk === 0x7a ? [87] : vk === 0x7b ? [88]
+    : vk >= 0x7c && vk <= 0x87 ? [vk - 0x7c + 183] : []);
+
+/** The Windows virtual-key codes the input devices can read here. */
+export const evdevReadable = (vk: number): boolean => evdevCodes(vk).length > 0;
+
+/** EVIOCGKEY(96): the `_IOC(IOC_READ, 'E', 0x18, 96)` request; one call returns the device's whole key state, and 96 bytes cover KEY_MAX (0x2ff) with the mouse buttons. */
+export const EVIOCGKEY = ((2 << 30) | (96 << 16) | (0x45 << 8) | 0x18) >>> 0;
+
+/** The input devices opened once for every evdev reader, `bits` holding each one's EVIOCGKEY state; the set does not change while the process runs. */
+let EVDEV: { fd: number; bits: Uint8Array }[] | null = null;
+
+async function evdevReader(keys: number[], t: PetText['hotkey']): Promise<KeyReader | string> {
+  if (!keys.every(evdevReadable)) return t.linuxNoKey;
+  try {
+    const koffi = (await import('koffi')).default;
+    const ioctl = koffi.load('libc.so.6').func('int ioctl(int fd, unsigned long request, _Out_ uint8_t *keys)') as (fd: number, request: number, keys: Uint8Array) => number;
+    if (!EVDEV) {
+      const opened: { fd: number; bits: Uint8Array }[] = [];
+      const failures: NodeJS.ErrnoException[] = [];
+      for (const name of readdirSync('/dev/input')) {
+        if (!/^event\d+$/.test(name)) continue;
+        try {
+          const fd = openSync(`/dev/input/${name}`, 'r');
+          const bits = new Uint8Array(96);
+          ioctl(fd, EVIOCGKEY, bits);
+          opened.push({ fd, bits });
+        } catch (err) { failures.push(err as NodeJS.ErrnoException); }
+      }
+      if (!opened.length) {
+        if (failures.some((e) => e.code === 'EACCES')) return t.linuxPermission;
+        throw failures[0] ?? new Error('no input device under /dev/input');
+      }
+      EVDEV = opened;
+    }
+    const own = new Set(keys.flatMap(evdevCodes));
+    // a device that disappeared reports no keys, so the poll goes on with the rest
+    const poll = () => { for (const { fd, bits } of EVDEV!) { try { ioctl(fd, EVIOCGKEY, bits); } catch { bits.fill(0); } } };
+    const isDown = (c: number) => EVDEV!.some(({ bits }) => (bits[c >> 3]! & (1 << (c & 7))) !== 0);
+    return {
+      down: (vk) => { poll(); return evdevCodes(vk).some(isDown); },
+      others: () => { poll(); for (let c = 0; c < 96 * 8; c++) if (!own.has(c) && isDown(c)) return true; return false; },
+    };
+  } catch (err) {
+    return t.cannotRead((err as Error).message);
+  }
+}
+
+/** How Linux reads the keys: a Wayland session from the input devices, an X11 session from the X server, where no extra permission is needed. */
 async function linuxReader(keys: number[], t: PetText['hotkey']): Promise<KeyReader | string> {
+  // no /dev/input means no input subsystem at all (a container), where the X server is the only source there is
+  if (linuxSessionType() === 'wayland' && existsSync('/dev/input')) return evdevReader(keys, t);
+  return x11Reader(keys, t);
+}
+
+async function x11Reader(keys: number[], t: PetText['hotkey']): Promise<KeyReader | string> {
   if (!keys.every(linuxReadable)) return t.linuxNoKey;
   if (!process.env.DISPLAY) return t.linuxNoDisplay;
   try {

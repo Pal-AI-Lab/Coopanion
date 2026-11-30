@@ -45,6 +45,7 @@ const ja: Translation<PetText> = {
     linuxNoKey: 'Linux ではこのキーを読み取れません（マウスのサイドボタンは使えません）。別の発話キーを選んでください',
     linuxNoDisplay: 'Linux で発話キーを使うには X11（または XWayland）が必要です：DISPLAY が設定されていません',
     linuxNoX11: '発話キーが X11 ディスプレイに接続できません',
+    linuxPermission: 'Wayland でキーボードを読み取るには input グループが必要です：sudo usermod -aG input $USER を実行してから、ログインし直してください',
     unsupported: '発話キーは Windows、macOS、Linux でのみ使えます',
   },
   typeKey: {

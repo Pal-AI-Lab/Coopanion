@@ -98,6 +98,8 @@ While the App Store is in front, Coo drops behind other windows so it doesn't co
 > The pet is a transparent always-on-top window, so the desktop needs compositing (on by default in GNOME and KDE). The tray icon needs status icon support (GNOME needs the AppIndicator extension); without a tray you can still right-click Coo to open the settings. Computer use needs `xdotool` and `zenity`, which the deb pulls in; under Wayland, screenshots also need one of `grim`, `spectacle`, `scrot` or ImageMagick.
 >
 > In a Wayland session Coopanion runs through XWayland, which sees the cursor only over X11 windows. While the cursor is over the desktop or a native Wayland window, Coo's eyes do not follow it, and the hover buttons show only once the cursor moves onto Coo.
+>
+> The talk key and the other global keys read the input devices in a Wayland session, which needs your account in the input group: run `sudo usermod -aG input $USER`, then log out and back in. On X11 they read the X server and need no extra permission.
 
 ## Getting started
 

@@ -45,6 +45,7 @@ const es419: Translation<PetText> = {
     linuxNoKey: 'Linux no puede leer esta tecla (los botones laterales del mouse no funcionan); elige otra tecla para hablar',
     linuxNoDisplay: 'La tecla para hablar necesita X11 (o XWayland) en Linux: DISPLAY no está definido',
     linuxNoX11: 'La tecla para hablar no puede conectarse a la pantalla X11',
+    linuxPermission: 'Leer el teclado en Wayland necesita el grupo input: ejecuta sudo usermod -aG input $USER y vuelve a iniciar sesión',
     unsupported: 'La tecla para hablar solo funciona en Windows, macOS y Linux',
   },
   typeKey: {

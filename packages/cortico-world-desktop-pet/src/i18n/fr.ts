@@ -45,6 +45,7 @@ const fr: Translation<PetText> = {
     linuxNoKey: 'Linux ne peut pas lire cette touche (les boutons latéraux de la souris ne fonctionnent pas) ; choisissez une autre touche de parole',
     linuxNoDisplay: "La touche de parole nécessite X11 (ou XWayland) sous Linux : DISPLAY n'est pas défini",
     linuxNoX11: "La touche de parole ne peut pas se connecter à l'affichage X11",
+    linuxPermission: 'La lecture du clavier sous Wayland demande le groupe input : exécutez sudo usermod -aG input $USER, puis déconnectez-vous et reconnectez-vous',
     unsupported: 'La touche de parole ne fonctionne que sous Windows, macOS et Linux',
   },
   typeKey: {

@@ -51,6 +51,7 @@ const ru: Translation<PetText> = {
     linuxNoKey: 'В Linux эту клавишу прочитать нельзя (боковые кнопки мыши не работают); выберите другую клавишу разговора',
     linuxNoDisplay: 'Клавише разговора в Linux нужен X11 (или XWayland): переменная DISPLAY не задана',
     linuxNoX11: 'Клавиша разговора не может подключиться к дисплею X11',
+    linuxPermission: 'Чтение клавиатуры под Wayland требует группы input: выполните sudo usermod -aG input $USER и заново войдите в сеанс',
     unsupported: 'Клавиша разговора работает только в Windows, macOS и Linux',
   },
   typeKey: {
