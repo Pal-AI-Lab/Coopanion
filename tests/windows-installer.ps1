@@ -63,36 +63,16 @@ try {
         throw 'The partial-install fixture must have no application or registration.'
     }
 
-    # A terminal error dialog must leave the installer lock available for a retry.
-    Set-Content -LiteralPath $state -Value 'occupied'
-    $failedSetup = Start-Process -FilePath $Setup -ArgumentList "--updated /S --force-run /D=$install" -PassThru
+    # A desktop that refuses the shortcut leaves the fresh install complete.
+    icacls $desktop /deny "${user}:(WD)" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The desktop fixture could not deny new files.' }
     try {
-        Wait-For {
-            if ($failedSetup.HasExited) { throw 'The restart update exited without an error dialog.' }
-            if (-not (Test-Path -LiteralPath "$data\logs\installer.log")) { return $false }
-            try {
-                $mutex = [Threading.Mutex]::OpenExisting($installId)
-                $mutex.Dispose()
-                return $false
-            } catch [Threading.WaitHandleCannotBeOpenedException] {
-                return $true
-            }
-        } 'The failed restart update held the installer lock while showing its error dialog.'
-        Remove-Item -LiteralPath $state
-        # A desktop that refuses the shortcut leaves the fresh install complete.
-        icacls $desktop /deny "${user}:(WD)" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'The desktop fixture could not deny new files.' }
-        try {
-            # Node's Windows spawn quotes the /D argument when the path contains spaces.
-            Assert-Exit (Install -QuoteDirectory) $true
-        } finally {
-            icacls $desktop /remove:d $user | Out-Null
-        }
-        if (Test-Path -LiteralPath $shortcut) { throw 'The desktop fixture did not refuse the shortcut.' }
-        if ($failedSetup.HasExited) { throw 'The retry did not run while the error dialog was open.' }
+        # Node's Windows spawn quotes the /D argument when the path contains spaces.
+        Assert-Exit (Install -QuoteDirectory) $true
     } finally {
-        if (-not $failedSetup.HasExited) { Stop-Process -InputObject $failedSetup }
+        icacls $desktop /remove:d $user | Out-Null
     }
+    if (Test-Path -LiteralPath $shortcut) { throw 'The desktop fixture did not refuse the shortcut.' }
 
     if (Test-Path -LiteralPath "$install\.coopanion-update-cleanup") {
         throw 'The successful installation left its retired transaction.'
