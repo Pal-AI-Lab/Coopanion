@@ -1,7 +1,7 @@
 /**
  * Win32 access through koffi: screen capture (GDI BitBlt with CAPTUREBLT, so layered and
- * transparent windows are included), SendInput for mouse and keyboard, the top-level window
- * list, focusing a window, and the last-input tick used to notice the user.
+ * transparent windows are included), SendInput for mouse and keyboard, the clipboard's text, the
+ * top-level window list, focusing a window, and the last-input tick used to notice the user.
  *
  * Coordinates are physical pixels of the virtual screen: the primary display's top-left corner is
  * (0, 0), displays left of or above it are negative. The process declares itself per-monitor DPI
@@ -10,10 +10,12 @@
  */
 import koffi from 'koffi';
 import { EngineFailure } from './fail.ts';
+import { isTerminal } from '../terminal.ts';
 import type { NativeDisplay } from './display.ts';
 import type { ForegroundWindow } from './foreground.ts';
 
 const user32 = koffi.load('user32.dll');
+const imm32 = koffi.load('imm32.dll');
 const gdi32 = koffi.load('gdi32.dll');
 const kernel32 = koffi.load('kernel32.dll');
 const dwmapi = koffi.load('dwmapi.dll');
@@ -34,6 +36,10 @@ const KEYBDINPUT = koffi.struct('KEYBDINPUT', { wVk: 'uint16_t', wScan: 'uint16_
 const HARDWAREINPUT = koffi.struct('HARDWAREINPUT', { uMsg: 'uint32_t', wParamL: 'uint16_t', wParamH: 'uint16_t' });
 const INPUT = koffi.struct('INPUT', { type: 'uint32_t', u: koffi.union({ mi: MOUSEINPUT, ki: KEYBDINPUT, hi: HARDWAREINPUT }) });
 const MONITORINFOEXW = koffi.struct('MONITORINFOEXW', { cbSize: 'uint32_t', rcMonitor: RECT, rcWork: RECT, dwFlags: 'uint32_t', szDevice: koffi.array('char16_t', 32, 'String') });
+const GUITHREADINFO = koffi.struct('GUITHREADINFO', {
+  cbSize: 'uint32_t', flags: 'uint32_t', hwndActive: 'HWND', hwndFocus: 'HWND', hwndCapture: 'HWND',
+  hwndMenuOwner: 'HWND', hwndMoveSize: 'HWND', hwndCaret: 'HWND', rcCaret: RECT,
+});
 const MonitorEnumProc = koffi.proto('bool __stdcall MonitorEnumProc(HANDLE monitor, HANDLE dc, void *rect, intptr_t data)');
 const EnumWindowsProc = koffi.proto('bool __stdcall EnumWindowsProc(HWND hwnd, intptr_t lParam)');
 
@@ -66,6 +72,25 @@ const QueryFullProcessImageNameW = kernel32.func('bool __stdcall QueryFullProces
 const CloseHandle = kernel32.func('bool __stdcall CloseHandle(HANDLE handle)');
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 const GetForegroundWindow = user32.func('HWND __stdcall GetForegroundWindow()');
+const GetGUIThreadInfo = user32.func('bool __stdcall GetGUIThreadInfo(uint32_t thread, _Inout_ GUITHREADINFO *info)');
+const ImmGetDefaultIMEWnd = imm32.func('HWND __stdcall ImmGetDefaultIMEWnd(HWND hwnd)');
+const SendMessageW = user32.func('intptr_t __stdcall SendMessageW(HWND hwnd, uint32_t msg, uintptr_t wparam, intptr_t lparam)');
+const CreateWindowExW = user32.func('HWND __stdcall CreateWindowExW(uint32_t exStyle, str16 cls, str16 name, uint32_t style, int x, int y, int w, int h, intptr_t parent, HANDLE menu, HANDLE instance, void *param)');
+const DestroyWindow = user32.func('bool __stdcall DestroyWindow(HWND hwnd)');
+const OpenClipboard = user32.func('bool __stdcall OpenClipboard(HWND owner)');
+const CloseClipboard = user32.func('bool __stdcall CloseClipboard()');
+const EmptyClipboard = user32.func('bool __stdcall EmptyClipboard()');
+const GetClipboardData = user32.func('HANDLE __stdcall GetClipboardData(uint32_t format)');
+const SetClipboardData = user32.func('HANDLE __stdcall SetClipboardData(uint32_t format, HANDLE mem)');
+const GetClipboardSequenceNumber = user32.func('uint32_t __stdcall GetClipboardSequenceNumber()');
+const RegisterClipboardFormatW = user32.func('uint32_t __stdcall RegisterClipboardFormatW(str16 name)');
+const GlobalAlloc = kernel32.func('HANDLE __stdcall GlobalAlloc(uint32_t flags, uintptr_t bytes)');
+const GlobalLock = kernel32.func('void * __stdcall GlobalLock(HANDLE mem)');
+// the same call, read as the NUL-terminated UTF-16 text the block holds
+const GlobalLockText = kernel32.func('str16 __stdcall GlobalLock(HANDLE mem)');
+const GlobalUnlock = kernel32.func('bool __stdcall GlobalUnlock(HANDLE mem)');
+const GlobalFree = kernel32.func('HANDLE __stdcall GlobalFree(HANDLE mem)');
+const RtlMoveMemory = kernel32.func('void __stdcall RtlMoveMemory(void *to, const void *from, uintptr_t bytes)');
 const SetForegroundWindow = user32.func('bool __stdcall SetForegroundWindow(HWND hwnd)');
 const ShowWindow = user32.func('bool __stdcall ShowWindow(HWND hwnd, int cmd)');
 const BringWindowToTop = user32.func('bool __stdcall BringWindowToTop(HWND hwnd)');
@@ -84,6 +109,19 @@ const DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
 const SW_RESTORE = 9;
 const MB_YESNO = 0x4, MB_ICONQUESTION = 0x20, MB_SETFOREGROUND = 0x10000, MB_TOPMOST = 0x40000;
 const IDYES = 6, MB_TIMEDOUT = 32000;
+const WM_IME_CONTROL = 0x283, IMC_GETOPENSTATUS = 5;
+const HWND_MESSAGE = -3;
+const CF_UNICODETEXT = 13, GMEM_MOVEABLE = 0x2;
+const VK_CONTROL = 0x11, VK_V = 0x56;
+/** Any data in this format keeps what is on the clipboard with it out of the clipboard history and off the user's other devices. */
+const CF_EXCLUDE_FROM_HISTORY = RegisterClipboardFormatW('ExcludeClipboardContentFromMonitorProcessing');
+/**
+ * How long the pasted text stays on the clipboard after Ctrl+V before the previous text returns.
+ * A program reads the clipboard when it handles the key, and Windows tells nobody that it has, so
+ * the wait is a fixed one: espanso's default `restore_clipboard_delay` for the same sequence, which
+ * it has because a program sometimes pasted the previous content when the restore came sooner.
+ */
+const PASTE_READ_MS = 300;
 
 SetProcessDpiAwarenessContext(-4);
 
@@ -206,6 +244,93 @@ export function typeUnicode(text: string): void {
     inputs.push({ type: INPUT_KEYBOARD, u: { ki: { wVk: 0, wScan: unit, dwFlags: KEYEVENTF.UNICODE | KEYEVENTF.KEYUP, time: 0, dwExtraInfo: 0 } } });
   }
   if (inputs.length) send(inputs);
+}
+
+/**
+ * Whether typing `text` as key events would come out reordered: it holds punctuation outside ASCII,
+ * the focused control's input method is open, and the control does not belong to a terminal. An
+ * open input method keeps some of that punctuation back until the key events stop.
+ */
+export function imeHoldsPunctuation(text: string): boolean {
+  if (!/(?=[^\x00-\x7f])\p{P}/u.test(text)) return false;
+  const gui = { cbSize: koffi.sizeof(GUITHREADINFO), flags: 0, hwndActive: null, hwndFocus: null as unknown };
+  if (!GetGUIThreadInfo(0, gui) || !gui.hwndFocus) return false;
+  const pid = [0];
+  GetWindowThreadProcessId(gui.hwndFocus, pid);
+  if (isTerminal(processName(pid[0]))) return false;
+  const ime = ImmGetDefaultIMEWnd(gui.hwndFocus);
+  return Boolean(ime) && Number(SendMessageW(ime, WM_IME_CONTROL, IMC_GETOPENSTATUS, 0)) !== 0;
+}
+
+/** The clipboard's text, null when it holds none; undefined while another program has the clipboard open. */
+function clipboardText(): string | null | undefined {
+  if (!OpenClipboard(null)) return undefined;
+  try {
+    const mem = GetClipboardData(CF_UNICODETEXT);
+    if (!mem) return null;
+    try { return GlobalLockText(mem) as string | null; } finally { GlobalUnlock(mem); }
+  } finally {
+    CloseClipboard();
+  }
+}
+
+/** Hands `bytes` to the open clipboard in `format`; the system owns the block once it has taken it. */
+function setClipboardData(format: number, bytes: Uint8Array): boolean {
+  const mem = GlobalAlloc(GMEM_MOVEABLE, bytes.length);
+  RtlMoveMemory(GlobalLock(mem), bytes, bytes.length);
+  GlobalUnlock(mem);
+  if (SetClipboardData(format, mem)) return true;
+  GlobalFree(mem);
+  return false;
+}
+
+/**
+ * Replaces the clipboard's content with `text`, marked to stay out of the clipboard history;
+ * false when another program has the clipboard open or the text was not taken. SetClipboardData
+ * needs a window as the clipboard's owner: a message-only one, gone again before this returns.
+ */
+function setClipboardText(text: string): boolean {
+  const owner = CreateWindowExW(0, 'STATIC', null, 0, 0, 0, 0, 0, HWND_MESSAGE, null, null, null);
+  try {
+    if (!OpenClipboard(owner)) return false;
+    try {
+      if (!EmptyClipboard() || !setClipboardData(CF_UNICODETEXT, Buffer.from(`${text}\0`, 'utf16le'))) return false;
+      setClipboardData(CF_EXCLUDE_FROM_HISTORY, new Uint8Array(4));
+      return true;
+    } finally {
+      CloseClipboard();
+    }
+  } finally {
+    DestroyWindow(owner);
+  }
+}
+
+/**
+ * Pastes `text` at the input focus in one piece: puts it on the clipboard, presses Ctrl+V, and
+ * after PASTE_READ_MS puts back the text the clipboard held. A line break is pasted as one, where
+ * typeUnicode presses Enter. Content other than text that was on the clipboard is not put back, and
+ * nothing is when the clipboard changed again during the wait. False with nothing sent when the
+ * clipboard could not be given the text; the reason goes to stderr, which the World logs.
+ */
+export async function pasteText(text: string): Promise<boolean> {
+  const wanted = text.replace(/\r?\n/g, '\r\n');
+  const previous = clipboardText();
+  if (previous === undefined) {
+    console.error('paste: another program has the clipboard open; typing with key events');
+    return false;
+  }
+  if (!setClipboardText(wanted) || clipboardText() !== wanted) {
+    console.error('paste: the clipboard did not take the text; typing with key events');
+    if (previous !== null) setClipboardText(previous);
+    return false;
+  }
+  const written = GetClipboardSequenceNumber();
+  chord([{ vk: VK_CONTROL, extended: false }, { vk: VK_V, extended: false }]);
+  await new Promise((r) => setTimeout(r, PASTE_READ_MS));
+  if (previous !== null && GetClipboardSequenceNumber() === written && !setClipboardText(previous)) {
+    console.error('paste: the previous clipboard text could not be put back');
+  }
+  return true;
 }
 
 export interface WindowInfo {

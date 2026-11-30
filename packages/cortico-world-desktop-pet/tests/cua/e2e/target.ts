@@ -20,9 +20,9 @@ export class Target {
     });
   }
 
-  static async open(title: string): Promise<{ target: Target; ready: Ready }> {
+  static async open(title: string, opts: { multiline?: boolean } = {}): Promise<{ target: Target; ready: Ready }> {
     const script = fileURLToPath(new URL('./target-form.ps1', import.meta.url));
-    const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Title', title], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Title', title, ...(opts.multiline ? ['-Multiline'] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
     const target = new Target(child);
     const ready = await target.next((e) => e.event === 'ready', 30_000) as unknown as Ready;
     return { target, ready };
