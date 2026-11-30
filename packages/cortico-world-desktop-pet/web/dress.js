@@ -32,7 +32,8 @@ import { loadBody } from './body-host.js';
 import { fetchLooks, lookAvailable, lookPicture, sameLook, writeLooks } from './looks.js';
 import { dragRow } from './drag-row.js';
 import { SIZE, scaleSlider, sizeEcho } from './scale-slider.js';
-import { restyle, swapIn, swapOut } from './swap-motion.js';
+import { RESTYLE_MS, SWAP_MS, restyle, swapIn, swapOut } from './swap-motion.js';
+import { RESTING_FPS, runFrames } from './frame-loop.js';
 import { announcePainted, dressFloor, glowColor, lightWall, modeButton, setGlow } from './stage.js';
 
 import { bindAppearance, hostDressDialogs } from './appearance.js';
@@ -104,6 +105,11 @@ loadPacks();
 let wanted = null, loading = null;
 /** The look last put on the preview's body, so only a change is animated. */
 let shownLook = null;
+/** The pet window's frame rate settings, which the preview draws by; the resting rate until the World's `init` brings them. */
+const rates = { frameRate: RESTING_FPS, lockFrameRate: false };
+/** Until when (performance.now(), ms) the preview draws at the moving rate though the body stands: a switch is under way. */
+let smoothUntil = -Infinity;
+const smoothFor = (ms) => { smoothUntil = Math.max(smoothUntil, performance.now() + ms); };
 // a pack that will not load or breaks previews as Coo, as on the desktop
 function previewFailed(id, err) {
   console.error(err);
@@ -117,7 +123,7 @@ async function showFigure(s) {
       body.set({ skin: s });
       // another look of the figure shown: a dip, as on the desktop
       const look = JSON.stringify(s);
-      if (shownLook && look !== shownLook) restyle(body, preview);
+      if (shownLook && look !== shownLook) { restyle(body, preview); smoothFor(RESTYLE_MS); }
       shownLook = look;
       if (s.figure !== 'coo') await body.setScheme(s.scheme, { fade: .4 });
       return;
@@ -144,6 +150,7 @@ async function showFigure(s) {
     if (old) {
       swapOut(old, preview);
       swapIn(next, preview, next.layout ?? was);
+      smoothFor(SWAP_MS);
     }
     sfx.usePack(pack.base, pack.sounds);
   } catch (err) {
@@ -754,6 +761,8 @@ function connect() {
     if ((m.t === 'init' || m.t === 'prefs') && (m.theme === 'dark' || m.theme === 'light') && m.theme !== theme) { theme = m.theme; showTheme(); modeBtn.show(theme); body?.set({ theme }); renderLooks(); }
     if (m.t === 'init') { loadPacks(); void loadLooks(); announcePainted(); }
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.motion === 'string') setMotionChoice(window, m.motion);
+    if ((m.t === 'init' || m.t === 'prefs') && typeof m.frameRate === 'number' && m.frameRate >= 0) rates.frameRate = m.frameRate;
+    if ((m.t === 'init' || m.t === 'prefs') && typeof m.lockFrameRate === 'boolean') rates.lockFrameRate = m.lockFrameRate;
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.scale === 'number') scaleHeard.heard(m.scale, sizer.active || !!scaleTimer);
     if ((m.t === 'init' || m.t === 'prefs') && m.skin && JSON.stringify(normalizeSkin(m.skin)) !== JSON.stringify(skin)) {
       const worn = looks.find((l) => sameLook(l.skin, m.skin) && (l.scale ?? scale) === scale);
@@ -767,20 +776,24 @@ function connect() {
 }
 void ready.then(() => { connect(); apply(skin, false); });
 
-let last = performance.now();
+/* ---------- frames ---------- */
 /** The last error the frame loop logged, so one that keeps recurring is reported once, not per frame. */
 let frameErr = null;
-function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+/**
+ * The preview's frames come as the pet window's do (pet-app.js `frame`): `frameRate` a second while the body moves (its
+ * layout's `moving`) or changes figure or look, and always while `lockFrameRate` is on, RESTING_FPS otherwise.
+ */
+function frame(steps) {
   try {
-    body?.tick(dt);
+    steps.forEach((dt, i) => body?.tick(dt, i === steps.length - 1));
     preview.style.cursor = body?.layout?.cursor ?? '';
   } catch (err) {
-    // a throwing step must not take the loop with it: the next frame is only asked for below, and
+    // a throwing step must not take the loop with it: the next frame is only asked for after this returns, and
     // without it the preview freezes for good (a broken figure throws again on every frame it draws)
     const msg = err?.message ?? String(err);
     if (msg !== frameErr) { frameErr = msg; console.error(err); }
   }
-  requestAnimationFrame(frame);
+  const full = rates.lockFrameRate || !!body?.layout?.moving || performance.now() < smoothUntil;
+  return { fps: full ? rates.frameRate : RESTING_FPS, refresh: full };
 }
-requestAnimationFrame(frame);
+runFrames(frame);
