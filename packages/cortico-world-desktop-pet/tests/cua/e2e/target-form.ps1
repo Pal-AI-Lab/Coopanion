@@ -2,7 +2,7 @@
 #   {"event":"ready", ...control rectangles in physical screen pixels...}
 #   {"event":"submit","text":"..."}           when the button is clicked or Enter pressed
 #   {"event":"scroll","top":N}                when the list's top item changes
-# -Multiline makes the text box take several lines.
+# -Multiline makes the text box take several lines; Enter then breaks the line in it and submits nothing.
 # The form is topmost, has a solid magenta block for screenshot checks, and closes after 90 s.
 param([string]$Title = 'CUA Target', [switch]$Multiline)
 $ErrorActionPreference = 'Stop'
@@ -33,6 +33,7 @@ $box = New-Object System.Windows.Forms.TextBox
 $box.Location = New-Object System.Drawing.Point 20, 20
 $box.Size = New-Object System.Drawing.Size 380, 36
 $box.Multiline = $Multiline
+$box.AcceptsReturn = $Multiline
 $form.Controls.Add($box)
 
 $btn = New-Object System.Windows.Forms.Button

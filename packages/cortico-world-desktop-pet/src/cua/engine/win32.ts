@@ -116,10 +116,11 @@ const VK_CONTROL = 0x11, VK_V = 0x56;
 /** Any data in this format keeps what is on the clipboard with it out of the clipboard history and off the user's other devices. */
 const CF_EXCLUDE_FROM_HISTORY = RegisterClipboardFormatW('ExcludeClipboardContentFromMonitorProcessing');
 /**
- * How long the pasted text stays on the clipboard after Ctrl+V before the previous text returns.
- * A program reads the clipboard when it handles the key, and Windows tells nobody that it has, so
- * the wait is a fixed one: espanso's default `restore_clipboard_delay` for the same sequence, which
- * it has because a program sometimes pasted the previous content when the restore came sooner.
+ * How long a pasted segment stays on the clipboard after Ctrl+V before the next one, or the previous
+ * text, replaces it. A program reads the clipboard when it handles the key, and Windows tells nobody
+ * that it has, so the wait is a fixed one: espanso's default `restore_clipboard_delay` for the same
+ * sequence, which it has because a program sometimes pasted the previous content when the restore
+ * came sooner. A text of n pasted segments holds the clipboard n times this long.
  */
 const PASTE_READ_MS = 300;
 
@@ -305,32 +306,61 @@ function setClipboardText(text: string): boolean {
   }
 }
 
+export interface PasteStep {
+  /** Called after each key or paste sent. */
+  sent(): void;
+  /** Asked before every part after the first; a reason ends the paste there. */
+  stop(): 'user' | 'cancel' | null;
+  /** The wait after a key, as between the chunks of typed text. */
+  keyDelayMs: number;
+}
+
 /**
- * Pastes `text` at the input focus in one piece: puts it on the clipboard, presses Ctrl+V, and
- * after PASTE_READ_MS puts back the text the clipboard held. A line break is pasted as one, where
- * typeUnicode presses Enter. Content other than text that was on the clipboard is not put back, and
- * nothing is when the clipboard changed again during the wait. False with nothing sent when the
- * clipboard could not be given the text; the reason goes to stderr, which the World logs.
+ * Sends `text` at the input focus with its runs of text pasted from the clipboard. `\n` and `\t`
+ * go through typeUnicode and `\r` is dropped, as when the whole text is typed. Each run goes on the
+ * clipboard, is read back, and is pasted with Ctrl+V; PASTE_READ_MS later the next part follows.
+ * At the end, the text the clipboard held at the start is put back, unless the clipboard changed
+ * after the last run; content other than text is not put back.
+ *
+ * `typed` counts the code points of `text` dealt with and `rest` is what follows them. `rest` is
+ * left with `stoppedBy` null when the clipboard was open in another program or did not take a run:
+ * the caller types it. The reason goes to stderr, which the World logs.
  */
-export async function pasteText(text: string): Promise<boolean> {
-  const wanted = text.replace(/\r?\n/g, '\r\n');
+export async function pasteText(text: string, step: PasteStep): Promise<{ typed: number; rest: string; stoppedBy: 'user' | 'cancel' | null }> {
+  const out: Awaited<ReturnType<typeof pasteText>> = { typed: 0, rest: text, stoppedBy: null };
   const previous = clipboardText();
   if (previous === undefined) {
     console.error('paste: another program has the clipboard open; typing with key events');
-    return false;
+    return out;
   }
-  if (!setClipboardText(wanted) || clipboardText() !== wanted) {
-    console.error('paste: the clipboard did not take the text; typing with key events');
-    if (previous !== null) setClipboardText(previous);
-    return false;
+  let written: number | null = null;
+  try {
+    for (const part of text.match(/[\n\t]|[^\n\t]+/g) ?? []) {
+      if (out.typed > 0 && (out.stoppedBy = step.stop())) break;
+      let wait = step.keyDelayMs;
+      const run = part.replaceAll('\r', '');
+      if (part === '\n' || part === '\t') typeUnicode(part);
+      else if (run) {
+        const taken = setClipboardText(run);
+        written = GetClipboardSequenceNumber();
+        if (!taken || clipboardText() !== run) {
+          console.error('paste: the clipboard did not take the text; typing with key events');
+          break;
+        }
+        chord([{ vk: VK_CONTROL, extended: false }, { vk: VK_V, extended: false }]);
+        wait = PASTE_READ_MS;
+      }
+      step.sent();
+      out.typed += [...part].length;
+      out.rest = out.rest.slice(part.length);
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  } finally {
+    if (previous !== null && written !== null && GetClipboardSequenceNumber() === written && !setClipboardText(previous)) {
+      console.error('paste: the previous clipboard text could not be put back');
+    }
   }
-  const written = GetClipboardSequenceNumber();
-  chord([{ vk: VK_CONTROL, extended: false }, { vk: VK_V, extended: false }]);
-  await new Promise((r) => setTimeout(r, PASTE_READ_MS));
-  if (previous !== null && GetClipboardSequenceNumber() === written && !setClipboardText(previous)) {
-    console.error('paste: the previous clipboard text could not be put back');
-  }
-  return true;
+  return out;
 }
 
 export interface WindowInfo {
