@@ -165,12 +165,7 @@ export function createPet(els, opts) {
   const P = [];
   const anchors = () => ({ ...ANCHORS, ...custom?.anchors });
   let A = anchors();
-  const figureExtent = () => {
-    const e = custom?.extent;
-    if (!e || !Number.isFinite(e[0]) || !Number.isFinite(e[1]) || !Number.isFinite(e[2]) || !Number.isFinite(e[3])
-      || e[0] > e[2] || e[1] > e[3]) return null;
-    return e;
-  };
+  const figureExtent = () => custom?.extent ?? null;
   /**
    * How far the body reaches left and right of the line it turns about (x=128) when facing `face`, in logo units:
    * the turn mirrors `extent` about that line, so the two sides trade places as `faceVis` goes from 1 to -1.

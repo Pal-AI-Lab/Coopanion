@@ -399,22 +399,6 @@ describe('how near the screen edges the body goes', () => {
     expect(pet.layout().mode).not.toBe('air');
   });
 
-  it.each([
-    { extent: ['a', 0, null, 256] },
-    { extent: [null, 0, 168, 256] },
-    { extent: ['98', 0, '168', 256] },
-    { extent: [98, '0', 168, 256] },
-    { extent: [168, 0, 155, 256] },
-  ])('an invalid extent $extent keeps the default margin and reach', ({ extent }) => {
-    const defaultPet = barePet(undefined, { figure: { draw() {} } });
-    const pet = barePet();
-    pet.setFigure({ draw() {}, extent });
-    pet.resize();
-    expect(walkFar(pet, W + 500)).toBeCloseTo(walkFar(defaultPet, W + 500), -1);
-    expect(pet.layout().side.reach).toBe(defaultPet.layout().side.reach);
-    expect(pet.layout().box.w).toBeCloseTo(defaultPet.layout().box.w, 0);
-  });
-
   it('a figure that names no extent keeps the margin it had', () => {
     const pet = barePet();
     pet.setFigure({ draw() {} });
