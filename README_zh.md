@@ -21,10 +21,6 @@
 </p>
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/271755?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-271755" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/271755/daily?language=TypeScript" alt="Pal-AI-Lab%2FCoopanion | Trendshift" width="250" height="55"/></a>
-</p>
-
-<p align="center">
   <a href="https://coo.palailab.org">官网</a> ｜
   <a href="#安装">安装</a> ｜
   <a href="#快速上手">快速上手</a> ｜
