@@ -33,3 +33,7 @@ jobs:
       - run: pnpm run test
       - run: pnpm run typecheck:worlds
       - run: pnpm run test:worlds
+      # the one end-to-end file that needs no input method installed; it presses keys and writes the runner's clipboard
+      - if: runner.os == 'Windows'
+        run: pnpm run test:cua-e2e tests/cua/e2e/paste.test.ts
+        working-directory: packages/cortico-world-desktop-pet
