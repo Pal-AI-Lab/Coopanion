@@ -261,6 +261,33 @@ describe('Coo Pet Provider', () => {
     }
   });
 
+  it('leaves blank assistant messages out of what Kimi is sent, and sends them to a service without the quirk', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const reply = { id: 'r', object: 'response', model: 'm', status: 'completed', created_at: 1, output: [], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      bodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      return new Response(JSON.stringify(reply), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    const blank = message('assistant', '');
+    const rest = [message('user', '你好'), message('assistant', '在'), message('user', '往右走'), functionCall('c1', 'pet_move_to', '{}'), functionResult('c1', 'ok')];
+    const context = [...rest.slice(0, 3), blank, ...rest.slice(3)];
+    const input = async (id: string, records: typeof context) => {
+      const v = VENDORS.find((x) => x.id === id)!;
+      const instance = COO.create(id, entry({ baseUrl: siteOf(v, 'cn').baseUrl, spec: { model: v.model, thinking: true } }), host() as never);
+      await instance.client.respond({ model: v.model, input: records.map((r) => r.item) } as unknown as Request, { context: records });
+      return bodies.at(-1)!.input as Array<Record<string, unknown>>;
+    };
+    try {
+      const kimi = await input('kimi', context);
+      expect(kimi.some((i) => i.id === blank.item.id)).toBe(false);
+      expect(kimi).toEqual(await input('kimi', rest));
+      expect((await input('deepseek', context)).filter((i) => i.type === 'message').map((i) => i.id))
+        .toEqual([rest[0], rest[1], rest[2], blank].map((r) => r.item.id));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('reads the reasoning streams of StepFun and Qwen, which the standard parser rejects', async () => {
     const at = { output_index: 0, item_id: 'rs_1', content_index: 0 };
     const message = { id: 'msg_1', type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: '好', annotations: [] }] };
