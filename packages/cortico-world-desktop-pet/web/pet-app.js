@@ -614,8 +614,7 @@ function fitLine(text) {
   bubble.style.maxWidth = balancedWidth(bubble) + 'px';
   p.replaceChildren();
 }
-const isCssAnimation = (a) => (typeof CSSAnimation === 'function' && a instanceof CSSAnimation)
-  || (typeof CSSTransition === 'function' && a instanceof CSSTransition);
+const isCssAnimation = (a) => a instanceof CSSAnimation || a instanceof CSSTransition;
 /**
  * A copy of the bubble shrinks toward its tail and fades where it stood (pet.css `.bubble.leaving`), so the bubble
  * itself is free at once for the next one. None at low motion, or for a bubble still hidden or already fading out.
