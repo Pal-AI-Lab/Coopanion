@@ -11,7 +11,9 @@ const rot = (angle, x, y) => `rotate(${angle.toFixed(2)} ${x} ${y})`;
 const translate = (x, y) => `translate(${x.toFixed(2)} ${y.toFixed(2)})`;
 // pivots (master px)
 const NECK = [650, 845], WAIST = [630, 1030], SKIRT_TOP = [620, 1005], HAIR = [650, 600];
-const SHOULDER_NEAR = [545, 905], SHOULDER_FAR = [720, 905];
+// the near arm turns about a point a little way down its bare stub, not the stub's tip: raised, the stub then lies
+// over the shoulder of the upper body instead of ending at its outline
+const SHOULDER_NEAR = [535, 917], SHOULDER_FAR = [720, 905];
 const TAIL_BASE = [480, 1165], HIP_Y = 1180;
 // the legs as peeled stand 151 px apart about x=601, wide of the waist (x=627): each moves in to stand under it, 124 px apart about x=622
 const LEG_DX = [34, 7];

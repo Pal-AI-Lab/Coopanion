@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Little Gemini: the near arm turns about a point a little way down its bare stub (was the stub's tip), so waving, the arm lies over the shoulder instead of ending at its outline.
 - A third built-in figure, Little Gemini (`web/little-gemini/`, pack id `little-gemini`): a cat girl on the kit, drawn from separate parts, with five colour schemes on one `scheme` axis (`original`, `deepseek`, `gemini`, `claude`, `chatgpt`). A scheme is another set of the textures that carry colour, under `schemes/<id>/tex/`. An installed pack can no longer take the id `little-gemini`.
 - Each end of the pet window's and the dressing window's renderer is logged at WARN with its reason and exit code (in hex on Windows), noting when its page had not finished loading (`host/renderer-gone.cjs` `watchRenderer`, which an app can use for its own windows). Until the page loads again, the host stops sending it the cursor and the other windows' positions. Lines of the window process starting with `[warn] ` are logged at WARN, the rest at debug as before.
 - The description of `window.electronFile` says it is used only while `CORTICO_DESKTOP_PET_HOST` is not set.
