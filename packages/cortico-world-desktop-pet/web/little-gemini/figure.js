@@ -281,8 +281,10 @@ export async function createLittleGeminiBody(_base, { model, scheme, kit, host, 
       const tailA = springs.tail.step(sway * 12 + (active ? 6 * Math.sin(t * 7) : 0) + mood, dt) + 6 * Math.sin(t * 1.3) + 2.5 * Math.sin(t * 2.7);
       drawing.tail.setAttribute('transform', `${translate(0, down)} ${rot(tailA - 8 * sit, ...TAIL_BASE)}`);
       drawing.far.setAttribute('transform', `${upper} ${rot(farAngle, ...SHOULDER_FAR)}`);
-      drawing.near.setAttribute('transform', `${upper} ${rot(nearAngle, ...SHOULDER_NEAR)}`);
-      drawing.nearUp.setAttribute('transform', `${upper} ${rot(nearAngle, ...SHOULDER_NEAR)}`);
+      // raised, the arm also comes up and in onto the shoulder: turned about the stub alone its root hangs beside the chest
+      const armUp = `${upper} ${translate(16 * lift, -22 * lift)} ${rot(nearAngle, ...SHOULDER_NEAR)}`;
+      drawing.near.setAttribute('transform', armUp);
+      drawing.nearUp.setAttribute('transform', armUp);
       drawing.near.setAttribute('opacity', 1 - raised);
       drawing.nearUp.setAttribute('opacity', raised);
       drawing.legs.forEach((leg, i) => {
