@@ -1,0 +1,820 @@
+{
+ "manifest": 2,
+ "api": 2,
+ "id": "little-gemini",
+ "version": "1.0.0",
+ "name": {
+  "zh": "小哈基米",
+  "zh-Hant": "小哈基米",
+  "en": "Little Gemini",
+  "ja": "リトルGemini",
+  "ko": "리틀 Gemini",
+  "fr": "Little Gemini",
+  "de": "Little Gemini",
+  "es-419": "Little Gemini",
+  "pt-BR": "Little Gemini",
+  "it": "Little Gemini",
+  "ru": "Малышка Gemini"
+ },
+ "about": {
+  "zh": "一个 Q 版猫娘,二头身,侧身朝右站;蓬松的波浪长发、两个小发髻和一根呆毛,一对猫耳和一条蓬松的猫尾;戴四角星发饰,穿高领挂脖短上衣配斜带和星形胸针、挂星坠的分离式宽袖、短裙配白荷叶边,白堆堆袜和厚底玛丽珍鞋;头发、衣服和眼睛的颜色是括号里选的那套配色",
+  "en": "a chibi cat girl, two heads tall, standing three-quarters on facing right; fluffy wavy long hair with two little buns and an ahoge, cat ears and a fluffy cat tail; a four-point star hair clip, a high-necked halter crop top with a sash and star brooches, detached wide sleeves with star charms, a short skirt over white frills, slouch socks and platform Mary Janes; the colours of her hair, clothes and eyes are those of the scheme picked in brackets"
+ },
+ "author": "Pal-AI-Lab",
+ "credits": [
+  {
+   "role": "角色原设",
+   "name": "ZipZipPipe（胖次狐）"
+  }
+ ],
+ "entry": "figure.js",
+ "export": "createLittleGeminiBody",
+ "model": "model.json",
+ "thumb": "thumbs/original.png",
+ "axes": [
+  {
+   "id": "scheme",
+   "name": {
+    "zh": "配色",
+    "zh-Hant": "配色",
+    "en": "Colours",
+    "ja": "カラー",
+    "ko": "색상",
+    "fr": "Couleurs",
+    "de": "Farben",
+    "es-419": "Colores",
+    "pt-BR": "Cores",
+    "it": "Colori",
+    "ru": "Цвета"
+   },
+   "options": [
+    {
+     "id": "original",
+     "name": {
+      "zh": "原版",
+      "zh-Hant": "原版",
+      "en": "Original",
+      "ja": "オリジナル",
+      "ko": "오리지널",
+      "fr": "Original",
+      "de": "Original",
+      "es-419": "Original",
+      "pt-BR": "Original",
+      "it": "Originale",
+      "ru": "Оригинал"
+     },
+     "thumb": "thumbs/original.png",
+     "accent": "#7b6cf6"
+    },
+    {
+     "id": "deepseek",
+     "name": {
+      "zh": "DeepSeek",
+      "en": "DeepSeek"
+     },
+     "thumb": "thumbs/deepseek.png",
+     "accent": "#4D6BFE"
+    },
+    {
+     "id": "gemini",
+     "name": {
+      "zh": "Gemini",
+      "en": "Gemini"
+     },
+     "thumb": "thumbs/gemini.png",
+     "accent": "#4285F4"
+    },
+    {
+     "id": "claude",
+     "name": {
+      "zh": "Claude",
+      "en": "Claude"
+     },
+     "thumb": "thumbs/claude.png",
+     "accent": "#D97757"
+    },
+    {
+     "id": "chatgpt",
+     "name": {
+      "zh": "ChatGPT",
+      "en": "ChatGPT"
+     },
+     "thumb": "thumbs/chatgpt.png",
+     "accent": "#303030"
+    }
+   ]
+  }
+ ],
+ "presets": [
+  {
+   "id": "original",
+   "pick": {
+    "scheme": "original"
+   },
+   "name": {
+    "zh": "原版",
+    "zh-Hant": "原版",
+    "en": "Original",
+    "ja": "オリジナル",
+    "ko": "오리지널",
+    "fr": "Original",
+    "de": "Original",
+    "es-419": "Original",
+    "pt-BR": "Original",
+    "it": "Originale",
+    "ru": "Оригинал"
+   },
+   "accent": "#7b6cf6",
+   "console": {
+    "light": {
+     "a": "#6a5ae8",
+     "a2": "#9b8ffb",
+     "on": "#ffffff",
+     "t": "#5444c9",
+     "c3": "#a59cd0",
+     "c4": "#8a8a90"
+    },
+    "dark": {
+     "a": "#9d92ff",
+     "a2": "#bdb5ff",
+     "on": "#150f40",
+     "t": "#b3aaff",
+     "c3": "#a59cd0",
+     "c4": "#9a9aa0"
+    }
+   }
+  },
+  {
+   "id": "deepseek",
+   "pick": {
+    "scheme": "deepseek"
+   },
+   "name": {
+    "zh": "DeepSeek",
+    "en": "DeepSeek"
+   },
+   "accent": "#4D6BFE",
+   "console": {
+    "light": {
+     "a": "#4562f5",
+     "a2": "#7b90fe",
+     "on": "#ffffff",
+     "t": "#3550d6",
+     "c3": "#8ea0c8",
+     "c4": "#8a8a90"
+    },
+    "dark": {
+     "a": "#7b93ff",
+     "a2": "#a3b3ff",
+     "on": "#0d1640",
+     "t": "#9aabff",
+     "c3": "#8ea0c8",
+     "c4": "#9a9aa0"
+    }
+   }
+  },
+  {
+   "id": "gemini",
+   "pick": {
+    "scheme": "gemini"
+   },
+   "name": {
+    "zh": "Gemini",
+    "en": "Gemini"
+   },
+   "accent": "#4285F4",
+   "console": {
+    "light": {
+     "a": "#1a73e8",
+     "a2": "#34a853",
+     "on": "#ffffff",
+     "t": "#1a5fd0",
+     "c3": "#ea4335",
+     "c4": "#f9ab00"
+    },
+    "dark": {
+     "a": "#8ab4f8",
+     "a2": "#81c995",
+     "on": "#0b1a33",
+     "t": "#8ab4f8",
+     "c3": "#f28b82",
+     "c4": "#fdd663"
+    }
+   }
+  },
+  {
+   "id": "claude",
+   "pick": {
+    "scheme": "claude"
+   },
+   "name": {
+    "zh": "Claude",
+    "en": "Claude"
+   },
+   "accent": "#D97757",
+   "console": {
+    "light": {
+     "a": "#d97757",
+     "a2": "#c2928a",
+     "on": "#1f0f08",
+     "t": "#a84e2f",
+     "c3": "#7b7974",
+     "c4": "#c6a58c"
+    },
+    "dark": {
+     "a": "#e08a6c",
+     "a2": "#d9a497",
+     "on": "#1f0f08",
+     "t": "#eba287",
+     "c3": "#97958d",
+     "c4": "#c6a58c"
+    }
+   }
+  },
+  {
+   "id": "chatgpt",
+   "pick": {
+    "scheme": "chatgpt"
+   },
+   "name": {
+    "zh": "ChatGPT",
+    "en": "ChatGPT"
+   },
+   "accent": "#303030",
+   "console": {
+    "light": {
+     "a": "#2f2f2f",
+     "a2": "#8e8ea0",
+     "on": "#ffffff",
+     "t": "#202123",
+     "c3": "#10a37f",
+     "c4": "#b4b4c0"
+    },
+    "dark": {
+     "a": "#ececf1",
+     "a2": "#a9a9b8",
+     "on": "#202123",
+     "t": "#d9d9e3",
+     "c3": "#19c37d",
+     "c4": "#6e6e80"
+    }
+   }
+  }
+ ],
+ "vocab": [
+  {
+   "id": "neutral",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "平静"
+    ]
+   },
+   "about": {
+    "zh": "默认的脸",
+    "en": "the default face"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "happy",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "开心",
+     "高兴"
+    ]
+   },
+   "about": {
+    "en": "smiles with narrowed eyes",
+    "zh": "弯起眼睛笑"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "wink",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "眨眼"
+    ]
+   },
+   "about": {
+    "zh": "一只眼 ^",
+    "en": "one eye turns into ^"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "love",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "喜欢",
+     "爱心"
+    ]
+   },
+   "about": {
+    "en": "heart eyes and floating hearts",
+    "zh": "眼睛变成爱心，头顶飘起小爱心"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "shy",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "害羞"
+    ]
+   },
+   "about": {
+    "zh": "脸红,眼神躲开",
+    "en": "blushes and looks away"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "surprised",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "惊讶",
+     "吃惊"
+    ]
+   },
+   "about": {
+    "zh": "眼睛放大,头顶感叹号",
+    "en": "eyes go wide, an exclamation mark overhead"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "angry",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "生气"
+    ]
+   },
+   "about": {
+    "zh": "皱眉,头顶怒气符号,身体发抖",
+    "en": "frowns, an anger mark overhead, body shaking"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "sad",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "难过",
+     "伤心"
+    ]
+   },
+   "about": {
+    "en": "eyes and brows droop, tears fall",
+    "zh": "眉眼垂下，掉眼泪"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "sleepy",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "犯困",
+     "困"
+    ]
+   },
+   "about": {
+    "zh": "眯眼打哈欠",
+    "en": "squints and yawns"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "thinking",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "思考",
+     "想想"
+    ]
+   },
+   "about": {
+    "zh": "眼睛往上看,头顶冒圈",
+    "en": "looks up, rings rise overhead"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "smug",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "得意",
+     "嘚瑟"
+    ]
+   },
+   "about": {
+    "zh": "眯眼斜看,嘴角带笑",
+    "en": "a narrowed sidelong look and a smirk"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "pout",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "嘟嘴",
+     "哼"
+    ]
+   },
+   "about": {
+    "zh": "嘴嘟起来,脸红,扭头不看你",
+    "en": "pouts, blushes and turns away from you"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "worried",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "担心",
+     "着急"
+    ]
+   },
+   "about": {
+    "zh": "八字眉,冒冷汗",
+    "en": "brows slant down, a cold sweat"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "determined",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "认真",
+     "坚定"
+    ]
+   },
+   "about": {
+    "zh": "眼神压低,一脸认真",
+    "en": "a lowered gaze, a serious face"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "flustered",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "慌张",
+     "窘"
+    ]
+   },
+   "about": {
+    "zh": "眼睛变成 > <,满脸通红冒汗",
+    "en": "eyes turn into > <, red all over and sweating"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "scared",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "害怕",
+     "吓到"
+    ]
+   },
+   "about": {
+    "zh": "眼睛瞪大,冒汗,身体发抖",
+    "en": "eyes wide, sweating, body shaking"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "excited",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "期待",
+     "星星眼"
+    ]
+   },
+   "about": {
+    "zh": "眼睛里闪着星星",
+    "en": "stars sparkle in the eyes"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "cry",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "大哭",
+     "哭"
+    ]
+   },
+   "about": {
+    "zh": "闭眼大哭,眼泪直流",
+    "en": "eyes shut, wailing, tears streaming"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "confused",
+   "kind": "expression",
+   "names": {
+    "zh": [
+     "疑惑",
+     "问号"
+    ]
+   },
+   "about": {
+    "zh": "一脸不解,头顶问号",
+    "en": "a puzzled face, a question mark overhead"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "stand",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "站起",
+     "站"
+    ]
+   },
+   "about": {
+    "zh": "站起来(坐着、睡着时)",
+    "en": "stands up (when sitting or asleep)"
+   },
+   "seconds": 1.2
+  },
+  {
+   "id": "jump",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "跳",
+     "跳起来"
+    ]
+   },
+   "about": {
+    "zh": "原地起跳",
+    "en": "jumps on the spot"
+   },
+   "seconds": 1.2
+  },
+  {
+   "id": "hop",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "小跳",
+     "蹦"
+    ]
+   },
+   "about": {
+    "zh": "小小蹦一下",
+    "en": "a small hop"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "look",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "张望",
+     "看看"
+    ]
+   },
+   "about": {
+    "zh": "左右张望",
+    "en": "looks left and right"
+   },
+   "seconds": 2.7
+  },
+  {
+   "id": "turn",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "转身"
+    ]
+   },
+   "about": {
+    "zh": "转向另一边",
+    "en": "turns to face the other way"
+   },
+   "seconds": 0.4
+  },
+  {
+   "id": "nod",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "点头"
+    ]
+   },
+   "about": {
+    "zh": "低头两下",
+    "en": "dips the head twice"
+   },
+   "seconds": 0.8
+  },
+  {
+   "id": "shake",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "摇头"
+    ]
+   },
+   "about": {
+    "zh": "脸左右转",
+    "en": "turns the face left and right"
+   },
+   "seconds": 0.8
+  },
+  {
+   "id": "spin",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "转圈"
+    ]
+   },
+   "about": {
+    "zh": "原地转一圈",
+    "en": "spins around once on the spot"
+   },
+   "seconds": 0.8
+  },
+  {
+   "id": "sit",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "坐下",
+     "坐"
+    ]
+   },
+   "about": {
+    "zh": "坐下",
+    "en": "sits down"
+   },
+   "seconds": 0.8,
+   "lasting": true
+  },
+  {
+   "id": "sleep",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "睡觉",
+     "睡"
+    ]
+   },
+   "about": {
+    "zh": "坐着打盹",
+    "en": "dozes sitting down"
+   },
+   "seconds": 0.8,
+   "lasting": true
+  },
+  {
+   "id": "dizzy",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "晕",
+     "转晕"
+    ]
+   },
+   "about": {
+    "zh": "头晕眼花几秒",
+    "en": "dizzy for a few seconds"
+   },
+   "seconds": 3.2
+  },
+  {
+   "id": "walk",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "走走",
+     "散步"
+    ]
+   },
+   "about": {
+    "zh": "随便走一段",
+    "en": "wanders a little way"
+   },
+   "seconds": 12
+  },
+  {
+   "id": "run",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "跑",
+     "跑起来"
+    ]
+   },
+   "about": {
+    "zh": "跑到屏幕另一头",
+    "en": "runs to the other end of the screen"
+   },
+   "seconds": 12
+  },
+  {
+   "id": "wave",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "招手",
+     "打招呼"
+    ]
+   },
+   "about": {
+    "zh": "举起靠近你的那只手挥一挥",
+    "en": "raises the hand nearer to you and waves"
+   },
+   "seconds": 1.7
+  },
+  {
+   "id": "bow",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "鞠躬"
+    ]
+   },
+   "about": {
+    "zh": "闭眼,上身往前倾鞠一躬",
+    "en": "closes the eyes and bows from the waist"
+   },
+   "seconds": 1.7
+  },
+  {
+   "id": "shiver",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "发抖",
+     "哆嗦"
+    ]
+   },
+   "about": {
+    "zh": "缩着身子抖一会儿",
+    "en": "huddles up and shivers for a while"
+   },
+   "seconds": 1.9
+  },
+  {
+   "id": "flap",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "扑腾",
+     "激动"
+    ]
+   },
+   "about": {
+    "en": "flutters both arms",
+    "zh": "两手上下摆动"
+   },
+   "seconds": 1.5
+  },
+  {
+   "id": "dance",
+   "kind": "motion",
+   "names": {
+    "zh": [
+     "跳舞",
+     "摇摆"
+    ]
+   },
+   "about": {
+    "zh": "原地踩着节拍摇摆三秒,冒音符",
+    "en": "sways to a beat on the spot for three seconds, music notes floating up"
+   },
+   "seconds": 3.4
+  }
+ ],
+ "voice": {
+  "pitch": 1.04
+ },
+ "effects": {
+  "reach": 0.24
+ }
+}

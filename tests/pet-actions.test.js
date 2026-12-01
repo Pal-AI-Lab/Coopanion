@@ -19,8 +19,8 @@ function barePet(onEvent, opts = {}) {
 const run = (pet, seconds) => { for (let i = 0; i < seconds * 60; i++) { pet.step(1 / 60); pet.render(); } };
 
 describe('the words the model can use', () => {
-  it('Coo and the whale do every word of their vocabularies on the kit, and the kit does no word they leave out', () => {
-    for (const pack of ['coo', 'whale']) {
+  it('Coo, the whale and Little Gemini do every word of their vocabularies on the kit, and the kit does no word they leave out', () => {
+    for (const pack of ['coo', 'whale', 'little-gemini']) {
       const words = (kind) => vocabOf(pack).filter((v) => v.kind === kind).map((v) => v.id).sort();
       expect(words('expression'), pack).toEqual([...KIT_EXPRESSIONS].sort());
       expect(words('motion'), pack).toEqual([...KIT_MOTIONS].sort());
