@@ -870,6 +870,14 @@ export function createPet(els, opts) {
       setMode('air');
       onEvent('touch', { kind: speed > 700 ? 'throw' : 'drop', x: Math.round(pet.x) });
     } else if (!cancelled && now(p) - press.t < 400) {
+      if (custom?.poke) {
+        const asleep = pet.mode === 'sleep';
+        if (asleep || pet.mode === 'sit') setMode('wake', { startle: false });
+        custom.poke(p);
+        onEvent('touch', { kind: 'poke', ...(asleep ? { woke: true } : {}) });
+        press = null;
+        return;
+      }
       if (pet.mode === 'sleep' || pet.mode === 'sit') {
         const wasAsleep = pet.mode === 'sleep';
         setMode('wake', { startle: true }); pet.sqv -= 2.2; pet.nextAt = T + 2.4;

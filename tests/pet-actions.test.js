@@ -276,6 +276,21 @@ describe('what the page holds a pack to', () => {
     expect(touches).toEqual(['poke']);
   });
 
+  it('dispatches a completed short press to the figure and ignores cancelled presses', () => {
+    const events = [], points = [];
+    const pet = barePet((kind, detail) => events.push(detail.kind));
+    pet.setFigure({ draw() {}, poke(p) { points.push(p.x); } });
+    run(pet, .2);
+    const { x, y } = pet.layout().hit[0];
+    for (const cancelled of [true, false]) {
+      pet.pointerDown({ x, y, t: 0 });
+      pet.pointerUp({ x, y, t: 80 }, cancelled);
+    }
+    expect(points).toEqual([x]);
+    expect(events.filter(v => v === 'poke')).toHaveLength(1);
+    expect(pet.pet.mode).toBe('idle');
+  });
+
   it("the halo blurs only the body's surroundings, not the whole stage", () => {
     const size = { W: 1470, H: 859, S: .42 };
     const l = readLayout({ box: { x: 970, y: 745, w: 120, h: 114 } }, size, 1);
