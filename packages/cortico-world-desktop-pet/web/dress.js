@@ -77,7 +77,12 @@ const ready = useLanguage().then(showText);
 showTheme();
 /** The floor is the stage's bottom 48 pixels, as in a tab (pet.css .floor). */
 const FLOOR = 48;
-const bounds = () => ({ W: preview.clientWidth, H: preview.clientHeight, floorY: preview.clientHeight - FLOOR, S: .5 });
+let previewScale = 1;
+function bounds(intrinsicScale = previewScale) {
+  const W = preview.clientWidth, H = preview.clientHeight, floorY = H - FLOOR;
+  const room = Math.max(1, Math.min(W, floorY));
+  return { W, H, floorY, S: Math.min(.5, .75 * room / (256 * intrinsicScale)) };
+}
 /** The body in the preview (body-host.js). */
 let body = null;
 new ResizeObserver(() => body?.set({ bounds: bounds() })).observe(preview);
@@ -128,7 +133,7 @@ async function showFigure(s) {
     const was = body?.layout;
     const holder = {};
     const next = await loadBody({
-      layer: $('#figureLayer'), pack, theme, bounds: bounds(),
+      layer: $('#figureLayer'), pack, theme, bounds: bounds(pack.intrinsicScale ?? 1),
       start: { x: was?.x ?? preview.clientWidth / 2, facing: was?.facing, skin: s, scheme: s.scheme },
       onEvent: () => {},
       onSound: (name, kind, ...args) => { if (body === holder.body) sfx.play(name, kind, ...args); },
@@ -139,7 +144,9 @@ async function showFigure(s) {
     // the theme may have arrived while the body was loading
     next.set({ roam: 'calm', theme });
     const old = body;
+    previewScale = pack.intrinsicScale ?? 1;
     body = next;
+    body.set({ bounds: bounds() });
     shownLook = JSON.stringify(s);
     if (old) {
       swapOut(old, preview);
