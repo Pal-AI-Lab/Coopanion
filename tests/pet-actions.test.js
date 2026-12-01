@@ -20,7 +20,7 @@ const run = (pet, seconds) => { for (let i = 0; i < seconds * 60; i++) { pet.ste
 
 describe('the words the model can use', () => {
   it('Coo, the whale and Gemini Chan do every word of their vocabularies on the kit, and the kit does no word they leave out', () => {
-    for (const pack of ['coo', 'whale', 'little-gemini']) {
+    for (const pack of ['coo', 'whale', 'kitten']) {
       const words = (kind) => vocabOf(pack).filter((v) => v.kind === kind).map((v) => v.id).sort();
       expect(words('expression'), pack).toEqual([...KIT_EXPRESSIONS].sort());
       expect(words('motion'), pack).toEqual([...KIT_MOTIONS].sort());

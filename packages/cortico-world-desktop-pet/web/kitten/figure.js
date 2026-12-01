@@ -102,7 +102,7 @@ function node(parent, tag, attrs = {}) {
   return n;
 }
 
-export async function createLittleGeminiBody(_base, { model, scheme, kit, host, asset, loadImage }) {
+export async function createKittenBody(_base, { model, scheme, kit, host, asset, loadImage }) {
   const textures = await Promise.all(Object.entries({ ...model.parts, ...model.features }).map(async ([id, rect]) => {
     const href = asset(`tex/${id}.png`);
     await loadImage(href);

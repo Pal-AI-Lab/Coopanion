@@ -1,7 +1,7 @@
 {
  "manifest": 2,
  "api": 2,
- "id": "little-gemini",
+ "id": "kitten",
  "version": "1.0.0",
  "name": {
   "zh": "哈基米",
@@ -28,7 +28,7 @@
   }
  ],
  "entry": "figure.js",
- "export": "createLittleGeminiBody",
+ "export": "createKittenBody",
  "model": "model.json",
  "thumb": "thumbs/original.png",
  "axes": [

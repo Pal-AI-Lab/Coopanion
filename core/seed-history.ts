@@ -80,4 +80,7 @@ export const EARLIER_PERSONAS: Readonly<Record<string, PersonaId>> = {
   '26372b9b0d34e6fc688466106ced50c6767342b4c74814d3786d036abcac0f10': 'heart',
   '18bd3e5c56ba8e3106008e13cbcb9c405026f817c544de8409e3dbeaec47f6bc': 'winter',
   '6bd3f628883e3eb60273df6fadef6011e789d9f4ad54a63306720b52119e28c0': 'whale',
+  // 0.2.5 to 0.2.27, Chinese, before the whale's name dropped DeepSeek
+  '64f85b9a5a2dca63631b9c674b44022f07522920514d41cd59ee957747e66c03': 'whale',
+  'b023e1b159a93238c1ffdb91134274adf7478c27812181b39fa554c070949989': 'whale',
 };

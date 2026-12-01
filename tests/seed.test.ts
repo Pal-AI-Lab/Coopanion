@@ -132,4 +132,13 @@ describe('first-run seed', () => {
     seed(home, 'zh');
     expect(read(cfg)).toEqual({ worlds: { [CONSOLE.id]: { enabled: true, pin: '654321' }, 'desktop-pet': pet }, logging: { stdout: 'error' } });
   });
+  it('moves a pet skin on the cat girl from her 0.2.26 pack id to kitten, its colours kept', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cc-seed-'));
+    seed(home, 'zh');
+    const cfg = join(home, DEPLOYMENT, 'config.json');
+    const pet = { cua: { permission: 'ask-once' } };
+    writeFileSync(cfg, JSON.stringify({ worlds: { 'desktop-pet': { ...pet, skin: { figure: 'little-gemini', scheme: 'claude' } } } }));
+    seed(home, 'zh');
+    expect(read(cfg)).toEqual({ worlds: { 'desktop-pet': { ...pet, skin: { figure: 'kitten', scheme: 'claude' } } } });
+  });
 });
