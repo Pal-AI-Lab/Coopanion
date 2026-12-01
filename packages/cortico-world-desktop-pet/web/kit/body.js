@@ -117,6 +117,8 @@ const SCRUFF_Y = 36;
  * `opts.ground: 'free'` lets the body stand anywhere on the stage above the floor, as seen from above: it walks
  * to any point (`walkTo` with a y), is set down where it is let go of, a throw tosses it across the stage, and
  * free roaming wanders both ways. Its own ground line (where its feet are) then starts at `opts.startY`, else the floor.
+ * `opts.travelSpeed({ run, elapsed, remaining })` sets the desired speed in stage pixels per second.
+ * Elapsed time is in seconds and remaining distance in stage pixels. The body eases toward that speed.
  * `opts.words` are the pack's own words, beyond the kit's (KIT_EXPRESSIONS, KIT_MOTIONS):
  *   `{ id: { expression: { like, seconds?, sound? } } }` holds a face that takes its eyes and marks from the kit's
  *   face `like` (the figure gets the word as `frame.face` and may draw it its own way);
@@ -459,7 +461,8 @@ export function createPet(els, opts) {
         leanT = run ? (dist < 50 && pet.speed > 120 ? -6 : 11) : 4;
         if (leanT < 0 && !pet.skid) { pet.skid = true; play('skid', 'move'); }
         const ramp = Math.min(1, mt / (run ? .35 : .25));
-        pet.speed = lerp(pet.speed, vT * smooth(ramp), ease(run ? 6 : 9, dt));
+        const desired = opts.travelSpeed?.({ run, elapsed: mt, remaining: dist }) ?? vT * smooth(ramp);
+        pet.speed = lerp(pet.speed, desired, ease(run ? 6 : 9, dt));
         const go = Math.min(dist, pet.speed * dt);
         if (dist > 0) { pet.x += d / dist * go; pet.gy += dy / dist * go; pet.fy = pet.gy; }
         const k = clamp(pet.speed / vMax, 0, 1);
