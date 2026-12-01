@@ -300,6 +300,21 @@ describe('what the page holds a pack to', () => {
     expect(layout.box.x + layout.box.w).toBeGreaterThan(size.W - 10);
   });
 
+  it('allows a dragged figure to bring its posed feet down to the work area floor', () => {
+    const size = { W: 800, H: 600, floorY: 550, S: 1 };
+    const figure = { drawsFacing: true, poseBounds: true, groupTilt: () => 0, draw() {},
+      extent: [50, 35, 235, 213], hits: [[128, 36, 12]] };
+    const pet = barePet(undefined, { figure, ground: 'free', bounds: () => size });
+    run(pet, .2);
+    const { x, y } = pet.layout().hit[0];
+    pet.pointerDown({ x, y, t: 0 });
+    pet.pointerMove({ x, y: size.floorY - 20, t: 150 });
+    run(pet, .5);
+    const { box, mode } = pet.layout();
+    expect(mode).toBe('drag');
+    expect(box.y + box.h).toBeCloseTo(size.floorY);
+  });
+
   it('dispatches a completed short press to the figure and ignores cancelled presses', () => {
     const events = [], points = [];
     const pet = barePet((kind, detail) => events.push(detail.kind));

@@ -777,9 +777,10 @@ export function createPet(els, opts) {
     if (posedBounds && (extent = figureExtent())) {
       const box = stageBox(extent);
       const insetX = Math.min(EDGE_INSET, (W - box.w) / 2);
-      const insetY = Math.min(EDGE_INSET, (H - box.h) / 2);
+      const bottom = floorY;
+      const top = Math.min(EDGE_INSET, (bottom - box.h + EDGE_INSET) / 2);
       const dx = clamp(0, insetX - box.x, W - insetX - box.x - box.w);
-      const dy = clamp(0, insetY - box.y, H - insetY - box.y - box.h);
+      const dy = clamp(0, top - box.y, bottom + EDGE_INSET - top - box.y - box.h);
       AX += dx; AY += dy;
       pet.xf.AX = AX; pet.xf.AY = AY;
       if (drag) { pet.dx = AX; pet.dy = AY; }
