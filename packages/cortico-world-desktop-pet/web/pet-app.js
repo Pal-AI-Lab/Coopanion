@@ -298,6 +298,8 @@ async function showFigure(s) {
     if (shownLook && look !== shownLook) { restyle(body, stage); smoothFor(RESTYLE_MS); }
     shownLook = look;
     if (s.figure !== 'coo') await body.setScheme(s.scheme, { fade: .45 });
+    // a look picked while this one was loading is the one on screen, and reports itself
+    if (shownLook !== look) return;
     lightFor(s);
     reportFigure(s.figure, true, null, s.figure === 'coo' ? null : s.scheme);
     return;
