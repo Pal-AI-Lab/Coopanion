@@ -116,15 +116,19 @@ export async function createLittleGeminiBody(_base, { model, scheme, kit, host, 
   // the original's are in tex/, another scheme's in schemes/<id>/tex/, as the built-in whale keeps hers
   const schemes = model.schemes ?? [{ id: 'original' }];
   const schemeOf = id => schemes.find(sc => sc.id === String(id ?? '').split('-')[0]) ?? schemes[0];
-  let current = schemes[0];
+  let current = schemes[0], asked = 0, stale = false, covered = 0;
+  const covers = [];
   async function setScheme(id) {
+    const turn = ++asked;
     const next = schemeOf(id), own = new Set(next.tex ?? []);
     const hrefs = Object.fromEntries(Object.keys(byId).filter(k => byId[k]?.rect).map(k => [k, asset(own.has(k) ? `schemes/${next.id}/tex/${k}.png` : `tex/${k}.png`)]));
     await Promise.all([...own].map(k => loadImage(hrefs[k])));
+    // a scheme asked for after this one has the say, whichever finishes loading first
+    if (turn !== asked) return;
     for (const [k, href] of Object.entries(hrefs)) byId[k].href = href;
     current = next;
-    // the rig is built again from the new textures at the next frame
-    if (drawing) { drawing.rig.remove(); drawing = undefined; }
+    // the next frame builds the rig again from the new textures; the old one stays on screen until then
+    stale = true;
   }
   const ease_ = { pitch: 0, run: 0, swing: 0, ears: 0, lastT: null, root: {}, twitchAt: 3, twitchSide: 0 };
   const springs = {
@@ -182,6 +186,18 @@ export async function createLittleGeminiBody(_base, { model, scheme, kit, host, 
       return mode === 'run' ? lean * .67 : lean * .22;
     },
     draw(pet, fc, frame) {
+      if (stale && drawing?.pet === pet) {
+        // the new rig is drawn under the old one for a few frames: its images are not painted the frame they are
+        // added, and alone it would show her without some parts
+        const old = drawing.rig;
+        mount(pet);
+        pet.insertBefore(drawing.rig, old);
+        covers.push(old);
+        covered = 3;
+      } else if (covers.length && !--covered) {
+        for (const old of covers.splice(0)) old.remove();
+      }
+      stale = false;
       if (drawing?.pet !== pet) mount(pet);
       const { t, sit, look, mode, swing, gesture } = frame;
       const face = frame.face || 'neutral';
