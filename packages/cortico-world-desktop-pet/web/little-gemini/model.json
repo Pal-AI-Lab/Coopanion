@@ -1,0 +1,695 @@
+{
+ "parts": {
+  "hair-back": [
+   131,
+   275,
+   851,
+   941
+  ],
+  "tail": [
+   48,
+   1037,
+   430,
+   219
+  ],
+  "arm-far": [
+   661,
+   882,
+   212,
+   353
+  ],
+  "leg-far": [
+   616,
+   1138,
+   121,
+   217
+  ],
+  "leg-near": [
+   466,
+   1137,
+   120,
+   218
+  ],
+  "skirt": [
+   408,
+   999,
+   421,
+   209
+  ],
+  "torso": [
+   532,
+   835,
+   189,
+   206
+  ],
+  "arm-near": [
+   342,
+   892,
+   231,
+   351
+  ],
+  "face": [
+   471,
+   388,
+   361,
+   457
+  ],
+  "ear-near": [
+   251,
+   219,
+   367,
+   384
+  ],
+  "ear-far": [
+   571,
+   177,
+   303,
+   384
+  ],
+  "bun-near": [
+   161,
+   468,
+   203,
+   210
+  ],
+  "ahoge": [
+   513,
+   87,
+   178,
+   240
+  ],
+  "bangs": [
+   308,
+   291,
+   639,
+   610
+  ],
+  "star": [
+   775,
+   356,
+   148,
+   194
+  ],
+  "skirt-sit": [
+   295,
+   990,
+   639,
+   244
+  ]
+ },
+ "features": {
+  "neutral-near": [
+   485.0,
+   621.875,
+   165.0,
+   143.125
+  ],
+  "neutral-far": [
+   756.25,
+   627.5,
+   69.375,
+   133.125
+  ],
+  "neutral-brow-near": [
+   520,
+   535,
+   89,
+   35
+  ],
+  "neutral-brow-far": [
+   779,
+   539,
+   43,
+   21
+  ],
+  "neutral-mouth": [
+   698.125,
+   774.375,
+   35.0,
+   10.625
+  ],
+  "wide-near": [
+   485.0,
+   601.875,
+   169.375,
+   170.0
+  ],
+  "wide-far": [
+   754.375,
+   606.875,
+   73.125,
+   157.5
+  ],
+  "wide-brow-near": [
+   580.625,
+   584.375,
+   50.625,
+   10.625
+  ],
+  "wide-brow-far": [
+   768.75,
+   588.125,
+   33.125,
+   10.625
+  ],
+  "wide-mouth": [
+   701.875,
+   762.5,
+   26.25,
+   31.25
+  ],
+  "happy-near": [
+   498.75,
+   676.25,
+   136.875,
+   37.5
+  ],
+  "happy-far": [
+   761.25,
+   685.0,
+   54.375,
+   23.75
+  ],
+  "happy-brow-near": [
+   582.5,
+   605.625,
+   48.75,
+   12.5
+  ],
+  "happy-brow-far": [
+   768.75,
+   615.0,
+   33.125,
+   16.875
+  ],
+  "happy-mouth": [
+   689.375,
+   769.375,
+   50.0,
+   21.25
+  ],
+  "closed-near": [
+   485.625,
+   672.5,
+   162.5,
+   55.0
+  ],
+  "closed-far": [
+   758.75,
+   676.25,
+   66.25,
+   46.875
+  ],
+  "closed-brow-near": [
+   578.125,
+   605.0,
+   55.625,
+   9.375
+  ],
+  "closed-brow-far": [
+   768.75,
+   613.75,
+   35.0,
+   13.125
+  ],
+  "closed-mouth": [
+   703.125,
+   777.5,
+   25.0,
+   4.375
+  ],
+  "squeeze-near": [
+   535.625,
+   648.75,
+   123.125,
+   106.25
+  ],
+  "squeeze-far": [
+   758.125,
+   655.0,
+   59.375,
+   96.875
+  ],
+  "squeeze-brow-near": [
+   581.25,
+   605.0,
+   53.125,
+   20.0
+  ],
+  "squeeze-brow-far": [
+   770.0,
+   615.0,
+   31.25,
+   20.625
+  ],
+  "squeeze-mouth": [
+   700.625,
+   772.5,
+   30.625,
+   14.375
+  ],
+  "love-near": [
+   482.5,
+   618.125,
+   170.0,
+   150.0
+  ],
+  "love-far": [
+   756.25,
+   625.625,
+   69.375,
+   137.5
+  ],
+  "love-brow-near": [
+   578.75,
+   596.875,
+   53.125,
+   15.0
+  ],
+  "love-brow-far": [
+   765.625,
+   606.875,
+   38.125,
+   16.875
+  ],
+  "love-mouth": [
+   690.625,
+   763.75,
+   50.0,
+   31.875
+  ],
+  "dizzy-near": [
+   543.75,
+   645.625,
+   107.5,
+   107.5
+  ],
+  "dizzy-far": [
+   753.125,
+   671.875,
+   60.0,
+   60.0
+  ],
+  "dizzy-brow-near": [
+   573.125,
+   604.375,
+   57.5,
+   15.625
+  ],
+  "dizzy-brow-far": [
+   770.0,
+   620.625,
+   34.375,
+   14.375
+  ],
+  "dizzy-mouth": [
+   706.875,
+   768.125,
+   18.125,
+   23.125
+  ],
+  "stern-near": [
+   485.0,
+   628.75,
+   164.375,
+   135.625
+  ],
+  "stern-far": [
+   758.125,
+   628.75,
+   67.5,
+   131.25
+  ],
+  "stern-brow-near": [
+   573.75,
+   631.25,
+   55.0,
+   19.375
+  ],
+  "stern-brow-far": [
+   769.375,
+   628.125,
+   35.0,
+   20.625
+  ],
+  "stern-mouth": [
+   698.75,
+   773.75,
+   33.125,
+   11.25
+  ],
+  "soft-near": [
+   485.0,
+   626.25,
+   164.375,
+   133.75
+  ],
+  "soft-far": [
+   759.375,
+   634.375,
+   65.0,
+   121.25
+  ],
+  "soft-brow-near": [
+   575.625,
+   601.25,
+   51.875,
+   16.875
+  ],
+  "soft-brow-far": [
+   768.75,
+   609.375,
+   35.625,
+   16.25
+  ],
+  "soft-mouth": [
+   701.25,
+   774.375,
+   28.75,
+   11.875
+  ],
+  "sleepy-near": [
+   490.625,
+   680.625,
+   153.75,
+   58.125
+  ],
+  "sleepy-far": [
+   758.125,
+   687.5,
+   63.75,
+   45.625
+  ],
+  "sleepy-brow-near": [
+   578.125,
+   605.0,
+   55.625,
+   9.375
+  ],
+  "sleepy-brow-far": [
+   768.75,
+   613.75,
+   35.0,
+   13.125
+  ],
+  "sleepy-mouth": [
+   705.0,
+   777.5,
+   21.25,
+   4.375
+  ],
+  "away-near": [
+   485.625,
+   622.5,
+   165.0,
+   140.625
+  ],
+  "away-far": [
+   758.75,
+   626.25,
+   66.25,
+   133.75
+  ],
+  "away-brow-near": [
+   582.5,
+   606.25,
+   49.375,
+   12.5
+  ],
+  "away-brow-far": [
+   768.75,
+   615.625,
+   33.75,
+   16.25
+  ],
+  "away-mouth": [
+   703.75,
+   768.125,
+   24.375,
+   21.875
+  ],
+  "happy-blush": [
+   543.125,
+   735.0,
+   263.125,
+   14.375
+  ],
+  "love-blush": [
+   535.625,
+   763.75,
+   259.375,
+   16.25
+  ],
+  "eye-near-ball": [
+   497.5,
+   636.25,
+   153.125,
+   128.75
+  ],
+  "eye-near-iris": [
+   550.625,
+   631.875,
+   98.125,
+   132.5
+  ],
+  "eye-near-hl": [
+   601.25,
+   647.5,
+   23.75,
+   25.625
+  ],
+  "eye-near-lash": [
+   483.75,
+   620.625,
+   166.875,
+   113.75
+  ],
+  "eye-near-crease": [
+   568.125,
+   616.25,
+   46.875,
+   11.875
+  ],
+  "eye-far-ball": [
+   755.0,
+   636.875,
+   68.75,
+   124.375
+  ],
+  "eye-far-iris": [
+   756.875,
+   638.75,
+   55.625,
+   122.5
+  ],
+  "eye-far-hl": [
+   783.125,
+   655.625,
+   18.125,
+   23.125
+  ],
+  "eye-far-lash": [
+   760.0,
+   628.125,
+   65.625,
+   56.875
+  ],
+  "eye-far-crease": [
+   774.375,
+   625.625,
+   33.125,
+   14.375
+  ]
+ },
+ "pivots": {
+  "dizzy-near": [
+   598.06,
+   700.65
+  ],
+  "dizzy-far": [
+   783.44,
+   702.59
+  ]
+ },
+ "eyes": {
+  "near": {
+   "lidFit": [
+    0.008710481437754151,
+    -10.439853076216805,
+    3768.096918864026
+   ],
+   "rimFit": [
+    -0.008917029415644732,
+    10.367497691597842,
+    -2247.746648694232
+   ]
+  },
+  "far": {
+   "lidFit": [
+    0.029375661375662852,
+    -46.64312169312391,
+    19162.82407407492
+   ],
+   "rimFit": [
+    -0.040997023809517294,
+    64.38271949403726,
+    -24515.209699354124
+   ]
+  }
+ },
+ "mouthInk": "#6f2a27",
+ "schemes": [
+  {
+   "id": "original",
+   "accent": "#7b6cf6"
+  },
+  {
+   "id": "deepseek",
+   "accent": "#4D6BFE",
+   "tex": [
+    "ahoge",
+    "arm-far",
+    "arm-near",
+    "away-far",
+    "away-near",
+    "bangs",
+    "bun-near",
+    "ear-far",
+    "ear-near",
+    "eye-far-iris",
+    "eye-near-iris",
+    "hair-back",
+    "leg-far",
+    "leg-near",
+    "neutral-brow-far",
+    "neutral-brow-near",
+    "neutral-far",
+    "neutral-near",
+    "skirt-sit",
+    "skirt",
+    "sleepy-far",
+    "sleepy-near",
+    "soft-far",
+    "soft-near",
+    "star",
+    "stern-far",
+    "stern-near",
+    "tail",
+    "torso",
+    "wide-far",
+    "wide-near"
+   ]
+  },
+  {
+   "id": "gemini",
+   "accent": "#4285F4",
+   "tex": [
+    "ahoge",
+    "arm-far",
+    "arm-near",
+    "away-far",
+    "away-near",
+    "bangs",
+    "bun-near",
+    "ear-far",
+    "ear-near",
+    "eye-far-iris",
+    "eye-near-iris",
+    "hair-back",
+    "leg-far",
+    "leg-near",
+    "neutral-brow-far",
+    "neutral-brow-near",
+    "neutral-far",
+    "neutral-near",
+    "skirt-sit",
+    "skirt",
+    "sleepy-far",
+    "sleepy-near",
+    "soft-far",
+    "soft-near",
+    "star",
+    "stern-far",
+    "stern-near",
+    "tail",
+    "torso",
+    "wide-far",
+    "wide-near"
+   ]
+  },
+  {
+   "id": "claude",
+   "accent": "#D97757",
+   "tex": [
+    "ahoge",
+    "arm-far",
+    "arm-near",
+    "away-far",
+    "away-near",
+    "bangs",
+    "bun-near",
+    "ear-far",
+    "ear-near",
+    "eye-far-iris",
+    "eye-near-iris",
+    "hair-back",
+    "leg-far",
+    "leg-near",
+    "neutral-brow-far",
+    "neutral-brow-near",
+    "neutral-far",
+    "neutral-near",
+    "skirt-sit",
+    "skirt",
+    "sleepy-far",
+    "sleepy-near",
+    "soft-far",
+    "soft-near",
+    "star",
+    "stern-far",
+    "stern-near",
+    "tail",
+    "torso",
+    "wide-far",
+    "wide-near"
+   ]
+  },
+  {
+   "id": "chatgpt",
+   "accent": "#303030",
+   "tex": [
+    "ahoge",
+    "arm-far",
+    "arm-near",
+    "away-far",
+    "away-near",
+    "bangs",
+    "bun-near",
+    "ear-far",
+    "ear-near",
+    "eye-far-iris",
+    "eye-near-iris",
+    "hair-back",
+    "leg-far",
+    "leg-near",
+    "neutral-brow-far",
+    "neutral-brow-near",
+    "neutral-far",
+    "neutral-near",
+    "skirt-sit",
+    "skirt",
+    "sleepy-far",
+    "sleepy-near",
+    "soft-far",
+    "soft-near",
+    "star",
+    "stern-far",
+    "stern-near",
+    "tail",
+    "torso",
+    "wide-far",
+    "wide-near"
+   ]
+  }
+ ]
+}
