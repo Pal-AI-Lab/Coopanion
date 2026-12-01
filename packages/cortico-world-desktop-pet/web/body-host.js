@@ -64,7 +64,7 @@ export function readLayout(l, size, scale) {
     cursor: l.cursor === 'grab' || l.cursor === 'grabbing' ? l.cursor : '',
     box,
     hit: (Array.isArray(l.hit) ? l.hit : []).map((c) => ({ x: num(c?.x), y: num(c?.y), r: Math.max(0, num(c?.r)) })),
-    bubble: pt(l.bubble), side: { ...pt(l.side), reach: clampTo(num(l.side?.reach), 0, side / 2) },
+    bubble: pt(l.bubble), ...(l.head && Number.isFinite(l.head.x) && Number.isFinite(l.head.y) && { head: pt(l.head) }), side: { ...pt(l.side), reach: clampTo(num(l.side?.reach), 0, side / 2) },
   };
 }
 

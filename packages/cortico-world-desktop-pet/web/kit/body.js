@@ -135,6 +135,9 @@ const SCRUFF_Y = 36;
  * `figure.anchors`, `figure.extent` ([x0, y0, x1, y1]) and `figure.hits` ([[x, y, r]]) are in logo units; each
  * is read every frame, so a getter may follow the skin. `extent` is the body facing right, mirrored about x=128
  * when it faces left; each side comes as near the screen edge as `extent` reaches on it.
+ * `figure.poseBounds` uses a fixed drawing scale and keeps the current extent inside the stage,
+ * including in free-ground travel and drag. Supply the extent in the current pose's logo coordinates.
+ * `figure.anchors.head` is an optional point above the head for the controls.
  * With `figure.drawsFacing`, the figure draws its own turn and supplies its extent and anchors in the drawn orientation.
  * `figure.setSkin(skin)` hears each skin change.
  */
@@ -201,6 +204,7 @@ export function createPet(els, opts) {
   /** The highest ground line a free body stands on: its box's top stays on the stage. */
   const minY = () => Math.min(maxY(), above() + EDGE_INSET);
   const clampY = (y) => clamp(y, minY(), maxY());
+  let posedBounds = !!custom?.poseBounds;
   /** Where the feet rest: the floor, or a free body's own ground line. */
   const groundY = () => (freeGround ? pet.gy : floorY);
   /** Detail for a walk's events: a free body says how far down it stands. */
@@ -452,7 +456,8 @@ export function createPet(els, opts) {
         // held still: the walk waits where it is, standing, and goes on once released
         if (still) { pet.speed = 0; lookT = track(); break; }
         // the target is kept as asked and resolved each step: a body that widens on the way and narrows again still ends at the edge it was sent to
-        const run = m === 'run', d = walkEnd(pet.target) - pet.x, dy = walkTarget(pet.targetY) - pet.gy, dist = Math.hypot(d, dy), dir = Math.sign(d) || pet.facing;
+        const target = walkEnd(pet.target), targetY = walkTarget(pet.targetY);
+        const run = m === 'run', d = target - pet.x, dy = targetY - pet.gy, dist = Math.hypot(d, dy), dir = Math.sign(d) || pet.facing;
         // a free body walking up or down the stage keeps the way it faces
         if (!freeGround || Math.abs(d) > 2) pet.facing = dir;
         const vMax = run ? 250 : 78;
@@ -476,6 +481,7 @@ export function createPet(els, opts) {
         }
         pet.lastHalf = half;
         if (dist < 1.5) {
+          if (posedBounds) { pet.x = target; pet.fy = pet.gy = targetY; }
           pet.speed = 0;
           const id = pet.walkId; pet.walkId = 0;
           setMode('idle'); pet.nextAt = T + rnd(1.2, 3.2);
@@ -725,12 +731,12 @@ export function createPet(els, opts) {
     const fc = pet._fc || FACES.neutral.f(0), fname = pet._fname || 'neutral';
     const drag = pet.mode === 'drag';
     const br = Math.sin(T * (pet.mode === 'sleep' ? 1.7 : 2.4));
-    const sx = (1 + pet.sq * .7) * (1 - .05 * pet.stretch) * (1 - .009 * br);
-    const sy = (1 - pet.sq) * (1 + .09 * pet.stretch) * (1 + .016 * br);
+    const sx = posedBounds ? 1 : (1 + pet.sq * .7) * (1 - .05 * pet.stretch) * (1 - .009 * br);
+    const sy = posedBounds ? 1 : (1 - pet.sq) * (1 + .09 * pet.stretch) * (1 + .016 * br);
     const ax = 128, ay = drag ? SCRUFF_Y : 256;
     let AX = drag ? pet.dx : pet.x, AY = drag ? pet.dy : pet.fy;
-    if (fc.shake) AX += Math.sin(T * 60) * 1.4;
-    else if (pet.pulse?.kind === 'shiver') AX += Math.sin(T * 75) * 1.1 * envelope((T - pet.pulse.t0) / pet.pulse.dur, .08, .85);
+    if (!posedBounds && fc.shake) AX += Math.sin(T * 60) * 1.4;
+    else if (!posedBounds && pet.pulse?.kind === 'shiver') AX += Math.sin(T * 75) * 1.1 * envelope((T - pet.pulse.t0) / pet.pulse.dur, .08, .85);
     // a figure may keep tilt and lean off the whole group and bend its own parts instead
     const kx = S * (custom?.drawsFacing ? 1 : pet.faceVis) * sx, ky = S * sy, lean = pet.lean * pet.faceVis;
     const rot = custom?.groupTilt ? custom.groupTilt(pet.mode, pet.tilt, lean) : pet.tilt + lean;
@@ -740,8 +746,8 @@ export function createPet(els, opts) {
       const held = stageBox(bodyBox()), over = held.y + held.h - floorY;
       if (over > 0) { AY -= over; pet.dy -= over; pet.xf.AY = AY; }
     }
-    const extent = figureExtent();
-    if (!drag && extent && Math.min(...sideReach(extent)) < DEFAULT_HALF_WIDTH) {
+    let extent = figureExtent();
+    if (!posedBounds && !drag && extent && Math.min(...sideReach(extent)) < DEFAULT_HALF_WIDTH) {
       // A figure narrow on either side can travel closer to that edge. Fit its transformed outline in the stage.
       const box = stageBox(extent);
       const inset = Math.min(EDGE_INSET, (W - box.w) / 2);
@@ -749,8 +755,11 @@ export function createPet(els, opts) {
       pet.xf.AX = AX;
     }
     if (!draw) return fname;
-    const xf = `translate(${f(AX)} ${f(AY)}) rotate(${f(rot)}) scale(${kx.toFixed(4)} ${ky.toFixed(4)}) translate(${-ax} ${-ay})`;
-    if (xf !== drawn.xf) { petG.setAttribute('transform', xf); drawn.xf = xf; }
+    function updateTransform() {
+      const xf = `translate(${f(AX)} ${f(AY)}) rotate(${f(rot)}) scale(${kx.toFixed(4)} ${ky.toFixed(4)}) translate(${-ax} ${-ay})`;
+      if (xf !== drawn.xf) { petG.setAttribute('transform', xf); drawn.xf = xf; }
+    }
+    if (!posedBounds) updateTransform();
 
     const legs = pet.feet.map((ft, i) => [HIPS[i][0], HIPS[i][1] + pet.low, ft[0], ft[1]]);
     // drowsy blinks are slower
@@ -764,6 +773,22 @@ export function createPet(els, opts) {
       look: pet.look, legs, low: pet.low, t: T, blink, eyeClose, acc: skin, swing: pet.swing,
       face: fname, mode: pet.mode, modeT: pet.modeT, talk: pet.talkK, status: pet.status, drowse: pet.drowse, sit: pet.sitK, facing: pet.faceVis, tilt: pet.tilt, lean, groupRot: rot, gesture,
     });
+
+    if (posedBounds && (extent = figureExtent())) {
+      const box = stageBox(extent);
+      const insetX = Math.min(EDGE_INSET, (W - box.w) / 2);
+      const insetY = Math.min(EDGE_INSET, (H - box.h) / 2);
+      const dx = clamp(0, insetX - box.x, W - insetX - box.x - box.w);
+      const dy = clamp(0, insetY - box.y, H - insetY - box.y - box.h);
+      AX += dx; AY += dy;
+      pet.xf.AX = AX; pet.xf.AY = AY;
+      if (drag) { pet.dx = AX; pet.dy = AY; }
+      else {
+        pet.x += dx; pet.fy += dy;
+        if (freeGround && pet.mode !== 'air') pet.gy += dy;
+      }
+    }
+    if (posedBounds) updateTransform();
 
     const footY = drag ? pet.dy + (256 - SCRUFF_Y) * S * 1.09 : pet.fy;
     // a free body held up casts its shadow just under it, there being no floor below it to fall to
@@ -945,7 +970,7 @@ export function createPet(els, opts) {
     return {
       x: pet.x, ...(freeGround ? { y: pet.gy } : {}), facing: pet.facing, mode: pet.mode, busy: busy(), pressing: !!press, cursor: pet.cursor,
       moving: !!press || MOVING_MODES.has(pet.mode) || !!pet.pulse || Math.abs(pet.faceVis - pet.facing) > .05,
-      box, hit: hits(), bubble: anchor(), side: { x: side.x, y: side.y, reach },
+      box, hit: hits(), bubble: anchor(), ...(custom?.anchors?.head && { head: toStage(...custom.anchors.head) }), side: { x: side.x, y: side.y, reach },
     };
   }
 
@@ -960,9 +985,11 @@ export function createPet(els, opts) {
       return !!press || MOVING_MODES.has(pet.mode) || !!pet.pulse || Math.abs(pet.faceVis - pet.facing) > .05;
     },
     get time() { return T; },
-    /** The stage, where the body's middle may stand as it faces now (`minX`, `maxX`), and the highest and lowest ground lines of a free body (`minY`, `maxY`). */
+    /** The stage, and where the body's middle may stand as it faces now (`minX`, `maxX`) and its vertical ground-line range (`minY`, `maxY`). */
     get bounds() { return { W, H, floorY, S, minX: minX(), maxX: maxX(), minY: minY(), maxY: maxY() }; },
-    /** Where a walk to the left ends at the farthest (`minX`), and one to the right (`maxX`). */
+    clampY,
+    travelTarget: () => ({ x: walkEnd(pet.target), y: freeGround ? clampY(pet.targetY) : pet.gy }),
+    /** Where a walk to the left and a walk to the right can end. */
     get walkBounds() { return { minX: minX(-1), maxX: maxX(1) }; },
     /** A free body stands anywhere on the stage (`opts.ground`). */
     freeGround,
@@ -973,6 +1000,7 @@ export function createPet(els, opts) {
       // a swapped-out figure may hold a WebGL context; release it now instead of waiting for GC
       custom?.dispose?.();
       custom = fig;
+      posedBounds = !!custom?.poseBounds;
       custom.setSkin?.(skin);
       A = anchors();
       petG.textContent = '';
@@ -1051,6 +1079,10 @@ export function createBody(host, opts) {
   return {
     step(dt, draw = true) { ctl.step(dt); ctl.render(draw); },
     layout: ctl.layout,
+    /** Projects a logo point into stage coordinates using the current placement. */
+    toStage: ctl.toStage,
+    /** Resolves the active move's target against the currently reachable stage area. */
+    travelTarget: ctl.travelTarget,
     resize: ctl.resize,
     do: ctl.doWord,
     words: [...KIT_EXPRESSIONS, ...KIT_MOTIONS, ...Object.keys(opts.words ?? {}).filter((w) => opts.words[w]?.expression || opts.words[w]?.motion)],

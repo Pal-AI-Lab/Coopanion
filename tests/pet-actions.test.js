@@ -276,6 +276,30 @@ describe('what the page holds a pack to', () => {
     expect(touches).toEqual(['poke']);
   });
 
+  it('fits a posed outline at both stage edges and positions the head independently of the tail', () => {
+    const size = { W: 800, H: 600, floorY: 580, S: 1 };
+    let extent = [48, 54, 240, 248];
+    const figure = { drawsFacing: true, poseBounds: true, groupTilt: () => 0, draw() {},
+      get extent() { return extent; }, anchors: { head: [112, 62] } };
+    const pet = barePet(undefined, { figure, ground: 'free', bounds: () => size });
+    pet.walkTo(0, true, 1, 0);
+    run(pet, 7);
+    let layout = readLayout(pet.layout(), size, 1);
+    expect(layout.box.x).toBeLessThan(10);
+    expect(layout.box.y).toBeLessThan(10);
+    expect(layout.head.x - layout.box.x).toBeCloseTo(64);
+    extent = [-16, 29, 211, 245];
+    pet.render();
+    layout = readLayout(pet.layout(), size, 1);
+    expect(layout.box.x).toBeCloseTo(8);
+    expect(layout.box.y).toBeCloseTo(8);
+    expect(layout.head.x - layout.box.x).toBeCloseTo(128);
+    pet.walkTo(size.W, true, 2, 300);
+    run(pet, 7);
+    layout = readLayout(pet.layout(), size, 1);
+    expect(layout.box.x + layout.box.w).toBeGreaterThan(size.W - 10);
+  });
+
   it('dispatches a completed short press to the figure and ignores cancelled presses', () => {
     const events = [], points = [];
     const pet = barePet((kind, detail) => events.push(detail.kind));

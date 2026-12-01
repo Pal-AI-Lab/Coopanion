@@ -25,7 +25,7 @@
  * - `kit`: web/kit/body.js (createBody builds a whole body around a figure that only draws; createRig).
  * - the body: `step(dt, draw)` advances one frame and draws it, unless `draw` is false (the pet window is hidden;
  *   a body that draws anyway only spends the time); `layout()` says where it is ({ x, y, facing, mode,
- *   busy, moving, pressing, cursor, box, hit, bubble, side }, see the kit's `layout`; `y`, the stage y its feet stand on, only
+ *   busy, moving, pressing, cursor, box, hit, bubble, side, head? }, see the kit's `layout`; `y`, the stage y its feet stand on, only
  *   for a body that stands off the floor, which the World then keeps with its position and hands back as `start.y`); `resize()` takes new
  *   bounds (`set({ bounds })` from the page changes what `host.bounds()` returns, then calls it); `do(word)`, `walk(x, run, id)`,
  *   `move({ to, run, params }, id)` (one of the manifest's `moves`, its `params` by id as the World checked them),

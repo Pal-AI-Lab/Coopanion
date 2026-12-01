@@ -2478,9 +2478,9 @@ function closeSlider(kind) {
 /** Centred over the body, just above its head, where the look wheel opens; it follows the head as other controls do (`follow`). */
 function placeSlider(kind, l) {
   const el = SLIDERS[kind].el, b = l.box, w = el.offsetWidth, h = el.offsetHeight;
-  el.style.left = f(clamp(b.x + b.w / 2 - w / 2, 8, innerWidth - w - 8)) + 'px';
-  // the slider's box holds the value's bubble over the knob: its bottom sits just over the head
-  el.style.top = f(clamp(b.y - h - 10, 8, innerHeight - h - 8)) + 'px';
+  const head = l.head ?? { x: b.x + b.w / 2, y: b.y };
+  el.style.left = f(clamp(head.x - w / 2, 8, innerWidth - w - 8)) + 'px';
+  el.style.top = f(clamp(head.y - h - 10, 8, innerHeight - h - 8)) + 'px';
 }
 /** The pointer is on the slider of `kind`, or on the one shown. */
 function overSlider(p, kind = shownSlider()) {

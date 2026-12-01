@@ -604,6 +604,23 @@ describe('the size slider pinned by a click on its button', () => {
   const sizerEl = (p) => p.doc.querySelector('.head-slider[data-kind="size"]');
   const shown = (p) => !sizerEl(p).hidden && !sizerEl(p).classList.contains('leaving');
 
+  it('centres the slider over the head anchor as the silhouette widens', () => {
+    const p = page({ host: true });
+    const slider = sizerEl(p);
+    Object.defineProperties(slider, { offsetWidth: { value: 120 }, offsetHeight: { value: 32 } });
+    const { layout } = p.win.deps.body;
+    layout.head = { x: 425, y: 315 };
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    p.doc.querySelector('#tools [data-action="size"]').click();
+    expect(slider.style.left).toBe('365px');
+    expect(slider.style.top).toBe('273px');
+    layout.box.w += 160;
+    layout.head = { x: 434, y: 302 };
+    p.step(1 / 60);
+    expect(slider.style.left).toBe('374px');
+    expect(slider.style.top).toBe('260px');
+  });
+
   it('stays open with the pointer away until a press elsewhere, and a second click closes it', () => {
     const p = page({ host: true });
     p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
