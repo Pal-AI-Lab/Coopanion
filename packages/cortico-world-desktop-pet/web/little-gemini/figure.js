@@ -11,7 +11,9 @@ const rot = (angle, x, y) => `rotate(${angle.toFixed(2)} ${x} ${y})`;
 const translate = (x, y) => `translate(${x.toFixed(2)} ${y.toFixed(2)})`;
 // pivots (master px)
 const NECK = [650, 845], WAIST = [630, 1030], SKIRT_TOP = [620, 1005], HAIR = [650, 600];
-const SHOULDER_NEAR = [545, 905], SHOULDER_FAR = [720, 905];
+// the near arm turns about a point a little way down its bare stub, not the stub's tip: raised, the stub then lies
+// over the shoulder of the upper body instead of ending at its outline
+const SHOULDER_NEAR = [535, 917], SHOULDER_FAR = [720, 905];
 const TAIL_BASE = [480, 1165], HIP_Y = 1180;
 // the legs as peeled stand 151 px apart about x=601, wide of the waist (x=627): each moves in to stand under it, 124 px apart about x=622
 const LEG_DX = [34, 7];
@@ -279,8 +281,10 @@ export async function createLittleGeminiBody(_base, { model, scheme, kit, host, 
       const tailA = springs.tail.step(sway * 12 + (active ? 6 * Math.sin(t * 7) : 0) + mood, dt) + 6 * Math.sin(t * 1.3) + 2.5 * Math.sin(t * 2.7);
       drawing.tail.setAttribute('transform', `${translate(0, down)} ${rot(tailA - 8 * sit, ...TAIL_BASE)}`);
       drawing.far.setAttribute('transform', `${upper} ${rot(farAngle, ...SHOULDER_FAR)}`);
-      drawing.near.setAttribute('transform', `${upper} ${rot(nearAngle, ...SHOULDER_NEAR)}`);
-      drawing.nearUp.setAttribute('transform', `${upper} ${rot(nearAngle, ...SHOULDER_NEAR)}`);
+      // raised, the arm also comes up and in onto the shoulder: turned about the stub alone its root hangs beside the chest
+      const armUp = `${upper} ${translate(16 * lift, -22 * lift)} ${rot(nearAngle, ...SHOULDER_NEAR)}`;
+      drawing.near.setAttribute('transform', armUp);
+      drawing.nearUp.setAttribute('transform', armUp);
       drawing.near.setAttribute('opacity', 1 - raised);
       drawing.nearUp.setAttribute('opacity', raised);
       drawing.legs.forEach((leg, i) => {
