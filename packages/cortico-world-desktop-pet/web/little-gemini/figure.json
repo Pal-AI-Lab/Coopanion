@@ -124,7 +124,25 @@
     "it": "Originale",
     "ru": "Оригинал"
    },
-   "accent": "#7b6cf6"
+   "accent": "#7b6cf6",
+   "console": {
+    "light": {
+     "a": "#6a5ae8",
+     "a2": "#9b8ffb",
+     "on": "#ffffff",
+     "t": "#5444c9",
+     "c3": "#a59cd0",
+     "c4": "#8a8a90"
+    },
+    "dark": {
+     "a": "#9d92ff",
+     "a2": "#bdb5ff",
+     "on": "#150f40",
+     "t": "#b3aaff",
+     "c3": "#a59cd0",
+     "c4": "#9a9aa0"
+    }
+   }
   },
   {
    "id": "deepseek",
