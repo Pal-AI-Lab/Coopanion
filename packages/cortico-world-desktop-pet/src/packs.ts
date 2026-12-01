@@ -1,6 +1,6 @@
 /**
  * Figure packs: the pet's body, as a directory with a `figure.json` manifest. Coo is one, built in
- * (`web/coo/`), and so are the whale maid (`web/whale/`) and Little Gemini (`web/little-gemini/`).
+ * (`web/coo/`), and so are the whale maid (`web/whale/`) and Gemini Chan (`web/little-gemini/`).
  *
  * A pack's code runs only inside the sandboxed figure frame (`web/figure-frame.html`): an opaque
  * origin that may fetch only its own pack's files (an installed pack's), talking to the pet page by `postMessage` alone. The body there is
