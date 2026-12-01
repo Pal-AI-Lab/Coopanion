@@ -294,6 +294,8 @@ describe('what the page holds a pack to', () => {
     expect(layout.box.x).toBeCloseTo(8);
     expect(layout.box.y).toBeCloseTo(8);
     expect(layout.head.x - layout.box.x).toBeCloseTo(128);
+    expect(layout.side.left).toBeCloseTo(layout.box.x);
+    expect(layout.side.right).toBeCloseTo(layout.box.x + layout.box.w);
     pet.walkTo(size.W, true, 2, 300);
     run(pet, 7);
     layout = readLayout(pet.layout(), size, 1);

@@ -60,15 +60,15 @@ export function balancedWidth(el) {
 }
 
 /**
- * Lays a grid of buttons (`grid-auto-flow: column`) `reach` out from a body standing at `x`, on the right unless that
+ * Lays a grid of buttons (`grid-auto-flow: column`) at the given left or right edge of the body, on the right unless that
  * runs off a page `pageWidth` wide. On the left its columns run right to left, so the first column is next to the body
  * on either side and a button keeps its place relative to the body whichever side the grid takes. `--dx` points the
  * pop-in back at the body. Returns whether the grid went on the right.
  */
-export function layBeside(el, x, reach, pageWidth) {
+export function layBeside(el, left, right, pageWidth) {
   const w = el.offsetWidth;
-  const onRight = x + reach + w <= pageWidth - 8;
-  el.style.left = f(clamp(onRight ? x + reach : x - reach - w, 8, pageWidth - w - 8)) + 'px';
+  const onRight = right + w <= pageWidth - 8;
+  el.style.left = f(clamp(onRight ? right : left - w, 8, pageWidth - w - 8)) + 'px';
   el.style.direction = onRight ? '' : 'rtl';
   el.style.setProperty('--dx', onRight ? '-16px' : '16px');
   return onRight;

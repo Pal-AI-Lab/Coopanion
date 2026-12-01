@@ -136,7 +136,8 @@ const SCRUFF_Y = 36;
  * is read every frame, so a getter may follow the skin. `extent` is the body facing right, mirrored about x=128
  * when it faces left; each side comes as near the screen edge as `extent` reaches on it.
  * `figure.poseBounds` uses a fixed drawing scale and keeps the current extent inside the stage,
- * including in free-ground travel and drag. Supply the extent in the current pose's logo coordinates.
+ * including in free-ground travel and drag. Controls use the outline's left and right edges.
+ * Supply the extent in the current pose's logo coordinates.
  * `figure.anchors.head` is an optional point above the head for the controls.
  * With `figure.drawsFacing`, the figure draws its own turn and supplies its extent and anchors in the drawn orientation.
  * `figure.setSkin(skin)` hears each skin change.
@@ -964,6 +965,7 @@ export function createPet(els, opts) {
     const extent = figureExtent();
     const box = stageBox(extent ?? EXTENT);
     const side = toStage(128, 128 + pet.low);
+    if (posedBounds && extent) { side.left = box.x; side.right = box.x + box.w; }
     const half = halfWidth(extent);
     const reach = half < DEFAULT_HALF_WIDTH && pet.mode !== 'drag'
       ? Math.max(half * S, pet.x - box.x, box.x + box.w - pet.x)
@@ -971,7 +973,7 @@ export function createPet(els, opts) {
     return {
       x: pet.x, ...(freeGround ? { y: pet.gy } : {}), facing: pet.facing, mode: pet.mode, busy: busy(), pressing: !!press, cursor: pet.cursor,
       moving: !!press || MOVING_MODES.has(pet.mode) || !!pet.pulse || Math.abs(pet.faceVis - pet.facing) > .05,
-      box, hit: hits(), bubble: anchor(), ...(custom?.anchors?.head && { head: toStage(...custom.anchors.head) }), side: { x: side.x, y: side.y, reach },
+      box, hit: hits(), bubble: anchor(), ...(custom?.anchors?.head && { head: toStage(...custom.anchors.head) }), side: { ...side, reach },
     };
   }
 

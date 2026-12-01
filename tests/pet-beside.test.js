@@ -10,15 +10,15 @@ const grid = (w) => Object.defineProperty(doc.createElement('div'), 'offsetWidth
 describe('buttons laid beside the body', () => {
   it('go on the right, `reach` out from the body, with their columns left to right while they fit there', () => {
     const el = grid(100);
-    expect(layBeside(el, 500, 60, 1000)).toBe(true);
+    expect(layBeside(el, 440, 560, 1000)).toBe(true);
     expect([el.style.left, el.style.direction]).toEqual(['560px', '']);
   });
 
-  it('go on the left near the right edge with their columns mirrored, and drop the mirroring back on the right', () => {
+  it('use the left edge when the right side of an asymmetric body leaves no room', () => {
     const el = grid(100);
-    expect(layBeside(el, 900, 60, 1000)).toBe(false);
-    expect([el.style.left, el.style.direction]).toEqual(['740px', 'rtl']);
-    layBeside(el, 500, 60, 1000);
+    expect(layBeside(el, 870, 960, 1000)).toBe(false);
+    expect([el.style.left, el.style.direction]).toEqual(['770px', 'rtl']);
+    layBeside(el, 440, 560, 1000);
     expect(el.style.direction).toBe('');
   });
 });

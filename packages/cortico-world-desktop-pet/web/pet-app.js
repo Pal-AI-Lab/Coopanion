@@ -1948,21 +1948,24 @@ function laidAt(b) {
   return { x: (p?.offsetLeft ?? 0) + b.offsetLeft, y: (p?.offsetTop ?? 0) + b.offsetTop };
 }
 
+function controlEdges(l) {
+  const { left = l.x - l.side.reach, right = l.x + l.side.reach } = l.side;
+  return { left: left - 10, right: right + 10 };
+}
+
 /** The run controls on the body's left and the actions on its right; the two swap when the right runs off the screen. */
 function placeMenu(l) {
   const rail = menu.querySelector('.m-rail'), grid = menu.querySelector('.m-grid');
   if (!rail || !grid) return;
-  // as far out from where the body stands as the hover buttons, so those that were showing stay where they were;
-  // from where it stands, not from its box, which narrows and shifts as it turns round
-  const c = l.side, reach = c.reach + 10, R = l.x + reach, L = l.x - reach;
-  const onRight = layBeside(grid, l.x, reach, innerWidth);
+  const c = l.side, { left, right } = controlEdges(l);
+  const onRight = layBeside(grid, left, right, innerWidth);
   // whole pixels: the menu rides up and down with the body, and text at a fraction of a pixel snaps on its own, apart from its frame
   const y = (el) => { el.style.top = Math.round(clamp(c.y - el.offsetHeight / 2, 8, innerHeight - el.offsetHeight - 8)) + 'px'; };
   y(grid);
   // the run controls hold their edge next to the body, so the quit question grows away from it
   // a long quit question (Japanese, Russian) that would run off the left edge stays on the screen
-  if (onRight) { rail.style.left = 'auto'; rail.style.right = f(Math.min(innerWidth - rail.offsetWidth - 8, Math.max(8, innerWidth - L))) + 'px'; }
-  else { rail.style.right = 'auto'; rail.style.left = f(Math.min(innerWidth - rail.offsetWidth - 8, R)) + 'px'; }
+  if (onRight) { rail.style.left = 'auto'; rail.style.right = f(Math.min(innerWidth - rail.offsetWidth - 8, Math.max(8, innerWidth - left))) + 'px'; }
+  else { rail.style.right = 'auto'; rail.style.left = f(Math.min(innerWidth - rail.offsetWidth - 8, right)) + 'px'; }
   // the buttons line up on the edge next to the body
   rail.style.alignItems = onRight ? 'flex-end' : 'flex-start';
   y(rail);
@@ -2863,8 +2866,8 @@ function overMenu(p) { return !menu.hidden && !leaving(menu) && menuParts().some
 
 /** Beside the body as the menu's buttons are, so opening the menu leaves each button where it was. */
 function placeTools(l) {
-  // across from where the body stands, not from its middle: a figure's middle swings sideways as it turns round
-  layBeside(tools, l.x, l.side.reach + 10, innerWidth);
+  const { left, right } = controlEdges(l);
+  layBeside(tools, left, right, innerWidth);
   tools.style.top = f(clamp(l.side.y - tools.offsetHeight / 2, 8, innerHeight - tools.offsetHeight - 8)) + 'px';
 }
 function layout(dt = 0) {
