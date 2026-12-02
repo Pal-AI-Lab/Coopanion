@@ -307,6 +307,7 @@ interface PendingAsk {
 
 interface TouchBatch {
   kind: string;
+  part?: string;
   count: number;
   woke: boolean;
   asleep: boolean;
@@ -1543,11 +1544,12 @@ export class DesktopPetWorld implements World {
     if (!this.cfg.touch.enabled) return;
     const kind = String(msg.kind);
     if (kind === 'grab') return;
+    const part = (kind === 'poke' || kind === 'pet') && typeof msg.part === 'string' && /^[a-z][a-zA-Z0-9_-]{0,31}$/.test(msg.part) ? msg.part : undefined;
     if (kind === 'crash' && this.touch && (this.touch.kind === 'throw' || this.touch.kind === 'drop')) {
       this.touch.crashed = true;
       return;
     }
-    if (this.touch && this.touch.kind === kind && kind !== 'throw' && kind !== 'drop') {
+    if (this.touch && this.touch.kind === kind && this.touch.part === part && kind !== 'throw' && kind !== 'drop') {
       this.touch.count++;
       this.touch.woke ||= msg.woke === true;
       clearTimeout(this.touch.timer);
@@ -1556,7 +1558,7 @@ export class DesktopPetWorld implements World {
     }
     if (this.touch) this.flushTouch();
     this.touch = {
-      kind, count: 1, woke: msg.woke === true, asleep: msg.asleep === true, crashed: false,
+      kind, part, count: 1, woke: msg.woke === true, asleep: msg.asleep === true, crashed: false,
       x: typeof msg.x === 'number' ? msg.x : null,
       timer: setTimeout(() => this.flushTouch(), TOUCH_MERGE_MS),
     };
@@ -1572,7 +1574,7 @@ export class DesktopPetWorld implements World {
     let text: string;
     switch (t.kind) {
       case 'poke': text = t.woke ? m.pokedAwake(u) : m.poked(u, t.count); break;
-      case 'pet': text = t.asleep ? m.pettedAsleep(u) : m.petted(u, t.count); break;
+      case 'pet': text = t.asleep ? m.pettedAsleep(u) : m.petted(u, t.count, !!t.part); break;
       case 'throw': text = m.thrown(u, t.crashed); break;
       case 'drop': text = m.dropped(u, t.x !== null && this.screen ? pct(t.x / this.screen.w) : null, t.crashed); break;
       case 'crash': text = m.crashed; break;
@@ -1580,8 +1582,8 @@ export class DesktopPetWorld implements World {
     }
     const wakes = !this.touchWoke && touchWakes(this.cfg.touch, t.kind);
     if (wakes) this.touchWoke = true;
-    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text), wakes ? 'debounce' : 'piggyback',
-      { meta: { touch: { kind: t.kind, count: t.count, woke: t.woke, crashed: t.crashed } } });
+    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text, t.part), wakes ? 'debounce' : 'piggyback',
+      { meta: { touch: { kind: t.kind, ...(t.part && { part: t.part }), count: t.count, woke: t.woke, crashed: t.crashed } } });
   }
 
   /**

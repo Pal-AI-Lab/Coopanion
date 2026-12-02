@@ -405,7 +405,7 @@ export function createPet(els, opts) {
   }
 
   /* particles */
-  function emit(type, p, o = {}) { P.push({ type, x: p.x, y: p.y, vx: 0, vy: 0, age: 0, life: 1, ...o }); }
+  function emit(type, p, o = {}) { if (custom?.particles === false) return; P.push({ type, x: p.x, y: p.y, vx: 0, vy: 0, age: 0, life: 1, ...o }); }
   function emitHeart() {
     emit('heart', toStage(rnd(A.hearts[0], A.hearts[1]), A.hearts[2] + pet.low), { vx: rnd(-20, 20), vy: rnd(-70, -45), life: 1.6 });
   }
@@ -685,7 +685,7 @@ export function createPet(els, opts) {
       ft[0] = lerp(ft[0], tx, ease(r, dt)); ft[1] = lerp(ft[1], ty, ease(r, dt));
     });
 
-    if (fc.emit && T > pet.emitAt) {
+    if (custom?.particles !== false && fc.emit && T > pet.emitAt) {
       if (fc.emit === 'heart') { emitHeart(); pet.emitAt = T + .45; }
       if (fc.emit === 'z') { emit('z', toStage(A.z[0], A.z[1] + pet.low), { vx: pet.facing * 16, vy: -26, life: 2.4 }); pet.emitAt = T + 1.3; play('snore', 'snore', pet.modeT); }
       if (fc.emit === 'tear') { emit('drop', toStage(A.tear[0] + pet.look[0], A.tear[1] + pet.low), { vx: pet.facing * rnd(10, 30), vy: -20, life: 3 }); pet.emitAt = T + .8; }
@@ -936,8 +936,8 @@ export function createPet(els, opts) {
     pet.fy = Math.min(freeGround ? maxY() : floorY, p.y + (256 - SCRUFF_Y) * S);
     if (freeGround) pet.gy = clampY(pet.fy);
     pet.vx = 0; pet.vy = 0; pet.gvy = 0;
-    pet.airKind = 'drop';
-    setMode('air');
+    if (freeGround && custom?.holdsAltitude) setMode('idle');
+    else { pet.airKind = 'drop'; setMode('air'); }
     onEvent('touch', { kind: 'drop', x: Math.round(pet.x) });
   }
   /**

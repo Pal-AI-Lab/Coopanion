@@ -85,6 +85,7 @@ function bounds(intrinsicScale = previewScale) {
 }
 /** The body in the preview (body-host.js). */
 let body = null;
+let motionChoice = 'system';
 new ResizeObserver(() => body?.set({ bounds: bounds() })).observe(preview);
 const local = (e) => { const r = preview.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp }; };
 preview.addEventListener('pointerdown', (e) => { const p = local(e); body?.pointer('down', p); if (body?.hit(p)) preview.setPointerCapture(e.pointerId); });
@@ -142,7 +143,7 @@ async function showFigure(s) {
     if (wanted !== s.figure) { next.dispose(); return; }
     holder.body = next;
     // the theme may have arrived while the body was loading
-    next.set({ roam: 'calm', theme });
+    next.set({ roam: 'calm', theme, motion: motionChoice });
     const old = body;
     previewScale = pack.intrinsicScale ?? 1;
     body = next;
@@ -760,7 +761,11 @@ function connect() {
     const m = JSON.parse(e.data);
     if ((m.t === 'init' || m.t === 'prefs') && (m.theme === 'dark' || m.theme === 'light') && m.theme !== theme) { theme = m.theme; showTheme(); modeBtn.show(theme); body?.set({ theme }); renderLooks(); }
     if (m.t === 'init') { loadPacks(); void loadLooks(); announcePainted(); }
-    if ((m.t === 'init' || m.t === 'prefs') && typeof m.motion === 'string') setMotionChoice(window, m.motion);
+    if ((m.t === 'init' || m.t === 'prefs') && typeof m.motion === 'string') {
+      motionChoice = m.motion;
+      setMotionChoice(window, m.motion);
+      body?.set({ motion: m.motion });
+    }
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.scale === 'number') scaleHeard.heard(m.scale, sizer.active || !!scaleTimer);
     if ((m.t === 'init' || m.t === 'prefs') && m.skin && JSON.stringify(normalizeSkin(m.skin)) !== JSON.stringify(skin)) {
       const worn = looks.find((l) => sameLook(l.skin, m.skin) && (l.scale ?? scale) === scale);

@@ -61,11 +61,11 @@ const zh = {
   answerPicked: (user: string, question: string, n: number, option: string) => `[answer] ${user}回答「${question}」:选了第 ${n} 项「${option}」`,
   answerWrote: (user: string, question: string, text: string) => `[answer] ${user}回答「${question}」:自己写了:「${text}」`,
 
-  touch: (text: string) => `[touch] ${text}`,
+  touch: (text: string, part?: string) => `[touch] ${text}${part ? `（部位 ${part}）` : ''}`,
   pokedAwake: (user: string) => `${user}把睡着的你戳醒了`,
   poked: (user: string, n: number) => (n > 1 ? `${user}戳了你 ${n} 下` : `${user}戳了你一下`),
   pettedAsleep: (user: string) => `${user}摸了摸睡着的你`,
-  petted: (user: string, n: number) => (n > 1 ? `${user}摸了你好几下` : `${user}摸了摸你的头`),
+  petted: (user: string, n: number, located = false) => (n > 1 ? `${user}摸了你好几下` : located ? `${user}摸了摸你` : `${user}摸了摸你的头`),
   thrown: (user: string, crashed: boolean) => `${user}把你拎起来甩了出去${crashed ? ',你重重落地,摔晕了一会儿' : ''}`,
   /** `at`: how far across the screen, null when the page did not say. */
   dropped: (user: string, at: string | null, crashed: boolean) => `${user}把你拎起来,放到了屏幕横向 ${at ?? '某'} 处${crashed ? ',你摔晕了一会儿' : ''}`,
@@ -215,11 +215,11 @@ const en: typeof zh = {
   answerPicked: (user, question, n, option) => `[answer] ${user} answered "${question}": picked option ${n}, "${option}"`,
   answerWrote: (user, question, text) => `[answer] ${user} answered "${question}" in their own words: "${text}"`,
 
-  touch: (text) => `[touch] ${text}`,
+  touch: (text, part) => `[touch] ${text}${part ? ` (part ${part})` : ''}`,
   pokedAwake: (user) => `${user} poked you awake`,
   poked: (user, n) => (n > 1 ? `${user} poked you ${n} times` : `${user} poked you`),
   pettedAsleep: (user) => `${user} patted you while you were asleep`,
-  petted: (user, n) => (n > 1 ? `${user} patted you several times` : `${user} patted your head`),
+  petted: (user, n, located) => (n > 1 ? `${user} patted you several times` : located ? `${user} patted you` : `${user} patted your head`),
   thrown: (user, crashed) => `${user} picked you up and threw you${crashed ? '; you landed hard and were knocked out for a moment' : ''}`,
   dropped: (user, at, crashed) => `${user} picked you up and put you down ${at ? `at ${at} across the screen` : 'somewhere on the screen'}${crashed ? '; you were knocked out for a moment' : ''}`,
   crashed: 'You landed hard and were knocked out for a moment',

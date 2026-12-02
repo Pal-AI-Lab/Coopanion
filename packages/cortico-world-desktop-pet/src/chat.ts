@@ -25,7 +25,7 @@ const SPOKEN_TOOLS = new Set(['pet_say', 'pet_ask']);
 export interface WireImage { ref: string; mime: string; name?: string }
 
 /** A touch as the chat page tells it: `poke`, `pet`, `throw`, `drop` or `crash`, how many times, and whether it woke the pet or the pet crashed. */
-export interface ChatTouch { kind: string; count: number; woke: boolean; crashed: boolean }
+export interface ChatTouch { kind: string; part?: string; count: number; woke: boolean; crashed: boolean }
 
 /** A figure switch: to another figure, to another dress of the same one, or a figure that did not load (Coo shows instead) with the page's `reason`; `name` by language, with its `id`. */
 export interface ChatFigure { kind: 'figure' | 'dress' | 'failed'; name: Record<string, string>; reason?: string }
@@ -76,7 +76,7 @@ export function chatItem(e: EventEnvelope): ChatItem | null {
     case 'desktop-pet.touch': {
       const t = (m.touch ?? null) as Meta | null;
       if (t && typeof t.kind === 'string') {
-        return { kind: 'touch', ...base, touch: { kind: t.kind, count: typeof t.count === 'number' ? t.count : 1, woke: t.woke === true, crashed: t.crashed === true } };
+        return { kind: 'touch', ...base, touch: { kind: t.kind, ...(typeof t.part === 'string' && { part: t.part }), count: typeof t.count === 'number' ? t.count : 1, woke: t.woke === true, crashed: t.crashed === true } };
       }
       const text = str(m.chat);
       return text ? { kind: 'touch', ...base, text } : null;

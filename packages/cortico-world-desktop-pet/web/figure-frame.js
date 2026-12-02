@@ -31,12 +31,12 @@
  *   `move({ to, run, params }, id)` (one of the manifest's `moves`, its `params` by id as the World checked them),
  *   `stopWalk(id)` (a walk's or a move's), `pointer(type, p)` (`down`, `move`, `up`, `leave`, and `cancel` when the
  *   system took the pointer away: it lets go like `up` and is no tap), `drop(p)`, `shift(dx, dy)`, `place(x, facing, y)`,
- *   `set(state)` (the kit's `set`, with `status`: the kind of work the page's status bubble shows, or null), `cue(kind)`, `talk()`, `setScheme(id, { fade })`, `z` (the colour of its sleep z's),
+ *   `set(state)` (the kit's `set`, with `motion` (system, low, medium, high) and `status`: the kind of work the page's status bubble shows, or null), `cue(kind)`, `talk()`, `setScheme(id, { fade })`, `z` (the colour of its sleep z's),
  *   `words` (every word `do` knows; the kit's bodies list theirs, and the manifest's words not in it are
  *   kept from the bot) and `dispose()`. Only `step`, `layout` and `do` are required.
  * - events (`emit`): `arrived` and `interrupted` ({ walkId, x, y?, by }) for `walk` and `move` (`by`: a short word on what
  *   stopped it, which the bot reads; `drag` when it was picked up), `done` ({ word }) for a word
- *   that ends on its own, `touch` ({ kind: poke | pet | grab | drop | throw | crash, ... }), `mode` ({ mode }).
+ *   that ends on its own, `touch` ({ kind: poke | pet | grab | drop | throw | crash, part? }, a poke or pet may name the visible part by id), `mode` ({ mode }).
  *
  * Messages in: `init { entry, export, base, model, scheme, start, theme, bounds, language }` (the app language,
  * for the frame's own error messages), then `tick { dt, draw }`

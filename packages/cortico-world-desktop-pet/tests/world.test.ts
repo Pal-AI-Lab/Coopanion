@@ -412,6 +412,15 @@ describe('with a pet page', () => {
     expect(host.pushOpts.map((o) => o?.trigger)).toEqual(['piggyback', 'piggyback', 'debounce', 'piggyback', 'debounce']);
   });
 
+  it('merges repeated touches on one part and preserves the change of part', async () => {
+    const { world, host } = await mounted();
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    for (const part of ['ear', 'ear', 'tail']) page.send({ t: 'touch', kind: 'poke', part });
+    await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(2);
+    expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴戳了你 2 下（部位 ear）', '[touch] 伙伴戳了你一下（部位 tail）']);
+  });
+
   it('reports a throw that ends in a crash as one event', async () => {
     const { world, host } = await mounted();
     const page = await FakePage.open(origin(world));
