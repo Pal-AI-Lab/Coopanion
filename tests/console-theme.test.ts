@@ -75,4 +75,13 @@ describe('console colours follow the pet', () => {
     refreshFigureSchemes(dir, { figure: 'whale', scheme: 'claude' }, []);
     expect(theme(dir).custom).toEqual([]);
   });
+
+  it('moves a selected scheme from the cat girl\'s 0.2.26 pack id to kitten', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cc-theme-'));
+    const old = { ...WHALE_SCHEMES.find((s) => s.id === 'coo-fig-kitten-claude')!, id: 'coo-fig-little-gemini-claude', name: '小哈基米 · Claude' };
+    writeFileSync(join(dir, 'theme.json'), JSON.stringify({ selectedId: old.id, mode: 'system', custom: [old] }));
+    refreshFigureSchemes(dir, { figure: 'coo' }, packs);
+    expect(theme(dir).selectedId).toBe('coo-fig-kitten-claude');
+    expect(theme(dir).custom.map((s) => s.id)).toEqual(WHALE_SCHEMES.map((s) => s.id));
+  });
 });

@@ -100,13 +100,17 @@ function moveTerminalToConsole(deploy: string, file: string): void {
   if (existsSync(prompts) && !existsSync(join(deploy, 'worlds', 'console'))) renameSync(prompts, join(deploy, 'worlds', 'console'));
 }
 
-/** The cat girl's pack, `little-gemini` in 0.2.26 and 0.2.27, is `kitten`: a `skin.figure` naming it follows. */
+/** The cat girl's pack, `little-gemini` in 0.2.26 and 0.2.27, is `kitten`: skin, saved looks and figureScales follow. */
 function renameKitten(file: string): void {
   const config = JSON.parse(readTextFile(file)) as WorldSections;
-  const skin = config.worlds?.['desktop-pet']?.skin as Section | undefined;
-  if (skin?.figure !== 'little-gemini') return;
-  skin.figure = 'kitten';
-  writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
+  const pet = config.worlds?.['desktop-pet'];
+  if (!pet) return;
+  const skins = [pet.skin, ...(Array.isArray(pet.looks) ? pet.looks.map((l) => (l as { skin?: unknown } | null)?.skin) : [])];
+  let changed = false;
+  for (const s of skins) if ((s as Section | undefined)?.figure === 'little-gemini') { (s as Section).figure = 'kitten'; changed = true; }
+  const scales = pet.figureScales as Section | undefined;
+  if (scales && typeof scales === 'object' && 'little-gemini' in scales) { scales.kitten ??= scales['little-gemini']; delete scales['little-gemini']; changed = true; }
+  if (changed) writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
 }
 
 /** `worlds.cua` becomes `worlds.desktop-pet.cua`; a key already there stays as it is. */

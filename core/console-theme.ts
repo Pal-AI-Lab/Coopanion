@@ -108,8 +108,9 @@ function schemeForSkin(skin: { figure?: string; scheme?: string } | undefined, p
 function sync(deployDir: string, skin: { figure?: string; scheme?: string } | undefined, packs: readonly FigurePack[], language: Language, follow: boolean): void {
   const saved = readDeploymentTheme(deployDir).state;
   const state = saved ?? { ...defaultStoredTheme(), selectedId: COO_SCHEME };
-  const follows = !saved || (follow && (state.selectedId === COO_SCHEME || isFigureScheme(state.selectedId)));
-  const selectedId = follows ? schemeForSkin(skin, packs) : state.selectedId;
+  const kept = state.selectedId.replace(/^coo-fig-little-gemini-/, 'coo-fig-kitten-');
+  const follows = !saved || (follow && (kept === COO_SCHEME || isFigureScheme(kept)));
+  const selectedId = follows ? schemeForSkin(skin, packs) : kept;
   const fresh = figureSchemes(packs, language);
   const orphan = fresh.some((s) => s.id === selectedId) ? [] : state.custom.filter((s) => s.id === selectedId && isFigureScheme(s.id));
   const next = normalizeStoredTheme({
