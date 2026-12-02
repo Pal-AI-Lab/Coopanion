@@ -61,7 +61,7 @@ const zh = {
   answerPicked: (user: string, question: string, n: number, option: string) => `[answer] ${user}回答「${question}」:选了第 ${n} 项「${option}」`,
   answerWrote: (user: string, question: string, text: string) => `[answer] ${user}回答「${question}」:自己写了:「${text}」`,
 
-  touch: (text: string, part?: string) => `[touch] ${text}${part ? `（部位 ${part}）` : ''}`,
+  touch: (text: string, part?: string, interaction?: string) => `[touch] ${text}${part ? `（部位 ${part}）` : ''}${interaction ? `（接触动作 ${interaction}）` : ''}`,
   pokedAwake: (user: string) => `${user}把睡着的你戳醒了`,
   poked: (user: string, n: number) => (n > 1 ? `${user}戳了你 ${n} 下` : `${user}戳了你一下`),
   pettedAsleep: (user: string) => `${user}摸了摸睡着的你`,
@@ -215,7 +215,7 @@ const en: typeof zh = {
   answerPicked: (user, question, n, option) => `[answer] ${user} answered "${question}": picked option ${n}, "${option}"`,
   answerWrote: (user, question, text) => `[answer] ${user} answered "${question}" in their own words: "${text}"`,
 
-  touch: (text, part) => `[touch] ${text}${part ? ` (part ${part})` : ''}`,
+  touch: (text, part, interaction) => `[touch] ${text}${part ? ` (part ${part})` : ''}${interaction ? ` (contact action ${interaction})` : ''}`,
   pokedAwake: (user) => `${user} poked you awake`,
   poked: (user, n) => (n > 1 ? `${user} poked you ${n} times` : `${user} poked you`),
   pettedAsleep: (user) => `${user} patted you while you were asleep`,

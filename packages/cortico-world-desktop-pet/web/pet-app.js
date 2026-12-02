@@ -116,7 +116,7 @@ let body = null, words = new Map(), T = 0;
 /** Where the body last said it is (body-host.js `layout`), or null. */
 const at = () => body?.layout ?? null;
 /** What the body is told of the page: talking orders hold its roaming off, and these states. */
-const bodyState = { listening: false, thinking: false, thoughtShown: true, dialogOpen: false, still: false, status: null };
+const bodyState = { listening: false, thinking: false, thoughtShown: true, dialogOpen: false, optionCount: 0, still: false, status: null };
 const holdRoam = (seconds) => body?.set({ hold: seconds });
 host?.onFloor?.((px) => { below = px; body?.set({ bounds: bounds() }); });
 // the window reads the windows on its display only while the body on screen asks for them (`watchWindows`)
@@ -3045,7 +3045,8 @@ function frame(steps, now, last) {
       stepTalkMotion();
       stepLines();
       stepStatus();
-      setBody({ dialogOpen: !!item || !!listen.phase, still: !menu.hidden });
+      const optionCount = item?.kind === 'ask' && !item.confirm && item.optsShown && !item.answered ? item.options.length : 0;
+      setBody({ dialogOpen: !!item || !!listen.phase, optionCount, still: !menu.hidden });
       if (drawnScale.step(dt)) body?.set({ bounds: bounds() });
       body?.tick(dt, drawn && i === steps.length - 1);
     });

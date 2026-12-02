@@ -165,6 +165,8 @@ Windows 上每 0.8 秒用 GDI 取一小块身体周围的屏幕像素来比,其�
 身体的思考表情和思考小圆泡照常。这个开关不在 `pet_set` 的可改项中,也不进入统计。
 页面协议新增 `{ t: 'status', status: { kind, text, detail?, count?, endsAt? } | null }`(`endsAt`:正在运行的等待结束的时刻,Date.now() 毫秒,页面按它倒数);`init` 和 `prefs` 同样带
 `status`、`statusBubble`,供重连时恢复。`status` 变化只发状态消息,不会触发整份偏好广播;原来的 `thinking` 消息由它替代,
+形象包通过 `set({ optionCount })` 获取当前提问气泡中可选择的预设答案数。回答、关闭或替换提问后归零。点按触发约定的互动时，身体可在 `touch` 的 `part` 之外附上 `interaction`，值取自当前形象的词表。两者随触碰事件交给伙伴。
+
 kit 的身体(`web/kit/body.js`)另收 `set({ thoughtShown })`,表示页面正在气泡里显示思考。
 公共身体可用 `figure.particles: false` 关闭套件粒子。自由移动的形象可用 `figure.holdsAltitude: true` 在调用 `drop` 时进入悬停。页面随 `set` 传递动态偏好 `motion`（system、low、medium、high）。
 

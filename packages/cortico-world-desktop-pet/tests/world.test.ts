@@ -421,6 +421,16 @@ describe('with a pet page', () => {
     expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴戳了你 2 下（部位 ear）', '[touch] 伙伴戳了你一下（部位 tail）']);
   });
 
+  it('keeps a contact action distinct from an ordinary poke on the same part', async () => {
+    const { world, host } = await mounted();
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    page.send({ t: 'touch', kind: 'poke', part: 'paw', interaction: 'wave' });
+    page.send({ t: 'touch', kind: 'poke', part: 'paw', interaction: 'unlisted' });
+    await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(2);
+    expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴戳了你一下（部位 paw）（接触动作 wave）', '[touch] 伙伴戳了你一下（部位 paw）']);
+  });
+
   it('reports a throw that ends in a crash as one event', async () => {
     const { world, host } = await mounted();
     const page = await FakePage.open(origin(world));
