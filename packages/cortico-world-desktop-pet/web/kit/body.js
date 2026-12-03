@@ -857,7 +857,7 @@ export function createPet(els, opts) {
       if (freeGround) {
         // set down where it was let go of, its box's bottom where it was held; a throw tosses it on across the stage, higher the faster it went
         const held = stageBox(bodyBox()), low = held.y + held.h - under();
-        pet.gy = clampY(low); pet.fy = Math.min(pet.gy, low);
+        pet.gy = clampY(low); pet.fy = Math.min(pet.gy, foot.y);
         pet.vx = clamp(v.x, -1800, 1800); pet.gvy = clamp(v.y, -1800, 1800) * .6; pet.vy = -Math.min(1400, speed * .6);
       } else {
         pet.fy = Math.min(floorY, foot.y);

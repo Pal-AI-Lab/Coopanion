@@ -511,6 +511,20 @@ describe('a body that stands anywhere on the stage (ground: free)', () => {
     return held;
   };
 
+  it('a body let go of while it swings behind the pointer stays where it was drawn', () => {
+    const pet = barePet(undefined, { ground: 'free' });
+    run(pet, .5);
+    const on = pet.layout().hit[0];
+    pet.pointerDown({ x: on.x, y: on.y, t: 0 });
+    for (let i = 1; i <= 40; i++) { pet.pointerMove({ x: on.x - i * 12, y: on.y - 100, t: i * 16 }); pet.step(1 / 60); pet.render(); }
+    expect(Math.abs(pet.pet.tilt)).toBeGreaterThan(10);
+    const held = pet.layout().hit[0];
+    pet.pointerUp({ x: on.x - 480, y: on.y - 100, t: 645 });
+    pet.render();
+    const free = pet.layout().hit[0];
+    expect(Math.hypot(free.x - held.x, free.y - held.y)).toBeLessThan(1);
+  });
+
   it('a tall figure let go of at the top edge stands with its whole box on the stage', () => {
     const pet = barePet(undefined, { ground: 'free', figure: { draw() {}, extent: [40, -100, 216, 256], hits: [[128, 100, 60]] } });
     run(pet, .5);
