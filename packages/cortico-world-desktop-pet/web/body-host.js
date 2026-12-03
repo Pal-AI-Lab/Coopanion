@@ -92,6 +92,19 @@ export function haloRect(layout, size, reach = 7, fx = 0) {
 }
 
 /**
+ * The halo's window for this frame: `held`, the one shown, while the body's box still sits inside it at least half the
+ * room `fresh` (haloRect's for this frame) leaves around it, and it is not larger than `fresh` by more than that room; else
+ * `fresh`. Moving the window shifts the body inside it by a device pixel on a scaled display, so a body whose outline
+ * changes every frame (breath, a swinging tail) would shake.
+ */
+export function holdHalo(held, fresh, box) {
+  if (!held || !fresh || !box) return fresh;
+  const px = (fresh.w - box.w) / 2, py = (fresh.h - box.h) / 2;
+  const inside = box.x - held.x >= px / 2 && held.x + held.w - box.x - box.w >= px / 2 && box.y - held.y >= py / 2 && held.y + held.h - box.y - box.h >= py / 2;
+  return inside && held.w <= fresh.w + px && held.h <= fresh.h + py ? held : fresh;
+}
+
+/**
  * Which touches a body reports are taken: `input(now)` when the page passes it pointer input, `take(kind, now)`
  * for each touch it reports (ms clock).
  */
@@ -135,7 +148,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
     const clip = document.createElement('div');
     clip.className = 'figure-clip';
     clip.appendChild(frame);
-    let haloAt = '';
+    let haloAt = '', haloShown = null;
     let ready = false, gone = false, seq = 0, size = bounds;
     let layout = null, z = null, words = null;
     const touches = touchGate();
@@ -199,7 +212,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
        * the body's surroundings (haloRect), so it blurs only those; a `k` or `reach` of 0 removes it. Called once a frame: it follows the body.
        */
       setHalo(k, reach) {
-        const r = k && reach > 0 ? haloRect(layout, size, reach, pack.effects?.reach) : null;
+        const r = k && reach > 0 ? (haloShown = holdHalo(haloShown, haloRect(layout, size, reach, pack.effects?.reach), layout?.box)) : (haloShown = null);
         const c = r ? `rgba(184,184,184,${k.toFixed(2)})` : '';
         // two blurs, the inner one 3/7 of the outer (the halo's look at the default reach of 7)
         const inner = Math.max(1, Math.round(reach * 3 / 7));

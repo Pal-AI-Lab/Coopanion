@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createPet, FACES, KIT_EXPRESSIONS, KIT_MOTIONS, STAND } from '../packages/cortico-world-desktop-pet/web/kit/body.js';
 import { cooFigure, defaultSkin, figure } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
 import { createSfx } from '../packages/cortico-world-desktop-pet/web/sound.js';
-import { haloRect, readLayout, touchGate } from '../packages/cortico-world-desktop-pet/web/body-host.js';
+import { haloRect, holdHalo, readLayout, touchGate } from '../packages/cortico-world-desktop-pet/web/body-host.js';
 
 const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
 const vocabOf = (pack) => JSON.parse(readFileSync(new URL(`web/${pack}/figure.json`, PKG), 'utf8')).vocab;
@@ -292,6 +292,16 @@ describe('what the page holds a pack to', () => {
     // a pack whose effects reach one 256-unit square past its box (107.52 px at this scale) gets that much room
     const mid = readLayout({ box: { x: 300, y: 300, w: 20, h: 20 } }, size, 1);
     expect(haloRect(mid, size, 7, 1)).toEqual({ x: 192, y: 192, w: 236, h: 236 });
+  });
+
+  it("the halo's window stays put while the body's outline changes a little in it, and moves once the body nears its edge", () => {
+    const size = { W: 1470, H: 859, S: .42 };
+    const at = (x, y, w = 120, h = 114) => { const box = { x, y, w, h }; return [haloRect(readLayout({ box }, size, 1), size), box]; };
+    const [first] = at(600, 400);
+    const [breath, breathBox] = at(601, 398, 119, 117);
+    expect(holdHalo(first, breath, breathBox)).toBe(first);
+    const [moved, movedBox] = at(640, 400);
+    expect(holdHalo(first, moved, movedBox)).toBe(moved);
   });
 
   it("a body's height is kept only when it gives one", () => {
