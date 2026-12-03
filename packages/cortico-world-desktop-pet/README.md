@@ -337,9 +337,9 @@ Windows 上桌宠窗口从前台窗口拿走键盘，打字框关掉后还回去
 
 工厂按 `factory(base, { model, scheme, kit, loadImage, asset, host })` 调用,返回一个身体;契约写在 `web/figure-frame.js` 开头。
 用 kit 的包只要 `kit.createBody(host, { figure, words })`:`figure` 每画一帧调一次,`words` 是 kit 本身没有的词怎么做。
-`figure.extent` 是身体在当前装扮和这一类姿势下占的框，页面把悬停按钮、菜单和滑条放在它外面，所以它只随装扮或姿势类别变，不逐帧变;
+`figure.extent` 是身体在当前装扮和这一类姿势下占的框，决定身体离屏幕边缘多近，页面按它算出的每侧距离(`layout` 的 `side.reachLeft`、`side.reachRight`,`side.reach` 是较大的那个)摆放悬停按钮、菜单和滑条(规则见「桌宠窗口」),所以它只随装扮或姿势类别变，不逐帧变。
 逐帧变化的画面范围另给 `figure.outline`,kit 在画完这一帧后把超出舞台的画面移回来，身体的位置不变。
-页面的按钮出现时按身体每一侧伸出的距离(由 `extent` 算出的 `side.reachLeft`、`side.reachRight`;`side.reach` 是两者中较大的)定位，之后左右只随身体站立的点平移，原地挤压、甩尾时不动，高度随侧边点起伏,`extent` 变宽时往外让，身体被拎起或进入空中时重新定位。身体从移动转为静止时按钮重新定位一次。自己报 `layout` 的身体可以给更大的 `side.reachLeft`、`side.reachRight`,让按钮离开画得更远的部分;没给的一侧按 `side.reach`。
+自己报 `layout` 的身体可以报更大的 `side.reachLeft`、`side.reachRight`,让按钮离开画得更远的部分;没报的一侧按 `side.reach`。
 
 api 2 首次发布之后 kit 加的东西都列在 `kit.FEATURES` 里，同时要在旧版 Coopanion 上跑的包先查它再用:
 

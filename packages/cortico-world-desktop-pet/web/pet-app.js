@@ -1961,7 +1961,8 @@ function laidAt(b) {
 
 /** Where the controls around the body are held (ui.js `holdControls`); null while none of them is shown. */
 let controlSpot = null;
-const spotOf = (l) => (controlSpot = holdControls(controlSpot, l));
+/** A body being drawn at a new size is moving: the controls go with it, and are taken anew once the size settles. */
+const spotOf = (l) => (controlSpot = holdControls(controlSpot, drawnScale.moving ? { ...l, moving: true } : l));
 
 /** The run controls on the body's left and the actions on its right; the two swap when the right runs off the screen. */
 function placeMenu(l) {
@@ -2717,8 +2718,9 @@ stage.addEventListener('pointerdown', (e) => {
   body?.pointer('down', p);
   if (body?.hit(p)) {
     pressing = true; stage.setPointerCapture(e.pointerId); e.preventDefault();
-    // a press plays with the pet: the hover buttons go and stay away until the pointer has left the body and comes back
-    toolsMuted = true; toolsUntil = 0;
+    // a press plays with the pet: the hover buttons go and stay away until the pointer has left the body and comes back;
+    // a touch has no hover, and the tap is how the buttons come up
+    if (e.pointerType !== 'touch') { toolsMuted = true; toolsUntil = 0; }
   }
 });
 const up = (e) => { pressing = false; body?.pointer(e?.type === 'pointercancel' ? 'cancel' : 'up', { x: e?.clientX ?? lastPointer.x, y: e?.clientY ?? lastPointer.y, t: e?.timeStamp ?? performance.now() }); stage.style.cursor = ''; };

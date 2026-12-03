@@ -655,6 +655,20 @@ describe('the size slider pinned by a click on its button', () => {
     expect(shown()).toBe(true);
   });
 
+  it('leaves the hover buttons up after a tap on a touch screen, where there is no hover to bring them back', () => {
+    const p = page({ host: true });
+    Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    const tools = p.doc.querySelector('#tools'), stage = p.doc.querySelector('#stage');
+    stage.setPointerCapture = () => {};
+    const down = new p.win.MouseEvent('pointerdown', { clientX: 450, clientY: 350, button: 0, bubbles: true });
+    Object.defineProperty(down, 'pointerType', { value: 'touch' });
+    p.cursor.at = { x: 450, y: 350 };
+    stage.dispatchEvent(down);
+    for (let i = 0; i < 30; i++) { p.step(1 / 60); p.stepTools(); }
+    expect(!tools.hidden && !tools.classList.contains('leaving')).toBe(true);
+  });
+
   it('holds the slider over the head while the body stands there, and takes it along once the body moves', () => {
     const p = page({ host: true });
     const slider = sizerEl(p);

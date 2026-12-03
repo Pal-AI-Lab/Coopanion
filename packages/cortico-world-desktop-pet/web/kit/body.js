@@ -482,8 +482,7 @@ export function createPet(els, opts) {
         // held still: the walk waits where it is, standing, and goes on once released
         if (still) { pet.speed = 0; lookT = track(); break; }
         // the target is kept as asked and resolved each step: a body that widens on the way and narrows again still ends at the edge it was sent to
-        const target = walkEnd(pet.target), targetY = walkTarget(pet.targetY);
-        const run = m === 'run', d = target - pet.x, dy = targetY - pet.gy, dist = Math.hypot(d, dy), dir = Math.sign(d) || pet.facing;
+        const run = m === 'run', d = walkEnd(pet.target) - pet.x, dy = walkTarget(pet.targetY) - pet.gy, dist = Math.hypot(d, dy), dir = Math.sign(d) || pet.facing;
         // a free body walking up or down the stage keeps the way it faces
         if (!freeGround || Math.abs(d) > 2) pet.facing = dir;
         const vMax = run ? 250 : 78;

@@ -102,15 +102,15 @@ export function shrinkToBox(S, room, box) {
   return over > 1.03 ? S / over : S;
 }
 
+/** Whether something `w` wide laid from `right` stays on a page `pageWidth` wide (`layBeside` puts it on the right then). */
+export const fitsRight = (w, right, pageWidth) => right + w <= pageWidth - 8;
+
 /**
  * Lays a grid of buttons (`grid-auto-flow: column`) at the given left or right edge of the body, on the right unless that
  * runs off a page `pageWidth` wide. On the left its columns run right to left, so the first column is next to the body
  * on either side and a button keeps its place relative to the body whichever side the grid takes. `--dx` points the
  * pop-in back at the body. Returns whether the grid went on the right.
  */
-/** Whether something `w` wide laid from `right` stays on a page `pageWidth` wide (`layBeside` puts it on the right then). */
-export const fitsRight = (w, right, pageWidth) => right + w <= pageWidth - 8;
-
 export function layBeside(el, left, right, pageWidth) {
   const w = el.offsetWidth;
   const onRight = fitsRight(w, right, pageWidth);
