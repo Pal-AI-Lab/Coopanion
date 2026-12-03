@@ -2,8 +2,9 @@ import { ResponsesProvider, type ResponsesProviderOptions } from 'cortico/provid
 import type { ResponseAssembly } from 'cortico/providers/transport/response-assembly.ts';
 import type { GenerateOptions, Generation } from 'cortico/core/generation.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
-import type { ContextRecord } from 'cortico/protocol/open-responses/context.ts';
+import { itemText, type ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 import type { CompatMediaOptions } from 'cortico/providers/transport/history.ts';
+import { requestContext } from 'cortico/providers/transport/native-input.ts';
 import { imagesAfterResults, type Message, type ResultFormat } from './chat.ts';
 import { LenientReasoningAssembly } from './stream.ts';
 import type { EffortMap } from './vendors.ts';
@@ -14,6 +15,7 @@ export interface VendorQuirks {
   lenientReasoning?: true;
   nonStreamingResponses?: true;
   toolOutputText?: true;
+  assistantTextRequired?: true;
   /** Audio attachments go as `input_audio` parts; see `withAudio`. */
   audio?: CompatMediaOptions;
 }
@@ -57,6 +59,11 @@ function withAudio(context: readonly ContextRecord[], media: CompatMediaOptions)
   });
 }
 
+/** The context without the assistant messages whose text and refusal are empty or whitespace. */
+function withoutBlankAssistant(context: readonly ContextRecord[]): readonly ContextRecord[] {
+  return context.filter(({ item }) => !(item.type === 'message' && item.role === 'assistant' && !itemText(item).trim()));
+}
+
 const RESPONSES_RESULTS: ResultFormat = {
   isResult: (item) => item.type === 'function_call_output', field: 'output', text: 'input_text', image: 'input_image', user: { type: 'message', role: 'user' },
 };
@@ -65,7 +72,10 @@ const RESPONSES_RESULTS: ResultFormat = {
  * The Responses client with the thinking level rewritten to the value the service takes for the model
  * (`effort`) and, with `audio`, audio attachments sent as `input_audio` (`withAudio`); a `lenientReasoning`
  * service's stream goes through `LenientReasoningAssembly`, and a `toolOutputText` service's tool
- * results send their images in a user message after them, as on Chat.
+ * results send their images in a user message after them, as on Chat. An `assistantTextRequired`
+ * service is sent the context without its blank assistant messages (`withoutBlankAssistant`), left
+ * out before Cortico builds the input, so a tool call after one gets a placeholder reasoning item
+ * exactly when it would without the message.
  */
 export class VendorResponses extends ResponsesProvider {
   constructor(opts: ResponsesProviderOptions, private readonly quirks: VendorQuirks) {
@@ -78,7 +88,8 @@ export class VendorResponses extends ResponsesProvider {
   }
 
   protected override buildResponseBody(request: Request, options: GenerateOptions): Record<string, unknown> {
-    const context = options.context && this.quirks.audio ? withAudio(options.context, this.quirks.audio) : options.context;
+    let context = this.quirks.assistantTextRequired ? withoutBlankAssistant(requestContext(request, options)) : options.context;
+    if (context && this.quirks.audio) context = withAudio(context, this.quirks.audio);
     const body = super.buildResponseBody(request, context ? { ...options, context } : options);
     if (this.quirks.toolOutputText) body.input = imagesAfterResults(body.input as Message[], RESPONSES_RESULTS);
     const reasoning = body.reasoning as { effort?: string } | undefined;

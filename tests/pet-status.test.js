@@ -60,7 +60,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     mountHints() {}, tipOf, tipWithoutNote,
     motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide,
   };
-  win.eval(`const { applyTheme, balancedWidth, clamp, f, ICONS, layBeside, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepFade, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
+  win.eval(`const { applyTheme, balancedWidth, clamp, f, ICONS, layBeside, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
   return { ...win.page, bubble: win.document.querySelector('#bubble'), bodyChanges, doc: win.document, sockets, win };
 }
 
@@ -1189,5 +1189,52 @@ describe('typed text past its cap', () => {
     fill(p, field, 'abcde');
     submit(form);
     expect(sent(p).find((m) => m.t === 'dialog')).toMatchObject({ id: 'd', text: 'abcde' });
+  });
+});
+
+describe('bubble close, input reflow and send button', () => {
+  it('skips leaving ghosts for fading lines and at low motion', () => {
+    const p = page();
+    p.onOrder({ t: 'say', id: 's', beats: [{ text: '点掉这一句' }] });
+    p.step(.01); p.step(1);
+    p.bubble.dispatchEvent(new p.win.MouseEvent('click', { bubbles: true }));
+    expect(p.bubble.classList.contains('fading')).toBe(true);
+    p.step(p.LINE_FADE);
+    expect(p.bubble.hidden).toBe(true);
+    expect(p.doc.querySelector('.bubble.leaving')).toBeNull();
+
+    p.onOrder({ t: 'prefs', motion: 'low' });
+    p.openInput();
+    p.closeBubble();
+    expect(p.doc.querySelector('.bubble.leaving')).toBeNull();
+  });
+
+  it('uses the round arrow icon with accessible labels on both typing and question own-answer send buttons, and anchors bubbles by bottom edge', () => {
+    const p = page();
+    const expectedIcon = p.doc.createElement('div');
+    expectedIcon.innerHTML = ICONS.send;
+    p.openInput();
+    const inputBtn = p.bubble.querySelector('button[type="submit"]');
+    expect(inputBtn.innerHTML).toBe(expectedIcon.innerHTML);
+    expect(inputBtn.getAttribute('aria-label')).toBe(t('bubble.send'));
+    expect(inputBtn.getAttribute('title')).toBe(t('bubble.send'));
+    expect(inputBtn.textContent).toBe('');
+
+    p.closeBubble();
+    p.onOrder({ t: 'ask', id: 'q', question: '要什么', options: ['A'], own: true });
+    p.step(.01); p.step(2); p.step(.01);
+    const ownBtn = p.bubble.querySelector('.b-own button[type="submit"]');
+    expect(ownBtn.innerHTML).toBe(expectedIcon.innerHTML);
+    expect(ownBtn.getAttribute('aria-label')).toBe(t('bubble.send'));
+    expect(ownBtn.getAttribute('title')).toBe(t('bubble.send'));
+    expect(ownBtn.textContent).toBe('');
+
+    const el = p.doc.createElement('div');
+    expect(p.setBottom(el, 300, 80)).toBe(220);
+    expect(el.style.top).toBe('auto');
+    expect(el.style.bottom).toBe(`${p.win.innerHeight - 300}px`);
+    expect(p.setBottom(el, 40, 80)).toBe(8);
+    expect(el.style.top).toBe('8px');
+    expect(el.style.bottom).toBe('auto');
   });
 });

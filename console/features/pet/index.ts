@@ -233,7 +233,7 @@ async function mount(ctx: PageContext): Promise<void> {
   const bubbleSize = percentSlider(S.bubbleSize, KEYS.bubbleSize, BUBBLE_SIZE_MIN, BUBBLE_SIZE_MAX);
   const fontSize = percentSlider(S.fontSize, KEYS.fontSize, BUBBLE_SIZE_MIN, BUBBLE_SIZE_MAX);
   const bubbleSpeed = percentSlider(S.bubbleSpeed, KEYS.bubbleSpeed, BUBBLE_SPEED_MIN, BUBBLE_SPEED_MAX);
-  /** 自动, saved as 0, or 固定 with its seconds under it; 固定 starts from the seconds shown last. */
+  /** 自动, saved as 0, or 固定 with its seconds beside it; 固定 starts from the seconds shown last. */
   const holdPicker = (label: string, key: string) => {
     const num = ui.input({ type: 'number' });
     num.min = '1'; num.max = String(BUBBLE_HOLD_MAX); num.step = '1'; num.value = String(HOLD_START);
@@ -257,7 +257,7 @@ async function mount(ctx: PageContext): Promise<void> {
       if (num.value !== num.dataset.saved) { num.dataset.saved = num.value; void save(key, n, GROUP, num); }
     }, { signal });
     num.addEventListener('keydown', (e) => { if (e.key === 'Enter') num.blur(); }, { signal });
-    const box = ui.h('div', 'companion-switchbox companion-steps');
+    const box = ui.h('div', 'companion-switchbox companion-steps companion-inline');
     box.append(mode, numBox);
     const sync = (v: unknown) => {
       if (typeof v !== 'number') return;
