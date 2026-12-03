@@ -59,16 +59,75 @@ export function balancedWidth(el) {
   return w;
 }
 
+/** Pixels between a body's side and the controls beside it. */
+export const CONTROL_GAP = 10;
+
 /**
- * Lays a grid of buttons (`grid-auto-flow: column`) `reach` out from a body standing at `x`, on the right unless that
+ * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: each side's reach out from
+ * where it stands (`left`, `right`; `side.reachLeft`, `side.reachRight`), its side point's height (`y`, followed every
+ * frame, so the controls rise and fall with its breath), over its head (`head`) and its box's top (`top`).
+ * Taken when `held` is null (the controls were just shown), when the body is picked up, flies or comes down, and when
+ * it comes to rest after moving, they otherwise move only as far as the body moves: with where it stands, or with its
+ * side point while it is carried or in the air. Breath, a squash, a swinging tail or a sway in place leave them where
+ * they are across; a side that comes to reach further (the figure's `extent`) pushes them out at once. `taken` says
+ * these were taken anew from controls already shown, which the page glides to their new place.
+ */
+export function holdControls(held, l) {
+  const { box, side } = l, carried = l.mode === 'drag' || l.mode === 'air';
+  const at = carried ? { x: side.x, y: side.y } : { x: l.x, y: l.y ?? 0 };
+  const moving = !!l.moving, left = at.x - side.reachLeft - CONTROL_GAP, right = at.x + side.reachRight + CONTROL_GAP;
+  if (!held || held.carried !== carried || (held.moving && !moving)) {
+    const head = l.head ?? { x: box.x + box.w / 2, y: box.y };
+    return { carried, moving, taken: !!held, at, left, right, y: side.y, top: box.y, head };
+  }
+  const dx = at.x - held.at.x, dy = at.y - held.at.y;
+  return {
+    carried, moving, taken: false, at, y: side.y, top: held.top + dy, head: { x: held.head.x + dx, y: held.head.y + dy },
+    left: Math.min(held.left + dx, left), right: Math.max(held.right + dx, right),
+  };
+}
+
+/**
+ * The most of a preview's room (its width, or its height above the floor) a body fills there. The share has no
+ * derivation: the quarter left is the room around the body.
+ */
+export const PREVIEW_FILL = .75;
+/**
+ * How far past PREVIEW_FILL a box may come before the body is drawn smaller: the kit's breath stretches a body 1.6%
+ * taller, so a box at the limit that only breathes keeps its size.
+ */
+const PREVIEW_SLACK = 1.03;
+/**
+ * A body's scale in a preview (the dressing page's, the 开始 page's), apart from the desktop size setting: `base`,
+ * or less for a pack drawn `intrinsicScale` times the kit's square that would fill more than PREVIEW_FILL of `room` pixels.
+ */
+export function previewFit(base, room, intrinsicScale) {
+  return Math.min(base, PREVIEW_FILL * room / (256 * intrinsicScale));
+}
+/**
+ * Preview scale `S`, shrunk when the box the body reports (`box`, stage pixels at `S`) fills more than PREVIEW_FILL
+ * of `room` pixels, past PREVIEW_SLACK: a body larger than its pack says still fits. The pages only ever shrink a
+ * body this way, until the pack or the room changes: one whose box reaches out now and then (a wing, a tall accessory
+ * put on and taken off) keeps the smaller size instead of growing and shrinking with it.
+ */
+export function shrinkToBox(S, room, box) {
+  const over = Math.max(box.w, box.h) / (PREVIEW_FILL * room);
+  return over > PREVIEW_SLACK ? S / over : S;
+}
+
+/** Whether something `w` wide laid from `right` stays on a page `pageWidth` wide (`layBeside` puts it on the right then). */
+export const fitsRight = (w, right, pageWidth) => right + w <= pageWidth - 8;
+
+/**
+ * Lays a grid of buttons (`grid-auto-flow: column`) at the given left or right edge of the body, on the right unless that
  * runs off a page `pageWidth` wide. On the left its columns run right to left, so the first column is next to the body
  * on either side and a button keeps its place relative to the body whichever side the grid takes. `--dx` points the
  * pop-in back at the body. Returns whether the grid went on the right.
  */
-export function layBeside(el, x, reach, pageWidth) {
+export function layBeside(el, left, right, pageWidth) {
   const w = el.offsetWidth;
-  const onRight = x + reach + w <= pageWidth - 8;
-  el.style.left = f(clamp(onRight ? x + reach : x - reach - w, 8, pageWidth - w - 8)) + 'px';
+  const onRight = fitsRight(w, right, pageWidth);
+  el.style.left = f(clamp(onRight ? right : left - w, 8, pageWidth - w - 8)) + 'px';
   el.style.direction = onRight ? '' : 'rtl';
   el.style.setProperty('--dx', onRight ? '-16px' : '16px');
   return onRight;

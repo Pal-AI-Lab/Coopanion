@@ -11,6 +11,8 @@
  *   its clickable area over the screen and swallow clicks meant for the windows underneath;
  * - a touch (poke, pat, pick-up, throw) counts only right after the page passed it pointer input
  *   (TOUCH_MS), and a crash only after a throw: a pack cannot make up touches that wake the bot;
+ * - a touch carries on only the fields a touch has (readTouch): the page sends it to the World as a message of
+ *   its own, and a pack cannot put another message's type or text into it;
  * - the bubble's spot and the hover buttons' point stay on the stage;
  * - the windows on the desktop go only to a pack whose manifest `needs` them.
  *
@@ -64,8 +66,14 @@ export function readLayout(l, size, scale) {
     cursor: l.cursor === 'grab' || l.cursor === 'grabbing' ? l.cursor : '',
     box,
     hit: (Array.isArray(l.hit) ? l.hit : []).map((c) => ({ x: num(c?.x), y: num(c?.y), r: Math.max(0, num(c?.r)) })),
-    bubble: pt(l.bubble), side: { ...pt(l.side), reach: clampTo(num(l.side?.reach), 0, side / 2) },
+    bubble: pt(l.bubble), ...(l.head && Number.isFinite(l.head.x) && Number.isFinite(l.head.y) && { head: pt(l.head) }), side: sideOf(l.side, pt, side / 2),
   };
+}
+
+/** The point the hover buttons sit beside and how far the body reaches from where it stands, each side at most `most`; a side not given reaches as far as `reach`. */
+function sideOf(s, pt, most) {
+  const reach = clampTo(num(s?.reach), 0, most);
+  return { ...pt(s), reach, reachLeft: clampTo(num(s?.reachLeft, reach), 0, most), reachRight: clampTo(num(s?.reachRight, reach), 0, most) };
 }
 
 /** Whether stage point `p` is on a body with `layout` (readLayout's): in its box and in one of its hit circles. */
@@ -107,6 +115,20 @@ export function haloRect(layout, size, reach = 7, fx = 0, held = null) {
   const down = haloSpan(b.y, b.h, Math.max(room, b.h * HALO_PAD), Math.ceil(size.H), held && { lo: held.y, hi: held.y + held.h });
   const w = across.hi - across.lo, h = down.hi - down.lo;
   return w > 0 && h > 0 ? { x: across.lo, y: down.lo, w, h } : null;
+}
+
+/**
+ * A touch a body reports, as the page passes it on: its kind and what the contract gives one (figure-frame.js: where
+ * a drop or throw ended, whether it woke the body or found it asleep, the part a poke landed on), and nothing else
+ * the body put in it.
+ */
+export function readTouch(d) {
+  return {
+    kind: String(d.kind),
+    ...(typeof d.x === 'number' && Number.isFinite(d.x) && { x: d.x }),
+    ...(d.woke === true && { woke: true }), ...(d.asleep === true && { asleep: true }),
+    ...(typeof d.part === 'string' && { part: d.part }),
+  };
 }
 
 /**
@@ -262,7 +284,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
           const d = ev.detail && typeof ev.detail === 'object' ? ev.detail : {};
           // a touch only right after real pointer input, a crash only after a throw
           if (ev.kind === 'touch' && !touches.take(d.kind, performance.now())) continue;
-          onEvent?.(ev.kind, d);
+          onEvent?.(ev.kind, ev.kind === 'touch' ? readTouch(d) : d);
         }
       } else if (m.t === 'scheme') {
         z = typeof m.z === 'string' ? m.z : null;

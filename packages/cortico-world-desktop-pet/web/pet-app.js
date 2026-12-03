@@ -10,7 +10,7 @@
  * Colors follow the World's `theme` through `data-theme` on the root element, and text the app
  * language (i18n.js): the one stamped on the page, then the one the World's prefs carry.
  */
-import { applyTheme, balancedWidth, clamp, f, ICONS, layBeside, linked, tailAt, tailLine } from './ui.js';
+import { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from './ui.js';
 import { language, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
 import { createSpeech, textSteps } from './speech.js';
@@ -103,11 +103,17 @@ const floorGap = () => (host ? 2 + below : 48);
 const drawnScale = springSize(1);
 /** Whether a size has come from the World yet: the first one is taken at once, without the spring. */
 let scaleSeen = false;
+/** The scale of a body at size 1. */
+const BASE_S = .42;
 /**
  * In a tab (the settings window's 开始 preview, or the page opened in a browser) the body is drawn at size 1 whatever the
- * size setting, as the dressing page's preview is: the setting is the desktop window's, and a large one would not fit.
+ * size setting, as the dressing page's preview is, and smaller when it would not fit there (ui.js `previewFit`): the
+ * setting is the desktop window's, and a large one would not fit. `tabS` is that scale, `tabPack` the pack it fits.
  */
-const bounds = () => ({ W: innerWidth, H: innerHeight, floorY: innerHeight - floorGap(), S: .42 * (host ? drawnScale.value : 1) });
+let tabS = BASE_S, tabPack = null;
+const tabRoom = () => Math.max(1, Math.min(innerWidth, innerHeight - floorGap()));
+const tabFit = (pack) => previewFit(BASE_S, tabRoom(), pack.intrinsicScale);
+const bounds = (S = host ? BASE_S * drawnScale.value : tabS) => ({ W: innerWidth, H: innerHeight, floorY: innerHeight - floorGap(), S });
 /**
  * The body on screen (body-host.js), null until the first one is ready, and the words it does (its pack's
  * vocab, by id). `T` is the page's clock, in seconds of frames drawn.
@@ -116,13 +122,14 @@ let body = null, words = new Map(), T = 0;
 /** Where the body last said it is (body-host.js `layout`), or null. */
 const at = () => body?.layout ?? null;
 /** What the body is told of the page: talking orders hold its roaming off, and these states. */
-const bodyState = { listening: false, thinking: false, thoughtShown: true, dialogOpen: false, still: false, status: null };
+const bodyState = { listening: false, thinking: false, thoughtShown: true, dialogOpen: false, optionCount: 0, still: false, status: null, motion: 'system' };
 const holdRoam = (seconds) => body?.set({ hold: seconds });
 host?.onFloor?.((px) => { below = px; body?.set({ bounds: bounds() }); });
 // the window reads the windows on its display only while the body on screen asks for them (`watchWindows`)
 host?.onWindows?.((desk) => body?.setWindows(desk));
 let fittedWidth = innerWidth;
 addEventListener('resize', () => {
+  if (!host && tabPack) tabS = tabFit(tabPack);
   body?.set({ bounds: bounds() });
   // a bubble is capped 20px inside the window's width
   if (innerWidth !== fittedWidth) { fittedWidth = innerWidth; refitBubbles(); }
@@ -323,7 +330,7 @@ async function swapBody(s) {
   const x = was?.x ?? firstX ?? innerWidth * .7, y = was ? was.y : firstY;
   const holder = {};
   const next = await loadBody({
-    layer: $('#figureLayer'), pack, theme: prefs.theme, bounds: bounds(),
+    layer: $('#figureLayer'), pack, theme: prefs.theme, bounds: host ? bounds() : bounds(tabFit(pack)),
     // the new body stands where the old one stood; the first one drops in
     start: { x, ...(typeof y === 'number' ? { y } : {}), facing: was?.facing ?? (x < innerWidth / 2 ? 1 : -1), enter: body ? undefined : 'drop', skin: s, scheme: s.scheme },
     onEvent: (kind, d) => { if (body === holder.body) onBody(kind, d); },
@@ -336,6 +343,7 @@ async function swapBody(s) {
   // the old body fades out as the new one fades in; the first one drops in as it is
   const old = body;
   body = next;
+  if (!host) { tabPack = pack; tabS = tabFit(pack); }
   shownLook = JSON.stringify(s);
   // the new body comes in at the size it is put on at; the switch carries the change of size (swap-motion.js)
   const ratio = host ? prefs.scale / drawnScale.value : 1;
@@ -444,7 +452,10 @@ function applyPrefs(p) {
   if (typeof p.saidBubbles === 'boolean') { prefs.saidBubbles = p.saidBubbles; if (!p.saidBubbles) for (const line of lines) if (!line.live) fadeLine(line); }
   if (typeof p.saidBubbleHoldSec === 'number') prefs.saidBubbleHoldSec = p.saidBubbleHoldSec;
   if (typeof p.lockFrameRate === 'boolean') prefs.lockFrameRate = p.lockFrameRate;
-  if (typeof p.motion === 'string' && globalThis.window?.document) setMotionChoice(globalThis.window, p.motion);
+  if (typeof p.motion === 'string') {
+    if (globalThis.window?.document) setMotionChoice(globalThis.window, p.motion);
+    setBody({ motion: p.motion });
+  }
   if (typeof p.frameRate === 'number' && p.frameRate >= 0) prefs.frameRate = p.frameRate;
   // the window process does the hiding and the passing through; the page only passes the settings on
   if (typeof p.hideWhenFullscreen === 'boolean') host?.hideWhenFullscreen?.(p.hideWhenFullscreen);
@@ -1948,21 +1959,24 @@ function laidAt(b) {
   return { x: (p?.offsetLeft ?? 0) + b.offsetLeft, y: (p?.offsetTop ?? 0) + b.offsetTop };
 }
 
+/** Where the controls around the body are held (ui.js `holdControls`); null while none of them is shown. */
+let controlSpot = null;
+/** A body being drawn at a new size is moving: the controls go with it, and are taken anew once the size settles. */
+const spotOf = (l) => (controlSpot = holdControls(controlSpot, drawnScale.moving ? { ...l, moving: true } : l));
+
 /** The run controls on the body's left and the actions on its right; the two swap when the right runs off the screen. */
 function placeMenu(l) {
   const rail = menu.querySelector('.m-rail'), grid = menu.querySelector('.m-grid');
   if (!rail || !grid) return;
-  // as far out from where the body stands as the hover buttons, so those that were showing stay where they were;
-  // from where it stands, not from its box, which narrows and shifts as it turns round
-  const c = l.side, reach = c.reach + 10, R = l.x + reach, L = l.x - reach;
-  const onRight = layBeside(grid, l.x, reach, innerWidth);
+  const c = spotOf(l), { left, right } = c;
+  const onRight = layBeside(grid, left, right, innerWidth);
   // whole pixels: the menu rides up and down with the body, and text at a fraction of a pixel snaps on its own, apart from its frame
   const y = (el) => { el.style.top = Math.round(clamp(c.y - el.offsetHeight / 2, 8, innerHeight - el.offsetHeight - 8)) + 'px'; };
   y(grid);
   // the run controls hold their edge next to the body, so the quit question grows away from it
   // a long quit question (Japanese, Russian) that would run off the left edge stays on the screen
-  if (onRight) { rail.style.left = 'auto'; rail.style.right = f(Math.min(innerWidth - rail.offsetWidth - 8, Math.max(8, innerWidth - L))) + 'px'; }
-  else { rail.style.right = 'auto'; rail.style.left = f(Math.min(innerWidth - rail.offsetWidth - 8, R)) + 'px'; }
+  if (onRight) { rail.style.left = 'auto'; rail.style.right = f(Math.min(innerWidth - rail.offsetWidth - 8, Math.max(8, innerWidth - left))) + 'px'; }
+  else { rail.style.right = 'auto'; rail.style.left = f(Math.min(innerWidth - rail.offsetWidth - 8, right)) + 'px'; }
   // the buttons line up on the edge next to the body
   rail.style.alignItems = onRight ? 'flex-end' : 'flex-start';
   y(rail);
@@ -2038,7 +2052,7 @@ const TOOLS_LINGER = .8;
 /** Milliseconds the voice button is held before what was heard goes out. */
 const HOLD_TO_SEND = 500;
 let toolsUntil = 0;
-/** Set when the menu closes; cleared once the pointer is off the body and the hover buttons. */
+/** Set when the menu closes or the body is pressed; cleared once the pointer is off the body, its surroundings and the hover buttons. */
 let toolsMuted = false;
 let toolIds = '';
 
@@ -2102,6 +2116,12 @@ function wireVoiceTool(b) {
 const cursor = { at: null };
 /** Pixels around the hover buttons that count as on them, as the gaps between them do. */
 const TOOLS_MARGIN = 6;
+/**
+ * Pixels around the body's box where the cursor is still around the pet for the hover buttons: as far out as the
+ * buttons sit and the margin that counts as on them, so the strip between a body and its buttons is covered while
+ * the box narrows beside buttons held in place.
+ */
+const TOOLS_AROUND = CONTROL_GAP + TOOLS_MARGIN;
 function overTools(p) {
   if (tools.hidden || leaving(tools)) return false;
   const r = tools.getBoundingClientRect(), m = TOOLS_MARGIN;
@@ -2153,13 +2173,15 @@ function claimHead(el) { for (const o of HEAD) if (o.el !== el && !o.el.hidden &
 /** Something other than `el` is in the place over the head, not leaving it. */
 const headTaken = (el) => HEAD.some((o) => o.el !== el && !o.el.hidden && !leaving(o.el));
 function stepTools() {
-  // shown while the cursor is on the pet or on the buttons, and a moment after it leaves; decided
-  // from where the cursor is now, not from the last move event, which may be stale
+  // shown once the cursor is on the pet, and kept while it is anywhere around it (the gaps between a body's
+  // parts included) or on the buttons, and a moment after it leaves; decided from where the cursor is now,
+  // not from the last move event, which may be stale
   const p = cursor.at;
   const l = at();
-  const near = sliding() || (!!p && (body?.hit(p) || overTools(p) || overWheel(p) || overSlider(p)));
-  if (!near) toolsMuted = false;
-  if (near && !toolsMuted) toolsUntil = T + TOOLS_LINGER;
+  const on = sliding() || (!!p && (body?.hit(p) || overTools(p) || overWheel(p) || overSlider(p)));
+  const around = on || (!!p && !!l && inRect(p, { left: l.box.x, right: l.box.x + l.box.w, top: l.box.y, bottom: l.box.y + l.box.h }, TOOLS_AROUND));
+  if (!around) toolsMuted = false;
+  if (!toolsMuted && (on || (around && T < toolsUntil))) toolsUntil = T + TOOLS_LINGER;
   const confirming = item?.kind === 'ask' && item.confirm && !item.answered;
   showTools(!clicksPass() && T < toolsUntil && l && !l.pressing && !l.busy && menu.hidden && !confirming && toolIds !== '');
   tools.querySelector('[data-action="voice"]')?.classList.toggle('live', listen.phase === 'hearing');
@@ -2304,9 +2326,9 @@ function spinTo(i, now = false) {
 
 /** Centred over the body, just above its head. */
 function placeWheel(l) {
-  const b = l.box, w = wheel.offsetWidth, h = wheel.offsetHeight;
-  wheel.style.left = f(clamp(b.x + b.w / 2 - w / 2, 8, innerWidth - w - 8)) + 'px';
-  wheel.style.top = f(clamp(b.y - h - 22, 8, innerHeight - h - 8)) + 'px';
+  const c = spotOf(l), w = wheel.offsetWidth, h = wheel.offsetHeight;
+  wheel.style.left = f(clamp(c.head.x - w / 2, 8, innerWidth - w - 8)) + 'px';
+  wheel.style.top = f(clamp(c.top - h - 22, 8, innerHeight - h - 8)) + 'px';
 }
 
 const inRect = (p, r, m = 0) => p.x >= r.left - m && p.x <= r.right + m && p.y >= r.top - m && p.y <= r.bottom + m;
@@ -2475,12 +2497,12 @@ function closeSlider(kind) {
     s.show.hide(SLIDER_OUT_MS());
   }
 }
-/** Centred over the body, just above its head, where the look wheel opens; it follows the head as other controls do (`follow`). */
+/** Centred over the body's head, where the look wheel opens; held there as the other controls are (`holdControls`). */
 function placeSlider(kind, l) {
-  const el = SLIDERS[kind].el, b = l.box, w = el.offsetWidth, h = el.offsetHeight;
-  el.style.left = f(clamp(b.x + b.w / 2 - w / 2, 8, innerWidth - w - 8)) + 'px';
+  const el = SLIDERS[kind].el, w = el.offsetWidth, h = el.offsetHeight, { head } = spotOf(l);
+  el.style.left = f(clamp(head.x - w / 2, 8, innerWidth - w - 8)) + 'px';
   // the slider's box holds the value's bubble over the knob: its bottom sits just over the head
-  el.style.top = f(clamp(b.y - h - 10, 8, innerHeight - h - 8)) + 'px';
+  el.style.top = f(clamp(head.y - h - 10, 8, innerHeight - h - 8)) + 'px';
 }
 /** The pointer is on the slider of `kind`, or on the one shown. */
 function overSlider(p, kind = shownSlider()) {
@@ -2698,7 +2720,12 @@ stage.addEventListener('pointerdown', (e) => {
   closeMenu();
   const p = { x: e.clientX, y: e.clientY, t: e.timeStamp };
   body?.pointer('down', p);
-  if (body?.hit(p)) { pressing = true; stage.setPointerCapture(e.pointerId); e.preventDefault(); }
+  if (body?.hit(p)) {
+    pressing = true; stage.setPointerCapture(e.pointerId); e.preventDefault();
+    // a press plays with the pet: the hover buttons go and stay away until the pointer has left the body and comes back;
+    // a touch has no hover, and the tap is how the buttons come up
+    if (e.pointerType !== 'touch') { toolsMuted = true; toolsUntil = 0; }
+  }
 });
 const up = (e) => { pressing = false; body?.pointer(e?.type === 'pointercancel' ? 'cancel' : 'up', { x: e?.clientX ?? lastPointer.x, y: e?.clientY ?? lastPointer.y, t: e?.timeStamp ?? performance.now() }); stage.style.cursor = ''; };
 /**
@@ -2848,14 +2875,17 @@ function follow(els, pointed, place) {
   const was = heldGroups.get(els[0]) ?? false;
   heldGroups.set(els[0], pointed);
   if (pointed) return;
-  if (was && !lowMotion()) {
-    for (const el of els) {
-      el.classList.add('returning');
-      clearTimeout(returning.get(el));
-      returning.set(el, setTimeout(() => el.classList.remove('returning'), RETURN_MS() + 60));
-    }
-  }
+  if (was) glide(els);
   place();
+}
+/** Has the controls `els` glide to where they are put next, in RETURN_MS (`.returning` in pet.css); at low motion they move at once. */
+function glide(els) {
+  if (lowMotion()) return;
+  for (const el of els) {
+    el.classList.add('returning');
+    clearTimeout(returning.get(el));
+    returning.set(el, setTimeout(() => el.classList.remove('returning'), RETURN_MS() + 60));
+  }
 }
 const menuParts = () => [menu.querySelector('.m-grid'), menu.querySelector('.m-rail')].filter(Boolean);
 /** The pointer is on one of the menu's two sides (the menu itself covers the page without taking the pointer). */
@@ -2863,9 +2893,13 @@ function overMenu(p) { return !menu.hidden && !leaving(menu) && menuParts().some
 
 /** Beside the body as the menu's buttons are, so opening the menu leaves each button where it was. */
 function placeTools(l) {
-  // across from where the body stands, not from its middle: a figure's middle swings sideways as it turns round
-  layBeside(tools, l.x, l.side.reach + 10, innerWidth);
-  tools.style.top = f(clamp(l.side.y - tools.offsetHeight / 2, 8, innerHeight - tools.offsetHeight - 8)) + 'px';
+  const { left, right, y } = spotOf(l);
+  // near a screen edge the buttons go over to the body's other side: they glide across
+  const side = String(fitsRight(tools.offsetWidth, right, innerWidth));
+  if (tools.dataset.side && tools.dataset.side !== side) glide([tools]);
+  tools.dataset.side = side;
+  layBeside(tools, left, right, innerWidth);
+  tools.style.top = f(clamp(y - tools.offsetHeight / 2, 8, innerHeight - tools.offsetHeight - 8)) + 'px';
 }
 function layout(dt = 0) {
   const l = at();
@@ -2875,6 +2909,10 @@ function layout(dt = 0) {
   // covers) count from the same origin across all displays
   sfx.setPan(((screenX - screen.availLeft + l.x) / (screen.availWidth || innerWidth)) * 2 - 1);
   const p = cursor.at;
+  const sliders = Object.values(SLIDERS).map((s) => s.el);
+  if (tools.hidden && menu.hidden && wheel.hidden && sliders.every((el) => el.hidden)) { controlSpot = null; delete tools.dataset.side; }
+  // taken anew while shown (the body came to rest, was picked up or landed): they glide there rather than jump
+  else if (spotOf(l).taken) glide([tools, ...menuParts(), wheel, ...sliders].filter((el) => !el.hidden));
   if (!tools.hidden) follow([tools], !!p && overTools(p), () => placeTools(l));
   if (!menu.hidden) follow(menuParts(), !!p && overMenu(p), () => placeMenu(l));
   if (!wheel.hidden) follow([wheel], !!p && overWheel(p), () => placeWheel(l));
@@ -3038,10 +3076,16 @@ function frame(steps, now, last) {
       stepTalkMotion();
       stepLines();
       stepStatus();
-      setBody({ dialogOpen: !!item || !!listen.phase, still: !menu.hidden });
+      const optionCount = item?.kind === 'ask' && !item.confirm && item.optsShown && !item.answered ? item.options.length : 0;
+      setBody({ dialogOpen: !!item || !!listen.phase, optionCount, still: !menu.hidden });
       if (drawnScale.step(dt)) body?.set({ bounds: bounds() });
       body?.tick(dt, drawn && i === steps.length - 1);
     });
+    const l = at();
+    if (!host && l && !l.moving && !l.pressing) {
+      const S = shrinkToBox(tabS, tabRoom(), l.box);
+      if (S !== tabS) { tabS = S; body.set({ bounds: bounds() }); }
+    }
     if (drawn) {
       const dt = steps.reduce((a, b) => a + b, 0);
       stepBackdrop(dt);
