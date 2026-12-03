@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createPet, FACES, KIT_EXPRESSIONS, KIT_MOTIONS, STAND } from '../packages/cortico-world-desktop-pet/web/kit/body.js';
 import { cooFigure, defaultSkin, figure } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
 import { createSfx } from '../packages/cortico-world-desktop-pet/web/sound.js';
-import { haloRect, holdHalo, readLayout, touchGate } from '../packages/cortico-world-desktop-pet/web/body-host.js';
+import { haloRect, readLayout, touchGate } from '../packages/cortico-world-desktop-pet/web/body-host.js';
 
 const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
 const vocabOf = (pack) => JSON.parse(readFileSync(new URL(`web/${pack}/figure.json`, PKG), 'utf8')).vocab;
@@ -296,12 +296,24 @@ describe('what the page holds a pack to', () => {
 
   it("the halo's window stays put while the body's outline changes a little in it, and moves once the body nears its edge", () => {
     const size = { W: 1470, H: 859, S: .42 };
-    const at = (x, y, w = 120, h = 114) => { const box = { x, y, w, h }; return [haloRect(readLayout({ box }, size, 1), size), box]; };
-    const [first] = at(600, 400);
-    const [breath, breathBox] = at(601, 398, 119, 117);
-    expect(holdHalo(first, breath, breathBox)).toBe(first);
-    const [moved, movedBox] = at(640, 400);
-    expect(holdHalo(first, moved, movedBox)).toBe(moved);
+    const at = (held, x, y, w = 120, h = 114) => haloRect(readLayout({ box: { x, y, w, h } }, size, 1), size, 7, 0, held);
+    const first = at(null, 600, 400);
+    expect(at(first, 601, 398, 119, 117)).toEqual(first);
+    expect(at(first, 640, 400)).toEqual(at(null, 640, 400));
+    // a body that shrank is not left in a window made for the larger one
+    expect(at(first, 630, 430, 60, 54)).toEqual(at(null, 630, 430, 60, 54));
+  });
+
+  it("the halo's window also stays put where the stage cuts it: under a body on the floor, beside one at a side edge", () => {
+    const size = { W: 1470, H: 859, S: .42 };
+    const at = (held, x, y, w = 120, h = 114) => haloRect(readLayout({ box: { x, y, w, h } }, size, 1), size, 7, 0, held);
+    for (const [x, y] of [[970, 745], [8, 400], [1342, 400]]) {
+      const first = at(null, x, y);
+      expect(at(first, x + 1, y - 3, 118, 117)).toEqual(first);
+    }
+    // a body that leaves the edge takes its window along once it has gone half the room
+    const floor = at(null, 970, 745);
+    expect(at(floor, 970, 700)).toEqual(at(null, 970, 700));
   });
 
   it("a body's height is kept only when it gives one", () => {
