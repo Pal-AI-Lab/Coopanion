@@ -2048,10 +2048,12 @@ function refreshButtons() {
 /* ---------- hover buttons: the actions chosen in settings (chat and voice by default), beside the pet ---------- */
 /** Seconds the buttons stay after the pointer leaves both the pet and them. */
 const TOOLS_LINGER = .8;
+/** Pixels around the body's box the cursor may wander (between its wings, past its tail) and still be on the pet for the hover buttons. */
+const TOOLS_AROUND = 16;
 /** Milliseconds the voice button is held before what was heard goes out. */
 const HOLD_TO_SEND = 500;
 let toolsUntil = 0;
-/** Set when the menu closes or the body is pressed; cleared once the pointer is off the body and the hover buttons. */
+/** Set when the menu closes or the body is pressed; cleared once the pointer is off the body, its surroundings and the hover buttons. */
 let toolsMuted = false;
 let toolIds = '';
 
@@ -2166,13 +2168,15 @@ function claimHead(el) { for (const o of HEAD) if (o.el !== el && !o.el.hidden &
 /** Something other than `el` is in the place over the head, not leaving it. */
 const headTaken = (el) => HEAD.some((o) => o.el !== el && !o.el.hidden && !leaving(o.el));
 function stepTools() {
-  // shown while the cursor is on the pet or on the buttons, and a moment after it leaves; decided
-  // from where the cursor is now, not from the last move event, which may be stale
+  // shown once the cursor is on the pet, and kept while it is anywhere around it (the gaps between a body's
+  // parts included) or on the buttons, and a moment after it leaves; decided from where the cursor is now,
+  // not from the last move event, which may be stale
   const p = cursor.at;
   const l = at();
-  const near = sliding() || (!!p && (body?.hit(p) || overTools(p) || overWheel(p) || overSlider(p)));
-  if (!near) toolsMuted = false;
-  if (near && !toolsMuted) toolsUntil = T + TOOLS_LINGER;
+  const on = sliding() || (!!p && (body?.hit(p) || overTools(p) || overWheel(p) || overSlider(p)));
+  const around = on || (!!p && !!l && inRect(p, { left: l.box.x, right: l.box.x + l.box.w, top: l.box.y, bottom: l.box.y + l.box.h }, TOOLS_AROUND));
+  if (!around) toolsMuted = false;
+  if (!toolsMuted && (on || (around && T < toolsUntil))) toolsUntil = T + TOOLS_LINGER;
   const confirming = item?.kind === 'ask' && item.confirm && !item.answered;
   showTools(!clicksPass() && T < toolsUntil && l && !l.pressing && !l.busy && menu.hidden && !confirming && toolIds !== '');
   tools.querySelector('[data-action="voice"]')?.classList.toggle('live', listen.phase === 'hearing');

@@ -604,6 +604,19 @@ describe('the size slider pinned by a click on its button', () => {
   const sizerEl = (p) => p.doc.querySelector('.head-slider[data-kind="size"]');
   const shown = (p) => !sizerEl(p).hidden && !sizerEl(p).classList.contains('leaving');
 
+  it('keeps the hover buttons while the pointer crosses a gap beside the pet', () => {
+    const p = page({ host: true });
+    Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    const tools = p.doc.querySelector('#tools');
+    const hover = (at, seconds) => { p.cursor.at = at; for (let i = 0; i < seconds * 60; i++) { p.step(1 / 60); p.stepTools(); } };
+    hover({ x: 450, y: 350 }, .5);
+    hover({ x: 510, y: 350 }, 2);
+    expect(!tools.hidden && !tools.classList.contains('leaving')).toBe(true);
+    hover({ x: 900, y: 900 }, 2);
+    expect(!tools.hidden && !tools.classList.contains('leaving')).toBe(false);
+  });
+
   it('glides the hover buttons to their new place when the pet comes to rest', () => {
     const p = page({ host: true });
     Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
@@ -620,7 +633,7 @@ describe('the size slider pinned by a click on its button', () => {
     expect(tools.classList.contains('returning')).toBe(true);
   });
 
-  it('puts the hover buttons away on a press on the pet, until the pointer leaves it and comes back', () => {
+  it('puts the hover buttons away on a press on the pet, until the pointer leaves it and its surroundings and comes back', () => {
     const p = page({ host: true });
     Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
     p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
@@ -632,6 +645,10 @@ describe('the size slider pinned by a click on its button', () => {
     expect(shown()).toBe(true);
     stage.dispatchEvent(new p.win.MouseEvent('pointerdown', { clientX: 450, clientY: 350, button: 0, bubbles: true }));
     hover({ x: 450, y: 350 }, 2);
+    expect(shown()).toBe(false);
+    // through a gap beside the body (in its surroundings, off its hit circles) and back: still away
+    hover({ x: 510, y: 350 });
+    hover({ x: 450, y: 350 });
     expect(shown()).toBe(false);
     hover({ x: 900, y: 900 });
     hover({ x: 450, y: 350 });
