@@ -132,4 +132,17 @@ describe('first-run seed', () => {
     seed(home, 'zh');
     expect(read(cfg)).toEqual({ worlds: { [CONSOLE.id]: { enabled: true, pin: '654321' }, 'desktop-pet': pet }, logging: { stdout: 'error' } });
   });
+  it('moves the cat girl pack id from 0.2.26 to kitten in skin, saved looks and figureScales', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cc-seed-'));
+    seed(home, 'zh');
+    const cfg = join(home, DEPLOYMENT, 'config.json');
+    const pet = { cua: { permission: 'ask-once' } };
+    writeFileSync(cfg, JSON.stringify({ worlds: { 'desktop-pet': { ...pet, skin: { figure: 'little-gemini', scheme: 'claude' }, looks: [{ id: 'a', name: '收藏', skin: { figure: 'little-gemini', scheme: 'gemini' } }], figureScales: { 'little-gemini': 1.5, whale: 1.2 } } } }));
+    seed(home, 'zh');
+    expect(read(cfg)).toEqual({ worlds: { 'desktop-pet': { ...pet, skin: { figure: 'kitten', scheme: 'claude' }, looks: [{ id: 'a', name: '收藏', skin: { figure: 'kitten', scheme: 'gemini' } }], figureScales: { kitten: 1.5, whale: 1.2 } } } });
+    // still migrates looks and figureScales when wearing another figure, without overwriting an existing kitten scale
+    writeFileSync(cfg, JSON.stringify({ worlds: { 'desktop-pet': { ...pet, skin: { figure: 'coo' }, looks: [{ id: 'b', name: '旧', skin: { figure: 'little-gemini', scheme: 'original' } }], figureScales: { 'little-gemini': 1.8, kitten: 1.1 } } } }));
+    seed(home, 'zh');
+    expect(read(cfg)).toEqual({ worlds: { 'desktop-pet': { ...pet, skin: { figure: 'coo' }, looks: [{ id: 'b', name: '旧', skin: { figure: 'kitten', scheme: 'original' } }], figureScales: { kitten: 1.1 } } } });
+  });
 });
