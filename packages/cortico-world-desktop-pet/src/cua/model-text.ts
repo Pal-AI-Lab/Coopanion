@@ -95,8 +95,8 @@ const zh = {
     return `已在 (${x}, ${y}) 滚动${parts.join('、')}。`;
   },
   typeEmpty: 'text 是空的。',
-  typedPart: (typed: number, total: number, by: 'cancel' | 'user') => `只输入了 ${typed}/${total} 个字符:${by === 'cancel' ? '收到打断' : '用户开始操作'},停了下来。`,
-  typed: (total: number) => `已输入 ${total} 个字符。`,
+  typedPart: (typed: number, total: number, by: 'cancel' | 'user') => `只发送了 ${typed}/${total} 个字符:${by === 'cancel' ? '收到打断' : '用户开始操作'},停了下来。`,
+  typed: (total: number) => `已发送 ${total} 个字符,焦点处实际收到的内容没有核对。`,
   keyBad: (why: string) => `${why}。`,
   keyUnknown: (name: string) => `不认识的键「${name}」`,
   keyNone: '没有给出按键',
@@ -210,8 +210,8 @@ const en: typeof zh = {
     return `Scrolled ${parts.join(' and ')} at (${x}, ${y}).`;
   },
   typeEmpty: 'text is empty.',
-  typedPart: (typed, total, by) => `Typed only ${typed}/${total} characters: stopped because ${by === 'cancel' ? 'of an interrupt' : 'the person started using the computer'}.`,
-  typed: (total) => `Typed ${total} character${total === 1 ? '' : 's'}.`,
+  typedPart: (typed, total, by) => `Sent only ${typed}/${total} characters: stopped because ${by === 'cancel' ? 'of an interrupt' : 'the person started using the computer'}.`,
+  typed: (total) => `Sent ${total} character${total === 1 ? '' : 's'}; what the focus received was not checked.`,
   keyBad: (why) => `${why}.`,
   keyUnknown: (name) => `unknown key "${name}"`,
   keyNone: 'no keys given',
