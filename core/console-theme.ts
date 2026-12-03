@@ -103,7 +103,8 @@ function schemeForSkin(skin: { figure?: string; scheme?: string } | undefined, p
  * Writes `<deployDir>/theme.json` with the packs' schemes as they are now; with `follow`, or without a
  * saved record, the selection also moves per the rule at the top. A selected scheme whose pack did not
  * load (a Workshop item still downloading, a pack removed) keeps its saved colours until another is
- * picked. Writes only when something changed.
+ * picked. A selection saved under the cat girl's pack id of 0.2.26 and 0.2.27 (`coo-fig-little-gemini-<preset>`)
+ * is read as the same preset of `kitten`. Writes only when something changed.
  */
 function sync(deployDir: string, skin: { figure?: string; scheme?: string } | undefined, packs: readonly FigurePack[], language: Language, follow: boolean): void {
   const saved = readDeploymentTheme(deployDir).state;
