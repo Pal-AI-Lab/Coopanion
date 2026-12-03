@@ -10,7 +10,7 @@
  * Colors follow the World's `theme` through `data-theme` on the root element, and text the app
  * language (i18n.js): the one stamped on the page, then the one the World's prefs carry.
  */
-import { applyTheme, balancedWidth, clamp, f, ICONS, layBeside, linked, tailAt, tailLine } from './ui.js';
+import { applyTheme, balancedWidth, clamp, f, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from './ui.js';
 import { language, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
 import { createSpeech, textSteps } from './speech.js';
@@ -103,11 +103,17 @@ const floorGap = () => (host ? 2 + below : 48);
 const drawnScale = springSize(1);
 /** Whether a size has come from the World yet: the first one is taken at once, without the spring. */
 let scaleSeen = false;
+/** The scale of a body at size 1. */
+const BASE_S = .42;
 /**
  * In a tab (the settings window's 开始 preview, or the page opened in a browser) the body is drawn at size 1 whatever the
- * size setting, as the dressing page's preview is: the setting is the desktop window's, and a large one would not fit.
+ * size setting, as the dressing page's preview is, and smaller when it would not fit there (ui.js `previewFit`): the
+ * setting is the desktop window's, and a large one would not fit. `tabS` is that scale, `tabPack` the pack it fits.
  */
-const bounds = () => ({ W: innerWidth, H: innerHeight, floorY: innerHeight - floorGap(), S: .42 * (host ? drawnScale.value : 1) });
+let tabS = BASE_S, tabPack = null;
+const tabRoom = () => Math.max(1, Math.min(innerWidth, innerHeight - floorGap()));
+const tabFit = (pack) => previewFit(BASE_S, tabRoom(), pack.intrinsicScale);
+const bounds = (S = host ? BASE_S * drawnScale.value : tabS) => ({ W: innerWidth, H: innerHeight, floorY: innerHeight - floorGap(), S });
 /**
  * The body on screen (body-host.js), null until the first one is ready, and the words it does (its pack's
  * vocab, by id). `T` is the page's clock, in seconds of frames drawn.
@@ -123,6 +129,7 @@ host?.onFloor?.((px) => { below = px; body?.set({ bounds: bounds() }); });
 host?.onWindows?.((desk) => body?.setWindows(desk));
 let fittedWidth = innerWidth;
 addEventListener('resize', () => {
+  if (!host && tabPack) tabS = tabFit(tabPack);
   body?.set({ bounds: bounds() });
   // a bubble is capped 20px inside the window's width
   if (innerWidth !== fittedWidth) { fittedWidth = innerWidth; refitBubbles(); }
@@ -323,7 +330,7 @@ async function swapBody(s) {
   const x = was?.x ?? firstX ?? innerWidth * .7, y = was ? was.y : firstY;
   const holder = {};
   const next = await loadBody({
-    layer: $('#figureLayer'), pack, theme: prefs.theme, bounds: bounds(),
+    layer: $('#figureLayer'), pack, theme: prefs.theme, bounds: host ? bounds() : bounds(tabFit(pack)),
     // the new body stands where the old one stood; the first one drops in
     start: { x, ...(typeof y === 'number' ? { y } : {}), facing: was?.facing ?? (x < innerWidth / 2 ? 1 : -1), enter: body ? undefined : 'drop', skin: s, scheme: s.scheme },
     onEvent: (kind, d) => { if (body === holder.body) onBody(kind, d); },
@@ -336,6 +343,7 @@ async function swapBody(s) {
   // the old body fades out as the new one fades in; the first one drops in as it is
   const old = body;
   body = next;
+  if (!host) { tabPack = pack; tabS = tabFit(pack); }
   shownLook = JSON.stringify(s);
   // the new body comes in at the size it is put on at; the switch carries the change of size (swap-motion.js)
   const ratio = host ? prefs.scale / drawnScale.value : 1;
@@ -1951,16 +1959,15 @@ function laidAt(b) {
   return { x: (p?.offsetLeft ?? 0) + b.offsetLeft, y: (p?.offsetTop ?? 0) + b.offsetTop };
 }
 
-function controlEdges(l) {
-  const { left = l.x - l.side.reach, right = l.x + l.side.reach } = l.side;
-  return { left: left - 10, right: right + 10 };
-}
+/** Where the controls around the body are held (ui.js `holdControls`); null while none of them is shown. */
+let controlSpot = null;
+const spotOf = (l) => (controlSpot = holdControls(controlSpot, l));
 
 /** The run controls on the body's left and the actions on its right; the two swap when the right runs off the screen. */
 function placeMenu(l) {
   const rail = menu.querySelector('.m-rail'), grid = menu.querySelector('.m-grid');
   if (!rail || !grid) return;
-  const c = l.side, { left, right } = controlEdges(l);
+  const c = spotOf(l), { left, right } = c;
   const onRight = layBeside(grid, left, right, innerWidth);
   // whole pixels: the menu rides up and down with the body, and text at a fraction of a pixel snaps on its own, apart from its frame
   const y = (el) => { el.style.top = Math.round(clamp(c.y - el.offsetHeight / 2, 8, innerHeight - el.offsetHeight - 8)) + 'px'; };
@@ -2310,9 +2317,9 @@ function spinTo(i, now = false) {
 
 /** Centred over the body, just above its head. */
 function placeWheel(l) {
-  const b = l.box, w = wheel.offsetWidth, h = wheel.offsetHeight;
-  wheel.style.left = f(clamp(b.x + b.w / 2 - w / 2, 8, innerWidth - w - 8)) + 'px';
-  wheel.style.top = f(clamp(b.y - h - 22, 8, innerHeight - h - 8)) + 'px';
+  const c = spotOf(l), w = wheel.offsetWidth, h = wheel.offsetHeight;
+  wheel.style.left = f(clamp(c.head.x - w / 2, 8, innerWidth - w - 8)) + 'px';
+  wheel.style.top = f(clamp(c.top - h - 22, 8, innerHeight - h - 8)) + 'px';
 }
 
 const inRect = (p, r, m = 0) => p.x >= r.left - m && p.x <= r.right + m && p.y >= r.top - m && p.y <= r.bottom + m;
@@ -2483,8 +2490,7 @@ function closeSlider(kind) {
 }
 /** Centred over the body, just above its head, where the look wheel opens; it follows the head as other controls do (`follow`). */
 function placeSlider(kind, l) {
-  const el = SLIDERS[kind].el, b = l.box, w = el.offsetWidth, h = el.offsetHeight;
-  const head = l.head ?? { x: b.x + b.w / 2, y: b.y };
+  const el = SLIDERS[kind].el, w = el.offsetWidth, h = el.offsetHeight, { head } = spotOf(l);
   el.style.left = f(clamp(head.x - w / 2, 8, innerWidth - w - 8)) + 'px';
   el.style.top = f(clamp(head.y - h - 10, 8, innerHeight - h - 8)) + 'px';
 }
@@ -2869,9 +2875,9 @@ function overMenu(p) { return !menu.hidden && !leaving(menu) && menuParts().some
 
 /** Beside the body as the menu's buttons are, so opening the menu leaves each button where it was. */
 function placeTools(l) {
-  const { left, right } = controlEdges(l);
+  const { left, right, y } = spotOf(l);
   layBeside(tools, left, right, innerWidth);
-  tools.style.top = f(clamp(l.side.y - tools.offsetHeight / 2, 8, innerHeight - tools.offsetHeight - 8)) + 'px';
+  tools.style.top = f(clamp(y - tools.offsetHeight / 2, 8, innerHeight - tools.offsetHeight - 8)) + 'px';
 }
 function layout(dt = 0) {
   const l = at();
@@ -2881,6 +2887,7 @@ function layout(dt = 0) {
   // covers) count from the same origin across all displays
   sfx.setPan(((screenX - screen.availLeft + l.x) / (screen.availWidth || innerWidth)) * 2 - 1);
   const p = cursor.at;
+  if (tools.hidden && menu.hidden && wheel.hidden && Object.values(SLIDERS).every((s) => s.el.hidden)) controlSpot = null;
   if (!tools.hidden) follow([tools], !!p && overTools(p), () => placeTools(l));
   if (!menu.hidden) follow(menuParts(), !!p && overMenu(p), () => placeMenu(l));
   if (!wheel.hidden) follow([wheel], !!p && overWheel(p), () => placeWheel(l));
@@ -3050,6 +3057,11 @@ function frame(steps, now, last) {
       if (drawnScale.step(dt)) body?.set({ bounds: bounds() });
       body?.tick(dt, drawn && i === steps.length - 1);
     });
+    const l = at();
+    if (!host && l && !l.moving && !l.pressing) {
+      const S = shrinkToBox(tabS, tabRoom(), l.box);
+      if (S !== tabS) { tabS = S; body.set({ bounds: bounds() }); }
+    }
     if (drawn) {
       const dt = steps.reduce((a, b) => a + b, 0);
       stepBackdrop(dt);

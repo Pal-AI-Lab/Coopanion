@@ -58,17 +58,13 @@ export function readLayout(l, size, scale) {
   const x0 = clampTo(num(b.x) + (bw - w) / 2, -w, W), y0 = clampTo(num(b.y) + (bh - h) / 2, -h, H);
   const box = { x: Math.max(0, x0), y: Math.max(0, y0), w: Math.min(W, x0 + w) - Math.max(0, x0), h: Math.min(H, y0 + h) - Math.max(0, y0) };
   const pt = (p) => ({ x: clampTo(num(p?.x), 0, W), y: clampTo(num(p?.y), 0, H) });
-  const sides = l.side;
-  const outline = Number.isFinite(sides?.left) && Number.isFinite(sides?.right) && sides.left <= sides.right
-    ? { left: clampTo(sides.left, 0, W), right: clampTo(sides.right, 0, W) }
-    : {};
   return {
     x: clampTo(num(l.x, W / 2), 0, W), ...(typeof l.y === 'number' && Number.isFinite(l.y) ? { y: clampTo(l.y, 0, H) } : {}), facing: l.facing === -1 ? -1 : 1, mode: typeof l.mode === 'string' ? l.mode.slice(0, 32) : 'idle',
     busy: !!l.busy, moving: !!l.moving, pressing: !!l.pressing,
     cursor: l.cursor === 'grab' || l.cursor === 'grabbing' ? l.cursor : '',
     box,
     hit: (Array.isArray(l.hit) ? l.hit : []).map((c) => ({ x: num(c?.x), y: num(c?.y), r: Math.max(0, num(c?.r)) })),
-    bubble: pt(l.bubble), ...(l.head && Number.isFinite(l.head.x) && Number.isFinite(l.head.y) && { head: pt(l.head) }), side: { ...pt(sides), reach: clampTo(num(sides?.reach), 0, side / 2), ...outline },
+    bubble: pt(l.bubble), ...(l.head && Number.isFinite(l.head.x) && Number.isFinite(l.head.y) && { head: pt(l.head) }), side: { ...pt(l.side), reach: clampTo(num(l.side?.reach), 0, side / 2) },
   };
 }
 

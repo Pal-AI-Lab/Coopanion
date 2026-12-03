@@ -21,7 +21,7 @@
  * Text follows the app language (i18n.js): the page's own from its tables, the names of figures, Coo's
  * palettes and accessories, and other packs' picks from the packs' manifests.
  */
-import { ICONS, themeButton } from './ui.js';
+import { ICONS, previewFit, shrinkToBox, themeButton } from './ui.js';
 import { applyText, language, nameIn, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
 import {
@@ -77,16 +77,18 @@ const ready = useLanguage().then(showText);
 showTheme();
 /** The floor is the stage's bottom 48 pixels, as in a tab (pet.css .floor). */
 const FLOOR = 48;
-let previewScale = 1;
-function bounds(intrinsicScale = previewScale) {
-  const W = preview.clientWidth, H = preview.clientHeight, floorY = H - FLOOR;
-  const room = Math.max(1, Math.min(W, floorY));
-  return { W, H, floorY, S: Math.min(.5, .75 * room / (256 * intrinsicScale)) };
-}
+/** The preview's scale for Coo, whatever the desktop size setting; a larger body is drawn smaller (ui.js `previewFit`). */
+const PREVIEW_S = .5;
+/** The preview's room in pixels; a preview not laid out yet has one pixel. */
+const room = () => Math.max(1, Math.min(preview.clientWidth, preview.clientHeight - FLOOR));
+/** The scale the body in the preview is drawn at, and the pack it was fitted to. */
+let fitS = PREVIEW_S, fitPack = null;
+const fitFor = (pack) => previewFit(PREVIEW_S, room(), pack.intrinsicScale);
+const bounds = (S = fitS) => ({ W: preview.clientWidth, H: preview.clientHeight, floorY: preview.clientHeight - FLOOR, S });
 /** The body in the preview (body-host.js). */
 let body = null;
 let motionChoice = 'system';
-new ResizeObserver(() => body?.set({ bounds: bounds() })).observe(preview);
+new ResizeObserver(() => { if (fitPack) fitS = fitFor(fitPack); body?.set({ bounds: bounds() }); }).observe(preview);
 const local = (e) => { const r = preview.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp }; };
 preview.addEventListener('pointerdown', (e) => { const p = local(e); body?.pointer('down', p); if (body?.hit(p)) preview.setPointerCapture(e.pointerId); });
 preview.addEventListener('pointermove', (e) => body?.pointer('move', local(e)));
@@ -134,7 +136,7 @@ async function showFigure(s) {
     const was = body?.layout;
     const holder = {};
     const next = await loadBody({
-      layer: $('#figureLayer'), pack, theme, bounds: bounds(pack.intrinsicScale ?? 1),
+      layer: $('#figureLayer'), pack, theme, bounds: bounds(fitFor(pack)),
       start: { x: was?.x ?? preview.clientWidth / 2, facing: was?.facing, skin: s, scheme: s.scheme },
       onEvent: () => {},
       onSound: (name, kind, ...args) => { if (body === holder.body) sfx.play(name, kind, ...args); },
@@ -145,9 +147,8 @@ async function showFigure(s) {
     // the theme may have arrived while the body was loading
     next.set({ roam: 'calm', theme, motion: motionChoice });
     const old = body;
-    previewScale = pack.intrinsicScale ?? 1;
     body = next;
-    body.set({ bounds: bounds() });
+    fitPack = pack; fitS = fitFor(pack);
     shownLook = JSON.stringify(s);
     if (old) {
       swapOut(old, preview);
@@ -786,7 +787,12 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   try {
     body?.tick(dt);
-    preview.style.cursor = body?.layout?.cursor ?? '';
+    const l = body?.layout;
+    preview.style.cursor = l?.cursor ?? '';
+    if (l && !l.moving && !l.pressing) {
+      const S = shrinkToBox(fitS, room(), l.box);
+      if (S !== fitS) { fitS = S; body.set({ bounds: bounds() }); }
+    }
   } catch (err) {
     // a throwing step must not take the loop with it: the next frame is only asked for below, and
     // without it the preview freezes for good (a broken figure throws again on every frame it draws)

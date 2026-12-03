@@ -65,6 +65,40 @@ export function balancedWidth(el) {
  * on either side and a button keeps its place relative to the body whichever side the grid takes. `--dx` points the
  * pop-in back at the body. Returns whether the grid went on the right.
  */
+/**
+ * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: beside its box and its
+ * widest side (`left`, `right`), at its side point's height (`y`), over its head (`head`) and its box's top (`top`).
+ * They are taken where the body stands and held while it stands there, so breath, a swinging tail or a bob in place
+ * leave them still; a box that grows past them pushes them out at once. They are taken anew once the body stands
+ * somewhere else, is carried or flies, and when `held` is null (the controls were just shown).
+ */
+export function holdControls(held, l, gap = 10) {
+  const { box } = l, y = l.y ?? 0;
+  const left = Math.min(l.x - l.side.reach, box.x) - gap, right = Math.max(l.x + l.side.reach, box.x + box.w) + gap;
+  if (!held || l.mode === 'drag' || l.mode === 'air' || Math.hypot(held.x - l.x, held.groundY - y) > 2) {
+    return { x: l.x, groundY: y, left, right, y: l.side.y, top: box.y, head: l.head ?? { x: box.x + box.w / 2, y: box.y } };
+  }
+  return { ...held, left: Math.min(held.left, left), right: Math.max(held.right, right), top: Math.min(held.top, box.y) };
+}
+
+/** The most of a preview's room (its width, or its height above the floor) a body fills there. */
+export const PREVIEW_FILL = .75;
+/**
+ * A body's scale in a preview (the dressing page's, the 开始 page's), apart from the desktop size setting: `base`,
+ * or less for a pack drawn `intrinsicScale` times the kit's square that would fill more than PREVIEW_FILL of `room` pixels.
+ */
+export function previewFit(base, room, intrinsicScale) {
+  return Math.min(base, PREVIEW_FILL * room / (256 * intrinsicScale));
+}
+/**
+ * Preview scale `S`, shrunk when the box the body reports (`box`, stage pixels at `S`) fills more than PREVIEW_FILL
+ * of `room` pixels: a body larger than its pack says still fits. Within 3% of that, a breathing box keeps one size.
+ */
+export function shrinkToBox(S, room, box) {
+  const over = Math.max(box.w, box.h) / (PREVIEW_FILL * room);
+  return over > 1.03 ? S / over : S;
+}
+
 export function layBeside(el, left, right, pageWidth) {
   const w = el.offsetWidth;
   const onRight = right + w <= pageWidth - 8;
