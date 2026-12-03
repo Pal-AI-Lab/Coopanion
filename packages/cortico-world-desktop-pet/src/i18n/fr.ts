@@ -132,6 +132,7 @@ const fr: Translation<PetText> = {
     badWordName: (id: string, got: string) => `Nom invalide dans vocab.${id} : ${got}`,
     nameTaken: (name: string) => `${name} désigne plusieurs mots dans vocab`,
     noWordAbout: (id: string) => `vocab.${id}.about manquant`,
+    badPart: (i: number) => `parts[${i}] doit avoir un id (une minuscule, puis lettres, chiffres, _ ou -) et un nom ; aucune autre partie ne peut avoir cet id`,
     badSeconds: (id: string) => `vocab.${id}.seconds doit être un nombre positif`,
     soundsNotObject: 'sounds doit être un objet',
     badSoundName: (got: string) => `Nom invalide dans sounds : ${got}`,

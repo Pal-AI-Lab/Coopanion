@@ -132,6 +132,7 @@ const zhHant: Translation<PetText> = {
     badWordName: (id: string, got: string) => `vocab.${id} 的名字無效：${got}`,
     nameTaken: (name: string) => `vocab 裡 ${name} 指了不只一個詞`,
     noWordAbout: (id: string) => `缺少 vocab.${id}.about`,
+    badPart: (i: number) => `parts[${i}] 需要 id（小寫字母開頭，後接字母、數字、_ 或 -）和名稱，id 不能和別的部位重複`,
     badSeconds: (id: string) => `vocab.${id}.seconds 應為正數`,
     soundsNotObject: 'sounds 應為物件',
     badSoundName: (got: string) => `sounds 裡的名字無效：${got}`,

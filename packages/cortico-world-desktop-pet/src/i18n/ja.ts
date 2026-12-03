@@ -132,6 +132,7 @@ const ja: Translation<PetText> = {
     badWordName: (id: string, got: string) => `vocab.${id} に無効な名前があります：${got}`,
     nameTaken: (name: string) => `vocab で ${name} が複数の語の名前になっています`,
     noWordAbout: (id: string) => `vocab.${id}.about がありません`,
+    badPart: (i: number) => `parts[${i}] には id（英小文字で始まり、英数字・_・- が続くもの）と名前が必要です。id はほかの部位と重複できません`,
     badSeconds: (id: string) => `vocab.${id}.seconds は正の数である必要があります`,
     soundsNotObject: 'sounds はオブジェクトである必要があります',
     badSoundName: (got: string) => `sounds に無効な名前があります：${got}`,

@@ -153,6 +153,7 @@ const en: PetText = {
     badWordName: (id: string, got: string) => `Invalid name in vocab.${id}: ${got}`,
     nameTaken: (name: string) => `${name} names more than one word in vocab`,
     noWordAbout: (id: string) => `vocab.${id}.about is missing`,
+    badPart: (i: number) => `parts[${i}] needs an id (a lowercase letter, then letters, digits, _ or -) and a name, unused by another part`,
     badSeconds: (id: string) => `vocab.${id}.seconds must be a positive number`,
     soundsNotObject: 'sounds must be an object',
     badSoundName: (got: string) => `Invalid name in sounds: ${got}`,

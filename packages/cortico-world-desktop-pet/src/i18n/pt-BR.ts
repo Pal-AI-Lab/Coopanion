@@ -132,6 +132,7 @@ const ptBR: Translation<PetText> = {
     badWordName: (id: string, got: string) => `Nome inválido em vocab.${id}: ${got}`,
     nameTaken: (name: string) => `${name} nomeia mais de uma palavra em vocab`,
     noWordAbout: (id: string) => `Falta vocab.${id}.about`,
+    badPart: (i: number) => `parts[${i}] precisa de um id (uma letra minúscula, seguida de letras, dígitos, _ ou -) e um nome; nenhuma outra parte pode usar esse id`,
     badSeconds: (id: string) => `vocab.${id}.seconds deve ser um número positivo`,
     soundsNotObject: 'sounds deve ser um objeto',
     badSoundName: (got: string) => `Nome inválido em sounds: ${got}`,

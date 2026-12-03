@@ -151,6 +151,7 @@ export default {
     badWordName: (id: string, got: string) => `vocab.${id} 的名字不合法：${got}`,
     nameTaken: (name: string) => `vocab 里 ${name} 指了不止一个词`,
     noWordAbout: (id: string) => `vocab.${id}.about 缺失`,
+    badPart: (i: number) => `parts[${i}] 需要 id(小写字母开头，后接字母、数字、_ 或 -)和名称,id 不能和别的部位重复`,
     badSeconds: (id: string) => `vocab.${id}.seconds 应为正数`,
     soundsNotObject: 'sounds 应为对象',
     badSoundName: (got: string) => `sounds 里的名字不合法：${got}`,

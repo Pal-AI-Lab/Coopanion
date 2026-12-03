@@ -412,23 +412,37 @@ describe('with a pet page', () => {
     expect(host.pushOpts.map((o) => o?.trigger)).toEqual(['piggyback', 'piggyback', 'debounce', 'piggyback', 'debounce']);
   });
 
-  it('merges repeated touches on one part and preserves the change of part', async () => {
-    const { world, host } = await mounted();
-    const page = await FakePage.open(origin(world));
+  /** A World showing a pack that lists two parts and does a `wave`. */
+  async function partsWorld() {
+    const root = mkdtempSync(join(tmpdir(), 'packs-'));
+    mkdirSync(join(root, 'robot'));
+    writeFileSync(join(root, 'robot', 'figure.json'), JSON.stringify({
+      manifest: 2, api: 2, id: 'robot', name: { zh: '机器人' }, about: { zh: '一个机器人' }, entry: 'figure.js', export: 'createBody', axes: [], presets: [],
+      vocab: [{ id: 'wave', kind: 'motion', names: { zh: ['挥手'] }, about: { zh: '挥手' }, seconds: 1 }],
+      parts: [{ id: 'ear_near', name: { zh: '右耳', en: 'right ear' } }, { id: 'tailBase', name: { zh: '尾根', en: 'tail base' } }],
+    }));
+    const made = await mounted((c) => { c.skin.figure = 'robot'; }, { packRoots: () => [root] });
+    const page = await FakePage.open(origin(made.world));
     cleanup.push(() => page.close());
-    for (const part of ['ear', 'ear', 'tail']) page.send({ t: 'touch', kind: 'poke', part });
+    return { ...made, page };
+  }
+
+  it('tells the bot the name of the part a touch landed on, merging touches on one part', async () => {
+    const { host, page } = await partsWorld();
+    for (const part of ['ear_near', 'ear_near', 'tailBase']) page.send({ t: 'touch', kind: 'poke', part });
     await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(2);
-    expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴戳了你 2 下（部位 ear）', '[touch] 伙伴戳了你一下（部位 tail）']);
+    expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴戳了你 2 下（碰在右耳上）', '[touch] 伙伴戳了你一下（碰在尾根上）']);
   });
 
-  it('keeps a contact action distinct from an ordinary poke on the same part', async () => {
-    const { world, host } = await mounted();
-    const page = await FakePage.open(origin(world));
-    cleanup.push(() => page.close());
-    page.send({ t: 'touch', kind: 'poke', part: 'paw', interaction: 'wave' });
-    page.send({ t: 'touch', kind: 'poke', part: 'paw', interaction: 'unlisted' });
-    await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(2);
-    expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴戳了你一下（部位 paw）（接触动作 wave）', '[touch] 伙伴戳了你一下（部位 paw）']);
+  it('leaves out a part the pack does not list, and a contact action that is not one of its words', async () => {
+    const { host, page } = await partsWorld();
+    page.send({ t: 'touch', kind: 'poke', part: 'ear_near', interaction: 'wave' });
+    page.send({ t: 'touch', kind: 'poke', part: 'ear_near', interaction: 'unlisted' });
+    page.send({ t: 'touch', kind: 'pet', part: 'wing' });
+    await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(3);
+    expect(host.events.map(e => e.text)).toEqual([
+      '[touch] 伙伴戳了你一下（碰在右耳上）（完成了 wave 的接触）', '[touch] 伙伴戳了你一下（碰在右耳上）', '[touch] 伙伴摸了摸你的头',
+    ]);
   });
 
   it('reports a throw that ends in a crash as one event', async () => {

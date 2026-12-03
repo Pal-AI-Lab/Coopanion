@@ -62,10 +62,15 @@ export const DEFAULT_TARGETS = ['left', 'center', 'right', 'cursor'] as const;
 const AUDIO = new Set(['.ogg', '.mp3', '.wav']);
 
 const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+/** A body part's id, as the pack's own code names it. */
+const PART_ID = /^[a-z][a-zA-Z0-9_-]{0,31}$/;
 /** Option ids are joined with `-` into `skin.scheme`, so they cannot hold one. */
 const OPTION_ID = /^[a-z0-9]{1,24}$/;
 
 export type Names = Record<string, string>;
+
+/** A part of the body a touch may land on: the id the body reports and its name by language, which the bot reads. */
+export interface PackPart { id: string; name: Names }
 
 export interface FigureAxis {
   id: string;
@@ -145,6 +150,8 @@ export interface FigureManifest {
   presets: FigurePreset[];
   /** The words the bot may use while this body is on: every expression and motion it does. */
   vocab: VocabWord[];
+  /** The parts a touch may name; a touch naming another part is told without one. */
+  parts: PackPart[];
   /** Its own sound files by name; the body asks for them, the page plays them. */
   sounds: Record<string, PackSound>;
   /** `walk`: whether it walks to the default targets of `pet_move_to`. */
@@ -198,6 +205,19 @@ function bubbleOf(raw: unknown): BubbleTheme | undefined {
 }
 /** A number in [min, max], else `fallback`. */
 const within = (v: unknown, min: number, max: number, fallback: number) => (typeof v === 'number' && v >= min && v <= max ? v : fallback);
+
+/** The parts in `raw`, checked; a string says which one is wrong. */
+function readParts(raw: unknown, t: PackText): PackPart[] | string {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) return t.badPart(0);
+  const out: PackPart[] = [];
+  for (const [i, p] of (raw as Array<Record<string, unknown>>).entries()) {
+    const name = namesOf(p?.name);
+    if (typeof p?.id !== 'string' || !PART_ID.test(p.id) || !name || out.some((o) => o.id === p.id)) return t.badPart(i);
+    out.push({ id: p.id, name });
+  }
+  return out;
+}
 
 /** The vocabulary in `raw`, checked; a string says what is wrong with it. A word of a kind this version does not know is left out and named in `skipped`. */
 function readVocab(raw: unknown, skipped: string[], t: PackText): VocabWord[] | string {
@@ -343,6 +363,8 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
   }
   const vocab = readVocab(raw.vocab, skipped, t);
   if (typeof vocab === 'string') return vocab;
+  const parts = readParts(raw.parts, t);
+  if (typeof parts === 'string') return parts;
   const sounds = readSounds(raw.sounds, dir, skipped, t);
   if (typeof sounds === 'string') return sounds;
   const can = (raw.can ?? {}) as Record<string, unknown>;
@@ -357,7 +379,7 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
   const bubble = bubbleOf(raw.bubble);
   return {
     manifest: MANIFEST_VERSION, api: raw.api as number, id: raw.id, version: typeof raw.version === 'string' ? raw.version : '0.0.0',
-    name, about, entry: raw.entry, export: raw.export, axes, presets, vocab, sounds, can: { walk: can.walk !== false }, moves, needs, voice, effects, intrinsicScale,
+    name, about, entry: raw.entry, export: raw.export, axes, presets, vocab, parts, sounds, can: { walk: can.walk !== false }, moves, needs, voice, effects, intrinsicScale,
     ...(bubble ? { bubble } : {}),
     ...(typeof raw.author === 'string' ? { author: raw.author } : {}),
     ...(typeof raw.license === 'string' ? { license: raw.license } : {}),

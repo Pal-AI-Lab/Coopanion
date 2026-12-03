@@ -132,6 +132,7 @@ const ko: Translation<PetText> = {
     badWordName: (id: string, got: string) => `vocab.${id}에 잘못된 이름이 있습니다: ${got}`,
     nameTaken: (name: string) => `vocab에서 ${name}이(가) 둘 이상의 단어를 가리킵니다`,
     noWordAbout: (id: string) => `vocab.${id}.about이 없습니다`,
+    badPart: (i: number) => `parts[${i}]에는 id(영문 소문자로 시작하고 영문자, 숫자, _, -가 이어짐)와 이름이 필요하며, 다른 부위와 id가 겹치면 안 됩니다`,
     badSeconds: (id: string) => `vocab.${id}.seconds는 양수여야 합니다`,
     soundsNotObject: 'sounds는 객체여야 합니다',
     badSoundName: (got: string) => `sounds에 잘못된 이름이 있습니다: ${got}`,

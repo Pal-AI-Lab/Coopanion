@@ -1545,7 +1545,8 @@ export class DesktopPetWorld implements World {
     if (!this.cfg.touch.enabled) return;
     const kind = String(msg.kind);
     if (kind === 'grab') return;
-    const part = (kind === 'poke' || kind === 'pet') && typeof msg.part === 'string' && /^[a-z][a-zA-Z0-9_-]{0,31}$/.test(msg.part) ? msg.part : undefined;
+    // a part the pack lists, and a contact action from its words, only for a touch on that part
+    const part = (kind === 'poke' || kind === 'pet') && this.currentPack()?.manifest.parts.some((p) => p.id === msg.part) ? String(msg.part) : undefined;
     const interaction = part && kind === 'poke' && this.vocab().some(word => word.id === msg.interaction) ? String(msg.interaction) : undefined;
     if (kind === 'crash' && this.touch && (this.touch.kind === 'throw' || this.touch.kind === 'drop')) {
       this.touch.crashed = true;
@@ -1584,7 +1585,8 @@ export class DesktopPetWorld implements World {
     }
     const wakes = !this.touchWoke && touchWakes(this.cfg.touch, t.kind);
     if (wakes) this.touchWoke = true;
-    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text, t.part, t.interaction), wakes ? 'debounce' : 'piggyback',
+    const part = t.part && this.currentPack()?.manifest.parts.find((p) => p.id === t.part);
+    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text, part ? modelName(part.name, part.id, this.language) : undefined, t.interaction), wakes ? 'debounce' : 'piggyback',
       { meta: { touch: { kind: t.kind, ...(t.part && { part: t.part }), ...(t.interaction && { interaction: t.interaction }), count: t.count, woke: t.woke, crashed: t.crashed } } });
   }
 

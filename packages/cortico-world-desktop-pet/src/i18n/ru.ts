@@ -138,6 +138,7 @@ const ru: Translation<PetText> = {
     badWordName: (id: string, got: string) => `Недопустимое имя в vocab.${id}: ${got}`,
     nameTaken: (name: string) => `${name} обозначает больше одного слова в vocab`,
     noWordAbout: (id: string) => `Отсутствует vocab.${id}.about`,
+    badPart: (i: number) => `parts[${i}]: нужны id (строчная латинская буква, затем буквы, цифры, _ или -) и имя; другая часть не может иметь тот же id`,
     badSeconds: (id: string) => `vocab.${id}.seconds должно быть положительным числом`,
     soundsNotObject: 'sounds должен быть объектом',
     badSoundName: (got: string) => `Недопустимое имя в sounds: ${got}`,
