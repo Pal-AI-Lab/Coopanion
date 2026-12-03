@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createPet, FACES, KIT_EXPRESSIONS, KIT_MOTIONS, STAND } from '../packages/cortico-world-desktop-pet/web/kit/body.js';
 import { cooFigure, defaultSkin, figure } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
+import { createKittenBody } from '../packages/cortico-world-desktop-pet/web/kitten/figure.js';
 import { createSfx } from '../packages/cortico-world-desktop-pet/web/sound.js';
 import { haloRect, readLayout, readTouch, touchGate } from '../packages/cortico-world-desktop-pet/web/body-host.js';
 
@@ -406,6 +407,19 @@ describe('what the page holds a pack to', () => {
     expect(gate.take('throw', 6100)).toBe(true);
     expect(gate.take('crash', 7500)).toBe(true);
     expect(gate.take('crash', 7600)).toBe(false);
+  });
+});
+
+describe('how tall a built-in figure stands', () => {
+  it("Gemini Chan's box lies in the kit's 256-unit square, soles on its bottom edge: one size setting draws her no taller than that square, as it does Coo and the whale", async () => {
+    const model = JSON.parse(readFileSync(new URL('web/kitten/model.json', PKG), 'utf8'));
+    const kitten = await createKittenBody(null, { model, kit: { createBody: (_host, o) => o.figure }, asset: (p) => p, loadImage: async () => {} });
+    const [x0, y0, x1, y1] = kitten.extent;
+    expect(Math.min(x0, y0)).toBeGreaterThanOrEqual(0);
+    expect(x1).toBeLessThanOrEqual(256);
+    expect(y1).toBe(256);
+    // her hit circles keep to her box across and at the top; the lowest is about her feet
+    for (const [x, y, r] of kitten.hits) expect([x - r >= x0, x + r <= x1, y - r >= y0, y <= y1], String([x, y, r])).toEqual([true, true, true, true]);
   });
 });
 

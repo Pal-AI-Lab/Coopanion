@@ -2,9 +2,11 @@ import { drawFace } from './face.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const ACCENT = '#7b6cf6';
-// master px (the 1086x1448 drawing) to logo units: the soles' midpoint goes to (128, 256)
+// master px (the 1086x1448 drawing) to logo units: the soles' midpoint goes to (128, 256). The scale is the built-in
+// whale's (her model.json `units.S`): the top of her hair (master y 275) is then 205 logo units over her soles, level
+// with the whale's, and her ear tips and her ahoge stand over it.
 const FOOT = [622, 1352];
-const SCALE = .218;
+const SCALE = .19;
 const toLogo = (x, y) => [128 + (x - FOOT[0]) * SCALE, 256 + (y - FOOT[1]) * SCALE];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const rot = (angle, x, y) => `rotate(${angle.toFixed(2)} ${x} ${y})`;
@@ -59,39 +61,42 @@ function armPose(face, mode, t, { sit, held, active, run, shiver, modeT }) {
 }
 const f1 = v => v.toFixed(1);
 const INK = '#2a2346';
-/** The whale's marks round the head, at her sizes, in logo units; the head carries them. */
+// where the marks round her head are (master px): what the stars circle and how far out, the sound waves by her far
+// ear, the lowest thought bubble, the sweat drop, the anger sign, the ! and the ?
+const MARK = { orbit: toLogo(672, 315), orbitR: [284 * SCALE, 46 * SCALE], listen: toLogo(1053, 655), think: toLogo(1026, 380), sweat: toLogo(971, 536), anger: toLogo(952, 416), sign: toLogo(1044, 288) };
+/** The whale's marks round the head, at the whale's sizes, in logo units; the head carries them. */
 function drawMarks(fc, t, facing) {
   let s = '';
   const upright = (x, y) => `translate(${f1(x)} ${f1(y)}) scale(${facing < 0 ? -1 : 1} 1)`;
   if (fc.orbit) {
     for (let i = 0; i < 3; i++) {
       const a = t * 3.2 + i * 2.094, sn = Math.sin(a);
-      s += `<path fill="#ffd23f" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" opacity="${sn < 0 ? .55 : 1}" transform="translate(${f1(139 + 62 * Math.cos(a))} ${f1(30 + 10 * sn)}) scale(${sn < 0 ? .7 : 1})" d="M0 -7L2 -2L7 -2L3 1L4.5 6.5L0 3.3L-4.5 6.5L-3 1L-7 -2L-2 -2Z"/>`;
+      s += `<path fill="#ffd23f" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" opacity="${sn < 0 ? .55 : 1}" transform="translate(${f1(MARK.orbit[0] + MARK.orbitR[0] * Math.cos(a))} ${f1(MARK.orbit[1] + MARK.orbitR[1] * sn)}) scale(${sn < 0 ? .7 : 1})" d="M0 -7L2 -2L7 -2L3 1L4.5 6.5L0 3.3L-4.5 6.5L-3 1L-7 -2L-2 -2Z"/>`;
     }
   }
   if (fc.listen) {
     for (let i = 0; i < 3; i++) {
-      const p = (t * .9 + i / 3) % 1, r = 36 - 24 * p, cx = 222, cy = 104;
+      const p = (t * .9 + i / 3) % 1, r = 36 - 24 * p, [cx, cy] = MARK.listen;
       s += `<path fill="none" stroke="${ACCENT}" stroke-width="5" stroke-linecap="round" opacity="${f1(Math.sin(Math.PI * p))}" d="M${f1(cx + r * Math.cos(-.55))} ${f1(cy + r * Math.sin(-.55))}A${f1(r)} ${f1(r)} 0 0 1 ${f1(cx + r * Math.cos(.55))} ${f1(cy + r * Math.sin(.55))}"/>`;
     }
   }
   if (fc.think) {
     for (let i = 0; i < 3; i++) {
       const k = (t * .8 + i / 3) % 1;
-      s += `<circle fill="#f3f0ff" stroke="${ACCENT}" stroke-width="3" cx="${f1(216 + 10 * i)}" cy="${f1(44 - 20 * i - 6 * k)}" r="${4 + 3 * i}" opacity="${f1(.4 + .6 * Math.sin(Math.PI * k))}"/>`;
+      s += `<circle fill="#f3f0ff" stroke="${ACCENT}" stroke-width="3" cx="${f1(MARK.think[0] + 10 * i)}" cy="${f1(MARK.think[1] - 20 * i - 6 * k)}" r="${4 + 3 * i}" opacity="${f1(.4 + .6 * Math.sin(Math.PI * k))}"/>`;
     }
   }
   if (fc.sweat) {
-    s += `<path fill="#8fd0ff" stroke="#2f5fae" stroke-width="1.4" transform="translate(204 ${f1(78 + 3 * Math.sin(t * 7))}) scale(1.4)" d="M0 -9C4 -3 6 0 6 3.5A6 6 0 0 1 -6 3.5C-6 0 -4 -3 0 -9Z"/>`;
+    s += `<path fill="#8fd0ff" stroke="#2f5fae" stroke-width="1.4" transform="translate(${f1(MARK.sweat[0])} ${f1(MARK.sweat[1] + 3 * Math.sin(t * 7))}) scale(1.4)" d="M0 -9C4 -3 6 0 6 3.5A6 6 0 0 1 -6 3.5C-6 0 -4 -3 0 -9Z"/>`;
   }
   if (fc.anger) {
-    s += `<g transform="translate(200 52) scale(${f1(1 + .12 * Math.sin(t * 10))})" fill="none" stroke="#e5484d" stroke-width="5" stroke-linecap="round"><path d="M-11 -3Q-3 -3 -3 -11M3 -11Q3 -3 11 -3M11 3Q3 3 3 11M-3 11Q-3 3 -11 3"/></g>`;
+    s += `<g transform="translate(${f1(MARK.anger[0])} ${f1(MARK.anger[1])}) scale(${f1(1 + .12 * Math.sin(t * 10))})" fill="none" stroke="#e5484d" stroke-width="5" stroke-linecap="round"><path d="M-11 -3Q-3 -3 -3 -11M3 -11Q3 -3 11 -3M11 3Q3 3 3 11M-3 11Q-3 3 -11 3"/></g>`;
   }
   if (fc.bang) {
-    s += `<g transform="${upright(220, 24)}"><path fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round" d="M0 -16V3"/><circle fill="${INK}" cx="0" cy="14" r="4.5"/></g>`;
+    s += `<g transform="${upright(...MARK.sign)}"><path fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round" d="M0 -16V3"/><circle fill="${INK}" cx="0" cy="14" r="4.5"/></g>`;
   }
   if (fc.question) {
-    s += `<g transform="${upright(220, 24)} scale(${f1(1 + .06 * Math.sin(t * 3))})"><path fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M-8 -9Q-8 -19 0 -19Q9 -19 9 -11Q9 -4 0 -1V4"/><circle fill="${INK}" cx="0" cy="14" r="4.5"/></g>`;
+    s += `<g transform="${upright(...MARK.sign)} scale(${f1(1 + .06 * Math.sin(t * 3))})"><path fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" d="M-8 -9Q-8 -19 0 -19Q9 -19 9 -11Q9 -4 0 -1V4"/><circle fill="${INK}" cx="0" cy="14" r="4.5"/></g>`;
   }
   return s;
 }
@@ -177,10 +182,11 @@ export async function createKittenBody(_base, { model, scheme, kit, host, asset,
     get colors() { return { z: current.accent ?? ACCENT }; },
     setScheme,
     extent: [Math.min(hx0, tx0), hy0, hx1, 256],
-    hits: [[...toLogo(650, 590), 66], [...toLogo(625, 1010), 44], [...toLogo(600, 1260), 26]],
+    // head, body and feet: middles and radii in master px
+    hits: [[...toLogo(650, 590), 303 * SCALE], [...toLogo(625, 1010), 202 * SCALE], [...toLogo(600, 1260), 119 * SCALE]],
     anchors: {
-      gaze: [(gn[0] + gf[0]) / 2, (gn[1] + gf[1]) / 2], tear: [gn[0] + 6, gn[1] + 14], tears: [[gn[0], chin], [gf[0], chin]],
-      z: [204, 30], hearts: [...[toLogo(470, 0)[0], toLogo(790, 0)[0]], toLogo(0, 1000)[1]], bubble: [toLogo(640, 0)[0], toLogo(0, 300)[1]],
+      gaze: [(gn[0] + gf[0]) / 2, (gn[1] + gf[1]) / 2], tear: [gn[0] + 28 * SCALE, gn[1] + 64 * SCALE], tears: [[gn[0], chin], [gf[0], chin]],
+      z: toLogo(971, 315), hearts: [...[toLogo(470, 0)[0], toLogo(790, 0)[0]], toLogo(0, 1000)[1]], bubble: [toLogo(640, 0)[0], toLogo(0, 300)[1]],
     },
     gestures: GESTURES,
     groupTilt(mode, tilt, lean) {
