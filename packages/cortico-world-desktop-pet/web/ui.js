@@ -68,17 +68,23 @@ export function balancedWidth(el) {
 /**
  * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: its widest side out from
  * where it stands (`left`, `right`), its side point's height (`y`), over its head (`head`) and its box's top (`top`).
- * They are taken where the body stands and held while it stands there, so breath, a squash, a swinging tail or a bob
- * in place leave them still; a widest side that grows (the figure's `extent`) pushes them out at once. They are taken
- * anew once the body stands somewhere else, is carried or flies, and when `held` is null (the controls were just shown).
+ * Taken when `held` is null (the controls were just shown) and when the body is picked up, flies or comes down, they
+ * then move only as far as the body moves: with where it stands, or with its side point while it is carried or in
+ * the air. Breath, a squash, a swinging tail or a bob in place leave them still; a widest side that grows (the
+ * figure's `extent`) pushes them out at once.
  */
 export function holdControls(held, l, gap = 10) {
-  const { box } = l, y = l.y ?? 0;
-  const left = l.x - l.side.reach - gap, right = l.x + l.side.reach + gap;
-  if (!held || l.mode === 'drag' || l.mode === 'air' || Math.hypot(held.x - l.x, held.groundY - y) > 2) {
-    return { x: l.x, groundY: y, left, right, y: l.side.y, top: box.y, head: l.head ?? { x: box.x + box.w / 2, y: box.y } };
+  const { box, side } = l, carried = l.mode === 'drag' || l.mode === 'air';
+  const at = carried ? { x: side.x, y: side.y } : { x: l.x, y: l.y ?? 0 };
+  if (!held || held.carried !== carried) {
+    const head = l.head ?? { x: box.x + box.w / 2, y: box.y };
+    return { carried, at, left: at.x - side.reach - gap, right: at.x + side.reach + gap, y: side.y, top: box.y, head };
   }
-  return { ...held, left: Math.min(held.left, left), right: Math.max(held.right, right) };
+  const dx = at.x - held.at.x, dy = at.y - held.at.y;
+  return {
+    carried, at, y: held.y + dy, top: held.top + dy, head: { x: held.head.x + dx, y: held.head.y + dy },
+    left: Math.min(held.left + dx, at.x - side.reach - gap), right: Math.max(held.right + dx, at.x + side.reach + gap),
+  };
 }
 
 /** The most of a preview's room (its width, or its height above the floor) a body fills there. */

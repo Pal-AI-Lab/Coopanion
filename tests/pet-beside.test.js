@@ -40,10 +40,23 @@ describe('where the controls around the body are held', () => {
     expect(holdControls(wider, body()).right).toBe(600);
   });
 
-  it('are taken anew once the body stands somewhere else, or is carried', () => {
+  it('move as far as the body moves, keeping their distance from it while its outline changes on the way', () => {
+    let held = holdControls(null, body({ side: { x: 500, y: 350, reach: 90 } }));
+    const offsets = [];
+    for (let i = 1; i <= 20; i++) {
+      const x = 500 + 7 * i;
+      held = holdControls(held, body({ x, side: { x, y: 350 + (i % 3), reach: i % 2 ? 40 : 60 }, box: { x: x - 70, y: 300 + (i % 4), w: 140, h: 100 } }));
+      offsets.push([held.left - x, held.right - x, held.y]);
+    }
+    expect(new Set(offsets.map(String)).size).toBe(1);
+    expect(offsets[0]).toEqual([-100, 100, 350]);
+  });
+
+  it('are taken anew when the body is picked up, and move with its side point while it is carried', () => {
     const held = holdControls(null, body({ side: { x: 500, y: 350, reach: 90 } }));
-    expect(holdControls(held, body({ x: 520, side: { x: 520, y: 350, reach: 40 } })).right).toBe(570);
-    expect(holdControls(held, body({ mode: 'drag' })).right).toBe(550);
+    const picked = holdControls(held, body({ mode: 'drag', side: { x: 510, y: 330, reach: 40 } }));
+    expect([picked.right, picked.y]).toEqual([560, 330]);
+    expect(holdControls(picked, body({ mode: 'drag', side: { x: 610, y: 300, reach: 40 } }))).toMatchObject({ right: 660, y: 300 });
   });
 });
 
