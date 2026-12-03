@@ -447,7 +447,7 @@ describe('how near the screen edges the body goes', () => {
     expect(asked.at(-1).remaining).toBeCloseTo(600 - gone, -1);
   });
 
-  it('a figure narrower than the square walks up to its own extent from either edge, and the hover buttons sit by its wider side', () => {
+  it('a figure narrower than the square walks up to its own extent from either edge, and its layout says how far it reaches on each side', () => {
     const pet = barePet(undefined, { figure: lopsided() });
     expect(walkFar(pet, W + 500)).toBeCloseTo(W - 30 * S - 8, -1);
     expect(walkFar(pet, -500)).toBeCloseTo(30 * S + 8, -1);

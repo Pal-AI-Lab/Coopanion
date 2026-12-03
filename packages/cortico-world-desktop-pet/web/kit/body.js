@@ -109,10 +109,10 @@ const boxAround = (a, b) => {
   return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 };
 /**
- * What this kit adds to the api 2 contract after its first release, by name: a pack that also runs on older
- * versions checks for one before relying on it. `figure.drawsPose`, `figure.outline`, `figure.poke`,
- * `figure.particles`, `figure.holdsAltitude` and `figure.anchors.head`; `opts.travelSpeed`; the body's
- * `toStage` and `travelTarget`.
+ * The fields of a figure, the options and the body's methods this kit took on after api 2's first release, by name:
+ * a pack that also runs on older versions checks for one before relying on it. `figure.drawsPose`, `figure.outline`,
+ * `figure.poke`, `figure.particles`, `figure.holdsAltitude` and `figure.anchors.head`; `opts.travelSpeed`; the body's
+ * `toStage` and `travelTarget`. What the layout, the bounds, `set` and the manifest gained is not listed.
  */
 export const FEATURES = new Set(['drawsPose', 'outline', 'poke', 'particles', 'holdsAltitude', 'anchors.head', 'travelSpeed', 'toStage', 'travelTarget']);
 /** Where a picked-up body hangs from, in logo units: the scruff, over the middle line. */

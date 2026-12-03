@@ -10,7 +10,7 @@
  * Colors follow the World's `theme` through `data-theme` on the root element, and text the app
  * language (i18n.js): the one stamped on the page, then the one the World's prefs carry.
  */
-import { applyTheme, balancedWidth, clamp, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from './ui.js';
+import { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from './ui.js';
 import { language, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
 import { createSpeech, textSteps } from './speech.js';
@@ -122,7 +122,7 @@ let body = null, words = new Map(), T = 0;
 /** Where the body last said it is (body-host.js `layout`), or null. */
 const at = () => body?.layout ?? null;
 /** What the body is told of the page: talking orders hold its roaming off, and these states. */
-const bodyState = { listening: false, thinking: false, thoughtShown: true, dialogOpen: false, optionCount: 0, still: false, status: null };
+const bodyState = { listening: false, thinking: false, thoughtShown: true, dialogOpen: false, optionCount: 0, still: false, status: null, motion: 'system' };
 const holdRoam = (seconds) => body?.set({ hold: seconds });
 host?.onFloor?.((px) => { below = px; body?.set({ bounds: bounds() }); });
 // the window reads the windows on its display only while the body on screen asks for them (`watchWindows`)
@@ -2049,8 +2049,6 @@ function refreshButtons() {
 /* ---------- hover buttons: the actions chosen in settings (chat and voice by default), beside the pet ---------- */
 /** Seconds the buttons stay after the pointer leaves both the pet and them. */
 const TOOLS_LINGER = .8;
-/** Pixels around the body's box the cursor may wander (between its wings, past its tail) and still be on the pet for the hover buttons. */
-const TOOLS_AROUND = 16;
 /** Milliseconds the voice button is held before what was heard goes out. */
 const HOLD_TO_SEND = 500;
 let toolsUntil = 0;
@@ -2118,6 +2116,12 @@ function wireVoiceTool(b) {
 const cursor = { at: null };
 /** Pixels around the hover buttons that count as on them, as the gaps between them do. */
 const TOOLS_MARGIN = 6;
+/**
+ * Pixels around the body's box where the cursor is still around the pet for the hover buttons: as far out as the
+ * buttons sit and the margin that counts as on them, so the strip between a body and its buttons is covered while
+ * the box narrows beside buttons held in place.
+ */
+const TOOLS_AROUND = CONTROL_GAP + TOOLS_MARGIN;
 function overTools(p) {
   if (tools.hidden || leaving(tools)) return false;
   const r = tools.getBoundingClientRect(), m = TOOLS_MARGIN;

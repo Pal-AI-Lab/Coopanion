@@ -59,6 +59,9 @@ export function balancedWidth(el) {
   return w;
 }
 
+/** Pixels between a body's side and the controls beside it. */
+export const CONTROL_GAP = 10;
+
 /**
  * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: each side's reach out from
  * where it stands (`left`, `right`; `side.reachLeft`, `side.reachRight`), its side point's height (`y`, followed every
@@ -69,10 +72,10 @@ export function balancedWidth(el) {
  * they are across; a side that comes to reach further (the figure's `extent`) pushes them out at once. `taken` says
  * these were taken anew from controls already shown, which the page glides to their new place.
  */
-export function holdControls(held, l, gap = 10) {
+export function holdControls(held, l) {
   const { box, side } = l, carried = l.mode === 'drag' || l.mode === 'air';
   const at = carried ? { x: side.x, y: side.y } : { x: l.x, y: l.y ?? 0 };
-  const moving = !!l.moving, left = at.x - side.reachLeft - gap, right = at.x + side.reachRight + gap;
+  const moving = !!l.moving, left = at.x - side.reachLeft - CONTROL_GAP, right = at.x + side.reachRight + CONTROL_GAP;
   if (!held || held.carried !== carried || (held.moving && !moving)) {
     const head = l.head ?? { x: box.x + box.w / 2, y: box.y };
     return { carried, moving, taken: !!held, at, left, right, y: side.y, top: box.y, head };
@@ -84,8 +87,16 @@ export function holdControls(held, l, gap = 10) {
   };
 }
 
-/** The most of a preview's room (its width, or its height above the floor) a body fills there. */
+/**
+ * The most of a preview's room (its width, or its height above the floor) a body fills there. The share has no
+ * derivation: the quarter left is the room around the body.
+ */
 export const PREVIEW_FILL = .75;
+/**
+ * How far past PREVIEW_FILL a box may come before the body is drawn smaller: the kit's breath stretches a body 1.6%
+ * taller, so a box at the limit that only breathes keeps its size.
+ */
+const PREVIEW_SLACK = 1.03;
 /**
  * A body's scale in a preview (the dressing page's, the 开始 page's), apart from the desktop size setting: `base`,
  * or less for a pack drawn `intrinsicScale` times the kit's square that would fill more than PREVIEW_FILL of `room` pixels.
@@ -95,11 +106,13 @@ export function previewFit(base, room, intrinsicScale) {
 }
 /**
  * Preview scale `S`, shrunk when the box the body reports (`box`, stage pixels at `S`) fills more than PREVIEW_FILL
- * of `room` pixels: a body larger than its pack says still fits. Within 3% of that, a breathing box keeps one size.
+ * of `room` pixels, past PREVIEW_SLACK: a body larger than its pack says still fits. The pages only ever shrink a
+ * body this way, until the pack or the room changes: one whose box reaches out now and then (a wing, a tall accessory
+ * put on and taken off) keeps the smaller size instead of growing and shrinking with it.
  */
 export function shrinkToBox(S, room, box) {
   const over = Math.max(box.w, box.h) / (PREVIEW_FILL * room);
-  return over > 1.03 ? S / over : S;
+  return over > PREVIEW_SLACK ? S / over : S;
 }
 
 /** Whether something `w` wide laid from `right` stays on a page `pageWidth` wide (`layBeside` puts it on the right then). */
