@@ -123,6 +123,13 @@ const CF_EXCLUDE_FROM_HISTORY = RegisterClipboardFormatW('ExcludeClipboardConten
  * came sooner. A text of n pasted segments holds the clipboard n times this long.
  */
 const PASTE_READ_MS = 300;
+/**
+ * How often a failed OpenClipboard is tried again, and how long apart. One program has the clipboard
+ * open at a time, and every change of its content has the programs that watch it open it to read,
+ * so opening it right after a write often fails. On a machine where that happened in 13 of 20
+ * texts, three more tries 20 ms apart opened it for every one of 36 runs.
+ */
+const CLIPBOARD_RETRIES = 3, CLIPBOARD_RETRY_MS = 20;
 
 SetProcessDpiAwarenessContext(-4);
 
@@ -263,9 +270,18 @@ export function imeHoldsPunctuation(text: string): boolean {
   return Boolean(ime) && Number(SendMessageW(ime, WM_IME_CONTROL, IMC_GETOPENSTATUS, 0)) !== 0;
 }
 
-/** The clipboard's text, null when it holds none; undefined while another program has the clipboard open. */
-function clipboardText(): string | null | undefined {
-  if (!OpenClipboard(null)) return undefined;
+/** Opens the clipboard for `owner`, trying again while another program has it open (CLIPBOARD_RETRIES); false when it stayed open there. */
+async function openClipboard(owner: unknown): Promise<boolean> {
+  for (let left = CLIPBOARD_RETRIES; !OpenClipboard(owner); left--) {
+    if (left === 0) return false;
+    await new Promise((r) => setTimeout(r, CLIPBOARD_RETRY_MS));
+  }
+  return true;
+}
+
+/** The clipboard's text, null when it holds none; undefined when another program kept the clipboard open. */
+async function clipboardText(): Promise<string | null | undefined> {
+  if (!await openClipboard(null)) return undefined;
   try {
     const mem = GetClipboardData(CF_UNICODETEXT);
     if (!mem) return null;
@@ -287,13 +303,13 @@ function setClipboardData(format: number, bytes: Uint8Array): boolean {
 
 /**
  * Replaces the clipboard's content with `text`, marked to stay out of the clipboard history;
- * false when another program has the clipboard open or the text was not taken. SetClipboardData
+ * false when another program kept the clipboard open or the text was not taken. SetClipboardData
  * needs a window as the clipboard's owner: a message-only one, gone again before this returns.
  */
-function setClipboardText(text: string): boolean {
+async function setClipboardText(text: string): Promise<boolean> {
   const owner = CreateWindowExW(0, 'STATIC', null, 0, 0, 0, 0, 0, HWND_MESSAGE, null, null, null);
   try {
-    if (!OpenClipboard(owner)) return false;
+    if (!await openClipboard(owner)) return false;
     try {
       if (!EmptyClipboard() || !setClipboardData(CF_UNICODETEXT, Buffer.from(`${text}\0`, 'utf16le'))) return false;
       setClipboardData(CF_EXCLUDE_FROM_HISTORY, new Uint8Array(4));
@@ -323,17 +339,18 @@ export interface PasteStep {
  * after the last run; content other than text is not put back.
  *
  * `typed` counts the code points of `text` dealt with and `rest` is what follows them. `rest` is
- * left with `stoppedBy` null when the clipboard was open in another program or did not take a run:
- * the caller types it. The reason goes to stderr, which the World logs.
+ * left with `stoppedBy` null when another program kept the clipboard open, or a run could not be
+ * written or was not what the clipboard held afterwards: the caller types it. The reason, with the
+ * number of the run among those pasted, goes to stderr, which the World logs.
  */
 export async function pasteText(text: string, step: PasteStep): Promise<{ typed: number; rest: string; stoppedBy: 'user' | 'cancel' | null }> {
   const out: Awaited<ReturnType<typeof pasteText>> = { typed: 0, rest: text, stoppedBy: null };
-  const previous = clipboardText();
+  const previous = await clipboardText();
   if (previous === undefined) {
-    console.error('paste: another program has the clipboard open; typing with key events');
+    console.error('paste: another program kept the clipboard open; typing with key events');
     return out;
   }
-  let written: number | null = null;
+  let written: number | null = null, runs = 0;
   try {
     for (const part of text.match(/[\n\t]|[^\n\t]+/g) ?? []) {
       if (out.typed > 0 && (out.stoppedBy = step.stop())) break;
@@ -341,10 +358,13 @@ export async function pasteText(text: string, step: PasteStep): Promise<{ typed:
       const run = part.replaceAll('\r', '');
       if (part === '\n' || part === '\t') typeUnicode(part);
       else if (run) {
-        const taken = setClipboardText(run);
+        runs++;
+        const taken = await setClipboardText(run);
         written = GetClipboardSequenceNumber();
-        if (!taken || clipboardText() !== run) {
-          console.error('paste: the clipboard did not take the text; typing with key events');
+        const held = taken ? await clipboardText() : null;
+        if (held !== run) {
+          const why = !taken ? 'could not be written to the clipboard' : held === undefined ? 'could not be read back from the clipboard' : 'was not what the clipboard held after it was written';
+          console.error(`paste: run ${runs} ${why}; typing from there with key events`);
           break;
         }
         chord([{ vk: VK_CONTROL, extended: false }, { vk: VK_V, extended: false }]);
@@ -356,7 +376,7 @@ export async function pasteText(text: string, step: PasteStep): Promise<{ typed:
       await new Promise((r) => setTimeout(r, wait));
     }
   } finally {
-    if (previous !== null && written !== null && GetClipboardSequenceNumber() === written && !setClipboardText(previous)) {
+    if (previous !== null && written !== null && GetClipboardSequenceNumber() === written && !await setClipboardText(previous)) {
       console.error('paste: the previous clipboard text could not be put back');
     }
   }
