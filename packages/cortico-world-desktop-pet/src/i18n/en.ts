@@ -147,6 +147,7 @@ const en: PetText = {
     badPreset: (got: string) => `Invalid entry in presets: ${got}`,
     presetMissing: (preset: string, axis: string) => `presets.${preset} picks no option for ${axis}`,
     vocabNotArray: 'vocab must be an array',
+    partsNotArray: 'parts must be an array',
     badWordId: (got: string) => `Invalid id in vocab: ${got}`,
     unknownKind: (id: string, kind: string) => `vocab.${id}.kind is ${kind}, which this version does not know; the bot does not get this word`,
     namesNotArray: (id: string, lang: string) => `vocab.${id}.names.${lang} must be an array`,

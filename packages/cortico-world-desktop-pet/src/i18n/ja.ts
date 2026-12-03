@@ -126,6 +126,7 @@ const ja: Translation<PetText> = {
     badPreset: (got: string) => `presets に無効な項目があります：${got}`,
     presetMissing: (preset: string, axis: string) => `presets.${preset} で ${axis} の選択肢が選ばれていません`,
     vocabNotArray: 'vocab は配列である必要があります',
+    partsNotArray: 'parts は配列である必要があります',
     badWordId: (got: string) => `vocab に無効な id があります：${got}`,
     unknownKind: (id: string, kind: string) => `vocab.${id}.kind の ${kind} はこのバージョンでは不明なため、この語はボットに渡されません`,
     namesNotArray: (id: string, lang: string) => `vocab.${id}.names.${lang} は配列である必要があります`,

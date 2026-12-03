@@ -126,6 +126,7 @@ const es419: Translation<PetText> = {
     badPreset: (got: string) => `Entrada no válida en presets: ${got}`,
     presetMissing: (preset: string, axis: string) => `presets.${preset} no elige ninguna opción para ${axis}`,
     vocabNotArray: 'vocab debe ser un arreglo',
+    partsNotArray: 'parts debe ser un arreglo',
     badWordId: (got: string) => `id no válido en vocab: ${got}`,
     unknownKind: (id: string, kind: string) => `vocab.${id}.kind es ${kind}, que esta versión no conoce; el bot no recibe esta palabra`,
     namesNotArray: (id: string, lang: string) => `vocab.${id}.names.${lang} debe ser un arreglo`,

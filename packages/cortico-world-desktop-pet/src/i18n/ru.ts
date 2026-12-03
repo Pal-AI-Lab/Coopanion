@@ -132,6 +132,7 @@ const ru: Translation<PetText> = {
     badPreset: (got: string) => `Недопустимый элемент в presets: ${got}`,
     presetMissing: (preset: string, axis: string) => `presets.${preset} не выбирает вариант для ${axis}`,
     vocabNotArray: 'vocab должен быть массивом',
+    partsNotArray: 'parts должен быть массивом',
     badWordId: (got: string) => `Недопустимый id в vocab: ${got}`,
     unknownKind: (id: string, kind: string) => `vocab.${id}.kind равно ${kind}; эта версия такого не знает, и бот не получит это слово`,
     namesNotArray: (id: string, lang: string) => `vocab.${id}.names.${lang} должен быть массивом`,

@@ -126,6 +126,7 @@ const fr: Translation<PetText> = {
     badPreset: (got: string) => `Entrée invalide dans presets : ${got}`,
     presetMissing: (preset: string, axis: string) => `presets.${preset} ne choisit aucune option pour ${axis}`,
     vocabNotArray: 'vocab doit être un tableau',
+    partsNotArray: 'parts doit être un tableau',
     badWordId: (got: string) => `id invalide dans vocab : ${got}`,
     unknownKind: (id: string, kind: string) => `vocab.${id}.kind vaut ${kind}, que cette version ne connaît pas ; le bot ne reçoit pas ce mot`,
     namesNotArray: (id: string, lang: string) => `vocab.${id}.names.${lang} doit être un tableau`,

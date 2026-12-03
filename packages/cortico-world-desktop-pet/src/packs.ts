@@ -213,7 +213,7 @@ const within = (v: unknown, min: number, max: number, fallback: number) => (type
 /** The parts in `raw`, checked; a string says which one is wrong. */
 function readParts(raw: unknown, t: PackText): PackPart[] | string {
   if (raw === undefined) return [];
-  if (!Array.isArray(raw)) return t.badPart(0);
+  if (!Array.isArray(raw)) return t.partsNotArray;
   const out: PackPart[] = [];
   for (const [i, p] of (raw as Array<Record<string, unknown>>).entries()) {
     const name = namesOf(p?.name);

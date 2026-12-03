@@ -126,6 +126,7 @@ const zhHant: Translation<PetText> = {
     badPreset: (got: string) => `presets 裡有一項無效：${got}`,
     presetMissing: (preset: string, axis: string) => `presets.${preset} 沒有選 ${axis} 的選項`,
     vocabNotArray: 'vocab 應為陣列',
+    partsNotArray: 'parts 應為陣列',
     badWordId: (got: string) => `vocab 裡有無效的 id：${got}`,
     unknownKind: (id: string, kind: string) => `vocab.${id}.kind 是 ${kind}，這一版不認得，這個詞不給 bot 用`,
     namesNotArray: (id: string, lang: string) => `vocab.${id}.names.${lang} 應為陣列`,

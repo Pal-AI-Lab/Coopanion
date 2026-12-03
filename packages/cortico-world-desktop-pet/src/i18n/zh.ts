@@ -145,6 +145,7 @@ export default {
     badPreset: (got: string) => `presets 里有不合法的一项：${got}`,
     presetMissing: (preset: string, axis: string) => `presets.${preset} 没有选 ${axis} 的选项`,
     vocabNotArray: 'vocab 应为数组',
+    partsNotArray: 'parts 应为数组',
     badWordId: (got: string) => `vocab 里有不合法的 id：${got}`,
     unknownKind: (id: string, kind: string) => `vocab.${id}.kind 是 ${kind}，这一版不认识，这个词不给 bot 用`,
     namesNotArray: (id: string, lang: string) => `vocab.${id}.names.${lang} 应为数组`,
