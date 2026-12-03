@@ -29,7 +29,8 @@
  *   for a body that stands off the floor, which the World then keeps with its position and hands back as `start.y`); `resize()` takes new
  *   bounds (`set({ bounds })` from the page changes what `host.bounds()` returns, then calls it); `do(word)`, `walk(x, run, id)`,
  *   `move({ to, run, params }, id)` (one of the manifest's `moves`, its `params` by id as the World checked them),
- *   `stopWalk(id)` (a walk's or a move's), `pointer(type, p)`, `drop(p)`, `shift(dx, dy)`, `place(x, facing, y)`,
+ *   `stopWalk(id)` (a walk's or a move's), `pointer(type, p)` (`down`, `move`, `up`, `leave`, and `cancel` when the
+ *   system took the pointer away: it lets go like `up` and is no tap), `drop(p)`, `shift(dx, dy)`, `place(x, facing, y)`,
  *   `set(state)` (the kit's `set`, with `status`: the kind of work the page's status bubble shows, or null), `cue(kind)`, `talk()`, `setScheme(id, { fade })`, `z` (the colour of its sleep z's),
  *   `words` (every word `do` knows; the kit's bodies list theirs, and the manifest's words not in it are
  *   kept from the bot) and `dispose()`. Only `step`, `layout` and `do` are required.

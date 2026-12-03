@@ -2700,7 +2700,7 @@ stage.addEventListener('pointerdown', (e) => {
   body?.pointer('down', p);
   if (body?.hit(p)) { pressing = true; stage.setPointerCapture(e.pointerId); e.preventDefault(); }
 });
-const up = (e) => { pressing = false; body?.pointer('up', { x: e?.clientX ?? lastPointer.x, y: e?.clientY ?? lastPointer.y, t: e?.timeStamp ?? performance.now() }); stage.style.cursor = ''; };
+const up = (e) => { pressing = false; body?.pointer(e?.type === 'pointercancel' ? 'cancel' : 'up', { x: e?.clientX ?? lastPointer.x, y: e?.clientY ?? lastPointer.y, t: e?.timeStamp ?? performance.now() }); stage.style.cursor = ''; };
 /**
  * Most milliseconds a move onto another display waits for the page to take the window's new size
  * (within a pixel: fractional scales round it). The size normally arrives a frame or two after

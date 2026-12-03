@@ -107,6 +107,84 @@ it('lists usage by World under the names /api/worlds gives, ids for Worlds it no
   await vi.waitFor(() => expect(firstCells()).toEqual(['QQ chats qq', 'removed-world', S.unattributed]));
 });
 
+it('splits the time series by World under the names /api/worlds gives, with model but never with call purpose, and not for call counts', async () => {
+  const accum = (calls, cost) => ({ calls, cost, promptTokens: 0, completionTokens: 0 });
+  const group = (key, calls, cost) => ({ key, ...accum(calls, cost), cacheHitRate: null });
+  usage = {
+    ...aggregate, totals: group('total', 3, 3),
+    series: [{
+      bucket: '2026-11-01', ...accum(3, 3), byRole: {}, byModel: { m: accum(3, 3) }, byRoleModel: {},
+      byWorld: { qq: accum(2, 2) }, unattributed: accum(1, 1), byWorldModel: { qq: { m: accum(2, 2) } }, unattributedByModel: { m: accum(1, 1) },
+    }],
+    byModel: [group('m', 3, 3)], byWorld: [group('qq', 2, 2)], unattributed: group('unattributed', 1, 1),
+  };
+  worlds = [{ id: 'qq', label: 'QQ chats' }];
+  const { root } = mount();
+  const button = (label) => [...root.querySelectorAll('button')].find((el) => el.textContent === label);
+  const [role, world, model] = [S.dimRole, S.dimWorld, S.dimModel].map(button);
+  const pressed = () => [role, world, model].map((el) => el.getAttribute('aria-pressed'));
+  const legend = () => [...root.querySelectorAll('.leglbl')].map((el) => el.textContent);
+  await vi.waitFor(() => expect(root.querySelector('.uchart svg')).not.toBeNull());
+  role.click();
+  model.click();
+  world.click();
+  expect(pressed()).toEqual(['false', 'true', 'true']);
+  await vi.waitFor(() => expect(legend()).toEqual(['QQ chats · m', `${S.unattributed} · m`]));
+  button(S.cardCalls).click();
+  expect(world.disabled).toBe(true);
+  expect(legend()).toEqual(['m']);
+  button(S.metricCost).click();
+  role.click();
+  expect(pressed()).toEqual(['true', 'false', 'true']);
+});
+
+it('draws at most as many World colours as the palette has, folding the smallest into one labelled part whose value is their sum', async () => {
+  const { dimParts, compVal, compLabel, FOLD_KEY } = await import('../console/features/cost/chart.ts');
+  const { U_PALETTE } = await import('../console/features/cost/labels.ts');
+  const n = U_PALETTE.length;
+  const keys = Array.from({ length: n + 1 }, (_, i) => `w${i}`);
+  const d = { byWorld: keys.map((key, i) => ({ key, calls: 1, cost: n + 1 - i })) };
+  const parts = dimParts(d, 'world', 'cost');
+  expect(parts.map((part) => part.key)).toEqual([...keys.slice(0, n - 1), FOLD_KEY]);
+  const point = { bucket: '2026-11-01', byWorld: Object.fromEntries(keys.map((key) => [key, { cost: 1 }])) };
+  expect(compVal(point, [parts.at(-1)], 'cost')).toBe(2);
+  expect(compLabel(d, [parts.at(-1)])).toBe(S.foldLabel(2));
+});
+
+it('names what a folded legend item stands for in its hint, one World to a line', async () => {
+  const { U_PALETTE } = await import('../console/features/cost/labels.ts');
+  const keys = Array.from({ length: U_PALETTE.length + 1 }, (_, i) => `w${i}`);
+  // w0 costs the most, so the last two Worlds are the ones folded
+  const accum = (i) => ({ calls: 1, cost: keys.length - i, promptTokens: 0, completionTokens: 0 });
+  const total = { calls: keys.length, cost: keys.reduce((sum, _, i) => sum + accum(i).cost, 0), promptTokens: 0, completionTokens: 0 };
+  usage = {
+    ...aggregate, totals: { key: 'total', ...total, cacheHitRate: null },
+    series: [{ bucket: '2026-11-01', ...total, byRole: {}, byModel: {}, byRoleModel: {}, byWorld: Object.fromEntries(keys.map((key, i) => [key, accum(i)])) }],
+    byWorld: keys.map((key, i) => ({ key, ...accum(i), cacheHitRate: null })),
+  };
+  worlds = [{ id: keys.at(-1), label: 'Last World' }];
+  const { root } = mount();
+  await vi.waitFor(() => expect(root.querySelector('.uchart svg')).not.toBeNull());
+  [...root.querySelectorAll('button')].find((el) => el.textContent === S.dimWorld).click();
+  const folded = () => [...root.querySelectorAll('.legitem')].find((el) => el.textContent === S.foldLabel(2));
+  await vi.waitFor(() => expect(folded()?.title.split('\n')).toEqual([keys.at(-2), 'Last World']));
+});
+
 it('offers only a day or coarser over a custom range with an open end, which may reach back to the first record', () => {
   expect(['minute', 'hour', 'day', 'week', 'month', 'auto'].filter((unit) => bucketFits(unit, NaN))).toEqual(['day', 'week', 'month', 'auto']);
+});
+
+it('keeps the folded and unattributed World parts neutral when they are split again by model', async () => {
+  const { compositeColors, compId, FOLD_KEY, UNATTRIBUTED_KEY } = await import('../console/features/cost/chart.ts');
+  const { hexToHsl } = await import('../console/base/theme/palette.ts');
+  const token = (name) => ({ 'ink-dim': '#7b7974', 'line-strong': '#5f5e5a' })[name] ?? '#336699';
+  const models = [{ dim: 'model', key: 'm1' }, { dim: 'model', key: 'm2' }];
+  const fold = { dim: 'world', key: FOLD_KEY, keys: ['a', 'b'] };
+  const rest = { dim: 'world', key: UNATTRIBUTED_KEY };
+  const colors = compositeColors([fold, rest].flatMap((world) => models.map((model) => [world, model])), ['world', 'model'], token);
+  const saturation = (comp) => Number(/^hsl\(\d+,(\d+)%/.exec(colors[compId(comp)])[1]);
+  for (const model of models) {
+    expect(saturation([fold, model])).toBeLessThanOrEqual(Math.round(hexToHsl('#7b7974').s));
+    expect(saturation([rest, model])).toBeLessThanOrEqual(Math.round(hexToHsl('#5f5e5a').s));
+  }
 });
