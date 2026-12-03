@@ -130,6 +130,13 @@ const PASTE_READ_MS = 300;
  * texts, three more tries 20 ms apart opened it for every one of 36 runs.
  */
 const CLIPBOARD_RETRIES = 3, CLIPBOARD_RETRY_MS = 20;
+/**
+ * How long Ctrl is down before V is pressed and after it is released: espanso's default
+ * `paste_shortcut_event_delay`. With the four key events sent at once, a slow program with an
+ * input method open sometimes took the V without the Ctrl and wrote "v": 10 of 84 pastes into
+ * Notepad on an emulated machine, and none of 60 with this wait.
+ */
+const PASTE_KEY_MS = 10;
 
 SetProcessDpiAwarenessContext(-4);
 
@@ -322,6 +329,19 @@ async function setClipboardText(text: string): Promise<boolean> {
   }
 }
 
+/** Presses Ctrl+V, Ctrl held PASTE_KEY_MS either side of the V. */
+async function pressPaste(): Promise<void> {
+  const ctrl = [{ vk: VK_CONTROL, extended: false }];
+  keysDown(ctrl);
+  try {
+    await new Promise((r) => setTimeout(r, PASTE_KEY_MS));
+    chord([{ vk: VK_V, extended: false }]);
+    await new Promise((r) => setTimeout(r, PASTE_KEY_MS));
+  } finally {
+    keysUp(ctrl);
+  }
+}
+
 export interface PasteStep {
   /** Called after each key or paste sent. */
   sent(): void;
@@ -367,7 +387,7 @@ export async function pasteText(text: string, step: PasteStep): Promise<{ typed:
           console.error(`paste: run ${runs} ${why}; typing from there with key events`);
           break;
         }
-        chord([{ vk: VK_CONTROL, extended: false }, { vk: VK_V, extended: false }]);
+        await pressPaste();
         wait = PASTE_READ_MS;
       }
       step.sent();
