@@ -6,6 +6,8 @@
  * for `yield.idleMs`. User activity is input newer than the engine's own last injection
  * (GetLastInputInfo) or the pointer found away from where the engine left it. Typing checks
  * again between chunks and stops as soon as the user moves in; a hold waits only before pressing.
+ * On Windows, text an open input method would reorder (win32.ts `imeHoldsPunctuation`) goes out as
+ * pasted runs with the keys for `\n` and `\t` between them (`pasteText`), checked before each part.
  *
  * Displays are numbered from 1, left to right and then top to bottom; positions in requests and
  * results are physical pixels of one display, and the global coordinates of each platform stay in
@@ -21,8 +23,9 @@
 import type { Button, ChildToMain, EngineRequest, HoldResult, InputResult, MainToChild, ScreenInfo, ScreenshotResult, Target, TypeResult, WindowEntry, Yield, ZoomResult } from './engine-ipc.ts';
 import type { KeyCode } from './engine/keys.ts';
 // the operating system's own calls: Win32 on Windows, CoreGraphics and AppleScript on macOS, X11 on Linux
-const os: typeof import('./engine/win32.ts') = process.platform === 'darwin' ? await import('./engine/darwin.ts')
-  : process.platform === 'linux' ? await import('./engine/linux.ts') : await import('./engine/win32.ts');
+const windows = process.platform === 'darwin' || process.platform === 'linux' ? null : await import('./engine/win32.ts');
+const os: Omit<typeof import('./engine/win32.ts'), 'imeHoldsPunctuation' | 'pasteText'> = windows
+  ?? (process.platform === 'darwin' ? await import('./engine/darwin.ts') : await import('./engine/linux.ts'));
 import { downscale, drawCursor, encodeJpeg, fit } from './engine/image.ts';
 import { EngineFailure } from './engine/fail.ts';
 import { crop, displayAt, layoutOf, ordered, physicalSize, toLocal, toNative, type NativeDisplay } from './engine/display.ts';
@@ -191,9 +194,23 @@ async function handle(req: EngineRequest, cancelled: Cancelled): Promise<unknown
     case 'type': {
       const w = await waitIdle(req.yield, cancelled, userActivity);
       if (w.yielded || w.cancelled) return { ...info(), ...w, typed: 0, stoppedBy: null } satisfies TypeResult;
-      const graphemes = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(req.text)].map((s) => s.segment);
       let typed = 0;
       let stoppedBy: TypeResult['stoppedBy'] = null;
+      let rest = req.text;
+      if (windows?.imeHoldsPunctuation(req.text)) {
+        ({ typed, rest, stoppedBy } = await windows.pasteText(req.text, {
+          sent: markOwn,
+          keyDelayMs: req.chunkDelayMs,
+          stop: () => {
+            if (cancelled()) return 'cancel';
+            const input = userActivity();
+            if (input.idleMs >= 300) return null;
+            recordActivity(w.activity, input, 300);
+            return 'user';
+          },
+        }));
+      }
+      const graphemes = stoppedBy ? [] : [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(rest)].map((s) => s.segment);
       for (let i = 0; i < graphemes.length; i += 16) {
         if (i > 0 && cancelled()) { stoppedBy = 'cancel'; break; }
         if (i > 0) {
