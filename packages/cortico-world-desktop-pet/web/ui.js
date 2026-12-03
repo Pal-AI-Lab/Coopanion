@@ -66,19 +66,19 @@ export function balancedWidth(el) {
  * pop-in back at the body. Returns whether the grid went on the right.
  */
 /**
- * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: beside its box and its
- * widest side (`left`, `right`), at its side point's height (`y`), over its head (`head`) and its box's top (`top`).
- * They are taken where the body stands and held while it stands there, so breath, a swinging tail or a bob in place
- * leave them still; a box that grows past them pushes them out at once. They are taken anew once the body stands
- * somewhere else, is carried or flies, and when `held` is null (the controls were just shown).
+ * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: its widest side out from
+ * where it stands (`left`, `right`), its side point's height (`y`), over its head (`head`) and its box's top (`top`).
+ * They are taken where the body stands and held while it stands there, so breath, a squash, a swinging tail or a bob
+ * in place leave them still; a widest side that grows (the figure's `extent`) pushes them out at once. They are taken
+ * anew once the body stands somewhere else, is carried or flies, and when `held` is null (the controls were just shown).
  */
 export function holdControls(held, l, gap = 10) {
   const { box } = l, y = l.y ?? 0;
-  const left = Math.min(l.x - l.side.reach, box.x) - gap, right = Math.max(l.x + l.side.reach, box.x + box.w) + gap;
+  const left = l.x - l.side.reach - gap, right = l.x + l.side.reach + gap;
   if (!held || l.mode === 'drag' || l.mode === 'air' || Math.hypot(held.x - l.x, held.groundY - y) > 2) {
     return { x: l.x, groundY: y, left, right, y: l.side.y, top: box.y, head: l.head ?? { x: box.x + box.w / 2, y: box.y } };
   }
-  return { ...held, left: Math.min(held.left, left), right: Math.max(held.right, right), top: Math.min(held.top, box.y) };
+  return { ...held, left: Math.min(held.left, left), right: Math.max(held.right, right) };
 }
 
 /** The most of a preview's room (its width, or its height above the floor) a body fills there. */

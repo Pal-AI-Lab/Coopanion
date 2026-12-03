@@ -26,24 +26,24 @@ describe('buttons laid beside the body', () => {
 describe('where the controls around the body are held', () => {
   const body = (o = {}) => ({ x: 500, mode: 'idle', side: { x: 500, y: 350, reach: 40 }, box: { x: 450, y: 300, w: 100, h: 100 }, ...o });
 
-  it('sit outside the wider of its box and its widest side, at its side point, over its head', () => {
-    expect(holdControls(null, body({ head: { x: 505, y: 290 } }))).toMatchObject({ left: 440, right: 560, y: 350, top: 300, head: { x: 505, y: 290 } });
+  it('sit its widest side out from where it stands, at its side point, over its head', () => {
+    expect(holdControls(null, body({ head: { x: 505, y: 290 } }))).toMatchObject({ left: 450, right: 550, y: 350, top: 300, head: { x: 505, y: 290 } });
     expect(holdControls(null, body()).head).toEqual({ x: 500, y: 300 });
   });
 
-  it('stay put while the body breathes or swings in place, and move out at once for a box that grows past them', () => {
+  it('stay put while the body breathes, squashes or swings in place, and move out at once when its widest side grows', () => {
     const held = holdControls(null, body());
-    const breath = holdControls(held, body({ side: { x: 500, y: 344, reach: 40 }, box: { x: 452, y: 296, w: 96, h: 104 }, head: { x: 503, y: 286 } }));
-    expect(breath).toMatchObject({ left: 440, right: 560, y: 350, head: held.head });
-    const tail = holdControls(breath, body({ box: { x: 450, y: 300, w: 180, h: 100 } }));
-    expect(tail.right).toBe(640);
-    expect(holdControls(tail, body()).right).toBe(640);
+    const squash = holdControls(held, body({ side: { x: 500, y: 344, reach: 40 }, box: { x: 430, y: 320, w: 140, h: 80 }, head: { x: 503, y: 286 } }));
+    expect(squash).toMatchObject({ left: 450, right: 550, y: 350, top: 300, head: held.head });
+    const wider = holdControls(squash, body({ side: { x: 500, y: 350, reach: 90 } }));
+    expect([wider.left, wider.right]).toEqual([400, 600]);
+    expect(holdControls(wider, body()).right).toBe(600);
   });
 
   it('are taken anew once the body stands somewhere else, or is carried', () => {
-    const held = holdControls(null, body({ box: { x: 450, y: 300, w: 180, h: 100 } }));
-    expect(holdControls(held, body({ x: 520, side: { x: 520, y: 350, reach: 40 }, box: { x: 470, y: 300, w: 100, h: 100 } })).right).toBe(580);
-    expect(holdControls(held, body({ mode: 'drag' })).right).toBe(560);
+    const held = holdControls(null, body({ side: { x: 500, y: 350, reach: 90 } }));
+    expect(holdControls(held, body({ x: 520, side: { x: 520, y: 350, reach: 40 } })).right).toBe(570);
+    expect(holdControls(held, body({ mode: 'drag' })).right).toBe(550);
   });
 });
 

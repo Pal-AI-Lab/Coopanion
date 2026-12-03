@@ -249,7 +249,7 @@ export function createPet(els, opts) {
     const x = (lx - c.ax) * c.kx, y = (ly - c.ay) * c.ky, r = c.rot * Math.PI / 180;
     return { x: c.AX + x * Math.cos(r) - y * Math.sin(r), y: c.AY + x * Math.sin(r) + y * Math.cos(r) };
   }
-  /** Stage point `p` in logo units, where the body is drawn this frame (toStage's inverse). */
+  /** Stage point `p` in logo units, where the body is drawn this frame (toStage's inverse; before the first frame, the feet). */
   function fromStage(p) {
     const c = pet.xf;
     if (!c) return { x: 128, y: 256 };
@@ -1004,7 +1004,7 @@ export function createPet(els, opts) {
       return !!press || MOVING_MODES.has(pet.mode) || !!pet.pulse || Math.abs(pet.faceVis - pet.facing) > .05;
     },
     get time() { return T; },
-    /** The stage, and where the body's middle may stand as it faces now (`minX`, `maxX`) and its vertical ground-line range (`minY`, `maxY`). */
+    /** The stage, where the body's middle may stand as it faces now (`minX`, `maxX`), and the highest and lowest ground lines of a free body (`minY`, `maxY`). */
     get bounds() { return { W, H, floorY, S, minX: minX(), maxX: maxX(), minY: minY(), maxY: maxY() }; },
     /** Where the walk under way ends as the body is now: its target in reach of the stage edges. */
     travelTarget: () => ({ x: walkEnd(pet.target), y: walkTarget(pet.targetY) }),
