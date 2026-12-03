@@ -2,11 +2,11 @@ import { drawFace } from './face.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const ACCENT = '#7b6cf6';
-// master px (the 1086x1448 drawing) to logo units: the soles' midpoint goes to (128, 256). At this scale the tip of
-// her ahoge (master y 88) is as far over her soles as the built-in whale's is over hers, 233 logo units: at one
-// size setting the two stand the same height.
+// master px (the 1086x1448 drawing) to logo units: the soles' midpoint goes to (128, 256). The scale is the built-in
+// whale's (her model.json `units.S`): the top of her hair (master y 275) is then 205 logo units over her soles, level
+// with the whale's, and her ear tips and her ahoge stand over it.
 const FOOT = [622, 1352];
-const SCALE = .1845;
+const SCALE = .19;
 const toLogo = (x, y) => [128 + (x - FOOT[0]) * SCALE, 256 + (y - FOOT[1]) * SCALE];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const rot = (angle, x, y) => `rotate(${angle.toFixed(2)} ${x} ${y})`;
