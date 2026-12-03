@@ -1,7 +1,7 @@
 /**
  * Hover hints. A plain `title` would bring up the system's own tooltip; instead the hint moves to
  * `data-tip` the first time the pointer reaches it and shows a moment later in the console's box
- * (`.u-tip`): under the element, or above it when there is no room below. A title set again later
+ * (`.u-tip`): under the element, or above it when there is no room below, its line breaks kept. A title set again later
  * replaces the hint the next time. Text an ellipsis or a line clamp cuts short, with no title of its own,
  * has its full text as the hint. In the rail, only an item's name cut short has one, in the open rail: folded, the
  * rail's own tooltip names its items, and a title there, such as a World status dot's, is only taken away.
