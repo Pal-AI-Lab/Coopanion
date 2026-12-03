@@ -320,6 +320,27 @@ describe('what the page holds a pack to', () => {
     expect(drawn({ draw() {}, particles: false })).toBe('');
   });
 
+  it('a figure without particles still snores in its sleep', () => {
+    const played = [];
+    const pet = barePet(undefined, { sfx: { play: (name) => played.push(name) }, figure: { draw() {}, particles: false } });
+    pet.doWord('sleep');
+    run(pet, 6);
+    expect(played).toContain('snore');
+  });
+
+  it("a figure draws inside this frame's transform: one that reads where it is on the screen is not a frame behind", () => {
+    const petG = { transform: '', setAttribute(name, v) { if (name === 'transform') this.transform = v; }, innerHTML: '' };
+    const seen = [];
+    const pet = createPet({ petG, shadowEl: { setAttribute() {} }, fxG: { setAttribute() {}, innerHTML: '' } }, {
+      sfx: { play() {} }, roam: 'off', bounds: () => ({ W: 1200, H: 400, floorY: 380, S: .42 }),
+      figure: { draw(g) { seen.push(g.transform); } },
+    });
+    pet.resize();
+    pet.walkTo(900, true);
+    for (let i = 0; i < 30; i++) { pet.step(1 / 60); pet.render(); expect(seen.at(-1)).toBe(petG.transform); }
+    expect(new Set(seen).size).toBeGreaterThan(10);
+  });
+
   it("the halo blurs only the body's surroundings, not the whole stage", () => {
     const size = { W: 1470, H: 859, S: .42 };
     const l = readLayout({ box: { x: 970, y: 745, w: 120, h: 114 } }, size, 1);

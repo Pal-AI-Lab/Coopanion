@@ -707,7 +707,7 @@ export function createPet(els, opts) {
       ft[0] = lerp(ft[0], tx, ease(r, dt)); ft[1] = lerp(ft[1], ty, ease(r, dt));
     });
 
-    if (custom?.particles !== false && fc.emit && T > pet.emitAt) {
+    if (fc.emit && T > pet.emitAt) {
       if (fc.emit === 'heart') { emitHeart(); pet.emitAt = T + .45; }
       if (fc.emit === 'z') { emit('z', toStage(A.z[0], A.z[1] + pet.low), { vx: pet.facing * 16, vy: -26, life: 2.4 }); pet.emitAt = T + 1.3; play('snore', 'snore', pet.modeT); }
       if (fc.emit === 'tear') { emit('drop', toStage(A.tear[0] + pet.look[0], A.tear[1] + pet.low), { vx: pet.facing * rnd(10, 30), vy: -20, life: 3 }); pet.emitAt = T + .8; }
@@ -779,6 +779,12 @@ export function createPet(els, opts) {
       pet.xf.AX = AX;
     }
     if (!draw) return fname;
+    const place = () => {
+      const xf = `translate(${f(AX)} ${f(AY)}) rotate(${f(rot)}) scale(${kx.toFixed(4)} ${ky.toFixed(4)}) translate(${-ax} ${-ay})`;
+      if (xf !== drawn.xf) { petG.setAttribute('transform', xf); drawn.xf = xf; }
+    };
+    // before the figure draws: it may read where it is on the screen
+    place();
 
     const legs = pet.feet.map((ft, i) => [HIPS[i][0], HIPS[i][1] + pet.low, ft[0], ft[1]]);
     // drowsy blinks are slower
@@ -800,10 +806,9 @@ export function createPet(els, opts) {
       AX += clamp(0, insetX - box.x, W - insetX - box.x - box.w);
       AY += clamp(0, top - box.y, floorY - box.y - box.h);
       pet.xf.AX = AX; pet.xf.AY = AY;
+      // in the same frame, so the drawing never shows where it left the stage
+      place();
     }
-    // written after the figure drew, so a drawing moved back onto the stage never shows where it left it
-    const xf = `translate(${f(AX)} ${f(AY)}) rotate(${f(rot)}) scale(${kx.toFixed(4)} ${ky.toFixed(4)}) translate(${-ax} ${-ay})`;
-    if (xf !== drawn.xf) { petG.setAttribute('transform', xf); drawn.xf = xf; }
 
     const footY = drag ? pet.dy + (256 - SCRUFF_Y) * S * 1.09 : pet.fy;
     // a free body held up casts its shadow just under it, there being no floor below it to fall to
