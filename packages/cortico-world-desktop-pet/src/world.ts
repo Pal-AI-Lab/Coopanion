@@ -311,7 +311,9 @@ interface TouchBatch {
   count: number;
   woke: boolean;
   asleep: boolean;
+  /** Where a drop or a throw was let go of, in the page's pixels; `y` only from a body that stands off the floor. */
   x: number | null;
+  y: number | null;
   crashed: boolean;
   timer: NodeJS.Timeout;
 }
@@ -1560,7 +1562,7 @@ export class DesktopPetWorld implements World {
     if (this.touch) this.flushTouch();
     this.touch = {
       kind, part, count: 1, woke: msg.woke === true, asleep: msg.asleep === true, crashed: false,
-      x: typeof msg.x === 'number' ? msg.x : null,
+      x: typeof msg.x === 'number' ? msg.x : null, y: typeof msg.y === 'number' ? msg.y : null,
       timer: setTimeout(() => this.flushTouch(), TOUCH_MERGE_MS),
     };
   }
@@ -1577,7 +1579,7 @@ export class DesktopPetWorld implements World {
       case 'poke': text = t.woke ? m.pokedAwake(u) : m.poked(u, t.count); break;
       case 'pet': text = t.asleep ? m.pettedAsleep(u) : m.petted(u, t.count); break;
       case 'throw': text = m.thrown(u, t.crashed); break;
-      case 'drop': text = m.dropped(u, t.x !== null && this.screen ? pct(t.x / this.screen.w) : null, t.crashed); break;
+      case 'drop': text = m.dropped(u, t.x !== null && this.screen ? pct(t.x / this.screen.w) + (t.y !== null ? m.downAt(pct(t.y / this.screen.h)) : '') : null, t.crashed); break;
       case 'crash': text = m.crashed; break;
       default: return;
     }

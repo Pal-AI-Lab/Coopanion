@@ -391,7 +391,8 @@ describe('what the page holds a pack to', () => {
 
   it("a touch goes on with a touch's own fields: a pack cannot make it another of the page's messages to the World", () => {
     expect(readTouch({ kind: 'poke', part: 'ear', woke: true, x: 'left', t: 'text', text: 'typed by the pack' })).toEqual({ kind: 'poke', part: 'ear', woke: true });
-    expect(readTouch({ kind: 'drop', x: 300, asleep: 1 })).toEqual({ kind: 'drop', x: 300 });
+    expect(readTouch({ kind: 'drop', x: 300, y: 120, asleep: 1 })).toEqual({ kind: 'drop', x: 300, y: 120 });
+    expect(readTouch({ kind: 'drop', x: 300, y: 'top' })).toEqual({ kind: 'drop', x: 300 });
   });
 
   it('a touch counts only right after pointer input, a crash only after a throw', () => {
@@ -580,6 +581,27 @@ describe('a body that stands anywhere on the stage (ground: free)', () => {
     run(pet, 2);
     expect(pet.pet.fy).toBeCloseTo(200, 0);
     expect(pet.layout().y).toBeCloseTo(200, 0);
+  });
+
+  it('says how far down it was put, by hand and from another display; a body on the floor says only how far across', () => {
+    /** Picks the body up, carries it slowly up and to the right, and lets go: with `to`, as a drop from another display there. */
+    const drop = (opts, to) => {
+      const touches = [];
+      const pet = barePet((kind, d) => { if (kind === 'touch') touches.push(d); }, opts);
+      run(pet, .5);
+      const on = pet.layout().hit[0];
+      pet.pointerDown({ x: on.x, y: on.y, t: 0 });
+      for (let t = 20; t <= 600; t += 20) { pet.pointerMove({ x: on.x + 60 * Math.min(1, t / 300), y: on.y - 150 * Math.min(1, t / 300), t }); pet.step(1 / 50); pet.render(); }
+      if (to) pet.dropAt(to); else pet.pointerUp({ x: on.x + 60, y: on.y - 150, t: 620 });
+      return { pet, dropped: touches.find((d) => d.kind === 'drop') };
+    };
+    for (const to of [undefined, { x: 300, y: 120 }]) {
+      const free = drop({ ground: 'free' }, to);
+      expect(free.dropped).toEqual({ kind: 'drop', x: Math.round(free.pet.pet.x), y: Math.round(free.pet.pet.gy) });
+      expect(free.dropped.y).toBeLessThan(380 - 50);
+      const floor = drop({}, to);
+      expect(floor.dropped).toEqual({ kind: 'drop', x: Math.round(floor.pet.pet.x) });
+    }
   });
 
   it('is set down where it is let go of, not dropped to the floor', () => {
