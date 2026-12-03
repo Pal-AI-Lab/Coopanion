@@ -1,6 +1,6 @@
 /**
  * Figure packs: the pet's body, as a directory with a `figure.json` manifest. Coo is one, built in
- * (`web/coo/`), and so are the whale maid (`web/whale/`) and Little Gemini (`web/little-gemini/`).
+ * (`web/coo/`), and so are the whale maid (`web/whale/`) and Gemini Chan (`web/kitten/`).
  *
  * A pack's code runs only inside the sandboxed figure frame (`web/figure-frame.html`): an opaque
  * origin that may fetch only its own pack's files (an installed pack's), talking to the pet page by `postMessage` alone. The body there is
@@ -51,6 +51,12 @@ export const PACK_NEEDS = ['windows'] as const;
 /** The range of `voice.pitch`, and of `effects.reach` in 256-unit squares. */
 export const VOICE_PITCH = { min: .5, max: 2 } as const;
 export const EFFECTS_REACH_MAX = 2;
+/**
+ * The range of a manifest's `intrinsicScale`, which widens the box the pet page holds the pack's body to
+ * (web/body-host.js BOX_MAX). Under 1 it would only tighten that box, so 1 is the least. The most has no derivation:
+ * at 4 a pack gets, at any size the person sets, the box a kit body has at four times that size.
+ */
+export const INTRINSIC_SCALE = { min: 1, max: 4 } as const;
 /** Most targets a pack declares, and most numbers one of them takes. */
 export const MOVES_MAX = 8;
 export const MOVE_PARAMS_MAX = 2;
@@ -153,6 +159,8 @@ export interface FigureManifest {
   voice: PackVoice;
   /** `reach`: how far past the body's box its effects are drawn, in 256-unit squares at its scale, each side. */
   effects: { reach: number };
+  /** How many times the kit's 256-unit square the body is drawn at; the page lets its box grow that much larger. */
+  intrinsicScale: number;
   bubble?: BubbleTheme;
 }
 
@@ -349,10 +357,11 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
   if (typeof needs === 'string') return needs;
   const voice = { pitch: within((raw.voice as Record<string, unknown> | undefined)?.pitch, VOICE_PITCH.min, VOICE_PITCH.max, 1) };
   const effects = { reach: within((raw.effects as Record<string, unknown> | undefined)?.reach, 0, EFFECTS_REACH_MAX, 0) };
+  const intrinsicScale = within(raw.intrinsicScale, INTRINSIC_SCALE.min, INTRINSIC_SCALE.max, 1);
   const bubble = bubbleOf(raw.bubble);
   return {
     manifest: MANIFEST_VERSION, api: raw.api as number, id: raw.id, version: typeof raw.version === 'string' ? raw.version : '0.0.0',
-    name, about, entry: raw.entry, export: raw.export, axes, presets, vocab, sounds, can: { walk: can.walk !== false }, moves, needs, voice, effects,
+    name, about, entry: raw.entry, export: raw.export, axes, presets, vocab, sounds, can: { walk: can.walk !== false }, moves, needs, voice, effects, intrinsicScale,
     ...(bubble ? { bubble } : {}),
     ...(typeof raw.author === 'string' ? { author: raw.author } : {}),
     ...(typeof raw.license === 'string' ? { license: raw.license } : {}),
@@ -370,7 +379,7 @@ export interface PackScan { packs: FigurePack[]; problems: PackProblem[] }
 export const BUILTIN_PACKS: ReadonlyArray<{ dir: string; base: string }> = [
   { dir: fileURLToPath(new URL('../web/coo/', import.meta.url)), base: '/web/coo/' },
   { dir: fileURLToPath(new URL('../web/whale/', import.meta.url)), base: '/web/whale/' },
-  { dir: fileURLToPath(new URL('../web/little-gemini/', import.meta.url)), base: '/web/little-gemini/' },
+  { dir: fileURLToPath(new URL('../web/kitten/', import.meta.url)), base: '/web/kitten/' },
 ];
 
 /** The built-in packs and those installed under `roots` (each subdirectory one pack); problems are worded in `language`. */

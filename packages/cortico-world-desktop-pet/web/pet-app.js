@@ -22,7 +22,7 @@ import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swa
 import { accentColors, announcePainted, bubbleCss, dressFloor, glowColor, lightWall, modeButton, setGlow } from './stage.js';
 import { bindAppearance } from './appearance.js';
 import { createMic } from './mic.js';
-import { runFrames } from './frame-loop.js';
+import { RESTING_FPS, runFrames } from './frame-loop.js';
 import { cssMs, growFrom } from './motion-frames.js';
 import { showHide } from './show-hide.js';
 import { motionLevel, setMotionChoice, watchMotion } from './motion-level.js';
@@ -2700,7 +2700,7 @@ stage.addEventListener('pointerdown', (e) => {
   body?.pointer('down', p);
   if (body?.hit(p)) { pressing = true; stage.setPointerCapture(e.pointerId); e.preventDefault(); }
 });
-const up = (e) => { pressing = false; body?.pointer('up', { x: e?.clientX ?? lastPointer.x, y: e?.clientY ?? lastPointer.y, t: e?.timeStamp ?? performance.now() }); stage.style.cursor = ''; };
+const up = (e) => { pressing = false; body?.pointer(e?.type === 'pointercancel' ? 'cancel' : 'up', { x: e?.clientX ?? lastPointer.x, y: e?.clientY ?? lastPointer.y, t: e?.timeStamp ?? performance.now() }); stage.style.cursor = ''; };
 /**
  * Most milliseconds a move onto another display waits for the page to take the window's new size
  * (within a pixel: fractional scales round it). The size normally arrives a frame or two after
@@ -2997,6 +2997,16 @@ function stepBackdrop(dt) {
 }
 
 /* ---------- loop ---------- */
+/** Frames a second while the window is hidden: the World hears of an arrival within a tenth of a second. */
+const HIDDEN_FPS = 10;
+/** The last error the frame loop logged, so one that keeps recurring is reported once, not per frame. */
+let frameErr = null;
+/**
+ * Frames whose timestamp was not past the one before (no time to step), and when that was last logged (ms):
+ * where these timestamps come from is not known yet. Logged at most once a minute, with the count so far. The first frame is
+ * left out: the loop starts its count at the page's clock, which may be ahead of the first frame's timestamp.
+ */
+let stalls = 0, stallLoggedAt = -Infinity, framed = false;
 /**
  * Frames per second: `prefs.frameRate` while the body moves (its layout's `moving`), changes figure, look or size, and
  * always while `lockFrameRate` is on, RESTING_FPS otherwise; a frame rate of 0, or one above the display's, draws on every display refresh. Each frame
@@ -3009,17 +3019,6 @@ function stepBackdrop(dt) {
  * Each frame advances the clock by the time since the frame before, in steps (frame-loop.js); the page's orders and
  * the body take every step, and only the last one is drawn.
  */
-const RESTING_FPS = 30;
-/** Frames a second while the window is hidden: the World hears of an arrival within a tenth of a second. */
-const HIDDEN_FPS = 10;
-/** The last error the frame loop logged, so one that keeps recurring is reported once, not per frame. */
-let frameErr = null;
-/**
- * Frames whose timestamp was not past the one before (no time to step), and when that was last logged (ms):
- * where these timestamps come from is not known yet. Logged at most once a minute, with the count so far. The first frame is
- * left out: the loop starts its count at the page's clock, which may be ahead of the first frame's timestamp.
- */
-let stalls = 0, stallLoggedAt = -Infinity, framed = false;
 function frame(steps, now, last) {
   const drawn = windowShown;
   if (framed && now <= last) {

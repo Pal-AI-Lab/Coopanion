@@ -102,6 +102,8 @@ const EXTENT = [20, 12, 236, 256];
 export const DEFAULT_HITS = [[128, 128, 108]];
 const DEFAULT_HALF_WIDTH = 104;
 const EDGE_INSET = 8;
+/** Where a picked-up body hangs from, in logo units: the scruff, over the middle line. */
+const SCRUFF_Y = 36;
 
 /* ---------- the live pet: simulation, rendering, pointer ---------- */
 /**
@@ -185,8 +187,16 @@ export function createPet(els, opts) {
     const face = !freeGround || Math.abs(x - pet.x) > 2 ? Math.sign(x - pet.x) || pet.facing : pet.facing;
     return clamp(x, minX(face), maxX(face));
   };
-  /** The highest ground line a free body stands on: its head stays on the stage. */
-  const minY = () => Math.min(floorY, 250 * S + 8);
+  /** The body's box in logo units: the figure's `extent`, else the kit's. */
+  const bodyBox = () => figureExtent() ?? EXTENT;
+  /** How far the box reaches above the ground line and below it (less than nothing for a box that ends above it), in stage pixels at rest. */
+  const above = () => (256 - bodyBox()[1]) * S;
+  const under = () => (bodyBox()[3] - 256) * S;
+  /** The lowest ground line a free body stands on: its box's bottom stays on the floor. */
+  const maxY = () => floorY - under();
+  /** The highest ground line a free body stands on: its box's top stays on the stage. */
+  const minY = () => Math.min(maxY(), above() + EDGE_INSET);
+  const clampY = (y) => clamp(y, minY(), maxY());
   /** Where the feet rest: the floor, or a free body's own ground line. */
   const groundY = () => (freeGround ? pet.gy : floorY);
   /** Detail for a walk's events: a free body says how far down it stands. */
@@ -202,9 +212,7 @@ export function createPet(els, opts) {
       if (opts.enter === 'drop') { pet.fy = -8; pet.vy = 0; pet.vx = 0; pet.airKind = 'drop'; setMode('air'); }
     }
     pet.x = clamp(pet.x, minX(), maxX());
-    pet.target = walkEnd(pet.target);
-    pet.gy = freeGround ? clamp(pet.gy, minY(), floorY) : floorY;
-    pet.targetY = freeGround ? clamp(pet.targetY, minY(), floorY) : floorY;
+    pet.gy = freeGround ? clampY(pet.gy) : floorY;
     if (pet.mode !== 'air' && pet.mode !== 'drag') pet.fy = pet.gy;
   }
 
@@ -251,7 +259,7 @@ export function createPet(els, opts) {
     return pet.x - minX(-1) > maxX(1) - pet.x ? minX(-1) : maxX(1);
   }
   /** A ground line to walk to: anywhere for a free body, else where it stands. */
-  const pickY = () => (freeGround ? rnd(minY(), floorY) : pet.gy);
+  const pickY = () => (freeGround ? rnd(minY(), maxY()) : pet.gy);
 
   /** Runs a motion. Returns false when the body cannot take it now (in the air, being dragged). */
   function act(a) {
@@ -343,13 +351,14 @@ export function createPet(els, opts) {
   function walkTo(x, run, walkId, y) {
     if (busy()) return false;
     if (pet.mode === 'sleep' || pet.mode === 'sit') setMode('wake', { startle: true });
-    const target = walkEnd(x);
-    const targetY = freeGround && typeof y === 'number' && Number.isFinite(y) ? clamp(y, minY(), floorY) : pet.gy;
+    const targetY = freeGround && typeof y === 'number' && Number.isFinite(y) ? y : pet.gy;
     pet.expr = null;
-    if (Math.hypot(target - pet.x, targetY - pet.gy) < 2) { onEvent('arrived', { walkId, ...at() }); return true; }
-    setMode(run ? 'run' : 'walk', { target, targetY, walkId });
+    if (Math.hypot(walkEnd(x) - pet.x, walkTarget(targetY) - pet.gy) < 2) { onEvent('arrived', { walkId, ...at() }); return true; }
+    setMode(run ? 'run' : 'walk', { target: x, targetY, walkId });
     return true;
   }
+  /** Where a walk's ground line target is reached: a free body's within its bounds as they are now. */
+  const walkTarget = (y) => (freeGround ? clampY(y) : pet.gy);
 
   /** Stops the walk `walkId` where the pet stands; it reports the walk 'interrupted'. A finished walk is left alone. */
   function stopWalk(walkId) {
@@ -404,7 +413,7 @@ export function createPet(els, opts) {
     A = anchors();
     const m = pet.mode, mt = pet.modeT;
     // an extent that follows the skin, or a lopsided body turning round, can widen the body where it stands; carried and flying bodies keep to the edges on their own
-    if (m !== 'drag' && m !== 'air') { pet.x = clamp(pet.x, minX(), maxX()); pet.target = walkEnd(pet.target); }
+    if (m !== 'drag' && m !== 'air') pet.x = clamp(pet.x, minX(), maxX());
     let sqT = 0, strideT = 0, liftT = 0, leanT = 0, sitT = 0, bobT = 0, rate = 0, lookT = [0, 0], tiltT = 0;
     let tk = 160, tc = 12, drowseT = 0;
     const still = !!opts.still?.();
@@ -438,7 +447,8 @@ export function createPet(els, opts) {
       case 'walk': case 'run': {
         // held still: the walk waits where it is, standing, and goes on once released
         if (still) { pet.speed = 0; lookT = track(); break; }
-        const run = m === 'run', d = pet.target - pet.x, dy = pet.targetY - pet.gy, dist = Math.hypot(d, dy), dir = Math.sign(d) || pet.facing;
+        // the target is kept as asked and resolved each step: a body that widens on the way and narrows again still ends at the edge it was sent to
+        const run = m === 'run', d = walkEnd(pet.target) - pet.x, dy = walkTarget(pet.targetY) - pet.gy, dist = Math.hypot(d, dy), dir = Math.sign(d) || pet.facing;
         // a free body walking up or down the stage keeps the way it faces
         if (!freeGround || Math.abs(d) > 2) pet.facing = dir;
         const vMax = run ? 250 : 78;
@@ -526,11 +536,11 @@ export function createPet(els, opts) {
           pet.gvy *= Math.exp(-dt * 1.2);
           pet.gy += pet.gvy * dt; pet.fy += pet.gvy * dt;
           if (pet.gy < minY()) { pet.fy += minY() - pet.gy; pet.gy = minY(); pet.gvy = Math.abs(pet.gvy) * .55; pet.sqv += .6; }
-          if (pet.gy > floorY) { pet.fy -= pet.gy - floorY; pet.gy = floorY; pet.gvy = -Math.abs(pet.gvy) * .55; pet.sqv += .6; }
+          if (pet.gy > maxY()) { pet.fy -= pet.gy - maxY(); pet.gy = maxY(); pet.gvy = -Math.abs(pet.gvy) * .55; pet.sqv += .6; }
         }
         if (pet.x < minX()) { pet.x = minX(); pet.vx = Math.abs(pet.vx) * .55; pet.sqv += .6; }
         if (pet.x > maxX()) { pet.x = maxX(); pet.vx = -Math.abs(pet.vx) * .55; pet.sqv += .6; }
-        if (pet.fy - 250 * S < 0 && pet.vy < 0) { pet.fy = 250 * S; pet.vy = Math.abs(pet.vy) * .3; }
+        if (pet.fy - above() < 0 && pet.vy < 0) { pet.fy = above(); pet.vy = Math.abs(pet.vy) * .3; }
         sqT = -Math.min(.12, Math.abs(pet.vy) / 6000);
         tiltT = clamp(pet.vx * .025, -30, 30);
         tk = 70; tc = 8;
@@ -567,7 +577,7 @@ export function createPet(els, opts) {
       }
       case 'drag': {
         pet.dx = lerp(pet.dx, pointer.x, ease(28, dt));
-        pet.dy = lerp(pet.dy, Math.min(pointer.y, floorY - 245 * S), ease(28, dt));
+        pet.dy = lerp(pet.dy, pointer.y, ease(28, dt));
         tiltT = clamp(pointer.vx * .035, -40, 40); tk = 90; tc = 5;
         if (Math.abs(pointer.vx) > 500 && T > pet.sfxAt) { play('squeak', 'touch'); pet.sfxAt = T + rnd(.4, .7); }
         break;
@@ -712,7 +722,7 @@ export function createPet(els, opts) {
     const br = Math.sin(T * (pet.mode === 'sleep' ? 1.7 : 2.4));
     const sx = (1 + pet.sq * .7) * (1 - .05 * pet.stretch) * (1 - .009 * br);
     const sy = (1 - pet.sq) * (1 + .09 * pet.stretch) * (1 + .016 * br);
-    const ax = 128, ay = drag ? 36 : 256;
+    const ax = 128, ay = drag ? SCRUFF_Y : 256;
     let AX = drag ? pet.dx : pet.x, AY = drag ? pet.dy : pet.fy;
     if (fc.shake) AX += Math.sin(T * 60) * 1.4;
     else if (pet.pulse?.kind === 'shiver') AX += Math.sin(T * 75) * 1.1 * envelope((T - pet.pulse.t0) / pet.pulse.dur, .08, .85);
@@ -720,6 +730,11 @@ export function createPet(els, opts) {
     const kx = S * pet.faceVis * sx, ky = S * sy, lean = pet.lean * pet.faceVis;
     const rot = custom?.groupTilt ? custom.groupTilt(pet.mode, pet.tilt, lean) : pet.tilt + lean;
     pet.xf = { AX, AY, ax, ay, kx, ky, rot };
+    if (drag) {
+      // a held body comes down to the floor and no lower, wherever it hangs from and however it is turned
+      const held = stageBox(bodyBox()), over = held.y + held.h - floorY;
+      if (over > 0) { AY -= over; pet.dy -= over; pet.xf.AY = AY; }
+    }
     const extent = figureExtent();
     if (!drag && extent && Math.min(...sideReach(extent)) < DEFAULT_HALF_WIDTH) {
       // A figure narrow on either side can travel closer to that edge. Fit its transformed outline in the stage.
@@ -745,7 +760,7 @@ export function createPet(els, opts) {
       face: fname, mode: pet.mode, modeT: pet.modeT, talk: pet.talkK, status: pet.status, drowse: pet.drowse, sit: pet.sitK, facing: pet.faceVis, tilt: pet.tilt, lean, groupRot: rot, gesture,
     });
 
-    const footY = drag ? pet.dy + 220 * S * 1.09 : pet.fy;
+    const footY = drag ? pet.dy + (256 - SCRUFF_Y) * S * 1.09 : pet.fy;
     // a free body held up casts its shadow just under it, there being no floor below it to fall to
     const shadowY = freeGround && drag ? footY + 40 * S : groundY();
     const k = clamp(1 - (shadowY - footY) / 420, .3, 1);
@@ -789,7 +804,7 @@ export function createPet(els, opts) {
   }
   /** Picks the body up by the scruff; it then follows the pointer until let go of. */
   function grab() {
-    const scruff = toStage(128, 36);
+    const scruff = toStage(128, SCRUFF_Y);
     pet.expr = null;
     setMode('drag', { dx: scruff.x, dy: scruff.y });
     play('grab', 'touch');
@@ -829,7 +844,8 @@ export function createPet(els, opts) {
     }
     return (pet.cursor = over ? 'grab' : '');
   }
-  function pointerUp(p) {
+  /** Lets go of the body; a `cancelled` press (the system took the pointer) is no tap. */
+  function pointerUp(p, cancelled = false) {
     pet.cursor = '';
     if (!press) return;
     if (pet.mode === 'drag') {
@@ -839,8 +855,9 @@ export function createPet(els, opts) {
       pet.x = clamp(foot.x, minX(), maxX());
       const speed = Math.hypot(v.x, v.y);
       if (freeGround) {
-        // set down where it was let go of; a throw tosses it on across the stage, higher the faster it went
-        pet.gy = clamp(foot.y, minY(), floorY); pet.fy = Math.min(pet.gy, foot.y);
+        // set down where it was let go of, its box's bottom where it was held; a throw tosses it on across the stage, higher the faster it went
+        const held = stageBox(bodyBox()), low = held.y + held.h - under();
+        pet.gy = clampY(low); pet.fy = Math.min(pet.gy, foot.y);
         pet.vx = clamp(v.x, -1800, 1800); pet.gvy = clamp(v.y, -1800, 1800) * .6; pet.vy = -Math.min(1400, speed * .6);
       } else {
         pet.fy = Math.min(floorY, foot.y);
@@ -850,7 +867,7 @@ export function createPet(els, opts) {
       if (speed > 700) play('whoosh', 'move');
       setMode('air');
       onEvent('touch', { kind: speed > 700 ? 'throw' : 'drop', x: Math.round(pet.x) });
-    } else if (now(p) - press.t < 400) {
+    } else if (!cancelled && now(p) - press.t < 400) {
       if (pet.mode === 'sleep' || pet.mode === 'sit') {
         const wasAsleep = pet.mode === 'sleep';
         setMode('wake', { startle: true }); pet.sqv -= 2.2; pet.nextAt = T + 2.4;
@@ -876,8 +893,8 @@ export function createPet(els, opts) {
     if (pet.mode !== 'drag') return;
     Object.assign(pointer, { x: p.x, y: p.y, vx: 0, samples: [] });
     pet.x = clamp(p.x, minX(), maxX());
-    pet.fy = Math.min(floorY, p.y + 220 * S);
-    if (freeGround) pet.gy = clamp(pet.fy, minY(), floorY);
+    pet.fy = Math.min(freeGround ? maxY() : floorY, p.y + (256 - SCRUFF_Y) * S);
+    if (freeGround) pet.gy = clampY(pet.fy);
     pet.vx = 0; pet.vy = 0; pet.gvy = 0;
     pet.airKind = 'drop';
     setMode('air');
@@ -930,8 +947,8 @@ export function createPet(els, opts) {
       return !!press || MOVING_MODES.has(pet.mode) || !!pet.pulse || Math.abs(pet.faceVis - pet.facing) > .05;
     },
     get time() { return T; },
-    /** The stage, and where the body's middle may stand as it faces now (`minX`, `maxX`) and as high as it may stand (`minY`). */
-    get bounds() { return { W, H, floorY, S, minX: minX(), maxX: maxX(), minY: minY() }; },
+    /** The stage, where the body's middle may stand as it faces now (`minX`, `maxX`), and the highest and lowest ground lines of a free body (`minY`, `maxY`). */
+    get bounds() { return { W, H, floorY, S, minX: minX(), maxX: maxX(), minY: minY(), maxY: maxY() }; },
     /** Where a walk to the left ends at the farthest (`minX`), and one to the right (`maxX`). */
     get walkBounds() { return { minX: minX(-1), maxX: maxX(1) }; },
     /** A free body stands anywhere on the stage (`opts.ground`). */
@@ -986,7 +1003,7 @@ const SVGNS = 'http://www.w3.org/2000/svg';
  * more style for the frame's document (a figure's own classes) and `opts.skinCss(skin)` the style that follows the skin.
  * `opts.moves` answers the pack's own targets (its manifest's `moves`): `{ id: (params, bounds) => ({ x, y? }) | null }`
  * gives the stage point to walk to for those params (bounds as `bounds()` gives them, with `minX` and `maxX` where a
- * walk to the left and to the right ends at the farthest, and `minY`);
+ * walk to the left and to the right ends at the farthest, and `minY` and `maxY`);
  * null, or a target it does not name, answers the move `busy`.
  *
  * The body takes these calls from the page: step(dt, draw), layout(), do(word), walk(x, run, id), stopWalk(id), pointer(type, p),
@@ -1034,7 +1051,7 @@ export function createBody(host, opts) {
     pointer(type, p) {
       if (type === 'down') ctl.pointerDown(p);
       else if (type === 'move') ctl.pointerMove(p);
-      else if (type === 'up' || type === 'cancel') ctl.pointerUp(p);
+      else if (type === 'up' || type === 'cancel') ctl.pointerUp(p, type === 'cancel');
       else if (type === 'leave') ctl.pointerLeave();
     },
     drop: ctl.dropAt,
@@ -1043,9 +1060,9 @@ export function createBody(host, opts) {
     place(x, facing, y) {
       if (ctl.pet.mode === 'drag' || ctl.pet.mode === 'air') return;
       if (facing === 1 || facing === -1) ctl.pet.facing = ctl.pet.faceVis = facing;
-      const { minX, maxX, minY, floorY } = ctl.bounds;
+      const { minX, maxX, minY, maxY } = ctl.bounds;
       ctl.pet.x = ctl.pet.target = clamp(x, minX, maxX);
-      if (ctl.freeGround && typeof y === 'number' && Number.isFinite(y)) ctl.pet.gy = ctl.pet.targetY = ctl.pet.fy = clamp(y, minY, floorY);
+      if (ctl.freeGround && typeof y === 'number' && Number.isFinite(y)) ctl.pet.gy = ctl.pet.targetY = ctl.pet.fy = clamp(y, minY, maxY);
     },
     set(s) {
       if (s.roam) ctl.setRoam(s.roam);

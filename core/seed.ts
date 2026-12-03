@@ -34,8 +34,8 @@ export const personaFile = (id: PersonaId, language: Language) => join(SEED_DIR,
  * still exactly as a version seeded it, which becomes the same persona in the config's `language`
  * (`followLanguage`), a config of computer use as its own World (`worlds.cua`), whose section, whether
  * it was on included, moves to `worlds.desktop-pet.cua`, a config without a computer-use `permission`, which
- * keeps the `ask-each-turn` it had before new installs got `ask-once`, and the keys Cortico 0.2.0 renamed
- * (`moveTerminalToConsole`).
+ * keeps the `ask-each-turn` it had before new installs got `ask-once`, the keys Cortico 0.2.0 renamed
+ * (`moveTerminalToConsole`), and the cat girl's pack id from 0.2.26 and 0.2.27 (`renameKitten`).
  */
 export function seed(home: string, language: Language): void {
   const deploy = join(home, DEPLOYMENT);
@@ -68,6 +68,7 @@ export function seed(home: string, language: Language): void {
     moveCuaIntoPet(config);
     keepCuaAsking(config);
     moveTerminalToConsole(deploy, config);
+    renameKitten(config);
   }
 }
 
@@ -97,6 +98,19 @@ function moveTerminalToConsole(deploy: string, file: string): void {
   if (changed) writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
   const prompts = join(deploy, 'worlds', 'terminal');
   if (existsSync(prompts) && !existsSync(join(deploy, 'worlds', 'console'))) renameSync(prompts, join(deploy, 'worlds', 'console'));
+}
+
+/** The cat girl's pack, `little-gemini` in 0.2.26 and 0.2.27, is `kitten`: skin, saved looks and figureScales follow. */
+function renameKitten(file: string): void {
+  const config = JSON.parse(readTextFile(file)) as WorldSections;
+  const pet = config.worlds?.['desktop-pet'];
+  if (!pet) return;
+  const skins = [pet.skin, ...(Array.isArray(pet.looks) ? pet.looks.map((l) => (l as { skin?: unknown } | null)?.skin) : [])];
+  let changed = false;
+  for (const s of skins) if ((s as Section | undefined)?.figure === 'little-gemini') { (s as Section).figure = 'kitten'; changed = true; }
+  const scales = pet.figureScales as Section | undefined;
+  if (scales && typeof scales === 'object' && 'little-gemini' in scales) { scales.kitten ??= scales['little-gemini']; delete scales['little-gemini']; changed = true; }
+  if (changed) writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
 }
 
 /** `worlds.cua` becomes `worlds.desktop-pet.cua`; a key already there stays as it is. */

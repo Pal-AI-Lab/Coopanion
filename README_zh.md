@@ -45,7 +45,7 @@ Coopanion 是一只住在屏幕底边的桌宠，名叫 Coo。它在底边走来
 - Coo 会记住你。它对你的了解写在 `PARTNER.md`，更长的记忆按主题和日期整理。电脑上有 Git 时，Coo 改过的文字都留有历史版本；Windows 版自带 Git，macOS 和 Linux 用系统里装的 Git。
 - 你允许后，Coo 可以看屏幕、点击、打字、切换窗口。这个功能默认关着，什么时候问你可以自己定；你一动鼠标或键盘它就先停手，按说话键开口能直接打断它。
 - Coo 在想事情、看文件、搜索、写东西或操作电脑时，头顶会冒出对应的小图标。
-- 形象可以选 Coo，或者 **DeepSeek 大肥鱼**（会动的鲸鱼娘，八套厂商配色，三套衣服），或者**小哈基米**（会动的猫娘，五套配色）；别的形象包在「装扮」页导入，见[形象包兼容承诺](packages/cortico-world-desktop-pet/README.md#形象包兼容承诺)。
+- 形象可以选 Coo，或者**大肥鱼**（会动的鲸鱼娘，八套厂商配色，三套衣服），或者**哈基米**（会动的猫娘，五套配色）；别的形象包在「装扮」页导入，见[形象包兼容承诺](packages/cortico-world-desktop-pet/README.md#形象包兼容承诺)。
 - Coo 有奶Coo、灯、杯、铸、心、冬等配色，头顶可以戴帽子、兽耳或光环，耳侧可以挂耳机、耳环或蝴蝶结，还有眼镜和颈饰。桌宠、气泡和字的大小分开调。
 - 跟 Coo 说几点或者几分钟后提醒你，它会定好闹钟。
 - 在「World 扩展 → 扩展市场」装 World，比如 QQ 机器人、画室和小游戏。
@@ -212,7 +212,7 @@ App Store 在前台时，Coo 会退到其他窗口后面，免得挡住购买时
 | 对话 | 聊天记录、打字、图片 |
 | World 扩展 | 已装的 World、分组和排序，扩展市场 |
 
-「用量与成本」的「按 World」明细会按来源分摊一次请求的 token 和费用，参与这次请求的每个 World 都计一次调用。没有 World 来源的用量列在「未归属」。
+「用量与成本」的「按 World」明细会按来源分摊一次请求的 token 和费用，参与这次请求的每个 World 都计一次调用。没有 World 来源的用量列在「未归属」。用量时间序列在各个粒度下都能按 World 拆分；调用次数不能，因为一次调用可能计入多个 World。
 
 「习惯 → 显示」里的「动态效果」管设置窗口和桌宠的界面动画，三档一起作用于两边：高全部保留；中去掉回弹和装饰性的小动作，列表换位改为淡入淡出；低只留颜色变化和表示「正在进行」的指示（转圈、进度条、思考点），其余直接到位。默认跟随系统的「减少动态效果」：系统要求减少时为低，否则为高。Coo 自己的走动不受它影响。
 
@@ -367,4 +367,4 @@ Coopanion 用 [Cortico](https://github.com/Pal-AI-Lab/Cortico) 组装：Cortico 
 
 [AGPL-3.0-or-later](LICENSE)，按第 7 条附加许可：允许与 Steam 版加载的 Steamworks API 库链接。0.1.10 及之前发布的版本是 MIT。框架 Cortico 是 MIT，以子模块随附。提 PR 前请看 [CONTRIBUTING.md](CONTRIBUTING.md)，第一次提交需要签[贡献者许可协议](CLA.md)。
 
-DeepSeek 大肥鱼形象和小哈基米形象（`packages/cortico-world-desktop-pet/web/whale/`、`web/little-gemini/` 下的贴图）不在 AGPL 授权范围内，来源和各家标志的说明见[桌宠 World 的第三方声明](packages/cortico-world-desktop-pet/THIRD_PARTY_NOTICES.md)。随附或运行时下载的第三方组件：Electron（MIT）、Cortico（MIT）、sherpa-onnx（Apache-2.0）、FunASR 的 SenseVoiceSmall 模型（[FunASR 模型开源协议](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)，用到时下载）、OpenAI 的 Whisper small 模型（MIT，用到时下载）、koffi（MIT）、jpeg-js（BSD-3-Clause）、pnpm（MIT），Windows 版还带有 Git for Windows 的 MinGit（GPL-2.0）；各家模型服务的标志取自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT，标志归各自公司所有，只用来标明是哪家服务）。
+大肥鱼形象和哈基米形象（`packages/cortico-world-desktop-pet/web/whale/`、`web/kitten/` 下的贴图）不在 AGPL 授权范围内，来源和各家标志的说明见[桌宠 World 的第三方声明](packages/cortico-world-desktop-pet/THIRD_PARTY_NOTICES.md)。随附或运行时下载的第三方组件：Electron（MIT）、Cortico（MIT）、sherpa-onnx（Apache-2.0）、FunASR 的 SenseVoiceSmall 模型（[FunASR 模型开源协议](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)，用到时下载）、OpenAI 的 Whisper small 模型（MIT，用到时下载）、koffi（MIT）、jpeg-js（BSD-3-Clause）、pnpm（MIT），Windows 版还带有 Git for Windows 的 MinGit（GPL-2.0）；各家模型服务的标志取自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT，标志归各自公司所有，只用来标明是哪家服务）。
