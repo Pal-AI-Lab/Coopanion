@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Manifest `intrinsicScale` (0.25–4, 1 by default): how many times the kit's 256-unit square a body is drawn at; the pet page lets its box grow that much larger before cutting it, and a box past the limit keeps its middle (it kept its top left corner, so a large body's right side and bottom let clicks through to the desktop).
+- Manifest `intrinsicScale` (1–4, 1 by default): how many times the kit's 256-unit square a body is drawn at; the pet page lets its box grow that much larger before cutting it, and a box past the limit keeps its middle (it kept its top left corner, so a large body's right side and bottom let clicks through to the desktop).
 - A free kit body's highest and lowest ground lines come from its `extent` (the kit's box without one): its box's top stays on the stage and its bottom on the floor, standing, walking, thrown and dropped on another display; they were fixed for Coo's shape (250 and 245 units). A held body comes down to the floor and no lower, and is set down with its box's bottom where it was held. `bounds` carry `maxY`.
 - A walk keeps its target as asked and finds where it ends each step, for the body's width then: a body wider on the way (a stretched flight) still ends at the edge it was sent to. It used to keep the end it found while wide.
 - `pointer('cancel')` lets go of a held body like `up` and is no tap; the pet page sends it on `pointercancel` (it sent `up`).
