@@ -24,6 +24,7 @@ const READY_MS = 20_000;
 /**
  * The longest side of a body's box, in 256-unit squares at the body's scale: the kit squashes a body up to 1.33
  * wide and stretches it to 1.5 tall (squash, drag stretch and breath together), and a box turned any way grows by √2.
+ * A pack that draws larger than the kit's square says how much larger in its manifest (`intrinsicScale`).
  */
 const BOX_MAX = 1.5 * Math.SQRT2;
 /**
@@ -44,15 +45,17 @@ const num = (v, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? 
 const clampTo = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /**
- * A body's layout report as the page takes it (`size`: the stage, { W, H, S }): numbers where numbers belong, and the limits above.
+ * A body's layout report as the page takes it (`size`: the stage, { W, H, S }; `scale`: the pack's `intrinsicScale`):
+ * numbers where numbers belong, and the limits above. A box past the longest side keeps its middle.
  * `y`, where a body that stands off the floor has its feet, is kept only when the body gives one.
  */
-export function readLayout(l, size) {
+export function readLayout(l, size, scale) {
   if (!l || typeof l !== 'object') return null;
-  const { W, H, S } = size, side = 256 * S * BOX_MAX;
+  const { W, H, S } = size, side = 256 * S * BOX_MAX * scale;
   const b = l.box ?? {};
-  const w = clampTo(num(b.w), 0, side), h = clampTo(num(b.h), 0, side);
-  const x0 = clampTo(num(b.x), -w, W), y0 = clampTo(num(b.y), -h, H);
+  const bw = Math.max(0, num(b.w)), bh = Math.max(0, num(b.h));
+  const w = Math.min(bw, side), h = Math.min(bh, side);
+  const x0 = clampTo(num(b.x) + (bw - w) / 2, -w, W), y0 = clampTo(num(b.y) + (bh - h) / 2, -h, H);
   const box = { x: Math.max(0, x0), y: Math.max(0, y0), w: Math.min(W, x0 + w) - Math.max(0, x0), h: Math.min(H, y0 + h) - Math.max(0, y0) };
   const pt = (p) => ({ x: clampTo(num(p?.x), 0, W), y: clampTo(num(p?.y), 0, H) });
   return {
@@ -231,7 +234,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
         if (Array.isArray(m.words)) words = pack.vocab.map((w) => w.id).filter((id) => m.words.includes(id));
         resolve(body);
       } else if (m.t === 'frame' && ready) {
-        layout = readLayout(m.layout, size);
+        layout = readLayout(m.layout, size, pack.intrinsicScale);
         z = typeof m.z === 'string' ? m.z : null;
         for (const s of Array.isArray(m.sounds) ? m.sounds : []) {
           if (typeof s?.name === 'string') onSound?.(s.name.slice(0, 64), typeof s.kind === 'string' ? s.kind : '', ...(Array.isArray(s.args) ? s.args.filter((a) => typeof a === 'number' || typeof a === 'boolean') : []));

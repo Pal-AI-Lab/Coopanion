@@ -51,6 +51,8 @@ export const PACK_NEEDS = ['windows'] as const;
 /** The range of `voice.pitch`, and of `effects.reach` in 256-unit squares. */
 export const VOICE_PITCH = { min: .5, max: 2 } as const;
 export const EFFECTS_REACH_MAX = 2;
+/** The range of a manifest's `intrinsicScale`. */
+export const INTRINSIC_SCALE = { min: .25, max: 4 } as const;
 /** Most targets a pack declares, and most numbers one of them takes. */
 export const MOVES_MAX = 8;
 export const MOVE_PARAMS_MAX = 2;
@@ -153,6 +155,8 @@ export interface FigureManifest {
   voice: PackVoice;
   /** `reach`: how far past the body's box its effects are drawn, in 256-unit squares at its scale, each side. */
   effects: { reach: number };
+  /** How many times the kit's 256-unit square the body is drawn at; the page lets its box grow that much larger. */
+  intrinsicScale: number;
   bubble?: BubbleTheme;
 }
 
@@ -349,10 +353,11 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
   if (typeof needs === 'string') return needs;
   const voice = { pitch: within((raw.voice as Record<string, unknown> | undefined)?.pitch, VOICE_PITCH.min, VOICE_PITCH.max, 1) };
   const effects = { reach: within((raw.effects as Record<string, unknown> | undefined)?.reach, 0, EFFECTS_REACH_MAX, 0) };
+  const intrinsicScale = within(raw.intrinsicScale, INTRINSIC_SCALE.min, INTRINSIC_SCALE.max, 1);
   const bubble = bubbleOf(raw.bubble);
   return {
     manifest: MANIFEST_VERSION, api: raw.api as number, id: raw.id, version: typeof raw.version === 'string' ? raw.version : '0.0.0',
-    name, about, entry: raw.entry, export: raw.export, axes, presets, vocab, sounds, can: { walk: can.walk !== false }, moves, needs, voice, effects,
+    name, about, entry: raw.entry, export: raw.export, axes, presets, vocab, sounds, can: { walk: can.walk !== false }, moves, needs, voice, effects, intrinsicScale,
     ...(bubble ? { bubble } : {}),
     ...(typeof raw.author === 'string' ? { author: raw.author } : {}),
     ...(typeof raw.license === 'string' ? { license: raw.license } : {}),
