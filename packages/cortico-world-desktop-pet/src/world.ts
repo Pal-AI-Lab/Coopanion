@@ -308,7 +308,6 @@ interface PendingAsk {
 interface TouchBatch {
   kind: string;
   part?: string;
-  interaction?: string;
   count: number;
   woke: boolean;
   asleep: boolean;
@@ -1545,14 +1544,13 @@ export class DesktopPetWorld implements World {
     if (!this.cfg.touch.enabled) return;
     const kind = String(msg.kind);
     if (kind === 'grab') return;
-    // a part the pack lists, and a contact action from its words, only for a touch on that part
-    const part = (kind === 'poke' || kind === 'pet') && this.currentPack()?.manifest.parts.some((p) => p.id === msg.part) ? String(msg.part) : undefined;
-    const interaction = part && kind === 'poke' && this.vocab().some(word => word.id === msg.interaction) ? String(msg.interaction) : undefined;
+    // the part a poke landed on, when the pack's manifest lists it
+    const part = kind === 'poke' && this.currentPack()?.manifest.parts.some((p) => p.id === msg.part) ? String(msg.part) : undefined;
     if (kind === 'crash' && this.touch && (this.touch.kind === 'throw' || this.touch.kind === 'drop')) {
       this.touch.crashed = true;
       return;
     }
-    if (this.touch && this.touch.kind === kind && this.touch.part === part && this.touch.interaction === interaction && kind !== 'throw' && kind !== 'drop') {
+    if (this.touch && this.touch.kind === kind && this.touch.part === part && kind !== 'throw' && kind !== 'drop') {
       this.touch.count++;
       this.touch.woke ||= msg.woke === true;
       clearTimeout(this.touch.timer);
@@ -1561,7 +1559,7 @@ export class DesktopPetWorld implements World {
     }
     if (this.touch) this.flushTouch();
     this.touch = {
-      kind, part, interaction, count: 1, woke: msg.woke === true, asleep: msg.asleep === true, crashed: false,
+      kind, part, count: 1, woke: msg.woke === true, asleep: msg.asleep === true, crashed: false,
       x: typeof msg.x === 'number' ? msg.x : null,
       timer: setTimeout(() => this.flushTouch(), TOUCH_MERGE_MS),
     };
@@ -1577,7 +1575,7 @@ export class DesktopPetWorld implements World {
     let text: string;
     switch (t.kind) {
       case 'poke': text = t.woke ? m.pokedAwake(u) : m.poked(u, t.count); break;
-      case 'pet': text = t.asleep ? m.pettedAsleep(u) : m.petted(u, t.count, !!t.part); break;
+      case 'pet': text = t.asleep ? m.pettedAsleep(u) : m.petted(u, t.count); break;
       case 'throw': text = m.thrown(u, t.crashed); break;
       case 'drop': text = m.dropped(u, t.x !== null && this.screen ? pct(t.x / this.screen.w) : null, t.crashed); break;
       case 'crash': text = m.crashed; break;
@@ -1586,8 +1584,8 @@ export class DesktopPetWorld implements World {
     const wakes = !this.touchWoke && touchWakes(this.cfg.touch, t.kind);
     if (wakes) this.touchWoke = true;
     const part = t.part && this.currentPack()?.manifest.parts.find((p) => p.id === t.part);
-    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text, part ? modelName(part.name, part.id, this.language) : undefined, t.interaction), wakes ? 'debounce' : 'piggyback',
-      { meta: { touch: { kind: t.kind, ...(t.part && { part: t.part }), ...(t.interaction && { interaction: t.interaction }), count: t.count, woke: t.woke, crashed: t.crashed } } });
+    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text, part ? modelName(part.name, part.id, this.language) : undefined), wakes ? 'debounce' : 'piggyback',
+      { meta: { touch: { kind: t.kind, ...(t.part && { part: t.part }), count: t.count, woke: t.woke, crashed: t.crashed } } });
   }
 
   /**

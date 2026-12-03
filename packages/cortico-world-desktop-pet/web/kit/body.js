@@ -155,8 +155,7 @@ const SCRUFF_Y = 36;
  * `figure.drawsPose: true` has the figure draw its own turn, squash, stretch, breath, shake and tilt: the group is
  * only moved and scaled, and `extent`, `outline`, `hits` and `anchors` are as drawn, its turn included.
  * `figure.poke(p)`, if present, answers a short press at logo point `p` in place of the kit's own reaction, and may
- * return `{ part, interaction }`: the part pressed (one of the manifest's `parts`) and the word whose contact the
- * press completed, both carried by the touch event.
+ * return `{ part }`: the part pressed (one of the manifest's `parts`), carried by the touch event.
  * `figure.particles: false` leaves out the kit's hearts, tears, z's, notes and dust.
  * `figure.holdsAltitude: true` sets a free body dropped onto another display (`dropAt`) down where it is, without a fall.
  * `figure.setSkin(skin)` hears each skin change.
@@ -919,8 +918,7 @@ export function createPet(els, opts) {
         if (asleep || pet.mode === 'sit') setMode('wake', { startle: false });
         const said = custom.poke(fromStage(p));
         const part = typeof said?.part === 'string' ? said.part : undefined;
-        const interaction = part && typeof said.interaction === 'string' ? said.interaction : undefined;
-        onEvent('touch', { kind: 'poke', ...(part && { part }), ...(interaction && { interaction }), ...(asleep && { woke: true }) });
+        onEvent('touch', { kind: 'poke', ...(part && { part }), ...(asleep && { woke: true }) });
         press = null;
         return;
       }

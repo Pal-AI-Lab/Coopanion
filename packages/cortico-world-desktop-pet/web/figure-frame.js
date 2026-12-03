@@ -39,9 +39,8 @@
  *   kept from the bot) and `dispose()`. Only `step`, `layout` and `do` are required.
  * - events (`emit`): `arrived` and `interrupted` ({ walkId, x, y?, by }) for `walk` and `move` (`by`: a short word on what
  *   stopped it, which the bot reads; `drag` when it was picked up), `done` ({ word }) for a word
- *   that ends on its own, `touch` ({ kind: poke | pet | grab | drop | throw | crash, part?, interaction? }: a poke or pet may
- *   name the part it landed on, one of the manifest's `parts`, and a poke on a part the word of the body's vocabulary
- *   whose contact it completed), `mode` ({ mode }).
+ *   that ends on its own, `touch` ({ kind: poke | pet | grab | drop | throw | crash, part? }: a poke may name the part it
+ *   landed on, one of the manifest's `parts`), `mode` ({ mode }).
  *
  * Messages in: `init { entry, export, base, model, scheme, start, theme, bounds, language }` (the app language,
  * for the frame's own error messages), then `tick { dt, draw }`

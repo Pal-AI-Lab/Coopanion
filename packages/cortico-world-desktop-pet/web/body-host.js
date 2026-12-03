@@ -11,6 +11,8 @@
  *   its clickable area over the screen and swallow clicks meant for the windows underneath;
  * - a touch (poke, pat, pick-up, throw) counts only right after the page passed it pointer input
  *   (TOUCH_MS), and a crash only after a throw: a pack cannot make up touches that wake the bot;
+ * - a touch carries on only the fields a touch has (readTouch): the page sends it to the World as a message of
+ *   its own, and a pack cannot put another message's type or text into it;
  * - the bubble's spot and the hover buttons' point stay on the stage;
  * - the windows on the desktop go only to a pack whose manifest `needs` them.
  *
@@ -113,6 +115,20 @@ export function haloRect(layout, size, reach = 7, fx = 0, held = null) {
   const down = haloSpan(b.y, b.h, Math.max(room, b.h * HALO_PAD), Math.ceil(size.H), held && { lo: held.y, hi: held.y + held.h });
   const w = across.hi - across.lo, h = down.hi - down.lo;
   return w > 0 && h > 0 ? { x: across.lo, y: down.lo, w, h } : null;
+}
+
+/**
+ * A touch a body reports, as the page passes it on: its kind and what the contract gives one (figure-frame.js: where
+ * a drop or throw ended, whether it woke the body or found it asleep, the part a poke landed on), and nothing else
+ * the body put in it.
+ */
+export function readTouch(d) {
+  return {
+    kind: String(d.kind),
+    ...(typeof d.x === 'number' && Number.isFinite(d.x) && { x: d.x }),
+    ...(d.woke === true && { woke: true }), ...(d.asleep === true && { asleep: true }),
+    ...(typeof d.part === 'string' && { part: d.part }),
+  };
 }
 
 /**
@@ -268,7 +284,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
           const d = ev.detail && typeof ev.detail === 'object' ? ev.detail : {};
           // a touch only right after real pointer input, a crash only after a throw
           if (ev.kind === 'touch' && !touches.take(d.kind, performance.now())) continue;
-          onEvent?.(ev.kind, d);
+          onEvent?.(ev.kind, ev.kind === 'touch' ? readTouch(d) : d);
         }
       } else if (m.t === 'scheme') {
         z = typeof m.z === 'string' ? m.z : null;

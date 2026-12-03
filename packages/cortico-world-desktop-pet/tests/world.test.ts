@@ -431,18 +431,16 @@ describe('with a pet page', () => {
     const { host, page } = await partsWorld();
     for (const part of ['ear_near', 'ear_near', 'tailBase']) page.send({ t: 'touch', kind: 'poke', part });
     await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(2);
-    expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴戳了你 2 下（碰在右耳上）', '[touch] 伙伴戳了你一下（碰在尾根上）']);
+    expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴戳了你 2 下(碰在右耳上)', '[touch] 伙伴戳了你一下(碰在尾根上)']);
   });
 
-  it('leaves out a part the pack does not list, and a contact action that is not one of its words', async () => {
+  it('leaves out a part the pack does not list, and whatever else the page sends along with a touch', async () => {
     const { host, page } = await partsWorld();
-    page.send({ t: 'touch', kind: 'poke', part: 'ear_near', interaction: 'wave' });
-    page.send({ t: 'touch', kind: 'poke', part: 'ear_near', interaction: 'unlisted' });
-    page.send({ t: 'touch', kind: 'pet', part: 'wing' });
+    page.send({ t: 'touch', kind: 'poke', part: 'wing' });
+    page.send({ t: 'touch', kind: 'pet', part: 'ear_near' });
+    page.send({ t: 'touch', kind: 'poke', part: 'ear_near', interaction: 'wave', text: 'unlisted' });
     await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(3);
-    expect(host.events.map(e => e.text)).toEqual([
-      '[touch] 伙伴戳了你一下（碰在右耳上）（完成了 wave 的接触）', '[touch] 伙伴戳了你一下（碰在右耳上）', '[touch] 伙伴摸了摸你的头',
-    ]);
+    expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴戳了你一下', '[touch] 伙伴摸了摸你的头', '[touch] 伙伴戳了你一下(碰在右耳上)']);
   });
 
   it('reports a throw that ends in a crash as one event', async () => {

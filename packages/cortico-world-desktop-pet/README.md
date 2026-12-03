@@ -52,9 +52,8 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 
 节日事件按对方的本地日期(12 月 25 日、2027 年 1 月 1 日),在当天桌宠第一次出现在桌面上时发,桌宠开着跨过零点的一分钟内也发;事件库里当天已有这条就不再发,重连和重启都一样。收到元旦事件的那一轮,`pet_act` 认 `fireworks_2027`,桌宠页在身后放 6.5 秒烟花(`web/new-year-2027.svg`);放过一次或这一轮结束就不再认。
 
-点按和抚摸可以带上部位 `part`:只认形象清单 `parts` 里列出的部位,bot 读到的是它的名称(「戳了你一下(碰在右耳上)」)。
-带部位的点按还可以带接触动作 `interaction`:当前形象词表里的一个词，表示这一下完成了那个动作要的接触(比如击掌)。
-同一部位、同一接触动作的同一种互动 2.5 秒内连着来,并成一条带次数的事件。`wakeOn`(「习惯」页的「回应模式」)默认 `poke`:只有戳唤醒,摸头、放下和甩出跟着下一批送;`all` 都唤醒;`none` 都跟着下一批送;`custom` 只有 `touch.wakeKinds` 里的种类(`poke` `pet` `throw` `drop`,摔晕算在它结束的那次甩出或放下里)唤醒。鼠标划过桌宠也算摸头,拖开挡路的桌宠也算放下。一条互动按 debounce 送出后,到 bot 下一次结束一轮前,其余互动都按 piggyback 送。「伙伴」取自 `worlds.desktop-pet.user`,空着时是应用语言的默认称呼(`src/i18n`)。
+点按可以带上部位 `part`:只认形象清单 `parts` 里列出的部位,bot 读到的是清单里它的名称(「戳了你一下(碰在右耳上)」)。形象的代码随触碰送来的其他内容都不进 bot 读到的文字。
+同一部位的同一种互动 2.5 秒内连着来,并成一条带次数的事件。`wakeOn`(「习惯」页的「回应模式」)默认 `poke`:只有戳唤醒,摸头、放下和甩出跟着下一批送;`all` 都唤醒;`none` 都跟着下一批送;`custom` 只有 `touch.wakeKinds` 里的种类(`poke` `pet` `throw` `drop`,摔晕算在它结束的那次甩出或放下里)唤醒。鼠标划过桌宠也算摸头,拖开挡路的桌宠也算放下。一条互动按 debounce 送出后,到 bot 下一次结束一轮前,其余互动都按 piggyback 送。「伙伴」取自 `worlds.desktop-pet.user`,空着时是应用语言的默认称呼(`src/i18n`)。
 
 ## 桌宠窗口
 
@@ -347,7 +346,7 @@ api 2 首次发布之后 kit 加的东西都列在 `kit.FEATURES` 里，同时�
 |---|---|
 | `drawsPose` | `figure.drawsPose: true`:形象自己画转身、挤压、拉伸、呼吸、抖动和倾斜,kit 只移动和缩放它;`extent`、`outline`、`hits`、`anchors` 都按画出来的朝向给 |
 | `outline` | `figure.outline`:这一帧画出的范围，见上 |
-| `poke` | `figure.poke(p)`:短按时代替 kit 的反应,`p` 是 logo 坐标;可返回 `{ part, interaction }`,随 `touch` 事件报告 |
+| `poke` | `figure.poke(p)`:短按时代替 kit 的反应,`p` 是 logo 坐标;可返回 `{ part }`(清单 `parts` 里的一个 id),随 `touch` 事件报告 |
 | `particles` | `figure.particles: false`:不画 kit 的爱心、眼泪、z、音符和尘土 |
 | `holdsAltitude` | `figure.holdsAltitude: true`:不靠地面的身体被放到另一块屏幕上(`drop`)时停在原处，不下落 |
 | `anchors.head` | `figure.anchors.head`:头顶上方的点，大小和透明度滑条在它上面打开 |

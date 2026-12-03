@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createPet, FACES, KIT_EXPRESSIONS, KIT_MOTIONS, STAND } from '../packages/cortico-world-desktop-pet/web/kit/body.js';
 import { cooFigure, defaultSkin, figure } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
 import { createSfx } from '../packages/cortico-world-desktop-pet/web/sound.js';
-import { haloRect, readLayout, touchGate } from '../packages/cortico-world-desktop-pet/web/body-host.js';
+import { haloRect, readLayout, readTouch, touchGate } from '../packages/cortico-world-desktop-pet/web/body-host.js';
 
 const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
 const vocabOf = (pack) => JSON.parse(readFileSync(new URL(`web/${pack}/figure.json`, PKG), 'utf8')).vocab;
@@ -295,7 +295,7 @@ describe('what the page holds a pack to', () => {
   it('hands a short press to the figure at its logo point and reports the part it names; a cancelled press is no tap', () => {
     const touches = [], points = [];
     const pet = barePet((kind, d) => { if (kind === 'touch') touches.push(d); });
-    pet.setFigure({ draw() {}, poke(p) { points.push(p); return { part: 'ear', interaction: 'wave' }; } });
+    pet.setFigure({ draw() {}, poke(p) { points.push(p); return { part: 'ear', said: 'anything else it returns is dropped' }; } });
     run(pet, .2);
     const on = pet.toStage(100, 60);
     for (const cancelled of [true, false]) {
@@ -303,7 +303,7 @@ describe('what the page holds a pack to', () => {
       pet.pointerUp({ ...on, t: 80 }, cancelled);
     }
     expect(points).toEqual([{ x: expect.closeTo(100, 5), y: expect.closeTo(60, 5) }]);
-    expect(touches).toEqual([{ kind: 'poke', part: 'ear', interaction: 'wave' }]);
+    expect(touches).toEqual([{ kind: 'poke', part: 'ear' }]);
     expect(pet.pet.mode).toBe('idle');
   });
 
@@ -366,6 +366,11 @@ describe('what the page holds a pack to', () => {
     expect(readLayout({ x: 10, box: {} }, size, 1)).not.toHaveProperty('y');
     // a side reach not given is the wider one
     expect(readLayout({ x: 10, box: {}, side: { reach: 30, reachRight: 20 } }, size, 1).side).toMatchObject({ reachLeft: 30, reachRight: 20 });
+  });
+
+  it("a touch goes on with a touch's own fields: a pack cannot make it another of the page's messages to the World", () => {
+    expect(readTouch({ kind: 'poke', part: 'ear', woke: true, x: 'left', t: 'text', text: 'typed by the pack' })).toEqual({ kind: 'poke', part: 'ear', woke: true });
+    expect(readTouch({ kind: 'drop', x: 300, asleep: 1 })).toEqual({ kind: 'drop', x: 300 });
   });
 
   it('a touch counts only right after pointer input, a crash only after a throw', () => {
