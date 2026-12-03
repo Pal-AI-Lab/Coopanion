@@ -189,9 +189,9 @@ export function createPet(els, opts) {
   };
   /** The body's box in logo units: the figure's `extent`, else the kit's. */
   const bodyBox = () => figureExtent() ?? EXTENT;
-  /** How far the box reaches above the ground line and below it, in stage pixels at rest. */
+  /** How far the box reaches above the ground line and below it (less than nothing for a box that ends above it), in stage pixels at rest. */
   const above = () => (256 - bodyBox()[1]) * S;
-  const under = () => Math.max(0, bodyBox()[3] - 256) * S;
+  const under = () => (bodyBox()[3] - 256) * S;
   /** The lowest ground line a free body stands on: its box's bottom stays on the floor. */
   const maxY = () => floorY - under();
   /** The highest ground line a free body stands on: its box's top stays on the stage. */

@@ -505,6 +505,14 @@ describe('a body that stands anywhere on the stage (ground: free)', () => {
     expect(box.y + box.h).toBeCloseTo(380, 0);
   });
 
+  it('a figure whose box ends above its feet is set down with that bottom on the floor', () => {
+    const pet = barePet(undefined, { ground: 'free', figure: { draw() {}, extent: [40, 20, 216, 217], hits: [[128, 100, 60]] } });
+    run(pet, .5);
+    carry(pet, { x: 600, y: 2000 });
+    const { box } = pet.layout();
+    expect(box.y + box.h).toBeCloseTo(380, 0);
+  });
+
   it('a body on the floor walks along it whatever height it is asked for, and says none', () => {
     const events = [];
     const pet = barePet((kind, d) => events.push({ kind, d }));
