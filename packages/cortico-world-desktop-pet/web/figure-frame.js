@@ -22,21 +22,25 @@
  *   off the stage or behind other windows included): every window that reaches onto the stage above the floor, at
  *   most 64. `id` is an opaque string that stays the window's while it is open and may go to another window after
  *   it closes; `active` is true for the foreground window and false for the others, and absent on macOS.
- * - `kit`: web/kit/body.js (createBody builds a whole body around a figure that only draws; createRig).
+ * - `kit`: web/kit/body.js (createBody builds a whole body around a figure that only draws; createRig; `FEATURES`, what
+ *   it added after api 2 first shipped).
  * - the body: `step(dt, draw)` advances one frame and draws it, unless `draw` is false (the pet window is hidden;
  *   a body that draws anyway only spends the time); `layout()` says where it is ({ x, y, facing, mode,
- *   busy, moving, pressing, cursor, box, hit, bubble, side }, see the kit's `layout`; `y`, the stage y its feet stand on, only
+ *   busy, moving, pressing, cursor, box, hit, bubble, side: { x, y, reach, reachLeft?, reachRight? }, head? }, see the kit's `layout`; `y`, the stage y its feet stand on, only
  *   for a body that stands off the floor, which the World then keeps with its position and hands back as `start.y`); `resize()` takes new
  *   bounds (`set({ bounds })` from the page changes what `host.bounds()` returns, then calls it); `do(word)`, `walk(x, run, id)`,
  *   `move({ to, run, params }, id)` (one of the manifest's `moves`, its `params` by id as the World checked them),
  *   `stopWalk(id)` (a walk's or a move's), `pointer(type, p)` (`down`, `move`, `up`, `leave`, and `cancel` when the
  *   system took the pointer away: it lets go like `up` and is no tap), `drop(p)`, `shift(dx, dy)`, `place(x, facing, y)`,
- *   `set(state)` (the kit's `set`, with `status`: the kind of work the page's status bubble shows, or null), `cue(kind)`, `talk()`, `setScheme(id, { fade })`, `z` (the colour of its sleep z's),
+ *   `set(state)` (the kit's `set`, with `status`: the kind of work the page's status bubble shows, or null; `motion`: the
+ *   motion level, system, low, medium or high; `optionCount`: how many preset answers the question bubble offers now,
+ *   or 0), `cue(kind)`, `talk()`, `setScheme(id, { fade })`, `z` (the colour of its sleep z's),
  *   `words` (every word `do` knows; the kit's bodies list theirs, and the manifest's words not in it are
  *   kept from the bot) and `dispose()`. Only `step`, `layout` and `do` are required.
  * - events (`emit`): `arrived` and `interrupted` ({ walkId, x, y?, by }) for `walk` and `move` (`by`: a short word on what
  *   stopped it, which the bot reads; `drag` when it was picked up), `done` ({ word }) for a word
- *   that ends on its own, `touch` ({ kind: poke | pet | grab | drop | throw | crash, ... }), `mode` ({ mode }).
+ *   that ends on its own, `touch` ({ kind: poke | pet | grab | drop | throw | crash, part? }: a poke may name the part it
+ *   landed on, one of the manifest's `parts`), `mode` ({ mode }).
  *
  * Messages in: `init { entry, export, base, model, scheme, start, theme, bounds, language }` (the app language,
  * for the frame's own error messages), then `tick { dt, draw }`

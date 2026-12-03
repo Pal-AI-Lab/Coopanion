@@ -119,6 +119,15 @@ describe('figure packs', () => {
     expect(readManifest(pack({ ...base, moves: [{ ...shelf, params: [1, 2, 3].map((i) => ({ id: `p${i}`, about: { zh: '量' }, min: 0, max: 1 })) }] }))).toMatch(/params/);
   });
 
+  it('reads the parts a touch may name, and refuses a pack whose part has no name or repeats an id', () => {
+    const m = readManifest(pack({ ...base, parts: [{ id: 'ear_near', name: { zh: '右耳' } }, { id: 'tailBase', name: { en: 'tail base' } }] }));
+    if (typeof m === 'string') throw new Error(m);
+    expect(m.parts).toEqual([{ id: 'ear_near', name: { zh: '右耳' } }, { id: 'tailBase', name: { en: 'tail base' } }]);
+    expect(readManifest(pack({ ...base }))).toMatchObject({ parts: [] });
+    expect(typeof readManifest(pack({ ...base, parts: [{ id: 'ear' }] }))).toBe('string');
+    expect(typeof readManifest(pack({ ...base, parts: [{ id: 'ear', name: { zh: '耳' } }, { id: 'ear', name: { zh: '耳' } }] }))).toBe('string');
+  });
+
   it("reads a pack's voice, how far its effects reach, the scale it draws at and its bubbles' colours, leaving out values out of range or incomplete", () => {
     const colours = { light: { fill: '#ffffff', text: '#111111', line: '#222222' }, dark: { fill: '#000000', text: '#eeeeee', line: '#dddddd' } };
     const m = readManifest(pack({

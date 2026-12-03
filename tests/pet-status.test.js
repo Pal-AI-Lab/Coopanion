@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { balancedWidth, clamp, f, ICONS, layBeside, linked, tailAt, tailLine } from '../packages/cortico-world-desktop-pet/web/ui.js';
+import { balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from '../packages/cortico-world-desktop-pet/web/ui.js';
 import { COO_CSS, mini, normalizeSkin, skinCss } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
 import { t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
 import { SIZE, scaleSlider, sizeEcho } from '../packages/cortico-world-desktop-pet/web/scale-slider.js';
@@ -28,7 +28,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
   const sockets = [];
   const bodyChanges = [];
   const body = {
-    layout: { busy: false, facing: 1, cursor: '', x: 450, side: { x: 450, y: 350, reach: 40 }, bubble: { x: 500, y: 400 }, box: { x: 400, y: 300, w: 100, h: 100 } },
+    layout: { busy: false, facing: 1, cursor: '', x: 450, side: { x: 450, y: 350, reach: 40, reachLeft: 40, reachRight: 40 }, bubble: { x: 500, y: 400 }, box: { x: 400, y: 300, w: 100, h: 100 } },
     set: (change) => bodyChanges.push(change), cue() {}, talk() {},
   };
   win.requestAnimationFrame = () => 0;
@@ -42,7 +42,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     send(data) { this.sent.push(JSON.parse(data)); }
   };
   win.deps = {
-    applyTheme: (theme) => { win.document.documentElement.dataset.theme = theme; }, balancedWidth, clamp, f, ICONS, layBeside, tailAt, tailLine, linked: (text, n) => linked(text, n, win.document),
+    applyTheme: (theme) => { win.document.documentElement.dataset.theme = theme; }, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked: (text, n) => linked(text, n, win.document),
     COO_CSS, mini, normalizeSkin, skinCss,
     createSfx: () => ({ unlock() {}, pop() {}, alert() {}, babble() {}, blub() {}, configure() {}, set() {}, setPan() {}, listenStart() {}, listenEnd() {}, select() {}, tick() {}, ...sfx }),
     createSpeech: () => ({ configure() {}, begin() {}, reveal() { return false; }, stop() {}, active: false, ...speech }),
@@ -60,7 +60,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     mountHints() {}, tipOf, tipWithoutNote,
     motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide,
   };
-  win.eval(`const { applyTheme, balancedWidth, clamp, f, ICONS, layBeside, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
+  win.eval(`const { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
   return { ...win.page, bubble: win.document.querySelector('#bubble'), bodyChanges, doc: win.document, sockets, win };
 }
 
@@ -603,6 +603,90 @@ describe('the size the body is drawn at', () => {
 describe('the size slider pinned by a click on its button', () => {
   const sizerEl = (p) => p.doc.querySelector('.head-slider[data-kind="size"]');
   const shown = (p) => !sizerEl(p).hidden && !sizerEl(p).classList.contains('leaving');
+
+  it('keeps the hover buttons while the pointer crosses a gap beside the pet', () => {
+    const p = page({ host: true });
+    Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    const tools = p.doc.querySelector('#tools');
+    const hover = (at, seconds) => { p.cursor.at = at; for (let i = 0; i < seconds * 60; i++) { p.step(1 / 60); p.stepTools(); } };
+    hover({ x: 450, y: 350 }, .5);
+    hover({ x: 510, y: 350 }, 2);
+    expect(!tools.hidden && !tools.classList.contains('leaving')).toBe(true);
+    hover({ x: 900, y: 900 }, 2);
+    expect(!tools.hidden && !tools.classList.contains('leaving')).toBe(false);
+  });
+
+  it('glides the hover buttons to their new place when the pet comes to rest', () => {
+    const p = page({ host: true });
+    Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    const tools = p.doc.querySelector('#tools'), { layout } = p.win.deps.body;
+    p.cursor.at = { x: 450, y: 350 };
+    for (let i = 0; i < 30; i++) { p.step(1 / 60); p.stepTools(); }
+    expect(tools.hidden).toBe(false);
+    Object.assign(layout, { moving: true, side: { ...layout.side, reach: 90, reachLeft: 90, reachRight: 90 } });
+    p.step(1 / 60);
+    expect(tools.classList.contains('returning')).toBe(false);
+    Object.assign(layout, { moving: false, side: { ...layout.side, reach: 40, reachLeft: 40, reachRight: 40 } });
+    p.step(1 / 60);
+    expect(tools.classList.contains('returning')).toBe(true);
+  });
+
+  it('puts the hover buttons away on a press on the pet, until the pointer leaves it and its surroundings and comes back', () => {
+    const p = page({ host: true });
+    Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    const tools = p.doc.querySelector('#tools'), stage = p.doc.querySelector('#stage');
+    stage.setPointerCapture = () => {};
+    const shown = () => !tools.hidden && !tools.classList.contains('leaving');
+    const hover = (at, seconds = .5) => { p.cursor.at = at; for (let i = 0; i < seconds * 60; i++) { p.step(1 / 60); p.stepTools(); } };
+    hover({ x: 450, y: 350 });
+    expect(shown()).toBe(true);
+    stage.dispatchEvent(new p.win.MouseEvent('pointerdown', { clientX: 450, clientY: 350, button: 0, bubbles: true }));
+    hover({ x: 450, y: 350 }, 2);
+    expect(shown()).toBe(false);
+    // through a gap beside the body (in its surroundings, off its hit circles) and back: still away
+    hover({ x: 510, y: 350 });
+    hover({ x: 450, y: 350 });
+    expect(shown()).toBe(false);
+    hover({ x: 900, y: 900 });
+    hover({ x: 450, y: 350 });
+    expect(shown()).toBe(true);
+  });
+
+  it('leaves the hover buttons up after a tap on a touch screen, where there is no hover to bring them back', () => {
+    const p = page({ host: true });
+    Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    const tools = p.doc.querySelector('#tools'), stage = p.doc.querySelector('#stage');
+    stage.setPointerCapture = () => {};
+    const down = new p.win.MouseEvent('pointerdown', { clientX: 450, clientY: 350, button: 0, bubbles: true });
+    Object.defineProperty(down, 'pointerType', { value: 'touch' });
+    p.cursor.at = { x: 450, y: 350 };
+    stage.dispatchEvent(down);
+    for (let i = 0; i < 30; i++) { p.step(1 / 60); p.stepTools(); }
+    expect(!tools.hidden && !tools.classList.contains('leaving')).toBe(true);
+  });
+
+  it('holds the slider over the head while the body stands there, and takes it along once the body moves', () => {
+    const p = page({ host: true });
+    const slider = sizerEl(p);
+    Object.defineProperties(slider, { offsetWidth: { value: 120 }, offsetHeight: { value: 32 } });
+    const { layout } = p.win.deps.body;
+    layout.head = { x: 425, y: 315 };
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    p.doc.querySelector('#tools [data-action="size"]').click();
+    expect([slider.style.left, slider.style.top]).toEqual(['365px', '273px']);
+    // a breath or a bob in place
+    layout.head = { x: 428, y: 309 };
+    p.step(1 / 60);
+    expect([slider.style.left, slider.style.top]).toEqual(['365px', '273px']);
+    layout.x += 60;
+    layout.head = { x: 485, y: 315 };
+    p.step(1 / 60);
+    expect([slider.style.left, slider.style.top]).toEqual(['425px', '273px']);
+  });
 
   it('stays open with the pointer away until a press elsewhere, and a second click closes it', () => {
     const p = page({ host: true });

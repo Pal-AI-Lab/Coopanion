@@ -1,25 +1,91 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { layBeside } from '../packages/cortico-world-desktop-pet/web/ui.js';
+import { holdControls, layBeside, PREVIEW_FILL, previewFit, shrinkToBox } from '../packages/cortico-world-desktop-pet/web/ui.js';
 
 const doc = new JSDOM('').window.document;
 /** A grid of buttons `w` wide; jsdom lays nothing out, so the width is given. */
 const grid = (w) => Object.defineProperty(doc.createElement('div'), 'offsetWidth', { value: w });
 
 describe('buttons laid beside the body', () => {
-  it('go on the right, `reach` out from the body, with their columns left to right while they fit there', () => {
+  it('go on the right of the given edges, with their columns left to right while they fit there', () => {
     const el = grid(100);
-    expect(layBeside(el, 500, 60, 1000)).toBe(true);
+    expect(layBeside(el, 440, 560, 1000)).toBe(true);
     expect([el.style.left, el.style.direction]).toEqual(['560px', '']);
   });
 
-  it('go on the left near the right edge with their columns mirrored, and drop the mirroring back on the right', () => {
+  it('go on the left when the right leaves no room', () => {
     const el = grid(100);
-    expect(layBeside(el, 900, 60, 1000)).toBe(false);
-    expect([el.style.left, el.style.direction]).toEqual(['740px', 'rtl']);
-    layBeside(el, 500, 60, 1000);
+    expect(layBeside(el, 870, 960, 1000)).toBe(false);
+    expect([el.style.left, el.style.direction]).toEqual(['770px', 'rtl']);
+    layBeside(el, 440, 560, 1000);
     expect(el.style.direction).toBe('');
+  });
+});
+
+describe('where the controls around the body are held', () => {
+  /** A layout as body-host.js reads it: a side given only its `reach` reaches that far both ways. */
+  const body = (o = {}) => {
+    const l = { x: 500, mode: 'idle', side: { x: 500, y: 350, reach: 40 }, box: { x: 450, y: 300, w: 100, h: 100 }, ...o };
+    return { ...l, side: { reachLeft: l.side.reach, reachRight: l.side.reach, ...l.side } };
+  };
+
+  it('sit its widest side out from where it stands, at its side point, over its head', () => {
+    expect(holdControls(null, body({ head: { x: 505, y: 290 } }))).toMatchObject({ left: 450, right: 550, y: 350, top: 300, head: { x: 505, y: 290 } });
+    expect(holdControls(null, body()).head).toEqual({ x: 500, y: 300 });
+  });
+
+  it('sit each side as far out as the body reaches on that side', () => {
+    expect(holdControls(null, body({ side: { x: 500, y: 350, reach: 150, reachLeft: 60, reachRight: 150 } }))).toMatchObject({ left: 430, right: 660 });
+  });
+
+  it('keep their place across while the body breathes, squashes or swings in place, rise and fall with its side point, and move out at once when its widest side grows', () => {
+    const held = holdControls(null, body());
+    const squash = holdControls(held, body({ side: { x: 500, y: 344, reach: 40 }, box: { x: 430, y: 320, w: 140, h: 80 }, head: { x: 503, y: 286 } }));
+    expect(squash).toMatchObject({ left: 450, right: 550, y: 344, top: 300, head: held.head, taken: false });
+    const wider = holdControls(squash, body({ side: { x: 500, y: 350, reach: 90 } }));
+    expect([wider.left, wider.right]).toEqual([400, 600]);
+    expect(holdControls(wider, body()).right).toBe(600);
+  });
+
+  it('move as far as the body moves, keeping their distance from it while its outline changes on the way', () => {
+    let held = holdControls(null, body({ side: { x: 500, y: 350, reach: 90 } }));
+    const offsets = [];
+    for (let i = 1; i <= 20; i++) {
+      const x = 500 + 7 * i;
+      held = holdControls(held, body({ x, side: { x, y: 350 + (i % 3), reach: i % 2 ? 40 : 60 }, box: { x: x - 70, y: 300 + (i % 4), w: 140, h: 100 } }));
+      offsets.push([held.left - x, held.right - x]);
+    }
+    expect(new Set(offsets.map(String)).size).toBe(1);
+    expect(offsets[0]).toEqual([-100, 100]);
+  });
+
+  it('are taken anew once the body comes to rest, so a reach that grew on the way does not keep them out', () => {
+    let held = holdControls(null, body());
+    held = holdControls(held, body({ moving: true, side: { x: 500, y: 350, reach: 120 } }));
+    expect(held.right).toBe(630);
+    expect(holdControls(held, body())).toMatchObject({ right: 550, taken: true });
+  });
+
+  it('are taken anew when the body is picked up, and move with its side point while it is carried', () => {
+    const held = holdControls(null, body({ side: { x: 500, y: 350, reach: 90 } }));
+    const picked = holdControls(held, body({ mode: 'drag', side: { x: 510, y: 330, reach: 40 } }));
+    expect([picked.right, picked.y]).toEqual([560, 330]);
+    expect(holdControls(picked, body({ mode: 'drag', side: { x: 610, y: 300, reach: 40 } }))).toMatchObject({ right: 660, y: 300 });
+  });
+});
+
+describe("a body's size in a preview", () => {
+  it('is the base scale, or smaller for a pack drawn larger than the room holds', () => {
+    expect(previewFit(.5, 300, 1)).toBe(.5);
+    const S = previewFit(.5, 300, 3.2);
+    expect(256 * 3.2 * S).toBeCloseTo(PREVIEW_FILL * 300);
+  });
+
+  it('shrinks further for a body whose box comes out larger, and holds for one within 3%', () => {
+    const fill = PREVIEW_FILL * 300;
+    expect(shrinkToBox(.5, 300, { w: 2 * fill, h: 100 })).toBeCloseTo(.25);
+    expect(shrinkToBox(.5, 300, { w: 1.02 * fill, h: 100 })).toBe(.5);
   });
 });
 

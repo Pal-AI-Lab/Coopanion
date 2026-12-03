@@ -307,6 +307,7 @@ interface PendingAsk {
 
 interface TouchBatch {
   kind: string;
+  part?: string;
   count: number;
   woke: boolean;
   asleep: boolean;
@@ -1543,11 +1544,13 @@ export class DesktopPetWorld implements World {
     if (!this.cfg.touch.enabled) return;
     const kind = String(msg.kind);
     if (kind === 'grab') return;
+    // the part a poke landed on, when the pack's manifest lists it
+    const part = kind === 'poke' && this.currentPack()?.manifest.parts.some((p) => p.id === msg.part) ? String(msg.part) : undefined;
     if (kind === 'crash' && this.touch && (this.touch.kind === 'throw' || this.touch.kind === 'drop')) {
       this.touch.crashed = true;
       return;
     }
-    if (this.touch && this.touch.kind === kind && kind !== 'throw' && kind !== 'drop') {
+    if (this.touch && this.touch.kind === kind && this.touch.part === part && kind !== 'throw' && kind !== 'drop') {
       this.touch.count++;
       this.touch.woke ||= msg.woke === true;
       clearTimeout(this.touch.timer);
@@ -1556,7 +1559,7 @@ export class DesktopPetWorld implements World {
     }
     if (this.touch) this.flushTouch();
     this.touch = {
-      kind, count: 1, woke: msg.woke === true, asleep: msg.asleep === true, crashed: false,
+      kind, part, count: 1, woke: msg.woke === true, asleep: msg.asleep === true, crashed: false,
       x: typeof msg.x === 'number' ? msg.x : null,
       timer: setTimeout(() => this.flushTouch(), TOUCH_MERGE_MS),
     };
@@ -1580,8 +1583,9 @@ export class DesktopPetWorld implements World {
     }
     const wakes = !this.touchWoke && touchWakes(this.cfg.touch, t.kind);
     if (wakes) this.touchWoke = true;
-    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text), wakes ? 'debounce' : 'piggyback',
-      { meta: { touch: { kind: t.kind, count: t.count, woke: t.woke, crashed: t.crashed } } });
+    const part = t.part && this.currentPack()?.manifest.parts.find((p) => p.id === t.part);
+    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text, part ? modelName(part.name, part.id, this.language) : undefined), wakes ? 'debounce' : 'piggyback',
+      { meta: { touch: { kind: t.kind, ...(t.part && { part: t.part }), count: t.count, woke: t.woke, crashed: t.crashed } } });
   }
 
   /**
