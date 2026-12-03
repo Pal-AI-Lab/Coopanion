@@ -45,6 +45,8 @@ Coo Pet Provider:[Cortico](https://github.com/Pal-AI-Lab/Cortico) 的一个 prov
   Anthropic 回传 thinking 块和签名,Gemini 回传 `thoughtSignature`,都只回给写出它的端点和模型。
   明文回传时，没记下推理的工具调用前默认补一条占位推理(`syntheticReasoning`,即 Cortico 的 `sendSyntheticReasoning`):
   DeepSeek 不补会回 400;OpenRouter 不补。端点因此回 400 时，桌宠的失败气泡请使用者反馈给开发者。
+- **空正文的 assistant 消息**:Kimi(`assistantTextRequired`)的输入里不带正文为空或只有空白的 assistant 消息;只调工具的一轮会在上下文里留下这样一条，
+  带着它的请求被回 400 `text content is empty`。上下文里的记录不变，其余服务照发。
 - **图片与附件**:端点勾了「多模态」才发。新建端点和选模型时，按那一家列明能看图的模型(`Vendor.vision`)自动勾上或去掉「多模态」。
   Gemini 协议的端点还发音频、视频、PDF 和纯文本(`src/gemini/wire.ts` 的 `geminiInlineMime`),豆包还发音频(见下面「音频」),其余服务只发图片。
   上下文里的每份附件每次请求都发，直到交接。Chat 的工具结果不带图片,图片挪到紧跟其后的一条 user 消息里;

@@ -80,6 +80,11 @@ export interface Vendor {
   /** Responses: `function_call_output.output` takes a string only, so images in tool results go in a user message after them. */
   toolOutputText?: true;
   /**
+   * Responses: the service answers 400 `text content is empty` to an input holding an assistant message
+   * with no text, which a turn of tool calls alone leaves in the context; those messages are not sent.
+   */
+  assistantTextRequired?: true;
+  /**
    * Responses: audio attachments go as `input_audio` parts (`withAudio` in responses.ts) to an endpoint
    * marked multimodal, which decides it as it does for a Gemini endpoint; there is no per-model list.
    */
@@ -153,6 +158,7 @@ export const VENDORS: readonly Vendor[] = [
     model: 'kimi-k3',
     vision: ['kimi-k3'], contextWindows: { 'kimi-k3': 1_048_576 },
     effort: { none: 'low' },
+    assistantTextRequired: true,
   },
   {
     // The mainland Responses endpoint is under /api/v1, not the chat path /api/paas/v4; its docs show
