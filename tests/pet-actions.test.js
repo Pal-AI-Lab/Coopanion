@@ -276,60 +276,48 @@ describe('what the page holds a pack to', () => {
     expect(touches).toEqual(['poke']);
   });
 
-  it('fits a posed outline at both stage edges and positions the head independently of the tail', () => {
+  it("a figure's drawing that leaves the stage is moved back onto it, the body staying where it stands, and its box holds the drawing", () => {
     const size = { W: 800, H: 600, floorY: 580, S: 1 };
-    let extent = [48, 54, 240, 248];
-    const figure = { drawsFacing: true, poseBounds: true, groupTilt: () => 0, draw() {},
-      get extent() { return extent; }, anchors: { head: [112, 62] } };
+    let outline = [48, 54, 208, 256];
+    const figure = { drawsPose: true, draw() {}, extent: [48, 54, 208, 256], get outline() { return outline; }, anchors: { head: [112, 62] } };
     const pet = barePet(undefined, { figure, ground: 'free', bounds: () => size });
-    pet.walkTo(0, true, 1, 0);
+    pet.walkTo(-500, true, 1, 0);
     run(pet, 7);
-    let layout = readLayout(pet.layout(), size, 1);
-    expect(layout.box.x).toBeLessThan(10);
-    expect(layout.box.y).toBeLessThan(10);
-    expect(layout.head.x - layout.box.x).toBeCloseTo(64);
-    extent = [-16, 29, 211, 245];
-    pet.render();
-    layout = readLayout(pet.layout(), size, 1);
-    expect(layout.box.x).toBeCloseTo(8);
-    expect(layout.box.y).toBeCloseTo(8);
-    expect(layout.head.x - layout.box.x).toBeCloseTo(128);
-    expect(layout.side.left).toBeCloseTo(layout.box.x);
-    expect(layout.side.right).toBeCloseTo(layout.box.x + layout.box.w);
-    pet.walkTo(size.W, true, 2, 300);
-    run(pet, 7);
-    layout = readLayout(pet.layout(), size, 1);
-    expect(layout.box.x + layout.box.w).toBeGreaterThan(size.W - 10);
+    expect(pet.layout().x).toBeCloseTo(80 + 8);
+    // a tail swung past the left edge and a wing past the top
+    outline = [-16, 29, 211, 245];
+    run(pet, 1 / 60);
+    const l = readLayout(pet.layout(), size, 1);
+    expect([l.x, l.box.x, l.box.y]).toEqual([88, 8, 8].map((v) => expect.closeTo(v, 5)));
+    expect(l.head.x - l.box.x).toBeCloseTo(128);
   });
 
-  it('allows a dragged figure to bring its posed feet down to the work area floor', () => {
-    const size = { W: 800, H: 600, floorY: 550, S: 1 };
-    const figure = { drawsFacing: true, poseBounds: true, groupTilt: () => 0, draw() {},
-      extent: [50, 35, 235, 213], hits: [[128, 36, 12]] };
-    const pet = barePet(undefined, { figure, ground: 'free', bounds: () => size });
+  it('hands a short press to the figure at its logo point and reports the part it names; a cancelled press is no tap', () => {
+    const touches = [], points = [];
+    const pet = barePet((kind, d) => { if (kind === 'touch') touches.push(d); });
+    pet.setFigure({ draw() {}, poke(p) { points.push(p); return { part: 'ear', interaction: 'wave' }; } });
     run(pet, .2);
-    const { x, y } = pet.layout().hit[0];
-    pet.pointerDown({ x, y, t: 0 });
-    pet.pointerMove({ x, y: size.floorY - 20, t: 150 });
-    run(pet, .5);
-    const { box, mode } = pet.layout();
-    expect(mode).toBe('drag');
-    expect(box.y + box.h).toBeCloseTo(size.floorY);
-  });
-
-  it('dispatches a completed short press to the figure and ignores cancelled presses', () => {
-    const events = [], points = [];
-    const pet = barePet((kind, detail) => events.push(detail.kind));
-    pet.setFigure({ draw() {}, poke(p) { points.push(p.x); } });
-    run(pet, .2);
-    const { x, y } = pet.layout().hit[0];
+    const on = pet.toStage(100, 60);
     for (const cancelled of [true, false]) {
-      pet.pointerDown({ x, y, t: 0 });
-      pet.pointerUp({ x, y, t: 80 }, cancelled);
+      pet.pointerDown({ ...on, t: 0 });
+      pet.pointerUp({ ...on, t: 80 }, cancelled);
     }
-    expect(points).toEqual([x]);
-    expect(events.filter(v => v === 'poke')).toHaveLength(1);
+    expect(points).toEqual([{ x: expect.closeTo(100, 5), y: expect.closeTo(60, 5) }]);
+    expect(touches).toEqual([{ kind: 'poke', part: 'ear', interaction: 'wave' }]);
     expect(pet.pet.mode).toBe('idle');
+  });
+
+  it("leaves out the kit's particles for a figure that draws without them", () => {
+    const drawn = (figure) => {
+      const fxG = { setAttribute() {}, innerHTML: '' };
+      const pet = createPet({ petG: { setAttribute() {}, innerHTML: '' }, shadowEl: { setAttribute() {} }, fxG }, { sfx: { play() {} }, figure, roam: 'off', bounds: () => ({ W: 1200, H: 400, floorY: 380, S: .42 }) });
+      pet.resize();
+      pet.setExpr('love');
+      run(pet, 1);
+      return fxG.innerHTML;
+    };
+    expect(drawn({ draw() {} })).not.toBe('');
+    expect(drawn({ draw() {}, particles: false })).toBe('');
   });
 
   it("the halo blurs only the body's surroundings, not the whole stage", () => {
@@ -389,14 +377,34 @@ describe('how near the screen edges the body goes', () => {
   // facing right it reaches 30 units ahead of the middle line and 40 behind
   const lopsided = () => ({ draw() {}, extent: [88, 0, 158, 256] });
 
-  it('keeps the projected geometry of a figure that draws its own turn', () => {
-    const pet = barePet(undefined, { figure: { ...lopsided(), drawsFacing: true }, startFacing: 1 });
+  it('leaves a figure that draws its own pose unmirrored, unsquashed and untilted as it turns and jumps', () => {
+    const pet = barePet(undefined, { figure: { ...lopsided(), drawsPose: true } });
     pet.act('turn');
     for (let i = 0; i < 50; i++) {
       run(pet, 1 / 60);
-      expect(pet.toStage(148, 128).x - pet.toStage(108, 128).x).toBeGreaterThan(35 * S);
+      expect(pet.toStage(148, 128).x - pet.toStage(108, 128).x).toBeCloseTo(40 * S);
     }
+    pet.act('jump');
+    for (let i = 0; i < 40; i++) {
+      run(pet, 1 / 60);
+      expect(pet.toStage(128, 0).x).toBeCloseTo(pet.toStage(128, 256).x);
+      expect(pet.toStage(128, 256).y - pet.toStage(128, 0).y).toBeCloseTo(256 * S);
+    }
+    run(pet, 2);
     expect(walkFar(pet, -500)).toBeCloseTo(40 * S + 8, -1);
+  });
+
+  it('walks at the speed the pack sets, which hears how far there is still to go', () => {
+    const asked = [];
+    const pet = barePet(undefined, { travelSpeed: (step) => { asked.push(step); return 60; } });
+    const x0 = pet.pet.x;
+    pet.walkTo(x0 - 600);
+    run(pet, 3);
+    const gone = x0 - pet.pet.x;
+    expect(gone).toBeGreaterThan(150);
+    expect(gone).toBeLessThanOrEqual(180);
+    expect(asked[0]).toMatchObject({ run: false, remaining: expect.closeTo(600, 0) });
+    expect(asked.at(-1).remaining).toBeCloseTo(600 - gone, -1);
   });
 
   it('a figure narrower than the square walks up to its own extent from either edge, and the hover buttons sit by its wider side', () => {
@@ -614,6 +622,19 @@ describe('a body that stands anywhere on the stage (ground: free)', () => {
 });
 
 describe('picking the body up', () => {
+  it('a free body that holds its altitude is set down where it is dropped from another display, without a fall', () => {
+    const pet = barePet(undefined, { ground: 'free', figure: { draw() {}, holdsAltitude: true } });
+    run(pet, .5);
+    const on = pet.layout().hit[0];
+    pet.pointerDown({ x: on.x, y: on.y, t: 0 });
+    pet.pointerMove({ x: on.x + 40, y: on.y - 100, t: 100 });
+    run(pet, .2);
+    expect(pet.pet.mode).toBe('drag');
+    pet.dropAt({ x: 300, y: 120 });
+    expect(pet.pet.mode).toBe('idle');
+    expect(pet.pet.gy).toBeCloseTo(120 + (256 - 36) * .42, 0);
+  });
+
   it('a body falling through the air is held as soon as a press lands on it, and falls on when let go of', () => {
     const pet = barePet(undefined, { enter: 'drop' });
     run(pet, .25);
