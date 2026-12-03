@@ -119,13 +119,14 @@ export function haloRect(layout, size, reach = 7, fx = 0, held = null) {
 
 /**
  * A touch a body reports, as the page passes it on: its kind and what the contract gives one (figure-frame.js: where
- * a drop or throw ended, whether it woke the body or found it asleep, the part a poke landed on), and nothing else
- * the body put in it.
+ * a drop or throw ended, and how far down for a drop of a body that stands off the floor, whether it woke the body or
+ * found it asleep, the part a poke landed on), and nothing else the body put in it.
  */
 export function readTouch(d) {
   return {
     kind: String(d.kind),
     ...(typeof d.x === 'number' && Number.isFinite(d.x) && { x: d.x }),
+    ...(typeof d.y === 'number' && Number.isFinite(d.y) && { y: d.y }),
     ...(d.woke === true && { woke: true }), ...(d.asleep === true && { asleep: true }),
     ...(typeof d.part === 'string' && { part: d.part }),
   };

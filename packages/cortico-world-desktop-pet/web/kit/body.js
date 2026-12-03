@@ -225,7 +225,7 @@ export function createPet(els, opts) {
   const clampY = (y) => clamp(y, minY(), maxY());
   /** Where the feet rest: the floor, or a free body's own ground line. */
   const groundY = () => (freeGround ? pet.gy : floorY);
-  /** Detail for a walk's events: a free body says how far down it stands. */
+  /** Where the body stands, for a walk's events and a drop's: a free body says how far down too. */
   const at = () => ({ x: Math.round(pet.x), ...(freeGround ? { y: Math.round(pet.gy) } : {}) });
   const faceDef = n => FACES[n] ?? FACES[words[n]?.expression?.like] ?? FACES.neutral;
 
@@ -916,7 +916,7 @@ export function createPet(els, opts) {
       pet.airKind = 'throw';
       if (speed > 700) play('whoosh', 'move');
       setMode('air');
-      onEvent('touch', { kind: speed > 700 ? 'throw' : 'drop', x: Math.round(pet.x) });
+      onEvent('touch', speed > 700 ? { kind: 'throw', x: Math.round(pet.x) } : { kind: 'drop', ...at() });
     } else if (!cancelled && now(p) - press.t < 400) {
       if (custom?.poke) {
         const asleep = pet.mode === 'sleep';
@@ -957,7 +957,7 @@ export function createPet(els, opts) {
     pet.vx = 0; pet.vy = 0; pet.gvy = 0;
     if (freeGround && custom?.holdsAltitude) setMode('idle');
     else { pet.airKind = 'drop'; setMode('air'); }
-    onEvent('touch', { kind: 'drop', x: Math.round(pet.x) });
+    onEvent('touch', { kind: 'drop', ...at() });
   }
   /**
    * Keeps a held body under the pointer when the stage moved to another display mid-drag: every

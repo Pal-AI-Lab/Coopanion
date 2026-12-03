@@ -68,7 +68,7 @@ const zh = {
   pettedAsleep: (user: string) => `${user}摸了摸睡着的你`,
   petted: (user: string, n: number) => (n > 1 ? `${user}摸了你好几下` : `${user}摸了摸你的头`),
   thrown: (user: string, crashed: boolean) => `${user}把你拎起来甩了出去${crashed ? ',你重重落地,摔晕了一会儿' : ''}`,
-  /** `at`: how far across the screen, null when the page did not say. */
+  /** `at`: how far across the screen, with `downAt` after it for a body that stands off the floor; null when the page did not say. */
   dropped: (user: string, at: string | null, crashed: boolean) => `${user}把你拎起来,放到了屏幕横向 ${at ?? '某'} 处${crashed ? ',你摔晕了一会儿' : ''}`,
   crashed: '你重重落地,摔晕了一会儿',
 
