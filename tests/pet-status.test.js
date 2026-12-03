@@ -28,7 +28,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
   const sockets = [];
   const bodyChanges = [];
   const body = {
-    layout: { busy: false, facing: 1, cursor: '', x: 450, side: { x: 450, y: 350, reach: 40 }, bubble: { x: 500, y: 400 }, box: { x: 400, y: 300, w: 100, h: 100 } },
+    layout: { busy: false, facing: 1, cursor: '', x: 450, side: { x: 450, y: 350, reach: 40, reachLeft: 40, reachRight: 40 }, bubble: { x: 500, y: 400 }, box: { x: 400, y: 300, w: 100, h: 100 } },
     set: (change) => bodyChanges.push(change), cue() {}, talk() {},
   };
   win.requestAnimationFrame = () => 0;

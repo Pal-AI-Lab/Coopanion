@@ -352,6 +352,8 @@ describe('what the page holds a pack to', () => {
     const size = { W: 1000, H: 600, S: .5 };
     expect(readLayout({ x: 10, y: 9e9, box: {} }, size, 1).y).toBe(600);
     expect(readLayout({ x: 10, box: {} }, size, 1)).not.toHaveProperty('y');
+    // a side reach not given is the wider one
+    expect(readLayout({ x: 10, box: {}, side: { reach: 30, reachRight: 20 } }, size, 1).side).toMatchObject({ reachLeft: 30, reachRight: 20 });
   });
 
   it('a touch counts only right after pointer input, a crash only after a throw', () => {
@@ -411,7 +413,8 @@ describe('how near the screen edges the body goes', () => {
     const pet = barePet(undefined, { figure: lopsided() });
     expect(walkFar(pet, W + 500)).toBeCloseTo(W - 30 * S - 8, -1);
     expect(walkFar(pet, -500)).toBeCloseTo(30 * S + 8, -1);
-    expect(pet.layout().side.reach).toBeCloseTo(40 * S);
+    // it walked left last and faces left: ahead of it, to the left, it reaches 30
+    expect(pet.layout().side).toMatchObject({ reach: expect.closeTo(40 * S), reachLeft: expect.closeTo(30 * S), reachRight: expect.closeTo(40 * S) });
   });
 
   it('a lopsided figure that turns round at an edge moves in by the difference of its two sides', () => {

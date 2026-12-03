@@ -60,31 +60,25 @@ export function balancedWidth(el) {
 }
 
 /**
- * Lays a grid of buttons (`grid-auto-flow: column`) at the given left or right edge of the body, on the right unless that
- * runs off a page `pageWidth` wide. On the left its columns run right to left, so the first column is next to the body
- * on either side and a button keeps its place relative to the body whichever side the grid takes. `--dx` points the
- * pop-in back at the body. Returns whether the grid went on the right.
- */
-/**
- * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: its widest side out from
- * where it stands (`left`, `right`), its side point's height (`y`), over its head (`head`) and its box's top (`top`).
+ * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: each side's reach out from
+ * where it stands (`left`, `right`; `side.reachLeft`, `side.reachRight`), its side point's height (`y`), over its head (`head`) and its box's top (`top`).
  * Taken when `held` is null (the controls were just shown), when the body is picked up, flies or comes down, and when
  * it comes to rest after moving, they otherwise move only as far as the body moves: with where it stands, or with its
- * side point while it is carried or in the air. Breath, a squash, a swinging tail or a bob in place leave them still; a widest side that grows (the
+ * side point while it is carried or in the air. Breath, a squash, a swinging tail or a bob in place leave them still; a side that comes to reach further (the
  * figure's `extent`) pushes them out at once.
  */
 export function holdControls(held, l, gap = 10) {
   const { box, side } = l, carried = l.mode === 'drag' || l.mode === 'air';
   const at = carried ? { x: side.x, y: side.y } : { x: l.x, y: l.y ?? 0 };
-  const moving = !!l.moving;
+  const moving = !!l.moving, left = at.x - side.reachLeft - gap, right = at.x + side.reachRight + gap;
   if (!held || held.carried !== carried || (held.moving && !moving)) {
     const head = l.head ?? { x: box.x + box.w / 2, y: box.y };
-    return { carried, moving, at, left: at.x - side.reach - gap, right: at.x + side.reach + gap, y: side.y, top: box.y, head };
+    return { carried, moving, at, left, right, y: side.y, top: box.y, head };
   }
   const dx = at.x - held.at.x, dy = at.y - held.at.y;
   return {
     carried, moving, at, y: held.y + dy, top: held.top + dy, head: { x: held.head.x + dx, y: held.head.y + dy },
-    left: Math.min(held.left + dx, at.x - side.reach - gap), right: Math.max(held.right + dx, at.x + side.reach + gap),
+    left: Math.min(held.left + dx, left), right: Math.max(held.right + dx, right),
   };
 }
 
@@ -106,6 +100,12 @@ export function shrinkToBox(S, room, box) {
   return over > 1.03 ? S / over : S;
 }
 
+/**
+ * Lays a grid of buttons (`grid-auto-flow: column`) at the given left or right edge of the body, on the right unless that
+ * runs off a page `pageWidth` wide. On the left its columns run right to left, so the first column is next to the body
+ * on either side and a button keeps its place relative to the body whichever side the grid takes. `--dx` points the
+ * pop-in back at the body. Returns whether the grid went on the right.
+ */
 export function layBeside(el, left, right, pageWidth) {
   const w = el.offsetWidth;
   const onRight = right + w <= pageWidth - 8;

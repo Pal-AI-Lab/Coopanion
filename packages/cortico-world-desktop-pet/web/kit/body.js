@@ -975,21 +975,23 @@ export function createPet(els, opts) {
 
   /**
    * Where the body is and what it is doing, in stage pixels, for the page around it: its box and hit
-   * circles, the bubble's spot, the point the hover buttons sit beside (`side`, with `reach` from it to
-   * the body's edge), and the cursor to show.
+   * circles, the bubble's spot, the point the hover buttons sit beside (`side`, with `reachLeft` and `reachRight`
+   * from where the body stands to its edge on each side, and `reach`, the wider of the two), and the cursor to show.
    */
   function layout() {
     const extent = figureExtent();
     const box = boxAround(stageBox(extent ?? EXTENT), custom?.outline && stageBox(custom.outline));
     const side = toStage(128, 128 + pet.low);
-    const half = halfWidth(extent);
-    const reach = half < DEFAULT_HALF_WIDTH && pet.mode !== 'drag'
-      ? Math.max(half * S, pet.x - box.x, box.x + box.w - pet.x)
-      : half * S;
+    const half = halfWidth(extent), [left, right] = sideReach(extent);
+    // a narrow figure's drawing may be moved in from an edge: its box then reaches further on one side
+    const narrow = half < DEFAULT_HALF_WIDTH && pet.mode !== 'drag';
+    const reachLeft = narrow ? Math.max(left * S, pet.x - box.x) : left * S;
+    const reachRight = narrow ? Math.max(right * S, box.x + box.w - pet.x) : right * S;
+    const reach = narrow ? Math.max(half * S, reachLeft, reachRight) : half * S;
     return {
       x: pet.x, ...(freeGround ? { y: pet.gy } : {}), facing: pet.facing, mode: pet.mode, busy: busy(), pressing: !!press, cursor: pet.cursor,
       moving: !!press || MOVING_MODES.has(pet.mode) || !!pet.pulse || Math.abs(pet.faceVis - pet.facing) > .05,
-      box, hit: hits(), bubble: anchor(), ...(custom?.anchors?.head && { head: toStage(...custom.anchors.head) }), side: { x: side.x, y: side.y, reach },
+      box, hit: hits(), bubble: anchor(), ...(custom?.anchors?.head && { head: toStage(...custom.anchors.head) }), side: { x: side.x, y: side.y, reach, reachLeft, reachRight },
     };
   }
 

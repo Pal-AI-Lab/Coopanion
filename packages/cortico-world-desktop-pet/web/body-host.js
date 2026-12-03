@@ -64,8 +64,14 @@ export function readLayout(l, size, scale) {
     cursor: l.cursor === 'grab' || l.cursor === 'grabbing' ? l.cursor : '',
     box,
     hit: (Array.isArray(l.hit) ? l.hit : []).map((c) => ({ x: num(c?.x), y: num(c?.y), r: Math.max(0, num(c?.r)) })),
-    bubble: pt(l.bubble), ...(l.head && Number.isFinite(l.head.x) && Number.isFinite(l.head.y) && { head: pt(l.head) }), side: { ...pt(l.side), reach: clampTo(num(l.side?.reach), 0, side / 2) },
+    bubble: pt(l.bubble), ...(l.head && Number.isFinite(l.head.x) && Number.isFinite(l.head.y) && { head: pt(l.head) }), side: sideOf(l.side, pt, side / 2),
   };
+}
+
+/** The point the hover buttons sit beside and how far the body reaches from where it stands, each side at most `most`; a side not given reaches as far as `reach`. */
+function sideOf(s, pt, most) {
+  const reach = clampTo(num(s?.reach), 0, most);
+  return { ...pt(s), reach, reachLeft: clampTo(num(s?.reachLeft, reach), 0, most), reachRight: clampTo(num(s?.reachRight, reach), 0, most) };
 }
 
 /** Whether stage point `p` is on a body with `layout` (readLayout's): in its box and in one of its hit circles. */

@@ -24,11 +24,19 @@ describe('buttons laid beside the body', () => {
 });
 
 describe('where the controls around the body are held', () => {
-  const body = (o = {}) => ({ x: 500, mode: 'idle', side: { x: 500, y: 350, reach: 40 }, box: { x: 450, y: 300, w: 100, h: 100 }, ...o });
+  /** A layout as body-host.js reads it: a side given only its `reach` reaches that far both ways. */
+  const body = (o = {}) => {
+    const l = { x: 500, mode: 'idle', side: { x: 500, y: 350, reach: 40 }, box: { x: 450, y: 300, w: 100, h: 100 }, ...o };
+    return { ...l, side: { reachLeft: l.side.reach, reachRight: l.side.reach, ...l.side } };
+  };
 
   it('sit its widest side out from where it stands, at its side point, over its head', () => {
     expect(holdControls(null, body({ head: { x: 505, y: 290 } }))).toMatchObject({ left: 450, right: 550, y: 350, top: 300, head: { x: 505, y: 290 } });
     expect(holdControls(null, body()).head).toEqual({ x: 500, y: 300 });
+  });
+
+  it('sit each side as far out as the body reaches on that side', () => {
+    expect(holdControls(null, body({ side: { x: 500, y: 350, reach: 150, reachLeft: 60, reachRight: 150 } }))).toMatchObject({ left: 430, right: 660 });
   });
 
   it('stay put while the body breathes, squashes or swings in place, and move out at once when its widest side grows', () => {
