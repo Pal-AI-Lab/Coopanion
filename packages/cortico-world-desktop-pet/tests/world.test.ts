@@ -412,6 +412,18 @@ describe('with a pet page', () => {
     expect(host.pushOpts.map((o) => o?.trigger)).toEqual(['piggyback', 'piggyback', 'debounce', 'piggyback', 'debounce']);
   });
 
+  it('a drop says how far down a body set down on a free ground was, and only across for one on the floor', async () => {
+    const { world, host } = await mounted();
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    page.send({ t: 'hello', screen: { w: 1000, h: 800 } });
+    page.send({ t: 'touch', kind: 'drop', x: 560, y: 240 });
+    await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(1);
+    page.send({ t: 'touch', kind: 'drop', x: 300 });
+    await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(2);
+    expect(host.events.map(e => e.text)).toEqual(['[touch] 伙伴把你拎起来,放到了屏幕横向 56%,纵向 30% 处', '[touch] 伙伴把你拎起来,放到了屏幕横向 30% 处']);
+  });
+
   /** A World showing a pack that lists two parts and does a `wave`. */
   async function partsWorld() {
     const root = mkdtempSync(join(tmpdir(), 'packs-'));

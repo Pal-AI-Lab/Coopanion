@@ -312,6 +312,8 @@ interface TouchBatch {
   woke: boolean;
   asleep: boolean;
   x: number | null;
+  /** where a drop on a free ground set the feet down, stage px */
+  y: number | null;
   crashed: boolean;
   timer: NodeJS.Timeout;
 }
@@ -1561,6 +1563,7 @@ export class DesktopPetWorld implements World {
     this.touch = {
       kind, part, count: 1, woke: msg.woke === true, asleep: msg.asleep === true, crashed: false,
       x: typeof msg.x === 'number' ? msg.x : null,
+      y: typeof msg.y === 'number' ? msg.y : null,
       timer: setTimeout(() => this.flushTouch(), TOUCH_MERGE_MS),
     };
   }
@@ -1577,7 +1580,11 @@ export class DesktopPetWorld implements World {
       case 'poke': text = t.woke ? m.pokedAwake(u) : m.poked(u, t.count); break;
       case 'pet': text = t.asleep ? m.pettedAsleep(u) : m.petted(u, t.count); break;
       case 'throw': text = m.thrown(u, t.crashed); break;
-      case 'drop': text = m.dropped(u, t.x !== null && this.screen ? pct(t.x / this.screen.w) : null, t.crashed); break;
+      case 'drop': {
+        const s = this.screen;
+        text = m.dropped(u, t.x !== null && s ? pct(t.x / s.w) : null, t.crashed, t.y !== null && s ? pct(t.y / s.h) : null);
+        break;
+      }
       case 'crash': text = m.crashed; break;
       default: return;
     }

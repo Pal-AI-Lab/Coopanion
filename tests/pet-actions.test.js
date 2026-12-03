@@ -392,6 +392,8 @@ describe('what the page holds a pack to', () => {
   it("a touch goes on with a touch's own fields: a pack cannot make it another of the page's messages to the World", () => {
     expect(readTouch({ kind: 'poke', part: 'ear', woke: true, x: 'left', t: 'text', text: 'typed by the pack' })).toEqual({ kind: 'poke', part: 'ear', woke: true });
     expect(readTouch({ kind: 'drop', x: 300, asleep: 1 })).toEqual({ kind: 'drop', x: 300 });
+    expect(readTouch({ kind: 'drop', x: 300, y: 240 })).toEqual({ kind: 'drop', x: 300, y: 240 });
+    expect(readTouch({ kind: 'drop', x: 300, y: NaN })).toEqual({ kind: 'drop', x: 300 });
   });
 
   it('a touch counts only right after pointer input, a crash only after a throw', () => {
@@ -583,7 +585,8 @@ describe('a body that stands anywhere on the stage (ground: free)', () => {
   });
 
   it('is set down where it is let go of, not dropped to the floor', () => {
-    const pet = barePet(undefined, { ground: 'free' });
+    const events = [];
+    const pet = barePet((kind, d) => events.push({ kind, d }), { ground: 'free' });
     run(pet, .5);
     const { W, H } = pet.bounds;
     let on = null;
@@ -596,6 +599,9 @@ describe('a body that stands anywhere on the stage (ground: free)', () => {
     run(pet, 2);
     expect(['idle', 'land', 'look']).toContain(pet.pet.mode);
     expect(pet.pet.gy).toBeLessThan(380 - 50);
+    // the drop says how high its feet were set down
+    const drop = events.find((e) => e.kind === 'touch' && e.d.kind === 'drop')?.d;
+    expect(drop?.y).toBeCloseTo(pet.pet.gy, 0);
     expect(pet.pet.fy).toBeCloseTo(pet.pet.gy, 0);
   });
 

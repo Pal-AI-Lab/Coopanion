@@ -69,7 +69,7 @@ const zh = {
   petted: (user: string, n: number) => (n > 1 ? `${user}摸了你好几下` : `${user}摸了摸你的头`),
   thrown: (user: string, crashed: boolean) => `${user}把你拎起来甩了出去${crashed ? ',你重重落地,摔晕了一会儿' : ''}`,
   /** `at`: how far across the screen, null when the page did not say. */
-  dropped: (user: string, at: string | null, crashed: boolean) => `${user}把你拎起来,放到了屏幕横向 ${at ?? '某'} 处${crashed ? ',你摔晕了一会儿' : ''}`,
+  dropped: (user: string, at: string | null, crashed: boolean, down?: string | null) => `${user}把你拎起来,放到了屏幕横向 ${at ?? '某'}${at && down ? `,纵向 ${down}` : ''} 处${crashed ? ',你摔晕了一会儿' : ''}`,
   crashed: '你重重落地,摔晕了一会儿',
 
   figureFailed: (name: string, reason: string, body: string, note: string) => `[figure] ${name}没能显示出来(${reason}),你现在是${body}。${note ? `\n${note}` : ''}`,
@@ -222,7 +222,7 @@ const en: typeof zh = {
   pettedAsleep: (user) => `${user} patted you while you were asleep`,
   petted: (user, n) => (n > 1 ? `${user} patted you several times` : `${user} patted your head`),
   thrown: (user, crashed) => `${user} picked you up and threw you${crashed ? '; you landed hard and were knocked out for a moment' : ''}`,
-  dropped: (user, at, crashed) => `${user} picked you up and put you down ${at ? `at ${at} across the screen` : 'somewhere on the screen'}${crashed ? '; you were knocked out for a moment' : ''}`,
+  dropped: (user, at, crashed, down) => `${user} picked you up and put you down ${at ? `at ${at} across the screen${down ? ` (${down} down)` : ''}` : 'somewhere on the screen'}${crashed ? '; you were knocked out for a moment' : ''}`,
   crashed: 'You landed hard and were knocked out for a moment',
 
   figureFailed: (name, reason, body, note) => `[figure] ${name} could not be shown (${reason}); you are now ${body}.${note ? `\n${note}` : ''}`,

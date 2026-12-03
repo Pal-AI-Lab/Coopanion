@@ -916,7 +916,9 @@ export function createPet(els, opts) {
       pet.airKind = 'throw';
       if (speed > 700) play('whoosh', 'move');
       setMode('air');
-      onEvent('touch', { kind: speed > 700 ? 'throw' : 'drop', x: Math.round(pet.x) });
+      // a body set down on a free ground stays at that height, so a drop says where its feet are
+      onEvent('touch', speed > 700 ? { kind: 'throw', x: Math.round(pet.x) }
+        : { kind: 'drop', x: Math.round(pet.x), ...(freeGround && { y: Math.round(pet.gy) }) });
     } else if (!cancelled && now(p) - press.t < 400) {
       if (custom?.poke) {
         const asleep = pet.mode === 'sleep';
@@ -957,7 +959,7 @@ export function createPet(els, opts) {
     pet.vx = 0; pet.vy = 0; pet.gvy = 0;
     if (freeGround && custom?.holdsAltitude) setMode('idle');
     else { pet.airKind = 'drop'; setMode('air'); }
-    onEvent('touch', { kind: 'drop', x: Math.round(pet.x) });
+    onEvent('touch', { kind: 'drop', x: Math.round(pet.x), ...(freeGround && { y: Math.round(pet.gy) }) });
   }
   /**
    * Keeps a held body under the pointer when the stage moved to another display mid-drag: every
