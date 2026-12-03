@@ -69,6 +69,7 @@ export const UNATTRIBUTED_KEY = '';
 function isUnattributed(part: UsageCompPart): boolean {
   return part.dim === 'world' && part.key === UNATTRIBUTED_KEY;
 }
+
 /** 「其他」一格的键，取 U+241E,键里不会出现。 */
 export const FOLD_KEY = '␞';
 
