@@ -52,6 +52,13 @@ describe('where the controls around the body are held', () => {
     expect(offsets[0]).toEqual([-100, 100, 350]);
   });
 
+  it('are taken anew once the body comes to rest, so a reach that grew on the way does not keep them out', () => {
+    let held = holdControls(null, body());
+    held = holdControls(held, body({ moving: true, side: { x: 500, y: 350, reach: 120 } }));
+    expect(held.right).toBe(630);
+    expect(holdControls(held, body()).right).toBe(550);
+  });
+
   it('are taken anew when the body is picked up, and move with its side point while it is carried', () => {
     const held = holdControls(null, body({ side: { x: 500, y: 350, reach: 90 } }));
     const picked = holdControls(held, body({ mode: 'drag', side: { x: 510, y: 330, reach: 40 } }));
