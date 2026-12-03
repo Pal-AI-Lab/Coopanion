@@ -82,32 +82,37 @@ export function onBody(layout, p) {
 }
 
 /**
+ * One axis of the halo's window: `pad` either side of a box `len` long from `from`, in whole pixels on a stage `end`
+ * long. `held` ({ lo, hi }, that axis of the window shown) is kept while each of its ends is at least half the pad
+ * past the box, or on the stage's edge where that is nearer, and at most half the pad past where the window would end now.
+ */
+function haloSpan(from, len, pad, end, held) {
+  const lo = Math.max(0, Math.floor(from - pad)), hi = Math.min(end, Math.ceil(from + len + pad));
+  const kept = held && held.lo <= Math.max(0, from - pad / 2) && held.lo >= lo - pad / 2
+    && held.hi >= Math.min(end, from + len + pad / 2) && held.hi <= hi + pad / 2;
+  return kept ? held : { lo, hi };
+}
+
+/**
  * The window the halo is drawn in for a body with `layout` (readLayout's) on a `size` stage: its box with HALO_PAD
  * around it, and at least HALO_REACH, three times the halo's `reach`, or the pack's `effects` reach (`fx`, in 256-unit
  * squares), in whole pixels inside the stage; null when there is no box to draw around.
+ *
+ * With `held`, the window shown last frame, each axis keeps its ends while the box has moved or changed by less than
+ * half that room (haloSpan). Moving the window shifts the body inside it by a device pixel on a scaled display, so a
+ * body whose outline changes every frame (breath, a swinging tail) would shake. Half the room is at least 1.5 times
+ * the halo's reach, three standard deviations of its outer blur (a CSS shadow's blur has a standard deviation of half
+ * its radius), so the glow is not cut; a pack's effects are seen to half their reach or more.
  */
-export function haloRect(layout, size, reach = 7, fx = 0) {
+export function haloRect(layout, size, reach = 7, fx = 0, held = null) {
   const b = layout?.box;
   if (!b || !(b.w > 0) || !(b.h > 0)) return null;
   // the drop shadows spread about three times their blur: a wider halo needs a wider window
   const room = Math.max(HALO_REACH, reach * 3, clampTo(num(fx), 0, BOX_MAX) * 256 * size.S);
-  const px = Math.max(room, b.w * HALO_PAD), py = Math.max(room, b.h * HALO_PAD);
-  const x = Math.max(0, Math.floor(b.x - px)), y = Math.max(0, Math.floor(b.y - py));
-  const w = Math.min(Math.ceil(size.W), Math.ceil(b.x + b.w + px)) - x, h = Math.min(Math.ceil(size.H), Math.ceil(b.y + b.h + py)) - y;
-  return w > 0 && h > 0 ? { x, y, w, h } : null;
-}
-
-/**
- * The halo's window for this frame: `held`, the one shown, while the body's box still sits inside it at least half the
- * room `fresh` (haloRect's for this frame) leaves around it, and it is not larger than `fresh` by more than that room; else
- * `fresh`. Moving the window shifts the body inside it by a device pixel on a scaled display, so a body whose outline
- * changes every frame (breath, a swinging tail) would shake.
- */
-export function holdHalo(held, fresh, box) {
-  if (!held || !fresh || !box) return fresh;
-  const px = (fresh.w - box.w) / 2, py = (fresh.h - box.h) / 2;
-  const inside = box.x - held.x >= px / 2 && held.x + held.w - box.x - box.w >= px / 2 && box.y - held.y >= py / 2 && held.y + held.h - box.y - box.h >= py / 2;
-  return inside && held.w <= fresh.w + px && held.h <= fresh.h + py ? held : fresh;
+  const across = haloSpan(b.x, b.w, Math.max(room, b.w * HALO_PAD), Math.ceil(size.W), held && { lo: held.x, hi: held.x + held.w });
+  const down = haloSpan(b.y, b.h, Math.max(room, b.h * HALO_PAD), Math.ceil(size.H), held && { lo: held.y, hi: held.y + held.h });
+  const w = across.hi - across.lo, h = down.hi - down.lo;
+  return w > 0 && h > 0 ? { x: across.lo, y: down.lo, w, h } : null;
 }
 
 /**
@@ -218,7 +223,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
        * the body's surroundings (haloRect), so it blurs only those; a `k` or `reach` of 0 removes it. Called once a frame: it follows the body.
        */
       setHalo(k, reach) {
-        const r = k && reach > 0 ? (haloShown = holdHalo(haloShown, haloRect(layout, size, reach, pack.effects?.reach), layout?.box)) : (haloShown = null);
+        const r = haloShown = k && reach > 0 ? haloRect(layout, size, reach, pack.effects?.reach, haloShown) : null;
         const c = r ? `rgba(184,184,184,${k.toFixed(2)})` : '';
         // two blurs, the inner one 3/7 of the outer (the halo's look at the default reach of 7)
         const inner = Math.max(1, Math.round(reach * 3 / 7));

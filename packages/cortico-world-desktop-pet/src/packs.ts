@@ -51,8 +51,12 @@ export const PACK_NEEDS = ['windows'] as const;
 /** The range of `voice.pitch`, and of `effects.reach` in 256-unit squares. */
 export const VOICE_PITCH = { min: .5, max: 2 } as const;
 export const EFFECTS_REACH_MAX = 2;
-/** The range of a manifest's `intrinsicScale`. */
-export const INTRINSIC_SCALE = { min: .25, max: 4 } as const;
+/**
+ * The range of a manifest's `intrinsicScale`, which widens the box the pet page holds the pack's body to
+ * (web/body-host.js BOX_MAX). Under 1 it would only tighten that box, so 1 is the least. The most has no derivation:
+ * at 4 a pack gets, at any size the person sets, the box a kit body has at four times that size.
+ */
+export const INTRINSIC_SCALE = { min: 1, max: 4 } as const;
 /** Most targets a pack declares, and most numbers one of them takes. */
 export const MOVES_MAX = 8;
 export const MOVE_PARAMS_MAX = 2;
