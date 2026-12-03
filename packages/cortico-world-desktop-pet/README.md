@@ -52,7 +52,9 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 
 节日事件按对方的本地日期(12 月 25 日、2027 年 1 月 1 日),在当天桌宠第一次出现在桌面上时发,桌宠开着跨过零点的一分钟内也发;事件库里当天已有这条就不再发,重连和重启都一样。收到元旦事件的那一轮,`pet_act` 认 `fireworks_2027`,桌宠页在身后放 6.5 秒烟花(`web/new-year-2027.svg`);放过一次或这一轮结束就不再认。
 
-同一种互动 2.5 秒内连着来,并成一条带次数的事件。`wakeOn`(「习惯」页的「回应模式」)默认 `poke`:只有戳唤醒,摸头、放下和甩出跟着下一批送;`all` 都唤醒;`none` 都跟着下一批送;`custom` 只有 `touch.wakeKinds` 里的种类(`poke` `pet` `throw` `drop`,摔晕算在它结束的那次甩出或放下里)唤醒。鼠标划过桌宠也算摸头,拖开挡路的桌宠也算放下。一条互动按 debounce 送出后,到 bot 下一次结束一轮前,其余互动都按 piggyback 送。「伙伴」取自 `worlds.desktop-pet.user`,空着时是应用语言的默认称呼(`src/i18n`)。
+点按和抚摸可以带上部位 `part`:只认形象清单 `parts` 里列出的部位,bot 读到的是它的名称(「戳了你一下(碰在右耳上)」)。
+带部位的点按还可以带接触动作 `interaction`:当前形象词表里的一个词，表示这一下完成了那个动作要的接触(比如击掌)。
+同一部位、同一接触动作的同一种互动 2.5 秒内连着来,并成一条带次数的事件。`wakeOn`(「习惯」页的「回应模式」)默认 `poke`:只有戳唤醒,摸头、放下和甩出跟着下一批送;`all` 都唤醒;`none` 都跟着下一批送;`custom` 只有 `touch.wakeKinds` 里的种类(`poke` `pet` `throw` `drop`,摔晕算在它结束的那次甩出或放下里)唤醒。鼠标划过桌宠也算摸头,拖开挡路的桌宠也算放下。一条互动按 debounce 送出后,到 bot 下一次结束一轮前,其余互动都按 piggyback 送。「伙伴」取自 `worlds.desktop-pet.user`,空着时是应用语言的默认称呼(`src/i18n`)。
 
 ## 桌宠窗口
 
@@ -321,7 +323,8 @@ Windows 上桌宠窗口从前台窗口拿走键盘，打字框关掉后还回去
 | `sounds` | 包自带的音频:名字 → `{ file, kind, volume, repeat }`,文件是包里的 `.ogg` `.mp3` `.wav`,`kind` 是 `move` `touch` `face` `snore` `talk` 之一;`talk` 的声音在气泡打字时逐字轮流响，代替页面合成的叽咕声，同一个字总是同一个声音;`repeat` 是同一个声音上一次还没放完时又要放的做法:`restart` 让上一次在 30 ms 内淡出后从头放,`finish` 不放这一次,`overlap`(默认)叠着放,`talk` 的声音不看它;不存在的文件、这一版不认识的 `kind` 或文件类型,在扫描时记一条问题,那个声音不响;不认识的 `repeat` 值也记一条问题,按 `overlap` 放 |
 | `voice` | `{ pitch }`:叽咕声的音高倍数,0.5–2,默认 1;有 `talk` 声音时是它们的播放速度。说话声(音节库)开着时按设置里的音高，不看它 |
 | `effects` | `{ reach }`:特效画到框外多远，以身体所在的 256 单位方格计,0–2,默认 0;柔光亮着时的可见范围和 OBS 截取范围按它放大 |
-| `intrinsicScale` | 身体画成 kit 256 单位方格的几倍大,0.25–4,默认 1;桌宠页允许身体报告的框按这个倍数放大 |
+| `intrinsicScale` | 身体画成 kit 256 单位方格的几倍大,0.25–4,默认 1;桌宠页允许身体报告的框按这个倍数放大,「装扮」和「开始」页的预览按它先把身体缩到放得下 |
+| `parts` | 触碰可以报告的身体部位:`[{ id, name }]`,`id` 小写字母开头，后接字母、数字、`_` 或 `-`,`name` 按语言;没列出的部位不报给 bot。缺名称或 id 重复时整个包不加载 |
 | `bubble` | bot 气泡的配色:`{ light, dark }`,各是 `{ fill, text, line }`(底色、字色、边框和尾巴，十六进制颜色),按桌宠的夜间模式取一套;预设里的 `bubble` 优先。人说的话的气泡不变。缺一套或颜色写错时整项不用 |
 | `can` | `{ walk: false }` 表示不会走,`pet_move_to` 拒绝默认目标 |
 | `moves` | 这个包给 `pet_move_to` 加的目标,见下文;可省 |
@@ -334,6 +337,24 @@ Windows 上桌宠窗口从前台窗口拿走键盘，打字框关掉后还回去
 
 工厂按 `factory(base, { model, scheme, kit, loadImage, asset, host })` 调用,返回一个身体;契约写在 `web/figure-frame.js` 开头。
 用 kit 的包只要 `kit.createBody(host, { figure, words })`:`figure` 每画一帧调一次,`words` 是 kit 本身没有的词怎么做。
+`figure.extent` 是身体在当前装扮和这一类姿势下占的框，页面把悬停按钮、菜单和滑条放在它外面，所以它只随装扮或姿势类别变，不逐帧变;
+逐帧变化的画面范围另给 `figure.outline`,kit 在画完这一帧后把超出舞台的画面移回来，身体的位置不变。
+页面的按钮在身体原地呼吸、甩尾、上下浮动时保持不动，框长到按钮那边才往外让，身体走开、被拎起或飞起后重新定位。
+
+api 2 首次发布之后 kit 加的东西都列在 `kit.FEATURES` 里，同时要在旧版 Coopanion 上跑的包先查它再用:
+
+| 名称 | 作用 |
+|---|---|
+| `drawsPose` | `figure.drawsPose: true`:形象自己画转身、挤压、拉伸、呼吸、抖动和倾斜,kit 只移动和缩放它;`extent`、`outline`、`hits`、`anchors` 都按画出来的朝向给 |
+| `outline` | `figure.outline`:这一帧画出的范围，见上 |
+| `poke` | `figure.poke(p)`:短按时代替 kit 的反应,`p` 是 logo 坐标;可返回 `{ part, interaction }`,随 `touch` 事件报告 |
+| `particles` | `figure.particles: false`:不画 kit 的爱心、眼泪、z、音符和尘土 |
+| `holdsAltitude` | `figure.holdsAltitude: true`:不靠地面的身体被放到另一块屏幕上(`drop`)时停在原处，不下落 |
+| `anchors.head` | `figure.anchors.head`:头顶上方的点，大小和透明度滑条在它上面打开 |
+| `travelSpeed` | `createBody` 的 `travelSpeed({ run, elapsed, remaining })`:走路和飞行的目标速度(舞台像素每秒),`elapsed` 秒、`remaining` 舞台像素 |
+| `toStage`、`travelTarget` | 身体的 `toStage(x, y)` 把 logo 坐标换成这一帧的舞台坐标;`travelTarget()` 是正在走的这一趟按身体现在的宽度能到的终点 |
+
+页面每次 `set` 还交给身体动态效果档位 `motion`(`system`、`low`、`medium`、`high`)和提问气泡里此刻可选的预设答案数 `optionCount`(没有时为 0);kit 的身体不读它们，包可以在包着 kit 身体的 `set` 里读。
 桌宠窗口隐藏时页面照常推进身体(走路照常走到、词照常做完),但不画。
 `examples/whale/README.md` 是写形象包的完整说明。20 秒内没准备好、或者跑的时候抛错,桌宠换回 Coo,并告诉 bot 词表的变化。
 

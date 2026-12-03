@@ -112,6 +112,7 @@ export async function createMyBody(base, opts) {
 可选的字段：`anchors`（视线原点、泪滴，`tears` 是大哭时两只眼睛下各自的起点、睡眠 z、爱心、气泡的位置）、
 `extent`（身体的框，`[x0, y0, x1, y1]`；身体离屏幕左右边缘多近、悬停按钮离身体多远都按它算，比方格窄的身体要写上，不写按 Coo 的宽度算）、`hits`（接收鼠标的圆）、`gestures`（自己画、kit 不再整组倾斜的手势）、`groupTilt(mode, tilt, lean)`（整组转多少度）、
 `colors.z`（睡眠 z 和音符的颜色）、`setScheme(id, { fade, at })`（换打扮）、`setSkin(skin)`、`dispose()`。坐标都是逻辑单位，每帧都会重新读，可以写成 getter。
+`extent` 只随打扮或姿势类别变，不要逐帧跟着呼吸和摆动变；逐帧的画面范围写在 `outline`。之后加的 `drawsPose`、`outline`、`poke` 等字段见 World 的 README「形象包」一节，用之前先查 `kit.FEATURES`。
 
 **音效**：`figure.json` 的 `sounds` 声明包里的音频文件和它的类别（`move` `touch` `face` `snore`）。身体按名字要声音，
 桌宠页播放，设置里按类别关掉的那一类连包的声音一起静音。和桌宠内置音色同名的声音会替换掉内置的那个，比如包里的 `jump`。
