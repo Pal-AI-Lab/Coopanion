@@ -1,5 +1,6 @@
 /**
- * The pet page's frame loop (web/pet-app.js): when frames come, and how far each one moves the page's clock.
+ * The frame loop of the pet page (web/pet-app.js) and of the dressing page's preview (web/dress.js): when frames come,
+ * and how far each one moves the page's clock.
  *
  * A frame advances the clock by the time since the frame before, so a walk or a line takes as long at any frame rate
  * on any display. It takes that time in equal steps of at most MAX_STEP, which keep the body's springs and the
@@ -15,6 +16,8 @@
 export const MAX_STEP = .05;
 /** The most time one frame advances the clock, in seconds. */
 export const MAX_GAP = .25;
+/** Frames a second while the body is at rest. */
+export const RESTING_FPS = 30;
 
 /** `elapsed` seconds as the steps a frame takes: equal, MAX_STEP or less each, MAX_GAP in all; one step of 0 when no time passed. */
 export function stepsFor(elapsed) {
