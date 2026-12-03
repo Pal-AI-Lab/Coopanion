@@ -148,7 +148,7 @@ When the current model takes audio (for example, a Gemini or Doubao connection w
 
 ### Pet menus and click-through
 
-Rest the pointer on Coo to see your hover buttons. Choose up to six in the guide or under **Habits → Behavior**. The choices are typing, voice input, walking, night mode, sounds, hide, click-through, size, transparency, dress up, computer use and My Worlds. Right-click Coo for the same actions plus settings, pause / resume and quit.
+Rest the pointer on Coo to see your hover buttons; a click on Coo puts them away until the pointer leaves Coo and comes back. Choose up to six in the guide or under **Habits → Behavior**. The choices are typing, voice input, walking, night mode, sounds, hide, click-through, size, transparency, dress up, computer use and My Worlds. Right-click Coo for the same actions plus settings, pause / resume and quit.
 
 Hover over **Dress up** to see your favourite looks, then scroll or click to switch. Hover over **Size** or **Transparency** to open its slider. Drag the slider or scroll over its button to adjust it. Click the button to pin the slider while you move across the other buttons. Click it again or click elsewhere to close it. When you resize Coo or switch looks, the button stays under the pointer until you move away. Speech and questions wait while you use these controls. Confirmations appear immediately, and the thinking bubble appears once the controls close.
 

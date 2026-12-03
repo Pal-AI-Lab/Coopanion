@@ -2051,7 +2051,7 @@ const TOOLS_LINGER = .8;
 /** Milliseconds the voice button is held before what was heard goes out. */
 const HOLD_TO_SEND = 500;
 let toolsUntil = 0;
-/** Set when the menu closes; cleared once the pointer is off the body and the hover buttons. */
+/** Set when the menu closes or the body is pressed; cleared once the pointer is off the body and the hover buttons. */
 let toolsMuted = false;
 let toolIds = '';
 
@@ -2711,7 +2711,11 @@ stage.addEventListener('pointerdown', (e) => {
   closeMenu();
   const p = { x: e.clientX, y: e.clientY, t: e.timeStamp };
   body?.pointer('down', p);
-  if (body?.hit(p)) { pressing = true; stage.setPointerCapture(e.pointerId); e.preventDefault(); }
+  if (body?.hit(p)) {
+    pressing = true; stage.setPointerCapture(e.pointerId); e.preventDefault();
+    // a press plays with the pet: the hover buttons go and stay away until the pointer has left the body and comes back
+    toolsMuted = true; toolsUntil = 0;
+  }
 });
 const up = (e) => { pressing = false; body?.pointer(e?.type === 'pointercancel' ? 'cancel' : 'up', { x: e?.clientX ?? lastPointer.x, y: e?.clientY ?? lastPointer.y, t: e?.timeStamp ?? performance.now() }); stage.style.cursor = ''; };
 /**

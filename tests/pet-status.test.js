@@ -60,7 +60,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     mountHints() {}, tipOf, tipWithoutNote,
     motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide,
   };
-  win.eval(`const { applyTheme, balancedWidth, clamp, f, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
+  win.eval(`const { applyTheme, balancedWidth, clamp, f, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
   return { ...win.page, bubble: win.document.querySelector('#bubble'), bodyChanges, doc: win.document, sockets, win };
 }
 
@@ -603,6 +603,24 @@ describe('the size the body is drawn at', () => {
 describe('the size slider pinned by a click on its button', () => {
   const sizerEl = (p) => p.doc.querySelector('.head-slider[data-kind="size"]');
   const shown = (p) => !sizerEl(p).hidden && !sizerEl(p).classList.contains('leaving');
+
+  it('puts the hover buttons away on a press on the pet, until the pointer leaves it and comes back', () => {
+    const p = page({ host: true });
+    Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    const tools = p.doc.querySelector('#tools'), stage = p.doc.querySelector('#stage');
+    stage.setPointerCapture = () => {};
+    const shown = () => !tools.hidden && !tools.classList.contains('leaving');
+    const hover = (at, seconds = .5) => { p.cursor.at = at; for (let i = 0; i < seconds * 60; i++) { p.step(1 / 60); p.stepTools(); } };
+    hover({ x: 450, y: 350 });
+    expect(shown()).toBe(true);
+    stage.dispatchEvent(new p.win.MouseEvent('pointerdown', { clientX: 450, clientY: 350, button: 0, bubbles: true }));
+    hover({ x: 450, y: 350 }, 2);
+    expect(shown()).toBe(false);
+    hover({ x: 900, y: 900 });
+    hover({ x: 450, y: 350 });
+    expect(shown()).toBe(true);
+  });
 
   it('holds the slider over the head while the body stands there, and takes it along once the body moves', () => {
     const p = page({ host: true });
