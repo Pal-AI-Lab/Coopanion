@@ -125,8 +125,8 @@ const skip = (base: string) => (src: string) => {
   const rel = relative(base, src).split(sep);
   // the top-level extensions/ of the staged Cortico is a junction to the developer's own data
   if (rel[0] === 'extensions') return false;
-  // the Steam build's whale comes from the Workshop, and Little Gemini is left out of it as the whale is
-  if (STEAM && (rel[1] === 'whale' || rel[1] === 'little-gemini') && (rel[0] === 'web' || rel[0] === 'examples')) return false;
+  // the Steam build's whale comes from the Workshop, and Gemini Chan is left out of it as the whale is
+  if (STEAM && (rel[1] === 'whale' || rel[1] === 'kitten') && (rel[0] === 'web' || rel[0] === 'examples')) return false;
   return !rel.some((p) => ['node_modules', '.git', 'tests', 'scratch'].includes(p));
 };
 

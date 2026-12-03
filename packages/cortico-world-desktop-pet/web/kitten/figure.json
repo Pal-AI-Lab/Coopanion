@@ -1,20 +1,20 @@
 {
  "manifest": 2,
  "api": 2,
- "id": "little-gemini",
+ "id": "kitten",
  "version": "1.1.0",
  "name": {
-  "zh": "小哈基米",
-  "zh-Hant": "小哈基米",
-  "en": "Little Gemini",
-  "ja": "リトルGemini",
-  "ko": "리틀 Gemini",
-  "fr": "Little Gemini",
-  "de": "Little Gemini",
-  "es-419": "Little Gemini",
-  "pt-BR": "Little Gemini",
-  "it": "Little Gemini",
-  "ru": "Малышка Gemini"
+  "zh": "哈基米",
+  "zh-Hant": "哈基米",
+  "en": "Gemini Chan",
+  "ja": "Geminiちゃん",
+  "ko": "Gemini 쨩",
+  "fr": "Gemini Chan",
+  "de": "Gemini Chan",
+  "es-419": "Gemini Chan",
+  "pt-BR": "Gemini Chan",
+  "it": "Gemini Chan",
+  "ru": "Gemini-тян"
  },
  "about": {
   "zh": "一个 Q 版猫娘,二头身,侧身朝右站;蓬松的波浪长发、两个小发髻和一根呆毛,一对猫耳和一条蓬松的猫尾;戴四角星发饰,穿高领挂脖短上衣配斜带和星形胸针、挂星坠的分离式宽袖、短裙配白荷叶边,白堆堆袜和厚底玛丽珍鞋;头发、衣服和眼睛的颜色是括号里选的那套配色",
@@ -28,7 +28,7 @@
   }
  ],
  "entry": "figure.js",
- "export": "createLittleGeminiBody",
+ "export": "createKittenBody",
  "model": "model.json",
  "thumb": "thumbs/original.png",
  "axes": [

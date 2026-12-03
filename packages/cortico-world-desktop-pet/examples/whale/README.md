@@ -6,7 +6,7 @@ B 站 DeepSeek 二创里的蓝发鲸鱼女仆，做成 Coo 的另一个身体。
 大肥鱼是一个形象包（`web/whale/figure.json`），身体用 kit（`web/kit/body.js`）：走、跑、跳、坐、睡、被拎起、甩出去、全部表情、倾听、思考、说话口型都由 kit 触发，形象包只负责画。
 
 在本包目录运行 `node examples/whale/serve.mjs`，打开终端输出的地址（默认端口 4318）。
-真实桌宠里在装扮页（`/dress`）最上面一行「形象」选「DeepSeek 大肥鱼」，配色在下面一行；选择存在配置的 `skin.figure` 和 `skin.scheme`。
+真实桌宠里在装扮页（`/dress`）最上面一行「形象」选「大肥鱼」，配色在下面一行；选择存在配置的 `skin.figure` 和 `skin.scheme`。
 
 ## 配色
 

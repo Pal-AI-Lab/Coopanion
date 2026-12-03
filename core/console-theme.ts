@@ -103,13 +103,15 @@ function schemeForSkin(skin: { figure?: string; scheme?: string } | undefined, p
  * Writes `<deployDir>/theme.json` with the packs' schemes as they are now; with `follow`, or without a
  * saved record, the selection also moves per the rule at the top. A selected scheme whose pack did not
  * load (a Workshop item still downloading, a pack removed) keeps its saved colours until another is
- * picked. Writes only when something changed.
+ * picked. A selection saved under the cat girl's pack id of 0.2.26 and 0.2.27 (`coo-fig-little-gemini-<preset>`)
+ * is read as the same preset of `kitten`. Writes only when something changed.
  */
 function sync(deployDir: string, skin: { figure?: string; scheme?: string } | undefined, packs: readonly FigurePack[], language: Language, follow: boolean): void {
   const saved = readDeploymentTheme(deployDir).state;
   const state = saved ?? { ...defaultStoredTheme(), selectedId: COO_SCHEME };
-  const follows = !saved || (follow && (state.selectedId === COO_SCHEME || isFigureScheme(state.selectedId)));
-  const selectedId = follows ? schemeForSkin(skin, packs) : state.selectedId;
+  const kept = state.selectedId.replace(/^coo-fig-little-gemini-/, 'coo-fig-kitten-');
+  const follows = !saved || (follow && (kept === COO_SCHEME || isFigureScheme(kept)));
+  const selectedId = follows ? schemeForSkin(skin, packs) : kept;
   const fresh = figureSchemes(packs, language);
   const orphan = fresh.some((s) => s.id === selectedId) ? [] : state.custom.filter((s) => s.id === selectedId && isFigureScheme(s.id));
   const next = normalizeStoredTheme({
