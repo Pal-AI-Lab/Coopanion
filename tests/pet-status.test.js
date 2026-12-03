@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { balancedWidth, clamp, f, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from '../packages/cortico-world-desktop-pet/web/ui.js';
+import { balancedWidth, clamp, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from '../packages/cortico-world-desktop-pet/web/ui.js';
 import { COO_CSS, mini, normalizeSkin, skinCss } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
 import { t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
 import { SIZE, scaleSlider, sizeEcho } from '../packages/cortico-world-desktop-pet/web/scale-slider.js';
@@ -42,7 +42,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     send(data) { this.sent.push(JSON.parse(data)); }
   };
   win.deps = {
-    applyTheme: (theme) => { win.document.documentElement.dataset.theme = theme; }, balancedWidth, clamp, f, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked: (text, n) => linked(text, n, win.document),
+    applyTheme: (theme) => { win.document.documentElement.dataset.theme = theme; }, balancedWidth, clamp, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked: (text, n) => linked(text, n, win.document),
     COO_CSS, mini, normalizeSkin, skinCss,
     createSfx: () => ({ unlock() {}, pop() {}, alert() {}, babble() {}, blub() {}, configure() {}, set() {}, setPan() {}, listenStart() {}, listenEnd() {}, select() {}, tick() {}, ...sfx }),
     createSpeech: () => ({ configure() {}, begin() {}, reveal() { return false; }, stop() {}, active: false, ...speech }),
@@ -60,7 +60,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     mountHints() {}, tipOf, tipWithoutNote,
     motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide,
   };
-  win.eval(`const { applyTheme, balancedWidth, clamp, f, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
+  win.eval(`const { applyTheme, balancedWidth, clamp, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
   return { ...win.page, bubble: win.document.querySelector('#bubble'), bodyChanges, doc: win.document, sockets, win };
 }
 
@@ -603,6 +603,22 @@ describe('the size the body is drawn at', () => {
 describe('the size slider pinned by a click on its button', () => {
   const sizerEl = (p) => p.doc.querySelector('.head-slider[data-kind="size"]');
   const shown = (p) => !sizerEl(p).hidden && !sizerEl(p).classList.contains('leaving');
+
+  it('glides the hover buttons to their new place when the pet comes to rest', () => {
+    const p = page({ host: true });
+    Object.assign(p.win.deps.body, { hit: (q) => q.x >= 400 && q.x <= 500 && q.y >= 300 && q.y <= 400, pointer() {} });
+    p.onOrder({ t: 'prefs', hoverButtons: ['size'] });
+    const tools = p.doc.querySelector('#tools'), { layout } = p.win.deps.body;
+    p.cursor.at = { x: 450, y: 350 };
+    for (let i = 0; i < 30; i++) { p.step(1 / 60); p.stepTools(); }
+    expect(tools.hidden).toBe(false);
+    Object.assign(layout, { moving: true, side: { ...layout.side, reach: 90, reachLeft: 90, reachRight: 90 } });
+    p.step(1 / 60);
+    expect(tools.classList.contains('returning')).toBe(false);
+    Object.assign(layout, { moving: false, side: { ...layout.side, reach: 40, reachLeft: 40, reachRight: 40 } });
+    p.step(1 / 60);
+    expect(tools.classList.contains('returning')).toBe(true);
+  });
 
   it('puts the hover buttons away on a press on the pet, until the pointer leaves it and comes back', () => {
     const p = page({ host: true });

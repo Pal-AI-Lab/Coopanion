@@ -10,7 +10,7 @@
  * Colors follow the World's `theme` through `data-theme` on the root element, and text the app
  * language (i18n.js): the one stamped on the page, then the one the World's prefs carry.
  */
-import { applyTheme, balancedWidth, clamp, f, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from './ui.js';
+import { applyTheme, balancedWidth, clamp, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from './ui.js';
 import { language, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
 import { createSpeech, textSteps } from './speech.js';
@@ -2865,14 +2865,17 @@ function follow(els, pointed, place) {
   const was = heldGroups.get(els[0]) ?? false;
   heldGroups.set(els[0], pointed);
   if (pointed) return;
-  if (was && !lowMotion()) {
-    for (const el of els) {
-      el.classList.add('returning');
-      clearTimeout(returning.get(el));
-      returning.set(el, setTimeout(() => el.classList.remove('returning'), RETURN_MS() + 60));
-    }
-  }
+  if (was) glide(els);
   place();
+}
+/** Has the controls `els` glide to where they are put next, in RETURN_MS (`.returning` in pet.css); at low motion they move at once. */
+function glide(els) {
+  if (lowMotion()) return;
+  for (const el of els) {
+    el.classList.add('returning');
+    clearTimeout(returning.get(el));
+    returning.set(el, setTimeout(() => el.classList.remove('returning'), RETURN_MS() + 60));
+  }
 }
 const menuParts = () => [menu.querySelector('.m-grid'), menu.querySelector('.m-rail')].filter(Boolean);
 /** The pointer is on one of the menu's two sides (the menu itself covers the page without taking the pointer). */
@@ -2881,6 +2884,10 @@ function overMenu(p) { return !menu.hidden && !leaving(menu) && menuParts().some
 /** Beside the body as the menu's buttons are, so opening the menu leaves each button where it was. */
 function placeTools(l) {
   const { left, right, y } = spotOf(l);
+  // near a screen edge the buttons go over to the body's other side: they glide across
+  const side = String(fitsRight(tools.offsetWidth, right, innerWidth));
+  if (tools.dataset.side && tools.dataset.side !== side) glide([tools]);
+  tools.dataset.side = side;
   layBeside(tools, left, right, innerWidth);
   tools.style.top = f(clamp(y - tools.offsetHeight / 2, 8, innerHeight - tools.offsetHeight - 8)) + 'px';
 }
@@ -2892,7 +2899,10 @@ function layout(dt = 0) {
   // covers) count from the same origin across all displays
   sfx.setPan(((screenX - screen.availLeft + l.x) / (screen.availWidth || innerWidth)) * 2 - 1);
   const p = cursor.at;
-  if (tools.hidden && menu.hidden && wheel.hidden && Object.values(SLIDERS).every((s) => s.el.hidden)) controlSpot = null;
+  const sliders = Object.values(SLIDERS).map((s) => s.el);
+  if (tools.hidden && menu.hidden && wheel.hidden && sliders.every((el) => el.hidden)) { controlSpot = null; delete tools.dataset.side; }
+  // taken anew while shown (the body came to rest, was picked up or landed): they glide there rather than jump
+  else if (spotOf(l).taken) glide([tools, ...menuParts(), wheel, ...sliders].filter((el) => !el.hidden));
   if (!tools.hidden) follow([tools], !!p && overTools(p), () => placeTools(l));
   if (!menu.hidden) follow(menuParts(), !!p && overMenu(p), () => placeMenu(l));
   if (!wheel.hidden) follow([wheel], !!p && overWheel(p), () => placeWheel(l));

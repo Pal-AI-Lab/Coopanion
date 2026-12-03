@@ -39,10 +39,10 @@ describe('where the controls around the body are held', () => {
     expect(holdControls(null, body({ side: { x: 500, y: 350, reach: 150, reachLeft: 60, reachRight: 150 } }))).toMatchObject({ left: 430, right: 660 });
   });
 
-  it('stay put while the body breathes, squashes or swings in place, and move out at once when its widest side grows', () => {
+  it('keep their place across while the body breathes, squashes or swings in place, rise and fall with its side point, and move out at once when its widest side grows', () => {
     const held = holdControls(null, body());
     const squash = holdControls(held, body({ side: { x: 500, y: 344, reach: 40 }, box: { x: 430, y: 320, w: 140, h: 80 }, head: { x: 503, y: 286 } }));
-    expect(squash).toMatchObject({ left: 450, right: 550, y: 350, top: 300, head: held.head });
+    expect(squash).toMatchObject({ left: 450, right: 550, y: 344, top: 300, head: held.head, taken: false });
     const wider = holdControls(squash, body({ side: { x: 500, y: 350, reach: 90 } }));
     expect([wider.left, wider.right]).toEqual([400, 600]);
     expect(holdControls(wider, body()).right).toBe(600);
@@ -54,17 +54,17 @@ describe('where the controls around the body are held', () => {
     for (let i = 1; i <= 20; i++) {
       const x = 500 + 7 * i;
       held = holdControls(held, body({ x, side: { x, y: 350 + (i % 3), reach: i % 2 ? 40 : 60 }, box: { x: x - 70, y: 300 + (i % 4), w: 140, h: 100 } }));
-      offsets.push([held.left - x, held.right - x, held.y]);
+      offsets.push([held.left - x, held.right - x]);
     }
     expect(new Set(offsets.map(String)).size).toBe(1);
-    expect(offsets[0]).toEqual([-100, 100, 350]);
+    expect(offsets[0]).toEqual([-100, 100]);
   });
 
   it('are taken anew once the body comes to rest, so a reach that grew on the way does not keep them out', () => {
     let held = holdControls(null, body());
     held = holdControls(held, body({ moving: true, side: { x: 500, y: 350, reach: 120 } }));
     expect(held.right).toBe(630);
-    expect(holdControls(held, body()).right).toBe(550);
+    expect(holdControls(held, body())).toMatchObject({ right: 550, taken: true });
   });
 
   it('are taken anew when the body is picked up, and move with its side point while it is carried', () => {
