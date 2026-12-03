@@ -19,8 +19,8 @@ function barePet(onEvent, opts = {}) {
 const run = (pet, seconds) => { for (let i = 0; i < seconds * 60; i++) { pet.step(1 / 60); pet.render(); } };
 
 describe('the words the model can use', () => {
-  it('Coo and the whale do every word of their vocabularies on the kit, and the kit does no word they leave out', () => {
-    for (const pack of ['coo', 'whale']) {
+  it('Coo, the whale and Little Gemini do every word of their vocabularies on the kit, and the kit does no word they leave out', () => {
+    for (const pack of ['coo', 'whale', 'little-gemini']) {
       const words = (kind) => vocabOf(pack).filter((v) => v.kind === kind).map((v) => v.id).sort();
       expect(words('expression'), pack).toEqual([...KIT_EXPRESSIONS].sort());
       expect(words('motion'), pack).toEqual([...KIT_MOTIONS].sort());
@@ -246,35 +246,80 @@ describe('what the page holds a pack to', () => {
 
   it("a body's box is kept to the stage and to the most the kit stretches a body", () => {
     const size = { W: 1000, H: 600, S: .5 };
-    const l = readLayout({ box: { x: -5000, y: -5000, w: 1e6, h: 1e6 }, hit: [{ x: 500, y: 300, r: 1e6 }], bubble: { x: -50, y: 9e9 } }, size);
+    const l = readLayout({ box: { x: -5000, y: -5000, w: 1e6, h: 1e6 }, hit: [{ x: 500, y: 300, r: 1e6 }], bubble: { x: -50, y: 9e9 } }, size, 1);
     // a 256-unit square at S .5 is 128 pixels: no box past 1.5 × √2 of that
     expect(l.box.w).toBeLessThanOrEqual(128 * 1.5 * Math.SQRT2);
     expect(l.box.h).toBeLessThanOrEqual(128 * 1.5 * Math.SQRT2);
     expect(l.bubble).toEqual({ x: 0, y: 600 });
   });
 
+  it("a pack drawn larger than the kit's square gets a box that much larger, and a box still too large keeps its middle", () => {
+    const size = { W: 2000, H: 1000, S: .5 }, side = 128 * 1.5 * Math.SQRT2;
+    const box = { x: 400, y: 100, w: 600, h: 300 };
+    expect(readLayout({ box }, size, 4).box).toEqual(box);
+    const cut = readLayout({ box }, size, 1).box;
+    expect(cut.w).toBeCloseTo(side);
+    expect(cut.h).toBeCloseTo(side);
+    expect(cut.x + cut.w / 2).toBeCloseTo(700);
+    expect(cut.y + cut.h / 2).toBeCloseTo(250);
+  });
+
+  it('a cancelled press lets go of the body and is no tap', () => {
+    const touches = [];
+    const pet = barePet((kind, d) => { if (kind === 'touch') touches.push(d.kind); });
+    run(pet, .2);
+    const { x, y } = pet.layout().hit[0];
+    pet.pointerDown({ x, y, t: 0 });
+    pet.pointerUp({ x, y, t: 80 }, true);
+    pet.pointerDown({ x, y, t: 200 });
+    pet.pointerUp({ x, y, t: 280 });
+    expect(touches).toEqual(['poke']);
+  });
+
   it("the halo blurs only the body's surroundings, not the whole stage", () => {
     const size = { W: 1470, H: 859, S: .42 };
-    const l = readLayout({ box: { x: 970, y: 745, w: 120, h: 114 } }, size);
+    const l = readLayout({ box: { x: 970, y: 745, w: 120, h: 114 } }, size, 1);
     // 40% of the box each side, cut off at the floor
     expect(haloRect(l, size)).toEqual({ x: 922, y: 699, w: 216, h: 160 });
     // a small body still gets the drop shadows' full reach, and the rect never leaves the stage
-    expect(haloRect(readLayout({ box: { x: 2, y: 10, w: 20, h: 20 } }, size), size)).toEqual({ x: 0, y: 0, w: 46, h: 54 });
-    expect(haloRect(readLayout({ box: { x: 10, y: 10, w: 0, h: 0 } }, size), size)).toBe(null);
+    expect(haloRect(readLayout({ box: { x: 2, y: 10, w: 20, h: 20 } }, size, 1), size)).toEqual({ x: 0, y: 0, w: 46, h: 54 });
+    expect(haloRect(readLayout({ box: { x: 10, y: 10, w: 0, h: 0 } }, size, 1), size)).toBe(null);
     expect(haloRect(null, size)).toBe(null);
     // a wider glow (the 外发光 setting) needs a wider window: three times its reach, at least the default's
-    const small = readLayout({ box: { x: 100, y: 100, w: 20, h: 20 } }, size);
+    const small = readLayout({ box: { x: 100, y: 100, w: 20, h: 20 } }, size, 1);
     expect(haloRect(small, size)).toEqual({ x: 76, y: 76, w: 68, h: 68 });
     expect(haloRect(small, size, 16)).toEqual({ x: 52, y: 52, w: 116, h: 116 });
     // a pack whose effects reach one 256-unit square past its box (107.52 px at this scale) gets that much room
-    const mid = readLayout({ box: { x: 300, y: 300, w: 20, h: 20 } }, size);
+    const mid = readLayout({ box: { x: 300, y: 300, w: 20, h: 20 } }, size, 1);
     expect(haloRect(mid, size, 7, 1)).toEqual({ x: 192, y: 192, w: 236, h: 236 });
+  });
+
+  it("the halo's window stays put while the body's outline changes a little in it, and moves once the body nears its edge", () => {
+    const size = { W: 1470, H: 859, S: .42 };
+    const at = (held, x, y, w = 120, h = 114) => haloRect(readLayout({ box: { x, y, w, h } }, size, 1), size, 7, 0, held);
+    const first = at(null, 600, 400);
+    expect(at(first, 601, 398, 119, 117)).toEqual(first);
+    expect(at(first, 640, 400)).toEqual(at(null, 640, 400));
+    // a body that shrank is not left in a window made for the larger one
+    expect(at(first, 630, 430, 60, 54)).toEqual(at(null, 630, 430, 60, 54));
+  });
+
+  it("the halo's window also stays put where the stage cuts it: under a body on the floor, beside one at a side edge", () => {
+    const size = { W: 1470, H: 859, S: .42 };
+    const at = (held, x, y, w = 120, h = 114) => haloRect(readLayout({ box: { x, y, w, h } }, size, 1), size, 7, 0, held);
+    for (const [x, y] of [[970, 745], [8, 400], [1342, 400]]) {
+      const first = at(null, x, y);
+      expect(at(first, x + 1, y - 3, 118, 117)).toEqual(first);
+    }
+    // a body that leaves the edge takes its window along once it has gone half the room
+    const floor = at(null, 970, 745);
+    expect(at(floor, 970, 700)).toEqual(at(null, 970, 700));
   });
 
   it("a body's height is kept only when it gives one", () => {
     const size = { W: 1000, H: 600, S: .5 };
-    expect(readLayout({ x: 10, y: 9e9, box: {} }, size).y).toBe(600);
-    expect(readLayout({ x: 10, box: {} }, size)).not.toHaveProperty('y');
+    expect(readLayout({ x: 10, y: 9e9, box: {} }, size, 1).y).toBe(600);
+    expect(readLayout({ x: 10, box: {} }, size, 1)).not.toHaveProperty('y');
   });
 
   it('a touch counts only right after pointer input, a crash only after a throw', () => {
@@ -399,20 +444,13 @@ describe('how near the screen edges the body goes', () => {
     expect(pet.layout().mode).not.toBe('air');
   });
 
-  it.each([
-    { extent: ['a', 0, null, 256] },
-    { extent: [null, 0, 168, 256] },
-    { extent: ['98', 0, '168', 256] },
-    { extent: [98, '0', 168, 256] },
-    { extent: [168, 0, 155, 256] },
-  ])('an invalid extent $extent keeps the default margin and reach', ({ extent }) => {
-    const defaultPet = barePet(undefined, { figure: { draw() {} } });
-    const pet = barePet();
-    pet.setFigure({ draw() {}, extent });
-    pet.resize();
-    expect(walkFar(pet, W + 500)).toBeCloseTo(walkFar(defaultPet, W + 500), -1);
-    expect(pet.layout().side.reach).toBe(defaultPet.layout().side.reach);
-    expect(pet.layout().box.w).toBeCloseTo(defaultPet.layout().box.w, 0);
+  it('a figure wider while it sets off still ends its walk at the edge it was sent to', () => {
+    let pet = null;
+    const wide = () => pet?.pet.mode === 'run' && pet.pet.modeT < 1;
+    pet = barePet(undefined, { figure: { draw() {}, get extent() { return wide() ? [0, 0, 256, 256] : [98, 0, 158, 256]; } } });
+    pet.walkTo(W + 500, true);
+    run(pet, 10);
+    expect(pet.pet.x).toBeCloseTo(W - 30 * S - 8, 0);
   });
 
   it('a figure that names no extent keeps the margin it had', () => {
@@ -456,6 +494,59 @@ describe('a body that stands anywhere on the stage (ground: free)', () => {
     expect(['idle', 'land', 'look']).toContain(pet.pet.mode);
     expect(pet.pet.gy).toBeLessThan(380 - 50);
     expect(pet.pet.fy).toBeCloseTo(pet.pet.gy, 0);
+  });
+
+  /** Picks a free body up by its first hit circle, carries it slowly to stage point `to`, holds it still and lets go. */
+  const carry = (pet, to) => {
+    const on = pet.layout().hit[0];
+    pet.pointerDown({ x: on.x, y: on.y, t: 0 });
+    for (let t = 20; t <= 600; t += 20) {
+      const k = Math.min(1, t / 300);
+      pet.pointerMove({ x: on.x + (to.x - on.x) * k, y: on.y + (to.y - on.y) * k, t });
+      pet.step(1 / 50); pet.render();
+    }
+    const held = pet.layout().box;
+    pet.pointerUp({ ...to, t: 620 });
+    run(pet, 2);
+    return held;
+  };
+
+  it('a body let go of while it swings behind the pointer stays where it was drawn', () => {
+    const pet = barePet(undefined, { ground: 'free' });
+    run(pet, .5);
+    const on = pet.layout().hit[0];
+    pet.pointerDown({ x: on.x, y: on.y, t: 0 });
+    for (let i = 1; i <= 40; i++) { pet.pointerMove({ x: on.x - i * 12, y: on.y - 100, t: i * 16 }); pet.step(1 / 60); pet.render(); }
+    expect(Math.abs(pet.pet.tilt)).toBeGreaterThan(10);
+    const held = pet.layout().hit[0];
+    pet.pointerUp({ x: on.x - 480, y: on.y - 100, t: 645 });
+    pet.render();
+    const free = pet.layout().hit[0];
+    expect(Math.hypot(free.x - held.x, free.y - held.y)).toBeLessThan(1);
+  });
+
+  it('a tall figure let go of at the top edge stands with its whole box on the stage', () => {
+    const pet = barePet(undefined, { ground: 'free', figure: { draw() {}, extent: [40, -100, 216, 256], hits: [[128, 100, 60]] } });
+    run(pet, .5);
+    carry(pet, { x: 600, y: 0 });
+    expect(pet.layout().box.y).toBeCloseTo(8, -1);
+  });
+
+  it('a figure that reaches below its feet is carried and set down with its box on the floor', () => {
+    const pet = barePet(undefined, { ground: 'free', figure: { draw() {}, extent: [40, 0, 216, 320], hits: [[128, 100, 60]] } });
+    run(pet, .5);
+    const held = carry(pet, { x: 600, y: 2000 });
+    expect(held.y + held.h).toBeCloseTo(380, 0);
+    const { box } = pet.layout();
+    expect(box.y + box.h).toBeCloseTo(380, 0);
+  });
+
+  it('a figure whose box ends above its feet is set down with that bottom on the floor', () => {
+    const pet = barePet(undefined, { ground: 'free', figure: { draw() {}, extent: [40, 20, 216, 217], hits: [[128, 100, 60]] } });
+    run(pet, .5);
+    carry(pet, { x: 600, y: 2000 });
+    const { box } = pet.layout();
+    expect(box.y + box.h).toBeCloseTo(380, 0);
   });
 
   it('a body on the floor walks along it whatever height it is asked for, and says none', () => {

@@ -59,7 +59,13 @@ UNICODE LICENSE V3,全文见 [`src/speech/data/UNICODE-LICENSE`](src/speech/data
 - [koffi](https://koffi.dev/)(电脑操作调 Win32 API 与 macOS CoreGraphics 的 FFI):MIT
 - [jpeg-js](https://github.com/jpeg-js/jpeg-js)(电脑操作截图的 JPEG 编码与解码):BSD-3-Clause
 
+## 小哈基米形象
+
+`web/little-gemini/` 下的贴图由 ChatGPT 依据参考图生成,各套配色由 ChatGPT 在同一套贴图上换色。角色原设:ZipZipPipe(胖次狐)。
+配色里出现的各家配色与图形归各自公司所有,只用来标明配色对应哪家服务;本项目与这些公司没有隶属关系,也未获其背书。
+这些贴图不在 AGPL 授权范围内。
+
 ## 本包的许可
 
-AGPL-3.0-or-later,见 [`LICENSE`](LICENSE);`web/whale/` 的贴图除外,见上。
+AGPL-3.0-or-later,见 [`LICENSE`](LICENSE);`web/whale/` 和 `web/little-gemini/` 的贴图除外,见上。
 并入 Coopanion 之前的版本(独立仓库 `Pal-AI-Lab/cortico-world-desktop-pet` 里的历史)是 MIT。

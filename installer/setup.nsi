@@ -16,14 +16,6 @@ RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\Coopanion"
 
 Var appExe
-Var installerLock
-
-!macro releaseInstallerLock
-  ${If} $installerLock != 0
-    System::Call 'kernel32::CloseHandle(p $installerLock)'
-    StrCpy $installerLock 0
-  ${EndIf}
-!macroend
 
 !include "update.nsh"
 
@@ -41,10 +33,8 @@ Var installerLock
 !macro requireInstallerLock
   System::Call 'kernel32::CreateMutexW(p 0, i 0, w "${APP_GUID}") p .r0 ?e'
   Pop $1
-  StrCpy $installerLock $0
   ${If} $0 == 0
   ${OrIf} $1 == 183
-    !insertmacro releaseInstallerLock
     ${If} ${isForceRun}
       MessageBox MB_OK|MB_ICONEXCLAMATION|MB_SETFOREGROUND|MB_TOPMOST "$(installerBusy)"
     ${Else}
@@ -106,7 +96,6 @@ Section "Install" INSTALL_SECTION_ID
   ${AndIf} ${isForceRun}
     Call StartInstalledApp
   ${EndIf}
-  !insertmacro releaseInstallerLock
 SectionEnd
 
 Function un.onInit
@@ -124,20 +113,10 @@ FunctionEnd
 
 Section "Uninstall"
   !insertmacro requireInstallerLock
-  ${If} ${FileExists} "$INSTDIR\.coopanion-update\owned"
-    !insertmacro setInstallPaths
-    StrCpy $failure "interrupted installation"
-    Call un.WriteFailure
-    !insertmacro releaseInstallerLock
-    MessageBox MB_OK|MB_ICONSTOP "$(installRecoveryNeeded)" /SD IDOK
-    SetErrorLevel 2
-    Quit
-  ${EndIf}
 un_wait_for_app:
   !insertmacro waitForApp
   ${If} $0 != 0
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY un_wait_for_app
-    !insertmacro releaseInstallerLock
     SetErrorLevel 2
     Abort
   ${EndIf}
@@ -146,6 +125,7 @@ un_wait_for_app:
   !insertmacro forProgramFiles removeProgramFile
   !insertmacro setInstallPaths
   Call un.CleanRetired
+  RMDir /r "$updateDir"
   RMDir "$INSTDIR"
   ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${If} $0 == $INSTDIR
@@ -156,5 +136,4 @@ un_wait_for_app:
     DeleteRegKey HKCU "${UNINSTALL_REGISTRY_KEY}"
     DeleteRegKey HKCU "${INSTALL_REGISTRY_KEY}"
   ${EndIf}
-  !insertmacro releaseInstallerLock
 SectionEnd

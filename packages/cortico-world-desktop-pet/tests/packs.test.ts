@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_PACKS, figurePacks, lookOf, lookPatch, readManifest, scanPacks } from '../src/packs.ts';
+import { BUILTIN_PACKS, figurePacks, INTRINSIC_SCALE, lookOf, lookPatch, readManifest, scanPacks } from '../src/packs.ts';
 
 function pack(manifest: Record<string, unknown>, files: string[] = []): string {
   const dir = mkdtempSync(join(tmpdir(), 'pack-'));
@@ -15,10 +15,10 @@ const word = { id: 'beep', kind: 'motion', names: { zh: ['哔'] }, about: { zh: 
 const base = { manifest: 2, api: 2, id: 'robot', name: { zh: '机器人' }, about: { zh: '一个机器人' }, entry: 'figure.js', export: 'createBody', axes: [], presets: [], vocab: [word] };
 
 describe('figure packs', () => {
-  it('reads the built-in Coo and whale', () => {
+  it('reads the built-in Coo, whale and Little Gemini', () => {
     const { packs, problems } = figurePacks([]);
     expect(problems).toEqual([]);
-    expect(packs.map((p) => p.id)).toEqual(['coo', 'whale']);
+    expect(packs.map((p) => p.id)).toEqual(['coo', 'whale', 'little-gemini']);
   });
 
   it('refuses a pack whose files lie outside it', () => {
@@ -52,7 +52,7 @@ describe('figure packs', () => {
     const builtin = BUILTIN_PACKS.map((b) => (b.base === '/web/whale/' ? { ...b, dir: join(root, 'not-shipped') } : b));
     const { packs, problems } = scanPacks(builtin, [root]);
     expect(problems).toEqual([]);
-    expect(packs.map((p) => [p.id, p.builtin, p.base])).toEqual([['coo', true, '/web/coo/'], ['whale', false, '/packs/whale/']]);
+    expect(packs.map((p) => [p.id, p.builtin, p.base])).toEqual([['coo', true, '/web/coo/'], ['little-gemini', true, '/web/little-gemini/'], ['whale', false, '/packs/whale/']]);
   });
 
   it('refuses a word name a script could never write: a marker\'s separator in it, longer than an inline marker, or naming two words', () => {
@@ -119,19 +119,19 @@ describe('figure packs', () => {
     expect(readManifest(pack({ ...base, moves: [{ ...shelf, params: [1, 2, 3].map((i) => ({ id: `p${i}`, about: { zh: '量' }, min: 0, max: 1 })) }] }))).toMatch(/params/);
   });
 
-  it("reads a pack's voice, how far its effects reach and its bubbles' colours, leaving out values out of range or incomplete", () => {
+  it("reads a pack's voice, how far its effects reach, the scale it draws at and its bubbles' colours, leaving out values out of range or incomplete", () => {
     const colours = { light: { fill: '#ffffff', text: '#111111', line: '#222222' }, dark: { fill: '#000000', text: '#eeeeee', line: '#dddddd' } };
     const m = readManifest(pack({
-      ...base, voice: { pitch: 1.5 }, effects: { reach: .5 }, bubble: colours,
+      ...base, voice: { pitch: 1.5 }, effects: { reach: .5 }, intrinsicScale: 3.2, bubble: colours,
       presets: [{ id: 'dusk', pick: {}, bubble: colours }, { id: 'dawn', pick: {}, bubble: { ...colours, dark: { fill: '#000' } } }],
       sounds: { la: { file: 'la.ogg', kind: 'talk' } },
     }, ['la.ogg']));
     if (typeof m === 'string') throw new Error(m);
-    expect(m).toMatchObject({ voice: { pitch: 1.5 }, effects: { reach: .5 }, bubble: colours, sounds: { la: { kind: 'talk' } } });
+    expect(m).toMatchObject({ voice: { pitch: 1.5 }, effects: { reach: .5 }, intrinsicScale: 3.2, bubble: colours, sounds: { la: { kind: 'talk' } } });
     expect(m.presets.map((p) => p.bubble)).toEqual([colours, undefined]);
-    const off = readManifest(pack({ ...base, voice: { pitch: 9 }, effects: { reach: 5 }, bubble: { light: colours.light } }));
+    const off = readManifest(pack({ ...base, voice: { pitch: 9 }, effects: { reach: 5 }, intrinsicScale: INTRINSIC_SCALE.max * 2, bubble: { light: colours.light } }));
     if (typeof off === 'string') throw new Error(off);
-    expect(off).toMatchObject({ voice: { pitch: 1 }, effects: { reach: 0 } });
+    expect(off).toMatchObject({ voice: { pitch: 1 }, effects: { reach: 0 }, intrinsicScale: 1 });
     expect(off.bubble).toBeUndefined();
   });
 
