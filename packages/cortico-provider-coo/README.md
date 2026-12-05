@@ -49,7 +49,7 @@ Coo Pet Provider:[Cortico](https://github.com/Pal-AI-Lab/Cortico) 的一个 prov
   带着它的请求被回 400 `text content is empty`。上下文里的记录不变，其余服务照发。
 - **图片与附件**:端点勾了「多模态」才发。新建端点和选模型时，按那一家列明能看图的模型(`Vendor.vision`)自动勾上或去掉「多模态」。
   Gemini 协议的端点还发音频、视频、PDF 和纯文本(`src/gemini/wire.ts` 的 `geminiInlineMime`),豆包还发音频(见下面「音频」),其余服务只发图片。
-  上下文里的每份附件每次请求都发，直到交接。Chat 的工具结果不带图片,图片挪到紧跟其后的一条 user 消息里;
+  上下文里的附件平时随每次请求原样发出;活跃内联附件的 base64 总字节超过 20 MiB 时(`src/attachment-budget.ts` 的 `AttachmentBudget`),一次性从最旧的开始省略直到回落到 10 MiB 以下,至少保留最新的一份。省略过的记录记在内存里,后续请求沿用同一前缀,直到再次超过 20 MiB;每份被省略的附件在 `[blob …]` 行后补一行 `attachmentTrimmed`。Chat 的工具结果不带图片,图片挪到紧跟其后的一条 user 消息里;
   千问、智谱国内、阶跃星辰、千帆的 Responses 文档写明 `function_call_output.output` 只收字符串(`toolOutputText`),也这样挪。
   带附件的请求被回 413,或被回 400 且不是上下文超限时，去掉这些附件再发一次(Cortico 的 `AttachmentFallback`,四种协议和 ChatGPT 套餐的 client 都套着它，
   实例声明 `handlesRefusedAttachments`;带的附件只算实际附上、端点收的那些);这次被接受，就记下这些附件，之后经这个端点的请求都不带，

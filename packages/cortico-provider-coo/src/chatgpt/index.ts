@@ -16,6 +16,7 @@ import { isContextOverflow } from 'cortico/providers/transport/errors.ts';
 import { AttachmentFallback } from 'cortico/providers/transport/attachment-fallback.ts';
 import { providersRoot } from 'cortico/paths.ts';
 import { SIGN_IN_PANEL } from '../connect.ts';
+import { AttachmentBudget } from '../attachment-budget.ts';
 import { cooText } from '../strings.ts';
 import { CHATGPT, CHATGPT_MODULE, effortOf, siteOf } from '../vendors.ts';
 import { CHATGPT_SERVICE, accountAt, signedIn, type ChatGPTAccount, type ChatGPTService, type SignInStatus } from './auth.ts';
@@ -87,19 +88,20 @@ export function chatgptModule(service: ChatGPTService = CHATGPT_SERVICE, stateRo
       const account = accountAt(host.stateDir, service, fetchImpl);
       const stated = (model: string) => CHATGPT.contextWindows?.[model];
       const media = { enabled: () => (host.currentEntry?.() ?? entry).multimodal === true, read: host.readBlob };
+      const budget = new AttachmentBudget(new ChatGPTResponses({
+        baseUrl: service.api,
+        log: host.log,
+        media,
+        keepThinking: host.keepThinking,
+        reasoningReplay: 'encrypted',
+      }, { effort: (model) => effortOf(CHATGPT, site, model) }, account, host.log), { media, log: host.log });
       return {
         control: account,
         compatibilityKey: () => [CHATGPT_MODULE, name],
         contextWindow: stated,
         listModels: async () => (await listPlanModels(service.api, await account.accessToken(), fetchImpl))
           .map((m) => (stated(m.id) ? { ...m, contextWindow: stated(m.id) } : m)),
-        client: new AttachmentFallback(new ChatGPTResponses({
-          baseUrl: service.api,
-          log: host.log,
-          media,
-          keepThinking: host.keepThinking,
-          reasoningReplay: 'encrypted',
-        }, { effort: (model) => effortOf(CHATGPT, site, model) }, account, host.log), { media, contextOverflow: isContextOverflow, log: host.log }),
+        client: new AttachmentFallback(budget, { media, contextOverflow: isContextOverflow, attached: (context) => budget.apply(context), log: host.log }),
         handlesRefusedAttachments: true,
       };
     },
