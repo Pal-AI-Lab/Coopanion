@@ -96,9 +96,33 @@ let talkKeyDown = false;
 if (host) sfx.unlock();
 else ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => sfx.unlock(), { capture: true }));
 
-/** Page pixels the window reaches below the floor, over a taskbar (the window process says how many); a figure may draw there. */
-let below = 0;
-const floorGap = () => (host ? 2 + below : 48);
+/**
+ * Where the floor is, as the window process says: `below`, the page pixels the window reaches below the work area,
+ * over a taskbar (a figure may draw there); `rise`, how far a bar that hid at the bottom reaches above the window's
+ * bottom now; `clip`, the figure is not drawn over that bar.
+ */
+const floor = { below: 0, rise: 0, clip: false };
+/**
+ * The rise as the floor follows it: it closes on the reported one at RISE_RATE a second (63% in a 20th of a second),
+ * smoothing the steps a bar comes out and hides in (about 30 a second). At low motion it takes the reported one at once.
+ */
+let riseShown = 0;
+const RISE_RATE = 20;
+const floorGap = () => (host ? 2 + floor.below + riseShown : 48);
+/** The lowest the menu, the hover buttons, the sliders and the look wheel reach: the top of a taskbar under the window, or its bottom. */
+const uiBottom = () => innerHeight - floor.below - riseShown;
+/** Whether page point `p` is over a bar the figure is not drawn over. */
+const overBar = (p) => floor.clip && riseShown > 0 && p.y >= innerHeight - floor.below - riseShown;
+const clipFigure = () => { stage.style.clipPath = floor.clip && riseShown > 0 ? `inset(0 0 ${f(floor.below + riseShown)}px 0)` : ''; };
+/** Moves the shown rise toward the reported one; true while it moved. */
+function stepRise(dt) {
+  if (riseShown === floor.rise) return false;
+  const k = motionLevel(globalThis.window) === 'low' ? 1 : Math.min(1, dt * RISE_RATE);
+  riseShown += (floor.rise - riseShown) * k;
+  if (Math.abs(floor.rise - riseShown) < .5) riseShown = floor.rise;
+  clipFigure();
+  return true;
+}
 /** The size the body is drawn at: `prefs.scale` reached on a spring (swap-motion.js), so a new size grows or shrinks into place. */
 const drawnScale = springSize(1);
 /** Whether a size has come from the World yet: the first one is taken at once, without the spring. */
@@ -124,7 +148,14 @@ const at = () => body?.layout ?? null;
 /** What the body is told of the page: talking orders hold its roaming off, and these states. */
 const bodyState = { listening: false, thinking: false, thoughtShown: true, dialogOpen: false, optionCount: 0, still: false, status: null, motion: 'system' };
 const holdRoam = (seconds) => body?.set({ hold: seconds });
-host?.onFloor?.((px) => { below = px; body?.set({ bounds: bounds() }); });
+host?.onFloor?.((next) => {
+  const placed = next.below !== floor.below || next.clip !== floor.clip;
+  Object.assign(floor, next);
+  // a window placed anew (another display, the setting) takes the floor at once
+  if (placed) riseShown = floor.rise;
+  clipFigure();
+  body?.set({ bounds: bounds() });
+});
 // the window reads the windows on its display only while the body on screen asks for them (`watchWindows`)
 host?.onWindows?.((desk) => body?.setWindows(desk));
 let fittedWidth = innerWidth;
@@ -1971,7 +2002,7 @@ function placeMenu(l) {
   const c = spotOf(l), { left, right } = c;
   const onRight = layBeside(grid, left, right, innerWidth);
   // whole pixels: the menu rides up and down with the body, and text at a fraction of a pixel snaps on its own, apart from its frame
-  const y = (el) => { el.style.top = Math.round(clamp(c.y - el.offsetHeight / 2, 8, innerHeight - el.offsetHeight - 8)) + 'px'; };
+  const y = (el) => { el.style.top = Math.round(clamp(c.y - el.offsetHeight / 2, 8, uiBottom() - el.offsetHeight - 8)) + 'px'; };
   y(grid);
   // the run controls hold their edge next to the body, so the quit question grows away from it
   // a long quit question (Japanese, Russian) that would run off the left edge stays on the screen
@@ -2328,7 +2359,7 @@ function spinTo(i, now = false) {
 function placeWheel(l) {
   const c = spotOf(l), w = wheel.offsetWidth, h = wheel.offsetHeight;
   wheel.style.left = f(clamp(c.head.x - w / 2, 8, innerWidth - w - 8)) + 'px';
-  wheel.style.top = f(clamp(c.top - h - 22, 8, innerHeight - h - 8)) + 'px';
+  wheel.style.top = f(clamp(c.top - h - 22, 8, uiBottom() - h - 8)) + 'px';
 }
 
 const inRect = (p, r, m = 0) => p.x >= r.left - m && p.x <= r.right + m && p.y >= r.top - m && p.y <= r.bottom + m;
@@ -2502,7 +2533,7 @@ function placeSlider(kind, l) {
   const el = SLIDERS[kind].el, w = el.offsetWidth, h = el.offsetHeight, { head } = spotOf(l);
   el.style.left = f(clamp(head.x - w / 2, 8, innerWidth - w - 8)) + 'px';
   // the slider's box holds the value's bubble over the knob: its bottom sits just over the head
-  el.style.top = f(clamp(head.y - h - 10, 8, innerHeight - h - 8)) + 'px';
+  el.style.top = f(clamp(head.y - h - 10, 8, uiBottom() - h - 8)) + 'px';
 }
 /** The pointer is on the slider of `kind`, or on the one shown. */
 function overSlider(p, kind = shownSlider()) {
@@ -2672,7 +2703,7 @@ document.addEventListener('pointermove', (e) => {
   if (pressing && e.buttons === 0) pressing = false;
   // while the window moves to another display, moves may come in either display's coordinates; the drag shifts over once it has moved
   if (!shifting) body?.pointer('move', { ...p, t: e.timeStamp });
-  const hit = !!body?.hit(p), ui = !!overUi(e);
+  const hit = !overBar(p) && !!body?.hit(p), ui = !!overUi(e);
   diag.move = { at: performance.now(), type: e.pointerType, x: Math.round(p.x), y: Math.round(p.y), hit, ui };
   diag.types.add(e.pointerType);
   if (e.pointerType !== diag.type) {
@@ -2707,7 +2738,7 @@ host?.onCursor?.((p) => {
   }
   polled = p;
   const el = document.elementFromPoint(p.x, p.y);
-  const hit = !!body?.hit(p), ui = !!el?.closest?.(UI_SELECTOR);
+  const hit = !overBar(p) && !!body?.hit(p), ui = !!el?.closest?.(UI_SELECTOR);
   diag.poll = { at: performance.now(), x: p.x, y: p.y, hit, ui };
   setInteractive(rendering() && (pressing || barHeld || sliding() || hit || ui), 'poll');
 });
@@ -2899,7 +2930,7 @@ function placeTools(l) {
   if (tools.dataset.side && tools.dataset.side !== side) glide([tools]);
   tools.dataset.side = side;
   layBeside(tools, left, right, innerWidth);
-  tools.style.top = f(clamp(y - tools.offsetHeight / 2, 8, innerHeight - tools.offsetHeight - 8)) + 'px';
+  tools.style.top = f(clamp(y - tools.offsetHeight / 2, 8, uiBottom() - tools.offsetHeight - 8)) + 'px';
 }
 function layout(dt = 0) {
   const l = at();
@@ -3078,7 +3109,8 @@ function frame(steps, now, last) {
       stepStatus();
       const optionCount = item?.kind === 'ask' && !item.confirm && item.optsShown && !item.answered ? item.options.length : 0;
       setBody({ dialogOpen: !!item || !!listen.phase, optionCount, still: !menu.hidden });
-      if (drawnScale.step(dt)) body?.set({ bounds: bounds() });
+      const resized = drawnScale.step(dt);
+      if (stepRise(dt) || resized) body?.set({ bounds: bounds() });
       body?.tick(dt, drawn && i === steps.length - 1);
     });
     const l = at();
@@ -3107,7 +3139,7 @@ function frame(steps, now, last) {
   }
   for (const done of afterFrame.splice(0)) done();
   // a switch of figure or look, or a size on its way, is motion too: at the resting rate it would show as stutter
-  const full = drawn && (prefs.lockFrameRate || !!at()?.moving || (!!host && drawnScale.moving) || performance.now() < smoothUntil);
+  const full = drawn && (prefs.lockFrameRate || !!at()?.moving || (!!host && (drawnScale.moving || riseShown !== floor.rise)) || performance.now() < smoothUntil);
   // a moving rate of 0 draws on every display refresh
   return { fps: full ? prefs.frameRate : drawn ? RESTING_FPS : HIDDEN_FPS, refresh: full };
 }

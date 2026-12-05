@@ -39,8 +39,12 @@ contextBridge.exposeInMainWorld('petHost', {
   openDress: () => ipcRenderer.send('pet:openDress'),
   /** The app language the page shows, for the window process's own words (the tray menu). */
   setLanguage: (code) => ipcRenderer.send('pet:language', String(code)),
-  /** How far the window reaches below the floor (over a taskbar), in page pixels, each time it is placed. */
-  onFloor: (cb) => ipcRenderer.on('pet:floor', (_e, below) => cb(Number(below) || 0)),
+  /**
+   * Where the floor is, in page pixels, each time it changes: `below` how far the window reaches below the work area
+   * (over a taskbar), `rise` how far a bar that hid at the bottom of the display reaches above the window's bottom now,
+   * `clip` whether the figure is kept off that bar.
+   */
+  onFloor: (cb) => ipcRenderer.on('pet:floor', (_e, f) => cb({ below: Number(f?.below) || 0, rise: Number(f?.rise) || 0, clip: !!f?.clip })),
   /** Whether the window reads the other windows on its display: on only while the body on screen's pack asks for them. */
   watchWindows: (on) => ipcRenderer.send('pet:watchWindows', !!on),
   /** Those windows while they are read, each time they change: `{ ledges, windows }` in page pixels as web/figure-frame.js describes them, or null when they cannot be read. */
