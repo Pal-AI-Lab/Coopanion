@@ -5,9 +5,11 @@
  * attachments exceeds `highBytes` (default 20 MiB, leaving headroom under Anthropic's 32 MiB and
  * DeepSeek's 48 MiB request-body limits). Once crossed, the oldest attachments are omitted in one
  * batch until the remaining inline bytes fall to or below `lowBytes` (default 10 MiB), always
- * keeping the newest active attachment. Omitted slots are remembered in memory so later requests
- * keep the same prefix until active attachments cross `highBytes` again. Each omitted attachment
- * gets an `attachmentTrimmed` line after its record's text while its `[blob …]` line stays.
+ * keeping the newest active attachment. Omitted slots are remembered per session in memory so later
+ * requests keep the same prefix until active attachments cross `highBytes` again, and stale keys
+ * disappear as soon as their records leave the context (e.g. after handoff). Each omitted
+ * attachment gets an `attachmentTrimmed` line after its record's text while its `[blob …]` line
+ * stays.
  */
 import { BaseProvider } from 'cortico/providers/base.ts';
 import type { GenerateOptions, Generation } from 'cortico/core/generation.ts';
@@ -20,8 +22,8 @@ import type { CompatMediaOptions } from 'cortico/providers/transport/history.ts'
 export const ATTACHMENT_HIGH_BYTES = 20 * 1024 * 1024;
 /** Target low watermark in base64-encoded inline bytes (~7.5 MiB raw) after a batch trim. */
 export const ATTACHMENT_LOW_BYTES = 10 * 1024 * 1024;
-/** Upper bound on remembered omitted slot keys so long-running sessions stay bounded in memory. */
-const MAX_DROPPED_SLOTS = 4096;
+/** Upper bound on tracked sessions so finished forks cannot accumulate indefinitely. */
+const MAX_SESSIONS = 64;
 
 export interface AttachmentBudgetOptions {
   media: CompatMediaOptions;
@@ -45,6 +47,12 @@ function carriesInlineBlobs(item: Item): boolean {
   return (item.type === 'message' && item.role === 'user') || item.type === 'function_call_output';
 }
 
+function recordKey(item: Item, index: number): string {
+  if ('id' in item && typeof item.id === 'string' && item.id) return item.id;
+  if ('call_id' in item && typeof item.call_id === 'string' && item.call_id) return item.call_id;
+  return `idx:${index}`;
+}
+
 function withLine(item: Item, line: string): Item {
   if (item.type === 'message')
     return { ...item, content: typeof item.content === 'string' ? `${item.content}\n${line}` : [...item.content, { type: 'input_text', text: `\n${line}` }] } as Item;
@@ -54,11 +62,10 @@ function withLine(item: Item, line: string): Item {
 }
 
 export class AttachmentBudget extends BaseProvider {
-  /** Insertion-ordered keys of attachment slots already omitted in earlier batch trims. */
-  private readonly dropped = new Set<string>();
-  /** Fallback identity for synthetic items that carry neither `id` nor `call_id`. */
-  private readonly anonIds = new WeakMap<object, number>();
-  private nextAnonId = 1;
+  /** Per-session map from record key to omitted attachment slot keys (`handle\0occ`), in LRU session order. */
+  private readonly droppedBySession = new Map<string, Map<string, Set<string>>>();
+  /** Exact budgeted view sent for each outbound `context` array, read by `AttachmentFallback.attached`. */
+  private readonly sentByContext = new WeakMap<readonly ContextRecord[], readonly ContextRecord[]>();
 
   constructor(private readonly inner: BaseProvider, private readonly options: AttachmentBudgetOptions) {
     super();
@@ -66,16 +73,21 @@ export class AttachmentBudget extends BaseProvider {
 
   respond(request: Request, options: GenerateOptions = {}): Promise<Generation> {
     if (!options.context || options.diagnostic) return this.inner.respond(request, options);
-    const context = this.apply(options.context);
+    const context = this.apply(options.context, options.sessionId ?? '');
+    this.sentByContext.set(options.context, context);
     return this.inner.respond(request, context === options.context ? options : { ...options, context });
   }
 
+  /** Read-only view of the records that went out with attachments for `context`, for `AttachmentFallback.attached`. */
+  sent(context: readonly ContextRecord[]): readonly ContextRecord[] {
+    return this.sentByContext.get(context) ?? context;
+  }
+
   /**
-   * Returns `context` with previously omitted slots and, when active inline bytes exceed
-   * `highBytes`, a newly omitted batch of the oldest slots removed. Idempotent on the same
-   * `context`, so `AttachmentFallback`'s `attached` hook sees the exact set sent.
+   * Returns `context` with previously omitted slots for `sessionId` and, when active inline bytes
+   * exceed `highBytes`, a newly omitted batch of the oldest slots removed.
    */
-  apply(context: readonly ContextRecord[]): readonly ContextRecord[] {
+  apply(context: readonly ContextRecord[], sessionId = ''): readonly ContextRecord[] {
     const {
       media,
       accepts = (mime: string) => mime.startsWith('image/'),
@@ -84,6 +96,7 @@ export class AttachmentBudget extends BaseProvider {
     const lowBytes = Math.min(this.options.lowBytes ?? ATTACHMENT_LOW_BYTES, highBytes);
     if (!media.enabled()) return context;
 
+    const existing = this.touchSession(sessionId);
     const sizes = new Map<string, number | null>();
     const sizeOf = (handle: string): number | null => {
       if (sizes.has(handle)) return sizes.get(handle)!;
@@ -93,53 +106,72 @@ export class AttachmentBudget extends BaseProvider {
       return size;
     };
 
-    const active: Array<{ key: string; bytes: number }> = [];
+    const presentRecords = existing ? new Set<string>() : null;
+    const active: Array<{ recordId: string; slot: string; bytes: number }> = [];
     let activeBytes = 0;
     let hasDropped = false;
 
-    for (const entry of context) {
+    for (let index = 0; index < context.length; index++) {
+      const entry = context[index];
+      if (!carriesInlineBlobs(entry.item)) continue;
+      const id = recordKey(entry.item, index);
+      presentRecords?.add(id);
       const blobs = entry.context.blobs;
-      if (!blobs?.length || !carriesInlineBlobs(entry.item)) continue;
-      const id = this.recordKey(entry.item);
+      if (!blobs?.length) continue;
+      const recordDropped = existing?.get(id);
       const seen = new Map<string, number>();
       for (const ref of blobs) {
         if (!accepts(ref.mime)) continue;
         const occ = seen.get(ref.handle) ?? 0;
         seen.set(ref.handle, occ + 1);
-        const key = `${id}\0${ref.handle}\0${occ}`;
-        if (this.dropped.has(key)) {
+        const slot = `${ref.handle}\0${occ}`;
+        if (recordDropped?.has(slot)) {
           hasDropped = true;
           continue;
         }
         const bytes = sizeOf(ref.handle);
         if (bytes === null) continue;
-        active.push({ key, bytes });
+        active.push({ recordId: id, slot, bytes });
         activeBytes += bytes;
       }
     }
 
+    if (existing && presentRecords) {
+      for (const id of existing.keys()) {
+        if (!presentRecords.has(id)) existing.delete(id);
+      }
+      if (!existing.size) this.droppedBySession.delete(sessionId);
+    }
+
+    let dropped = existing && existing.size ? existing : undefined;
     if (activeBytes > highBytes && active.length > 1) {
       const beforeBytes = activeBytes;
       let droppedNow = 0;
+      dropped ??= this.ensureSession(sessionId);
       for (let i = 0; i < active.length - 1 && activeBytes > lowBytes; i++) {
-        this.remember(active[i].key);
-        activeBytes -= active[i].bytes;
+        const { recordId, slot, bytes } = active[i];
+        let slots = dropped.get(recordId);
+        if (!slots) {
+          slots = new Set<string>();
+          dropped.set(recordId, slots);
+        }
+        slots.add(slot);
+        activeBytes -= bytes;
         droppedNow += 1;
       }
-      if (droppedNow > 0) {
-        hasDropped = true;
-        this.options.log?.info('Omitted earlier inline attachments to stay within request size budget', {
-          dropped: droppedNow, beforeBytes, afterBytes: activeBytes, highBytes, lowBytes,
-        });
-      }
+      hasDropped = true;
+      this.options.log?.info('Omitted earlier inline attachments to stay within request size budget', {
+        dropped: droppedNow, beforeBytes, afterBytes: activeBytes, highBytes, lowBytes,
+      });
     }
 
-    if (!hasDropped) return context;
+    if (!hasDropped || !dropped) return context;
 
-    return context.map((entry) => {
+    return context.map((entry, index) => {
       const blobs = entry.context.blobs;
       if (!blobs?.length || !carriesInlineBlobs(entry.item)) return entry;
-      const id = this.recordKey(entry.item);
+      const recordDropped = dropped.get(recordKey(entry.item, index));
+      if (!recordDropped?.size) return entry;
       const seen = new Map<string, number>();
       const kept = [];
       const omitted: string[] = [];
@@ -150,8 +182,7 @@ export class AttachmentBudget extends BaseProvider {
         }
         const occ = seen.get(ref.handle) ?? 0;
         seen.set(ref.handle, occ + 1);
-        const key = `${id}\0${ref.handle}\0${occ}`;
-        if (this.dropped.has(key)) omitted.push(ref.handle);
+        if (recordDropped.has(`${ref.handle}\0${occ}`)) omitted.push(ref.handle);
         else kept.push(ref);
       }
       if (!omitted.length) return entry;
@@ -163,23 +194,25 @@ export class AttachmentBudget extends BaseProvider {
     });
   }
 
-  private recordKey(item: Item): string {
-    if ('id' in item && typeof item.id === 'string' && item.id) return item.id;
-    if ('call_id' in item && typeof item.call_id === 'string' && item.call_id) return item.call_id;
-    let anon = this.anonIds.get(item);
-    if (anon === undefined) {
-      anon = this.nextAnonId++;
-      this.anonIds.set(item, anon);
-    }
-    return `anon:${anon}`;
+  private touchSession(sessionId: string): Map<string, Set<string>> | undefined {
+    const existing = this.droppedBySession.get(sessionId);
+    if (!existing) return undefined;
+    this.droppedBySession.delete(sessionId);
+    this.droppedBySession.set(sessionId, existing);
+    return existing;
   }
 
-  private remember(key: string): void {
-    this.dropped.add(key);
-    while (this.dropped.size > MAX_DROPPED_SLOTS) {
-      const oldest = this.dropped.values().next().value;
-      if (oldest === undefined) break;
-      this.dropped.delete(oldest);
+  private ensureSession(sessionId: string): Map<string, Set<string>> {
+    let map = this.touchSession(sessionId);
+    if (!map) {
+      map = new Map<string, Set<string>>();
+      this.droppedBySession.set(sessionId, map);
+      while (this.droppedBySession.size > MAX_SESSIONS) {
+        const oldest = this.droppedBySession.keys().next().value;
+        if (oldest === undefined) break;
+        this.droppedBySession.delete(oldest);
+      }
     }
+    return map;
   }
 }

@@ -9,7 +9,8 @@
  * Thinking is a four-step choice: off sends `reasoning.effort = none`, the others low / high /
  * max, each rewritten to the value a service documents where it takes other ones (`effortOf`); the
  * Messages and Gemini APIs get the levels in their own form. Images are sent only when the endpoint
- * is marked multimodal, and on the Gemini API so are audio, video and documents, on Responses services marked `audioInput` audio,
+ * is marked multimodal, on Anthropic's Messages API jpeg / png / gif / webp and PDF (`claudeInlineMime`),
+ * on the Gemini API also audio, video and documents, on Responses services marked `audioInput` audio,
  * which stays in the message or tool result that carries it; tool results may carry images too, which move to a user message after the
  * results on Chat and for `toolOutputText` services on Responses. Attachments stay in each request
  * until active inline bytes cross `ATTACHMENT_HIGH_BYTES`, when the oldest ones are omitted in one
@@ -28,6 +29,7 @@ import { isContextOverflow } from 'cortico/providers/transport/errors.ts';
 import { AttachmentFallback } from 'cortico/providers/transport/attachment-fallback.ts';
 import { ModelCatalog } from 'cortico/providers/openai-responses-compat/native.ts';
 import { ClaudeProvider } from './anthropic/client.ts';
+import { claudeInlineMime } from './anthropic/wire.ts';
 import { AttachmentBudget } from './attachment-budget.ts';
 import { VendorChat } from './chat.ts';
 import { GeminiProvider, listGeminiModels } from './gemini/client.ts';
@@ -92,13 +94,17 @@ function normalize(entry: LLMProviderEntry): LLMProviderEntry {
 }
 
 /**
- * Attachment types an endpoint takes: images when it is marked multimodal, on the Gemini API also audio, video and documents,
- * and on a Responses service with `audioInput` also audio.
+ * Attachment types an endpoint takes: on Anthropic jpeg / png / gif / webp and PDF, on Gemini
+ * images plus audio / video / documents, on Responses services with `audioInput` images and audio,
+ * and images on other multimodal endpoints.
  */
 function takes(entry: LLMProviderEntry, mime: string): boolean {
-  return entry.multimodal === true && (mime.startsWith('image/')
-    || (protocolOf(entry) === 'gemini' && geminiInlineMime(mime) !== null)
-    || (protocolOf(entry) === 'responses' && vendorOf(entry.baseUrl)?.audioInput === true && responsesAudioMime(mime) !== null));
+  if (entry.multimodal !== true) return false;
+  const protocol = protocolOf(entry);
+  if (protocol === 'anthropic') return claudeInlineMime(mime);
+  if (protocol === 'gemini') return geminiInlineMime(mime) !== null;
+  return mime.startsWith('image/')
+    || (protocol === 'responses' && vendorOf(entry.baseUrl)?.audioInput === true && responsesAudioMime(mime) !== null);
 }
 
 export const COO = {
@@ -144,7 +150,7 @@ export const COO = {
       const budget = new AttachmentBudget(client, { media, accepts, log: host.log });
       return {
         client: new AttachmentFallback(budget, {
-          media, contextOverflow, attached: (context) => budget.apply(context), accepts, log: host.log,
+          media, contextOverflow, attached: (context) => budget.sent(context), accepts, log: host.log,
         }),
         handlesRefusedAttachments: true,
       };

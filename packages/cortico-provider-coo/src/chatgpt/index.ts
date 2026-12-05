@@ -101,7 +101,7 @@ export function chatgptModule(service: ChatGPTService = CHATGPT_SERVICE, stateRo
         contextWindow: stated,
         listModels: async () => (await listPlanModels(service.api, await account.accessToken(), fetchImpl))
           .map((m) => (stated(m.id) ? { ...m, contextWindow: stated(m.id) } : m)),
-        client: new AttachmentFallback(budget, { media, contextOverflow: isContextOverflow, attached: (context) => budget.apply(context), log: host.log }),
+        client: new AttachmentFallback(budget, { media, contextOverflow: isContextOverflow, attached: (context) => budget.sent(context), log: host.log }),
         handlesRefusedAttachments: true,
       };
     },
