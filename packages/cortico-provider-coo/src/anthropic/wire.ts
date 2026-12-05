@@ -66,6 +66,9 @@ function dataUrl(url: string): { media_type: string; data: string } {
 
 const CLAUDE_MEDIA = /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/;
 
+/** Whether the Messages API takes `mime` as an inline image or document block. */
+export const claudeInlineMime = (mime: string): boolean => CLAUDE_MEDIA.test(mime);
+
 function mediaBlock(mime: string, data: string): ContentBlockParam {
   if (mime === 'application/pdf') return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } };
   if (!CLAUDE_MEDIA.test(mime)) throw new ResponseProtocolError('Claude cannot take media of type ' + mime);
