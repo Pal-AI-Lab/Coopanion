@@ -4,9 +4,10 @@
  * `coverArea` is the part of a display the pet window covers around them.
  *
  * `createScreenBars({ screen, systemPreferences })` returns null where no such bar can be read (Linux, or koffi not
- * loading on Windows), else `{ on(display), watch? }` (`watch` on macOS, see macBars): the bars on that display's edges as `{ left, top, right, bottom }`, each null or
- * `{ size, reach, id }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now, 0
- * while hidden; null where that cannot be read. `id`: the bar's windows, which change when Explorer or the Dock restarts.
+ * loading on Windows), else `{ on(display), watch(cb) }`: the bars on that display's edges as `{ left, top, right, bottom }`,
+ * each null or `{ size, reach }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now,
+ * 0 while hidden; null where that cannot be read. `watch(cb)`: `cb` is called when the bars may have changed without the
+ * work area changing (Explorer or the Dock restarted, the Dock's settings changed), for the window to be placed again.
  */
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -32,15 +33,14 @@ const AUTOHIDE_TASKBAR_GAP = 3;
 const OVERHANG_GAP = 3;
 
 /**
- * The part of display `d` the window covers, `{ x, y, width, height, below, rise, bars }`: its work area, kept off the
+ * The part of display `d` the window covers, `{ x, y, width, height, below, rise }`: its work area, kept off the
  * bars of `bars.on(d)`. A bar on the left, top or right is kept off for its whole size, and so is a bottom bar whose
  * reach cannot be read; a bottom bar whose reach can be read comes out over the window, which ends
  * AUTOHIDE_TASKBAR_GAP short of the display's bottom.
  * On Windows with `overTaskbar`, over a taskbar at the bottom it reaches down past the work area by `below` DIP, so
  * what a figure draws under the floor (legs hanging over the edge while it sits) shows over the taskbar; the page
  * keeps the floor at the work area's bottom. `rise()`: how far a bottom bar that comes out over the window reaches
- * above the window's bottom now, in whole DIP, for the page to lift its floor by; null without one. `bars`: what
- * `bars.on(d)` said, for `sameBars`.
+ * above the window's bottom now, in whole DIP, for the page to lift its floor by; null without one.
  */
 function coverArea(d, overTaskbar, bars, platform = process.platform) {
   const b = d.bounds, on = bars?.on(d) ?? {};
@@ -54,21 +54,19 @@ function coverArea(d, overTaskbar, bars, platform = process.platform) {
   const below = overTaskbar && platform === 'win32' ? Math.max(0, strip - OVERHANG_GAP) : 0;
   const bar = on.bottom?.reach ? on.bottom : null;
   const rise = bar && (() => Math.max(0, Math.round(bar.reach() - strip)));
-  return { x: left, y: top, width: right - left, height: bottom - top + below, below, rise, bars: on };
-}
-
-/** Whether two readings of `bars.on` hold the same bars: the same edges, sizes and windows. */
-function sameBars(a, b) {
-  const key = (on) => EDGES.map((e) => (on[e] ? `${e}:${Math.round(on[e].size)}:${on[e].id ?? ''}` : '')).join();
-  return key(a) === key(b);
+  return { x: left, y: top, width: right - left, height: bottom - top + below, below, rise };
 }
 
 /**
  * Windows: the app bars that hide themselves, by ABM_GETAUTOHIDEBAREX for each edge of the display's monitor. Their
  * places are measured in the monitor's own pixels: a hidden bar lies almost wholly off it, maybe on a neighbour with
  * another scale.
+ * A bar's window goes away when Explorer restarts, and the new one comes a moment later without the work area
+ * changing: once `reach()` finds its window gone, the edge is asked again every RECOVER_MS until a bar with another
+ * window is there, for at most RECOVER_FOR_MS, and then the watcher is called.
  */
 function windowsBars(screen) {
+  const RECOVER_MS = 500, RECOVER_FOR_MS = 10000;
   const koffi = require('koffi');
   const shell32 = koffi.load('shell32.dll'), user32 = koffi.load('user32.dll');
   const RECT = koffi.struct('PetBarRect', { left: 'int32_t', top: 'int32_t', right: 'int32_t', bottom: 'int32_t' });
@@ -77,6 +75,20 @@ function windowsBars(screen) {
   const GetWindowRect = user32.func('int __stdcall GetWindowRect(uintptr_t hwnd, _Out_ PetBarRect *rect)');
   const ABM_GETAUTOHIDEBAREX = 11;
   const rectOf = (hwnd) => { const r = {}; return GetWindowRect(hwnd, r) ? r : null; };
+  /** The window of the bar that hides on edge `i` of the monitor whose pixel rect is `m`, 0 for none. */
+  const barOn = (m, i) => SHAppBarMessage(ABM_GETAUTOHIDEBAREX, { cbSize: koffi.sizeof(APPBARDATA), hWnd: null, uCallbackMessage: 0, uEdge: i, rc: m, lParam: 0 });
+  let changed = () => {}, recovering = null;
+  const recover = (m, i, gone) => {
+    if (recovering) return;
+    const until = Date.now() + RECOVER_FOR_MS;
+    recovering = setInterval(() => {
+      const now = barOn(m, i);
+      if ((!now || String(now) === String(gone) || !rectOf(now)) && Date.now() < until) return;
+      clearInterval(recovering);
+      recovering = null;
+      changed();
+    }, RECOVER_MS);
+  };
   return {
     on(d) {
       const px = screen.dipToScreenRect(null, d.bounds), scale = d.scaleFactor;
@@ -85,19 +97,19 @@ function windowsBars(screen) {
       const depth = (r, edge) => ({ left: r.right - m.left, top: r.bottom - m.top, right: m.right - r.left, bottom: m.bottom - r.top }[edge]);
       const out = {};
       EDGES.forEach((edge, i) => {
-        const data = { cbSize: koffi.sizeof(APPBARDATA), hWnd: null, uCallbackMessage: 0, uEdge: i, rc: m, lParam: 0 };
-        const hwnd = SHAppBarMessage(ABM_GETAUTOHIDEBAREX, data);
-        const r = hwnd ? rectOf(hwnd) : null;
+        const hwnd = barOn(m, i), r = hwnd ? rectOf(hwnd) : null;
         if (!r) return;
         const size = (edge === 'left' || edge === 'right' ? r.right - r.left : r.bottom - r.top) / scale;
         const reach = () => {
           const now = rectOf(hwnd);
-          return now ? Math.min(size, Math.max(0, depth(now, edge) / scale)) : 0;
+          if (!now) { recover(m, i, hwnd); return 0; }
+          return Math.min(size, Math.max(0, depth(now, edge) / scale));
         };
-        out[edge] = { size, reach, id: String(hwnd) };
+        out[edge] = { size, reach };
       });
       return out;
     },
+    watch(cb) { changed = cb; },
   };
 }
 
@@ -233,9 +245,8 @@ function macBars(screen, systemPreferences) {
         if ((!states.length || states.includes(null)) && replaced()) { setImmediate(reload); return 0; }
         return states.some((s) => s?.shown && over(s.bounds, d.bounds)) ? size : 0;
       });
-      return { [edge]: { size, reach, id: ids.join(' ') } };
+      return { [edge]: { size, reach } };
     },
-    /** Calls `cb` whenever the Dock's settings or windows may have changed. */
     watch(cb) { changed = cb; },
   };
 }
@@ -250,4 +261,4 @@ function createScreenBars({ screen, systemPreferences }) {
   }
 }
 
-module.exports = { coverArea, createScreenBars, dockSize, sameBars, AUTOHIDE_TASKBAR_GAP };
+module.exports = { coverArea, createScreenBars, dockSize, AUTOHIDE_TASKBAR_GAP };
