@@ -196,19 +196,36 @@ details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
 .template-edit:first-child > .sectionhead { padding-top: 0; border-top: 0; }
 
 /* Find and replace (Ctrl+F / Ctrl+H) in one section: the track spans the section's text, the box sticks under the page toolbar inside it */
-.prompt-find-track { position:absolute; right:14px; z-index:5; pointer-events:none; }
+/* Every part has a fixed width except the two text fields, which share one width that shrinks with the editor (down
+   to 120px), so the rows stay aligned in any language and the box never runs past the text's left edge. Words that
+   vary by language (button names, "no results") live in tooltips, never in the box. */
+.prompt-find-track { position:absolute; right:14px; z-index:5; display:flex; justify-content:flex-end; container-type:inline-size; pointer-events:none; }
 .prompt-find-track[hidden] { display:none; }
-.prompt-find { position:sticky; top:calc(var(--prompt-sticky-top, 112px) + 4px); display:flex; align-items:flex-start; gap:2px; margin-top:6px; padding:4px; pointer-events:auto;
+.prompt-find { --find-field:clamp(120px, calc(100cqw - 196px), 250px);
+  position:sticky; top:calc(var(--prompt-sticky-top, 112px) + 4px); display:flex; align-items:flex-start; gap:2px; align-self:flex-start; margin-top:6px; padding:4px; pointer-events:auto;
   background:var(--sheet); border:1px solid var(--line-2); border-radius:8px; box-shadow:0 6px 18px color-mix(in srgb, #000 14%, transparent); font:12px/1.4 var(--sans); }
 .prompt-find-rows { display:flex; flex-direction:column; gap:4px; }
-.prompt-find-row { display:flex; align-items:center; gap:2px; min-height:28px; }
+.prompt-find-row { display:flex; align-items:center; gap:2px; height:28px; }
 .prompt-find-replace { display:none; }
 .prompt-find.is-replacing .prompt-find-replace { display:flex; }
 .prompt-find.is-readonly .prompt-find-expand { visibility:hidden; }
 .prompt-find .prompt-find-expand .icon { transition:transform var(--motion-fast) var(--motion-out); }
 .prompt-find.is-replacing .prompt-find-expand .icon { transform:rotate(90deg); }
-.prompt-find input.field { width:190px; height:26px; min-height:0; padding:0 8px; font:12px/24px var(--mono); }
-.prompt-find-count { min-width:52px; padding:0 4px; color:var(--ink-dim); font-size:11px; white-space:nowrap; text-align:center; }
+.prompt-find input.field { box-sizing:border-box; width:var(--find-field); height:26px; min-height:0; padding:0 8px; font:12px/24px var(--mono); }
+/* The three toggles sit inside the find field's right end; its text stops before them */
+.prompt-find-input { display:grid; grid-template-columns:1fr repeat(3, 22px); align-items:center; gap:1px; width:var(--find-field); }
+.prompt-find-input > input.field { grid-area:1 / 1 / 2 / -1; padding-right:74px; }
+.prompt-find-input.is-none > input.field, .prompt-find input.field[aria-invalid="true"] { border-color:color-mix(in srgb, var(--danger) 60%, var(--line-2)); }
+.prompt-find-input > .prompt-find-toggle { grid-row:1; z-index:1; }
+.prompt-find-input > .prompt-find-toggle:nth-child(2) { grid-column:2; }
+.prompt-find-input > .prompt-find-toggle:nth-child(3) { grid-column:3; }
+.prompt-find-input > .prompt-find-toggle:nth-child(4) { grid-column:4; }
+.prompt-find-input > .prompt-find-toggle:last-child { margin-right:2px; }
+.prompt-find-button.prompt-find-toggle { width:22px; height:22px; border-radius:4px; }
+.prompt-find-toggle .icon { width:14px; height:14px; }
+.prompt-find-toggle[aria-pressed="true"] { background:color-mix(in srgb, var(--accent) 18%, transparent); color:var(--accent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.prompt-find-toggle[aria-pressed="true"]:hover { background:color-mix(in srgb, var(--accent) 26%, transparent); color:var(--accent); }
+.prompt-find-count { box-sizing:border-box; width:56px; padding:0 4px; color:var(--ink-dim); font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:left; }
 .prompt-find-count.is-none { color:var(--danger); }
 .prompt-find-button { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:0; border-radius:6px; background:none; color:var(--ink-soft); cursor:pointer; }
 .prompt-find-button:hover { background:var(--sheet-2); color:var(--ink); }
@@ -223,7 +240,9 @@ details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
 .prefix-host .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding:2px 8px; border-radius:5px; overflow:hidden; text-overflow:ellipsis; }
 .prefix-host .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] { background:color-mix(in srgb, var(--accent) 16%, var(--sheet)); color:var(--ink); }
 .prefix-host .cm-completionMatchedText { text-decoration:none; font-weight:600; color:var(--accent); }
-/* CodeMirror writes the card's max-width inline from the space beside the list */
-.prefix-host .cm-tooltip.cm-completionInfo { max-width:260px !important; padding:6px 10px; font:12px/1.5 var(--sans); color:var(--ink-soft); }
-.prefix-host .cm-completionInfo.cm-completionInfo-right { margin-left:8px; }
-.prefix-host .cm-completionInfo.cm-completionInfo-left { margin-right:8px; }
+/* positionInfo in editor.ts sets the card's top and max-width: level with the list beside it, or under/over it when
+   neither side has room. Long lists scroll inside their 220px. */
+.prefix-host .cm-tooltip.cm-completionInfo { box-sizing:border-box; padding:6px 10px; font:12px/1.5 var(--sans); color:var(--ink-soft); overflow-wrap:anywhere; }
+.prefix-host .cm-completionInfo.cm-completionInfo-right { left:100%; margin-left:8px; }
+.prefix-host .cm-completionInfo.cm-completionInfo-left { right:100%; margin-right:8px; }
+.prefix-host .cm-completionInfo.cm-completionInfo-below, .prefix-host .cm-completionInfo.cm-completionInfo-above { left:-1px; }

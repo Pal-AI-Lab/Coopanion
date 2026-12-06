@@ -1,12 +1,12 @@
 /** Templates remain ranges in one document; folds and variable values only affect presentation. */
 import { EditorSelection, EditorState, Facet, StateEffect, StateField, Transaction, type Range } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType, keymap, lineNumbers, dropCursor, highlightSpecialChars, type Command, type DecorationSet } from '@codemirror/view';
+import { Decoration, EditorView, WidgetType, keymap, lineNumbers, dropCursor, highlightSpecialChars, tooltips, type Command, type Rect, type DecorationSet } from '@codemirror/view';
 import {
   history, historyKeymap, defaultKeymap, isolateHistory, undo, redo, undoDepth, indentMore, indentLess,
   selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight,
 } from '@codemirror/commands';
 import { selectNextOccurrence } from '@codemirror/search';
-import { autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { acceptCompletion, autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { createFind, findExtension } from './find.ts';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';
@@ -284,6 +284,33 @@ function variableCompletions(context: CompletionContext): CompletionResult | nul
   };
 }
 
+/** Popups keep this far from the window's edges, like the console's other dropdowns and hints. */
+const EDGE = 8;
+/** The gap between the variable list and its description card. */
+const INFO_GAP = 8;
+
+/**
+ * Puts the description card beside the list with their top edges level, on the side with room; where neither side
+ * has room it goes under the list (or over it, when there is no room below). The card never leaves the window.
+ */
+export function positionInfo(_view: EditorView, list: Rect, _option: Rect, info: Rect, space: Rect): { style: string; class: string } {
+  const width = info.right - info.left;
+  const height = info.bottom - info.top;
+  const right = space.right - list.right - INFO_GAP;
+  const left = list.left - space.left - INFO_GAP;
+  if (Math.max(right, left) >= Math.min(width, 160)) {
+    const side = right >= width || right >= left ? 'right' : 'left';
+    // Level with the list's top, raised only as far as needed to stay above the window's bottom.
+    const top = Math.min(0, space.bottom - list.top - height) - 1;
+    return { style: `top:${top}px; max-width:${Math.min(260, side === 'right' ? right : left)}px`, class: `cm-completionInfo-${side}` };
+  }
+  const maxWidth = Math.min(260, space.right - list.left);
+  const below = space.bottom - list.bottom - INFO_GAP;
+  return below >= height || below >= list.top - space.top
+    ? { style: `top:${list.bottom - list.top + INFO_GAP - 1}px; max-width:${maxWidth}px`, class: 'cm-completionInfo-below' }
+    : { style: `bottom:${list.bottom - list.top + INFO_GAP - 1}px; max-width:${maxWidth}px`, class: 'cm-completionInfo-above' };
+}
+
 export function createPrefixEditor(options: {
   parent: HTMLElement;
   onChange(changes: Array<{ sourceKey: string; text: string }>): void;
@@ -302,7 +329,8 @@ export function createPrefixEditor(options: {
     state: EditorState.create({ extensions: [
       blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
       history(), lineNumbers(), dropCursor(), highlightSpecialChars(), EditorView.lineWrapping, findExtension,
-      autocompletion({ override: [variableCompletions], icons: false }), EditorState.phrases.of(S.editorPhrases),
+      autocompletion({ override: [variableCompletions], icons: false, positionInfo }),
+      tooltips({ tooltipSpace: (v) => { const win = v.dom.ownerDocument.defaultView!; return { left: EDGE, top: EDGE, right: win.innerWidth - EDGE, bottom: win.innerHeight - EDGE }; } }), EditorState.phrases.of(S.editorPhrases),
       EditorView.contentAttributes.of({ 'aria-label': S.title, spellcheck: 'false' }),
       keymap.of([
         { key: 'Mod-s', preventDefault: true, run: () => { options.onSave(); return true; } },
@@ -314,7 +342,8 @@ export function createPrefixEditor(options: {
         { key: 'Escape', run: () => find!.close() },
         { key: 'Mod-d', preventDefault: true, run: selectNextOccurrence },
         { key: 'Mod-Shift-z', preventDefault: true, run: redo },
-        { key: 'Tab', run: tab, shift: indentLess },
+        // Tab takes the highlighted variable like Enter while the list is open, and indents otherwise.
+        { key: 'Tab', run: (v) => acceptCompletion(v) || tab(v), shift: indentLess },
         ...historyKeymap,
         ...defaultKeymap.filter((binding) => !codeOnly.has(binding.run!)),
       ]),

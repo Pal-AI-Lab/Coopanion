@@ -90,8 +90,12 @@ export const S: Partial<typeof en> = {
   replaceOne: "바꾸기 (Enter)",
   replaceAll: "모두 바꾸기 (Ctrl+Alt+Enter)",
   /** `at` is 0 while the selection is on no match. */
-  findCount: (at: number, total: number) => at ? `${at}/${total}` : `${total}`,
+  findCount: (at: number, total: number) => `${at}/${total}`,
   findNone: "결과 없음",
+  findMatchCase: "대/소문자 구분",
+  findWholeWord: "단어 단위로",
+  findRegexp: "정규식 사용",
+  findInvalid: "잘못된 정규식",
   /** CodeMirror's text for the completion list, keyed by its English source text. */
   editorPhrases: { Completions: "자동 완성 목록" } as Record<string, string>,
 };

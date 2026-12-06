@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { undo, redo } from '@codemirror/commands';
-import { startCompletion, acceptCompletion, currentCompletions } from '@codemirror/autocomplete';
-import { createPrefixEditor } from '../console/advanced/features/prompts/editor.ts';
+import { startCompletion, currentCompletions } from '@codemirror/autocomplete';
+import { createPrefixEditor, positionInfo } from '../console/advanced/features/prompts/editor.ts';
+import { S } from '../console/advanced/features/prompts/strings.ts';
 
 const mounted = [];
 function mount(blocks) {
@@ -243,11 +244,12 @@ describe('sections edit as separate files', () => {
       expect(box(editor).closest('.prompt-find-track').hidden).toBe(false);
       typeInto(inputs(editor)[0], 'coo');
       expect(editor.view.dom.querySelectorAll('.cm-searchMatch')).toHaveLength(2);
-      key(inputs(editor)[0], 'Enter');
+      // typing goes to the first match from the caret on, so the count is n/total from the first key
       expect(selected(editor)).toMatchObject({ from: 8, to: 11 });
       expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('2/2');
       key(inputs(editor)[0], 'Enter');
       expect(selected(editor)).toMatchObject({ from: 0, to: 3 });
+      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('1/2');
       key(inputs(editor)[0], 'Escape');
       expect(box(editor).closest('.prompt-find-track').hidden).toBe(true);
       expect(editor.view.dom.querySelectorAll('.cm-searchMatch')).toHaveLength(0);
@@ -261,7 +263,6 @@ describe('sections edit as separate files', () => {
       typeInto(inputs(editor)[0], 'Coo');
       typeInto(inputs(editor)[1], 'Kit');
       key(inputs(editor)[1], 'Enter');
-      key(inputs(editor)[1], 'Enter');
       expect(editor.text('constitution')).toBe('Coo and Kit');
       key(inputs(editor)[1], 'Enter', { ctrlKey: true, altKey: true });
       expect(editor.view.state.doc.toString()).toBe('Kit and Kit\nCoo.md\nHi Coo');
@@ -270,6 +271,34 @@ describe('sections edit as separate files', () => {
       editor.view.dispatch({ selection: { anchor: 20 } });
       press(editor, 'f', { ctrlKey: true });
       expect(inputs(editor)[0].value).toBe('');
+    });
+
+    it('matches case, whole words and regular expressions from the toggles in the find field', () => {
+      const { editor, changes } = mount([{ title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'Coo coo Cooper' }]);
+      editor.view.dispatch({ selection: { anchor: 0 } });
+      press(editor, 'h', { ctrlKey: true });
+      const [find, replace] = inputs(editor);
+      const toggle = (label) => box(editor).querySelector(`[aria-label="${label}"]`);
+      const count = () => box(editor).querySelector('.prompt-find-count');
+      typeInto(find, 'coo');
+      expect(count().textContent).toBe('1/3');
+      toggle(S.findMatchCase).click();
+      expect(toggle(S.findMatchCase).getAttribute('aria-pressed')).toBe('true');
+      expect(count().textContent).toBe('1/1');
+      toggle(S.findMatchCase).click();
+      toggle(S.findWholeWord).click();
+      expect(count().textContent).toBe('2/2');
+      toggle(S.findWholeWord).click();
+      typeInto(find, 'zz');
+      expect([count().textContent, count().title]).toEqual(['0/0', S.findNone]);
+      toggle(S.findRegexp).click();
+      typeInto(find, '(');
+      expect([count().title, find.getAttribute('aria-invalid')]).toEqual([S.findInvalid, 'true']);
+      typeInto(find, '(C)oo(\w*)');
+      typeInto(replace, '$1-$2');
+      key(replace, 'Enter', { ctrlKey: true, altKey: true });
+      expect(editor.text('constitution')).toBe('C- c- C-per');
+      expect(changes.size).toBe(1);
     });
 
     it('offers no replacing in a read-only section', () => {
@@ -291,8 +320,22 @@ describe('sections edit as separate files', () => {
     await vi.waitFor(() => expect(currentCompletions(editor.view.state).map((c) => c.label)).toEqual(['fixture.name', 'fixture.time']));
     // the list ignores acceptance for its interaction delay (75 ms) after it opens
     await new Promise((resolve) => setTimeout(resolve, 100));
-    acceptCompletion(editor.view);
+    // Tab takes the highlighted variable like Enter
+    press(editor, 'Tab');
     expect(editor.text('constitution')).toBe('Hi {{fixture.name}}');
+  });
+
+  it('puts the description card level with the list on the side with room, else under it, inside the window', () => {
+    const space = { left: 8, top: 8, right: 992, bottom: 792 };
+    const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
+    const list = rect(300, 200, 180, 220);
+    const info = rect(0, 0, 260, 60);
+    expect(positionInfo(null, list, list, info, space)).toEqual({ style: 'top:-1px; max-width:260px', class: 'cm-completionInfo-right' });
+    expect(positionInfo(null, rect(790, 200, 180, 220), list, info, space).class).toBe('cm-completionInfo-left');
+    // near the window's bottom the card rises just enough to stay inside
+    expect(positionInfo(null, rect(300, 760, 180, 30), list, info, space).style).toBe('top:-29px; max-width:260px');
+    // no room on either side: under the list
+    expect(positionInfo(null, rect(60, 200, 180, 220), list, info, { ...space, right: 300 })).toMatchObject({ class: 'cm-completionInfo-below' });
   });
 
   it('indents at the caret with Tab and outdents the selected lines with Shift+Tab', () => {

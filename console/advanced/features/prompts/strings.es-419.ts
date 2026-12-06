@@ -90,8 +90,12 @@ export const S: Partial<typeof en> = {
   replaceOne: "Reemplazar (Intro)",
   replaceAll: "Reemplazar todo (Ctrl+Alt+Intro)",
   /** `at` is 0 while the selection is on no match. */
-  findCount: (at: number, total: number) => at ? `${at}/${total}` : `${total}`,
+  findCount: (at: number, total: number) => `${at}/${total}`,
   findNone: "Sin resultados",
+  findMatchCase: "Coincidir mayúsculas y minúsculas",
+  findWholeWord: "Solo palabras completas",
+  findRegexp: "Usar expresión regular",
+  findInvalid: "Expresión regular no válida",
   /** CodeMirror's text for the completion list, keyed by its English source text. */
   editorPhrases: { Completions: "Sugerencias" } as Record<string, string>,
 };

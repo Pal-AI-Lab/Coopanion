@@ -23,12 +23,30 @@ const findField = StateField.define<Find | null>({
 });
 export const findExtension = findField;
 
-function matches(state: EditorState, find: Find | null): Array<{ from: number; to: number }> {
+/** A match; `match` is the regular expression's result when the query is one. */
+interface Match { from: number; to: number; match?: RegExpExecArray }
+
+function matches(state: EditorState, find: Find | null): Match[] {
   if (!find?.query.valid) return [];
-  const found: Array<{ from: number; to: number }> = [];
+  const found: Match[] = [];
   const cursor = find.query.getCursor(state, find.from, find.to);
-  for (let step = cursor.next(); !step.done; step = cursor.next()) found.push(step.value);
+  for (let step = cursor.next(); !step.done; step = cursor.next()) found.push(step.value as Match);
   return found;
+}
+
+/** The replace text for one match, with `$&` and `$1`-style groups filled in for a regular expression. */
+function replacement(query: SearchQuery, m: Match): string {
+  if (!query.regexp || !m.match) return query.replace;
+  const groups = m.match;
+  return query.replace.replace(/\$([$&]|\d+)/g, (all, i: string) => {
+    if (i === '&') return groups[0];
+    if (i === '$') return '$';
+    for (let l = i.length; l > 0; l--) {
+      const n = +i.slice(0, l);
+      if (n > 0 && n < groups.length) return (groups[n] ?? '') + i.slice(l);
+    }
+    return all;
+  });
 }
 
 /** Every match in the section, and the current one (the selection) in a stronger color that shows without focus. */
@@ -68,6 +86,22 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     return el;
   };
   const findInput = field(S.findPlaceholder);
+  /** Match case, whole word and regular expression; shared by every section, like the editors people know. */
+  const flags = { caseSensitive: false, wholeWord: false, regexp: false };
+  const toggle = (name: ConsoleIconName, label: string, key: keyof typeof flags): HTMLButtonElement => {
+    const el = button(name, label, () => {
+      flags[key] = !flags[key];
+      el.setAttribute('aria-pressed', String(flags[key]));
+      search();
+      seek();
+      findInput.focus();
+    }, 'prompt-find-toggle');
+    el.setAttribute('aria-pressed', 'false');
+    return el;
+  };
+  const findWrap = doc.createElement('div');
+  findWrap.className = 'prompt-find-input';
+  findWrap.append(findInput, toggle('case-sensitive', S.findMatchCase, 'caseSensitive'), toggle('whole-word', S.findWholeWord, 'wholeWord'), toggle('regex', S.findRegexp, 'regexp'));
   const replaceInput = field(S.replacePlaceholder);
   const count = doc.createElement('span');
   count.className = 'prompt-find-count';
@@ -75,7 +109,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
   const expand = button('chevron-right', S.findToggleReplace, () => setReplacing(!box.classList.contains('is-replacing')), 'prompt-find-expand');
   const findRow = doc.createElement('div');
   findRow.className = 'prompt-find-row';
-  findRow.append(findInput, count, button('arrow-up', S.findPrevious, () => step(-1)), button('arrow-down', S.findNext, () => step(1)), button('close', S.findClose, close));
+  findRow.append(findWrap, count, button('arrow-up', S.findPrevious, () => step(-1)), button('arrow-down', S.findNext, () => step(1)), button('close', S.findClose, close));
   const replaceRow = doc.createElement('div');
   replaceRow.className = 'prompt-find-row prompt-find-replace';
   replaceRow.append(replaceInput, button('replace', S.replaceOne, replaceOne), button('replace-all', S.replaceAll, replaceAll));
@@ -86,7 +120,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
   track.append(box);
   view.dom.append(track);
 
-  findInput.addEventListener('input', () => { if (section) queries.set(section.key, findInput.value); search(); });
+  findInput.addEventListener('input', () => { if (section) queries.set(section.key, findInput.value); search(); seek(); });
   replaceInput.addEventListener('input', search);
   box.addEventListener('keydown', (event) => {
     const mod = event.ctrlKey || event.metaKey;
@@ -108,19 +142,36 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     expand.setAttribute('aria-expanded', String(on));
   }
   function current(): Find | null { return view.state.field(findField); }
+  function query(): SearchQuery {
+    return new SearchQuery({ search: findInput.value, replace: replaceInput.value, literal: true, ...flags });
+  }
   /** Applies the typed query to the section the box is in. */
   function search(): void {
     const find = current();
     if (!find) return;
-    view.dispatch({ effects: setFind.of({ ...find, query: new SearchQuery({ search: findInput.value, replace: replaceInput.value, literal: true }) }) });
+    view.dispatch({ effects: setFind.of({ ...find, query: query() }) });
     showCount();
   }
-  function showCount(): void {
+  /** Selects the first match from the selection's start on, wrapping to the section's first, so the count reads n/total from the first key. */
+  function seek(): void {
     const all = matches(view.state, current());
+    if (!all.length) { showCount(); return; }
+    const start = view.state.selection.main.from;
+    select(all.find((m) => m.from >= start) ?? all[0]);
+  }
+  function showCount(): void {
+    const find = current();
+    const all = matches(view.state, find);
     const { from, to } = view.state.selection.main;
     const at = all.findIndex((m) => m.from === from && m.to === to);
-    count.textContent = !findInput.value ? '' : all.length ? S.findCount(at + 1, all.length) : S.findNone;
-    count.classList.toggle('is-none', !!findInput.value && !all.length);
+    const none = !!findInput.value && !all.length;
+    const invalid = !!findInput.value && !!find && !find.query.valid;
+    // Always n/total, the same in every language: no match reads 0/0 and the words go to the tooltip.
+    count.textContent = findInput.value ? S.findCount(at + 1, all.length) : '';
+    count.title = invalid ? S.findInvalid : none ? S.findNone : '';
+    count.classList.toggle('is-none', none);
+    findWrap.classList.toggle('is-none', none);
+    findInput.setAttribute('aria-invalid', String(invalid));
   }
   function select(match: { from: number; to: number }): void {
     view.dispatch({ selection: { anchor: match.from, head: match.to }, scrollIntoView: true, userEvent: 'select.search' });
@@ -140,14 +191,14 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     const { from, to } = view.state.selection.main;
     const hit = matches(view.state, find).find((m) => m.from === from && m.to === to);
     if (!hit) { step(1); return; }
-    const insert = find.query.replace;
+    const insert = replacement(find.query, hit);
     view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.replace' });
     step(1);
   }
   function replaceAll(): void {
     const find = current();
     if (!find || !section?.editable) return;
-    const changes = matches(view.state, find).map((m) => ({ from: m.from, to: m.to, insert: find.query.replace }));
+    const changes = matches(view.state, find).map((m) => ({ from: m.from, to: m.to, insert: replacement(find.query, m) }));
     if (changes.length) view.dispatch({ changes, userEvent: 'input.replace.all' });
     showCount();
   }
@@ -171,10 +222,10 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
       findInput.value = queries.get(target.key) ?? '';
       box.classList.toggle('is-readonly', !target.editable);
       setReplacing(replacing);
-      view.dispatch({ effects: setFind.of({ from: target.from, to: target.to, query: new SearchQuery({ search: findInput.value, replace: replaceInput.value, literal: true }) }) });
+      view.dispatch({ effects: setFind.of({ from: target.from, to: target.to, query: query() }) });
       track.hidden = false;
       this.place();
-      showCount();
+      seek();
       (replacing && target.editable && findInput.value ? replaceInput : findInput).select();
       return true;
     },
@@ -190,10 +241,14 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
             const block = view.lineBlockAt(pos);
             return Array.isArray(block.type) ? block.type.find((b) => b.type === BlockType.Text) ?? block : block;
           };
-          const offset = view.documentTop - view.dom.getBoundingClientRect().top;
-          return { top: offset + text(find.from).top, bottom: offset + text(find.to).bottom };
+          const dom = view.dom.getBoundingClientRect();
+          const offset = view.documentTop - dom.top;
+          // The left edge is the text's, so a narrow editor squeezes the box instead of covering the line numbers.
+          const left = view.contentDOM.getBoundingClientRect().left - dom.left;
+          return { top: offset + text(find.from).top, bottom: offset + text(find.to).bottom, left };
         },
-        write: ({ top, bottom }) => {
+        write: ({ top, bottom, left }) => {
+          track.style.left = `${left}px`;
           track.style.top = `${top}px`;
           track.style.height = `${Math.max(0, bottom - top)}px`;
         },
