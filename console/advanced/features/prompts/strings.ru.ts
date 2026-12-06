@@ -96,7 +96,7 @@ export const S: Partial<typeof en> = {
   replaceOne: "Заменить (Enter)",
   replaceAll: "Заменить все (Ctrl+Alt+Enter)",
   /** `at` is 0 while the selection is on no match. */
-  findCount: (at: number, total: number) => `${at}/${total}`,
+  findCount: (at: number, total: number) => `${at} / ${total}`,
   findNone: "Нет совпадений",
   findMatchCase: "С учетом регистра",
   findWholeWord: "Слово целиком",

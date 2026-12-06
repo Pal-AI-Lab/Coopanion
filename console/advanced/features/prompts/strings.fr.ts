@@ -90,7 +90,7 @@ export const S: Partial<typeof en> = {
   replaceOne: "Remplacer (Entrée)",
   replaceAll: "Tout remplacer (Ctrl+Alt+Entrée)",
   /** `at` is 0 while the selection is on no match. */
-  findCount: (at: number, total: number) => `${at}/${total}`,
+  findCount: (at: number, total: number) => `${at} / ${total}`,
   findNone: "Aucun résultat",
   findMatchCase: "Respecter la casse",
   findWholeWord: "Mot entier",

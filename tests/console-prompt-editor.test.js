@@ -246,10 +246,10 @@ describe('sections edit as separate files', () => {
       expect(editor.view.dom.querySelectorAll('.cm-searchMatch')).toHaveLength(2);
       // typing goes to the first match from the caret on, so the count is n/total from the first key
       expect(selected(editor)).toMatchObject({ from: 8, to: 11 });
-      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('2/2');
+      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('2 / 2');
       key(inputs(editor)[0], 'Enter');
       expect(selected(editor)).toMatchObject({ from: 0, to: 3 });
-      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('1/2');
+      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('1 / 2');
       key(inputs(editor)[0], 'Escape');
       expect(box(editor).closest('.prompt-find-track').hidden).toBe(true);
       expect(editor.view.dom.querySelectorAll('.cm-searchMatch')).toHaveLength(0);
@@ -281,16 +281,16 @@ describe('sections edit as separate files', () => {
       const toggle = (label) => box(editor).querySelector(`[aria-label="${label}"]`);
       const count = () => box(editor).querySelector('.prompt-find-count');
       typeInto(find, 'coo');
-      expect(count().textContent).toBe('1/3');
+      expect(count().textContent).toBe('1 / 3');
       toggle(S.findMatchCase).click();
       expect(toggle(S.findMatchCase).getAttribute('aria-pressed')).toBe('true');
-      expect(count().textContent).toBe('1/1');
+      expect(count().textContent).toBe('1 / 1');
       toggle(S.findMatchCase).click();
       toggle(S.findWholeWord).click();
-      expect(count().textContent).toBe('2/2');
+      expect(count().textContent).toBe('2 / 2');
       toggle(S.findWholeWord).click();
       typeInto(find, 'zz');
-      expect([count().textContent, count().title]).toEqual(['0/0', S.findNone]);
+      expect([count().textContent, count().title]).toEqual(['0 / 0', S.findNone]);
       toggle(S.findRegexp).click();
       typeInto(find, '(');
       expect([count().title, find.getAttribute('aria-invalid')]).toEqual([S.findInvalid, 'true']);
@@ -325,17 +325,25 @@ describe('sections edit as separate files', () => {
     expect(editor.text('constitution')).toBe('Hi {{fixture.name}}');
   });
 
-  it('puts the description card level with the list on the side with room, else under it, inside the window', () => {
+  it('puts the description card beside the highlighted row, always on one side, inside the space', () => {
     const space = { left: 8, top: 8, right: 992, bottom: 792 };
     const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
     const list = rect(300, 200, 180, 220);
-    const info = rect(0, 0, 260, 60);
-    expect(positionInfo(null, list, list, info, space)).toEqual({ style: 'top:-1px; max-width:260px', class: 'cm-completionInfo-right' });
-    expect(positionInfo(null, rect(790, 200, 180, 220), list, info, space).class).toBe('cm-completionInfo-left');
-    // near the window's bottom the card rises just enough to stay inside
-    expect(positionInfo(null, rect(300, 760, 180, 30), list, info, space).style).toBe('top:-29px; max-width:260px');
-    // no room on either side: under the list
-    expect(positionInfo(null, rect(60, 200, 180, 220), list, info, { ...space, right: 300 })).toMatchObject({ class: 'cm-completionInfo-below' });
+    // rows start inside the tooltip's 1px border and the list's 4px padding
+    const row = (n) => rect(300, 205 + 23 * n, 180, 23);
+    const card = (width, height = 60) => rect(0, 0, width, height);
+    // the first row's card is flush with the list's top edge; later rows' cards follow the row
+    expect(positionInfo(null, list, row(0), card(260), space)).toEqual({ style: 'top:-1px; max-width:260px; max-height:200px', class: 'cm-completionInfo-right' });
+    expect(positionInfo(null, list, row(2), card(260), space).style).toBe('top:45px; max-width:260px; max-height:200px');
+    // the side depends on the room, not on how wide this row's text is
+    const narrowRight = { ...space, right: 688 };
+    expect(positionInfo(null, list, row(0), card(80), narrowRight).class).toBe('cm-completionInfo-left');
+    expect(positionInfo(null, list, row(0), card(260), narrowRight).class).toBe('cm-completionInfo-left');
+    // near the bottom the card rises just enough to stay inside; a tall one scrolls inside 200px
+    expect(positionInfo(null, rect(300, 700, 180, 80), rect(300, 760, 180, 23), card(260), space).style).toBe('top:31px; max-width:260px; max-height:200px');
+    expect(positionInfo(null, list, row(0), card(260, 400), { ...space, top: 150, bottom: 300 }).style).toBe('top:-51px; max-width:260px; max-height:150px');
+    // too little room on either side: under the list
+    expect(positionInfo(null, rect(60, 200, 180, 220), row(0), card(260), { ...space, right: 300 })).toMatchObject({ class: 'cm-completionInfo-below' });
   });
 
   it('indents at the caret with Tab and outdents the selected lines with Shift+Tab', () => {

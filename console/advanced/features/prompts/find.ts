@@ -152,7 +152,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     view.dispatch({ effects: setFind.of({ ...find, query: query() }) });
     showCount();
   }
-  /** Selects the first match from the selection's start on, wrapping to the section's first, so the count reads n/total from the first key. */
+  /** Selects the first match from the selection's start on, wrapping to the section's first, so the count reads "n / total" from the first key. */
   function seek(): void {
     const all = matches(view.state, current());
     if (!all.length) { showCount(); return; }
@@ -166,7 +166,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     const at = all.findIndex((m) => m.from === from && m.to === to);
     const none = !!findInput.value && !all.length;
     const invalid = !!findInput.value && !!find && !find.query.valid;
-    // Always n/total, the same in every language: no match reads 0/0 and the words go to the tooltip.
+    // Always "n / total", the same in every language: no match reads "0 / 0" and the words go to the tooltip.
     count.textContent = findInput.value ? S.findCount(at + 1, all.length) : '';
     count.title = invalid ? S.findInvalid : none ? S.findNone : '';
     count.classList.toggle('is-none', none);

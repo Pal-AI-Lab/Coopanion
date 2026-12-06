@@ -90,7 +90,7 @@ export const S: Partial<typeof en> = {
   replaceOne: "取代 (Enter)",
   replaceAll: "全部取代 (Ctrl+Alt+Enter)",
   /** `at` is 0 while the selection is on no match. */
-  findCount: (at: number, total: number) => `${at}/${total}`,
+  findCount: (at: number, total: number) => `${at} / ${total}`,
   findNone: "無結果",
   findMatchCase: "大小寫須相符",
   findWholeWord: "全字拼寫須相符",

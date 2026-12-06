@@ -284,31 +284,73 @@ function variableCompletions(context: CompletionContext): CompletionResult | nul
   };
 }
 
-/** Popups keep this far from the window's edges, like the console's other dropdowns and hints. */
+/** Popups keep this far from the window's edges and the editor's frame, like the console's other dropdowns and hints. */
 const EDGE = 8;
 /** The gap between the variable list and its description card. */
 const INFO_GAP = 8;
+/** The description card's widest and tallest; longer text scrolls inside it. */
+const INFO_WIDTH = 260;
+const INFO_HEIGHT = 200;
+/** Below this much room beside the list, the card goes under (or over) it instead. */
+const INFO_MIN_WIDTH = 120;
+/**
+ * The list row's text starts 2px below the row; the card's starts 7px below the card (1px border, 6px padding). The card
+ * sits this much above the row so the two lines of text are level, which puts the first row's card flush with the list.
+ */
+const INFO_LIFT = 5;
 
 /**
- * Puts the description card beside the list with their top edges level, on the side with room; where neither side
- * has room it goes under the list (or over it, when there is no room below). The card never leaves the window.
+ * Puts the description card beside the highlighted row, level with it. The side comes from the list's place alone, never
+ * from the text in the card, so it stays on one side while the highlight moves: the right when a full card fits there,
+ * else the left when it fits there, else whichever side has more room, with the text wrapping and scrolling inside.
+ * With too little room on both sides the card goes under the list (or over it). It never leaves `space`.
  */
-export function positionInfo(_view: EditorView, list: Rect, _option: Rect, info: Rect, space: Rect): { style: string; class: string } {
-  const width = info.right - info.left;
-  const height = info.bottom - info.top;
+export function positionInfo(_view: EditorView, list: Rect, option: Rect, info: Rect, space: Rect): { style: string; class: string } {
+  const height = Math.min(info.bottom - info.top, INFO_HEIGHT, space.bottom - space.top);
+  const maxHeight = Math.min(INFO_HEIGHT, space.bottom - space.top);
   const right = space.right - list.right - INFO_GAP;
   const left = list.left - space.left - INFO_GAP;
-  if (Math.max(right, left) >= Math.min(width, 160)) {
-    const side = right >= width || right >= left ? 'right' : 'left';
-    // Level with the list's top, raised only as far as needed to stay above the window's bottom.
-    const top = Math.min(0, space.bottom - list.top - height) - 1;
-    return { style: `top:${top}px; max-width:${Math.min(260, side === 'right' ? right : left)}px`, class: `cm-completionInfo-${side}` };
+  if (Math.max(right, left) >= INFO_MIN_WIDTH) {
+    const side = right >= INFO_WIDTH || (left < INFO_WIDTH && right >= left) ? 'right' : 'left';
+    const top = Math.max(space.top, Math.min(option.top - INFO_LIFT, space.bottom - height));
+    // `list` is the tooltip's border box; the card is placed from inside its 1px border
+    return {
+      style: `top:${top - list.top - 1}px; max-width:${Math.min(INFO_WIDTH, side === 'right' ? right : left)}px; max-height:${maxHeight}px`,
+      class: `cm-completionInfo-${side}`,
+    };
   }
-  const maxWidth = Math.min(260, space.right - list.left);
+  const maxWidth = Math.min(INFO_WIDTH, space.right - list.left);
   const below = space.bottom - list.bottom - INFO_GAP;
-  return below >= height || below >= list.top - space.top
-    ? { style: `top:${list.bottom - list.top + INFO_GAP - 1}px; max-width:${maxWidth}px`, class: 'cm-completionInfo-below' }
-    : { style: `bottom:${list.bottom - list.top + INFO_GAP - 1}px; max-width:${maxWidth}px`, class: 'cm-completionInfo-above' };
+  const above = list.top - space.top - INFO_GAP;
+  return below >= above
+    ? { style: `top:${list.bottom - list.top + INFO_GAP - 1}px; max-width:${maxWidth}px; max-height:${Math.min(INFO_HEIGHT, below)}px`, class: 'cm-completionInfo-below' }
+    : { style: `bottom:${list.bottom - list.top + INFO_GAP - 1}px; max-width:${maxWidth}px; max-height:${Math.min(INFO_HEIGHT, above)}px`, class: 'cm-completionInfo-above' };
+}
+
+/**
+ * The room popups get: the part of the editor's frame on screen, below the page's sticky toolbar, kept EDGE inside it and
+ * the window. CodeMirror shortens the list (it scrolls) and flips it above the caret to fit, and hides it once the
+ * caret scrolls out.
+ */
+function tooltipSpace(view: EditorView): Rect {
+  const win = view.dom.ownerDocument.defaultView!;
+  const frame = view.dom.getBoundingClientRect();
+  let top = Math.max(0, frame.top);
+  let bottom = Math.min(win.innerHeight, frame.bottom);
+  for (let el = view.dom.parentElement; el; el = el.parentElement) {
+    if (!/auto|scroll/.test(win.getComputedStyle(el).overflowY)) continue;
+    const box = el.getBoundingClientRect();
+    const sticky = parseFloat(win.getComputedStyle(view.dom).getPropertyValue('--prompt-sticky-top')) || 0;
+    top = Math.max(top, box.top + sticky);
+    bottom = Math.min(bottom, box.bottom);
+    break;
+  }
+  return {
+    left: Math.max(0, frame.left) + EDGE,
+    right: Math.min(win.innerWidth, frame.right) - EDGE,
+    top: top + EDGE,
+    bottom: bottom - EDGE,
+  };
 }
 
 export function createPrefixEditor(options: {
@@ -330,7 +372,7 @@ export function createPrefixEditor(options: {
       blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
       history(), lineNumbers(), dropCursor(), highlightSpecialChars(), EditorView.lineWrapping, findExtension,
       autocompletion({ override: [variableCompletions], icons: false, positionInfo }),
-      tooltips({ tooltipSpace: (v) => { const win = v.dom.ownerDocument.defaultView!; return { left: EDGE, top: EDGE, right: win.innerWidth - EDGE, bottom: win.innerHeight - EDGE }; } }), EditorState.phrases.of(S.editorPhrases),
+      tooltips({ tooltipSpace }), EditorState.phrases.of(S.editorPhrases),
       EditorView.contentAttributes.of({ 'aria-label': S.title, spellcheck: 'false' }),
       keymap.of([
         { key: 'Mod-s', preventDefault: true, run: () => { options.onSave(); return true; } },
