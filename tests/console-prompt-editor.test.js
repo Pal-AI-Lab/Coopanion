@@ -321,16 +321,23 @@ describe('sections edit as separate files', () => {
       return Promise.resolve().then(() => expect(box(editor).closest('.prompt-find-track').hidden).toBe(true));
     });
 
-    it('skips text shown as a variable chip, so replacing never rewrites a reference', () => {
+    it('finds a variable chip as one whole match and never replaces inside it', () => {
       const { editor } = mount([{
         title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'name {{fixture.name}} name',
         vars: [{ name: 'fixture.name', description: 'Name', value: 'Friend' }],
       }]);
       editor.view.dispatch({ selection: { anchor: 0 } });
       press(editor, 'h', { ctrlKey: true });
+      // 'name' twice inside the chip counts once, as the chip 5..21
       typeInto(inputs(editor)[0], 'name');
-      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('1 / 2');
+      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('1 / 3');
+      key(inputs(editor)[0], 'Enter');
+      expect(selected(editor)).toMatchObject({ from: 5, to: 21 });
+      // replacing on the chip moves on to the next match
       typeInto(inputs(editor)[1], 'nick');
+      key(inputs(editor)[1], 'Enter');
+      expect(editor.text('constitution')).toBe('name {{fixture.name}} name');
+      expect(selected(editor)).toMatchObject({ from: 22, to: 26 });
       key(inputs(editor)[1], 'Enter', { ctrlKey: true, altKey: true });
       expect(editor.text('constitution')).toBe('nick {{fixture.name}} nick');
     });

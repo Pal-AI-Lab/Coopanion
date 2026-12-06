@@ -7,7 +7,7 @@ import {
 } from '@codemirror/commands';
 import { selectNextOccurrence } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
-import { createFind, findExtension, findHidden, REPLACE_KEY } from './find.ts';
+import { createFind, findExtension, findUnits, REPLACE_KEY } from './find.ts';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';
 
@@ -189,7 +189,7 @@ const decorations = StateField.define<DecorationSet>({
   create: decorate,
   update: (value, tr) => tr.docChanged || tr.effects.some((e) => e.is(setBlocks) || e.is(setCollapsed) || e.is(setVariables) || e.is(setSpacing) || e.is(setPreview)) ? decorate(tr.state) : value,
   provide: (field) => [
-    EditorView.decorations.from(field), EditorView.atomicRanges.of((view) => view.state.field(field)), findHidden.of((state) => state.field(field)),
+    EditorView.decorations.from(field), EditorView.atomicRanges.of((view) => view.state.field(field)), findUnits.of((state) => state.field(field)),
   ],
 });
 const interactionDecorations = EditorView.decorations.compute(

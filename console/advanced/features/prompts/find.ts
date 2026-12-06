@@ -2,7 +2,7 @@
  * Find and replace inside one section of the prompt editor. The box floats at the section's top right and
  * stays in view while the section scrolls; it searches only that section, and each section keeps its own query.
  */
-import { Facet, StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
+import { Facet, Prec, StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
 import { BlockType, Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { SearchQuery } from '@codemirror/search';
 import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
@@ -21,33 +21,42 @@ const findField = StateField.define<Find | null>({
     for (const e of tr.effects) if (e.is(setFind)) return e.value;
     return value && tr.docChanged ? { ...value, from: tr.changes.mapPos(value.from, -1), to: tr.changes.mapPos(value.to, 1) } : value;
   },
-  provide: (field) => EditorView.decorations.compute([field, 'doc', 'selection'], (state) => highlight(state, state.field(field))),
 });
-export const findExtension = findField;
+export const findExtension = [
+  findField,
+  // Below the chip decorations: CodeMirror wraps a widget only in lower-ranked marks, and only inclusive ones reach its end
+  Prec.lowest(EditorView.decorations.compute([findField, 'doc', 'selection'], (state) => highlight(state, state.field(findField)))),
+];
 
 /**
- * Text the editor draws as something else, such as a variable chip. Search skips matches there: they could not be seen
- * when selected, and replacing inside one would rewrite the reference.
+ * Text the editor draws as one unit, such as a variable chip. A match touching one grows to cover the whole chip, so it
+ * shows and selects as the chip; it is never replaced, since that would rewrite the reference.
  */
-export const findHidden = Facet.define<(state: EditorState) => DecorationSet>();
-function hidden(state: EditorState, from: number, to: number): boolean {
-  let hit = false;
-  for (const set of state.facet(findHidden)) {
-    set(state).between(from, to, (f, t) => { if (f < to && t > from && t > f) { hit = true; return false; } });
+export const findUnits = Facet.define<(state: EditorState) => DecorationSet>();
+function grow(state: EditorState, m: Match): Match {
+  for (const units of state.facet(findUnits)) {
+    units(state).between(m.from, m.to, (from, to) => {
+      if (from < m.to && to > m.from && to > from) m = { from: Math.min(from, m.from), to: Math.max(to, m.to), unit: true };
+    });
   }
-  return hit;
+  return m;
 }
 
-/** A match; `match` is the regular expression's result when the query is one. */
-interface Match { from: number; to: number; match?: RegExpExecArray }
+/** A match; `match` is the regular expression's result when the query is one, `unit` marks one covering a chip. */
+interface Match { from: number; to: number; match?: RegExpExecArray; unit?: boolean }
 
 function matches(state: EditorState, find: Find | null): Match[] {
   if (!find?.query.valid) return [];
   const found: Match[] = [];
   const cursor = find.query.getCursor(state, find.from, find.to);
-  // An empty match (a regular expression like `^` or `a*`) has nothing to show, select or replace
   for (let step = cursor.next(); !step.done; step = cursor.next()) {
-    if (step.value.to > step.value.from && !hidden(state, step.value.from, step.value.to)) found.push(step.value as Match);
+    // An empty match (a regular expression like `^` or `a*`) has nothing to show, select or replace
+    if (step.value.to <= step.value.from) continue;
+    const m = grow(state, step.value as Match);
+    const last = found[found.length - 1];
+    // Several matches in one chip are one match on it
+    if (last?.unit && m.from < last.to) last.to = Math.max(last.to, m.to);
+    else found.push(m);
   }
   return found;
 }
@@ -71,7 +80,7 @@ function replacement(query: SearchQuery, m: Match): string {
 function highlight(state: EditorState, find: Find | null): DecorationSet {
   const { from, to } = state.selection.main;
   return Decoration.set(matches(state, find).map((m): Range<Decoration> =>
-    Decoration.mark({ class: m.from === from && m.to === to ? 'cm-searchMatch cm-searchMatch-selected' : 'cm-searchMatch' }).range(m.from, m.to)));
+    Decoration.mark({ class: m.from === from && m.to === to ? 'cm-searchMatch cm-searchMatch-selected' : 'cm-searchMatch', inclusive: m.unit }).range(m.from, m.to)));
 }
 
 export function createFind(view: EditorView, options: { sectionAt(pos: number): FindSection | null; onSave(): void }) {
@@ -216,7 +225,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     if (!find || !section?.editable) return;
     const { from, to } = view.state.selection.main;
     const hit = matches(view.state, find).find((m) => m.from === from && m.to === to);
-    if (!hit) { step(1); return; }
+    if (!hit || hit.unit) { step(1); return; }
     const insert = replacement(find.query, hit);
     view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.replace' });
     step(1);
@@ -224,7 +233,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
   function replaceAll(): void {
     const find = current();
     if (!find || !section?.editable) return;
-    const changes = matches(view.state, find).map((m) => ({ from: m.from, to: m.to, insert: replacement(find.query, m) }));
+    const changes = matches(view.state, find).filter((m) => !m.unit).map((m) => ({ from: m.from, to: m.to, insert: replacement(find.query, m) }));
     if (changes.length) view.dispatch({ changes, userEvent: 'input.replace.all' });
     showCount();
   }

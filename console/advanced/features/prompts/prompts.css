@@ -233,6 +233,10 @@ details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
 .prompt-find-button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .prefix-host .cm-searchMatch { background:color-mix(in srgb, var(--warn) 28%, transparent); }
 .prefix-host .cm-searchMatch-selected { background:color-mix(in srgb, var(--accent) 40%, transparent); }
+/* A variable chip found by a search is one match: it takes the match colors over its own */
+.prefix-host .cm-searchMatch:has(.prompt-reference) { background:none; }
+.prefix-host .cm-searchMatch .prompt-reference { background:color-mix(in srgb, var(--warn) 28%, var(--sheet)); border-color:color-mix(in srgb, var(--warn) 60%, var(--border)); }
+.prefix-host .cm-searchMatch-selected .prompt-reference { background:color-mix(in srgb, var(--accent) 40%, var(--sheet)); border-color:var(--accent); }
 
 /* Variable completion after {{: the list fits the longest names it is built for and cuts longer ones; the description floats beside it as its own card */
 .prefix-host .cm-tooltip { border:1px solid var(--line-2); border-radius:8px; background:var(--sheet); color:var(--ink); box-shadow:0 6px 18px color-mix(in srgb, #000 14%, transparent); }
