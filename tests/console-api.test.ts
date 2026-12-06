@@ -252,6 +252,16 @@ describe('the WebUI API the settings window reads', () => {
     expect((await json(await get('/api/theme'))).body.theme).toMatchObject(record);
   });
 
+  it('World layout: no record until one is written, then the record as saved; a duplicate key is refused', async () => {
+    expect((await json(await get('/api/worlds/layout'))).body).toEqual({ layout: null });
+    const layout = { top: ['group:g', 'world:probe'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['some-mod'] } } };
+    expect((await json(await post('/api/worlds/layout', layout))).body).toEqual({ ok: true, layout });
+    expect((await json(await get('/api/worlds/layout'))).body).toEqual({ layout });
+    const refused = await json(await post('/api/worlds/layout', { top: ['some-mod'], groups: layout.groups }));
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toEqual(expect.any(String));
+  });
+
   it('avatar: a PNG written by POST is served by GET; anything else is refused', async () => {
     const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
     const up = await fetch(`${base}/api/avatar`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: png });
