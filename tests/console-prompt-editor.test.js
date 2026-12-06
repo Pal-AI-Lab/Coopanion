@@ -165,3 +165,62 @@ describe('continuous prompt document', () => {
     expect(editor.view.state.doc.toString()).toBe(edited);
   });
 });
+
+describe('sections edit as separate files', () => {
+  const press = (editor, key, mods = {}) => editor.view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
+    key, keyCode: { Backspace: 8, Tab: 9, a: 65 }[key], bubbles: true, cancelable: true, ...mods,
+  }));
+  const refused = (editor) => [...editor.view.dom.querySelectorAll('[class*="cm-block-refused-"]')].map((el) => el.dataset.promptSection);
+  function two() {
+    const mounted = mount([
+      { title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'Persona\n' },
+      { title: 'WORLD', sourceKey: 'worlds.fixture.envPrompt', tone: 'world', text: '\nWorld' },
+    ]);
+    mounted.editor.setCollapsed(1, false);
+    // 'Persona\n' is 0..8, the separator newline is 8..9, '\nWorld' is 9..15
+    return mounted;
+  }
+
+  it('keeps a selection inside the section it starts in while the caret moves freely', () => {
+    const { editor } = two();
+    editor.view.dispatch({ selection: { anchor: 2, head: 13 } });
+    expect(editor.view.state.selection.main).toMatchObject({ anchor: 2, head: 8 });
+    editor.view.dispatch({ selection: { anchor: 13, head: 0 } });
+    expect(editor.view.state.selection.main).toMatchObject({ anchor: 13, head: 9 });
+    editor.view.dispatch({ selection: { anchor: 13 } });
+    expect(editor.view.state.selection.main.head).toBe(13);
+  });
+
+  it('selects the caret section with Ctrl+A', () => {
+    const { editor } = two();
+    editor.view.dispatch({ selection: { anchor: 12 } });
+    press(editor, 'a', { ctrlKey: true });
+    expect(editor.view.state.selection.main).toMatchObject({ from: 9, to: 15 });
+  });
+
+  it('refuses an edit reaching across a section boundary as a whole and flashes the caret section', () => {
+    const { editor, changes } = two();
+    const before = editor.view.state.doc.toString();
+    editor.view.dispatch({ selection: { anchor: 9 } });
+    press(editor, 'Backspace');
+    expect(editor.view.state.doc.toString()).toBe(before);
+    expect(refused(editor)).toEqual(['1', '1']);
+    // a text drag from one section into another deletes in one and inserts in the other
+    editor.view.dispatch({ changes: [{ from: 0, to: 7 }, { from: 15, insert: 'Persona' }], userEvent: 'move.drop' });
+    expect(editor.view.state.doc.toString()).toBe(before);
+    expect(changes.size).toBe(0);
+    editor.view.dispatch({ selection: { anchor: 10 } });
+    press(editor, 'Backspace');
+    expect(editor.text('worlds.fixture.envPrompt')).toBe('World');
+  });
+
+  it('indents at the caret with Tab and outdents the selected lines with Shift+Tab', () => {
+    const { editor } = two();
+    editor.view.dispatch({ selection: { anchor: 10 } });
+    press(editor, 'Tab');
+    expect(editor.text('worlds.fixture.envPrompt')).toBe('\n  World');
+    editor.view.dispatch({ selection: { anchor: 11, head: 17 } });
+    press(editor, 'Tab', { shiftKey: true });
+    expect(editor.text('worlds.fixture.envPrompt')).toBe('\nWorld');
+  });
+});

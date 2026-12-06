@@ -81,5 +81,4 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `範本載入失敗：${msg}`,
 
   // editor.ts
-  saveHintDirty: '按 Ctrl+S 儲存',
 };

@@ -81,5 +81,4 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `템플릿을 불러오지 못했습니다: ${msg}`,
 
   // editor.ts
-  saveHintDirty: 'Ctrl+S로 저장',
 };

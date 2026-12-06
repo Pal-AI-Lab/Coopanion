@@ -90,7 +90,6 @@ const zh = {
   templatesLoadFailed: (msg: string) => `模板加载失败：${msg}`,
 
   // editor.ts
-  saveHintDirty: '按 Ctrl+S 保存',
 };
 
 export const en: typeof zh = {
@@ -174,7 +173,6 @@ export const en: typeof zh = {
   templatesLoadFailed: (msg: string) => `Failed to load templates: ${msg}`,
 
   // editor.ts
-  saveHintDirty: 'Ctrl+S to save',
 };
 
 export const S = pick({

@@ -46,24 +46,16 @@
   .prefix-divider.tone-persona { background: var(--accent); }
   .prefix-divider.tone-world { background: var(--accent-2); }
 
-  .cm-line[data-save-hint]::after {
-    content: attr(data-save-hint);
-    margin-left: 16px;
-    padding: 0 6px;
-    border-radius: 3px;
-    background: color-mix(in srgb, var(--ink) 8%, transparent);
-    color: var(--ink-dim);
-    font-size: 11px;
-    pointer-events: none;
-  }
-  .cm-line.cm-save-dirty::after { color: var(--accent); }
-  .cm-line.cm-save-saved::after { color: var(--ok); }
-  .cm-line[data-save-hint] > br:only-child { display: none; }
 
   .cm-block-hover { background-image: linear-gradient(color-mix(in srgb, var(--ink) 4%, transparent) 0 100%); }
   .cm-block-active {
     background-image: linear-gradient(color-mix(in srgb, var(--accent) 6%, transparent) 0 100%);
   }
+  /* An edit was refused in this section. Two names so a repeated refusal restarts the animation. */
+  .cm-block-refused-0 { animation: section-refused-0 var(--motion-slow) var(--motion-out); }
+  .cm-block-refused-1 { animation: section-refused-1 var(--motion-slow) var(--motion-out); }
+  @keyframes section-refused-0 { from { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--section-color) 22%, transparent); } }
+  @keyframes section-refused-1 { from { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--section-color) 22%, transparent); } }
 
   .prefix-flags { position: relative; flex: 0 0 158px; }
   .prefix-flag {

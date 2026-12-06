@@ -201,13 +201,10 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
     if (savePromise) return savePromise;
     if (!dirty.size) return Promise.resolve(true);
     say(S.saving);
-    editor.setSaveState('saving');
     save.disabled = restore.disabled = true;
     savePromise = persist().finally(() => {
       savePromise = null;
-      if (signal.aborted) return;
-      controls();
-      editor.setSaveState(dirty.size ? 'dirty' : 'saved');
+      if (!signal.aborted) controls();
     });
     return savePromise;
   }
@@ -266,9 +263,6 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       }
       state();
       for (const section of sections) section.updateVariables();
-      queueMicrotask(() => {
-        if (!signal.aborted) editor.setSaveState(savePromise ? 'saving' : dirty.size ? 'dirty' : 'idle');
-      });
     },
     onSave: () => { if (!changingSession) void saveAll(); },
     onHistory: controls,

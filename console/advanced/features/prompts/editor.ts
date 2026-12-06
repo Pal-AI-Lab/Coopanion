@@ -1,7 +1,10 @@
 /** Templates remain ranges in one document; folds and variable values only affect presentation. */
-import { EditorState, Facet, StateEffect, StateField, Transaction, type Range } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType, keymap, lineNumbers, dropCursor, type DecorationSet } from '@codemirror/view';
-import { history, historyKeymap, isolateHistory, undo, redo, undoDepth } from '@codemirror/commands';
+import { EditorSelection, EditorState, Facet, StateEffect, StateField, Transaction, type Range } from '@codemirror/state';
+import { Decoration, EditorView, WidgetType, keymap, lineNumbers, dropCursor, drawSelection, highlightSpecialChars, type Command, type DecorationSet } from '@codemirror/view';
+import {
+  history, historyKeymap, defaultKeymap, isolateHistory, undo, redo, undoDepth, indentMore, indentLess,
+  selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight,
+} from '@codemirror/commands';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';
 
@@ -26,18 +29,21 @@ const hoverField = StateField.define<number>({
   create: () => -1,
   update: (value, tr) => tr.effects.find((e) => e.is(setHover))?.value ?? value,
 });
-type SaveState = 'idle' | 'dirty' | 'saving' | 'saved';
-const setSaveState = StateEffect.define<SaveState>();
-const saveField = StateField.define<{ state: SaveState; at: number }>({
-  create: () => ({ state: 'idle', at: 0 }),
+/** The section an edit was refused in; `n` counts refusals so a repeated one restarts the animation. */
+const flashSection = StateEffect.define<number>();
+const clearFlash = StateEffect.define<null>();
+const flashField = StateField.define<{ index: number; n: number }>({
+  create: () => ({ index: -1, n: 0 }),
   update(value, tr) {
     for (const e of tr.effects) {
-      if (e.is(setSaveState)) return { state: e.value, at: tr.state.selection.main.head };
-      if (e.is(setBlocks)) return value;
+      if (e.is(flashSection)) return { index: e.value, n: value.n + 1 };
+      if (e.is(clearFlash)) return { ...value, index: -1 };
     }
-    return tr.docChanged ? { state: 'dirty', at: tr.state.selection.main.head } : value;
+    return value;
   },
 });
+/** Longer than the `section-refused` animation in prompts.css. */
+const FLASH_MS = 600;
 const blockField = StateField.define<BlockRange[]>({
   create: () => [],
   update(value, tr) {
@@ -182,7 +188,7 @@ const decorations = StateField.define<DecorationSet>({
   provide: (field) => [EditorView.decorations.from(field), EditorView.atomicRanges.of((view) => view.state.field(field))],
 });
 const interactionDecorations = EditorView.decorations.compute(
-  [blockField, hoverField, saveField, 'selection', 'doc'],
+  [blockField, hoverField, flashField, 'selection', 'doc'],
   (state) => {
     const ranges: Range<Decoration>[] = [];
     const caret = state.selection.main.head;
@@ -195,25 +201,69 @@ const interactionDecorations = EditorView.decorations.compute(
         ranges.push(Decoration.line({ class: `${active ? 'cm-block-active' : ''} ${hovered ? 'cm-block-hover' : ''}` }).range(state.doc.line(n).from));
       }
     });
-    const save = state.field(saveField);
-    const line = state.doc.lineAt(caret);
-    const label = { idle: '', dirty: S.saveHintDirty, saving: S.saving, saved: S.saved }[save.state];
-    if (label && (save.state !== 'saved' || state.doc.lineAt(Math.min(save.at, state.doc.length)).number === line.number)) {
-      ranges.push(Decoration.line({ class: `cm-save-${save.state}`, attributes: { 'data-save-hint': label } }).range(line.from));
+    const flash = state.field(flashField);
+    const flashed = state.field(blockField)[flash.index];
+    if (flashed && !flashed.collapsed) {
+      for (let n = state.doc.lineAt(flashed.from).number; n <= state.doc.lineAt(flashed.to).number; n++) {
+        ranges.push(Decoration.line({ class: `cm-block-refused-${flash.n % 2}` }).range(state.doc.line(n).from));
+      }
     }
     return Decoration.set(ranges, true);
   },
 );
 
-const sourceGuard = EditorState.changeFilter.of((tr) => {
-  if (tr.effects.some((e) => e.is(setBlocks) || e.is(restoreSources))) return true;
+/** Index of the section holding `pos`. Sections never share a position: the newline between two belongs to neither. */
+function sectionAt(blocks: readonly BlockRange[], pos: number): number {
+  return blocks.findIndex((r) => pos >= r.from && pos <= r.to);
+}
+
+/**
+ * Each section is its own file. An edit changes one expanded source section, or the whole transaction is
+ * refused and the caret's section flashes. Undo and redo may span sections, since a restore changes several at once.
+ */
+const sourceGuard = EditorState.transactionFilter.of((tr) => {
+  if (!tr.docChanged || tr.effects.some((e) => e.is(setBlocks) || e.is(restoreSources))) return tr;
   const blocks = tr.startState.field(blockField);
-  let allowed = true;
+  const fromHistory = tr.isUserEvent('undo') || tr.isUserEvent('redo');
+  const touched = new Set<number>();
   tr.changes.iterChangedRanges((from, to) => {
-    if (!blocks.some((r) => r.block.sourceKey && (!r.collapsed || tr.isUserEvent('undo') || tr.isUserEvent('redo')) && from >= r.from && to <= r.to)) allowed = false;
+    const index = sectionAt(blocks, from);
+    const block = blocks[index];
+    touched.add(block && to <= block.to && block.block.sourceKey && (fromHistory || !block.collapsed) ? index : -1);
   });
-  return allowed;
+  if (!touched.has(-1) && (fromHistory || touched.size === 1)) return tr;
+  return { effects: flashSection.of(sectionAt(blocks, tr.startState.selection.main.head)) };
 });
+
+/** A selection stays inside the section its anchor is in; an empty caret moves freely. */
+const sectionSelection = EditorState.transactionFilter.of((tr) => {
+  if (!tr.selection || tr.effects.some((e) => e.is(setBlocks))) return tr;
+  const blocks = tr.state.field(blockField);
+  let clamped = false;
+  const ranges = tr.selection.ranges.map((range) => {
+    const block = blocks[sectionAt(blocks, range.anchor)];
+    if (range.empty || !block || (range.head >= block.from && range.head <= block.to)) return range;
+    clamped = true;
+    return EditorSelection.range(range.anchor, Math.min(block.to, Math.max(block.from, range.head)));
+  });
+  return clamped ? [tr, { selection: EditorSelection.create(ranges, tr.selection.mainIndex), sequential: true }] : tr;
+});
+
+const selectSection: Command = (view) => {
+  const blocks = view.state.field(blockField);
+  const block = blocks[sectionAt(blocks, view.state.selection.main.head)];
+  if (block && !block.collapsed) view.dispatch({ selection: { anchor: block.from, head: block.to }, userEvent: 'select' });
+  return true;
+};
+
+/** Tab indents at the caret, or every selected line when there is a selection. Escape then Tab leaves the editor. */
+const tab: Command = (view) => {
+  if (!view.state.selection.main.empty) return indentMore(view);
+  view.dispatch(view.state.replaceSelection('  '), { scrollIntoView: true, userEvent: 'input' });
+  return true;
+};
+/** Commands that need a syntax tree or comment syntax, which prompt text has neither of. */
+const codeOnly = new Set<Command>([selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight]);
 
 export function createPrefixEditor(options: {
   parent: HTMLElement;
@@ -226,15 +276,20 @@ export function createPrefixEditor(options: {
   headers?: boolean;
 }) {
   let last = new Map<string, string>();
+  let disposed = false;
   const view = new EditorView({
     parent: options.parent,
     state: EditorState.create({ extensions: [
-      blockHeaders.of(options.headers ?? true), blockField, hoverField, saveField, decorations, interactionDecorations, sourceGuard, history(), lineNumbers(), dropCursor(), EditorView.lineWrapping,
+      blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
+      history(), lineNumbers(), dropCursor(), drawSelection(), highlightSpecialChars(), EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': S.title, spellcheck: 'false' }),
       keymap.of([
         { key: 'Mod-s', preventDefault: true, run: () => { options.onSave(); return true; } },
+        { key: 'Mod-a', run: selectSection },
         { key: 'Mod-Shift-z', preventDefault: true, run: redo },
+        { key: 'Tab', run: tab, shift: indentLess },
         ...historyKeymap,
+        ...defaultKeymap.filter((binding) => !codeOnly.has(binding.run!)),
       ]),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
@@ -249,6 +304,11 @@ export function createPrefixEditor(options: {
         }
         for (const transaction of update.transactions) for (const effect of transaction.effects) {
           if (effect.is(setCollapsed)) options.onFold(effect.value.index, effect.value.collapsed);
+        }
+        for (const transaction of update.transactions) for (const effect of transaction.effects) {
+          if (!effect.is(flashSection)) continue;
+          const n = update.state.field(flashField).n;
+          setTimeout(() => { if (!disposed && view.state.field(flashField).n === n) view.dispatch({ effects: clearFlash.of(null) }); }, FLASH_MS);
         }
         if (update.docChanged) options.onHistory?.();
         if (update.docChanged || update.geometryChanged || update.viewportChanged || update.transactions.some((t) => t.effects.length)) options.onGeometry();
@@ -324,7 +384,6 @@ export function createPrefixEditor(options: {
       if (changes.length) view.dispatch({ changes, effects: restoreSources.of(null), userEvent: 'input.restore', annotations: isolateHistory.of('full') });
     },
     setPreview(key: string, preview: boolean) { view.dispatch({ effects: setPreview.of({ key, preview }) }); },
-    setSaveState(state: SaveState) { view.dispatch({ effects: setSaveState.of(state) }); },
     /**
      * Replaces the block list outside undo history. A block whose identity and text are unchanged keeps
      * its place in the document, so undo still reaches the edits made in it; fold and preview states
@@ -384,6 +443,6 @@ export function createPrefixEditor(options: {
       return blocks.map((r, index) => ({ top: tops[index], height: (tops[index + 1] ?? view.contentDOM.getBoundingClientRect().height) - tops[index], collapsed: r.collapsed, padding: r.padding }));
     },
     contentTop: () => view.contentDOM.getBoundingClientRect().top,
-    dispose: () => view.destroy(),
+    dispose() { disposed = true; view.destroy(); },
   };
 }

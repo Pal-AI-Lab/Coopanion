@@ -81,5 +81,4 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `Échec du chargement des modèles : ${msg}`,
 
   // editor.ts
-  saveHintDirty: 'Ctrl+S pour enregistrer',
 };
