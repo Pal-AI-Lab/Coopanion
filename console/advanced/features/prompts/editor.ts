@@ -7,7 +7,7 @@ import {
 } from '@codemirror/commands';
 import { selectNextOccurrence } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
-import { createFind, findExtension } from './find.ts';
+import { createFind, findExtension, findHidden, REPLACE_KEY } from './find.ts';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';
 
@@ -188,7 +188,9 @@ function decorate(state: EditorState): DecorationSet {
 const decorations = StateField.define<DecorationSet>({
   create: decorate,
   update: (value, tr) => tr.docChanged || tr.effects.some((e) => e.is(setBlocks) || e.is(setCollapsed) || e.is(setVariables) || e.is(setSpacing) || e.is(setPreview)) ? decorate(tr.state) : value,
-  provide: (field) => [EditorView.decorations.from(field), EditorView.atomicRanges.of((view) => view.state.field(field))],
+  provide: (field) => [
+    EditorView.decorations.from(field), EditorView.atomicRanges.of((view) => view.state.field(field)), findHidden.of((state) => state.field(field)),
+  ],
 });
 const interactionDecorations = EditorView.decorations.compute(
   [blockField, hoverField, flashField, 'selection', 'doc'],
@@ -214,6 +216,11 @@ const interactionDecorations = EditorView.decorations.compute(
     return Decoration.set(ranges, true);
   },
 );
+
+/** A section's identity across block refreshes: its source file, or the title of a generated section. */
+function sectionKey(range: BlockRange): string {
+  return range.block.sourceKey ?? `title:${range.block.title}`;
+}
 
 /** Index of the section holding `pos`. Sections never share a position: the newline between two belongs to neither. */
 function sectionAt(blocks: readonly BlockRange[], pos: number): number {
@@ -378,7 +385,7 @@ export function createPrefixEditor(options: {
         { key: 'Mod-s', preventDefault: true, run: () => { options.onSave(); return true; } },
         { key: 'Mod-a', run: selectSection },
         { key: 'Mod-f', preventDefault: true, run: () => find!.open(false) },
-        { key: 'Mod-h', preventDefault: true, run: () => find!.open(true) },
+        { ...REPLACE_KEY, preventDefault: true, run: () => find!.open(true) },
         { key: 'F3', preventDefault: true, run: () => find!.step(1), shift: () => find!.step(-1) },
         { key: 'Mod-g', preventDefault: true, run: () => find!.step(1), shift: () => find!.step(-1) },
         { key: 'Escape', run: () => find!.close() },
@@ -402,16 +409,16 @@ export function createPrefixEditor(options: {
         }
         for (const transaction of update.transactions) for (const effect of transaction.effects) {
           if (effect.is(setCollapsed)) options.onFold(effect.value.index, effect.value.collapsed);
+          if (effect.is(flashSection)) {
+            const n = update.state.field(flashField).n;
+            setTimeout(() => { if (!disposed && view.state.field(flashField).n === n) view.dispatch({ effects: clearFlash.of(null) }); }, FLASH_MS);
+          }
         }
-        for (const transaction of update.transactions) for (const effect of transaction.effects) {
-          if (!effect.is(flashSection)) continue;
-          const n = update.state.field(flashField).n;
-          setTimeout(() => { if (!disposed && view.state.field(flashField).n === n) view.dispatch({ effects: clearFlash.of(null) }); }, FLASH_MS);
-        }
-        const searched = find?.range();
+        const searched = find?.section();
         if (searched) {
-          const block = update.state.field(blockField)[sectionAt(update.state.field(blockField), searched.from)];
-          if (!block || block.collapsed) queueMicrotask(() => { if (!disposed) find!.close(); });
+          // The box closes when its section folds or leaves the page; the editor cannot dispatch while it updates.
+          const block = update.state.field(blockField).find((b) => sectionKey(b) === searched);
+          if (!block || block.collapsed) queueMicrotask(() => { if (!disposed) find!.close(false); });
           else { find!.refresh(); if (update.docChanged || update.geometryChanged) find!.place(); }
         }
         if (update.docChanged) options.onHistory?.();
@@ -459,7 +466,7 @@ export function createPrefixEditor(options: {
     sectionAt(pos) {
       const block = view.state.field(blockField)[sectionAt(view.state.field(blockField), pos)];
       if (!block || block.collapsed) return null;
-      return { key: block.block.sourceKey ?? `title:${block.block.title}`, from: block.from, to: block.to, editable: !!block.block.sourceKey };
+      return { key: sectionKey(block), from: block.from, to: block.to, editable: !!block.block.sourceKey };
     },
     onSave: options.onSave,
   });

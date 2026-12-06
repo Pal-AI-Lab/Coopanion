@@ -2,7 +2,7 @@
  * Find and replace inside one section of the prompt editor. The box floats at the section's top right and
  * stays in view while the section scrolls; it searches only that section, and each section keeps its own query.
  */
-import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
+import { Facet, StateEffect, StateField, type EditorState, type Range } from '@codemirror/state';
 import { BlockType, Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { SearchQuery } from '@codemirror/search';
 import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
@@ -11,6 +11,8 @@ import { S } from './strings.ts';
 /** A section's range at the time the box opened, mapped through later edits like the section itself. */
 interface Find { from: number; to: number; query: SearchQuery }
 export interface FindSection { key: string; from: number; to: number; editable: boolean }
+/** Replace in the box: Ctrl+H, or Cmd+Option+F on macOS, where Cmd+H hides the app. */
+export const REPLACE_KEY = { key: 'Mod-h', mac: 'Mod-Alt-f' };
 
 const setFind = StateEffect.define<Find | null>();
 const findField = StateField.define<Find | null>({
@@ -23,6 +25,19 @@ const findField = StateField.define<Find | null>({
 });
 export const findExtension = findField;
 
+/**
+ * Text the editor draws as something else, such as a variable chip. Search skips matches there: they could not be seen
+ * when selected, and replacing inside one would quietly rewrite a reference.
+ */
+export const findHidden = Facet.define<(state: EditorState) => DecorationSet>();
+function hidden(state: EditorState, from: number, to: number): boolean {
+  let hit = false;
+  for (const set of state.facet(findHidden)) {
+    set(state).between(from, to, (f, t) => { if (f < to && t > from && t > f) { hit = true; return false; } });
+  }
+  return hit;
+}
+
 /** A match; `match` is the regular expression's result when the query is one. */
 interface Match { from: number; to: number; match?: RegExpExecArray }
 
@@ -30,7 +45,10 @@ function matches(state: EditorState, find: Find | null): Match[] {
   if (!find?.query.valid) return [];
   const found: Match[] = [];
   const cursor = find.query.getCursor(state, find.from, find.to);
-  for (let step = cursor.next(); !step.done; step = cursor.next()) found.push(step.value as Match);
+  // An empty match (a regular expression like `^` or `a*`) has nothing to show, select or replace
+  for (let step = cursor.next(); !step.done; step = cursor.next()) {
+    if (step.value.to > step.value.from && !hidden(state, step.value.from, step.value.to)) found.push(step.value as Match);
+  }
   return found;
 }
 
@@ -92,8 +110,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     const el = button(name, label, () => {
       flags[key] = !flags[key];
       el.setAttribute('aria-pressed', String(flags[key]));
-      search();
-      seek();
+      search(true);
       findInput.focus();
     }, 'prompt-find-toggle');
     el.setAttribute('aria-pressed', 'false');
@@ -120,14 +137,24 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
   track.append(box);
   view.dom.append(track);
 
-  findInput.addEventListener('input', () => { if (section) queries.set(section.key, findInput.value); search(); seek(); });
-  replaceInput.addEventListener('input', search);
+  // An input method's unfinished text is not the query yet; it searches once the text is committed.
+  const typed = (event: Event) => {
+    if ((event as InputEvent).isComposing) return;
+    if (section) queries.set(section.key, findInput.value);
+    search(true);
+  };
+  findInput.addEventListener('input', typed);
+  findInput.addEventListener('compositionend', typed);
+  replaceInput.addEventListener('input', () => search(false));
   box.addEventListener('keydown', (event) => {
+    // Enter and Escape while an input method is open belong to it
+    if (event.isComposing) return;
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
+    const replacing = mod && (event.altKey ? event.code === 'KeyF' : key === 'h');
     if (event.key === 'Escape') close();
     else if (mod && key === 's') options.onSave();
-    else if (mod && (key === 'f' || key === 'h')) { if (key === 'h') setReplacing(true); (key === 'h' ? replaceInput : findInput).select(); }
+    else if (replacing || (mod && key === 'f')) { if (replacing) setReplacing(true); (replacing ? replaceInput : findInput).select(); }
     else if (event.key === 'F3' || (mod && key === 'g')) step(event.shiftKey ? -1 : 1);
     else if (event.key === 'Enter' && event.target === findInput) step(event.shiftKey ? -1 : 1);
     else if (event.key === 'Enter' && event.target === replaceInput) { if (mod && event.altKey) replaceAll(); else replaceOne(); }
@@ -145,19 +172,18 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
   function query(): SearchQuery {
     return new SearchQuery({ search: findInput.value, replace: replaceInput.value, literal: true, ...flags });
   }
-  /** Applies the typed query to the section the box is in. */
-  function search(): void {
+  /**
+   * Applies the typed query to the section the box is in. With `seek`, a changed search (not just a changed replace text)
+   * also selects the first match from the selection's start on, wrapping, so the count reads "n / total" from the first key.
+   */
+  function search(seek: boolean): void {
     const find = current();
     if (!find) return;
     view.dispatch({ effects: setFind.of({ ...find, query: query() }) });
-    showCount();
-  }
-  /** Selects the first match from the selection's start on, wrapping to the section's first, so the count reads "n / total" from the first key. */
-  function seek(): void {
-    const all = matches(view.state, current());
-    if (!all.length) { showCount(); return; }
+    const all = seek ? matches(view.state, current()) : [];
     const start = view.state.selection.main.from;
-    select(all.find((m) => m.from >= start) ?? all[0]);
+    if (all.length) select(all.find((m) => m.from >= start) ?? all[0]);
+    else showCount();
   }
   function showCount(): void {
     const find = current();
@@ -202,12 +228,13 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     if (changes.length) view.dispatch({ changes, userEvent: 'input.replace.all' });
     showCount();
   }
-  function close(): void {
+  /** `focus` returns the keyboard to the text; not when the box closes because its section folded or went away. */
+  function close(focus = true): void {
     if (track.hidden) return;
     track.hidden = true;
     section = null;
     view.dispatch({ effects: setFind.of(null) });
-    view.focus();
+    if (focus) view.focus();
   }
 
   return {
@@ -225,12 +252,12 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
       view.dispatch({ effects: setFind.of({ from: target.from, to: target.to, query: query() }) });
       track.hidden = false;
       this.place();
-      seek();
+      search(true);
       (replacing && target.editable && findInput.value ? replaceInput : findInput).select();
       return true;
     },
     step(dir: 1 | -1): boolean { if (track.hidden) return false; step(dir); return true; },
-    close(): boolean { if (track.hidden) return false; close(); return true; },
+    close(focus = true): boolean { if (track.hidden) return false; close(focus); return true; },
     /** Keeps the track over the section's text, below its header line. */
     place(): void {
       const find = current();
@@ -256,7 +283,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     },
     /** Refreshes the count after an edit or a caret move. */
     refresh(): void { if (!track.hidden) showCount(); },
-    /** The searched range while the box is open. */
-    range(): { from: number; to: number } | null { return track.hidden ? null : current(); },
+    /** The section being searched while the box is open. */
+    section(): string | null { return track.hidden ? null : section?.key ?? null; },
   };
 }

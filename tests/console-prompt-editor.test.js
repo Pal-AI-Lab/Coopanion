@@ -301,6 +301,40 @@ describe('sections edit as separate files', () => {
       expect(changes.size).toBe(1);
     });
 
+    it('leaves Enter and unfinished text to an input method, skips empty matches and closes when its section folds', () => {
+      const { editor } = three();
+      editor.view.dispatch({ selection: { anchor: 4 } });
+      press(editor, 'f', { ctrlKey: true });
+      const find = inputs(editor)[0];
+      find.value = 'co';
+      find.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+      expect(editor.view.dom.querySelectorAll('.cm-searchMatch')).toHaveLength(0);
+      find.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      expect(editor.view.dom.querySelectorAll('.cm-searchMatch')).toHaveLength(2);
+      const caret = selected(editor).from;
+      key(find, 'Enter', { isComposing: true });
+      expect(selected(editor).from).toBe(caret);
+      box(editor).querySelector(`[aria-label="${S.findRegexp}"]`).click();
+      typeInto(find, 'x*');
+      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('0 / 0');
+      editor.setCollapsed(0, true);
+      return Promise.resolve().then(() => expect(box(editor).closest('.prompt-find-track').hidden).toBe(true));
+    });
+
+    it('skips text shown as a variable chip, so replacing never rewrites a reference', () => {
+      const { editor } = mount([{
+        title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'name {{fixture.name}} name',
+        vars: [{ name: 'fixture.name', description: 'Name', value: 'Friend' }],
+      }]);
+      editor.view.dispatch({ selection: { anchor: 0 } });
+      press(editor, 'h', { ctrlKey: true });
+      typeInto(inputs(editor)[0], 'name');
+      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('1 / 2');
+      typeInto(inputs(editor)[1], 'nick');
+      key(inputs(editor)[1], 'Enter', { ctrlKey: true, altKey: true });
+      expect(editor.text('constitution')).toBe('nick {{fixture.name}} nick');
+    });
+
     it('offers no replacing in a read-only section', () => {
       const { editor } = three();
       editor.view.dispatch({ selection: { anchor: 14 } });
