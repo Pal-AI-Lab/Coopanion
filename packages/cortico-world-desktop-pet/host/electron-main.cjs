@@ -320,10 +320,6 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     clearInterval(riseTimer);
     riseTimer = on ? setInterval(readBar, BAR_EVERY_MS) : null;
   };
-  const followBar = () => {
-    fastRise(false);
-    rise = area?.rise?.() ?? 0;
-  };
   /** The pointer `pt` over the band the bottom bar covers once out, or that bar out. */
   const barNear = (pt) => rise > 0 || (area.barTop !== null && pt.y >= area.barTop && pt.x >= area.x && pt.x < area.x + area.width);
   /**
@@ -373,7 +369,8 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       win.setBounds({ x: rect.x, y: rect.y, width: 1, height: 1 });
     }
     win.setBounds(rect);
-    followBar();
+    fastRise(false);
+    rise = area.rise?.() ?? 0;
     sendFloor();
     return area;
   };

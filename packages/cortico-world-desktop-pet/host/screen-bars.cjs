@@ -206,7 +206,8 @@ function dockNative() {
 /**
  * macOS: the Dock while it hides itself, on its edge of every display (it comes out on whichever one the pointer
  * reaches that edge of). Its size is estimated from its icon size (`dockSize`); the Dock reports neither. `reach()`
- * is that size while the Dock's window is on screen over the display, 0 while it is not. Null when koffi does not load. Magnified icons reach higher, over the pet window, which sits below the Dock level.
+ * is that size while the Dock's window is on screen over the display, 0 while it is not. Null when koffi does not load.
+ * Magnified icons reach higher, over the pet window, which sits below the Dock level.
  * The settings are read again when System Settings posts `com.apple.dock.prefchanged`, when the Dock's preferences
  * file is written (`defaults write`), when the work area changes (the Dock set to hide or to stay), and when `reach()`
  * finds the Dock's windows replaced (the Dock restarted). A `display-metrics-changed` listener added after
