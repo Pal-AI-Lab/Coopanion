@@ -30,20 +30,21 @@ export const findExtension = [
 
 /**
  * Text the editor draws as one unit, such as a variable chip. A match touching one grows to cover the whole chip, so it
- * shows and selects as the chip; it is never replaced, since that would rewrite the reference.
+ * shows and selects with the chip; it is never replaced, since that would rewrite the reference.
  */
 export const findUnits = Facet.define<(state: EditorState) => DecorationSet>();
 function grow(state: EditorState, m: Match): Match {
-  for (const units of state.facet(findUnits)) {
-    units(state).between(m.from, m.to, (from, to) => {
-      if (from < m.to && to > m.from && to > from) m = { from: Math.min(from, m.from), to: Math.max(to, m.to), unit: true };
+  for (const set of state.facet(findUnits)) {
+    set(state).between(m.from, m.to, (from, to) => {
+      if (from >= m.to || to <= m.from || to <= from) return;
+      m = { from: Math.min(from, m.from), to: Math.max(to, m.to), units: [...(m.units ?? []), { from, to }] };
     });
   }
   return m;
 }
 
-/** A match; `match` is the regular expression's result when the query is one, `unit` marks one covering a chip. */
-interface Match { from: number; to: number; match?: RegExpExecArray; unit?: boolean }
+/** A match; `match` is the regular expression's result when the query is one, `units` the chips it covers. */
+interface Match { from: number; to: number; match?: RegExpExecArray; units?: Array<{ from: number; to: number }> }
 
 function matches(state: EditorState, find: Find | null): Match[] {
   if (!find?.query.valid) return [];
@@ -55,8 +56,10 @@ function matches(state: EditorState, find: Find | null): Match[] {
     const m = grow(state, step.value as Match);
     const last = found[found.length - 1];
     // Several matches in one chip are one match on it
-    if (last?.unit && m.from < last.to) last.to = Math.max(last.to, m.to);
-    else found.push(m);
+    if (last?.units && m.from < last.to) {
+      last.to = Math.max(last.to, m.to);
+      for (const unit of m.units ?? []) if (!last.units.some((u) => u.from === unit.from)) last.units.push(unit);
+    } else found.push(m);
   }
   return found;
 }
@@ -76,11 +79,24 @@ function replacement(query: SearchQuery, m: Match): string {
   });
 }
 
-/** Every match in the section, and the current one (the selection) in a stronger color that shows without focus. */
+/**
+ * Every match in the section, and the current one (the selection) in a stronger color that shows without focus. A match
+ * covering chips is marked in pieces: its text as text, each chip with its own mark that takes the chip's colors.
+ */
 function highlight(state: EditorState, find: Find | null): DecorationSet {
   const { from, to } = state.selection.main;
-  return Decoration.set(matches(state, find).map((m): Range<Decoration> =>
-    Decoration.mark({ class: m.from === from && m.to === to ? 'cm-searchMatch cm-searchMatch-selected' : 'cm-searchMatch', inclusive: m.unit }).range(m.from, m.to)));
+  const marks: Range<Decoration>[] = [];
+  for (const m of matches(state, find)) {
+    const cls = m.from === from && m.to === to ? 'cm-searchMatch cm-searchMatch-selected' : 'cm-searchMatch';
+    let at = m.from;
+    for (const unit of [...(m.units ?? [])].sort((a, b) => a.from - b.from)) {
+      if (unit.from > at) marks.push(Decoration.mark({ class: cls }).range(at, unit.from));
+      marks.push(Decoration.mark({ class: cls, inclusive: true }).range(unit.from, unit.to));
+      at = unit.to;
+    }
+    if (at < m.to) marks.push(Decoration.mark({ class: cls }).range(at, m.to));
+  }
+  return Decoration.set(marks);
 }
 
 export function createFind(view: EditorView, options: { sectionAt(pos: number): FindSection | null; onSave(): void }) {
@@ -225,7 +241,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     if (!find || !section?.editable) return;
     const { from, to } = view.state.selection.main;
     const hit = matches(view.state, find).find((m) => m.from === from && m.to === to);
-    if (!hit || hit.unit) { step(1); return; }
+    if (!hit || hit.units) { step(1); return; }
     const insert = replacement(find.query, hit);
     view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.replace' });
     step(1);
@@ -233,7 +249,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
   function replaceAll(): void {
     const find = current();
     if (!find || !section?.editable) return;
-    const changes = matches(view.state, find).filter((m) => !m.unit).map((m) => ({ from: m.from, to: m.to, insert: replacement(find.query, m) }));
+    const changes = matches(view.state, find).filter((m) => !m.units).map((m) => ({ from: m.from, to: m.to, insert: replacement(find.query, m) }));
     if (changes.length) view.dispatch({ changes, userEvent: 'input.replace.all' });
     showCount();
   }

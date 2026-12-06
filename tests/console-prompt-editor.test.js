@@ -340,6 +340,14 @@ describe('sections edit as separate files', () => {
       expect(selected(editor)).toMatchObject({ from: 22, to: 26 });
       key(inputs(editor)[1], 'Enter', { ctrlKey: true, altKey: true });
       expect(editor.text('constitution')).toBe('nick {{fixture.name}} nick');
+      // a match running from text into a chip is one match, marked on its text and on the chip, and is not replaced
+      typeInto(inputs(editor)[0], 'k {{fix');
+      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('1 / 1');
+      expect(selected(editor)).toMatchObject({ from: 3, to: 21 });
+      const marks = [...editor.view.dom.querySelectorAll('.cm-searchMatch')];
+      expect(marks.map((el) => !!el.querySelector('.prompt-reference'))).toEqual([false, true]);
+      key(inputs(editor)[1], 'Enter', { ctrlKey: true, altKey: true });
+      expect(editor.text('constitution')).toBe('nick {{fixture.name}} nick');
     });
 
     it('offers no replacing in a read-only section', () => {
