@@ -5,8 +5,9 @@
  *
  * `createScreenBars({ screen })` returns null where no such bar can be read (Linux, or koffi not loading on
  * Windows), else `{ on(display) }`: the bars on that display's edges as `{ left, top, right, bottom }`, each null or
- * `{ size, reach }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now, 0
- * while hidden; null on macOS, which gives no way to read where the Dock is.
+ * `{ size, reach, id }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now, 0
+ * while hidden; null on macOS, which gives no way to read where the Dock is. `id`: the bar's window on Windows, which
+ * changes when Explorer restarts.
  */
 const { execFileSync } = require('node:child_process');
 
@@ -29,31 +30,42 @@ const AUTOHIDE_TASKBAR_GAP = 3;
 const OVERHANG_GAP = 3;
 
 /**
- * The part of display `d` the window covers, `{ x, y, width, height, below, rise }`: its work area, kept off the
+ * The part of display `d` the window covers, `{ x, y, width, height, below, rise, bars }`: its work area, kept off the
  * bars of `bars.on(d)`. A bar on the left, top or right is kept off for its whole size, and so is a bottom bar whose
- * reach cannot be read; the window ends AUTOHIDE_TASKBAR_GAP short of an edge whose bar it lets come out over it.
+ * reach cannot be read; a bottom bar whose reach can be read comes out over the window, which ends
+ * AUTOHIDE_TASKBAR_GAP short of the display's bottom.
  * On Windows with `overTaskbar`, over a taskbar at the bottom it reaches down past the work area by `below` DIP, so
  * what a figure draws under the floor (legs hanging over the edge while it sits) shows over the taskbar; the page
  * keeps the floor at the work area's bottom. `rise()`: how far a bottom bar that comes out over the window reaches
- * above the window's bottom now, in whole DIP, for the page to lift its floor by; null without one.
+ * above the window's bottom now, in whole DIP, for the page to lift its floor by; null without one. `bars`: what
+ * `bars.on(d)` said, for `sameBars`.
  */
 function coverArea(d, overTaskbar, bars, platform = process.platform) {
   const b = d.bounds, on = bars?.on(d) ?? {};
   let left = d.workArea.x, top = d.workArea.y, right = left + d.workArea.width, bottom = top + d.workArea.height;
-  const off = (bar, edge) => (edge === 'bottom' && bar.reach ? AUTOHIDE_TASKBAR_GAP : Math.max(bar.reach ? AUTOHIDE_TASKBAR_GAP : 0, bar.size));
-  // only where the work area reaches that edge of the display
-  if (on.left && left === b.x) left = b.x + off(on.left, 'left');
-  if (on.top && top === b.y) top = b.y + off(on.top, 'top');
-  if (on.right && right === b.x + b.width) right = b.x + b.width - off(on.right, 'right');
-  if (on.bottom && bottom === b.y + b.height) bottom = b.y + b.height - off(on.bottom, 'bottom');
+  // the work area may already stop short of the edge (the strip macOS keeps for the Dock, a bar that stays)
+  if (on.left) left = Math.max(left, b.x + on.left.size);
+  if (on.top) top = Math.max(top, b.y + on.top.size);
+  if (on.right) right = Math.min(right, b.x + b.width - on.right.size);
+  if (on.bottom) bottom = Math.min(bottom, b.y + b.height - (on.bottom.reach ? AUTOHIDE_TASKBAR_GAP : on.bottom.size));
   const strip = b.y + b.height - bottom;
   const below = overTaskbar && platform === 'win32' ? Math.max(0, strip - OVERHANG_GAP) : 0;
   const bar = on.bottom?.reach ? on.bottom : null;
   const rise = bar && (() => Math.max(0, Math.round(bar.reach() - strip)));
-  return { x: left, y: top, width: right - left, height: bottom - top + below, below, rise };
+  return { x: left, y: top, width: right - left, height: bottom - top + below, below, rise, bars: on };
 }
 
-/** Windows: the app bars that hide themselves, by ABM_GETAUTOHIDEBAREX for each edge of the display's monitor. */
+/** Whether two readings of `bars.on` hold the same bars: the same edges, sizes and windows. */
+function sameBars(a, b) {
+  const key = (on) => EDGES.map((e) => (on[e] ? `${e}:${Math.round(on[e].size)}:${on[e].id ?? ''}` : '')).join();
+  return key(a) === key(b);
+}
+
+/**
+ * Windows: the app bars that hide themselves, by ABM_GETAUTOHIDEBAREX for each edge of the display's monitor. Their
+ * places are measured in the monitor's own pixels: a hidden bar lies almost wholly off it, maybe on a neighbour with
+ * another scale.
+ */
 function windowsBars(screen) {
   const koffi = require('koffi');
   const shell32 = koffi.load('shell32.dll'), user32 = koffi.load('user32.dll');
@@ -62,30 +74,25 @@ function windowsBars(screen) {
   const SHAppBarMessage = shell32.func('uintptr_t __stdcall SHAppBarMessage(uint32_t msg, _Inout_ PetAppBarData *data)');
   const GetWindowRect = user32.func('int __stdcall GetWindowRect(uintptr_t hwnd, _Out_ PetBarRect *rect)');
   const ABM_GETAUTOHIDEBAREX = 11;
-  /** The bar's rect in DIP, or null once its window is gone. */
-  const rectOf = (hwnd) => {
-    const r = {};
-    if (!GetWindowRect(hwnd, r)) return null;
-    return screen.screenToDipRect(null, { x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top });
-  };
+  const rectOf = (hwnd) => { const r = {}; return GetWindowRect(hwnd, r) ? r : null; };
   return {
     on(d) {
-      const px = screen.dipToScreenRect(null, d.bounds), b = d.bounds;
-      const monitor = { left: px.x, top: px.y, right: px.x + px.width, bottom: px.y + px.height };
+      const px = screen.dipToScreenRect(null, d.bounds), scale = d.scaleFactor;
+      const m = { left: px.x, top: px.y, right: px.x + px.width, bottom: px.y + px.height };
+      // pixels the bar covers in from the monitor's edge; out by that edge while hidden, a couple of pixels left in
+      const depth = (r, edge) => ({ left: r.right - m.left, top: r.bottom - m.top, right: m.right - r.left, bottom: m.bottom - r.top }[edge]);
       const out = {};
       EDGES.forEach((edge, i) => {
-        const data = { cbSize: koffi.sizeof(APPBARDATA), hWnd: null, uCallbackMessage: 0, uEdge: i, rc: monitor, lParam: 0 };
+        const data = { cbSize: koffi.sizeof(APPBARDATA), hWnd: null, uCallbackMessage: 0, uEdge: i, rc: m, lParam: 0 };
         const hwnd = SHAppBarMessage(ABM_GETAUTOHIDEBAREX, data);
         const r = hwnd ? rectOf(hwnd) : null;
         if (!r) return;
-        // out of the display by its edge while hidden, a couple of pixels left in
+        const size = (edge === 'left' || edge === 'right' ? r.right - r.left : r.bottom - r.top) / scale;
         const reach = () => {
-          const n = rectOf(hwnd);
-          if (!n) return 0;
-          const v = { left: n.x + n.width - b.x, top: n.y + n.height - b.y, right: b.x + b.width - n.x, bottom: b.y + b.height - n.y }[edge];
-          return Math.min(out[edge].size, Math.max(0, v));
+          const now = rectOf(hwnd);
+          return now ? Math.min(size, Math.max(0, depth(now, edge) / scale)) : 0;
         };
-        out[edge] = { size: edge === 'left' || edge === 'right' ? r.width : r.height, reach };
+        out[edge] = { size, reach, id: String(hwnd) };
       });
       return out;
     },
@@ -97,6 +104,8 @@ function windowsBars(screen) {
  * reaches that edge of). Its size is estimated from the icon size: the Dock reports neither its size nor where it is.
  */
 function macBars() {
+  /** Milliseconds a reading of the Dock's settings is used for: placing the window reads them, a drag onto another display too. */
+  const FRESH_MS = 5000;
   /** Points the Dock adds to its icon size, for its margins and the dots under running apps. */
   const DOCK_MARGIN = 16;
   /** The Dock's icon size while `tilesize` is unset. */
@@ -104,11 +113,16 @@ function macBars() {
   const read = (key) => {
     try { return execFileSync('defaults', ['read', 'com.apple.dock', key], { encoding: 'utf8', timeout: 1000 }).trim(); } catch { return null; }
   };
+  let last = null, at = -Infinity;
+  const dock = () => {
+    if (read('autohide') !== '1') return {};
+    const edge = read('orientation') ?? 'bottom', tile = Number(read('tilesize')) || TILE_DEFAULT;
+    return EDGES.includes(edge) ? { [edge]: { size: tile + DOCK_MARGIN, reach: null } } : {};
+  };
   return {
     on() {
-      if (read('autohide') !== '1') return {};
-      const edge = read('orientation') ?? 'bottom', tile = Number(read('tilesize')) || TILE_DEFAULT;
-      return EDGES.includes(edge) ? { [edge]: { size: tile + DOCK_MARGIN, reach: null } } : {};
+      if (Date.now() - at > FRESH_MS) { last = dock(); at = Date.now(); }
+      return last;
     },
   };
 }
@@ -123,4 +137,4 @@ function createScreenBars({ screen }) {
   }
 }
 
-module.exports = { coverArea, createScreenBars, AUTOHIDE_TASKBAR_GAP };
+module.exports = { coverArea, createScreenBars, sameBars, AUTOHIDE_TASKBAR_GAP };

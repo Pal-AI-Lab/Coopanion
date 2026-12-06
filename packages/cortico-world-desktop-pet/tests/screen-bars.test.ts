@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 /** `host/` is plain CommonJS outside the TypeScript project: coverArea is reached through this facade. */
 const require_ = createRequire(import.meta.url);
 interface Rect { x: number; y: number; width: number; height: number }
-interface Bar { size: number; reach: (() => number) | null }
+interface Bar { size: number; reach: (() => number) | null; id?: string }
 type Edges = Partial<Record<'left' | 'top' | 'right' | 'bottom', Bar>>;
 interface Area extends Rect { below: number; rise: (() => number) | null }
-const { coverArea, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
+const { coverArea, sameBars, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
   coverArea: (d: { bounds: Rect; workArea: Rect }, overTaskbar: boolean, bars: { on(d: unknown): Edges } | null, platform?: string) => Area;
+  sameBars: (a: Edges, b: Edges) => boolean;
   AUTOHIDE_TASKBAR_GAP: number;
 };
 
@@ -48,10 +49,13 @@ describe('coverArea', () => {
     expect(top.rise).toBeNull();
   });
 
-  it('keeps off a bottom bar whose place cannot be read for its whole size', () => {
-    const a = coverArea(whole, true, bars({ bottom: { size: 64, reach: null } }), 'darwin');
+  it('keeps off a bottom bar whose place cannot be read for its whole size, from the display edge', () => {
+    const dock = bars({ bottom: { size: 64, reach: null } });
+    const a = coverArea(whole, true, dock, 'darwin');
     expect(rect(a)).toEqual({ ...bounds, height: 1440 - 64 });
     expect(a.rise).toBeNull();
+    // a work area that already keeps a few points off that edge
+    expect(rect(coverArea({ bounds, workArea: { ...bounds, height: 1436 } }, true, dock, 'darwin'))).toEqual(rect(a));
   });
 
   it('leaves an edge alone where the work area stops short of the display', () => {
@@ -59,5 +63,17 @@ describe('coverArea', () => {
     const a = coverArea(d, false, bars({ bottom: { size: 48, reach: () => 48 } }), 'win32');
     expect(rect(a)).toEqual(d.workArea);
     expect(a.rise!()).toBe(0);
+  });
+});
+
+describe('sameBars', () => {
+  const reach = () => 0;
+  it('tells a bar that registered, moved edge, changed size or came back with another window', () => {
+    const now: Edges = { bottom: { size: 48, reach, id: '1' } };
+    expect(sameBars(now, { bottom: { size: 48.2, reach: () => 48, id: '1' } })).toBe(true);
+    expect(sameBars({}, now)).toBe(false);
+    expect(sameBars(now, { left: { size: 48, reach, id: '1' } })).toBe(false);
+    expect(sameBars(now, { bottom: { size: 72, reach, id: '1' } })).toBe(false);
+    expect(sameBars(now, { bottom: { size: 48, reach, id: '2' } })).toBe(false);
   });
 });

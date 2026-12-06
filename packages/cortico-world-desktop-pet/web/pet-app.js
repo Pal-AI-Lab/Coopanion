@@ -112,8 +112,8 @@ const floorGap = () => (host ? 2 + floor.below + riseShown : 48);
 /** The lowest the menu, the hover buttons, the sliders and the look wheel reach: the top of a taskbar under the window, or its bottom. */
 const uiBottom = () => innerHeight - floor.below - riseShown;
 /** Whether page point `p` is over a bar the figure is not drawn over. */
-const overBar = (p) => floor.clip && riseShown > 0 && p.y >= innerHeight - floor.below - riseShown;
-const clipFigure = () => { stage.style.clipPath = floor.clip && riseShown > 0 ? `inset(0 0 ${f(floor.below + riseShown)}px 0)` : ''; };
+const overBar = (p) => floor.clip && p.y >= uiBottom();
+const clipFigure = () => { stage.style.clipPath = floor.clip && riseShown > 0 ? `inset(0 0 ${f(innerHeight - uiBottom())}px 0)` : ''; };
 /** Moves the shown rise toward the reported one; true while it moved. */
 function stepRise(dt) {
   if (riseShown === floor.rise) return false;
@@ -149,10 +149,7 @@ const at = () => body?.layout ?? null;
 const bodyState = { listening: false, thinking: false, thoughtShown: true, dialogOpen: false, optionCount: 0, still: false, status: null, motion: 'system' };
 const holdRoam = (seconds) => body?.set({ hold: seconds });
 host?.onFloor?.((next) => {
-  const placed = next.below !== floor.below || next.clip !== floor.clip;
   Object.assign(floor, next);
-  // a window placed anew (another display, the setting) takes the floor at once
-  if (placed) riseShown = floor.rise;
   clipFigure();
   body?.set({ bounds: bounds() });
 });

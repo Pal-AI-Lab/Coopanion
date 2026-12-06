@@ -31,7 +31,7 @@ const { createOverlaySource } = require('./overlay.cjs');
 const { capturePortrait } = require('./portrait.cjs');
 const { createWindowSource, ledgesFrom, windowsFrom } = require('./windows.cjs');
 const { createAppStoreRule } = require('./app-store.cjs');
-const { coverArea, createScreenBars } = require('./screen-bars.cjs');
+const { coverArea, createScreenBars, sameBars } = require('./screen-bars.cjs');
 const { watchRenderer } = require('./renderer-gone.cjs');
 
 /** A line the World logs as a warning (src/window-host.ts); other lines of this process are logged at debug. */
@@ -56,6 +56,11 @@ const CURSOR_EVERY_MS = process.platform === 'win32' ? 15 : 100;
 const WINDOWS_EVERY_MS = 700;
 /** Milliseconds between the reads of a bar that comes out over the bottom of the window (screen-bars.cjs `rise`). */
 const BAR_EVERY_MS = 15;
+/**
+ * Milliseconds between the checks on Windows that the bars hiding at the display's edges are still those the window
+ * was placed around: a taskbar set to hide, resized, or restarted with Explorer may register after the work area changed.
+ */
+const BARS_CHECK_MS = 2000;
 /**
  * Milliseconds between the reads of the foreground window on Windows, for the topmost assertion and the
  * check for a fullscreen window covering the pet's display.
@@ -583,6 +588,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin) => permission === 'media' && ours(requestingOrigin));
     bars = createScreenBars({ screen });
     create();
+    if (process.platform === 'win32' && bars) setInterval(() => { if (win && area && !sameBars(bars.on(display()), area.bars)) place(); }, BARS_CHECK_MS);
     screen.on('display-metrics-changed', () => (process.platform === 'win32' ? rescaled('metrics') : place()));
     screen.on('display-added', place);
     screen.on('display-removed', place);
