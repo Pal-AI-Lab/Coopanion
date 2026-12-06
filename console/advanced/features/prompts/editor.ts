@@ -5,6 +5,8 @@ import {
   history, historyKeymap, defaultKeymap, isolateHistory, undo, redo, undoDepth, indentMore, indentLess,
   selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight,
 } from '@codemirror/commands';
+import { search, searchKeymap, openSearchPanel, selectSelectionMatches } from '@codemirror/search';
+import { autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';
 
@@ -220,10 +222,22 @@ function sectionAt(blocks: readonly BlockRange[], pos: number): number {
 /**
  * Each section is its own file. An edit changes one expanded source section, or the whole transaction is
  * refused and the caret's section flashes. Undo and redo may span sections, since a restore changes several at once.
+ * Replace-all keeps only the replacements inside the caret's section.
  */
 const sourceGuard = EditorState.transactionFilter.of((tr) => {
   if (!tr.docChanged || tr.effects.some((e) => e.is(setBlocks) || e.is(restoreSources))) return tr;
   const blocks = tr.startState.field(blockField);
+  if (tr.isUserEvent('input.replace.all')) {
+    const index = sectionAt(blocks, tr.startState.selection.main.head);
+    const block = blocks[index];
+    const changes: Array<{ from: number; to: number; insert: string }> = [];
+    if (block?.block.sourceKey && !block.collapsed) {
+      tr.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+        if (from >= block.from && to <= block.to) changes.push({ from, to, insert: inserted.toString() });
+      });
+    }
+    return changes.length ? { changes, userEvent: 'input.replace.all' } : { effects: flashSection.of(index) };
+  }
   const fromHistory = tr.isUserEvent('undo') || tr.isUserEvent('redo');
   const touched = new Set<number>();
   tr.changes.iterChangedRanges((from, to) => {
@@ -262,8 +276,37 @@ const tab: Command = (view) => {
   view.dispatch(view.state.replaceSelection('  '), { scrollIntoView: true, userEvent: 'input' });
   return true;
 };
-/** Commands that need a syntax tree or comment syntax, which prompt text has neither of. */
-const codeOnly = new Set<Command>([selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight]);
+/**
+ * Commands left out of the standard keymaps: those that need a syntax tree or comment syntax, which prompt text
+ * has neither of, and selecting every match at once, which needs multiple selections.
+ */
+const unbound = new Set<Command>([
+  selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight, selectSelectionMatches,
+]);
+
+/** A search match inside a folded section unfolds it. */
+const revealMatch = EditorState.transactionFilter.of((tr) => {
+  if (!tr.isUserEvent('select.search')) return tr;
+  const { from, to } = tr.newSelection.main;
+  const index = tr.startState.field(blockField).findIndex((r) => r.collapsed && from >= r.from && to <= r.to);
+  return index < 0 ? tr : [tr, { effects: setCollapsed.of({ index, collapsed: false }), sequential: true }];
+});
+
+/** After `{{`, offers the variables the caret's section declares; picking one completes the reference. */
+function variableCompletions(context: CompletionContext): CompletionResult | null {
+  const typed = context.matchBefore(/\{\{\s*[\w.]*$/);
+  if (!typed) return null;
+  const blocks = context.state.field(blockField);
+  const block = blocks[sectionAt(blocks, context.pos)];
+  if (!block?.block.sourceKey || block.collapsed || !block.block.vars?.length) return null;
+  const from = context.pos - /[\w.]*$/.exec(typed.text)![0].length;
+  const closed = /^\s*\}\}/.test(context.state.doc.sliceString(context.pos, context.pos + 8));
+  return {
+    from,
+    validFor: /^[\w.]*$/,
+    options: block.block.vars.map((v) => ({ label: v.name, info: v.description, apply: closed ? v.name : `${v.name}}}` })),
+  };
+}
 
 export function createPrefixEditor(options: {
   parent: HTMLElement;
@@ -280,16 +323,18 @@ export function createPrefixEditor(options: {
   const view = new EditorView({
     parent: options.parent,
     state: EditorState.create({ extensions: [
-      blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
+      blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection, revealMatch,
       history(), lineNumbers(), dropCursor(), highlightSpecialChars(), EditorView.lineWrapping,
+      search({ top: true }), autocompletion({ override: [variableCompletions], icons: false }), EditorState.phrases.of(S.editorPhrases),
       EditorView.contentAttributes.of({ 'aria-label': S.title, spellcheck: 'false' }),
       keymap.of([
-        { key: 'Mod-s', preventDefault: true, run: () => { options.onSave(); return true; } },
+        { key: 'Mod-s', preventDefault: true, scope: 'editor search-panel', run: () => { options.onSave(); return true; } },
         { key: 'Mod-a', run: selectSection },
+        { key: 'Mod-h', preventDefault: true, run: openSearchPanel },
         { key: 'Mod-Shift-z', preventDefault: true, run: redo },
         { key: 'Tab', run: tab, shift: indentLess },
         ...historyKeymap,
-        ...defaultKeymap.filter((binding) => !codeOnly.has(binding.run!)),
+        ...[...searchKeymap, ...defaultKeymap].filter((binding) => !unbound.has(binding.run!)),
       ]),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {

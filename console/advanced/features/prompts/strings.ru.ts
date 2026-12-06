@@ -87,4 +87,24 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `Не удалось загрузить шаблоны: ${msg}`,
 
   // editor.ts
+  /** CodeMirror's search panel and completion list, keyed by their English source text. */
+  editorPhrases: {
+    "Find": "Найти",
+    "Replace": "Заменить",
+    "next": "далее",
+    "previous": "назад",
+    "match case": "учитывать регистр",
+    "regexp": "регулярное выражение",
+    "by word": "слово целиком",
+    "replace": "заменить",
+    "replace all": "заменить всё в разделе",
+    "close": "закрыть",
+    "current match": "текущее совпадение",
+    "on line": "в строке",
+    "replaced match on line $": "совпадение в строке $ заменено",
+    "replaced $ matches": "заменено совпадений: $",
+    "Go to line": "Перейти к строке",
+    "go": "перейти",
+    "Completions": "Варианты",
+  } as Record<string, string>,
 };

@@ -81,4 +81,24 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `Vorlagen konnten nicht geladen werden: ${msg}`,
 
   // editor.ts
+  /** CodeMirror's search panel and completion list, keyed by their English source text. */
+  editorPhrases: {
+    "Find": "Suchen",
+    "Replace": "Ersetzen",
+    "next": "weiter",
+    "previous": "zurück",
+    "match case": "Groß-/Kleinschreibung",
+    "regexp": "regulärer Ausdruck",
+    "by word": "ganzes Wort",
+    "replace": "ersetzen",
+    "replace all": "alle im Abschnitt ersetzen",
+    "close": "schließen",
+    "current match": "aktueller Treffer",
+    "on line": "in Zeile",
+    "replaced match on line $": "Treffer in Zeile $ ersetzt",
+    "replaced $ matches": "$ Treffer ersetzt",
+    "Go to line": "Gehe zu Zeile",
+    "go": "los",
+    "Completions": "Vorschläge",
+  } as Record<string, string>,
 };

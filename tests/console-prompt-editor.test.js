@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { undo, redo } from '@codemirror/commands';
+import { SearchQuery, setSearchQuery, replaceAll, findNext } from '@codemirror/search';
+import { startCompletion, acceptCompletion, currentCompletions } from '@codemirror/autocomplete';
 import { createPrefixEditor } from '../console/advanced/features/prompts/editor.ts';
 
 const mounted = [];
@@ -212,6 +214,37 @@ describe('sections edit as separate files', () => {
     editor.view.dispatch({ selection: { anchor: 10 } });
     press(editor, 'Backspace');
     expect(editor.text('worlds.fixture.envPrompt')).toBe('World');
+  });
+
+  it('replaces all matches inside the caret section only, and a find unfolds the section it lands in', () => {
+    const { editor, changes } = mount([
+      { title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'Coo and Coo' },
+      { title: 'WORKSPACE', tone: 'derived', text: 'Coo.md' },
+      { title: 'WORLD', sourceKey: 'worlds.fixture.envPrompt', tone: 'world', text: 'Hi Coo' },
+    ]);
+    editor.view.dispatch({ selection: { anchor: 0 }, effects: setSearchQuery.of(new SearchQuery({ search: 'Coo', replace: 'Kit' })) });
+    replaceAll(editor.view);
+    expect(editor.view.state.doc.toString()).toBe('Kit and Kit\nCoo.md\nHi Coo');
+    expect([...changes.keys()]).toEqual(['constitution']);
+    expect(editor.blockGeometry()[2].collapsed).toBe(true);
+    editor.view.dispatch({ selection: { anchor: 15 } });
+    findNext(editor.view);
+    expect(editor.view.state.selection.main).toMatchObject({ from: 22, to: 25 });
+    expect(editor.blockGeometry()[2].collapsed).toBe(false);
+  });
+
+  it('completes a variable reference after {{ from the variables the section declares', async () => {
+    const { editor } = mount([{
+      title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'Hi {{fix',
+      vars: [{ name: 'fixture.name', description: 'Name', value: 'Friend' }, { name: 'fixture.time', description: 'Time', value: 'now' }],
+    }]);
+    editor.view.dispatch({ selection: { anchor: 8 } });
+    startCompletion(editor.view);
+    await vi.waitFor(() => expect(currentCompletions(editor.view.state).map((c) => c.label)).toEqual(['fixture.name', 'fixture.time']));
+    // the list ignores acceptance for its interaction delay (75 ms) after it opens
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    acceptCompletion(editor.view);
+    expect(editor.text('constitution')).toBe('Hi {{fixture.name}}');
   });
 
   it('indents at the caret with Tab and outdents the selected lines with Shift+Tab', () => {

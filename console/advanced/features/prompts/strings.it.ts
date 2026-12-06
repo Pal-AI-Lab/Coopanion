@@ -81,4 +81,24 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `Caricamento dei template non riuscito: ${msg}`,
 
   // editor.ts
+  /** CodeMirror's search panel and completion list, keyed by their English source text. */
+  editorPhrases: {
+    "Find": "Trova",
+    "Replace": "Sostituisci",
+    "next": "successivo",
+    "previous": "precedente",
+    "match case": "maiuscole/minuscole",
+    "regexp": "espressione regolare",
+    "by word": "parola intera",
+    "replace": "sostituisci",
+    "replace all": "sostituisci tutto nella sezione",
+    "close": "chiudi",
+    "current match": "corrispondenza attuale",
+    "on line": "alla riga",
+    "replaced match on line $": "corrispondenza sostituita alla riga $",
+    "replaced $ matches": "$ corrispondenze sostituite",
+    "Go to line": "Vai alla riga",
+    "go": "vai",
+    "Completions": "Suggerimenti",
+  } as Record<string, string>,
 };

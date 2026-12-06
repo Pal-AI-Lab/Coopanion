@@ -81,4 +81,24 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `No se pudieron cargar las plantillas: ${msg}`,
 
   // editor.ts
+  /** CodeMirror's search panel and completion list, keyed by their English source text. */
+  editorPhrases: {
+    "Find": "Buscar",
+    "Replace": "Reemplazar",
+    "next": "siguiente",
+    "previous": "anterior",
+    "match case": "coincidir mayúsculas",
+    "regexp": "expresión regular",
+    "by word": "palabra completa",
+    "replace": "reemplazar",
+    "replace all": "reemplazar todo en la sección",
+    "close": "cerrar",
+    "current match": "coincidencia actual",
+    "on line": "en la línea",
+    "replaced match on line $": "se reemplazó la coincidencia en la línea $",
+    "replaced $ matches": "se reemplazaron $ coincidencias",
+    "Go to line": "Ir a la línea",
+    "go": "ir",
+    "Completions": "Sugerencias",
+  } as Record<string, string>,
 };

@@ -81,4 +81,24 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `템플릿을 불러오지 못했습니다: ${msg}`,
 
   // editor.ts
+  /** CodeMirror's search panel and completion list, keyed by their English source text. */
+  editorPhrases: {
+    "Find": "찾기",
+    "Replace": "바꾸기",
+    "next": "다음",
+    "previous": "이전",
+    "match case": "대소문자 구분",
+    "regexp": "정규식",
+    "by word": "단어 단위",
+    "replace": "바꾸기",
+    "replace all": "이 섹션 모두 바꾸기",
+    "close": "닫기",
+    "current match": "현재 일치 항목",
+    "on line": "줄",
+    "replaced match on line $": "$번째 줄의 일치 항목을 바꿨습니다",
+    "replaced $ matches": "일치 항목 $개를 바꿨습니다",
+    "Go to line": "줄로 이동",
+    "go": "이동",
+    "Completions": "자동 완성 목록",
+  } as Record<string, string>,
 };

@@ -81,4 +81,24 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `Échec du chargement des modèles : ${msg}`,
 
   // editor.ts
+  /** CodeMirror's search panel and completion list, keyed by their English source text. */
+  editorPhrases: {
+    "Find": "Rechercher",
+    "Replace": "Remplacer",
+    "next": "suivant",
+    "previous": "précédent",
+    "match case": "respecter la casse",
+    "regexp": "expression régulière",
+    "by word": "mot entier",
+    "replace": "remplacer",
+    "replace all": "tout remplacer dans la section",
+    "close": "fermer",
+    "current match": "correspondance actuelle",
+    "on line": "à la ligne",
+    "replaced match on line $": "correspondance remplacée à la ligne $",
+    "replaced $ matches": "$ correspondances remplacées",
+    "Go to line": "Aller à la ligne",
+    "go": "aller",
+    "Completions": "Suggestions",
+  } as Record<string, string>,
 };

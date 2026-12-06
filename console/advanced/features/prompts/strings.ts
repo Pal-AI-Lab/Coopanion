@@ -90,6 +90,26 @@ const zh = {
   templatesLoadFailed: (msg: string) => `模板加载失败：${msg}`,
 
   // editor.ts
+  /** CodeMirror's search panel and completion list, keyed by their English source text. */
+  editorPhrases: {
+    "Find": "查找",
+    "Replace": "替换",
+    "next": "下一个",
+    "previous": "上一个",
+    "match case": "区分大小写",
+    "regexp": "正则表达式",
+    "by word": "全词匹配",
+    "replace": "替换",
+    "replace all": "本段全部替换",
+    "close": "关闭",
+    "current match": "当前匹配",
+    "on line": "所在行",
+    "replaced match on line $": "已替换第 $ 行的匹配",
+    "replaced $ matches": "已替换 $ 处匹配",
+    "Go to line": "跳转到行",
+    "go": "跳转",
+    "Completions": "补全列表",
+  } as Record<string, string>,
 };
 
 export const en: typeof zh = {
@@ -173,6 +193,26 @@ export const en: typeof zh = {
   templatesLoadFailed: (msg: string) => `Failed to load templates: ${msg}`,
 
   // editor.ts
+  /** CodeMirror's search panel and completion list, keyed by their English source text. */
+  editorPhrases: {
+    "Find": "Find",
+    "Replace": "Replace",
+    "next": "next",
+    "previous": "previous",
+    "match case": "match case",
+    "regexp": "regexp",
+    "by word": "by word",
+    "replace": "replace",
+    "replace all": "replace all in section",
+    "close": "close",
+    "current match": "current match",
+    "on line": "on line",
+    "replaced match on line $": "replaced match on line $",
+    "replaced $ matches": "replaced $ matches",
+    "Go to line": "Go to line",
+    "go": "go",
+    "Completions": "Completions",
+  } as Record<string, string>,
 };
 
 export const S = pick({
