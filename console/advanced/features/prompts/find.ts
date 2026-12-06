@@ -151,7 +151,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
   const expand = button('chevron-right', S.findToggleReplace, () => setReplacing(!box.classList.contains('is-replacing')), 'prompt-find-expand');
   const findRow = doc.createElement('div');
   findRow.className = 'prompt-find-row';
-  findRow.append(findWrap, count, button('arrow-up', S.findPrevious, () => step(-1)), button('arrow-down', S.findNext, () => step(1)), button('close', S.findClose, close));
+  findRow.append(findWrap, count, button('arrow-up', S.findPrevious, () => step(-1)), button('arrow-down', S.findNext, () => step(1)), button('close', S.findClose, () => close()));
   const replaceRow = doc.createElement('div');
   replaceRow.className = 'prompt-find-row prompt-find-replace';
   replaceRow.append(replaceInput, button('replace', S.replaceOne, replaceOne), button('replace-all', S.replaceAll, replaceAll));
