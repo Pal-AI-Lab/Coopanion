@@ -27,7 +27,7 @@ export const findExtension = findField;
 
 /**
  * Text the editor draws as something else, such as a variable chip. Search skips matches there: they could not be seen
- * when selected, and replacing inside one would quietly rewrite a reference.
+ * when selected, and replacing inside one would rewrite the reference.
  */
 export const findHidden = Facet.define<(state: EditorState) => DecorationSet>();
 function hidden(state: EditorState, from: number, to: number): boolean {
@@ -104,7 +104,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     return el;
   };
   const findInput = field(S.findPlaceholder);
-  /** Match case, whole word and regular expression; shared by every section, like the editors people know. */
+  /** Match case, whole word and regular expression; one setting for every section. */
   const flags = { caseSensitive: false, wholeWord: false, regexp: false };
   const toggle = (name: ConsoleIconName, label: string, key: keyof typeof flags): HTMLButtonElement => {
     const el = button(name, label, () => {
@@ -270,7 +270,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
           };
           const dom = view.dom.getBoundingClientRect();
           const offset = view.documentTop - dom.top;
-          // The left edge is the text's, so a narrow editor squeezes the box instead of covering the line numbers.
+          // The left edge is the text's: a narrow editor shrinks the fields (down to 120px) before the box covers the line numbers.
           const left = view.contentDOM.getBoundingClientRect().left - dom.left;
           return { top: offset + text(find.from).top, bottom: offset + text(find.to).bottom, left };
         },

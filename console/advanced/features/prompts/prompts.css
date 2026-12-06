@@ -195,10 +195,10 @@ details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
 .template-side { flex: 0 0 168px; align-self: stretch; padding-right: 12px; }
 .template-edit:first-child > .sectionhead { padding-top: 0; border-top: 0; }
 
-/* Find and replace (Ctrl+F / Ctrl+H) in one section: the track spans the section's text, the box sticks under the page toolbar inside it */
-/* Every part has a fixed width except the two text fields, which share one width that shrinks with the editor (down
-   to 120px), so the rows stay aligned in any language and the box never runs past the text's left edge. Words that
-   vary by language (button names, "no results") live in tooltips, never in the box. */
+/* Find and replace in one section: the track spans the section's text, the box sticks under the page toolbar inside it.
+   Every part has a fixed width except the two text fields, which share one width that shrinks with the editor (down
+   to 120px), so the rows stay aligned in any language. Words that vary by language (button names, "no results") are
+   tooltips. */
 .prompt-find-track { position:absolute; right:14px; z-index:5; display:flex; justify-content:flex-end; container-type:inline-size; pointer-events:none; }
 .prompt-find-track[hidden] { display:none; }
 .prompt-find { --find-field:clamp(120px, calc(100cqw - 204px), 250px);
