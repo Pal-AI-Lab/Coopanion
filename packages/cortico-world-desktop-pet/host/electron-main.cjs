@@ -303,22 +303,29 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   let bars = null;
   /**
    * The area the window was last given (coverArea), and how far a bar at its bottom reaches above that bottom
-   * now: read every BAR_EVERY_MS while the window is shown and sent to the page whenever it changes.
+   * now: read on each cursor tick while the window is shown and sent to the page whenever it changes. Where those
+   * ticks come less often than BAR_EVERY_MS (macOS), it is also read every BAR_EVERY_MS while the pointer is where the
+   * bar comes out or the bar is out (`barNear`): the Dock comes out when the pointer reaches its edge, and rarely otherwise (⌃F3).
    */
   let area = null, rise = 0, riseTimer = null;
   /** Where the page's floor is: `below` and `rise` DIP above the window's bottom (and 2 more, web/pet-app.js floorGap); `clip`: the page draws nothing over the bar. */
   const sendFloor = () => win?.webContents.send('pet:floor', { below: area?.below ?? 0, rise, clip: !overTaskbar });
   const readBar = () => {
-    if (!area?.rise) return;
+    if (!win?.isVisible() || !area?.rise) return;
     const now = area.rise();
     if (now !== rise) { rise = now; sendFloor(); }
   };
-  const followBar = () => {
+  const fastRise = (on) => {
+    if (on === !!riseTimer) return;
     clearInterval(riseTimer);
-    riseTimer = null;
-    rise = area?.rise?.() ?? 0;
-    if (area?.rise && !BAR_ON_CURSOR) riseTimer = setInterval(() => { if (win?.isVisible()) readBar(); }, BAR_EVERY_MS);
+    riseTimer = on ? setInterval(readBar, BAR_EVERY_MS) : null;
   };
+  const followBar = () => {
+    fastRise(false);
+    rise = area?.rise?.() ?? 0;
+  };
+  /** The pointer `pt` over the band the bottom bar covers once out, or that bar out. */
+  const barNear = (pt) => rise > 0 || (area.barTop !== null && pt.y >= area.barTop && pt.x >= area.x && pt.x < area.x + area.width);
   /**
    * Every click passes through while the tray says so or the second setting meets a fullscreen window,
    * except while the page lends them to the pet (the click-through pause key held, the typing box open).
@@ -455,13 +462,13 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       // the input shape does not survive the window being mapped: apply the verdict again
       if (visible !== lastVisible) { lastVisible = visible; mouse.forget(); }
       // a page whose renderer ended has no frame to send to until it loads again
-      if (!visible || win.webContents.isCrashed()) { mouse.tick(); return; }
+      if (!visible || win.webContents.isCrashed()) { mouse.tick(); fastRise(false); return; }
       const pt = cursor.read(), b = win.getBounds();
       const inside = pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + b.height;
       const at = inside ? { x: pt.x - b.x, y: pt.y - b.y } : null;
       win.webContents.send('pet:cursor', at);
       mouse.tick();
-      if (BAR_ON_CURSOR) readBar();
+      if (area?.rise) { readBar(); if (!BAR_ON_CURSOR) fastRise(barNear(pt)); }
     }, CURSOR_EVERY_MS);
     // Windows: every topmost window shares one band ordered by activation, so a topmost window that takes
     // the foreground (a borderless full screen game) goes over the pet. The pet asserts topmost again each
@@ -484,7 +491,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       lastForeground = cur;
       if (cur !== own) win.setAlwaysOnTop(true, level);
     }, FOREGROUND_EVERY_MS);
-    win.on('closed', () => { appStore?.stop(); clearInterval(cursorTimer); clearInterval(foregroundTimer); clearInterval(riseTimer); watchWindows(false); win = null; });
+    win.on('closed', () => { appStore?.stop(); clearInterval(cursorTimer); clearInterval(foregroundTimer); fastRise(false); watchWindows(false); win = null; });
     // page console lines reach the World's log through stdout
     win.webContents.on('console-message', (e) => { if (e.level !== 'debug') console.log(`[page:${e.level}] ${e.message}`); });
     win.webContents.on('did-fail-load', (_e, code, desc, failedUrl) => console.log(`[page:error] 加载失败 ${code} ${desc} ${failedUrl}`));

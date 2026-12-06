@@ -4,12 +4,11 @@
  * `coverArea` is the part of a display the pet window covers around them.
  *
  * `createScreenBars({ screen, systemPreferences })` returns null where no such bar can be read (Linux, or koffi not
- * loading on Windows), else `{ on(display), watch(cb) }`: the bars on that display's edges as `{ left, top, right, bottom }`,
+ * loading), else `{ on(display), watch(cb) }`: the bars on that display's edges as `{ left, top, right, bottom }`,
  * each null or `{ size, reach }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now,
  * 0 while hidden; null where that cannot be read. `watch(cb)`: `cb` is called when the bars may have changed without the
  * work area changing (Explorer or the Dock restarted, the Dock's settings changed), for the window to be placed again.
  */
-const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -33,14 +32,15 @@ const AUTOHIDE_TASKBAR_GAP = 3;
 const OVERHANG_GAP = 3;
 
 /**
- * The part of display `d` the window covers, `{ x, y, width, height, below, rise }`: its work area, kept off the
+ * The part of display `d` the window covers, `{ x, y, width, height, below, rise, barTop }`: its work area, kept off the
  * bars of `bars.on(d)`. A bar on the left, top or right is kept off for its whole size, and so is a bottom bar whose
  * reach cannot be read; a bottom bar whose reach can be read comes out over the window, which ends
  * AUTOHIDE_TASKBAR_GAP short of the display's bottom.
  * On Windows with `overTaskbar`, over a taskbar at the bottom it reaches down past the work area by `below` DIP, so
  * what a figure draws under the floor (legs hanging over the edge while it sits) shows over the taskbar; the page
  * keeps the floor at the work area's bottom. `rise()`: how far a bottom bar that comes out over the window reaches
- * above the window's bottom now, in whole DIP, for the page to lift its floor by; null without one.
+ * above the window's bottom now, in whole DIP, for the page to lift its floor by; null without one. `barTop`: the DIP
+ * y of that bar's top edge once out, null without one.
  */
 function coverArea(d, overTaskbar, bars, platform = process.platform) {
   const b = d.bounds, on = bars?.on(d) ?? {};
@@ -54,7 +54,7 @@ function coverArea(d, overTaskbar, bars, platform = process.platform) {
   const below = overTaskbar && platform === 'win32' ? Math.max(0, strip - OVERHANG_GAP) : 0;
   const bar = on.bottom?.reach ? on.bottom : null;
   const rise = bar && (() => Math.max(0, Math.round(bar.reach() - strip)));
-  return { x: left, y: top, width: right - left, height: bottom - top + below, below, rise };
+  return { x: left, y: top, width: right - left, height: bottom - top + below, below, rise, barTop: bar ? b.y + b.height - bar.size : null };
 }
 
 /**
@@ -120,11 +120,12 @@ function windowsBars(screen) {
 const dockSize = (tile) => tile + (tile < 48 ? 20 : 26);
 
 /**
- * The Dock's windows at the Dock level (20) through CoreGraphics' window list, which needs no permission:
- * `list()` gives their numbers, `state(id)` `{ shown, bounds }` for one of them or null once it is gone.
- * The window covers the display the Dock is on and is on screen only while the Dock is out. Null when koffi does not load.
+ * The Dock read in this process, which needs no permission. `list()`: the numbers of its windows at the Dock level (20)
+ * in CoreGraphics' window list; `state(id)` `{ shown, bounds }` for one of them, or null once it is gone. That window
+ * covers the display the Dock is on and is on screen only while the Dock is out. `settings()`: `{ autohide, edge, tile }`
+ * from its preferences through CFPreferences (`tile` null while unset). Null when koffi does not load.
  */
-function dockWindows() {
+function dockNative() {
   try {
     const koffi = require('koffi');
     const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics');
@@ -140,7 +141,11 @@ function dockWindows() {
     const CFStringGetCString = cf.func('bool CFStringGetCString(void *s, uint8_t *buf, long size, uint32_t encoding)');
     const CFNumberGetValue = cf.func('bool CFNumberGetValue(void *n, long type, _Out_ int64_t *value)');
     const CFBooleanGetValue = cf.func('bool CFBooleanGetValue(void *b)');
-    const UTF8 = 0x08000100, SINT64 = 4, LIST_ALL = 0, LIST_ONE = 8, DOCK_LEVEL = 20;
+    const CFNumberGetDouble = cf.func('bool CFNumberGetValue(void *n, long type, _Out_ double *value)');
+    const CFPreferencesAppSynchronize = cf.func('bool CFPreferencesAppSynchronize(void *app)');
+    const CFPreferencesCopyAppValue = cf.func('void *CFPreferencesCopyAppValue(void *key, void *app)');
+    const UTF8 = 0x08000100, SINT64 = 4, DOUBLE = 13, LIST_ALL = 0, LIST_ONE = 8, DOCK_LEVEL = 20;
+    const DOCK = CFStringCreateWithCString(null, 'com.apple.dock', UTF8);
     const keys = new Map();
     const get = (dict, name) => {
       if (!keys.has(name)) keys.set(name, CFStringCreateWithCString(null, name, UTF8));
@@ -150,10 +155,20 @@ function dockWindows() {
       const v = get(dict, name), out = [0n];
       return v && CFNumberGetValue(v, SINT64, out) ? Number(out[0]) : null;
     };
-    const owner = (dict) => {
-      const v = get(dict, 'kCGWindowOwnerName'), buf = Buffer.alloc(64);
+    const text = (v) => {
+      const buf = Buffer.alloc(64);
       return v && CFStringGetCString(v, buf, buf.length, UTF8) ? buf.subarray(0, buf.indexOf(0)).toString('utf8') : '';
     };
+    const owner = (dict) => text(get(dict, 'kCGWindowOwnerName'));
+    /** One of the Dock's preferences as `read` takes it from its CF value, or null while unset. */
+    const pref = (name, read) => {
+      if (!keys.has(name)) keys.set(name, CFStringCreateWithCString(null, name, UTF8));
+      const v = CFPreferencesCopyAppValue(keys.get(name), DOCK);
+      if (!v) return null;
+      try { return read(v); } finally { CFRelease(v); }
+    };
+    // a number or a boolean, as `defaults write` with -int, -float or -bool leaves it
+    const num = (v) => { const out = [0]; return CFNumberGetDouble(v, DOUBLE, out) ? out[0] : null; };
     const each = (option, id, fn) => {
       const list = CGWindowListCopyWindowInfo(option, id);
       if (!list) return;
@@ -177,6 +192,11 @@ function dockWindows() {
         });
         return out;
       },
+      settings() {
+        CFPreferencesAppSynchronize(DOCK);
+        const tile = pref('tilesize', num);
+        return { autohide: !!pref('autohide', num), edge: pref('orientation', text) || 'bottom', tile: tile ? Math.round(tile) : null };
+      },
     };
   } catch {
     return null;
@@ -186,8 +206,7 @@ function dockWindows() {
 /**
  * macOS: the Dock while it hides itself, on its edge of every display (it comes out on whichever one the pointer
  * reaches that edge of). Its size is estimated from its icon size (`dockSize`); the Dock reports neither. `reach()`
- * is that size while the Dock's window is on screen over the display, 0 while it is not; null where the window
- * cannot be read. Magnified icons reach higher, over the pet window, which sits below the Dock level.
+ * is that size while the Dock's window is on screen over the display, 0 while it is not. Null when koffi does not load. Magnified icons reach higher, over the pet window, which sits below the Dock level.
  * The settings are read again when System Settings posts `com.apple.dock.prefchanged`, when the Dock's preferences
  * file is written (`defaults write`), when the work area changes (the Dock set to hide or to stay), and when `reach()`
  * finds the Dock's windows replaced (the Dock restarted). A `display-metrics-changed` listener added after
@@ -200,16 +219,14 @@ function macBars(screen, systemPreferences) {
   const RELIST_MS = 500;
   /** Milliseconds the preferences file is left to settle after it is written, before the settings are read. */
   const SETTLE_MS = 100;
-  const read = (key) => {
-    try { return execFileSync('defaults', ['read', 'com.apple.dock', key], { encoding: 'utf8', timeout: 1000 }).trim(); } catch { return null; }
-  };
-  const windows = dockWindows();
+  const native = dockNative();
+  if (!native) return null;
   let dock = null, ids = [], listedAt = 0, changed = () => {};
   const load = () => {
-    ids = windows?.list() ?? [];
+    ids = native.list();
     listedAt = Date.now();
-    const edge = read('orientation') ?? 'bottom';
-    dock = read('autohide') === '1' && EDGES.includes(edge) ? { edge, size: dockSize(Number(read('tilesize')) || TILE_DEFAULT) } : null;
+    const { autohide, edge, tile } = native.settings();
+    dock = autohide && EDGES.includes(edge) ? { edge, size: dockSize(tile ?? TILE_DEFAULT) } : null;
   };
   // the Dock writes its preferences file itself too, as its recent apps change
   const reload = () => {
@@ -232,7 +249,7 @@ function macBars(screen, systemPreferences) {
   // the windows of a Dock that restarted are new ones, and come a moment after it does
   const replaced = () => {
     if (Date.now() - listedAt < RELIST_MS) return false;
-    const now = windows.list();
+    const now = native.list();
     listedAt = Date.now();
     return now.length > 0 && now.join() !== ids.join();
   };
@@ -240,11 +257,11 @@ function macBars(screen, systemPreferences) {
     on(d) {
       if (!dock) return {};
       const { edge, size } = dock;
-      const reach = windows && (() => {
-        const states = ids.map((id) => windows.state(id));
+      const reach = () => {
+        const states = ids.map((id) => native.state(id));
         if ((!states.length || states.includes(null)) && replaced()) { setImmediate(reload); return 0; }
         return states.some((s) => s?.shown && over(s.bounds, d.bounds)) ? size : 0;
-      });
+      };
       return { [edge]: { size, reach } };
     },
     watch(cb) { changed = cb; },

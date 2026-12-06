@@ -6,7 +6,7 @@ const require_ = createRequire(import.meta.url);
 interface Rect { x: number; y: number; width: number; height: number }
 interface Bar { size: number; reach: (() => number) | null }
 type Edges = Partial<Record<'left' | 'top' | 'right' | 'bottom', Bar>>;
-interface Area extends Rect { below: number; rise: (() => number) | null }
+interface Area extends Rect { below: number; rise: (() => number) | null; barTop: number | null }
 const { coverArea, dockSize, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
   dockSize: (tile: number) => number;
   coverArea: (d: { bounds: Rect; workArea: Rect }, overTaskbar: boolean, bars: { on(d: unknown): Edges } | null, platform?: string) => Area;
@@ -38,6 +38,7 @@ describe('coverArea', () => {
     expect(a.rise!()).toBe(Math.round(25.4 - GAP));
     reach = 48;
     expect(a.rise!()).toBe(48 - GAP);
+    expect(a.barTop).toBe(1440 - 48);
   });
 
   it('keeps off a hiding bar on a side or at the top for its whole size', () => {
@@ -47,6 +48,7 @@ describe('coverArea', () => {
     const top = coverArea(whole, true, bars({ top: { size: 48, reach } }), 'win32');
     expect(rect(top)).toEqual({ ...bounds, y: 48, height: 1440 - 48 });
     expect(top.rise).toBeNull();
+    expect(top.barTop).toBeNull();
   });
 
   it('keeps off a bottom bar whose place cannot be read for its whole size, from the display edge', () => {
