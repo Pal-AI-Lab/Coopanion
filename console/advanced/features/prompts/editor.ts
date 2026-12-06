@@ -1,6 +1,6 @@
 /** Templates remain ranges in one document; folds and variable values only affect presentation. */
 import { EditorSelection, EditorState, Facet, StateEffect, StateField, Transaction, type Range } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType, keymap, lineNumbers, dropCursor, drawSelection, highlightSpecialChars, type Command, type DecorationSet } from '@codemirror/view';
+import { Decoration, EditorView, WidgetType, keymap, lineNumbers, dropCursor, highlightSpecialChars, type Command, type DecorationSet } from '@codemirror/view';
 import {
   history, historyKeymap, defaultKeymap, isolateHistory, undo, redo, undoDepth, indentMore, indentLess,
   selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight,
@@ -281,7 +281,7 @@ export function createPrefixEditor(options: {
     parent: options.parent,
     state: EditorState.create({ extensions: [
       blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
-      history(), lineNumbers(), dropCursor(), drawSelection(), highlightSpecialChars(), EditorView.lineWrapping,
+      history(), lineNumbers(), dropCursor(), highlightSpecialChars(), EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': S.title, spellcheck: 'false' }),
       keymap.of([
         { key: 'Mod-s', preventDefault: true, run: () => { options.onSave(); return true; } },
