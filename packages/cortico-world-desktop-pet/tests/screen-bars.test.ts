@@ -7,7 +7,8 @@ interface Rect { x: number; y: number; width: number; height: number }
 interface Bar { size: number; reach: (() => number) | null; id?: string }
 type Edges = Partial<Record<'left' | 'top' | 'right' | 'bottom', Bar>>;
 interface Area extends Rect { below: number; rise: (() => number) | null }
-const { coverArea, sameBars, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
+const { coverArea, dockSize, sameBars, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
+  dockSize: (tile: number) => number;
   coverArea: (d: { bounds: Rect; workArea: Rect }, overTaskbar: boolean, bars: { on(d: unknown): Edges } | null, platform?: string) => Area;
   sameBars: (a: Edges, b: Edges) => boolean;
   AUTOHIDE_TASKBAR_GAP: number;
@@ -63,6 +64,12 @@ describe('coverArea', () => {
     const a = coverArea(d, false, bars({ bottom: { size: 48, reach: () => 48 } }), 'win32');
     expect(rect(a)).toEqual(d.workArea);
     expect(a.rise!()).toBe(0);
+  });
+});
+
+describe('dockSize', () => {
+  it('adds the margin the Dock keeps round its icons, wider from 48 points up', () => {
+    expect([16, 37, 47, 48, 56].map(dockSize)).toEqual([36, 57, 67, 74, 82]);
   });
 });
 

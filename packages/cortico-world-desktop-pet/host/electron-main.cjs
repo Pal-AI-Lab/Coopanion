@@ -57,8 +57,9 @@ const WINDOWS_EVERY_MS = 700;
 /** Milliseconds between the reads of a bar that comes out over the bottom of the window (screen-bars.cjs `rise`). */
 const BAR_EVERY_MS = 15;
 /**
- * Milliseconds between the checks on Windows that the bars hiding at the display's edges are still those the window
- * was placed around: a taskbar set to hide, resized, or restarted with Explorer may register after the work area changed.
+ * Milliseconds between the checks that the bars hiding at the display's edges are still those the window was placed
+ * around: a taskbar set to hide, resized, or restarted with Explorer may register after the work area changed, and the
+ * Dock's icon size and windows change without changing the work area.
  */
 const BARS_CHECK_MS = 2000;
 /**
@@ -588,7 +589,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin) => permission === 'media' && ours(requestingOrigin));
     bars = createScreenBars({ screen });
     create();
-    if (process.platform === 'win32' && bars) setInterval(() => { if (win && area && !sameBars(bars.on(display()), area.bars)) place(); }, BARS_CHECK_MS);
+    if (bars) setInterval(() => { if (win && area && !sameBars(bars.on(display()), area.bars)) place(); }, BARS_CHECK_MS);
     screen.on('display-metrics-changed', () => (process.platform === 'win32' ? rescaled('metrics') : place()));
     screen.on('display-added', place);
     screen.on('display-removed', place);

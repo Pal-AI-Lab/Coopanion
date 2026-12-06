@@ -6,8 +6,7 @@
  * `createScreenBars({ screen })` returns null where no such bar can be read (Linux, or koffi not loading on
  * Windows), else `{ on(display) }`: the bars on that display's edges as `{ left, top, right, bottom }`, each null or
  * `{ size, reach, id }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now, 0
- * while hidden; null on macOS, which gives no way to read where the Dock is. `id`: the bar's window on Windows, which
- * changes when Explorer restarts.
+ * while hidden; null where that cannot be read. `id`: the bar's windows, which change when Explorer or the Dock restarts.
  */
 const { execFileSync } = require('node:child_process');
 
@@ -100,29 +99,106 @@ function windowsBars(screen) {
 }
 
 /**
+ * The Dock's thickness in points out from its edge, for an icon size: 20 points of margin round icons under 48 points,
+ * 26 from 48 up. A Dock with more icons than its edge holds at that size shrinks them, and is thinner than this.
+ */
+const dockSize = (tile) => tile + (tile < 48 ? 20 : 26);
+
+/**
+ * The Dock's windows at the Dock level (20) through CoreGraphics' window list, which needs no permission:
+ * `list()` gives their numbers, `state(id)` `{ shown, bounds }` for one of them or null once it is gone.
+ * The window covers the display the Dock is on and is on screen only while the Dock is out. Null when koffi does not load.
+ */
+function dockWindows() {
+  try {
+    const koffi = require('koffi');
+    const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics');
+    const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation');
+    const Rect = koffi.struct('PetDockRect', { x: 'double', y: 'double', width: 'double', height: 'double' });
+    const CGWindowListCopyWindowInfo = cg.func('void *CGWindowListCopyWindowInfo(uint32_t option, uint32_t relativeToWindow)');
+    const CGRectMakeWithDictionaryRepresentation = cg.func('bool CGRectMakeWithDictionaryRepresentation(void *dict, _Out_ PetDockRect *rect)');
+    const CFRelease = cf.func('void CFRelease(void *ref)');
+    const CFArrayGetCount = cf.func('long CFArrayGetCount(void *array)');
+    const CFArrayGetValueAtIndex = cf.func('void *CFArrayGetValueAtIndex(void *array, long index)');
+    const CFDictionaryGetValue = cf.func('void *CFDictionaryGetValue(void *dict, void *key)');
+    const CFStringCreateWithCString = cf.func('void *CFStringCreateWithCString(void *alloc, const char *s, uint32_t encoding)');
+    const CFStringGetCString = cf.func('bool CFStringGetCString(void *s, uint8_t *buf, long size, uint32_t encoding)');
+    const CFNumberGetValue = cf.func('bool CFNumberGetValue(void *n, long type, _Out_ int64_t *value)');
+    const CFBooleanGetValue = cf.func('bool CFBooleanGetValue(void *b)');
+    const UTF8 = 0x08000100, SINT64 = 4, LIST_ALL = 0, LIST_ONE = 8, DOCK_LEVEL = 20;
+    const keys = new Map();
+    const get = (dict, name) => {
+      if (!keys.has(name)) keys.set(name, CFStringCreateWithCString(null, name, UTF8));
+      return CFDictionaryGetValue(dict, keys.get(name));
+    };
+    const number = (dict, name) => {
+      const v = get(dict, name), out = [0n];
+      return v && CFNumberGetValue(v, SINT64, out) ? Number(out[0]) : null;
+    };
+    const owner = (dict) => {
+      const v = get(dict, 'kCGWindowOwnerName'), buf = Buffer.alloc(64);
+      return v && CFStringGetCString(v, buf, buf.length, UTF8) ? buf.subarray(0, buf.indexOf(0)).toString('utf8') : '';
+    };
+    const each = (option, id, fn) => {
+      const list = CGWindowListCopyWindowInfo(option, id);
+      if (!list) return;
+      try {
+        for (let i = 0, n = Number(CFArrayGetCount(list)); i < n; i++) fn(CFArrayGetValueAtIndex(list, i));
+      } finally {
+        CFRelease(list);
+      }
+    };
+    return {
+      list() {
+        const ids = [];
+        each(LIST_ALL, 0, (w) => { if (number(w, 'kCGWindowLayer') === DOCK_LEVEL && owner(w) === 'Dock') ids.push(number(w, 'kCGWindowNumber')); });
+        return ids;
+      },
+      state(id) {
+        let out = null;
+        each(LIST_ONE, id, (w) => {
+          const on = get(w, 'kCGWindowIsOnscreen'), bounds = get(w, 'kCGWindowBounds'), r = {};
+          if (bounds && CGRectMakeWithDictionaryRepresentation(bounds, r)) out = { shown: !!on && CFBooleanGetValue(on), bounds: r };
+        });
+        return out;
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * macOS: the Dock while it hides itself, on its edge of every display (it comes out on whichever one the pointer
- * reaches that edge of). Its size is estimated from the icon size: the Dock reports neither its size nor where it is.
+ * reaches that edge of). Its size is estimated from its icon size (`dockSize`); the Dock reports neither. `reach()`
+ * is that size while the Dock's window is on screen over the display, 0 while it is not; null where the window
+ * cannot be read. Magnified icons reach higher, over the pet window, which sits below the Dock level.
  */
 function macBars() {
-  /** Milliseconds a reading of the Dock's settings is used for: placing the window reads them, a drag onto another display too. */
+  /** Milliseconds a reading of the Dock's settings and windows is used for. */
   const FRESH_MS = 5000;
-  /** Points the Dock adds to its icon size, for its margins and the dots under running apps. */
-  const DOCK_MARGIN = 16;
   /** The Dock's icon size while `tilesize` is unset. */
   const TILE_DEFAULT = 48;
   const read = (key) => {
     try { return execFileSync('defaults', ['read', 'com.apple.dock', key], { encoding: 'utf8', timeout: 1000 }).trim(); } catch { return null; }
   };
-  let last = null, at = -Infinity;
-  const dock = () => {
-    if (read('autohide') !== '1') return {};
-    const edge = read('orientation') ?? 'bottom', tile = Number(read('tilesize')) || TILE_DEFAULT;
-    return EDGES.includes(edge) ? { [edge]: { size: tile + DOCK_MARGIN, reach: null } } : {};
+  const windows = dockWindows();
+  let dock = null, ids = [], at = -Infinity;
+  const fresh = () => {
+    if (Date.now() - at <= FRESH_MS) return;
+    at = Date.now();
+    ids = windows?.list() ?? [];
+    const edge = read('orientation') ?? 'bottom';
+    dock = read('autohide') === '1' && EDGES.includes(edge) ? { edge, size: dockSize(Number(read('tilesize')) || TILE_DEFAULT) } : null;
   };
+  const over = (r, b) => r.x === b.x && r.y === b.y && r.width === b.width && r.height === b.height;
   return {
-    on() {
-      if (Date.now() - at > FRESH_MS) { last = dock(); at = Date.now(); }
-      return last;
+    on(d) {
+      fresh();
+      if (!dock) return {};
+      const { edge, size } = dock;
+      const reach = windows && ids.length ? () => (ids.some((id) => { const s = windows.state(id); return s?.shown && over(s.bounds, d.bounds); }) ? size : 0) : null;
+      return { [edge]: { size, reach, id: ids.join(' ') } };
     },
   };
 }
@@ -137,4 +213,4 @@ function createScreenBars({ screen }) {
   }
 }
 
-module.exports = { coverArea, createScreenBars, sameBars, AUTOHIDE_TASKBAR_GAP };
+module.exports = { coverArea, createScreenBars, dockSize, sameBars, AUTOHIDE_TASKBAR_GAP };
