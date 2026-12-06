@@ -90,26 +90,19 @@ const zh = {
   templatesLoadFailed: (msg: string) => `模板加载失败：${msg}`,
 
   // editor.ts
-  /** CodeMirror's search panel and completion list, keyed by their English source text. */
-  editorPhrases: {
-    "Find": "查找",
-    "Replace": "替换",
-    "next": "下一个",
-    "previous": "上一个",
-    "match case": "区分大小写",
-    "regexp": "正则表达式",
-    "by word": "全词匹配",
-    "replace": "替换",
-    "replace all": "本段全部替换",
-    "close": "关闭",
-    "current match": "当前匹配",
-    "on line": "所在行",
-    "replaced match on line $": "已替换第 $ 行的匹配",
-    "replaced $ matches": "已替换 $ 处匹配",
-    "Go to line": "跳转到行",
-    "go": "跳转",
-    "Completions": "补全列表",
-  } as Record<string, string>,
+  findPlaceholder: "查找",
+  replacePlaceholder: "替换为",
+  findToggleReplace: "替换",
+  findPrevious: "上一个 (Shift+Enter)",
+  findNext: "下一个 (Enter)",
+  findClose: "关闭 (Esc)",
+  replaceOne: "替换 (Enter)",
+  replaceAll: "全部替换 (Ctrl+Alt+Enter)",
+  /** `at` is 0 while the selection is on no match. */
+  findCount: (at: number, total: number) => at ? `${at}/${total}` : `${total}`,
+  findNone: "无结果",
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: "补全列表" } as Record<string, string>,
 };
 
 export const en: typeof zh = {
@@ -193,26 +186,19 @@ export const en: typeof zh = {
   templatesLoadFailed: (msg: string) => `Failed to load templates: ${msg}`,
 
   // editor.ts
-  /** CodeMirror's search panel and completion list, keyed by their English source text. */
-  editorPhrases: {
-    "Find": "Find",
-    "Replace": "Replace",
-    "next": "next",
-    "previous": "previous",
-    "match case": "match case",
-    "regexp": "regexp",
-    "by word": "by word",
-    "replace": "replace",
-    "replace all": "replace all in section",
-    "close": "close",
-    "current match": "current match",
-    "on line": "on line",
-    "replaced match on line $": "replaced match on line $",
-    "replaced $ matches": "replaced $ matches",
-    "Go to line": "Go to line",
-    "go": "go",
-    "Completions": "Completions",
-  } as Record<string, string>,
+  findPlaceholder: "Find",
+  replacePlaceholder: "Replace with",
+  findToggleReplace: "Replace",
+  findPrevious: "Previous (Shift+Enter)",
+  findNext: "Next (Enter)",
+  findClose: "Close (Esc)",
+  replaceOne: "Replace (Enter)",
+  replaceAll: "Replace all (Ctrl+Alt+Enter)",
+  /** `at` is 0 while the selection is on no match. */
+  findCount: (at: number, total: number) => at ? `${at}/${total}` : `${total}`,
+  findNone: "No results",
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: "Completions" } as Record<string, string>,
 };
 
 export const S = pick({

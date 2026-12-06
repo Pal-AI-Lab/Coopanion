@@ -195,27 +195,35 @@ details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
 .template-side { flex: 0 0 168px; align-self: stretch; padding-right: 12px; }
 .template-edit:first-child > .sectionhead { padding-top: 0; border-top: 0; }
 
-/* Find and replace (Ctrl+F / Ctrl+H): sticks under the page toolbar while the editor scrolls with the page. */
-.prefix-host .cm-panels { background:var(--sheet); color:var(--ink); }
-/* the shadow fills the gap up to the toolbar so scrolled text does not show above the stuck panel */
-.prefix-host .cm-panels-top { top:var(--prompt-sticky-top, 112px); border-bottom:1px solid var(--border); box-shadow:0 -24px 0 var(--background); }
-.prefix-host .cm-search { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:8px 34px 8px 10px; font:12px/1.4 var(--sans); }
-.prefix-host .cm-search br { flex-basis:100%; height:0; }
-.prefix-host .cm-search .cm-textfield { width:220px; margin:0; padding:3px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--sheet); color:var(--ink); font:12px/1.5 var(--mono); }
-.prefix-host .cm-search .cm-textfield:focus { outline:none; border-color:var(--accent); }
-.prefix-host .cm-search .cm-button { margin:0; padding:3px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--sheet-2); background-image:none; color:var(--ink); font:12px/1.5 var(--sans); cursor:pointer; }
-.prefix-host .cm-search .cm-button:hover { background:var(--sheet-3); }
-/* selecting every match needs multiple selections, which the editor does not use */
-.prefix-host .cm-search .cm-button[name=select] { display:none; }
-.prefix-host .cm-search label { display:inline-flex; align-items:center; gap:4px; color:var(--ink-soft); font-size:12px; }
-.prefix-host .cm-search [name=close] { top:8px; right:10px; color:var(--ink-soft); font-size:16px; cursor:pointer; }
+/* Find and replace (Ctrl+F / Ctrl+H) in one section: the track spans the section's text, the box sticks under the page toolbar inside it */
+.prompt-find-track { position:absolute; right:14px; z-index:5; pointer-events:none; }
+.prompt-find-track[hidden] { display:none; }
+.prompt-find { position:sticky; top:calc(var(--prompt-sticky-top, 112px) + 4px); display:flex; align-items:flex-start; gap:2px; margin-top:6px; padding:4px; pointer-events:auto;
+  background:var(--sheet); border:1px solid var(--line-2); border-radius:8px; box-shadow:0 6px 18px color-mix(in srgb, #000 14%, transparent); font:12px/1.4 var(--sans); }
+.prompt-find-rows { display:flex; flex-direction:column; gap:4px; }
+.prompt-find-row { display:flex; align-items:center; gap:2px; min-height:28px; }
+.prompt-find-replace { display:none; }
+.prompt-find.is-replacing .prompt-find-replace { display:flex; }
+.prompt-find.is-readonly .prompt-find-expand { visibility:hidden; }
+.prompt-find .prompt-find-expand .icon { transition:transform var(--motion-fast) var(--motion-out); }
+.prompt-find.is-replacing .prompt-find-expand .icon { transform:rotate(90deg); }
+.prompt-find input.field { width:190px; height:26px; min-height:0; padding:0 8px; font:12px/24px var(--mono); }
+.prompt-find-count { min-width:52px; padding:0 4px; color:var(--ink-dim); font-size:11px; white-space:nowrap; text-align:center; }
+.prompt-find-count.is-none { color:var(--danger); }
+.prompt-find-button { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:0; border-radius:6px; background:none; color:var(--ink-soft); cursor:pointer; }
+.prompt-find-button:hover { background:var(--sheet-2); color:var(--ink); }
+.prompt-find-button .icon { width:16px; height:16px; stroke-width:1.9; }
+.prompt-find-button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .prefix-host .cm-searchMatch { background:color-mix(in srgb, var(--warn) 28%, transparent); }
 .prefix-host .cm-searchMatch-selected { background:color-mix(in srgb, var(--accent) 40%, transparent); }
 
-/* Variable completion after {{ */
-.prefix-host .cm-tooltip { border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--sheet); color:var(--ink); box-shadow:0 6px 20px rgb(0 0 0 / 18%); }
-.prefix-host .cm-tooltip-autocomplete > ul { max-height:220px; font:12px/1.6 var(--mono); }
-.prefix-host .cm-tooltip-autocomplete > ul > li { padding:2px 10px; }
-.prefix-host .cm-tooltip-autocomplete > ul > li[aria-selected] { background:color-mix(in srgb, var(--accent) 18%, var(--sheet)); color:var(--ink); }
+/* Variable completion after {{: the list fits the longest names it is built for and cuts longer ones; the description floats beside it as its own card */
+.prefix-host .cm-tooltip { border:1px solid var(--line-2); border-radius:8px; background:var(--sheet); color:var(--ink); box-shadow:0 6px 18px color-mix(in srgb, #000 14%, transparent); }
+.prefix-host .cm-tooltip.cm-tooltip-autocomplete > ul { min-width:180px; max-width:260px; max-height:220px; padding:4px; font:12px/1.6 var(--mono); }
+.prefix-host .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding:2px 8px; border-radius:5px; overflow:hidden; text-overflow:ellipsis; }
+.prefix-host .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] { background:color-mix(in srgb, var(--accent) 16%, var(--sheet)); color:var(--ink); }
 .prefix-host .cm-completionMatchedText { text-decoration:none; font-weight:600; color:var(--accent); }
-.prefix-host .cm-completionInfo { max-width:280px; padding:6px 10px; font:12px/1.5 var(--sans); color:var(--ink-soft); }
+/* CodeMirror writes the card's max-width inline from the space beside the list */
+.prefix-host .cm-tooltip.cm-completionInfo { max-width:260px !important; padding:6px 10px; font:12px/1.5 var(--sans); color:var(--ink-soft); }
+.prefix-host .cm-completionInfo.cm-completionInfo-right { margin-left:8px; }
+.prefix-host .cm-completionInfo.cm-completionInfo-left { margin-right:8px; }

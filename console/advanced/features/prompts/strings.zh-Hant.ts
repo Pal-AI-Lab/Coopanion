@@ -81,24 +81,17 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `範本載入失敗：${msg}`,
 
   // editor.ts
-  /** CodeMirror's search panel and completion list, keyed by their English source text. */
-  editorPhrases: {
-    "Find": "尋找",
-    "Replace": "取代",
-    "next": "下一個",
-    "previous": "上一個",
-    "match case": "區分大小寫",
-    "regexp": "規則運算式",
-    "by word": "全字相符",
-    "replace": "取代",
-    "replace all": "本段全部取代",
-    "close": "關閉",
-    "current match": "目前相符項目",
-    "on line": "所在行",
-    "replaced match on line $": "已取代第 $ 行的相符項目",
-    "replaced $ matches": "已取代 $ 處相符項目",
-    "Go to line": "跳至行",
-    "go": "跳至",
-    "Completions": "自動完成清單",
-  } as Record<string, string>,
+  findPlaceholder: "尋找",
+  replacePlaceholder: "取代為",
+  findToggleReplace: "取代",
+  findPrevious: "上一個 (Shift+Enter)",
+  findNext: "下一個 (Enter)",
+  findClose: "關閉 (Esc)",
+  replaceOne: "取代 (Enter)",
+  replaceAll: "全部取代 (Ctrl+Alt+Enter)",
+  /** `at` is 0 while the selection is on no match. */
+  findCount: (at: number, total: number) => at ? `${at}/${total}` : `${total}`,
+  findNone: "無結果",
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: "自動完成清單" } as Record<string, string>,
 };

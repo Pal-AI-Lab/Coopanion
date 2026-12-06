@@ -81,24 +81,17 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `No se pudieron cargar las plantillas: ${msg}`,
 
   // editor.ts
-  /** CodeMirror's search panel and completion list, keyed by their English source text. */
-  editorPhrases: {
-    "Find": "Buscar",
-    "Replace": "Reemplazar",
-    "next": "siguiente",
-    "previous": "anterior",
-    "match case": "coincidir mayúsculas",
-    "regexp": "expresión regular",
-    "by word": "palabra completa",
-    "replace": "reemplazar",
-    "replace all": "reemplazar todo en la sección",
-    "close": "cerrar",
-    "current match": "coincidencia actual",
-    "on line": "en la línea",
-    "replaced match on line $": "se reemplazó la coincidencia en la línea $",
-    "replaced $ matches": "se reemplazaron $ coincidencias",
-    "Go to line": "Ir a la línea",
-    "go": "ir",
-    "Completions": "Sugerencias",
-  } as Record<string, string>,
+  findPlaceholder: "Buscar",
+  replacePlaceholder: "Reemplazar por",
+  findToggleReplace: "Reemplazar",
+  findPrevious: "Anterior (Mayús+Intro)",
+  findNext: "Siguiente (Intro)",
+  findClose: "Cerrar (Esc)",
+  replaceOne: "Reemplazar (Intro)",
+  replaceAll: "Reemplazar todo (Ctrl+Alt+Intro)",
+  /** `at` is 0 while the selection is on no match. */
+  findCount: (at: number, total: number) => at ? `${at}/${total}` : `${total}`,
+  findNone: "Sin resultados",
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: "Sugerencias" } as Record<string, string>,
 };

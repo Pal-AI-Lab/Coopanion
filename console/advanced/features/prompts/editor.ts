@@ -5,8 +5,9 @@ import {
   history, historyKeymap, defaultKeymap, isolateHistory, undo, redo, undoDepth, indentMore, indentLess,
   selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight,
 } from '@codemirror/commands';
-import { search, searchKeymap, openSearchPanel, selectSelectionMatches } from '@codemirror/search';
+import { selectNextOccurrence } from '@codemirror/search';
 import { autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { createFind, findExtension } from './find.ts';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';
 
@@ -222,22 +223,10 @@ function sectionAt(blocks: readonly BlockRange[], pos: number): number {
 /**
  * Each section is its own file. An edit changes one expanded source section, or the whole transaction is
  * refused and the caret's section flashes. Undo and redo may span sections, since a restore changes several at once.
- * Replace-all keeps only the replacements inside the caret's section.
  */
 const sourceGuard = EditorState.transactionFilter.of((tr) => {
   if (!tr.docChanged || tr.effects.some((e) => e.is(setBlocks) || e.is(restoreSources))) return tr;
   const blocks = tr.startState.field(blockField);
-  if (tr.isUserEvent('input.replace.all')) {
-    const index = sectionAt(blocks, tr.startState.selection.main.head);
-    const block = blocks[index];
-    const changes: Array<{ from: number; to: number; insert: string }> = [];
-    if (block?.block.sourceKey && !block.collapsed) {
-      tr.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
-        if (from >= block.from && to <= block.to) changes.push({ from, to, insert: inserted.toString() });
-      });
-    }
-    return changes.length ? { changes, userEvent: 'input.replace.all' } : { effects: flashSection.of(index) };
-  }
   const fromHistory = tr.isUserEvent('undo') || tr.isUserEvent('redo');
   const touched = new Set<number>();
   tr.changes.iterChangedRanges((from, to) => {
@@ -276,21 +265,8 @@ const tab: Command = (view) => {
   view.dispatch(view.state.replaceSelection('  '), { scrollIntoView: true, userEvent: 'input' });
   return true;
 };
-/**
- * Commands left out of the standard keymaps: those that need a syntax tree or comment syntax, which prompt text
- * has neither of, and selecting every match at once, which needs multiple selections.
- */
-const unbound = new Set<Command>([
-  selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight, selectSelectionMatches,
-]);
-
-/** A search match inside a folded section unfolds it. */
-const revealMatch = EditorState.transactionFilter.of((tr) => {
-  if (!tr.isUserEvent('select.search')) return tr;
-  const { from, to } = tr.newSelection.main;
-  const index = tr.startState.field(blockField).findIndex((r) => r.collapsed && from >= r.from && to <= r.to);
-  return index < 0 ? tr : [tr, { effects: setCollapsed.of({ index, collapsed: false }), sequential: true }];
-});
+/** Commands that need a syntax tree or comment syntax, which prompt text has neither of. */
+const codeOnly = new Set<Command>([selectParentSyntax, toggleComment, toggleBlockComment, cursorMatchingBracket, indentSelection, cursorSyntaxLeft, cursorSyntaxRight]);
 
 /** After `{{`, offers the variables the caret's section declares; picking one completes the reference. */
 function variableCompletions(context: CompletionContext): CompletionResult | null {
@@ -320,21 +296,27 @@ export function createPrefixEditor(options: {
 }) {
   let last = new Map<string, string>();
   let disposed = false;
+  let find: ReturnType<typeof createFind> | undefined;
   const view = new EditorView({
     parent: options.parent,
     state: EditorState.create({ extensions: [
-      blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection, revealMatch,
-      history(), lineNumbers(), dropCursor(), highlightSpecialChars(), EditorView.lineWrapping,
-      search({ top: true }), autocompletion({ override: [variableCompletions], icons: false }), EditorState.phrases.of(S.editorPhrases),
+      blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
+      history(), lineNumbers(), dropCursor(), highlightSpecialChars(), EditorView.lineWrapping, findExtension,
+      autocompletion({ override: [variableCompletions], icons: false }), EditorState.phrases.of(S.editorPhrases),
       EditorView.contentAttributes.of({ 'aria-label': S.title, spellcheck: 'false' }),
       keymap.of([
-        { key: 'Mod-s', preventDefault: true, scope: 'editor search-panel', run: () => { options.onSave(); return true; } },
+        { key: 'Mod-s', preventDefault: true, run: () => { options.onSave(); return true; } },
         { key: 'Mod-a', run: selectSection },
-        { key: 'Mod-h', preventDefault: true, run: openSearchPanel },
+        { key: 'Mod-f', preventDefault: true, run: () => find!.open(false) },
+        { key: 'Mod-h', preventDefault: true, run: () => find!.open(true) },
+        { key: 'F3', preventDefault: true, run: () => find!.step(1), shift: () => find!.step(-1) },
+        { key: 'Mod-g', preventDefault: true, run: () => find!.step(1), shift: () => find!.step(-1) },
+        { key: 'Escape', run: () => find!.close() },
+        { key: 'Mod-d', preventDefault: true, run: selectNextOccurrence },
         { key: 'Mod-Shift-z', preventDefault: true, run: redo },
         { key: 'Tab', run: tab, shift: indentLess },
         ...historyKeymap,
-        ...[...searchKeymap, ...defaultKeymap].filter((binding) => !unbound.has(binding.run!)),
+        ...defaultKeymap.filter((binding) => !codeOnly.has(binding.run!)),
       ]),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {
@@ -354,6 +336,12 @@ export function createPrefixEditor(options: {
           if (!effect.is(flashSection)) continue;
           const n = update.state.field(flashField).n;
           setTimeout(() => { if (!disposed && view.state.field(flashField).n === n) view.dispatch({ effects: clearFlash.of(null) }); }, FLASH_MS);
+        }
+        const searched = find?.range();
+        if (searched) {
+          const block = update.state.field(blockField)[sectionAt(update.state.field(blockField), searched.from)];
+          if (!block || block.collapsed) queueMicrotask(() => { if (!disposed) find!.close(); });
+          else { find!.refresh(); if (update.docChanged || update.geometryChanged) find!.place(); }
         }
         if (update.docChanged) options.onHistory?.();
         if (update.docChanged || update.geometryChanged || update.viewportChanged || update.transactions.some((t) => t.effects.length)) options.onGeometry();
@@ -395,6 +383,14 @@ export function createPrefixEditor(options: {
         },
       }),
     ] }),
+  });
+  find = createFind(view, {
+    sectionAt(pos) {
+      const block = view.state.field(blockField)[sectionAt(view.state.field(blockField), pos)];
+      if (!block || block.collapsed) return null;
+      return { key: block.block.sourceKey ?? `title:${block.block.title}`, from: block.from, to: block.to, editable: !!block.block.sourceKey };
+    },
+    onSave: options.onSave,
   });
   function outsideReference(position: number): number {
     const ref = references(view.state.doc.toString()).find((r) => r.from < position && r.to > position);

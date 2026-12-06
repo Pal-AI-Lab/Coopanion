@@ -48,6 +48,10 @@ export type ConsoleIconName =
   | 'update'
   | 'warning'
   | 'arrow-left'
+  | 'arrow-up'
+  | 'arrow-down'
+  | 'replace'
+  | 'replace-all'
   | 'chevron-left'
   | 'chevron-right'
   | 'radio-on'
@@ -227,6 +231,18 @@ const SHAPES: Readonly<Record<ConsoleIconName, readonly Shape[]>> = {
   'arrow-left': [
     ['path', { d: 'M19 12H5' }],
     ['path', { d: 'm11 6-6 6 6 6' }],
+  ],
+  'arrow-up': [['path', { d: 'm5 12 7-7 7 7M12 19V5' }]],
+  'arrow-down': [['path', { d: 'M12 5v14M19 12l-7 7-7-7' }]],
+  replace: [
+    ['path', { d: 'M14 4a2 2 0 0 1 2-2M16 10a2 2 0 0 1-2-2M20 2a2 2 0 0 1 2 2M22 8a2 2 0 0 1-2 2' }],
+    ['path', { d: 'm3 7 3 3 3-3M6 10V5a3 3 0 0 1 3-3h1' }],
+    ['rect', { x: '2', y: '14', width: '8', height: '8', rx: '2' }],
+  ],
+  'replace-all': [
+    ['path', { d: 'M14 14a2 2 0 0 1 2-2M14 4a2 2 0 0 1 2-2M16 10a2 2 0 0 1-2-2M16 22a2 2 0 0 1-2-2M20 12a2 2 0 0 1 2 2M20 2a2 2 0 0 1 2 2M22 20a2 2 0 0 1-2 2M22 8a2 2 0 0 1-2 2' }],
+    ['path', { d: 'm3 7 3 3 3-3M6 10V5a3 3 0 0 1 3-3h1' }],
+    ['rect', { x: '2', y: '14', width: '8', height: '8', rx: '2' }],
   ],
   'chevron-left': [['path', { d: 'm15 18-6-6 6-6' }]],
   'chevron-right': [['path', { d: 'm9 18 6-6-6-6' }]],

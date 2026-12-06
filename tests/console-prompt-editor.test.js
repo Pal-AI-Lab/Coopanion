@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { undo, redo } from '@codemirror/commands';
-import { SearchQuery, setSearchQuery, replaceAll, findNext } from '@codemirror/search';
 import { startCompletion, acceptCompletion, currentCompletions } from '@codemirror/autocomplete';
 import { createPrefixEditor } from '../console/advanced/features/prompts/editor.ts';
 
@@ -170,7 +169,7 @@ describe('continuous prompt document', () => {
 
 describe('sections edit as separate files', () => {
   const press = (editor, key, mods = {}) => editor.view.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
-    key, keyCode: { Backspace: 8, Tab: 9, a: 65 }[key], bubbles: true, cancelable: true, ...mods,
+    key, keyCode: { Backspace: 8, Tab: 9, a: 65, f: 70, h: 72 }[key], bubbles: true, cancelable: true, ...mods,
   }));
   const refused = (editor) => [...editor.view.dom.querySelectorAll('[class*="cm-block-refused-"]')].map((el) => el.dataset.promptSection);
   function two() {
@@ -216,21 +215,70 @@ describe('sections edit as separate files', () => {
     expect(editor.text('worlds.fixture.envPrompt')).toBe('World');
   });
 
-  it('replaces all matches inside the caret section only, and a find unfolds the section it lands in', () => {
-    const { editor, changes } = mount([
-      { title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'Coo and Coo' },
-      { title: 'WORKSPACE', tone: 'derived', text: 'Coo.md' },
-      { title: 'WORLD', sourceKey: 'worlds.fixture.envPrompt', tone: 'world', text: 'Hi Coo' },
-    ]);
-    editor.view.dispatch({ selection: { anchor: 0 }, effects: setSearchQuery.of(new SearchQuery({ search: 'Coo', replace: 'Kit' })) });
-    replaceAll(editor.view);
-    expect(editor.view.state.doc.toString()).toBe('Kit and Kit\nCoo.md\nHi Coo');
-    expect([...changes.keys()]).toEqual(['constitution']);
-    expect(editor.blockGeometry()[2].collapsed).toBe(true);
-    editor.view.dispatch({ selection: { anchor: 15 } });
-    findNext(editor.view);
-    expect(editor.view.state.selection.main).toMatchObject({ from: 22, to: 25 });
-    expect(editor.blockGeometry()[2].collapsed).toBe(false);
+  describe('find box', () => {
+    // 'Coo and Coo' is 0..11, 'Coo.md' 12..18, 'Hi Coo' 19..25
+    function three() {
+      const mounted = mount([
+        { title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'Coo and Coo' },
+        { title: 'WORKSPACE', tone: 'derived', text: 'Coo.md' },
+        { title: 'WORLD', sourceKey: 'worlds.fixture.envPrompt', tone: 'world', text: 'Hi Coo' },
+      ]);
+      mounted.editor.setCollapsed(1, false);
+      mounted.editor.setCollapsed(2, false);
+      return mounted;
+    }
+    const box = (editor) => editor.view.dom.querySelector('.prompt-find');
+    const inputs = (editor) => box(editor).querySelectorAll('input');
+    function typeInto(input, text) {
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const key = (target, k, mods = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...mods }));
+    const selected = (editor) => editor.view.state.selection.main;
+
+    it('searches only the caret section, stepping and wrapping inside it', () => {
+      const { editor } = three();
+      editor.view.dispatch({ selection: { anchor: 4 } });
+      press(editor, 'f', { ctrlKey: true });
+      expect(box(editor).closest('.prompt-find-track').hidden).toBe(false);
+      typeInto(inputs(editor)[0], 'coo');
+      expect(editor.view.dom.querySelectorAll('.cm-searchMatch')).toHaveLength(2);
+      key(inputs(editor)[0], 'Enter');
+      expect(selected(editor)).toMatchObject({ from: 8, to: 11 });
+      expect(box(editor).querySelector('.prompt-find-count').textContent).toBe('2/2');
+      key(inputs(editor)[0], 'Enter');
+      expect(selected(editor)).toMatchObject({ from: 0, to: 3 });
+      key(inputs(editor)[0], 'Escape');
+      expect(box(editor).closest('.prompt-find-track').hidden).toBe(true);
+      expect(editor.view.dom.querySelectorAll('.cm-searchMatch')).toHaveLength(0);
+    });
+
+    it('replaces one match and then all matches of its own section, and keeps a query per section', () => {
+      const { editor, changes } = three();
+      editor.view.dispatch({ selection: { anchor: 4 } });
+      press(editor, 'h', { ctrlKey: true });
+      expect(box(editor).classList.contains('is-replacing')).toBe(true);
+      typeInto(inputs(editor)[0], 'Coo');
+      typeInto(inputs(editor)[1], 'Kit');
+      key(inputs(editor)[1], 'Enter');
+      key(inputs(editor)[1], 'Enter');
+      expect(editor.text('constitution')).toBe('Coo and Kit');
+      key(inputs(editor)[1], 'Enter', { ctrlKey: true, altKey: true });
+      expect(editor.view.state.doc.toString()).toBe('Kit and Kit\nCoo.md\nHi Coo');
+      expect([...changes.keys()]).toEqual(['constitution']);
+      key(inputs(editor)[0], 'Escape');
+      editor.view.dispatch({ selection: { anchor: 20 } });
+      press(editor, 'f', { ctrlKey: true });
+      expect(inputs(editor)[0].value).toBe('');
+    });
+
+    it('offers no replacing in a read-only section', () => {
+      const { editor } = three();
+      editor.view.dispatch({ selection: { anchor: 14 } });
+      press(editor, 'h', { ctrlKey: true });
+      expect(box(editor).classList.contains('is-readonly')).toBe(true);
+      expect(box(editor).classList.contains('is-replacing')).toBe(false);
+    });
   });
 
   it('completes a variable reference after {{ from the variables the section declares', async () => {

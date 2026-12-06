@@ -81,24 +81,17 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `テンプレートを読み込めませんでした：${msg}`,
 
   // editor.ts
-  /** CodeMirror's search panel and completion list, keyed by their English source text. */
-  editorPhrases: {
-    "Find": "検索",
-    "Replace": "置換",
-    "next": "次へ",
-    "previous": "前へ",
-    "match case": "大文字と小文字を区別",
-    "regexp": "正規表現",
-    "by word": "単語単位",
-    "replace": "置換",
-    "replace all": "このセクションをすべて置換",
-    "close": "閉じる",
-    "current match": "現在の一致",
-    "on line": "行",
-    "replaced match on line $": "$ 行目の一致を置換しました",
-    "replaced $ matches": "$ 件の一致を置換しました",
-    "Go to line": "行へ移動",
-    "go": "移動",
-    "Completions": "補完候補",
-  } as Record<string, string>,
+  findPlaceholder: "検索",
+  replacePlaceholder: "置換後",
+  findToggleReplace: "置換",
+  findPrevious: "前へ (Shift+Enter)",
+  findNext: "次へ (Enter)",
+  findClose: "閉じる (Esc)",
+  replaceOne: "置換 (Enter)",
+  replaceAll: "すべて置換 (Ctrl+Alt+Enter)",
+  /** `at` is 0 while the selection is on no match. */
+  findCount: (at: number, total: number) => at ? `${at}/${total}` : `${total}`,
+  findNone: "結果なし",
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: "補完候補" } as Record<string, string>,
 };
