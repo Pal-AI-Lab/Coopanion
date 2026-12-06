@@ -315,6 +315,26 @@ export function tapTracker(taps: number, onChange: (down: boolean) => void, onTa
   };
 }
 
+/** The steps run every so many milliseconds, by interval: one timer for each interval while it has a step. */
+const clocks = new Map<number, { timer: ReturnType<typeof setInterval>; steps: Set<() => void> }>();
+
+/** Runs `step` every `ms` milliseconds on the one timer all steps of that interval share; the function returned stops it. */
+export function everyTick(ms: number, step: () => void): () => void {
+  let clock = clocks.get(ms);
+  if (!clock) {
+    const steps = new Set<() => void>();
+    clock = { steps, timer: setInterval(() => { for (const s of steps) s(); }, ms) };
+    clocks.set(ms, clock);
+  }
+  clock.steps.add(step);
+  return () => {
+    const c = clocks.get(ms);
+    if (!c?.steps.delete(step) || c.steps.size) return;
+    clearInterval(c.timer);
+    clocks.delete(ms);
+  };
+}
+
 /**
  * Calls `onChange` when `trigger` activates and releases `hotkey`, and `onTap` on each preceding quick tap;
  * `onRelease` also reports releases before activation. Returns why the key cannot be read instead, in the words of `t`.
@@ -327,9 +347,9 @@ export async function watchHotkey(hotkey: Hotkey, onChange: (down: boolean) => v
     : t.unsupported;
   if (typeof reader === 'string') return reader;
   const step = tapTracker(taps, onChange, onTap, trigger, onRelease);
-  const timer = setInterval(() => {
+  const stop = everyTick(pollMs, () => {
     const down = keys.every((vk) => reader.down(vk));
     step(down, performance.now(), down && reader.others());
-  }, pollMs);
-  return { stop: () => clearInterval(timer) };
+  });
+  return { stop };
 }

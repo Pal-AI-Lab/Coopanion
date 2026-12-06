@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_HOTKEY, TAP_GAP_MS, TAP_MAX_MS, hotkeyBadge, hotkeyLabel, macModifierDown, macReadable, parseHotkey, tapTracker, type HotkeyTrigger } from '../src/asr/hotkey.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_HOTKEY, everyTick, TAP_GAP_MS, TAP_MAX_MS, hotkeyBadge, hotkeyLabel, macModifierDown, macReadable, parseHotkey, tapTracker, type HotkeyTrigger } from '../src/asr/hotkey.ts';
 
 describe('parseHotkey', () => {
   it('reads modifiers, letters, digits, function keys and mouse side buttons', () => {
@@ -179,5 +179,33 @@ describe('the Mac key table', () => {
       expect(down(either, flags), either).toBe(true);
       if (left) expect(down(left, flags), `${left} while ${right} is held`).toBe(false);
     }
+  });
+});
+
+describe('everyTick', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it('runs every step of one interval on one timer, and stops it with the last step', () => {
+    vi.useFakeTimers();
+    const started = vi.spyOn(globalThis, 'setInterval'), cleared = vi.spyOn(globalThis, 'clearInterval');
+    const runs: string[] = [];
+    const stopTalk = everyTick(30, () => runs.push('talk'));
+    const stopType = everyTick(30, () => runs.push('type'));
+    expect(started).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(30);
+    expect(runs).toEqual(['talk', 'type']);
+    stopTalk();
+    stopTalk();
+    expect(cleared).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(30);
+    expect(runs).toEqual(['talk', 'type', 'type']);
+    stopType();
+    expect(cleared).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(90);
+    expect(runs).toHaveLength(3);
+    // a step after the timer stopped starts a new one
+    const stopAgain = everyTick(30, () => runs.push('again'));
+    expect(started).toHaveBeenCalledTimes(2);
+    stopAgain();
   });
 });
