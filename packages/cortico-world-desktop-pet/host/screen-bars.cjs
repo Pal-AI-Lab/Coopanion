@@ -3,12 +3,15 @@
  * no room for: on Windows a taskbar (or another app bar) set to hide itself, on macOS the Dock set to hide itself.
  * `coverArea` is the part of a display the pet window covers around them.
  *
- * `createScreenBars({ screen })` returns null where no such bar can be read (Linux, or koffi not loading on
- * Windows), else `{ on(display) }`: the bars on that display's edges as `{ left, top, right, bottom }`, each null or
+ * `createScreenBars({ screen, systemPreferences })` returns null where no such bar can be read (Linux, or koffi not
+ * loading on Windows), else `{ on(display), watch? }` (`watch` on macOS, see macBars): the bars on that display's edges as `{ left, top, right, bottom }`, each null or
  * `{ size, reach, id }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now, 0
  * while hidden; null where that cannot be read. `id`: the bar's windows, which change when Explorer or the Dock restarts.
  */
 const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const EDGES = ['left', 'top', 'right', 'bottom'];
 
@@ -173,38 +176,72 @@ function dockWindows() {
  * reaches that edge of). Its size is estimated from its icon size (`dockSize`); the Dock reports neither. `reach()`
  * is that size while the Dock's window is on screen over the display, 0 while it is not; null where the window
  * cannot be read. Magnified icons reach higher, over the pet window, which sits below the Dock level.
+ * The settings are read again when System Settings posts `com.apple.dock.prefchanged`, when the Dock's preferences
+ * file is written (`defaults write`), when the work area changes (the Dock set to hide or to stay), and when `reach()`
+ * finds the Dock's windows replaced (the Dock restarted). A `display-metrics-changed` listener added after
+ * createScreenBars sees the new reading.
  */
-function macBars() {
-  /** Milliseconds a reading of the Dock's settings and windows is used for. */
-  const FRESH_MS = 5000;
+function macBars(screen, systemPreferences) {
   /** The Dock's icon size while `tilesize` is unset. */
   const TILE_DEFAULT = 48;
+  /** Milliseconds between the searches for the Dock's windows while those last found are gone. */
+  const RELIST_MS = 500;
+  /** Milliseconds the preferences file is left to settle after it is written, before the settings are read. */
+  const SETTLE_MS = 100;
   const read = (key) => {
     try { return execFileSync('defaults', ['read', 'com.apple.dock', key], { encoding: 'utf8', timeout: 1000 }).trim(); } catch { return null; }
   };
   const windows = dockWindows();
-  let dock = null, ids = [], at = -Infinity;
-  const fresh = () => {
-    if (Date.now() - at <= FRESH_MS) return;
-    at = Date.now();
+  let dock = null, ids = [], listedAt = 0, changed = () => {};
+  const load = () => {
     ids = windows?.list() ?? [];
+    listedAt = Date.now();
     const edge = read('orientation') ?? 'bottom';
     dock = read('autohide') === '1' && EDGES.includes(edge) ? { edge, size: dockSize(Number(read('tilesize')) || TILE_DEFAULT) } : null;
   };
+  // the Dock writes its preferences file itself too, as its recent apps change
+  const reload = () => {
+    const was = JSON.stringify([dock, ids]);
+    load();
+    if (JSON.stringify([dock, ids]) !== was) changed();
+  };
+  load();
+  systemPreferences?.subscribeNotification('com.apple.dock.prefchanged', reload);
+  screen?.on('display-metrics-changed', load);
+  let settle = null;
+  try {
+    fs.watch(path.join(os.homedir(), 'Library', 'Preferences'), (_e, name) => {
+      if (name !== 'com.apple.dock.plist') return;
+      clearTimeout(settle);
+      settle = setTimeout(reload, SETTLE_MS);
+    }).unref();
+  } catch { /* unwatched: the notification and the work area still tell of changes */ }
   const over = (r, b) => r.x === b.x && r.y === b.y && r.width === b.width && r.height === b.height;
+  // the windows of a Dock that restarted are new ones, and come a moment after it does
+  const replaced = () => {
+    if (Date.now() - listedAt < RELIST_MS) return false;
+    const now = windows.list();
+    listedAt = Date.now();
+    return now.length > 0 && now.join() !== ids.join();
+  };
   return {
     on(d) {
-      fresh();
       if (!dock) return {};
       const { edge, size } = dock;
-      const reach = windows && ids.length ? () => (ids.some((id) => { const s = windows.state(id); return s?.shown && over(s.bounds, d.bounds); }) ? size : 0) : null;
+      const reach = windows && (() => {
+        const states = ids.map((id) => windows.state(id));
+        if ((!states.length || states.includes(null)) && replaced()) { setImmediate(reload); return 0; }
+        return states.some((s) => s?.shown && over(s.bounds, d.bounds)) ? size : 0;
+      });
       return { [edge]: { size, reach, id: ids.join(' ') } };
     },
+    /** Calls `cb` whenever the Dock's settings or windows may have changed. */
+    watch(cb) { changed = cb; },
   };
 }
 
-function createScreenBars({ screen }) {
-  if (process.platform === 'darwin') return macBars();
+function createScreenBars({ screen, systemPreferences }) {
+  if (process.platform === 'darwin') return macBars(screen, systemPreferences);
   if (process.platform !== 'win32') return null;
   try {
     return windowsBars(screen);
