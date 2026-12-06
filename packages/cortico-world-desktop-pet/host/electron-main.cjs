@@ -56,6 +56,8 @@ const CURSOR_EVERY_MS = process.platform === 'win32' ? 15 : 100;
 const WINDOWS_EVERY_MS = 700;
 /** Milliseconds between the reads of a bar that comes out over the bottom of the window (screen-bars.cjs `rise`). */
 const BAR_EVERY_MS = 15;
+/** Where the cursor reports come as often (Windows), the bar is read on their tick: one timer wakes the process for both. */
+const BAR_ON_CURSOR = CURSOR_EVERY_MS <= BAR_EVERY_MS;
 /**
  * Milliseconds between the reads of the foreground window on Windows, for the topmost assertion and the
  * check for a fullscreen window covering the pet's display.
@@ -306,16 +308,16 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   let area = null, rise = 0, riseTimer = null;
   /** Where the page's floor is: `below` and `rise` DIP above the window's bottom (and 2 more, web/pet-app.js floorGap); `clip`: the page draws nothing over the bar. */
   const sendFloor = () => win?.webContents.send('pet:floor', { below: area?.below ?? 0, rise, clip: !overTaskbar });
+  const readBar = () => {
+    if (!area?.rise) return;
+    const now = area.rise();
+    if (now !== rise) { rise = now; sendFloor(); }
+  };
   const followBar = () => {
     clearInterval(riseTimer);
     riseTimer = null;
     rise = area?.rise?.() ?? 0;
-    if (!area?.rise) return;
-    riseTimer = setInterval(() => {
-      if (!win || !win.isVisible()) return;
-      const now = area.rise();
-      if (now !== rise) { rise = now; sendFloor(); }
-    }, BAR_EVERY_MS);
+    if (area?.rise && !BAR_ON_CURSOR) riseTimer = setInterval(() => { if (win?.isVisible()) readBar(); }, BAR_EVERY_MS);
   };
   /**
    * Every click passes through while the tray says so or the second setting meets a fullscreen window,
@@ -459,6 +461,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       const at = inside ? { x: pt.x - b.x, y: pt.y - b.y } : null;
       win.webContents.send('pet:cursor', at);
       mouse.tick();
+      if (BAR_ON_CURSOR) readBar();
     }, CURSOR_EVERY_MS);
     // Windows: every topmost window shares one band ordered by activation, so a topmost window that takes
     // the foreground (a borderless full screen game) goes over the pet. The pet asserts topmost again each
