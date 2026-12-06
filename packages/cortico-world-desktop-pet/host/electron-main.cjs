@@ -33,6 +33,7 @@ const { createWindowSource, ledgesFrom, windowsFrom } = require('./windows.cjs')
 const { createAppStoreRule } = require('./app-store.cjs');
 const { coverArea, createScreenBars } = require('./screen-bars.cjs');
 const { watchRenderer } = require('./renderer-gone.cjs');
+const { showInPlace } = require('./show-in-place.cjs');
 
 /** A line the World logs as a warning (src/window-host.ts); other lines of this process are logged at debug. */
 const warn = (line) => console.log(`[warn] ${line}`);
@@ -377,6 +378,9 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
 
   const place = () => { if (win) cover(display()); };
 
+  /** Shows the window over the area it was last given (`area`, see show-in-place.cjs). */
+  const show = () => showInPlace(win, { x: area.x, y: area.y, width: area.width, height: area.height });
+
   /**
    * Windows: when the scale of the window's display changes, the window resizes itself to the rect
    * WM_DPICHANGED suggests (its size times the ratio of the two scales), and setBounds changes nothing
@@ -424,7 +428,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     win.setIgnoreMouseEvents(true, { forward: FORWARD_MOVES });
     guard(win.webContents);
-    win.once('ready-to-show', () => win.showInactive());
+    win.once('ready-to-show', show);
     if (process.platform === 'win32') {
       metricsScale = display().scaleFactor;
       win.hookWindowMessage(WM_DPICHANGED, () => rescaled('dpi'));
@@ -478,7 +482,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       const own = hwndOf(win), cur = foreground.current();
       const covered = (hideWhenFullscreen || passWhenFullscreen || fadeWhenFullscreen) && !!fullscreen?.(cur, own);
       if (covered && hideWhenFullscreen && !autoHidden && win.isVisible()) { autoHidden = true; win.hide(); }
-      else if (!(covered && hideWhenFullscreen) && autoHidden) { autoHidden = false; win.showInactive(); }
+      else if (!(covered && hideWhenFullscreen) && autoHidden) { autoHidden = false; show(); }
       const through = covered && passWhenFullscreen;
       if (through !== fullscreenThrough) { fullscreenThrough = through; lockMouse(); win.webContents.send('pet:fullscreenThrough', through); }
       const faded = covered && fadeWhenFullscreen;
@@ -597,7 +601,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (!withTray) return;
     tray = new Tray(trayIcon());
     await buildTrayMenu();
-    tray.on('click', () => { if (win) { releaseAutoHidden(); (win.isVisible() ? win.hide() : win.showInactive()); } });
+    tray.on('click', () => { if (win) { releaseAutoHidden(); (win.isVisible() ? win.hide() : show()); } });
   });
   /** The tray's tooltip and menu in the language the page last reported. */
   async function buildTrayMenu() {
@@ -606,7 +610,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (want !== language || !tray) return;
     tray.setToolTip(t['pet.title']);
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: t['host.show'], click: () => { releaseAutoHidden(); if (!win) create(); else win.showInactive(); } },
+      { label: t['host.show'], click: () => { releaseAutoHidden(); if (!win) create(); else show(); } },
       { label: t['host.hide'], click: () => { releaseAutoHidden(); if (win) win.hide(); } },
       { label: t['host.dress'], click: () => openDress() },
       { type: 'separator' },
