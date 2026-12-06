@@ -1476,7 +1476,7 @@ describe('World library and catalog', () => {
   it('reports a save the deployment refused', async () => {
     await openWorlds({ layoutSaveStatus: 500 });
     expect(lastLayout()).toBeDefined();
-    expect(document.querySelector('.toast.bad').textContent).toContain('磁盘已满');
+    await vi.waitFor(() => expect(document.querySelector('.toast.bad')?.textContent).toContain('磁盘已满'));
   });
   it('still sends a change made just before the page is left', async () => {
     const { root, ctx, lifecycle } = await openWorlds();
