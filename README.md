@@ -226,7 +226,7 @@ In **World extensions → Extension market** you can search for Worlds, filter b
 
 A newly installed extension shows up under **Applies on restart**; click **Restart process** to load it. In **My Worlds** you can:
 
-- group Worlds and drag them into order, and the sidebar follows the same order;
+- group Worlds and drag them into order, and the sidebar follows the same order; the layout is kept in `home/companion/world-layout.json` in the data folder, and the ⋯ menu beside **New group** exports it to a file and imports one, say on another computer;
 - click a World's name or avatar to see its details and open its configuration;
 - hide a World from the sidebar, keep it running but hide its tools and messages from Coo, or stop, restart or delete it.
 
