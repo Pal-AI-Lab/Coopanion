@@ -275,12 +275,14 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       basic.append(ui.field(S.module, module), ui.msgline(S.fixedModule));
     }
     else {
-      const select = ui.select({ value: editing.entry.kind, options: [{ value: '', label: '—' }, ...modules.map(module => ({ value: module.id, label: module.title }))],
+      const select = ui.select({ value: editing.entry.kind, options: [{ value: '', label: S.modulePlaceholder }, ...modules.map(module => ({ value: module.id, label: module.title }))],
         onChange: kind => {
           const module = modules.find(module => module.id === kind);
           editing.entry = { kind, baseUrl: module?.defaultBaseUrl ?? '', spec: { model: '', thinking: module?.reasoningTiers[0]?.thinking ?? true, ...(module?.reasoningTiers[0]?.effort ? { reasoningEffort: module.reasoningTiers[0].effort } : {}) } };
           editing.raw = {}; change(); run(render);
         } });
+      select.classList.add('connection-module-select');
+      select.options[0].dataset.placeholder = 'true';
       select.setAttribute('aria-label', S.module);
       const moduleField = ui.field(S.module + ' *', select);
       const required = ui.h('span', 'connection-module-hint', editing.entry.kind ? '' : S.chooseModule);
