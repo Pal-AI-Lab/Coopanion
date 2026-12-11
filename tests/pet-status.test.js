@@ -1005,6 +1005,19 @@ describe("closing Coo's line with a click", () => {
     expect(p.bubble.classList.contains('ask')).toBe(true);
     expect(p.bubble.hidden).toBe(false);
   });
+
+  it('writes out the rest of a question still typing, and its options show in the next frame', () => {
+    const p = page();
+    const question = '可以往命令行窗口输入这些文字吗：一二三四五六七八九十一二三四五六七八九十';
+    p.onOrder({ t: 'confirm', id: 'k', question, options: ['可以', '这次不行'] });
+    p.step(.01); p.step(.1);
+    expect(p.bubble.querySelector('.b-text').textContent.length).toBeLessThan(question.length);
+    expect(p.bubble.querySelectorAll('.b-opt')).toHaveLength(0);
+    click(p);
+    p.step(.01);
+    expect(p.bubble.querySelector('.b-text').textContent).toBe(question);
+    expect([...p.bubble.querySelectorAll('.b-opt span')].map((s) => s.textContent)).toEqual(['可以', '这次不行']);
+  });
 });
 
 describe('the alert for a confirmation', () => {
