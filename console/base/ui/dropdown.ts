@@ -13,7 +13,7 @@ const LIST_ATTR = 'data-combo-list';
 const EDGE = 8;
 
 type Field = HTMLInputElement | HTMLSelectElement;
-interface Item { value: string; label: string; disabled: boolean }
+interface Item { value: string; label: string; disabled: boolean; placeholder?: boolean }
 
 export function mountDropdowns(doc: Document, signal: AbortSignal): void {
   const win = doc.defaultView!;
@@ -45,7 +45,7 @@ export function mountDropdowns(doc: Document, signal: AbortSignal): void {
     return target;
   };
   const itemsOf = (el: Field): Item[] => {
-    if (isSelect(el)) return [...el.options].map(option => ({ value: option.value, label: option.label || option.text, disabled: option.disabled }));
+    if (isSelect(el)) return [...el.options].map(option => ({ value: option.value, label: option.label || option.text, disabled: option.disabled, placeholder: option.dataset.placeholder === 'true' }));
     const list = doc.getElementById(el.getAttribute(LIST_ATTR) ?? '');
     const values = list ? [...new Set([...list.querySelectorAll('option')].map(option => option.value).filter(Boolean))] : [];
     return values.map(value => ({ value, label: value, disabled: false }));
@@ -88,7 +88,7 @@ export function mountDropdowns(doc: Document, signal: AbortSignal): void {
     field = el; items = shown; active = -1;
     box.replaceChildren(...shown.map((item, index) => {
       const row = doc.createElement('div');
-      row.className = 'combo-option';
+      row.className = item.placeholder ? 'combo-option is-placeholder' : 'combo-option';
       row.id = `combo-option-${index}`;
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', String(item.value === el.value));
