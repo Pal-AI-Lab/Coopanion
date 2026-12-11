@@ -4,11 +4,10 @@ import { describe, expect, it } from 'vitest';
 /** `host/` is plain CommonJS outside the TypeScript project: coverArea is reached through this facade. */
 const require_ = createRequire(import.meta.url);
 interface Rect { x: number; y: number; width: number; height: number }
-interface Bar { size: number; reach: (() => number) | null }
+interface Bar { size: number; reach: () => number }
 type Edges = Partial<Record<'left' | 'top' | 'right' | 'bottom', Bar>>;
 interface Area extends Rect { below: number; rise: (() => number) | null; barTop: number | null }
-const { coverArea, dockSize, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
-  dockSize: (tile: number) => number;
+const { coverArea, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
   coverArea: (d: { bounds: Rect; workArea: Rect }, overTaskbar: boolean, bars: { on(d: unknown): Edges } | null, platform?: string) => Area;
   AUTOHIDE_TASKBAR_GAP: number;
 };
@@ -51,25 +50,10 @@ describe('coverArea', () => {
     expect(top.barTop).toBeNull();
   });
 
-  it('keeps off a bottom bar whose place cannot be read for its whole size, from the display edge', () => {
-    const dock = bars({ bottom: { size: 64, reach: null } });
-    const a = coverArea(whole, true, dock, 'darwin');
-    expect(rect(a)).toEqual({ ...bounds, height: 1440 - 64 });
-    expect(a.rise).toBeNull();
-    // a work area that already keeps a few points off that edge
-    expect(rect(coverArea({ bounds, workArea: { ...bounds, height: 1436 } }, true, dock, 'darwin'))).toEqual(rect(a));
-  });
-
   it('leaves an edge alone where the work area stops short of the display', () => {
     const d = { bounds, workArea: { ...bounds, height: 1392 } };
     const a = coverArea(d, false, bars({ bottom: { size: 48, reach: () => 48 } }), 'win32');
     expect(rect(a)).toEqual(d.workArea);
     expect(a.rise!()).toBe(0);
-  });
-});
-
-describe('dockSize', () => {
-  it('adds the margin the Dock keeps round its icons, wider from 48 points up', () => {
-    expect([16, 37, 47, 48, 56].map(dockSize)).toEqual([36, 57, 67, 74, 82]);
   });
 });

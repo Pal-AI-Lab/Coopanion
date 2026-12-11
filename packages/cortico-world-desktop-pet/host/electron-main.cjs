@@ -33,7 +33,6 @@ const { createWindowSource, ledgesFrom, windowsFrom } = require('./windows.cjs')
 const { createAppStoreRule } = require('./app-store.cjs');
 const { coverArea, createScreenBars } = require('./screen-bars.cjs');
 const { watchRenderer } = require('./renderer-gone.cjs');
-const { showInPlace } = require('./show-in-place.cjs');
 
 /** A line the World logs as a warning (src/window-host.ts); other lines of this process are logged at debug. */
 const warn = (line) => console.log(`[warn] ${line}`);
@@ -322,7 +321,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     riseTimer = on ? setInterval(readBar, BAR_EVERY_MS) : null;
   };
   /** The pointer `pt` over the band the bottom bar covers once out, or that bar out. */
-  const barNear = (pt) => rise > 0 || (area.barTop !== null && pt.y >= area.barTop && pt.x >= area.x && pt.x < area.x + area.width);
+  const barNear = (pt) => rise > 0 || (pt.y >= area.barTop && pt.x >= area.x && pt.x < area.x + area.width);
   /**
    * Every click passes through while the tray says so or the second setting meets a fullscreen window,
    * except while the page lends them to the pet (the click-through pause key held, the typing box open).
@@ -378,8 +377,15 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
 
   const place = () => { if (win) cover(display()); };
 
-  /** Shows the window over the area it was last given (`area`, see show-in-place.cjs). */
-  const show = () => showInPlace(win, { x: area.x, y: area.y, width: area.width, height: area.height });
+  /**
+   * Shows the window without focus. macOS with Stage Manager on moves a window that reaches over the Dock or Stage
+   * Manager's strip of app thumbnails off them as it comes on screen, keeping its size, so a window as wide as the
+   * display then reaches past its far edge; the rect set once the window is on screen holds.
+   */
+  const show = () => {
+    win.showInactive();
+    if (process.platform === 'darwin') win.setBounds({ x: area.x, y: area.y, width: area.width, height: area.height });
+  };
 
   /**
    * Windows: when the scale of the window's display changes, the window resizes itself to the rect

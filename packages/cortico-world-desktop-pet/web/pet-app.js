@@ -23,7 +23,7 @@ import { accentColors, announcePainted, bubbleCss, dressFloor, glowColor, lightW
 import { bindAppearance } from './appearance.js';
 import { createMic } from './mic.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
-import { cssMs, growFrom } from './motion-frames.js';
+import { approachShare, cssMs, growFrom } from './motion-frames.js';
 import { showHide } from './show-hide.js';
 import { motionLevel, setMotionChoice, watchMotion } from './motion-level.js';
 import { mountHints, tipOf, tipWithoutNote } from './hints.js';
@@ -103,22 +103,22 @@ else ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, ()
  */
 const floor = { below: 0, rise: 0, clip: false };
 /**
- * The rise as the floor follows it: it closes on the reported one at RISE_RATE a second (63% in a 20th of a second),
- * smoothing the steps a bar comes out and hides in (about 30 a second). At low motion it takes the reported one at once.
+ * The rise as the floor follows it: it closes on the reported one at RISE_RATE a second (motion-frames.js
+ * `approachShare`: 63% in a 20th of a second, at once at low motion), smoothing the steps a bar comes out and hides
+ * in (about 30 a second).
  */
 let riseShown = 0;
 const RISE_RATE = 20;
 const floorGap = () => (host ? 2 + floor.below + riseShown : 48);
-/** The lowest the menu, the hover buttons, the sliders and the look wheel reach: the top of a taskbar under the window, or its bottom. */
-const uiBottom = () => innerHeight - floor.below - riseShown;
+/** The lowest the menu, the hover buttons, the sliders and the look wheel reach: the top of a bar that is out, else the window's bottom. */
+const uiBottom = () => innerHeight - (riseShown > 0 ? floor.below + riseShown : 0);
 /** Whether page point `p` is over a bar the figure is not drawn over. */
 const overBar = (p) => floor.clip && p.y >= uiBottom();
 const clipFigure = () => { stage.style.clipPath = floor.clip && riseShown > 0 ? `inset(0 0 ${f(innerHeight - uiBottom())}px 0)` : ''; };
 /** Moves the shown rise toward the reported one; true while it moved. */
 function stepRise(dt) {
   if (riseShown === floor.rise) return false;
-  const k = motionLevel(globalThis.window) === 'low' ? 1 : Math.min(1, dt * RISE_RATE);
-  riseShown += (floor.rise - riseShown) * k;
+  riseShown += (floor.rise - riseShown) * approachShare(RISE_RATE, dt);
   if (Math.abs(floor.rise - riseShown) < .5) riseShown = floor.rise;
   clipFigure();
   return true;

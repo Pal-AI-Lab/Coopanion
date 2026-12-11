@@ -5,14 +5,10 @@
  *
  * `createScreenBars({ screen, systemPreferences })` returns null where no such bar can be read (Linux, or koffi not
  * loading), else `{ on(display), watch(cb) }`: the bars on that display's edges as `{ left, top, right, bottom }`,
- * each null or `{ size, reach }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now,
- * 0 while hidden; null where that cannot be read. `watch(cb)`: `cb` is called when the bars may have changed without the
+ * each absent or `{ size, reach }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now,
+ * 0 while hidden. `watch(cb)`: `cb` is called when the bars may have changed without the
  * work area changing (Explorer or the Dock restarted, the Dock's settings changed), for the window to be placed again.
  */
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-
 const EDGES = ['left', 'top', 'right', 'bottom'];
 
 /**
@@ -33,9 +29,8 @@ const OVERHANG_GAP = 3;
 
 /**
  * The part of display `d` the window covers, `{ x, y, width, height, below, rise, barTop }`: its work area, kept off the
- * bars of `bars.on(d)`. A bar on the left, top or right is kept off for its whole size, and so is a bottom bar whose
- * reach cannot be read; a bottom bar whose reach can be read comes out over the window, which ends
- * AUTOHIDE_TASKBAR_GAP short of the display's bottom.
+ * bars of `bars.on(d)`. A bar on the left, top or right is kept off for its whole size; a bottom bar comes out over
+ * the window, which ends AUTOHIDE_TASKBAR_GAP short of the display's bottom.
  * On Windows with `overTaskbar`, over a taskbar at the bottom it reaches down past the work area by `below` DIP, so
  * what a figure draws under the floor (legs hanging over the edge while it sits) shows over the taskbar; the page
  * keeps the floor at the work area's bottom. `rise()`: how far a bottom bar that comes out over the window reaches
@@ -49,10 +44,10 @@ function coverArea(d, overTaskbar, bars, platform = process.platform) {
   if (on.left) left = Math.max(left, b.x + on.left.size);
   if (on.top) top = Math.max(top, b.y + on.top.size);
   if (on.right) right = Math.min(right, b.x + b.width - on.right.size);
-  if (on.bottom) bottom = Math.min(bottom, b.y + b.height - (on.bottom.reach ? AUTOHIDE_TASKBAR_GAP : on.bottom.size));
+  if (on.bottom) bottom = Math.min(bottom, b.y + b.height - AUTOHIDE_TASKBAR_GAP);
   const strip = b.y + b.height - bottom;
   const below = overTaskbar && platform === 'win32' ? Math.max(0, strip - OVERHANG_GAP) : 0;
-  const bar = on.bottom?.reach ? on.bottom : null;
+  const bar = on.bottom ?? null;
   const rise = bar && (() => Math.max(0, Math.round(bar.reach() - strip)));
   return { x: left, y: top, width: right - left, height: bottom - top + below, below, rise, barTop: bar ? b.y + b.height - bar.size : null };
 }
@@ -61,12 +56,13 @@ function coverArea(d, overTaskbar, bars, platform = process.platform) {
  * Windows: the app bars that hide themselves, by ABM_GETAUTOHIDEBAREX for each edge of the display's monitor. Their
  * places are measured in the monitor's own pixels: a hidden bar lies almost wholly off it, maybe on a neighbour with
  * another scale.
- * A bar's window goes away when Explorer restarts, and the new one comes a moment later without the work area
- * changing: once `reach()` finds its window gone, the edge is asked again every RECOVER_MS until a bar with another
- * window is there, for at most RECOVER_FOR_MS, and then the watcher is called.
+ * A bar's window goes away when Explorer restarts, and the new one comes later without the work area changing:
+ * while `reach()` finds its window gone it is 0, and the edge is asked again every RELOOK_MS until a bar with a
+ * window is there; then the watcher is called.
  */
 function windowsBars(screen) {
-  const RECOVER_MS = 500, RECOVER_FOR_MS = 10000;
+  /** Milliseconds between the searches for a bar's new window while the last one is gone. Each is a message to Explorer, and `reach()` is read every 15 ms. */
+  const RELOOK_MS = 500;
   const koffi = require('koffi');
   const shell32 = koffi.load('shell32.dll'), user32 = koffi.load('user32.dll');
   const RECT = koffi.struct('PetBarRect', { left: 'int32_t', top: 'int32_t', right: 'int32_t', bottom: 'int32_t' });
@@ -77,18 +73,7 @@ function windowsBars(screen) {
   const rectOf = (hwnd) => { const r = {}; return GetWindowRect(hwnd, r) ? r : null; };
   /** The window of the bar that hides on edge `i` of the monitor whose pixel rect is `m`, 0 for none. */
   const barOn = (m, i) => SHAppBarMessage(ABM_GETAUTOHIDEBAREX, { cbSize: koffi.sizeof(APPBARDATA), hWnd: null, uCallbackMessage: 0, uEdge: i, rc: m, lParam: 0 });
-  let changed = () => {}, recovering = null;
-  const recover = (m, i, gone) => {
-    if (recovering) return;
-    const until = Date.now() + RECOVER_FOR_MS;
-    recovering = setInterval(() => {
-      const now = barOn(m, i);
-      if ((!now || String(now) === String(gone) || !rectOf(now)) && Date.now() < until) return;
-      clearInterval(recovering);
-      recovering = null;
-      changed();
-    }, RECOVER_MS);
-  };
+  let changed = () => {}, lookedAt = 0;
   return {
     on(d) {
       const px = screen.dipToScreenRect(null, d.bounds), scale = d.scaleFactor;
@@ -102,8 +87,14 @@ function windowsBars(screen) {
         const size = (edge === 'left' || edge === 'right' ? r.right - r.left : r.bottom - r.top) / scale;
         const reach = () => {
           const now = rectOf(hwnd);
-          if (!now) { recover(m, i, hwnd); return 0; }
-          return Math.min(size, Math.max(0, depth(now, edge) / scale));
+          if (now) return Math.min(size, Math.max(0, depth(now, edge) / scale));
+          if (Date.now() - lookedAt >= RELOOK_MS) {
+            lookedAt = Date.now();
+            const next = barOn(m, i);
+            // after this read returns: the watcher places the window, which reads `reach()` itself
+            if (next && rectOf(next)) setImmediate(changed);
+          }
+          return 0;
         };
         out[edge] = { size, reach };
       });
@@ -208,18 +199,15 @@ function dockNative() {
  * reaches that edge of). Its size is estimated from its icon size (`dockSize`); the Dock reports neither. `reach()`
  * is that size while the Dock's window is on screen over the display, 0 while it is not. Null when koffi does not load.
  * Magnified icons reach higher, over the pet window, which sits below the Dock level.
- * The settings are read again when System Settings posts `com.apple.dock.prefchanged`, when the Dock's preferences
- * file is written (`defaults write`), when the work area changes (the Dock set to hide or to stay), and when `reach()`
- * finds the Dock's windows replaced (the Dock restarted). A `display-metrics-changed` listener added after
- * createScreenBars sees the new reading.
+ * The settings are read again when System Settings posts `com.apple.dock.prefchanged`, when the work area changes
+ * (the Dock set to hide or to stay), and when `reach()` finds the Dock's windows replaced (the Dock restarted). A
+ * `display-metrics-changed` listener added after createScreenBars sees the new reading.
  */
 function macBars(screen, systemPreferences) {
   /** The Dock's icon size while `tilesize` is unset. */
   const TILE_DEFAULT = 48;
   /** Milliseconds between the searches for the Dock's windows while those last found are gone. */
   const RELIST_MS = 500;
-  /** Milliseconds the preferences file is left to settle after it is written, before the settings are read. */
-  const SETTLE_MS = 100;
   const native = dockNative();
   if (!native) return null;
   let dock = null, ids = [], listedAt = 0, changed = () => {};
@@ -229,23 +217,10 @@ function macBars(screen, systemPreferences) {
     const { autohide, edge, tile } = native.settings();
     dock = autohide && EDGES.includes(edge) ? { edge, size: dockSize(tile ?? TILE_DEFAULT) } : null;
   };
-  // the Dock writes its preferences file itself too, as its recent apps change
-  const reload = () => {
-    const was = JSON.stringify([dock, ids]);
-    load();
-    if (JSON.stringify([dock, ids]) !== was) changed();
-  };
+  const reload = () => { load(); changed(); };
   load();
-  systemPreferences?.subscribeNotification('com.apple.dock.prefchanged', reload);
-  screen?.on('display-metrics-changed', load);
-  let settle = null;
-  try {
-    fs.watch(path.join(os.homedir(), 'Library', 'Preferences'), (_e, name) => {
-      if (name !== 'com.apple.dock.plist') return;
-      clearTimeout(settle);
-      settle = setTimeout(reload, SETTLE_MS);
-    }).unref();
-  } catch { /* unwatched: the notification and the work area still tell of changes */ }
+  systemPreferences.subscribeNotification('com.apple.dock.prefchanged', reload);
+  screen.on('display-metrics-changed', load);
   const over = (r, b) => r.x === b.x && r.y === b.y && r.width === b.width && r.height === b.height;
   // the windows of a Dock that restarted are new ones, and come a moment after it does
   const replaced = () => {
@@ -279,4 +254,4 @@ function createScreenBars({ screen, systemPreferences }) {
   }
 }
 
-module.exports = { coverArea, createScreenBars, dockSize, AUTOHIDE_TASKBAR_GAP };
+module.exports = { coverArea, createScreenBars, AUTOHIDE_TASKBAR_GAP };
