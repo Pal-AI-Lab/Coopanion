@@ -5,6 +5,7 @@
 
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import type { ToolSchemaDoc } from '../../features/live/protocol.ts';
+import { estimateTokens } from '../../lib/protocol/open-responses/tokens.ts';
 import { S } from './strings.ts';
 
 /** schema 节点的类型名。联合/枚举/组合都给一个能读的词,不返回空。 */
@@ -82,10 +83,12 @@ function groupTools(
   ];
 }
 
-/** 卡片与它的可搜文本(筛选时按这一串比对)。 */
+/** 卡片、它的可搜文本(筛选时按这一串比对)与估算 token。 */
 interface CardEntry {
   el: HTMLElement;
   haystack: string;
+  /** 按 Core 估工具表的口径:名字、说明、参数序列化后按字符估算。 */
+  tokens: number;
 }
 
 function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
@@ -146,7 +149,8 @@ function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
   const haystack = `${schema.name} ${schema.description || ''} ${rows
     .map((r) => `${r.path} ${r.description}`)
     .join(' ')}`.toLocaleLowerCase();
-  return { el: card, haystack };
+  const tokens = estimateTokens(JSON.stringify({ name: schema.name, description: schema.description, parameters: schema.parameters }));
+  return { el: card, haystack, tokens };
 }
 
 export interface ToolsView {
@@ -173,20 +177,24 @@ export function createToolsView(ui: WebUi): ToolsView {
   const noteLine = ui.msgline('');
   sheet.body.append(bar, noteLine, groups);
 
-  /** 分栏与卡片,筛选时按这两张表逐个开关,不重建 DOM;分栏标题旁的数目随筛选变。 */
+  /** 分栏与卡片,筛选时按这两张表逐个开关,不重建 DOM;分栏标题旁的数目与估算 token 随筛选变。 */
   let sections: Array<{ el: HTMLElement; count: HTMLElement; cards: CardEntry[] }> = [];
 
   function applyFilter(raw: string): void {
     const q = raw.trim().toLocaleLowerCase();
     for (const sec of sections) {
       let shown = 0;
+      let tokens = 0;
       for (const card of sec.cards) {
         const hit = !q || card.haystack.includes(q);
         card.el.classList.toggle('hidden', !hit);
-        if (hit) shown++;
+        if (hit) {
+          shown++;
+          tokens += card.tokens;
+        }
       }
       sec.el.classList.toggle('hidden', shown === 0);
-      sec.count.textContent = S.toolCount(shown);
+      sec.count.textContent = `${S.toolCount(shown)} · ${S.toolTokens(ui.fmt.count(tokens))}`;
     }
   }
 
@@ -206,7 +214,7 @@ export function createToolsView(ui: WebUi): ToolsView {
         const head = ui.h('button', 'toolgroup-head');
         head.type = 'button';
         head.setAttribute('aria-expanded', 'true');
-        const count = ui.h('span', 'toolgroup-count', S.toolCount(tools.length));
+        const count = ui.h('span', 'toolgroup-count');
         head.append(ui.h('span', 'gt', name), count, ui.h('span', 'grow'), ui.h('span', 'toolgroup-sign'));
         const list = ui.h('div', 'toolgroup-list');
         head.addEventListener('click', () => {
