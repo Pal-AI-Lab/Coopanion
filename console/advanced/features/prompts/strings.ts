@@ -91,23 +91,21 @@ const zh = {
 
   // editor.ts
   saveHintDirty: '按 Ctrl+S 保存',
-  findPlaceholder: "查找",
-  replacePlaceholder: "替换为",
-  findToggleReplace: "替换",
-  findPrevious: "上一个 (Shift+Enter)",
-  findNext: "下一个 (Enter)",
-  findClose: "关闭 (Esc)",
-  replaceOne: "替换 (Enter)",
-  replaceAll: "全部替换 (Ctrl+Alt+Enter)",
-  /** `at` is 0 while the selection is on no match; no match at all reads 0 / 0. */
-  findCount: (at: number, total: number) => `${at} / ${total}`,
-  findNone: "无结果",
-  findMatchCase: "区分大小写",
-  findWholeWord: "全字匹配",
-  findRegexp: "使用正则表达式",
-  findInvalid: "正则表达式无效",
+  findPlaceholder: '查找',
+  replacePlaceholder: '替换为',
+  findToggleReplace: '替换',
+  findPrevious: '上一个 (Shift+Enter)',
+  findNext: '下一个 (Enter)',
+  findClose: '关闭 (Esc)',
+  replaceOne: '替换 (Enter)',
+  replaceAll: '全部替换 (Ctrl+Alt+Enter)',
+  findNone: '无结果',
+  findMatchCase: '区分大小写',
+  findWholeWord: '全字匹配',
+  findRegexp: '使用正则表达式',
+  findInvalid: '正则表达式无效',
   /** CodeMirror's text for the completion list, keyed by its English source text. */
-  editorPhrases: { Completions: "补全列表" } as Record<string, string>,
+  editorPhrases: { Completions: '补全列表' } as Record<string, string>,
 };
 
 export const en: typeof zh = {
@@ -192,23 +190,21 @@ export const en: typeof zh = {
 
   // editor.ts
   saveHintDirty: 'Ctrl+S to save',
-  findPlaceholder: "Find",
-  replacePlaceholder: "Replace with",
-  findToggleReplace: "Replace",
-  findPrevious: "Previous (Shift+Enter)",
-  findNext: "Next (Enter)",
-  findClose: "Close (Esc)",
-  replaceOne: "Replace (Enter)",
-  replaceAll: "Replace all (Ctrl+Alt+Enter)",
-  /** `at` is 0 while the selection is on no match; no match at all reads 0 / 0. */
-  findCount: (at: number, total: number) => `${at} / ${total}`,
-  findNone: "No results",
-  findMatchCase: "Match case",
-  findWholeWord: "Match whole word",
-  findRegexp: "Use regular expression",
-  findInvalid: "Invalid regular expression",
+  findPlaceholder: 'Find',
+  replacePlaceholder: 'Replace with',
+  findToggleReplace: 'Replace',
+  findPrevious: 'Previous (Shift+Enter)',
+  findNext: 'Next (Enter)',
+  findClose: 'Close (Esc)',
+  replaceOne: 'Replace (Enter)',
+  replaceAll: 'Replace all (Ctrl+Alt+Enter)',
+  findNone: 'No results',
+  findMatchCase: 'Match case',
+  findWholeWord: 'Match whole word',
+  findRegexp: 'Use regular expression',
+  findInvalid: 'Invalid regular expression',
   /** CodeMirror's text for the completion list, keyed by its English source text. */
-  editorPhrases: { Completions: "Completions" } as Record<string, string>,
+  editorPhrases: { Completions: 'Completions' } as Record<string, string>,
 };
 
 export const S = pick({

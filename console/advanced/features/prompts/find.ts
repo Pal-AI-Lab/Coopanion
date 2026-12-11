@@ -217,8 +217,8 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
     const at = all.findIndex((m) => m.from === from && m.to === to);
     const none = !!findInput.value && !all.length;
     const invalid = !!findInput.value && !!find && !find.query.valid;
-    // Always "n / total", the same in every language: no match reads "0 / 0" and the words go to the tooltip.
-    count.textContent = findInput.value ? S.findCount(at + 1, all.length) : '';
+    // "n / total" in every language, n being 0 while the selection is on no match; the words go to the tooltip.
+    count.textContent = findInput.value ? `${at + 1} / ${all.length}` : '';
     count.title = invalid ? S.findInvalid : none ? S.findNone : '';
     count.classList.toggle('is-none', none);
     findWrap.classList.toggle('is-none', none);
@@ -255,7 +255,6 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
   }
   /** `focus` returns the keyboard to the text; not when the box closes because its section folded or went away. */
   function close(focus = true): void {
-    if (track.hidden) return;
     track.hidden = true;
     section = null;
     view.dispatch({ effects: setFind.of(null) });

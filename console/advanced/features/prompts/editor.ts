@@ -7,6 +7,7 @@ import {
 } from '@codemirror/commands';
 import { selectNextOccurrence } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { createFind, findExtension, findUnits, REPLACE_KEY } from './find.ts';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';
@@ -57,8 +58,6 @@ const flashField = StateField.define<{ index: number; n: number }>({
     return value;
   },
 });
-/** Longer than the `section-refused` animation in prompts.css. */
-const FLASH_MS = 600;
 const blockField = StateField.define<BlockRange[]>({
   create: () => [],
   update(value, tr) {
@@ -301,7 +300,8 @@ function variableCompletions(context: CompletionContext): CompletionResult | nul
   const block = blocks[sectionAt(blocks, context.pos)];
   if (!block?.block.sourceKey || block.collapsed || !block.block.vars?.length) return null;
   const from = context.pos - /[\w.]*$/.exec(typed.text)![0].length;
-  const closed = /^\s*\}\}/.test(context.state.doc.sliceString(context.pos, context.pos + 8));
+  const line = context.state.doc.lineAt(context.pos);
+  const closed = /^\s*\}\}/.test(line.text.slice(context.pos - line.from));
   return {
     from,
     validFor: /^[\w.]*$/,
@@ -389,7 +389,6 @@ export function createPrefixEditor(options: {
   headers?: boolean;
 }) {
   let last = new Map<string, string>();
-  let disposed = false;
   let find: ReturnType<typeof createFind> | undefined;
   const view = new EditorView({
     parent: options.parent,
@@ -429,14 +428,15 @@ export function createPrefixEditor(options: {
           if (effect.is(setCollapsed)) options.onFold(effect.value.index, effect.value.collapsed);
           if (effect.is(flashSection)) {
             const n = update.state.field(flashField).n;
-            setTimeout(() => { if (!disposed && view.state.field(flashField).n === n) view.dispatch({ effects: clearFlash.of(null) }); }, FLASH_MS);
+            // the `section-refused` animation in prompts.css lasts --motion-slow
+            setTimeout(() => { if (view.state.field(flashField).n === n) view.dispatch({ effects: clearFlash.of(null) }); }, cssMs(view.dom, '--motion-slow', 280));
           }
         }
         const searched = find?.section();
         if (searched) {
           // The box closes when its section folds or leaves the page; the editor cannot dispatch while it updates.
           const block = update.state.field(blockField).find((b) => sectionKey(b) === searched);
-          if (!block || block.collapsed) queueMicrotask(() => { if (!disposed) find!.close(false); });
+          if (!block || block.collapsed) queueMicrotask(() => find!.close(false));
           else { find!.refresh(); if (update.docChanged || update.geometryChanged) find!.place(); }
         }
         if (update.docChanged) options.onHistory?.();
@@ -581,6 +581,6 @@ export function createPrefixEditor(options: {
       return blocks.map((r, index) => ({ top: tops[index], height: (tops[index + 1] ?? view.contentDOM.getBoundingClientRect().height) - tops[index], collapsed: r.collapsed, padding: r.padding }));
     },
     contentTop: () => view.contentDOM.getBoundingClientRect().top,
-    dispose() { disposed = true; view.destroy(); },
+    dispose: () => view.destroy(),
   };
 }
