@@ -1,6 +1,8 @@
 ; An active transaction owns new/ and old/. Before apply, any files in old/ can
 ; go straight back. After apply starts, recovery first moves the new files back
 ; out of the way. After commit, recovery only finishes registration.
+; ${If} ${Errors} clears the error flag, so a check that leaves the failure to
+; its caller sets the flag again before it returns.
 !include "TextFunc.nsh"
 !include "nsProcess.nsh"
 Var updateDir
@@ -145,6 +147,7 @@ FunctionEnd
   ClearErrors
   FileOpen $0 "$updateDir\${NAME}" w
   ${If} ${Errors}
+    SetErrors
     Return
   ${EndIf}
   FileWrite $0 "${VALUE}"
@@ -219,6 +222,7 @@ Function ${PREFIX}CleanRetired
     Delete "$cleanupDir\version"
     Delete "$cleanupDir\desktop"
     ${If} ${Errors}
+      SetErrors
       Return
     ${EndIf}
     Delete "$cleanupDir\owned"
@@ -252,10 +256,12 @@ Function RecoverInstallation
       StrCpy $moveTo "$updateDir\new"
       Call MoveProgramFiles
       ${If} ${Errors}
+        SetErrors
         Return
       ${EndIf}
       Call MarkRestore
       ${If} ${Errors}
+        SetErrors
         Return
       ${EndIf}
     ${EndIf}
@@ -263,6 +269,7 @@ Function RecoverInstallation
     StrCpy $moveTo "$INSTDIR"
     Call MoveProgramFiles
     ${If} ${Errors}
+      SetErrors
       Return
     ${EndIf}
   ${EndIf}
@@ -274,6 +281,7 @@ Function VerifyPayload
   FileOpen $0 "$updateDir\new\coopanion-payload.sha256" r
   ${If} ${Errors}
     StrCpy $failedFile "coopanion-payload.sha256"
+    SetErrors
     Return
   ${EndIf}
 
