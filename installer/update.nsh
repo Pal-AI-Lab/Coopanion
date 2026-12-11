@@ -238,6 +238,7 @@ Function RetireTransaction
   ClearErrors
 FunctionEnd
 
+; ${If} ${Errors} clears the error flag; the checks here set it again for the caller.
 Function RecoverInstallation
   ClearErrors
   ${If} ${FileExists} "$updateDir\commit"
@@ -252,10 +253,12 @@ Function RecoverInstallation
       StrCpy $moveTo "$updateDir\new"
       Call MoveProgramFiles
       ${If} ${Errors}
+        SetErrors
         Return
       ${EndIf}
       Call MarkRestore
       ${If} ${Errors}
+        SetErrors
         Return
       ${EndIf}
     ${EndIf}
@@ -263,6 +266,7 @@ Function RecoverInstallation
     StrCpy $moveTo "$INSTDIR"
     Call MoveProgramFiles
     ${If} ${Errors}
+      SetErrors
       Return
     ${EndIf}
   ${EndIf}
