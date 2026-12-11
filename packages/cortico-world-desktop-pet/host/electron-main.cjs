@@ -4,7 +4,7 @@
  * Run as `electron electron-main.cjs --pet-url=http://127.0.0.1:<port>/pet`, or call
  * `runPetHost({ url, parentPid })` from an app's own main process. With `--parent-pid=<pid>`
  * the window closes once that process exits. The window covers the work area of one display
- * (the primary one at start), short of the edge an auto-hidden taskbar waits on, is transparent
+ * (the primary one at start), kept off the bars that hide at its edges (screen-bars.cjs), is transparent
  * and always on top, and ignores the mouse until the page reports the pointer is over the figure,
  * a bubble or the menu; in a Wayland session it takes the mouse only over the parts of the page
  * the page reports (input-shape.cjs). On GNOME it is a dock window instead, which goes below every
@@ -31,6 +31,7 @@ const { createOverlaySource } = require('./overlay.cjs');
 const { capturePortrait } = require('./portrait.cjs');
 const { createWindowSource, ledgesFrom, windowsFrom } = require('./windows.cjs');
 const { createAppStoreRule } = require('./app-store.cjs');
+const { coverArea, createScreenBars } = require('./screen-bars.cjs');
 const { watchRenderer } = require('./renderer-gone.cjs');
 
 /** A line the World logs as a warning (src/window-host.ts); other lines of this process are logged at debug. */
@@ -53,6 +54,10 @@ async function pageText(code) {
 const CURSOR_EVERY_MS = process.platform === 'win32' ? 15 : 100;
 /** Milliseconds between the reads of the other windows, while the page asks for them. */
 const WINDOWS_EVERY_MS = 700;
+/** Milliseconds between the reads of a bar that comes out over the bottom of the window (screen-bars.cjs `rise`). */
+const BAR_EVERY_MS = 15;
+/** Where the cursor reports come as often (Windows), the bar is read on their tick: one timer wakes the process for both. */
+const BAR_ON_CURSOR = CURSOR_EVERY_MS <= BAR_EVERY_MS;
 /**
  * Milliseconds between the reads of the foreground window on Windows, for the topmost assertion and the
  * check for a fullscreen window covering the pet's display.
@@ -132,67 +137,6 @@ const foreground = (() => {
     return null;
   }
 })();
-
-/**
- * The screen edge the taskbar waits on while it hides itself ('left', 'top', 'right' or
- * 'bottom'), or null when it does not hide. Every display's taskbar shares the primary one's edge
- * and auto-hide setting. Always null off Windows or when koffi does not load.
- */
-const autoHideTaskbarEdge = (() => {
-  if (process.platform !== 'win32') return () => null;
-  try {
-    const koffi = require('koffi');
-    const shell32 = koffi.load('shell32.dll');
-    const RECT = koffi.struct('RECT', { left: 'int32_t', top: 'int32_t', right: 'int32_t', bottom: 'int32_t' });
-    const APPBARDATA = koffi.struct('APPBARDATA', { cbSize: 'uint32_t', hWnd: 'void *', uCallbackMessage: 'uint32_t', uEdge: 'uint32_t', rc: RECT, lParam: 'intptr_t' });
-    const SHAppBarMessage = shell32.func('uintptr_t __stdcall SHAppBarMessage(uint32_t msg, _Inout_ APPBARDATA *data)');
-    const ABM_GETSTATE = 4, ABM_GETTASKBARPOS = 5, ABS_AUTOHIDE = 1;
-    const data = () => ({ cbSize: koffi.sizeof(APPBARDATA), hWnd: null, uCallbackMessage: 0, uEdge: 0, rc: { left: 0, top: 0, right: 0, bottom: 0 }, lParam: 0 });
-    return () => {
-      if (!(Number(SHAppBarMessage(ABM_GETSTATE, data())) & ABS_AUTOHIDE)) return null;
-      const pos = data();
-      if (!SHAppBarMessage(ABM_GETTASKBARPOS, pos)) return null;
-      return ['left', 'top', 'right', 'bottom'][pos.uEdge] ?? null;
-    };
-  } catch {
-    return () => null;
-  }
-})();
-
-/**
- * DIP the window keeps off the display edge an auto-hidden taskbar waits on. Windows treats a
- * window covering a whole display as a full-screen app and keeps the taskbar from showing over it;
- * Chromium leaves 2 physical pixels on that edge of a maximized window for this. The display's
- * size in DIP is rounded and Electron rounds a window's far edge outward to whole pixels, so a gap
- * of g DIP comes out as at least (g − ½) × scale pixels rounded down: 3 DIP leaves 2 pixels from
- * 100% up, 2 DIP can leave 1 at 125%.
- */
-const AUTOHIDE_TASKBAR_GAP = 3;
-
-/**
- * DIP the window stays off the bottom of the display when it reaches down over a taskbar there: a window
- * covering the whole display would be taken for a full-screen app (see AUTOHIDE_TASKBAR_GAP).
- */
-const OVERHANG_GAP = 3;
-
-/**
- * The part of display `d` the window covers: its work area, off the edge an auto-hidden taskbar waits on.
- * On Windows with `overTaskbar`, over a taskbar at the bottom it reaches down past the work area by `below`
- * DIP, so what a figure draws under the floor (legs hanging over the edge while it sits) shows over the
- * taskbar; the page keeps the floor at the work area's bottom.
- */
-function coverArea(d, overTaskbar) {
-  let { x, y, width, height } = d.workArea;
-  const b = d.bounds, edge = autoHideTaskbarEdge(), gap = AUTOHIDE_TASKBAR_GAP;
-  // only where the work area reaches that edge of the display
-  if (edge === 'left' && x === b.x) { x += gap; width -= gap; }
-  if (edge === 'top' && y === b.y) { y += gap; height -= gap; }
-  if (edge === 'right' && x + width === b.x + b.width) width -= gap;
-  if (edge === 'bottom' && y + height === b.y + b.height) height -= gap;
-  const strip = b.y + b.height - (y + height);
-  const below = overTaskbar && process.platform === 'win32' ? Math.max(0, strip - OVERHANG_GAP) : 0;
-  return { x, y, width, height: height + below, below };
-}
 
 /** A window's HWND as a BigInt. */
 function hwndOf(win) {
@@ -355,6 +299,29 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   let fadeWhenFullscreen = false, fullscreenFaded = false;
   /** The setting: the window reaches down over a taskbar at the bottom (see coverArea). */
   let overTaskbar = true;
+  /** The bars that hide at the display's edges; null on Linux. Read when app is ready (`screen` needs it). */
+  let bars = null;
+  /**
+   * The area the window was last given (coverArea), and how far a bar at its bottom reaches above that bottom
+   * now: read on each cursor tick while the window is shown and sent to the page whenever it changes. Where those
+   * ticks come less often than BAR_EVERY_MS (macOS), it is also read every BAR_EVERY_MS while the pointer is where the
+   * bar comes out or the bar is out (`barNear`): the Dock comes out when the pointer reaches its edge, and rarely otherwise (⌃F3).
+   */
+  let area = null, rise = 0, riseTimer = null;
+  /** Where the page's floor is: `below` and `rise` DIP above the window's bottom (and 2 more, web/pet-app.js floorGap); `clip`: the page draws nothing over the bar. */
+  const sendFloor = () => win?.webContents.send('pet:floor', { below: area?.below ?? 0, rise, clip: !overTaskbar });
+  const readBar = () => {
+    if (!win?.isVisible() || !area?.rise) return;
+    const now = area.rise();
+    if (now !== rise) { rise = now; sendFloor(); }
+  };
+  const fastRise = (on) => {
+    if (on === !!riseTimer) return;
+    clearInterval(riseTimer);
+    riseTimer = on ? setInterval(readBar, BAR_EVERY_MS) : null;
+  };
+  /** The pointer `pt` over the band the bottom bar covers once out, or that bar out. */
+  const barNear = (pt) => rise > 0 || (pt.y >= area.barTop && pt.x >= area.x && pt.x < area.x + area.width);
   /**
    * Every click passes through while the tray says so or the second setting meets a fullscreen window,
    * except while the page lends them to the pet (the click-through pause key held, the typing box open).
@@ -369,8 +336,8 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (!win || !win.isVisible() || win.webContents.isCrashed()) return;
     const rects = windows.list(hwndOf(win));
     const b = win.getBounds();
-    // the page's floor: 2 DIP above the bottom of the work area (web/pet-app.js floorGap)
-    const origin = { x: b.x, y: b.y }, view = { width: b.width, floor: b.height - 2 - coverArea(display(), overTaskbar).below };
+    // the page's floor (web/pet-app.js floorGap)
+    const origin = { x: b.x, y: b.y }, view = { width: b.width, floor: b.height - 2 - (area?.below ?? 0) - rise };
     const desk = rects && { ledges: ledgesFrom(rects, origin, view), windows: windowsFrom(rects, origin, view) };
     const json = JSON.stringify(desk);
     if (json === sentWindows) return;
@@ -391,7 +358,8 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   const cover = (d, reset = false) => {
     const from = screen.getDisplayMatching(win.getBounds());
     displayId = d.id;
-    const area = coverArea(d, overTaskbar), { below, ...rect } = area;
+    area = coverArea(d, overTaskbar, bars);
+    const rect = { x: area.x, y: area.y, width: area.width, height: area.height };
     // Windows: setBounds converts the rect with the scale of the display the window is on. Onto a
     // display with another scale the window comes out sized for the old one, can reach back over it
     // and stay counted on it, so setting the rect again changes nothing. A 1x1 window at the new
@@ -401,12 +369,23 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       win.setBounds({ x: rect.x, y: rect.y, width: 1, height: 1 });
     }
     win.setBounds(rect);
-    // where the floor is: the page keeps it this far above the window's bottom
-    win.webContents.send('pet:floor', below);
+    fastRise(false);
+    rise = area.rise?.() ?? 0;
+    sendFloor();
     return area;
   };
 
   const place = () => { if (win) cover(display()); };
+
+  /**
+   * Shows the window without focus. macOS with Stage Manager on moves a window that reaches over the Dock or Stage
+   * Manager's strip of app thumbnails off them as it comes on screen, keeping its size, so a window as wide as the
+   * display then reaches past its far edge; the rect set once the window is on screen holds.
+   */
+  const show = () => {
+    win.showInactive();
+    if (process.platform === 'darwin') win.setBounds({ x: area.x, y: area.y, width: area.width, height: area.height });
+  };
 
   /**
    * Windows: when the scale of the window's display changes, the window resizes itself to the rect
@@ -430,7 +409,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   const releaseAutoHidden = () => { autoHidden = false; };
 
   const create = () => {
-    const d = display(), wa = coverArea(d, overTaskbar);
+    const d = display(), wa = coverArea(d, overTaskbar, bars);
     win = new BrowserWindow({
       x: wa.x, y: wa.y, width: wa.width, height: wa.height,
       transparent: true, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
@@ -455,7 +434,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     win.setIgnoreMouseEvents(true, { forward: FORWARD_MOVES });
     guard(win.webContents);
-    win.once('ready-to-show', () => win.showInactive());
+    win.once('ready-to-show', show);
     if (process.platform === 'win32') {
       metricsScale = display().scaleFactor;
       win.hookWindowMessage(WM_DPICHANGED, () => rescaled('dpi'));
@@ -473,7 +452,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     });
     // a page loaded afresh asks for the windows again once its body is on
     win.webContents.on('did-finish-load', () => {
-      win.webContents.setZoomLevel(0); overlay.pageLoaded(); watchWindows(false); win.webContents.send('pet:floor', coverArea(display(), overTaskbar).below);
+      win.webContents.setZoomLevel(0); overlay.pageLoaded(); watchWindows(false); sendFloor();
       // a page loaded afresh lends no clicks until it says so
       if (clicksLent) { clicksLent = false; lockMouse(); }
       win.webContents.send('pet:fullscreenThrough', fullscreenThrough);
@@ -490,12 +469,13 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       // the input shape does not survive the window being mapped: apply the verdict again
       if (visible !== lastVisible) { lastVisible = visible; mouse.forget(); }
       // a page whose renderer ended has no frame to send to until it loads again
-      if (!visible || win.webContents.isCrashed()) { mouse.tick(); return; }
+      if (!visible || win.webContents.isCrashed()) { mouse.tick(); fastRise(false); return; }
       const pt = cursor.read(), b = win.getBounds();
       const inside = pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + b.height;
       const at = inside ? { x: pt.x - b.x, y: pt.y - b.y } : null;
       win.webContents.send('pet:cursor', at);
       mouse.tick();
+      if (area?.rise) { readBar(); if (!BAR_ON_CURSOR) fastRise(barNear(pt)); }
     }, CURSOR_EVERY_MS);
     // Windows: every topmost window shares one band ordered by activation, so a topmost window that takes
     // the foreground (a borderless full screen game) goes over the pet. The pet asserts topmost again each
@@ -508,7 +488,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       const own = hwndOf(win), cur = foreground.current();
       const covered = (hideWhenFullscreen || passWhenFullscreen || fadeWhenFullscreen) && !!fullscreen?.(cur, own);
       if (covered && hideWhenFullscreen && !autoHidden && win.isVisible()) { autoHidden = true; win.hide(); }
-      else if (!(covered && hideWhenFullscreen) && autoHidden) { autoHidden = false; win.showInactive(); }
+      else if (!(covered && hideWhenFullscreen) && autoHidden) { autoHidden = false; show(); }
       const through = covered && passWhenFullscreen;
       if (through !== fullscreenThrough) { fullscreenThrough = through; lockMouse(); win.webContents.send('pet:fullscreenThrough', through); }
       const faded = covered && fadeWhenFullscreen;
@@ -518,7 +498,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       lastForeground = cur;
       if (cur !== own) win.setAlwaysOnTop(true, level);
     }, FOREGROUND_EVERY_MS);
-    win.on('closed', () => { appStore?.stop(); clearInterval(cursorTimer); clearInterval(foregroundTimer); watchWindows(false); win = null; });
+    win.on('closed', () => { appStore?.stop(); clearInterval(cursorTimer); clearInterval(foregroundTimer); fastRise(false); watchWindows(false); win = null; });
     // page console lines reach the World's log through stdout
     win.webContents.on('console-message', (e) => { if (e.level !== 'debug') console.log(`[page:${e.level}] ${e.message}`); });
     win.webContents.on('did-fail-load', (_e, code, desc, failedUrl) => console.log(`[page:error] 加载失败 ${code} ${desc} ${failedUrl}`));
@@ -600,8 +580,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   handlePet('pet:followCursor', () => {
     const other = win && otherDisplay();
     if (!other) return null;
-    const { pt, d } = other, fromDisplay = display();
-    const from = coverArea(fromDisplay, overTaskbar), wa = cover(d);
+    const { pt, d } = other, from = area, wa = cover(d);
     return { x: pt.x - wa.x, y: pt.y - wa.y, w: wa.width, h: wa.height, dx: from.x - wa.x, dy: from.y - wa.y };
   });
 
@@ -619,14 +598,16 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     });
     // requestingOrigin ends with '/'; a check that fails leaves the page one input with no id or label
     session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin) => permission === 'media' && ours(requestingOrigin));
+    bars = createScreenBars({ screen, systemPreferences });
     create();
+    bars?.watch(place);
     screen.on('display-metrics-changed', () => (process.platform === 'win32' ? rescaled('metrics') : place()));
     screen.on('display-added', place);
     screen.on('display-removed', place);
     if (!withTray) return;
     tray = new Tray(trayIcon());
     await buildTrayMenu();
-    tray.on('click', () => { if (win) { releaseAutoHidden(); (win.isVisible() ? win.hide() : win.showInactive()); } });
+    tray.on('click', () => { if (win) { releaseAutoHidden(); (win.isVisible() ? win.hide() : show()); } });
   });
   /** The tray's tooltip and menu in the language the page last reported. */
   async function buildTrayMenu() {
@@ -635,7 +616,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (want !== language || !tray) return;
     tray.setToolTip(t['pet.title']);
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: t['host.show'], click: () => { releaseAutoHidden(); if (!win) create(); else win.showInactive(); } },
+      { label: t['host.show'], click: () => { releaseAutoHidden(); if (!win) create(); else show(); } },
       { label: t['host.hide'], click: () => { releaseAutoHidden(); if (win) win.hide(); } },
       { label: t['host.dress'], click: () => openDress() },
       { type: 'separator' },
