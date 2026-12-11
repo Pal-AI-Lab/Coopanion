@@ -419,6 +419,8 @@ export interface ConfigViewDeps {
   emptyText?: string;
   /** 是否显示组的 owner 标签。 */
   showOwner?: boolean;
+  /** 每次保存成功后调用。 */
+  onSaved?(): void;
   /**
    * A World page's restart. The bar gets its button and a note while a saved value of a setting
    * that takes effect on World restart differs from `applied`, the value the World last started
@@ -517,6 +519,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       else if (readers.every((r) => sameValue(r.saved, r.loaded))) setMsg(S.autoSaves, 'hint');
       else setMsg('✓ ' + S.saved);
       void refresh(anchor);
+      deps.onSaved?.();
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       unsaved.add(groupId);
