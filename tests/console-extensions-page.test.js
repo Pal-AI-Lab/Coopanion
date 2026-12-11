@@ -64,6 +64,8 @@ const DETAIL = {
 };
 const LIFE = { deployment: 'this-deployment', bootId: 'boot-1', ready: true };
 let calls = [];
+/** The layout the page sent last. */
+const lastLayout = () => calls.filter(call => call.url === '/api/worlds/layout' && call.method === 'POST').at(-1)?.body;
 function stub(over = {}) {
   vi.stubGlobal('fetch', (url, init) => {
     const u = String(url);
@@ -71,7 +73,9 @@ function stub(over = {}) {
     calls.push({ url: u, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     let status = 200;
     let body = {};
-    if (u === '/api/worlds') { status = over.worldStatus ?? 200; body = status === 200 ? { worlds: over.worlds ?? [{ id: 'alpha', label: '甲扩展', status: 'active', visible: true }, { id: 'builtin', label: 'Builtin', status: 'inactive' }] } : { error: 'Environment file missing' }; }
+    if (u === '/api/worlds/layout' && method === 'POST') { status = over.layoutSaveStatus ?? 200; over.layoutStored = JSON.parse(init.body); body = status === 200 ? { ok: true, layout: over.layoutStored } : { error: '磁盘已满' }; }
+    else if (u === '/api/worlds/layout') { if (over.layoutReadError) { status = 500; body = { error: over.layoutReadError }; } else body = { layout: over.layoutStored ?? null }; }
+    else if (u === '/api/worlds') { status = over.worldStatus ?? 200; body = status === 200 ? { worlds: over.worlds ?? [{ id: 'alpha', label: '甲扩展', status: 'active', visible: true }, { id: 'builtin', label: 'Builtin', status: 'inactive' }] } : { error: 'Environment file missing' }; }
     else if (u === '/api/capabilities') body = { capabilities: { worlds: true, extensions: true } };
     else if (u === '/api/webui/manifest') body = { protocolVersion: CONSOLE_PROTOCOL_VERSION, framework: {}, providers: over.pages ?? [] };
     else if (u === '/api/worlds/visibility') body = { driftedWorlds: over.driftedWorlds ?? [] };
@@ -928,7 +932,7 @@ describe('provider page tabs', () => {
 
 describe('World library and catalog', () => {
   async function openWorlds(over = {}, caps = { worlds: true, extensions: true, worldActivation: true, restart: true, supervised: true }) {
-    stub(over); window.localStorage.removeItem('coopanion.world-groups.v1');
+    stub(over);
     window.history.replaceState(null, '', '#/world?view=market');
     const context = mkCtx(caps); lives.push(context.lifecycle);
     mountWorlds(context.ctx); await flush(); return context;
@@ -1044,6 +1048,19 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.world-catalog .extension-get').getAttribute('aria-label')).toBe('添加到我的 World');
     problem.querySelector('.extension-problem-close').click();
     expect(problem.classList.contains('hidden')).toBe(true);
+  });
+  it('drops an uninstalled package from the groups, so installing it again places it as new', async () => {
+    const extension = { ...LIST.extensions[0], enabled: false };
+    const { root, ctx } = await openWorlds({
+      list: { extensions: [extension] }, worlds: [{ id: 'alpha', status: 'inactive' }],
+      layoutStored: { top: ['group:g'], groups: { g: { id: 'g', name: 'G', collapsed: false, items: ['alpha-mod', 'gone-mod'] } } },
+      onUninstall: () => { extension.state = 'removed'; },
+    });
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    root.querySelector('.world-blade[data-world="alpha"] .iobtn-remove').click(); await flush();
+    answer(true); await flush(100);
+    expect(lastLayout().groups.g.items).toEqual(['gone-mod']);
+    expect(lastLayout().top).not.toContain('alpha-mod');
   });
   it('uninstalls an inactive package from its World row after confirmation', async () => {
     const extension = { ...LIST.extensions[0], enabled: false };
@@ -1362,8 +1379,8 @@ describe('World library and catalog', () => {
     button(root.querySelector('.world-library-tools'), '新建分组').click(); await flush();
     const rename = root.querySelector('.world-group-rename');
     rename.value = '聊天'; rename.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    root.querySelector('.world-group-toggle').click();
-    const saved = JSON.parse(window.localStorage.getItem('coopanion.world-groups.v1'));
+    root.querySelector('.world-group-toggle').click(); await flush();
+    const saved = lastLayout();
     expect(Object.values(saved.groups)).toEqual([expect.objectContaining({ name: '聊天', collapsed: true, items: [] })]);
     expect(saved.top[0]).toMatch(/^group:/);
   });
@@ -1432,18 +1449,110 @@ describe('World library and catalog', () => {
     expect(document.querySelector('.modal')).toBeNull();
     expect(calls.some(call => call.url === '/api/worlds/activation')).toBe(false);
   });
+  it('hands the layout this window kept to a deployment that has none, and leaves the old record', async () => {
+    const legacy = JSON.stringify({ top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['alpha-mod'] } } });
+    window.localStorage.setItem('coopanion.world-groups.v1', legacy);
+    try {
+      await openWorlds();
+      expect(lastLayout().groups).toEqual(JSON.parse(legacy).groups);
+      expect(lastLayout().top.slice(-2)).toEqual(['group:g', 'world:builtin']);
+      expect(window.localStorage.getItem('coopanion.world-groups.v1')).toBe(legacy);
+    } finally { window.localStorage.removeItem('coopanion.world-groups.v1'); }
+  });
+  it("uses the deployment's layout over the one this window kept", async () => {
+    window.localStorage.setItem('coopanion.world-groups.v1', JSON.stringify({ top: ['group:old'], groups: { old: { name: 'Old', items: [] } } }));
+    try {
+      await openWorlds({ layoutStored: { top: ['group:new'], groups: { new: { id: 'new', name: 'New', collapsed: false, items: ['alpha-mod'] } } } });
+      expect(Object.keys(lastLayout().groups)).toEqual(['new']);
+    } finally { window.localStorage.removeItem('coopanion.world-groups.v1'); }
+  });
+  it('never saves over a layout file that could not be read, and says changes are not kept', async () => {
+    const { root, ctx } = await openWorlds({ layoutReadError: 'Unexpected token' });
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    button(root.querySelector('.world-library-tools'), '新建分组').click(); await flush();
+    expect(lastLayout()).toBeUndefined();
+    expect(document.querySelector('.toast.bad').textContent).toContain('Unexpected token');
+  });
+  it('reports a save the deployment refused', async () => {
+    await openWorlds({ layoutSaveStatus: 500, layoutStored: { top: [], groups: {} } });
+    expect(lastLayout()).toBeDefined();
+    await vi.waitFor(() => expect(document.querySelector('.toast.bad')?.textContent).toContain('磁盘已满'));
+  });
+  it('still sends a change made just before the page is left', async () => {
+    const { root, ctx, lifecycle } = await openWorlds();
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    button(root.querySelector('.world-library-tools'), '新建分组').click();
+    lives.splice(lives.indexOf(lifecycle), 1); lifecycle.dispose(); await flush();
+    expect(Object.values(lastLayout().groups)).toHaveLength(1);
+  });
+  /** Opens the ⋯ menu beside 新建分组 and picks `label`. */
+  const pickGroupAction = (root, label) => {
+    root.querySelector('.world-group-menu-button').click();
+    button(document.querySelector('.world-group-menu'), label).click();
+  };
+  it('exports the layout as the deployment stores it', async () => {
+    const stored = { top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['alpha-mod', 'gone-mod'] } } };
+    const { root } = await openWorlds({ layoutStored: stored });
+    let blob, name;
+    vi.stubGlobal('URL', Object.assign(Object.create(URL), { createObjectURL: (b) => { blob = b; return 'blob:layout'; }, revokeObjectURL: () => {} }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { name = this.download; });
+    try {
+      pickGroupAction(root, '导出分组');
+      expect(name).toBe('world-layout.json');
+      const file = JSON.parse(await blob.text());
+      expect(file).toMatchObject({ version: 1, groups: stored.groups });
+      expect(file.top.slice(-2)).toEqual(stored.top);
+      expect(document.querySelector('.world-group-menu').hidden).toBe(true);
+      // The helper revokes the URL on the next turn, while the stub is still in place.
+      await new Promise(resolve => setTimeout(resolve, 0));
+    } finally { click.mockRestore(); }
+  });
+  it('imports a file once confirmed, keeps extensions not installed here, and counts them', async () => {
+    const { root } = await openWorlds();
+    let picker;
+    const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () { picker = this; });
+    try { pickGroupAction(root, '导入分组'); } finally { pick.mockRestore(); }
+    const imported = { version: 1, top: ['group:chat'], groups: { chat: { id: 'chat', name: '聊天', collapsed: false, items: ['other-mod', 'alpha-mod'] } } };
+    Object.defineProperty(picker, 'files', { configurable: true, value: [new File([JSON.stringify(imported)], 'world-layout.json')] });
+    picker.dispatchEvent(new Event('change')); await flush();
+    answer(true); await flush();
+    expect(lastLayout().groups.chat.items).toEqual(['other-mod', 'alpha-mod']);
+    expect([...root.querySelectorAll('.world-group-name')].map(node => node.textContent)).toEqual(['聊天']);
+    expect(document.querySelector('.toast').textContent).toContain('1 个扩展');
+  });
+  it('leaves the layout alone when the file is not JSON or the import is cancelled', async () => {
+    const { root } = await openWorlds();
+    const before = calls.length;
+    let picker;
+    const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () { picker = this; });
+    try { pickGroupAction(root, '导入分组'); } finally { pick.mockRestore(); }
+    const choose = async (text) => { Object.defineProperty(picker, 'files', { configurable: true, value: [new File([text], 'x.json')] }); picker.dispatchEvent(new Event('change')); await flush(); };
+    await choose('{ not json');
+    expect(document.querySelector('.toast.bad').textContent).toContain('不是有效的 JSON');
+    await choose(JSON.stringify({ top: [], groups: {} }));
+    answer(false); await flush();
+    expect(calls.slice(before).some(call => call.url === '/api/worlds/layout' && call.method === 'POST')).toBe(false);
+  });
+  it('sends nothing when the page opens with no record anywhere, or on the layout the deployment already holds', async () => {
+    await openWorlds();
+    expect(lastLayout()).toBeUndefined();
+    lives.splice(0).forEach(life => life.dispose());
+    await openWorlds({ layoutStored: { top: [], groups: {} } });
+    const stored = lastLayout();
+    lives.splice(0).forEach(life => life.dispose()); calls.length = 0;
+    await openWorlds({ layoutStored: stored });
+    expect(lastLayout()).toBeUndefined();
+  });
   it('recounts a group after one of its rows moves out', async () => {
-    window.localStorage.setItem('coopanion.world-groups.v1', JSON.stringify({ top: ['group:g', 'world:builtin'], groups: { g: { name: 'G', collapsed: false, items: ['alpha-mod', 'delta-mod'] } } }));
-    stub({}); window.history.replaceState(null, '', '#/world');
+    stub({ layoutStored: { top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: false, items: ['alpha-mod', 'delta-mod'] } } } }); window.history.replaceState(null, '', '#/world');
     const context = mkCtx({ worlds: true, extensions: true, worldActivation: true, restart: true, supervised: true }); lives.push(context.lifecycle);
     mountWorlds(context.ctx); await flush();
     const root = context.root;
     expect(root.querySelector('.world-group-count').textContent).toBe(String(root.querySelectorAll('.world-group-list .world-library-entry').length));
   });
   it('records the World page order for the sidebar, groups opened up in place', async () => {
-    window.localStorage.setItem('coopanion.world-groups.v1', JSON.stringify({ top: ['group:g', 'world:builtin'], groups: { g: { name: 'G', collapsed: true, items: ['alpha-mod', 'delta-mod'] } } }));
     window.localStorage.removeItem('coopanion.world-nav-order.v1');
-    stub({}); window.history.replaceState(null, '', '#/world');
+    stub({ layoutStored: { top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['alpha-mod', 'delta-mod'] } } } }); window.history.replaceState(null, '', '#/world');
     const context = mkCtx({ worlds: true, extensions: true, worldActivation: true, restart: true, supervised: true }); lives.push(context.lifecycle);
     mountWorlds(context.ctx); await flush();
     const shown = [...context.root.querySelectorAll('.world-library-list .world-blade[data-world]')].map(row => `world:${row.dataset.world}`);

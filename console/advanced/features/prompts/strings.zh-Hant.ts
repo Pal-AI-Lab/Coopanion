@@ -82,4 +82,19 @@ export const S: Partial<typeof en> = {
 
   // editor.ts
   saveHintDirty: '按 Ctrl+S 儲存',
+  findPlaceholder: '尋找',
+  replacePlaceholder: '取代為',
+  findToggleReplace: '取代',
+  findPrevious: '上一個 (Shift+Enter)',
+  findNext: '下一個 (Enter)',
+  findClose: '關閉 (Esc)',
+  replaceOne: '取代 (Enter)',
+  replaceAll: '全部取代 (Ctrl+Alt+Enter)',
+  findNone: '無結果',
+  findMatchCase: '大小寫須相符',
+  findWholeWord: '全字拼寫須相符',
+  findRegexp: '使用規則運算式',
+  findInvalid: '規則運算式無效',
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: '自動完成清單' } as Record<string, string>,
 };
