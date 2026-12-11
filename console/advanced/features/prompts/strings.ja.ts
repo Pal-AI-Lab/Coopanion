@@ -82,4 +82,19 @@ export const S: Partial<typeof en> = {
 
   // editor.ts
   saveHintDirty: 'Ctrl+S で保存',
+  findPlaceholder: '検索',
+  replacePlaceholder: '置換後',
+  findToggleReplace: '置換',
+  findPrevious: '前へ (Shift+Enter)',
+  findNext: '次へ (Enter)',
+  findClose: '閉じる (Esc)',
+  replaceOne: '置換 (Enter)',
+  replaceAll: 'すべて置換 (Ctrl+Alt+Enter)',
+  findNone: '結果なし',
+  findMatchCase: '大文字と小文字を区別',
+  findWholeWord: '単語単位で検索',
+  findRegexp: '正規表現を使用',
+  findInvalid: '正規表現が無効です',
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: '補完候補' } as Record<string, string>,
 };

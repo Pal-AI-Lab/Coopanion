@@ -82,4 +82,19 @@ export const S: Partial<typeof en> = {
 
   // editor.ts
   saveHintDirty: 'Ctrl+S로 저장',
+  findPlaceholder: '찾기',
+  replacePlaceholder: '바꿀 내용',
+  findToggleReplace: '바꾸기',
+  findPrevious: '이전 (Shift+Enter)',
+  findNext: '다음 (Enter)',
+  findClose: '닫기 (Esc)',
+  replaceOne: '바꾸기 (Enter)',
+  replaceAll: '모두 바꾸기 (Ctrl+Alt+Enter)',
+  findNone: '결과 없음',
+  findMatchCase: '대/소문자 구분',
+  findWholeWord: '단어 단위로',
+  findRegexp: '정규식 사용',
+  findInvalid: '잘못된 정규식',
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: '자동 완성 목록' } as Record<string, string>,
 };

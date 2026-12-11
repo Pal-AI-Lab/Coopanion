@@ -82,4 +82,19 @@ export const S: Partial<typeof en> = {
 
   // editor.ts
   saveHintDirty: 'Ctrl+S para salvar',
+  findPlaceholder: 'Localizar',
+  replacePlaceholder: 'Substituir por',
+  findToggleReplace: 'Substituir',
+  findPrevious: 'Anterior (Shift+Enter)',
+  findNext: 'Próximo (Enter)',
+  findClose: 'Fechar (Esc)',
+  replaceOne: 'Substituir (Enter)',
+  replaceAll: 'Substituir tudo (Ctrl+Alt+Enter)',
+  findNone: 'Nenhum resultado',
+  findMatchCase: 'Diferenciar maiúsculas de minúsculas',
+  findWholeWord: 'Palavra inteira',
+  findRegexp: 'Usar expressão regular',
+  findInvalid: 'Expressão regular inválida',
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: 'Sugestões' } as Record<string, string>,
 };
