@@ -88,4 +88,19 @@ export const S: Partial<typeof en> = {
 
   // editor.ts
   saveHintDirty: 'Ctrl+S, чтобы сохранить',
+  findPlaceholder: 'Найти',
+  replacePlaceholder: 'Заменить на',
+  findToggleReplace: 'Заменить',
+  findPrevious: 'Назад (Shift+Enter)',
+  findNext: 'Далее (Enter)',
+  findClose: 'Закрыть (Esc)',
+  replaceOne: 'Заменить (Enter)',
+  replaceAll: 'Заменить все (Ctrl+Alt+Enter)',
+  findNone: 'Нет совпадений',
+  findMatchCase: 'С учетом регистра',
+  findWholeWord: 'Слово целиком',
+  findRegexp: 'Регулярное выражение',
+  findInvalid: 'Недопустимое регулярное выражение',
+  /** CodeMirror's text for the completion list, keyed by its English source text. */
+  editorPhrases: { Completions: 'Варианты' } as Record<string, string>,
 };
