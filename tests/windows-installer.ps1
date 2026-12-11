@@ -126,7 +126,7 @@ try {
         if (-not $closing.HasExited) { Stop-Process -InputObject $closing }
     }
     if (Test-Path -LiteralPath $state) { throw 'The rollback did not finish.' }
-    if ((Get-Content -LiteralPath "$data\logs\installer.log" -Tail 1) -notmatch 'stage=back up previous files file=icudtl.dat result=rollback complete') {
+    if ((Get-Content -LiteralPath "$data\logs\installer.log" -Tail 1) -notmatch 'stage=back up previous files file=icudtl.dat result=rollback complete move=icudtl.dat error=32$') {
         throw 'The expected sharing violation did not cause the rollback.'
     }
 
