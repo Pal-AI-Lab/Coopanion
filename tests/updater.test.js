@@ -75,6 +75,20 @@ const start = (enabled = AUTO_UPDATE_DEFAULT) => {
 };
 
 describe('automatic updates', () => {
+  it('reports the installed AppImage path when an update changes its filename', () => {
+    const oldImage = join(root, 'Coopanion-1.0.0-linux-x64.AppImage');
+    const newImage = join(root, 'Coopanion-1.1.0-linux-x64.AppImage');
+    const entry = join(root, 'coopanion.desktop');
+    writeFileSync(entry, oldImage);
+    controller = manageUpdates(updater, {
+      enabled: false,
+      tell: () => {},
+      onAppImageRenamed: (path) => writeFileSync(entry, path),
+    });
+    updater.emit('appimage-filename-updated', newImage);
+    expect(readFileSync(entry, 'utf8')).toBe(newImage);
+  });
+
   it('downloads by default and installs once on quit, preserving the restart choice', async () => {
     const run = start();
     await expect.poll(() => run.hasUpdate()).toBe(true);
