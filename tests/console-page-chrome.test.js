@@ -24,7 +24,7 @@ it('fits badges on one line and preserves every hidden badge through narrowing, 
     const w = this.classList.contains('page-badge-more') ? 30 : 100;
     return { x: 0, y: 0, left: 0, right: w, top: 0, bottom: 22, width: w, height: 22 };
   });
-  const row = pageBadges(document, document.body, life.signal, badges);
+  const row = pageBadges(document, document.body, life.signal, badges).el;
   row.style.columnGap = '6px';
   Object.defineProperty(row, 'clientWidth', { get: () => width });
   document.body.append(row);
@@ -62,6 +62,35 @@ it('fits badges on one line and preserves every hidden badge through narrowing, 
   expect(pop.children.length).toBe(0);
   life.abort();
   expect(pop.isConnected).toBe(false);
+});
+
+it('replaces the badges in place: an open overflow popup stays open with focus on its trigger, and closes once nothing overflows', () => {
+  const make = (labels) => labels.map((text) => {
+    const el = document.createElement('span'); el.className = 'pill'; el.textContent = text; return el;
+  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+    const w = this.classList.contains('page-badge-more') ? 30 : 100;
+    return { x: 0, y: 0, left: 0, right: w, top: 0, bottom: 22, width: w, height: 22 };
+  });
+  const bar = pageBadges(document, document.body, life.signal, make(['ready', 'online', 'watching', 'idle']));
+  bar.el.style.columnGap = '6px';
+  Object.defineProperty(bar.el, 'clientWidth', { get: () => 250 });
+  document.body.append(bar.el);
+  resize();
+  const more = bar.el.querySelector('button');
+  const pop = document.querySelector('.page-badge-pop');
+  more.focus();
+  expect(pop.hidden).toBe(false);
+
+  bar.update(make(['ready', 'busy', 'watching', 'idle']));
+  expect([...bar.el.children].map((el) => el.textContent)).toEqual(['ready', 'busy', '+2']);
+  expect([...pop.children].map((el) => el.textContent)).toEqual(['watching', 'idle']);
+  expect(pop.hidden).toBe(false);
+  expect(document.activeElement).toBe(more);
+
+  bar.update(make(['solo']));
+  expect([...bar.el.children].map((el) => el.textContent)).toEqual(['solo']);
+  expect(pop.hidden).toBe(true);
 });
 
 it('moves the tab indicator between wrapped rows only after navigation is accepted', () => {
