@@ -46,6 +46,25 @@
   .prefix-divider.tone-persona { background: var(--accent); }
   .prefix-divider.tone-world { background: var(--accent-2); }
 
+  /* The save state after the caret line's text. Its right margin takes back more than its width, so it never adds a
+     wrapped row to the line; the line's right edge cuts what does not fit. */
+  .cm-line[data-save-hint] { overflow-x: clip; }
+  .cm-line[data-save-hint]::after {
+    content: attr(data-save-hint);
+    display: inline-block;
+    margin: 0 -100vw 0 16px;
+    padding: 0 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink-dim);
+    font-size: 11px;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .cm-line.cm-save-dirty::after { color: var(--accent); }
+  .cm-line.cm-save-saved::after { color: var(--ok); }
+  .cm-line[data-save-hint] > br:only-child { display: none; }
 
   .cm-block-hover { background-image: linear-gradient(color-mix(in srgb, var(--ink) 4%, transparent) 0 100%); }
   .cm-block-active {

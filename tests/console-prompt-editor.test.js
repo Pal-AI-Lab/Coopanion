@@ -166,6 +166,19 @@ describe('continuous prompt document', () => {
     editor.undo();
     expect(editor.view.state.doc.toString()).toBe(edited);
   });
+
+  it('shows the save state at the end of the caret line', () => {
+    const { editor } = mount([{ title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'Identity\nVoice' }]);
+    const hints = () => [...editor.view.dom.querySelectorAll('.cm-line')].map((line) => line.dataset.saveHint);
+    expect(hints()).toEqual([undefined, undefined]);
+    editor.view.dispatch({ changes: { from: 14, insert: '!' }, selection: { anchor: 15 } });
+    expect(hints()).toEqual([undefined, S.saveHintDirty]);
+    editor.setSaveState('saved');
+    expect(hints()).toEqual([undefined, S.saved]);
+    // "saved" stays on the line it was saved at
+    editor.view.dispatch({ selection: { anchor: 0 } });
+    expect(hints()).toEqual([undefined, undefined]);
+  });
 });
 
 describe('sections edit as separate files', () => {

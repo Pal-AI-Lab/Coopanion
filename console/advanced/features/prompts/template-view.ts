@@ -215,6 +215,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
         controls();
         say(idleText());
         updateVariables();
+        queueMicrotask(() => { if (!signal.aborted) editor.setSaveState(saving ? 'saving' : changed() ? 'dirty' : 'idle'); });
       },
       onSave: () => { if (!changingSession) void persist(); },
       onHistory: controls,
@@ -247,6 +248,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       saving = true;
       controls();
       say(S.saving);
+      editor.setSaveState('saving');
       const content = text;
       try {
         const out = await post<{ error?: string; result?: string; revision?: string }>(
@@ -269,7 +271,10 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
         return false;
       } finally {
         saving = false;
-        if (!signal.aborted) controls();
+        if (!signal.aborted) {
+          controls();
+          editor.setSaveState(changed() ? 'dirty' : 'saved');
+        }
       }
     }
 

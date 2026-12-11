@@ -32,6 +32,18 @@ const hoverField = StateField.define<number>({
   create: () => -1,
   update: (value, tr) => tr.effects.find((e) => e.is(setHover))?.value ?? value,
 });
+type SaveState = 'idle' | 'dirty' | 'saving' | 'saved';
+const setSaveState = StateEffect.define<SaveState>();
+const saveField = StateField.define<{ state: SaveState; at: number }>({
+  create: () => ({ state: 'idle', at: 0 }),
+  update(value, tr) {
+    for (const e of tr.effects) {
+      if (e.is(setSaveState)) return { state: e.value, at: tr.state.selection.main.head };
+      if (e.is(setBlocks)) return value;
+    }
+    return tr.docChanged ? { state: 'dirty', at: tr.state.selection.main.head } : value;
+  },
+});
 /** The section an edit was refused in; `n` counts refusals so a repeated one restarts the animation. */
 const flashSection = StateEffect.define<number>();
 const clearFlash = StateEffect.define<null>();
@@ -193,7 +205,7 @@ const decorations = StateField.define<DecorationSet>({
   ],
 });
 const interactionDecorations = EditorView.decorations.compute(
-  [blockField, hoverField, flashField, 'selection', 'doc'],
+  [blockField, hoverField, saveField, flashField, 'selection', 'doc'],
   (state) => {
     const ranges: Range<Decoration>[] = [];
     const caret = state.selection.main.head;
@@ -206,6 +218,12 @@ const interactionDecorations = EditorView.decorations.compute(
         ranges.push(Decoration.line({ class: `${active ? 'cm-block-active' : ''} ${hovered ? 'cm-block-hover' : ''}` }).range(state.doc.line(n).from));
       }
     });
+    const save = state.field(saveField);
+    const line = state.doc.lineAt(caret);
+    const label = { idle: '', dirty: S.saveHintDirty, saving: S.saving, saved: S.saved }[save.state];
+    if (label && (save.state !== 'saved' || state.doc.lineAt(Math.min(save.at, state.doc.length)).number === line.number)) {
+      ranges.push(Decoration.line({ class: `cm-save-${save.state}`, attributes: { 'data-save-hint': label } }).range(line.from));
+    }
     const flash = state.field(flashField);
     const flashed = state.field(blockField)[flash.index];
     if (flashed && !flashed.collapsed) {
@@ -376,7 +394,7 @@ export function createPrefixEditor(options: {
   const view = new EditorView({
     parent: options.parent,
     state: EditorState.create({ extensions: [
-      blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
+      blockHeaders.of(options.headers ?? true), blockField, hoverField, saveField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
       history(), lineNumbers(), dropCursor(), highlightSpecialChars(), EditorView.lineWrapping, findExtension,
       autocompletion({ override: [variableCompletions], icons: false, positionInfo }),
       tooltips({ tooltipSpace }), EditorState.phrases.of(S.editorPhrases),
@@ -503,6 +521,7 @@ export function createPrefixEditor(options: {
       if (changes.length) view.dispatch({ changes, effects: restoreSources.of(null), userEvent: 'input.restore', annotations: isolateHistory.of('full') });
     },
     setPreview(key: string, preview: boolean) { view.dispatch({ effects: setPreview.of({ key, preview }) }); },
+    setSaveState(state: SaveState) { view.dispatch({ effects: setSaveState.of(state) }); },
     /**
      * Replaces the block list outside undo history. A block whose identity and text are unchanged keeps
      * its place in the document, so undo still reaches the edits made in it; fold and preview states

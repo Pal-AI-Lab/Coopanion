@@ -81,6 +81,7 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `Falha ao carregar os modelos: ${msg}`,
 
   // editor.ts
+  saveHintDirty: 'Ctrl+S para salvar',
   findPlaceholder: "Localizar",
   replacePlaceholder: "Substituir por",
   findToggleReplace: "Substituir",

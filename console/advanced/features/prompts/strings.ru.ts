@@ -87,6 +87,7 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `Не удалось загрузить шаблоны: ${msg}`,
 
   // editor.ts
+  saveHintDirty: 'Ctrl+S, чтобы сохранить',
   findPlaceholder: "Найти",
   replacePlaceholder: "Заменить на",
   findToggleReplace: "Заменить",
