@@ -1,14 +1,21 @@
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
-/** `host/` is plain CommonJS outside the TypeScript project: coverArea is reached through this facade. */
+/** `host/` is plain CommonJS outside the TypeScript project: it is reached through this facade. */
 const require_ = createRequire(import.meta.url);
 interface Rect { x: number; y: number; width: number; height: number }
 interface Bar { size: number; reach: () => number }
 type Edges = Partial<Record<'left' | 'top' | 'right' | 'bottom', Bar>>;
 interface Area extends Rect { below: number; rise: (() => number) | null; barTop: number | null }
-const { coverArea, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
+interface Dock {
+  list(): number[];
+  state(id: number): { shown: boolean; bounds: Rect } | null;
+  settings(): { autohide: boolean; edge: string; tile: number | null };
+}
+const { coverArea, dockNative, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
   coverArea: (d: { bounds: Rect; workArea: Rect }, overTaskbar: boolean, bars: { on(d: unknown): Edges } | null, platform?: string) => Area;
+  dockNative: (domain?: string) => Dock | null;
   AUTOHIDE_TASKBAR_GAP: number;
 };
 
@@ -55,5 +62,36 @@ describe('coverArea', () => {
     const a = coverArea(d, false, bars({ bottom: { size: 48, reach: () => 48 } }), 'win32');
     expect(rect(a)).toEqual(d.workArea);
     expect(a.rise!()).toBe(0);
+  });
+});
+
+// The CoreGraphics, CoreFoundation and libproc calls are declared by hand, and one declared wrongly ends the process
+// instead of throwing: this is where they run against the real libraries.
+describe.skipIf(process.platform !== 'darwin')('dockNative', () => {
+  const domain = 'cortico-world-desktop-pet.screen-bars-test';
+  // made once, on macOS only: koffi keeps the struct it declares for the process
+  let made: Dock | null = null;
+  const dock = () => (made ??= dockNative(domain)!);
+  const write = (...value: string[]) => execFileSync('defaults', ['write', domain, ...value]);
+
+  it('reads a boolean, a number and a string preference as `defaults write` leaves them', () => {
+    write('autohide', '-bool', 'true');
+    write('tilesize', '-float', '37.6');
+    write('orientation', '-string', 'left');
+    try {
+      expect(dock().settings()).toEqual({ autohide: true, edge: 'left', tile: 38 });
+      write('autohide', '-int', '0');
+      write('tilesize', '-string', 'large');
+      expect(dock().settings()).toEqual({ autohide: false, edge: 'left', tile: null });
+    } finally {
+      execFileSync('defaults', ['delete', domain]);
+    }
+    expect(dock().settings()).toEqual({ autohide: false, edge: 'bottom', tile: null });
+  });
+
+  it.skipIf(spawnSync('pgrep', ['-x', 'Dock']).status !== 0)("finds the Dock's windows by its process and reads where they are", () => {
+    const states = dock().list().map((id) => dock().state(id));
+    expect(states.length).toBeGreaterThan(0);
+    for (const state of states) expect([typeof state?.shown, typeof state?.bounds.width]).toEqual(['boolean', 'number']);
   });
 });

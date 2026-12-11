@@ -111,16 +111,18 @@ function windowsBars(screen) {
 const dockSize = (tile) => tile + (tile < 48 ? 20 : 26);
 
 /**
- * The Dock read in this process, which needs no permission. `list()`: the numbers of its windows at the Dock level (20)
- * in CoreGraphics' window list; `state(id)` `{ shown, bounds }` for one of them, or null once it is gone. That window
- * covers the display the Dock is on and is on screen only while the Dock is out. `settings()`: `{ autohide, edge, tile }`
- * from its preferences through CFPreferences (`tile` null while unset). Null when koffi does not load.
+ * The Dock read in this process, which needs no permission. `list()`: the numbers of the windows at the Dock level (20)
+ * in CoreGraphics' window list that the Dock's process owns; `state(id)` `{ shown, bounds }` for one of them, or null
+ * once it is gone. That window covers the display the Dock is on and is on screen only while the Dock is out.
+ * `settings()`: `{ autohide, edge, tile }` from the preferences of `domain` through CFPreferences (`tile` null while
+ * unset). Null when koffi does not load.
  */
-function dockNative() {
+function dockNative(domain = 'com.apple.dock') {
   try {
     const koffi = require('koffi');
     const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics');
     const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation');
+    const proc = koffi.load('/usr/lib/libproc.dylib');
     const Rect = koffi.struct('PetDockRect', { x: 'double', y: 'double', width: 'double', height: 'double' });
     const CGWindowListCopyWindowInfo = cg.func('void *CGWindowListCopyWindowInfo(uint32_t option, uint32_t relativeToWindow)');
     const CGRectMakeWithDictionaryRepresentation = cg.func('bool CGRectMakeWithDictionaryRepresentation(void *dict, _Out_ PetDockRect *rect)');
@@ -135,8 +137,15 @@ function dockNative() {
     const CFNumberGetDouble = cf.func('bool CFNumberGetValue(void *n, long type, _Out_ double *value)');
     const CFPreferencesAppSynchronize = cf.func('bool CFPreferencesAppSynchronize(void *app)');
     const CFPreferencesCopyAppValue = cf.func('void *CFPreferencesCopyAppValue(void *key, void *app)');
+    const CFGetTypeID = cf.func('unsigned long CFGetTypeID(void *ref)');
+    const BOOLEAN = cf.func('unsigned long CFBooleanGetTypeID()')(), NUMBER = cf.func('unsigned long CFNumberGetTypeID()')();
+    const STRING = cf.func('unsigned long CFStringGetTypeID()')();
+    const proc_pidpath = proc.func('int proc_pidpath(int pid, uint8_t *buf, uint32_t size)');
     const UTF8 = 0x08000100, SINT64 = 4, DOUBLE = 13, LIST_ALL = 0, LIST_ONE = 8, DOCK_LEVEL = 20;
-    const DOCK = CFStringCreateWithCString(null, 'com.apple.dock', UTF8);
+    /** The most proc_pidpath takes for its buffer (PROC_PIDPATHINFO_MAXSIZE). */
+    const PATH_SIZE = 4096;
+    const DOCK_EXE = '/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock';
+    const DOCK = CFStringCreateWithCString(null, domain, UTF8);
     const keys = new Map();
     const get = (dict, name) => {
       if (!keys.has(name)) keys.set(name, CFStringCreateWithCString(null, name, UTF8));
@@ -146,11 +155,11 @@ function dockNative() {
       const v = get(dict, name), out = [0n];
       return v && CFNumberGetValue(v, SINT64, out) ? Number(out[0]) : null;
     };
-    const text = (v) => {
-      const buf = Buffer.alloc(64);
-      return v && CFStringGetCString(v, buf, buf.length, UTF8) ? buf.subarray(0, buf.indexOf(0)).toString('utf8') : '';
+    /** The executable of the process that owns window `dict`. The owner's name in the list is the app's name in the system's language. */
+    const owner = (dict) => {
+      const buf = Buffer.alloc(PATH_SIZE);
+      return buf.subarray(0, proc_pidpath(number(dict, 'kCGWindowOwnerPID'), buf, buf.length)).toString('utf8');
     };
-    const owner = (dict) => text(get(dict, 'kCGWindowOwnerName'));
     /** One of the Dock's preferences as `read` takes it from its CF value, or null while unset. */
     const pref = (name, read) => {
       if (!keys.has(name)) keys.set(name, CFStringCreateWithCString(null, name, UTF8));
@@ -158,8 +167,16 @@ function dockNative() {
       if (!v) return null;
       try { return read(v); } finally { CFRelease(v); }
     };
-    // a number or a boolean, as `defaults write` with -int, -float or -bool leaves it
-    const num = (v) => { const out = [0]; return CFNumberGetDouble(v, DOUBLE, out) ? out[0] : null; };
+    // a number or a boolean, as `defaults write` with -int, -float or -bool leaves it; null for a value of another type
+    const num = (v) => {
+      const type = CFGetTypeID(v), out = [0];
+      if (type === BOOLEAN) return CFBooleanGetValue(v) ? 1 : 0;
+      return type === NUMBER && CFNumberGetDouble(v, DOUBLE, out) ? out[0] : null;
+    };
+    const text = (v) => {
+      const buf = Buffer.alloc(64);
+      return CFGetTypeID(v) === STRING && CFStringGetCString(v, buf, buf.length, UTF8) ? buf.subarray(0, buf.indexOf(0)).toString('utf8') : '';
+    };
     const each = (option, id, fn) => {
       const list = CGWindowListCopyWindowInfo(option, id);
       if (!list) return;
@@ -172,7 +189,7 @@ function dockNative() {
     return {
       list() {
         const ids = [];
-        each(LIST_ALL, 0, (w) => { if (number(w, 'kCGWindowLayer') === DOCK_LEVEL && owner(w) === 'Dock') ids.push(number(w, 'kCGWindowNumber')); });
+        each(LIST_ALL, 0, (w) => { if (number(w, 'kCGWindowLayer') === DOCK_LEVEL && owner(w) === DOCK_EXE) ids.push(number(w, 'kCGWindowNumber')); });
         return ids;
       },
       state(id) {
@@ -254,4 +271,4 @@ function createScreenBars({ screen, systemPreferences }) {
   }
 }
 
-module.exports = { coverArea, createScreenBars, AUTOHIDE_TASKBAR_GAP };
+module.exports = { coverArea, createScreenBars, dockNative, AUTOHIDE_TASKBAR_GAP };
