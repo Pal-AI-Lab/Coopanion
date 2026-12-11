@@ -48,6 +48,7 @@ const { dataDirIn, locateData, readRecord, samePath, writeRecord } = require('./
 const { readTextFile } = require('./read-text.cjs');
 
 const { readSettingsSize, saveSettingsSize } = require('./settings-size.cjs');
+const { writeAutostart, moveAppImageAutostart, repairAppImageAutostart } = require('./linux-autostart.cjs');
 const { settingsChromeOptions, applySettingsTheme } = require('./settings-chrome.cjs');
 const { x11RestartCommand } = require('./x11-restart.cjs');
 
@@ -577,6 +578,7 @@ async function ensurePet() {
  * the portable build names its value after its folder, so each copy has its own, and reads it from `launchItems`.
  */
 const AUTOSTART = join(app.getPath('home'), '.config', 'autostart', 'coopanion.desktop');
+const APP_IMAGE = LINUX ? process.env.APPIMAGE : undefined;
 const LOGIN_ARGS = ['--background'];
 const LOGIN_NAME = PORTABLE ? `Coopanion ${PROGRAM_DIR}` : undefined;
 const loginItem = {
@@ -586,9 +588,7 @@ const loginItem = {
   set(on) {
     if (!LINUX) { app.setLoginItemSettings({ openAtLogin: on, args: LOGIN_ARGS, ...LOGIN_NAME ? { name: LOGIN_NAME } : {} }); return; }
     if (!on) { rmSync(AUTOSTART, { force: true }); return; }
-    const exe = process.env.APPIMAGE || process.execPath;
-    mkdirSync(dirname(AUTOSTART), { recursive: true });
-    writeFileSync(AUTOSTART, `[Desktop Entry]\nType=Application\nName=Coopanion\nExec="${exe}" --background\nX-GNOME-Autostart-enabled=true\n`);
+    writeAutostart(AUTOSTART, APP_IMAGE || process.execPath);
   },
 };
 
@@ -701,6 +701,7 @@ core.on('auto-update', (enabled) => {
   updater = startUpdater({
     logDir: join(userData, 'logs'),
     enabled,
+    onAppImageRenamed: APP_IMAGE ? (next) => moveAppImageAutostart(AUTOSTART, APP_IMAGE, next) : undefined,
     tell: (step) => {
       updateStep = step;
       core.send({ type: 'companion:update', step });
@@ -810,6 +811,10 @@ app.whenReady().then(() => {
   // figure packs from the Workshop: more pack directories for the desktop-pet World (core/companion.ts)
   if (STEAM) core.opts.env.COOPANION_PACK_ROOTS = require('./steam.cjs').workshopPackRoots(BUILD.steamAppId, join(userData, 'logs')).join(delimiter);
   buildTray();
+  if (app.isPackaged && APP_IMAGE) {
+    try { repairAppImageAutostart(AUTOSTART, APP_IMAGE, app.getVersion()); }
+    catch (error) { core.warn(`Could not repair the AppImage login item: ${error.message}`); }
+  }
   noteAutostart();
   void core.start();
 });

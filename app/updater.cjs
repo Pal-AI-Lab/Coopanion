@@ -28,7 +28,7 @@ function canUpdate() {
  * Starts with the saved preference. `tell(step)` reports downloading, ready or failed; `tell(null)`
  * clears a cancelled update. `setEnabled(false)` cancels downloads and prevents installation on quit.
  */
-function startUpdater({ logDir, tell, enabled }) {
+function startUpdater({ logDir, tell, enabled, onAppImageRenamed }) {
   const { autoUpdater } = require('electron-updater');
   mkdirSync(logDir, { recursive: true });
   const log = createWriteStream(join(logDir, 'updater.log'), { flags: 'a' });
@@ -40,18 +40,22 @@ function startUpdater({ logDir, tell, enabled }) {
   // into the directory of the program that is running, so data beside it stays with it
   if (process.platform === 'win32') autoUpdater.installDirectory = dirname(process.execPath);
 
-  return manageUpdates(autoUpdater, { tell, enabled });
+  return manageUpdates(autoUpdater, { tell, enabled, onAppImageRenamed });
 }
 
 /**
  * Serializes checks and downloads; a disabled generation cannot publish or install an update.
  * `installOnQuit(runAfter)` installs a ready update once; `runAfter` starts the updated app afterwards.
  */
-function manageUpdates(autoUpdater, { tell, enabled: initial }) {
+function manageUpdates(autoUpdater, { tell, enabled: initial, onAppImageRenamed }) {
   // downloads start here, after the check, so that turning updates off can cancel them
   autoUpdater.autoDownload = false;
   // the app's own quit stops the Core first and then exits, which skips the quit event the updater waits for: installOnQuit does it
   autoUpdater.autoInstallOnAppQuit = false;
+  if (onAppImageRenamed) autoUpdater.on('appimage-filename-updated', (path) => {
+    try { onAppImageRenamed(path); }
+    catch (error) { autoUpdater.logger?.warn(`Could not update the AppImage login item: ${error.message}`); }
+  });
   let enabled = false;
   let generation = 0;
   let running = false;
