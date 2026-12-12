@@ -14,6 +14,7 @@ export const S: Partial<typeof en> = {
   traceHint: 'Страница «Консоль» в расширенном режиме: контекст, вызовы инструментов и исходные события',
   placeholder: (bot: string) => `Сообщение для ${bot}…`,
   connecting: 'Подключение…',
+  sendDisconnected: 'Сообщение не отправлено. Повторите попытку после восстановления соединения.',
   empty: (bot: string) => `Разговоров с ${bot} пока нет.`,
   older: 'Ранее',
   jumpBottom: '↓ Вниз',

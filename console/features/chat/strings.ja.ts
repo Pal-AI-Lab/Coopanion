@@ -8,6 +8,7 @@ export const S: Partial<typeof en> = {
   traceHint: '詳細モードの「コンソール」ページ：コンテキスト、ツール呼び出し、生のイベント',
   placeholder: (bot: string) => `${bot} にメッセージを送信…`,
   connecting: '接続しています…',
+  sendDisconnected: 'メッセージを送信できませんでした。接続が戻ったら再度送信してください。',
   empty: (bot: string) => `${bot} とはまだ話していません。`,
   older: '以前の会話',
   jumpBottom: '↓ 一番下へ',
