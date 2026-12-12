@@ -135,6 +135,10 @@ async function mount(ctx: PageContext): Promise<void> {
     images: { max: 8 },
     tools: ring.el,
     onSubmit: (text, images) => {
+      if (!stream.open) {
+        composer.setFeedback(S.sendDisconnected);
+        return false;
+      }
       const id = nextSend++;
       sentById.set(id, { text, images });
       stream.send(JSON.stringify({ t: 'send', id, text, images: images.map((i) => ({ mime: i.mime, base64: i.base64, name: i.name })) }));
