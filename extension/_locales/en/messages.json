@@ -3,7 +3,7 @@
     "message": "Coopanion Browser Companion"
   },
   "extensionDescription": {
-    "message": "A thin browser client for Coopanion: sends selected text, page text and an on-request screenshot to the local agent and shows replies in the side panel; with page actions on, it can click, type and scroll. No cloud model."
+    "message": "Thin browser client for Coopanion: sends selected text and page text to the local app and shows the reply in the side panel. No cloud."
   },
   "actionTitle": {
     "message": "Open Coopanion"

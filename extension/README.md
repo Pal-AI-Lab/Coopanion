@@ -39,7 +39,7 @@
 - **扩展**：右键扩展图标 →「选项」→「通道令牌」粘贴 → 保存。
 - 想核验：目标页里按 `Alt+Shift+C`，侧边栏顶部显示连接状态。
 
-**桌面端的引导卡**：当没有任何扩展连着的时候，设置里那张卡会显示出来，给三个按钮——打开扩展页、复制令牌、打开说明。连上之后卡片收起，换成一余连接数提示。
+**桌面端的引导窗**：桌面端发现「需要网页能力但一个扩展都没连」的时候，会弹一个小窗「在 Edge 里装上浏览器伙伴，就能划词问我」，里面三步说明（打开扩展文件夹 → 复制扩展页地址 → 加载解压缩的扩展）和三个按钮：**打开扩展文件夹**、**复制 Edge 扩展页地址**、**复制令牌**；底部一行状态，未连上时显示「等待扩展连接」。同一套按钮也在设置 → 习惯 → 本地浏览器通道那张卡上。触发带 30 秒去抖，不会一直弹。
 
 ### 2.3 连不上时按顺序查
 
@@ -154,6 +154,7 @@ browserChannel: { enabled: true, token: '', pageActions: false }
 - **截图只有可见区域**：`mode: 'viewport'`。整页截图（`full`）需要 `chrome.debugger`，没做。
 - **整页正文是抽取结果**：按可读性抽标题 + 有序正文块，复杂页面（大量脚本渲染、iframe 内正文）可能抽不全。
 - **不保证所有网站都能用**：`chrome://`、扩展页、Web Store 这类页面一律不注入。
+- **`edge://` 打不开是正常的**：`edge://extensions` 这类浏览器内部协议，外部程序调 `shell.openExternal` 只会弹 Windows 的「没有可打开此链接的应用」，而且返回值照样是成功，所以没法靠报错兜底。引导窗因此只提供「复制地址」，由你自己粘到地址栏。
 
 ---
 
@@ -168,7 +169,7 @@ node scratch/browser-channel-stub-smoke.mjs      # 起真 WebSocket 客户端打
 
 `stub-agent-server.mjs` 实现了完整协议：`hello/ask/delta/done/cancel/ping`，以及 `capture`、`image` 头 + 二进制绑定、`image_too_large`、`act` → `act_result`。它是**测试替身**，不要当生产 agent 用。
 
-桌面端的真实现：`core/browser-channel.ts`；设置读写：`core/companion.ts`；设置界面与引导卡：`console/features/pet/index.ts`。
+桌面端的真实现：`core/browser-channel.ts`；设置读写：`core/companion.ts`；设置界面与习惯页那张卡：`console/features/pet/index.ts`；引导小窗本体：`console/browser-guide.html` + `console/browser-guide.ts`，preload 是 `app/browser-guide-preload.cjs`，窗口由主进程 `app/main.cjs` 的 `openBrowserGuide()` 开。
 
 ---
 
@@ -188,6 +189,7 @@ node scratch/browser-channel-stub-smoke.mjs      # 起真 WebSocket 客户端打
 
 ## 10. 版本记录
 
+- 2026-12-13：引导小窗（「装浏览器伙伴」）取代原来那张只能看的卡；「打开 Edge 扩展页」改成「复制 Edge 扩展页地址」（`edge://` 外部打不开）；选项页的「保存设置」在没有改动时置灰，「重新连接」会先保存再探测。
 - **0.2.0**（当前）：本地通道配对、划词工具栏、整页提问（正文 + 可见区域截图）、网页操作（双开关）、多窗口设置同步。
 
 ---

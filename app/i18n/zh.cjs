@@ -34,6 +34,11 @@ module.exports = {
   /** 数据目录写不进去(装在了需要管理员权限的目录),应用不启动;错误框里显示 */
   dataNotWritable: (dir, suggested) => `Coopanion 无法写入数据目录，没有启动：\n${dir}\n\n请重新运行安装器，安装到当前用户有权写入的目录，例如：\n${suggested}`,
 
+  /** 设置窗口的浏览器扩展卡片：Edge 扩展页是 edge:// 内部地址，外面打不开，按钮只把它复制到剪贴板 */
+  extensionPageCopied: (page) => `已复制 ${page}，在 Edge 地址栏粘贴后回车。`,
+  /** 同上：扩展文件夹没能用文件管理器打开时，路径复制到剪贴板 */
+  extensionFolderCopied: (dir) => `扩展文件夹没有打开，已把路径 ${dir} 复制到剪贴板，粘到文件管理器的地址栏里打开。`,
+
   /** 程序旁边没有数据、记录里有另一个程序目录用过的数据时问一次(app/data-dir.cjs) */
   dataFoundMessage: '找到之前的 Coopanion 数据',
   dataFoundDetail: (data, when, program) => `Coopanion 现在装在 ${program}，这里还没有数据。之前使用的数据在：\n${data}\n最后一次启动：${when}\n\n`

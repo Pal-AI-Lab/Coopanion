@@ -391,6 +391,15 @@ output {
 
 .primary-button:hover { filter: brightness(1.05); }
 
+.primary-button:disabled {
+  background: var(--line-strong);
+  color: var(--ink-dim);
+  box-shadow: none;
+  cursor: default;
+}
+
+.primary-button:disabled:hover { filter: none; }
+
 .secondary-button {
   border: 1px solid var(--line-strong);
   background: var(--panel);

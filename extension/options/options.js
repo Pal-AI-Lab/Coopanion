@@ -93,6 +93,9 @@ function updateDirtyHint() {
   dirty = snapshotOf(readForm()) !== savedSnapshot;
   dom.saveHint.textContent = dirty ? '有未保存的修改' : '所有修改都已保存';
   dom.saveHint.style.color = dirty ? 'var(--accent)' : '';
+  // The footer button stays visible so it can be found, but there is nothing to
+  // click when the form already matches what is stored. Ctrl+S still saves.
+  dom.saveButton.disabled = !dirty;
 }
 
 async function save() {
@@ -246,7 +249,10 @@ async function clearChats() {
 function bind() {
   dom.saveButton.addEventListener('click', save);
   dom.resetButton.addEventListener('click', populate);
-  dom.reconnectButton.addEventListener('click', () => {
+  dom.reconnectButton.addEventListener('click', async () => {
+    // probeChannel() reads the saved settings, so a token typed but not saved
+    // would be ignored. Save first, using the same save() as the footer button.
+    if (dirty) await save();
     // Ask an open side panel to reconnect too, then probe from this page.
     void chrome.storage.local.set({ [STORAGE.channelReconnect]: Date.now() });
     probeChannel();

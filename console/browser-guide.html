@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>装浏览器伙伴</title>
+<link rel="stylesheet" href="./styles.css">
+<style>
+  /* 这一页才用得着的几行排布：整页当一个内容区铺满窗口、列表序号、状态行的警示色、行内代码。
+     颜色、字体、圆角全部取自控制台的变量，样式本身来自 ./styles.css。 */
+  body { display: flex; height: 100dvh; overflow: hidden; }
+  .sheet ol { margin: 0; padding-left: 22px; list-style: decimal; }
+  .sheet li + li { margin-top: 10px; }
+  .sheet li::marker { color: var(--ink-dim); }
+  .sheet code { padding: 1px 5px; border-radius: var(--radius-sm); background: var(--sheet-2); font: var(--text-detail)/1.45 var(--mono); }
+  #status { margin: 14px 0 0; }
+  #status.bad { color: var(--danger); }
+  /* 复制地址、或者扩展文件夹打不开时的提示行：文件路径可能很长，长词也要折行 */
+  #notice { margin: 6px 0 0; color: var(--ink-dim); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div class="featureslot">
+  <div class="featureintro">
+    <h1 class="pagetitle">在 Edge 里装上浏览器伙伴，就能划词问我</h1>
+  </div>
+  <div class="sheet">
+    <div class="sheetbody">
+      <ol>
+        <li>点下面的「打开扩展文件夹」。</li>
+        <li>点「复制 Edge 扩展页地址」，在 Edge 地址栏粘贴后回车，开启「开发人员模式」，点「加载解压缩的扩展」，选择这个文件夹。</li>
+        <li>复制这里的通道令牌，粘贴到扩展设置的「通道令牌」里并保存。</li>
+      </ol>
+      <div class="rowbar actionbar">
+        <button class="btn" type="button" id="folder">打开扩展文件夹</button>
+        <button class="btn" type="button" id="extensions">复制 Edge 扩展页地址</button>
+        <button class="btn" type="button" id="copy">复制令牌</button>
+      </div>
+      <p class="field-note" id="status">等待扩展连接</p>
+      <p class="field-note" id="notice"></p>
+    </div>
+  </div>
+</div>
+<script type="module" src="./browser-guide.js"></script>
+</body>
+</html>

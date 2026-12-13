@@ -38,7 +38,7 @@
  * system's, handed to the Core as `COOPANION_SYSTEM_LANGUAGE`. The settings window's preload keeps the
  * console in the app language (`settings-preload.cjs`).
  */
-const { app, crashReporter, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, screen, session, shell } = require('electron');
+const { app, clipboard, crashReporter, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, screen, session, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const http = require('node:http');
 const { Readable } = require('node:stream');
@@ -551,6 +551,51 @@ function openSettings(path = '') {
   settings.loadURL(url ?? loadingPage(T().starting));
 }
 
+/** The guide window that walks someone through loading the Edge extension; one at a time. */
+let browserGuide = null;
+
+/**
+ * Shown when a page action finds no extension connected (`core/companion.ts` sends `companion:browser-guide`,
+ * at most once in 30 seconds): the three steps from the settings window's browser channel card, its two
+ * buttons (the same `settings:extension` IPC) and a token copied from the same place the card reads it, the
+ * `companion` group of `/api/config`. It lives in the settings window's partition, so serveWindow answers it
+ * and those API calls are same-origin, as they are for the console. Asking again while it is open brings it
+ * forward; closing it lets it come back. Border and close button: it must be easy to get rid of.
+ */
+function openBrowserGuide() {
+  if (browserGuide) {
+    browserGuide.show();
+    browserGuide.focus();
+    return;
+  }
+  const url = coreOrigin();
+  // before the Core is up nothing would answer `/api/status`; a page action cannot have run either
+  if (!url) return;
+  const win = new BrowserWindow({
+    width: 480,
+    height: 580,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    // it must not be buried under Edge while someone follows the steps in it
+    alwaysOnTop: true,
+    title: '装浏览器伙伴',
+    icon: WINDOW_ICON,
+    autoHideMenuBar: true,
+    show: false,
+    backgroundColor: '#f4f5f4',
+    webPreferences: { partition: SETTINGS_PARTITION, preload: join(__dirname, 'browser-guide-preload.cjs'), contextIsolation: true, sandbox: true, spellcheck: false },
+  });
+  browserGuide = win;
+  win.once('ready-to-show', () => { win.show(); win.focus(); });
+  win.on('page-title-updated', (e) => e.preventDefault());
+  keepOnConsole(win.webContents);
+  watchRenderer(win.webContents, { name: '浏览器伙伴引导', log: (line) => core.warn(line) });
+  win.on('closed', () => { if (browserGuide === win) browserGuide = null; });
+  win.loadURL(`${url}${WINDOW_PREFIX}browser-guide.html`);
+}
+
 /** Calls a panel method of a World page through the WebUI API. */
 async function panel(pageId, panelId, method, args = []) {
   const url = consoleUrl(`api/webui/providers/${encodeURIComponent(pageId)}/panels/${panelId}/${method}`);
@@ -728,6 +773,8 @@ core.on('state', (state, exit) => {
 });
 
 core.on('open', (path) => openSettings(path));
+// a page action with no extension connected: show how to load it (openBrowserGuide)
+core.on('browser-guide', () => openBrowserGuide());
 // the introduction runs again on the desktop, where Coo is
 core.on('hide', () => settings?.close());
 core.on('quit', () => app.quit());
@@ -793,13 +840,37 @@ ipcMain.on('settings:login-item', (e, on) => {
 ipcMain.on('settings:update', (e) => { e.returnValue = { auto: SELF_UPDATE, step: updateLine() }; });
 /** The Edge extension shipped beside the app (scripts/pack.ts); the browser channel card loads it unpacked. */
 const EXTENSION_DIR = process.env.COOPANION_EXTENSION_DIR || join(APP_ROOT, 'extension');
-// the browser channel card's two buttons: the extension's folder, and Edge's extensions page
+/**
+ * What the card's second button puts on the clipboard. `edge://` is an internal browser scheme: no handler
+ * outside the browser can open it and `shell.openExternal` still reports success (Windows shows its own
+ * "no app for this link" box), so there is no failure to wait for — the address is always copied instead.
+ */
+const EXTENSIONS_PAGE = 'edge://extensions';
+// the browser channel card's two buttons: the extension's folder (opened), and Edge's extensions page (copied,
+// since only Edge can go there). The card says what is on the clipboard (`settings:extension-copied`), so the
+// user always has a next step (console/features/pet, console/browser-guide.ts)
 ipcMain.on('settings:extension', (e, what) => {
-  if (what === 'folder') {
-    void shell.openPath(EXTENSION_DIR).then((failure) => { if (failure) core.warn(`[settings] browser extension folder: ${failure}`); });
+  /** Puts `target` on the clipboard and tells the pressing window why; it may be gone (a closed settings window). */
+  const copy = (target, message) => {
+    clipboard.writeText(target);
+    // the clipboard keeps the value even when the window that asked is gone
+    if (!e.sender.isDestroyed()) e.sender.send('settings:extension-copied', message);
+  };
+  if (what === 'extensions') {
+    copy(EXTENSIONS_PAGE, T().extensionPageCopied(EXTENSIONS_PAGE));
     return;
   }
-  if (what === 'extensions') void shell.openExternal('edge://extensions');
+  if (what !== 'folder') return;
+  /** Opens the folder — rejecting, throwing, or a non-empty result all count as failure; the path is copied then. */
+  const failed = (why) => {
+    core.warn(`[settings] browser extension folder: ${why}`);
+    copy(EXTENSION_DIR, T().extensionFolderCopied(EXTENSION_DIR));
+  };
+  try {
+    shell.openPath(EXTENSION_DIR).then((failure) => { if (failure) failed(failure); }, (error) => failed(error?.message ?? String(error)));
+  } catch (error) {
+    failed(error?.message ?? String(error));
+  }
 });
 
 app.whenReady().then(() => {

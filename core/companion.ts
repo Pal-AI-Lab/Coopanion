@@ -106,8 +106,24 @@ const ASK_AFTER_GUIDE_MS = 20 * 60_000;
 const GUIDE_FILE = 'guide.json';
 /** The last version the `coopanion` World told Coo about, in the deployment directory. */
 const NOTICE_FILE = 'notice.json';
+/** A page action with no extension connected asks the app for its guide window at most once in this long. */
+const BROWSER_GUIDE_MS = 30_000;
+/** When the guide window was last asked for, in this process; 0 before the first ask. */
+let browserGuideAskedAt = 0;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Asks the app for the window that walks someone through loading the Edge extension, debounced by
+ * BROWSER_GUIDE_MS: a run of page actions reaching an empty channel asks for it once, not once per step.
+ * Sent from the World's own `browserAct` alone — BrowserChannel.act throws `no_extension` on that same call.
+ */
+function askBrowserGuide(): void {
+  const now = Date.now();
+  if (now - browserGuideAskedAt < BROWSER_GUIDE_MS) return;
+  browserGuideAskedAt = now;
+  process.send?.({ type: 'companion:browser-guide' });
+}
 
 /** Notes the person talking to Coo on the bus; the returned check reports it once and resets. */
 function watchTalk(bus: WakeBus): () => boolean {
@@ -531,8 +547,14 @@ export async function main(): Promise<void> {
         throw new BrowserActError('page_actions_disabled');
       }
       const channel = browserChannel;
-      if (!channel) throw new BrowserActError('no_extension');
-      return await channel.act(steps);
+      try {
+        if (!channel) throw new BrowserActError('no_extension');
+        return await channel.act(steps);
+      } catch (err) {
+        // No extension is connected anywhere: the app shows how to load it, and the error goes on unchanged.
+        if (err instanceof BrowserActError && err.code === 'no_extension') askBrowserGuide();
+        throw err;
+      }
     },
     // The page action is logged in the channel's own log; it is created further down, so read lazily.
     get log() { return browserLog; },

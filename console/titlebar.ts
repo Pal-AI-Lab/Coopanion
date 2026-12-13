@@ -15,7 +15,12 @@ declare global {
       /** Start at login; only in a packaged app. */
       loginItem?: { get(): boolean; set(on: boolean): void };
       /** The local browser channel's shipped extension: open its folder, or Edge's extensions page. */
-      extension?: { openFolder(): void; openExtensionsPage(): void };
+      extension?: {
+        openFolder(): void;
+        openExtensionsPage(): void;
+        /** Called instead when the app could not open it: the message says what is on the clipboard to paste. */
+        onCopied?(listener: (message: string) => void): () => void;
+      };
     };
   }
 }

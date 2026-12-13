@@ -10,7 +10,8 @@
  * 2. the desktop pet World's panel bundle, which the settings window loads the same way;
  * 3. `build/panels/coopanion/`: the coopanion World's panel bundle (`core/webui/client.ts`), loaded the same way;
  * 4. `build/console/`: the settings window (`console/index.ts`, `console/index.html`), which the
- *    Electron main process serves under `/coopanion/` on Core's origin.
+ *    Electron main process serves under `/coopanion/` on Core's origin, and the browser guide window's
+ *    page (`console/browser-guide.ts`, `console/browser-guide.html`) beside it.
  *
  * Run: `pnpm run build:cortico`. Idempotent; the previous output is replaced.
  */
@@ -93,14 +94,17 @@ await esbuild.build({
 
 // the settings window: one ES module bundle (the CSS it imports becomes index.css), its stylesheet, the page.
 // The version and the build's channel (COOPANION_CHANNEL as scripts/pack.ts writes it into the app, github
-// by default) go in for the release check in the title bar.
+// by default) go in for the release check in the title bar. The browser guide window
+// (app/main.cjs openBrowserGuide) is a page of its own beside it, same origin, same stylesheet not needed.
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
 rmSync(WINDOW_OUT, { recursive: true, force: true });
 mkdirSync(WINDOW_OUT, { recursive: true });
 await esbuild.build({
-  entryPoints: [join(WINDOW, 'index.ts')],
+  entryPoints: [
+    { in: join(WINDOW, 'index.ts'), out: 'index' },
+    { in: join(WINDOW, 'browser-guide.ts'), out: 'browser-guide' },
+  ],
   outdir: WINDOW_OUT,
-  entryNames: 'index',
   bundle: true,
   format: 'esm',
   target: 'es2022',
@@ -116,6 +120,7 @@ await esbuild.build({
   logLevel: 'warning',
 });
 cpSync(join(WINDOW, 'index.html'), join(WINDOW_OUT, 'index.html'));
+cpSync(join(WINDOW, 'browser-guide.html'), join(WINDOW_OUT, 'browser-guide.html'));
 const slash = (path: string) => relative(WINDOW_OUT, path).split(sep).join('/');
 const windowEntry = join(WINDOW_OUT, 'tailwind.entry.css');
 writeFileSync(windowEntry, [

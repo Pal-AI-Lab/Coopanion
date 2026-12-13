@@ -21,7 +21,7 @@
     "console:layout": "electron scripts/console-layout.cjs",
     "build:installer": "tsx scripts/stage.ts && tsx scripts/pack.ts",
     "build:icons": "electron scripts/make-icons.cjs",
-    "sync:extension": "node scripts/sync-extension.mjs",
+    "pack:extension": "node scripts/pack-extension.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "typecheck:web": "tsc -p tsconfig.web.json",

@@ -560,6 +560,10 @@ async function mount(ctx: PageContext): Promise<void> {
   const openEdgeExtensions = ui.button(S.browserChannelCardOpenEdge, { size: 'sm' });
   openEdgeExtensions.disabled = !nativeWindow?.extension;
   openEdgeExtensions.addEventListener('click', () => nativeWindow?.extension?.openExtensionsPage(), { signal });
+  // `edge://` opens only inside Edge, so this button copies the address; the app says what is on the clipboard
+  // (the folder's path, should that one fail to open)
+  const stopCopied = nativeWindow?.extension?.onCopied?.((message) => ui.toast(message));
+  signal.addEventListener('abort', () => stopCopied?.());
   cardActions.append(
     openExtensionFolder,
     ui.copyButton(() => channelToken.value, { label: S.browserChannelCardCopyToken, size: 'sm' }),

@@ -36,16 +36,18 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const OUT = join(ROOT, 'build', 'app');
 /**
  * The Edge extension loaded unpacked from the app's folder (the browser channel card): its source
- * is its own checkout, not this repository. `COOPANION_EXTENSION_DIR` names it; otherwise a
- * sibling `extension/` directory or the checkout on the current user's Desktop is used.
+ * is its own checkout, not this repository. `COOPANION_EXTENSION_DIR` names it; otherwise the
+ * repository's own `extension/` directory is used. One of the two must hold a `manifest.json`.
  */
 const EXTENSION = [
   process.env.COOPANION_EXTENSION_DIR,
   join(ROOT, 'extension'),
-  process.env.USERPROFILE ? join(process.env.USERPROFILE, 'Desktop', 'Coopanion-Edge浏览器扩展') : '',
 ].find((dir): dir is string => !!dir && existsSync(join(dir, 'manifest.json')));
 if (!EXTENSION) {
-  console.error('找不到浏览器扩展:设置 COOPANION_EXTENSION_DIR,或把扩展放在 extension/');
+  console.error(
+    '找不到浏览器扩展:请设置 COOPANION_EXTENSION_DIR 指向含 manifest.json 的扩展目录,'
+    + `或把扩展放在 ${join(ROOT, 'extension')}`,
+  );
   process.exit(1);
 }
 const run = (cmd: string, args: string[], cwd: string) => {

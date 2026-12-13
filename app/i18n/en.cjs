@@ -26,6 +26,11 @@ module.exports = {
   /** None of the console ports could be listened on, so the Core did not start; shown as a notification and in an error box. */
   corePortsBusy: (from, to) => `The console ports ${from}–${to} are all taken, so the Core did not start. ${to - from + 1} copies of Coopanion may already be running, or other programs are using these ports. Quit one of them, then choose Restart in the tray menu.`,
 
+  /** The settings window's browser extension card: `edge://` is a browser-internal address no outside call can open, so the button copies it. */
+  extensionPageCopied: (page) => `${page} is on the clipboard; paste it into Edge's address bar and press Enter.`,
+  /** The same card: the extension folder did not open in the file manager. */
+  extensionFolderCopied: (dir) => `The extension folder did not open. Its path ${dir} is on the clipboard; paste it into the address bar of the file manager.`,
+
   /** Asked once when an update moved the program and left the old data directory behind. */
   strandedMessage: 'Settings from before the update were found',
   strandedDetail: (stranded, parent) => `An earlier automatic update installed Coopanion where it is now. The settings, API keys, prompts and memory from before that update are still in:\n${stranded}\n\n`

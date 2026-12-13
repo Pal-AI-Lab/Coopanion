@@ -23,7 +23,14 @@ contextBridge.exposeInMainWorld('coopanionWindow', {
   // the local browser channel's onboarding card (console/features/pet)
   extension: {
     openFolder: () => ipcRenderer.send('settings:extension', 'folder'),
+    // `edge://` opens only inside Edge: this copies the address, it does not open a page
     openExtensionsPage: () => ipcRenderer.send('settings:extension', 'extensions'),
+    // what the app put on the clipboard: the extensions address, or the folder's path when it could not open
+    onCopied: (listener) => {
+      const handler = (_e, message) => listener(message);
+      ipcRenderer.on('settings:extension-copied', handler);
+      return () => ipcRenderer.removeListener('settings:extension-copied', handler);
+    },
   },
 });
 

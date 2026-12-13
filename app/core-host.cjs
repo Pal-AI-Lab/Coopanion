@@ -146,6 +146,8 @@ class CoreHost extends EventEmitter {
         this.shutdownPhase = msg.phase;
       } else if (msg?.type === 'companion:open') {
         this.emit('open', typeof msg.path === 'string' ? msg.path : '');
+      } else if (msg?.type === 'companion:browser-guide') {
+        this.emit('browser-guide');
       } else if (msg?.type === 'companion:hide') {
         this.emit('hide');
       } else if (msg?.type === 'companion:pet-shown' && typeof msg.shown === 'boolean') {
