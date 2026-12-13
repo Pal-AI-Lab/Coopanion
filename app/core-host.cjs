@@ -15,7 +15,7 @@
  * the usage statistics. The child asks for the system proxy per host as its requests go out (`companion:proxy`,
  * answered by lookupProxy), unless the environment has proxy variables of its own.
  *
- * Events: `ready` ({ port, keyMissing, language }), `language` (the app language after a change),
+ * Events: `ready` ({ port, browserChannelPort, keyMissing, language }), `language` (the app language after a change),
  * `state` (the state, and for an unexpected exit `{ kind: 'restarting', code }` or, once it stops
  * retrying, `{ kind: 'failed', times, code, logFile }`, or `{ kind: 'incomplete', logFile }` when the exits were
  * ERR_MODULE_NOT_FOUND and the entry or tsx is still missing, for a lock held elsewhere `{ kind: 'locked', pid, file }`, or for
@@ -62,6 +62,8 @@ class CoreHost extends EventEmitter {
     this.opts = opts;
     this.child = null;
     this.port = null;
+    /** The local browser channel's port, as the Core reports it (BROWSER_CHANNEL_PORT in core/browser-channel.ts). */
+    this.browserChannelPort = null;
     this.dataDir = null;
     this.keyMissing = false;
     this.restartAsked = false;
@@ -120,6 +122,7 @@ class CoreHost extends EventEmitter {
     child.on('message', (msg) => {
       if (msg?.type === 'companion:ready') {
         this.port = msg.port;
+        this.browserChannelPort = Number.isInteger(msg.browserChannelPort) ? msg.browserChannelPort : null;
         this.dataDir = msg.dataDir;
         this.keyMissing = !!msg.keyMissing;
         this.state = 'running';
@@ -170,6 +173,7 @@ class CoreHost extends EventEmitter {
       if (this.child !== child) return;
       this.child = null;
       this.port = null;
+      this.browserChannelPort = null;
       if (this.stopping || this.shutdownAsked) {
         this.shutdownAsked = false;
         this.state = 'stopped';
@@ -291,6 +295,7 @@ class CoreHost extends EventEmitter {
     if (this.child === child) {
       this.child = null;
       this.port = null;
+      this.browserChannelPort = null;
       this.state = 'stopped';
       this.emit('state', this.state);
     }

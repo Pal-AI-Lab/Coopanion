@@ -18,6 +18,11 @@ declare global {
       extension?: {
         openFolder(): void;
         openExtensionsPage(): void;
+        /**
+         * The install page the channel serves itself (`/install` on its own port), opened in the system browser.
+         * A failure comes back with the address to copy instead, and none at all when the channel is not listening.
+         */
+        openInstallPage?(): Promise<{ ok: boolean; reason?: string; url?: string }>;
         /** Called instead when the app could not open it: the message says what is on the clipboard to paste. */
         onCopied?(listener: (message: string) => void): () => void;
       };

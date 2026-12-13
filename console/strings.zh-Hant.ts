@@ -8,4 +8,9 @@ export const L: Partial<typeof en> = {
   toNormal: '回到一般模式', toNormalHint: "顯示桌寵與 World 擴充功能頁面",
   featureLoadFailed: (label: string) => `「${label}」未能載入`,
   running: '執行中', paused: '已暫停',
+  browserGuideHint: '瀏覽器夥伴擴充功能還沒連上：在 Edge 裡裝上它，Coo 就能讀網頁、幫你點按鈕。',
+  browserGuideOpenFolder: '開啟擴充功能資料夾',
+  browserGuideCopyEdge: '複製 Edge 擴充功能頁面位址',
+  browserGuideDismiss: '不再提示',
+  browserGuideOpenInstall: '在瀏覽器裡開啟安裝頁',
 };

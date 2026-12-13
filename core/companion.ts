@@ -31,8 +31,9 @@
  * that the persona, the names and the rest are now its to settle with the person, and the prompt
  * page is where both of them edit it.
  *
- * The parent (Electron main) gets `{ type: 'companion:ready', port, dataDir, keyMissing, language }` once the
- * console listens, `{ type: 'companion:language', language }` after the app language changes, `{ type: 'companion:open', path }` to show the settings window at a console
+ * The parent (Electron main) gets `{ type: 'companion:ready', port, browserChannelPort, dataDir, keyMissing, language }` once the
+ * console listens (the channel's own port comes with it, so the app builds the install page's address from one
+ * constant), `{ type: 'companion:language', language }` after the app language changes, `{ type: 'companion:open', path }` to show the settings window at a console
  * route, `{ type: 'companion:browse', url }` to open the ChatGPT sign-in page in the system browser,
  * `{ type: 'companion:hide' }` to put it away (the introduction runs again on the desktop),
  * `{ type: 'companion:pet-shown', shown }` when the pet window comes onto the desktop or leaves it,
@@ -67,7 +68,7 @@ import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialog
 import COO, { CHATGPT, CHATGPT_PROVIDER, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
 import { appWebUiAsset, bundledWebUiAssets } from './bundled-panels.ts';
 import {
-  BrowserActError, BrowserChannel, newBrowserChannelToken, readBrowserChannelSettings, watchBrowserChannel, type BrowserChannelConfigView,
+  BrowserActError, BrowserChannel, BROWSER_CHANNEL_PORT, newBrowserChannelToken, readBrowserChannelSettings, watchBrowserChannel, type BrowserChannelConfigView,
 } from './browser-channel.ts';
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
@@ -687,7 +688,7 @@ export async function main(): Promise<void> {
     throw err;
   });
   stats.start();
-  process.send?.({ type: 'companion:ready', port, dataDir: loaded.dataDir, keyMissing, language: language() });
+  process.send?.({ type: 'companion:ready', port, browserChannelPort: BROWSER_CHANNEL_PORT, dataDir: loaded.dataDir, keyMissing, language: language() });
 
   /**
    * The local browser channel (the Edge extension's WebSocket). On by default: the listener starts

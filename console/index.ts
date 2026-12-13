@@ -12,6 +12,7 @@
  */
 import type { Disposable } from 'cortico/web/shared/client-panel.ts';
 import { fetchManifest, get } from './base/api.ts';
+import { readBrowserChannel, waitingForExtension } from './base/browser-channel.ts';
 import { withLanguage } from './base/language.ts';
 import { Lifecycle } from './base/lifecycle.ts';
 import { createMemo } from './base/memo.ts';
@@ -83,6 +84,8 @@ export const ENTRIES: readonly Entry[] = [
 ];
 
 const HOME = homePage.route;
+/** The guide line over the pages, once the user closed it: kept under the memo's `cortico.panel.` prefix. */
+const GUIDE_KEY = 'browser-guide-dismissed';
 
 export function boot(doc: Document = document): Disposable {
   try {
@@ -124,6 +127,56 @@ export function boot(doc: Document = document): Disposable {
   let capabilities: Record<string, boolean> = {};
   let ready = false;
   const ui = createConsoleUi({ memo, overlayHost: doc.body, signal: life.signal, doc });
+  /* ---------- the browser companion's guide line ---------- */
+  // Core listens for the extension but none has connected yet: one line at the top of the window, over every
+  // page, until an extension connects or the user closes it for good. The channel's own switch is on 习惯.
+  const native = view?.coopanionWindow;
+  const guide = doc.createElement('div');
+  guide.className = 'companion-guide';
+  guide.hidden = true;
+  const guideText = doc.createElement('p');
+  guideText.textContent = L.browserGuideHint;
+  const guideActions = doc.createElement('div');
+  guideActions.className = 'companion-guide-actions';
+  const openFolder = ui.button(L.browserGuideOpenFolder, { size: 'sm' });
+  openFolder.disabled = !native?.extension;
+  openFolder.addEventListener('click', () => native?.extension?.openFolder(), { signal: life.signal });
+  // `edge://` opens only inside Edge, so this copies the address; the app says what is on the clipboard, and
+  // one answer comes back per press (`onCopied`), the pet page listening for its own card only while open
+  let stopCopied: (() => void) | undefined;
+  const copyEdge = ui.button(L.browserGuideCopyEdge, { size: 'sm' });
+  copyEdge.disabled = !native?.extension;
+  copyEdge.addEventListener('click', () => {
+    stopCopied?.();
+    stopCopied = native?.extension?.onCopied?.((message) => ui.toast(message));
+    native?.extension?.openExtensionsPage();
+  }, { signal: life.signal });
+  const closeGuide = doc.createElement('button');
+  closeGuide.type = 'button';
+  closeGuide.className = 'companion-guide-close';
+  closeGuide.textContent = '×';
+  closeGuide.title = L.browserGuideDismiss;
+  closeGuide.setAttribute('aria-label', L.browserGuideDismiss);
+  closeGuide.addEventListener('click', () => { memo.set(GUIDE_KEY, true); guide.remove(); }, { signal: life.signal });
+  guideActions.append(openFolder, copyEdge, closeGuide);
+  guide.append(guideText, guideActions);
+  root.prepend(guide);
+  life.add(() => stopCopied?.());
+  /** The line shows while the channel waits for an extension: one read per poll, never two at once. */
+  let readingGuide = false;
+  const paintGuide = async (): Promise<void> => {
+    if (readingGuide || memo.get(GUIDE_KEY, false)) return;
+    readingGuide = true;
+    try {
+      const state = await readBrowserChannel({ signal: life.signal });
+      if (!life.signal.aborted) guide.hidden = !waitingForExtension(state);
+    } finally {
+      readingGuide = false;
+    }
+  };
+  void paintGuide();
+  life.interval(() => void paintGuide(), 3000);
+
   mountHoverHints(doc, life.signal);
   mountDropdowns(doc, life.signal);
   mountScrollbarHover(doc, life.signal);

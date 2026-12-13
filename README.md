@@ -95,6 +95,16 @@ While the App Store is in front, Coo drops behind other windows so it doesn't co
 >
 > In a Wayland session Coopanion runs through XWayland, which sees the cursor only over X11 windows. While the cursor is over the desktop or a native Wayland window, Coo's eyes do not follow it, and the hover buttons show only once the cursor moves onto Coo.
 
+### Browser companion (Edge / Chrome)
+
+Coo also has a browser companion: a side-panel extension for Edge and Chrome that brings the page you are reading to the desktop app. It ships with the app, has no model of its own and stores no key, so it only works while Coopanion is running on the same computer: installed on its own, it answers nothing at all. What it can do is under **Browser extension** further down.
+
+1. **Install the desktop app** the way described above for your system, and start it once; the steps below assume Coo is running. The desktop side, the local browser channel, is on by default (**Settings → Habits → Local browser channel**).
+2. **Add the browser companion**, either way:
+   - **From the store (recommended)**: search for Coopanion in the [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons) store and click **Get**. The listing is still under review and not published yet, so it can't be found for now; until it is up, use the local install below.
+   - **Locally**: the installed app already carries the extension in `resources/app/extension` inside its install folder, and **Open extension folder** on that settings card opens exactly that folder for you. The same files are the `extension/` folder in the repository; `node scripts/pack-extension.mjs` (`pnpm pack:extension`) packs them into `dist/coopanion-extension-0.2.0.zip`, so unpack the zip first if that is the copy you took. Then open `edge://extensions` (`chrome://extensions` in Chrome), turn on **Developer mode**, click **Load unpacked** and choose the folder that holds `manifest.json` — the extension folder itself, or the folder the zip was unpacked into. Pin the extension from the puzzle icon to keep it on the toolbar; **Alt+Shift+C** opens the side panel.
+3. **Paste the channel token once**: click **Generate** beside **Channel token** in that settings card (the card also has **Copy token**), right-click the extension's icon → **Options**, paste it into the token field — the options page is labelled in Chinese, 「通道令牌」 — and click 「保存设置」, or press Ctrl+S.
+
 ## Getting started
 
 1. **Start**: Coo drops to the bottom of the screen and an icon appears in the tray (the menu bar on Mac, the status bar on Linux). No window opens.
@@ -225,8 +235,8 @@ Settings show operation errors beside the initiating control. If that control is
 The side-panel extension brings the web into Coo: explain, translate or summarize a selection, ask about the whole page, take a screenshot when asked, and click or type only after you allow it. It ships no model and stores no API key; its only outbound channel is the loopback address on this machine.
 
 - **Settings → Habits → Local browser channel** is on by default; generate and copy the token there.
-- The extension source lives in `extension/`; pairing steps are in `extension/README.md`: open `edge://extensions` with developer mode on, then load the `extension` folder.
-- While no extension is connected, the settings page shows an onboarding card with three buttons: open the extensions page, copy the token, open the guide.
+- How to install it and pair it with the desktop app is under **Install → Browser companion** above; `extension/README.md` has the pairing steps in full.
+- While no extension is connected, that settings card shows the three steps with three buttons: **Open extension folder**, **Copy token** and **Copy edge://extensions**.
 - Two capabilities have separate switches: **Allow full-page screenshots** is on by default, **Allow Coo to operate web pages** is off by default. The desktop side has its own switch, and both must be on.
 - Follow-up questions on the same page keep the earlier turns: the last 10 turns, cleared after 30 idle minutes. **New conversation** in the panel starts fresh.
 

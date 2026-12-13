@@ -8,4 +8,9 @@ export const L: Partial<typeof en> = {
   toNormal: 'Torna alla modalità normale', toNormalHint: "Mostra le pagine del pet e delle estensioni World",
   featureLoadFailed: (label: string) => `Impossibile caricare «${label}»`,
   running: 'In esecuzione', paused: 'In pausa',
+  browserGuideHint: 'The browser companion extension is not connected yet: load it in Edge, and Coo can read pages and click for you.',
+  browserGuideOpenFolder: 'Open extension folder',
+  browserGuideCopyEdge: 'Copy Edge extensions address',
+  browserGuideDismiss: "Don't show this again",
+  browserGuideOpenInstall: 'Open the install page in your browser',
 };

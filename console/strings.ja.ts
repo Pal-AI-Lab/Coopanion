@@ -8,4 +8,9 @@ export const L: Partial<typeof en> = {
   toNormal: '通常モードに戻る', toNormalHint: "ペットと World 拡張機能のページを表示",
   featureLoadFailed: (label: string) => `「${label}」を読み込めませんでした`,
   running: '実行中', paused: '一時停止中',
+  browserGuideHint: 'The browser companion extension is not connected yet: load it in Edge, and Coo can read pages and click for you.',
+  browserGuideOpenFolder: 'Open extension folder',
+  browserGuideCopyEdge: 'Copy Edge extensions address',
+  browserGuideDismiss: "Don't show this again",
+  browserGuideOpenInstall: 'Open the install page in your browser',
 };

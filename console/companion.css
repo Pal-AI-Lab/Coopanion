@@ -311,3 +311,24 @@ input:where([type="checkbox"], [type="radio"]):where(:not(.pet-switch, .companio
 .cua-risk-lead { margin: 0 0 10px; color: var(--ink); }
 .cua-risks { margin: 0 0 12px; padding-left: 1.3em; list-style: disc; display: flex; flex-direction: column; gap: 6px; color: var(--danger); line-height: 1.55; }
 .cua-risk-note { margin: 0 0 14px; font-size: 13px; color: var(--ink-soft); }
+
+/* ---------- the browser companion's guide line (console/index.ts, base/browser-channel.ts) ---------- */
+/* The window's own line, over every page and below the title bar. #kernel-root's children are columns that
+   fill it (styles.css), so this one keeps its own height and stays one row instead of stretching and
+   stacking, and `hidden` still takes it away — the fill rule would otherwise win over the attribute. */
+#kernel-root > .companion-guide { flex: 0 0 auto; flex-direction: row; }
+#kernel-root > .companion-guide[hidden] { display: none; }
+.companion-guide {
+  display: flex; align-items: center; gap: 12px; padding: 9px var(--page-gutter);
+  border-bottom: 1px solid var(--border); background: var(--paper-2);
+  color: var(--ink-soft); font-size: 13px; line-height: 1.5;
+}
+.companion-guide > p { flex: 1 1 auto; min-width: 0; margin: 0; }
+.companion-guide-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+.companion-guide-close {
+  display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--ink-dim);
+  font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+}
+.companion-guide-close:hover { background: var(--hover); color: var(--foreground); }
+.companion-guide-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

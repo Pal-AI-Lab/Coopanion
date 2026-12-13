@@ -1,20 +1,23 @@
 /**
  * 「装浏览器伙伴」: the small window app/main.cjs shows when a page action finds no extension connected
  * (`core/companion.ts` sends `companion:browser-guide`). It holds the settings window's browser channel card
- * (console/features/pet/index.ts) in three steps and the same three buttons, and gets its data the same way:
+ * (console/features/pet/index.ts) in three steps and the buttons of the same card, and gets its data the same way:
  * the token from the `companion` group of `/api/config` (`companion.browserChannel.token`), the connection
  * count from `/api/status` (`browserChannel.clients`). The page is served from the Core's own origin under
  * `/coopanion/` (serveWindow), so both calls are same-origin as they are for the card.
  *
- * Its two window buttons go through `window.coopanionWindow.extension`, i.e. the `settings:extension` IPC
+ * Its window buttons go through `window.coopanionWindow.extension`, i.e. the `settings:extension` IPC
  * (app/browser-guide-preload.cjs). The folder one is opened by the app; the extensions page one only copies
  * `edge://extensions`, because `edge://` is a browser-internal address nothing outside Edge can open (Windows
- * has no handler and `shell.openExternal` still reports success). What the app put on the clipboard comes back
+ * has no handler and `shell.openExternal` still reports success); the fourth opens the install page the local
+ * browser channel serves itself (`/install`, core/install-page.ts) in the system browser, and when the app
+ * cannot open that one it hands the address back so it can be copied instead. What the app put on the clipboard comes back
  * on the `settings:extension-copied` channel the settings card listens on, and the line under the buttons
  * shows it, so the steps never dead-end. Every 2 seconds it asks for the count; once an extension is connected
  * the status line says 已连接 ✅ and the window closes itself.
  *
- * The wording follows console/features/pet/strings.ts (`browserChannelCard*`), not a second set of words.
+ * The wording follows console/features/pet/strings.ts (`browserChannelCard*`), not a second set of words; the fourth
+ * button's label is the one line it takes from console/strings.ts (`browserGuideOpenInstall`).
  *
  * It looks like a page of the settings window: the page loads `console/styles.css` (the same file, classes and
  * `--paper` / `--ink` / `--accent` variables as every card there) and paints the deployment's colour scheme the
@@ -22,6 +25,7 @@
  */
 import { applyStoredTheme, disposeThemeStudio } from './base/theme/studio.ts';
 import { fetchTheme } from './base/theme/storage.ts';
+import { L } from './strings.ts';
 
 interface ChannelState { listening?: boolean; clients?: number }
 interface ConfigEntry { group: { id: string }; values?: Record<string, unknown> }
@@ -47,6 +51,10 @@ const noticeLine = document.getElementById('notice') as HTMLParagraphElement;
 const folderButton = document.getElementById('folder') as HTMLButtonElement;
 const extensionsButton = document.getElementById('extensions') as HTMLButtonElement;
 const copyButton = document.getElementById('copy') as HTMLButtonElement;
+const installButton = document.getElementById('install') as HTMLButtonElement;
+/** The fourth button's label: filled here from console/strings.ts, and it says so once an address is copied instead. */
+const installLabel = document.getElementById('install-label') as HTMLSpanElement;
+installLabel.textContent = L.browserGuideOpenInstall;
 
 /** What the app put on the clipboard: the address to paste into Edge, or the folder's path to paste into a file manager. */
 function notice(text: string): void {
@@ -56,10 +64,36 @@ function notice(text: string): void {
 const native = window.coopanionWindow?.extension;
 folderButton.disabled = !native;
 extensionsButton.disabled = !native;
+installButton.disabled = !native;
 // an older hint goes away when the next one is asked for; the status line cannot hold it, poll() rewrites it
 folderButton.addEventListener('click', () => { notice(''); native?.openFolder(); });
 extensionsButton.addEventListener('click', () => { notice(''); native?.openExtensionsPage(); });
 native?.onCopied?.(notice);
+
+/** How long the fourth button says an address was copied before it goes back to its own label. */
+const LABEL_BACK_MS = 4000;
+let labelTimer = 0;
+installButton.addEventListener('click', async () => {
+  notice('');
+  window.clearTimeout(labelTimer);
+  installLabel.textContent = L.browserGuideOpenInstall;
+  const opened = await native?.openInstallPage?.();
+  // no app to ask, or the system browser took it: nothing to say
+  if (!opened || opened.ok) return;
+  const address = opened.url ?? '';
+  if (!address) {
+    // no address at all: the channel never started in this run, so there is no page to open yet
+    say('本地浏览器通道没开：先在设置的「本地浏览器通道」里打开它，再回来打开安装页。', true);
+    return;
+  }
+  if (await copyText(address)) {
+    installLabel.textContent = '地址已复制，去地址栏粘';
+    notice(address);
+    labelTimer = window.setTimeout(() => { installLabel.textContent = L.browserGuideOpenInstall; }, LABEL_BACK_MS);
+    return;
+  }
+  say(`打开失败，手动复制这个地址：${address}`, true);
+});
 
 async function getJson<T>(path: string): Promise<T | null> {
   try {

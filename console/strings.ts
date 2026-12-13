@@ -19,6 +19,13 @@ const zh = {
   featureLoadFailed: (label: string) => `「${label}」加载失败`,
   /** 左下角暂停/继续键右边的运行状态 */
   running: '运行中', paused: '已暂停',
+  /** 设置窗口顶部那条提示：浏览器通道开着，但还没有扩展连上 */
+  browserGuideHint: '浏览器伙伴扩展还没连上：在 Edge 里装上它，Coo 就能读网页、帮你点按钮。',
+  browserGuideOpenFolder: '打开扩展文件夹',
+  browserGuideCopyEdge: '复制 Edge 扩展页地址',
+  browserGuideDismiss: '不再提示',
+  /** 引导窗第四个按钮：本地浏览器通道自己起的安装页，用系统浏览器打开 */
+  browserGuideOpenInstall: '在浏览器里打开安装页',
 };
 
 export const en: typeof zh = {
@@ -29,6 +36,11 @@ export const en: typeof zh = {
   toNormal: 'Back to normal mode', toNormalHint: "Show pet and World extension pages",
   featureLoadFailed: (label: string) => `"${label}" failed to load`,
   running: 'Running', paused: 'Paused',
+  browserGuideHint: 'The browser companion extension is not connected yet: load it in Edge, and Coo can read pages and click for you.',
+  browserGuideOpenFolder: 'Open extension folder',
+  browserGuideCopyEdge: 'Copy Edge extensions address',
+  browserGuideDismiss: "Don't show this again",
+  browserGuideOpenInstall: 'Open the install page in your browser',
 };
 
 export const L = pick({

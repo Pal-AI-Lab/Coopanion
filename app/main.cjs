@@ -873,6 +873,29 @@ ipcMain.on('settings:extension', (e, what) => {
   }
 });
 
+// The guide window's fourth button: the install page the browser channel serves itself (`/install`, core/install-page.ts),
+// opened in the system browser. The app does not carry the channel's port itself — the Core reports it with its ready
+// message and app/core-host.cjs keeps it — so `http://127.0.0.1:<port>/install` is built from that one number. A failure
+// comes back with the address, so the window puts it on the clipboard instead and the steps still go on. The two buttons
+// above are `send` (the answer is the clipboard notice); this one is an `invoke`, because the answer is what is reported.
+ipcMain.handle('settings:extension', async (_e, what) => {
+  if (what !== 'install-page') return { ok: false, reason: 'unknown-request' };
+  const port = core.browserChannelPort;
+  const url = port ? `http://127.0.0.1:${port}/install` : '';
+  if (!url) {
+    // no port means the channel never started in this run (its listener is off or the Core is not up)
+    core.warn('[settings] install page: the browser channel port is not known');
+    return { ok: false, reason: 'open-failed', url };
+  }
+  try {
+    await shell.openExternal(url);
+    return { ok: true };
+  } catch (error) {
+    core.warn(`[settings] install page: ${error?.message ?? String(error)}`);
+    return { ok: false, reason: 'open-failed', url };
+  }
+});
+
 app.whenReady().then(() => {
   const settingsSession = session.fromPartition(SETTINGS_PARTITION);
   settingsSession.protocol.handle('http', serveWindow);

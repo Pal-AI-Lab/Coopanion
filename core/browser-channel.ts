@@ -16,7 +16,7 @@
  * The server uses the same endpoint and model the app has configured. It does not create a second
  * model client or store its own key.
  */
-import { createServer, type Server } from 'node:http';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ResponseClient } from 'cortico/core/generation.ts';
@@ -25,6 +25,7 @@ import type { Logger, ModelSpec } from 'cortico/core/types.ts';
 import { message, record, type ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 import { responseRequest } from 'cortico/protocol/open-responses/context-helpers.ts';
 import { coreText } from './i18n/index.ts';
+import { INSTALL_PAGE_PATH, INSTALL_STATUS_PATH, renderInstallPage } from './install-page.ts';
 import { modelLanguage, replyLanguage } from './language.ts';
 
 export const BROWSER_CHANNEL_HOST = '127.0.0.1';
@@ -394,8 +395,23 @@ export class BrowserChannel {
     if (this.server) return;
     const wss = new WebSocketServer({ noServer: true, clientTracking: true, maxPayload: MAX_IMAGE_BYTES });
     const server = createServer((req, res) => {
-      // The channel is WebSocket-only; plain HTTP requests get a hint instead of a page.
+      // Two read-only GET routes about this same listener: the install page, and the state its
+      // status bar polls. `upgrade` events never reach this handler, so neither can shadow the
+      // WebSocket endpoint below; every other plain request still gets the hint instead of a page.
       const pathname = safePath(req.url);
+      if (req.method === 'GET') {
+        if (pathname === INSTALL_PAGE_PATH) {
+          sendHttp(res, 'text/html; charset=utf-8', renderInstallPage());
+          return;
+        }
+        if (pathname === INSTALL_STATUS_PATH) {
+          // The same numbers `/api/status` reports: whether the server is listening, and how many
+          // sockets are attached right now. No second bookkeeping of connection state.
+          sendHttp(res, 'application/json; charset=utf-8', JSON.stringify({ listening: this.listening, clients: this.clients }));
+          return;
+        }
+      }
+      // The channel is WebSocket-only; plain HTTP requests get a hint instead of a page.
       res.writeHead(pathname === BROWSER_CHANNEL_PATH ? 426 : 404, {
         'Content-Type': 'text/plain; charset=utf-8',
         Connection: 'close',
@@ -818,6 +834,17 @@ function sameToken(given: unknown, expected: string): boolean {
   const a = Buffer.from(given, 'utf8');
   const b = Buffer.from(expected, 'utf8');
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Answers one of the channel's plain GET routes: the exact byte length, no caching, then close. */
+function sendHttp(res: ServerResponse, type: string, body: string): void {
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    Connection: 'close',
+  });
+  res.end(body);
 }
 
 function safePath(url: string | undefined): string {

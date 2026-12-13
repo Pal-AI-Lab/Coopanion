@@ -38,6 +38,7 @@ import { ICONS } from 'cortico-world-desktop-pet/web/ui.js';
 import { SOUND_KINDS as PAGE_SOUND_KINDS } from 'cortico-world-desktop-pet/web/sound.js';
 import { captureKey, PRESSES, splitTaps, withTaps } from 'cortico-world-desktop-pet/webui/key-capture.ts';
 import { get, invokePanel, setConfig } from '../../base/api.ts';
+import { readBrowserChannel, type BrowserChannelState } from '../../base/browser-channel.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { intro } from '../intro.ts';
 import { sectionTabs } from '../../base/ui/section-tabs.ts';
@@ -143,8 +144,6 @@ const SPEECH_RATE = { steps: { low: 10, mid: 13, high: 16 } as Record<string, nu
 const MAX_HOVER = 6;
 
 interface ConfigEntry { group: { id: string }; values?: Record<string, unknown> }
-/** The browser channel fields of `/api/status` (core/companion.ts). */
-interface BrowserChannelState { listening?: boolean; clients?: number }
 
 /** The size range (as SCALE_MIN, SCALE_MAX in the World's config.ts) and where the slider's short stretch starts; the frame-rate choices, 0 following the display. */
 const SCALE_MIN = .5, SCALE_SOFT_MAX = 2, SCALE_MAX = 10;
@@ -855,7 +854,7 @@ async function mount(ctx: PageContext): Promise<void> {
       nameValues = d.groups?.find((g) => g.group.id === NAME_GROUP)?.values ?? {};
       cua.sync(d.groups?.find((g) => g.group.id === CUA_GROUP)?.values ?? {});
     } catch { return; }
-    showChannelState((await get<{ browserChannel?: BrowserChannelState }>('/api/status', opts).catch(() => null))?.browserChannel);
+    showChannelState(await readBrowserChannel(opts));
     if (typeof statsValues[STATS_KEY] === 'boolean') stats.setChecked(statsValues[STATS_KEY] as boolean);
     autoUpdateRow.hidden = typeof statsValues[AUTO_UPDATE_KEY] !== 'boolean';
     if (!autoUpdateRow.hidden) autoUpdate.setChecked(statsValues[AUTO_UPDATE_KEY] as boolean);
