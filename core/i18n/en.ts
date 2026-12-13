@@ -18,6 +18,24 @@ const en: CoreText = {
     roundsHard: { title: 'Requests per wake-up', suffix: 'requests', description: 'The most model requests in one wake-up; the turn ends when it is reached.' },
   },
 
+  /** The local browser channel's (Coopanion Edge extension) settings and error text sent to it. */
+  browserChannel: {
+    enabled: { title: 'Local browser channel', description: 'Let the Coopanion Edge extension reach Coo over a local WebSocket. The server listens only on 127.0.0.1:17789 and requires the token below. On by default.' },
+    token: { title: 'Channel token', description: 'The extension must send the same token in its hello. Leave it empty to generate and save one; new connections use a changed token immediately.' },
+    pageActions: { title: 'Let Coo act in the page', description: 'Lets Coo click, type, scroll, go back and go forward in the connected Coopanion Edge extension. The same switch in the extension must also be on. Password, card and payment fields are never filled.' },
+    error: {
+      unauthorized: 'The local channel token is incorrect',
+      protocol: 'The protocol version does not match',
+      hello: 'Send hello first',
+      busy: 'The previous request is still running; try again shortly',
+      badRequest: 'The request is malformed',
+      unavailable: 'The model service is temporarily unavailable',
+      empty: 'The model returned no text',
+      imageTooLarge: 'The screenshot is larger than 4 MiB',
+      visionUnavailable: 'The current model cannot take images',
+    },
+  },
+
   /** What the pet's bubble says after several model requests in a row failed. */
   failure: {
     text: (n: number, status: number, reason: string, advice: string) => `My last ${n} requests to the model failed. Error${status ? ` ${status}` : ''}: ${reason}.${advice && ` ${advice}`}`,

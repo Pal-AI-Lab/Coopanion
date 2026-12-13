@@ -1,0 +1,29 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="icon-bg" x1="18" y1="12" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7B93FF"/>
+      <stop offset="0.5" stop-color="#4F6BFF"/>
+      <stop offset="1" stop-color="#3853E0"/>
+    </linearGradient>
+    <filter id="icon-shadow" x="18" y="26" width="100" height="88" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#22327F" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#icon-bg)"/>
+  <path d="M39 76C27 72 22 62 26 54C30 60 36 63 43 66C38 69 37 73 39 76Z" fill="#DCE5FF"/>
+  <path d="M39 82C29 87 24 96 28 104C33 98 39 95 45 93C42 90 40 86 39 82Z" fill="#DCE5FF" opacity="0.92"/>
+  <path d="M64 30C91 30 106 46 106 66C106 88 90 101 64 101C38 101 22 88 22 66C22 46 37 30 64 30Z" fill="#F5F8FF" filter="url(#icon-shadow)"/>
+  <path d="M64 56C80 56 91 66 91 80C91 91 79 98 64 98C49 98 37 91 37 80C37 66 48 56 64 56Z" fill="#D9E3FF"/>
+  <path d="M36 68C28 72 25 80 27 87C32 83 37 80 42 79C39 75 37 72 36 68Z" fill="#B9C8FF"/>
+  <path d="M92 68C100 72 103 80 101 87C96 83 91 80 86 79C89 75 91 72 92 68Z" fill="#B9C8FF"/>
+  <ellipse cx="50" cy="64" rx="5.4" ry="6" fill="#1B2140"/>
+  <ellipse cx="78" cy="64" rx="5.4" ry="6" fill="#1B2140"/>
+  <circle cx="51.6" cy="62" r="1.9" fill="#FFFFFF"/>
+  <circle cx="79.6" cy="62" r="1.9" fill="#FFFFFF"/>
+  <ellipse cx="40" cy="75" rx="4.6" ry="2.8" fill="#FFA9BE" opacity="0.55"/>
+  <ellipse cx="88" cy="75" rx="4.6" ry="2.8" fill="#FFA9BE" opacity="0.55"/>
+  <path d="M59 77C61 79.6 67 79.6 69 77" stroke="#23305F" stroke-width="2" stroke-linecap="round"/>
+  <path d="M64 31C62.5 24 68.5 19.5 75 20.5C70.8 23.4 71.5 27.5 70.3 31" fill="#9FB4FF" stroke="#415ACF" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="101" cy="35" r="3.6" fill="#C9D5FF" opacity="0.8"/>
+  <circle cx="109" cy="25" r="2.2" fill="#DDE5FF" opacity="0.7"/>
+</svg>

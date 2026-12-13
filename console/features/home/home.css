@@ -108,6 +108,13 @@
 .companion-switchbox:has(> .companion-statsdoc) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .companion-statsdoc { margin: 0; line-height: 1.6; }
 @media (max-width: 640px) { .companion-row { grid-template-columns: 1fr; gap: 4px; } }
+/* 本地浏览器通道:扩展连上之前,开关下面列出接入步骤和按钮 */
+.companion-channelcard { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--sheet); }
+.companion-channelcard > p { margin: 0; font-size: 13px; line-height: 1.6; }
+.companion-channelcard > ol { margin: 8px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.6; color: var(--ink-soft); }
+.companion-channelcard > ol > li + li { margin-top: 4px; }
+.companion-channelcard > .actionbar { justify-content: flex-start; margin: 10px 0 0; padding-top: 0; border-top: 0; }
+.companion-channelline { margin: 0 0 12px; }
 
 /* 左栏分组之间不画分隔线,只留间距 */
 .navgroup + .navgroup { border-top: 0; padding-top: 0; }

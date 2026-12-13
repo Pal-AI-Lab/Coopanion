@@ -49,22 +49,26 @@ import type { BotDefinition } from 'cortico/bot.ts';
 import { createBot } from 'cortico/bot.ts';
 import { announceDataDir, consumeBootFlags } from 'cortico/boot.ts';
 import type { WakeBus } from 'cortico/core/bus.ts';
-import { getByPath, type ConfigGroup } from 'cortico/core/config-schema.ts';
+import { getByPath, setByPath, type ConfigGroup } from 'cortico/core/config-schema.ts';
 import { LANGUAGES, LANGUAGE_NAMES, isLanguage, type Language } from 'cortico/core/language.ts';
 import { GenerationError } from 'cortico/core/generation.ts';
 import { secretReader } from 'cortico/core/secrets.ts';
 import type { Core } from 'cortico/core/core.ts';
 import type { CoreConfig, UsageRecord } from 'cortico/core/types.ts';
+import { updateJsonObject } from 'cortico/config-file.ts';
 import { loadDeployment } from 'cortico/deploy.ts';
 import { loadExtensions, readInstalled, type ExtensionSet } from 'cortico/extensions.ts';
 import { deploymentRoot, providersRoot, repoRoot } from 'cortico/paths.ts';
-import { providerModules, registerProviderModules } from 'cortico/providers/registry.ts';
+import { providerModule, providerModules, registerProviderModules } from 'cortico/providers/registry.ts';
 import { withWorlds, type WorldDefinition, type WorldSection } from 'cortico/world.ts';
 import { InstanceLockedError } from 'cortico/core/instance-lock.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialogHandle } from 'cortico-world-desktop-pet';
 import COO, { CHATGPT, CHATGPT_PROVIDER, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
 import { appWebUiAsset, bundledWebUiAssets } from './bundled-panels.ts';
+import {
+  BrowserActError, BrowserChannel, newBrowserChannelToken, readBrowserChannelSettings, watchBrowserChannel, type BrowserChannelConfigView,
+} from './browser-channel.ts';
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
 import { NOTICE_ID, noticeDefinition, type NoticeWorld } from './notice.ts';
@@ -124,12 +128,13 @@ const CONTEXT_RING_KEY = 'companion.contextRing';
 const LANGUAGE_OPTIONS = 'coopanion.language';
 
 /**
- * Coopanion's own settings: the app language, automatic updates, statistics, the context ring and the round
- * caps. A Persona's config group is not asked for per request, so it is titled in the app language,
+ * Coopanion's own settings: the app language, automatic updates, statistics, the context ring, the local
+ * browser channel and the round caps. A Persona's config group is not asked for per request, so it is titled in the app language,
  * which the settings window follows; `main` retitles the object in place when the language changes.
  */
 function companionGroup(language: Language): ConfigGroup {
   const s = coreText(language).settings;
+  const b = coreText(language).browserChannel;
   return {
     id: 'companion',
     owner: 'persona',
@@ -141,6 +146,10 @@ function companionGroup(language: Language): ConfigGroup {
         [TELEMETRY_KEY]: { type: 'boolean', title: s.telemetry.title, description: s.telemetry.description },
         [CONTEXT_RING_KEY]: { type: 'boolean', title: s.contextRing.title, description: s.contextRing.description, 'x-hot': true },
         ...autoUpdateProperties(language),
+        // the extension's local WebSocket: on for new installs, and with it off no listener is created (browser-channel.ts)
+        'companion.browserChannel.enabled': { type: 'boolean', title: b.enabled.title, description: b.enabled.description, 'x-hot': true, 'x-warning': true },
+        'companion.browserChannel.token': { type: 'string', title: b.token.title, description: b.token.description, 'x-hot': true },
+        'companion.browserChannel.pageActions': { type: 'boolean', title: b.pageActions.title, description: b.pageActions.description, 'x-hot': true, 'x-warning': true },
         // Cormini copies `rounds` when the bot is built, so a change applies from the next start
         'rounds.soft': { type: 'integer', title: s.roundsSoft.title, minimum: 1, 'x-suffix': s.roundsSoft.suffix, 'x-hot': false, description: s.roundsSoft.description },
         'rounds.hard': { type: 'integer', title: s.roundsHard.title, minimum: 1, 'x-suffix': s.roundsHard.suffix, 'x-hot': false, description: s.roundsHard.description },
@@ -380,6 +389,22 @@ function snapshotOf(config: CoreConfig, workspace: string, git: () => boolean): 
   };
 }
 
+/**
+ * The desktop pet's current figure and look, read from the live config for the local status probe
+ * (the browser extension's side panel). Only public appearance fields; absent values are empty.
+ */
+function petLookOf(config: CoreConfig): { figure: string; scheme: string; palette: string } {
+  const read = (path: string): string => {
+    const value = getByPath(config as unknown as Record<string, unknown>, path);
+    return typeof value === 'string' ? value : '';
+  };
+  return {
+    figure: read('worlds.desktop-pet.skin.figure'),
+    scheme: read('worlds.desktop-pet.skin.scheme'),
+    palette: read('worlds.desktop-pet.skin.palette'),
+  };
+}
+
 /** Installed extensions as reported: a package from a registry by name, anything else as `private`. */
 function reportedExtensions(extensions: ExtensionSet): Array<{ name: string; version: string | null; kind: string | null }> {
   const records = new Map(extensions.records.map((r) => [r.name, r]));
@@ -439,6 +464,8 @@ export async function main(): Promise<void> {
   let telemetry: Telemetry | null = null;
   let config: CoreConfig | null = null;
   let notice: NoticeWorld | null = null;
+  /** The running local browser channel; null while the setting is off. */
+  let browserChannel: BrowserChannel | null = null;
   /** The introduction is running: the settings it makes are not told as changes. */
   let guiding = false;
   const guideRun = async (deps: GuideDeps) => {
@@ -498,6 +525,17 @@ export async function main(): Promise<void> {
     read: (path) => (config ? getByPath(config as unknown as Record<string, unknown>, path) : undefined),
     petConnected: () => (pet as DesktopPetWorld | null)?.petState().connected === true,
     guiding: () => guiding,
+    // The tool checks the desktop switch before anything is sent; BrowserChannel.act checks it again.
+    browserAct: async (steps) => {
+      if (!readBrowserChannelSettings(loaded.config as unknown as BrowserChannelConfigView).pageActions) {
+        throw new BrowserActError('page_actions_disabled');
+      }
+      const channel = browserChannel;
+      if (!channel) throw new BrowserActError('no_extension');
+      return await channel.act(steps);
+    },
+    // The page action is logged in the channel's own log; it is created further down, so read lazily.
+    get log() { return browserLog; },
     refreshTools: async () => { if (core?.loop.modulePrefixDrift().length) await core.loop.reloadSystemPrefix(); },
     onCreate: (world) => { notice = world; },
     label: () => coreText(language()).noticeLabel,
@@ -528,7 +566,7 @@ export async function main(): Promise<void> {
       // e2e harnesses give their persona
       rounds: { soft: 20, hard: 40 },
       context: { ...base.definition.defaults().context, maxTokens: 128_000, keepRatio: 0.25 },
-      companion: { telemetry: true, contextRing: false, autoUpdate: AUTO_UPDATE_DEFAULT },
+      companion: { telemetry: true, contextRing: false, autoUpdate: AUTO_UPDATE_DEFAULT, browserChannel: { enabled: true, token: '', pageActions: false } },
     }),
     // Cormini's own build with Coo's Persona class; the workspace is snapshotted before Coo can write to it
     build: (loaded, worlds) => {
@@ -550,7 +588,12 @@ export async function main(): Promise<void> {
         onStop: () => persona.stopRhythm(),
         webUi: {
           configGroups: (language) => [base.contextGroup(language), settingsGroup],
-          status: () => ({ context: { maxTokens: cfg.context.maxTokens, softRatio: cfg.context.softRatio } }),
+          status: () => ({
+            context: { maxTokens: cfg.context.maxTokens, softRatio: cfg.context.softRatio },
+            // read live, so the side panel follows a changed figure or outfit within its poll interval
+            pet: petLookOf(cfg),
+            browserChannel: { listening: browserChannel?.listening ?? false, clients: browserChannel?.clients ?? 0 },
+          }),
           configOptions: (kind) => (kind === LANGUAGE_OPTIONS ? LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] })) : []),
         },
       };
@@ -623,6 +666,87 @@ export async function main(): Promise<void> {
   });
   stats.start();
   process.send?.({ type: 'companion:ready', port, dataDir: loaded.dataDir, keyMissing, language: language() });
+
+  /**
+   * The local browser channel (the Edge extension's WebSocket). On by default: the listener starts
+   * with the app. Turning it off in settings stops it and closes its connections; turning it on
+   * starts it at once. An empty token is generated and saved before the listener starts.
+   */
+  let browserChannelTimer: ReturnType<typeof setTimeout> | null = null;
+  let browserChannelQueue: Promise<void> = Promise.resolve();
+  const browserLog = bot.core.runlog.logger('browser-channel');
+  const browserSettings = () => readBrowserChannelSettings(loaded.config as unknown as BrowserChannelConfigView);
+  /** Whether the active endpoint takes images, by the same provider rule Core uses for attachments. */
+  const browserChannelVision = (): boolean => {
+    const entry = loaded.config.providers[loaded.config.activeProvider];
+    if (!entry?.spec) return false;
+    try {
+      return providerModule(entry.kind).accepts?.(entry, entry.spec, 'image/jpeg') ?? entry.multimodal === true;
+    } catch {
+      return entry.multimodal === true;
+    }
+  };
+
+  const ensureBrowserChannelToken = (): string => {
+    let token = browserSettings().token.trim();
+    if (token) return token;
+    token = newBrowserChannelToken();
+    setByPath(loaded.config as unknown as Record<string, unknown>, 'companion.browserChannel.token', token);
+    try {
+      updateJsonObject(join(loaded.rootDir, 'config.json'), (raw) => setByPath(raw, 'companion.browserChannel.token', token));
+      browserLog.info('browser channel token generated and saved');
+    } catch (err) {
+      // The channel still runs with the in-memory token; the setting shows it until the next start.
+      browserLog.warn('browser channel token could not be saved', { err });
+    }
+    return token;
+  };
+
+  const applyBrowserChannel = async (): Promise<void> => {
+    const settings = browserSettings();
+    if (!settings.enabled) {
+      const running = browserChannel;
+      browserChannel = null;
+      await running?.stop();
+      return;
+    }
+    ensureBrowserChannelToken();
+    if (browserChannel) return;
+    const channel = new BrowserChannel({
+      llm: bot.core.llm,
+      spec: () => bot.core.activeSpec(),
+      language: () => appLanguage(loaded.config.language),
+      version: APP_VERSION,
+      token: () => browserSettings().token.trim(),
+      vision: browserChannelVision,
+      pageActions: () => browserSettings().pageActions,
+      log: browserLog,
+    });
+    browserChannel = channel;
+    try {
+      await channel.start();
+    } catch (err) {
+      browserChannel = null;
+      await channel.stop();
+      browserLog.error('browser channel could not start', { err });
+    }
+  };
+
+  /** Serializes start/stop so a quick toggle does not race the previous operation. */
+  const scheduleBrowserChannel = (): void => {
+    if (browserChannelTimer) clearTimeout(browserChannelTimer);
+    browserChannelTimer = setTimeout(() => {
+      browserChannelTimer = null;
+      browserChannelQueue = browserChannelQueue.then(applyBrowserChannel).catch((err) => {
+        browserLog.error('browser channel update failed', { err });
+      });
+    }, 0);
+    browserChannelTimer.unref?.();
+  };
+
+  watchBrowserChannel(loaded.config as unknown as BrowserChannelConfigView, scheduleBrowserChannel);
+  if (browserSettings().enabled) scheduleBrowserChannel();
+
   const guideDeps: GuideDeps = {
     pet: () => pet,
     console: `http://127.0.0.1:${port}`,
@@ -644,8 +768,16 @@ export async function main(): Promise<void> {
   const shutdown = async (reason: string) => {
     if (stopping) return;
     stopping = true;
+    // Let an in-flight start finish, then close the listener so the Core process can exit.
+    if (browserChannelTimer) { clearTimeout(browserChannelTimer); browserChannelTimer = null; }
+    try { await browserChannelQueue; } catch { /* applyBrowserChannel logs its own failures */ }
+    const channel = browserChannel;
+    browserChannel = null;
+    const closeChannel = channel
+      ? channel.stop().catch((err) => browserLog.warn('browser channel stop failed', { err }))
+      : Promise.resolve();
     try {
-      const [report] = await Promise.all([bot.shutdown(reason), stats.stop()]);
+      const [report] = await Promise.all([bot.shutdown(reason), stats.stop(), closeChannel]);
       process.exit(report.complete ? 0 : 1);
     } catch (error) {
       console.error(error);

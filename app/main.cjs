@@ -791,6 +791,16 @@ ipcMain.on('settings:login-item', (e, on) => {
   e.returnValue = loginItem.get();
 });
 ipcMain.on('settings:update', (e) => { e.returnValue = { auto: SELF_UPDATE, step: updateLine() }; });
+/** The Edge extension shipped beside the app (scripts/pack.ts); the browser channel card loads it unpacked. */
+const EXTENSION_DIR = process.env.COOPANION_EXTENSION_DIR || join(APP_ROOT, 'extension');
+// the browser channel card's two buttons: the extension's folder, and Edge's extensions page
+ipcMain.on('settings:extension', (e, what) => {
+  if (what === 'folder') {
+    void shell.openPath(EXTENSION_DIR).then((failure) => { if (failure) core.warn(`[settings] browser extension folder: ${failure}`); });
+    return;
+  }
+  if (what === 'extensions') void shell.openExternal('edge://extensions');
+});
 
 app.whenReady().then(() => {
   const settingsSession = session.fromPartition(SETTINGS_PARTITION);

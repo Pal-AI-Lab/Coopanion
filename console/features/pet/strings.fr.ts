@@ -150,4 +150,10 @@ export const S: Partial<typeof en> = {
   ringLabel: 'Anneau de contexte',
   ring: 'Afficher sur la page Discussion',
   ringHint: 'Un anneau dans la zone de saisie de la page Discussion indique combien il reste avant la mise en ordre de la conversation précédente.',
+  browserChannelLabel: 'Local browser channel',
+  browserChannel: 'Let the Coopanion Edge extension connect',
+  browserChannelHint: 'The extension reaches Coo over a local WebSocket. The server listens only on 127.0.0.1:17789 and requires the token below.',
+  browserChannelToken: 'Channel token',
+  browserChannelTokenHint: 'The extension must send the same token in its hello. Left empty, turning the channel on generates and saves one; new connections use a changed token immediately.',
+  browserChannelGenerate: 'Generate',
 };

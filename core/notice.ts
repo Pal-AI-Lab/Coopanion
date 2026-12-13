@@ -34,12 +34,15 @@ import { existsSync, readdirSync } from 'node:fs';
 import { asRecord, field, readState, writeState } from './state-file.ts';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import type { ToolDef, World, WorldWebUiDecl, WorldHost } from 'cortico/core/types.ts';
+import type { Logger, ToolDef, ToolOutcome, World, WorldWebUiDecl, WorldHost } from 'cortico/core/types.ts';
 import type { Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 import { describeTools, type WorldDefinition, type WorldDescribe, type WorldSection } from 'cortico/world.ts';
 import { DESKTOP_PET_DEFAULTS, MAX_HOVER_BUTTONS, SELF_KEYS, hoverButtonList, petText, selfAdjustMode } from 'cortico-world-desktop-pet';
 import { ALARM_TOOL_DECLS, Alarms, type Alarm } from './alarms.ts';
+import {
+  actStepLog, BrowserActError, MAX_ACT_STEPS, MAX_ACT_WAIT_MS, parseBrowserActSteps, type BrowserActResult, type BrowserActStep,
+} from './browser-channel.ts';
 import type { GuideEnd } from './guide.ts';
 import { coreText } from './i18n/index.ts';
 import { modelLanguage, type ModelLanguage } from './language.ts';
@@ -73,6 +76,10 @@ export interface NoticeAssembly {
   petConnected: () => boolean;
   /** The introduction is running and makes its own changes. */
   guiding: () => boolean;
+  /** Runs page-action steps in the connected extension; absent outside the app's own assembly. */
+  browserAct?: (steps: readonly BrowserActStep[]) => Promise<BrowserActResult>;
+  /** Where a page action is logged, in the channel's own log when the app assembles it; absent in tests. */
+  log?: Logger;
   /** Rebuilds the session's system prefix when a World's tools no longer match it; resolves once they do. */
   refreshTools: () => Promise<void>;
   /** The instance, once created, for the introduction to hand its record to. */
@@ -464,7 +471,41 @@ export class NoticeWorld implements World {
     } else if (method !== 'list') throw new Error(`no method ${method}`);
     return { timezone: this.timezone, alarms: this.alarms.list() };
   }
-  tools(): ToolDef[] { return this.alarms.tools(); }
+  tools(): ToolDef[] {
+    const own = this.alarms.tools();
+    if (!this.a.browserAct) return own;
+    return [...own, { ...BROWSER_ACT_DECL, handler: (args) => this.runBrowserAct(args) }];
+  }
+
+  /** The agent's page-action call: validate first, then hand the steps to the extension. */
+  private async runBrowserAct(args: Record<string, unknown>): Promise<ToolOutcome> {
+    const t = BROWSER_ACT_TEXT[this.language];
+    const log = this.a.log;
+    let steps: BrowserActStep[];
+    try {
+      steps = parseBrowserActSteps(args.steps);
+    } catch (err) {
+      log?.warn('browser act refused: the steps are invalid', { err });
+      return { text: t.badSteps(err instanceof Error ? err.message : String(err)), failed: true };
+    }
+    // The call, with the plan; the channel logs each step's result as it comes back.
+    log?.info('browser act', { count: steps.length, plan: steps.map((step, index) => actStepLog(step, index)) });
+    try {
+      const result = await this.a.browserAct!(steps);
+      const lines = result.steps.map((step) => `- ${step.index + 1}. ${step.ok ? '✓' : '✗'} ${step.note}`);
+      log?.info('browser act finished', {
+        ok: result.ok, count: result.steps.length, failed: result.steps.filter((step) => !step.ok).map((step) => step.index),
+      });
+      return {
+        text: [result.ok ? t.done(result.steps.length) : t.failed(result.steps.length), ...lines].join('\n'),
+        ...(result.ok ? {} : { failed: true as const }),
+      };
+    } catch (err) {
+      const code = err instanceof BrowserActError ? err.code : 'failed';
+      log?.warn('browser act failed', { code });
+      return { text: t.error(code), failed: true };
+    }
+  }
 
   async start(host: WorldHost): Promise<void> {
     this.host = host;
@@ -593,11 +634,84 @@ export class NoticeWorld implements World {
   }
 }
 
+/** The one page-action tool; both switches gate it at run time. */
+const BROWSER_ACT_DECL: Omit<ToolDef, 'handler'> = {
+  name: 'browser_act',
+  tags: ['act'],
+  description: 'Act in the connected Coopanion Edge extension on the current page. Steps run in order: click by CSS selector or visible text, type into a field, scroll, wait, go back or forward. The extension shows every step in its side panel. It never fills password, card or payment fields and never acts on file:// pages. This works only when the person enabled page actions in both the desktop settings and the extension; otherwise the call fails. It returns one line per step.',
+  parameters: {
+    type: 'object',
+    properties: {
+      steps: {
+        type: 'array',
+        minItems: 1,
+        maxItems: MAX_ACT_STEPS,
+        description: 'Steps to run in order; the first failure stops the rest.',
+        items: {
+          type: 'object',
+          properties: {
+            type: { type: 'string', enum: ['click', 'type', 'scroll', 'wait', 'back', 'forward'] },
+            selector: { type: 'string', description: 'CSS selector of the element to click or type into.' },
+            text: { type: 'string', description: 'click without a selector: the visible text to find. type: the text to enter.' },
+            submit: { type: 'boolean', description: 'type only: submit the form after entering the text.' },
+            dy: { type: 'number', description: 'scroll: pixels, positive down.' },
+            ms: { type: 'number', minimum: 0, maximum: MAX_ACT_WAIT_MS, description: 'wait: milliseconds.' },
+          },
+          required: ['type'],
+        },
+      },
+    },
+    required: ['steps'],
+  },
+};
+
+const BROWSER_ACT_TEXT: Record<ModelLanguage, {
+  done: (n: number) => string;
+  failed: (n: number) => string;
+  badSteps: (why: string) => string;
+  unavailable: string;
+  error: (code: string) => string;
+}> = {
+  zh: {
+    done: (n) => `[browser_act] 已完成 ${n} 步。`,
+    failed: (n) => `[browser_act 未完成] ${n} 步里有失败:`,
+    badSteps: (why) => `[browser_act 没执行] ${why}。`,
+    unavailable: '[browser_act 没执行] 没有可用的浏览器扩展。',
+    error: (code) => ({
+      page_actions_disabled: '[browser_act 没执行] 桌面端没有开启「允许 Coo 操作网页」。',
+      no_extension: '[browser_act 没执行] 没有已连接的 Coopanion Edge 扩展。',
+      act_disabled: '[browser_act 没执行] 扩展里没有开启「允许 Coo 操作网页」。',
+      timeout: '[browser_act 没完成] 扩展在限定时间内没有答复。',
+      busy: '[browser_act 没执行] 另一个网页操作还在进行。',
+      cancelled: '[browser_act 没完成] 操作被取消。',
+      bad_result: '[browser_act 没完成] 扩展的回复无法识别。',
+      failed: '[browser_act 没完成] 操作失败。',
+    }[code] ?? `[browser_act 没完成] ${code}`),
+  },
+  en: {
+    done: (n) => `[browser_act] Finished ${n} step${n === 1 ? '' : 's'}.`,
+    failed: (n) => `[browser_act not finished] One of the ${n} steps failed:`,
+    badSteps: (why) => `[browser_act not run] ${why}.`,
+    unavailable: '[browser_act not run] No browser extension is available.',
+    error: (code) => ({
+      page_actions_disabled: '[browser_act not run] Page actions are off in the desktop settings.',
+      no_extension: '[browser_act not run] No Coopanion Edge extension is connected.',
+      act_disabled: '[browser_act not run] Page actions are off in the extension.',
+      timeout: '[browser_act not finished] The extension did not answer in time.',
+      busy: '[browser_act not run] Another page action is still running.',
+      cancelled: '[browser_act not finished] The action was cancelled.',
+      bad_result: '[browser_act not finished] The extension answered in a shape it does not understand.',
+      failed: '[browser_act not finished] The action failed.',
+    }[code] ?? `[browser_act not finished] ${code}`),
+  },
+};
+
 const DESCRIBE: WorldDescribe = {
-  tools: describeTools(ALARM_TOOL_DECLS, {
+  tools: describeTools([...ALARM_TOOL_DECLS, BROWSER_ACT_DECL], {
     alarm_set: { zh: '给自己定一个唤醒,到时带着备注叫醒自己;可每天重复。', en: 'Sets a wake-up for itself, due with its note; it can repeat daily.' },
     alarm_list: { zh: '列出已定的唤醒。', en: 'Lists the wake-ups it has set.' },
     alarm_cancel: { zh: '取消一个唤醒。', en: 'Cancels a wake-up.' },
+    browser_act: { zh: '在已连接的 Coopanion Edge 扩展里操作当前网页:点击、输入、滚动、等待、前进或后退。', en: 'Acts on the current page in the connected Coopanion Edge extension: click, type, scroll, wait, go back or forward.' },
   }),
   events: [
     { type: 'coopanion.guide', description: { zh: '使用向导结束,附向导里发生的事。', en: 'The introduction ended, with what happened in it.' }, trigger: 'flush' },

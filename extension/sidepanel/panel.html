@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coopanion</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/icon32.png">
+  <link rel="stylesheet" href="panel.css">
+  <script src="../shared/config.js"></script>
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="avatar-wrap" aria-hidden="true">
+          <img class="avatar" src="../assets/icon128.png" alt="">
+          <span id="statusDot" class="status-dot" title="本地通道状态"></span>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">Coopanion</div>
+          <div id="brandStatus" class="brand-status">正在连接本地通道…</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="newConversationButton" class="text-button new-conversation" type="button">新对话</button>
+        <button id="newChatButton" class="icon-button" type="button" title="新对话" aria-label="新对话">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button id="historyButton" class="icon-button" type="button" title="对话历史" aria-label="对话历史">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.3 5.6M4 12V7m0 5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 8v4.2l2.7 1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+        <button id="settingsButton" class="icon-button" type="button" title="设置" aria-label="设置">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" stroke="currentColor" stroke-width="1.7"/><path d="M19.2 13.3c.1-.4.1-.9.1-1.3s0-.9-.1-1.3l1.5-1.1-1.7-3-1.8.7c-.6-.5-1.2-.9-1.9-1.1L15 4.2h-3.5l-.3 2c-.7.2-1.3.6-1.9 1.1l-1.8-.7-1.7 3 1.5 1.1c-.1.4-.1.9-.1 1.3s0 .9.1 1.3l-1.5 1.1 1.7 3 1.8-.7c.6.5 1.2.9 1.9 1.1l.3 2H15l.3-2c.7-.2 1.3-.6 1.9-1.1l1.8.7 1.7-3-1.5-1.1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="main">
+      <div id="actionLog" class="action-log hidden" role="status" aria-live="polite"></div>
+      <section id="welcomeView" class="welcome-view">
+        <div class="hero">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <div id="petPortraitFrame" class="pet-portrait-frame">
+            <img id="petPortrait" class="hero-mascot hidden" alt="">
+            <div id="petPortraitFallback" class="pet-portrait-fallback" role="status" aria-live="polite">正在读取桌宠当前装扮…</div>
+          </div>
+          <div id="petLookLabel" class="pet-look-label hidden"></div>
+          <div class="speech-bubble" id="greetingBubble">我在呢，库...</div>
+        </div>
+        <h1 id="greetingTitle">选中一段文字，交给我</h1>
+        <p id="greetingSub" class="welcome-sub">划词、解释、翻译、总结。所有回答都来自本机 Coopanion agent。</p>
+
+        <div id="channelCard" class="channel-card">
+          <span id="channelDot" class="channel-dot" aria-hidden="true"></span>
+          <div class="channel-copy">
+            <strong id="channelTitle">正在连接本地通道…</strong>
+            <span id="channelMeta">ws://127.0.0.1:17789/coopanion/browser</span>
+          </div>
+          <button id="reconnectButton" class="text-button" type="button">重连</button>
+        </div>
+
+        <div id="desktopCard" class="desktop-card hidden">
+          <span class="desktop-orb" aria-hidden="true"></span>
+          <div class="desktop-copy">
+            <strong id="desktopName">桌面端的 Coo 在线</strong>
+            <span id="desktopMeta">正在读取状态…</span>
+          </div>
+          <button id="desktopConsoleButton" class="text-button" type="button">控制台</button>
+        </div>
+
+        <div class="quick-grid">
+          <button class="quick-card" type="button" data-quick="explain">
+            <span class="quick-icon quick-icon-violet" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4.8 5.5h14.4M4.8 10h9M4.8 14.5h14.4M4.8 19h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="18.2" cy="15.8" r="2.6" stroke="currentColor" stroke-width="1.5"/></svg>
+            </span>
+            <span class="quick-text"><b>解释选中</b><small>把难点讲成白话</small></span>
+          </button>
+          <button class="quick-card" type="button" data-quick="translate">
+            <span class="quick-icon quick-icon-green" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M4.5 6.5h8M8.5 4.5v2M6.5 6.5c.3 2.8 2 5.2 4.6 6.6M11.5 6.5c-.4 2.5-1.8 4.6-4 5.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="m13.5 19 3-7 3 7M14.6 16.6h3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="quick-text"><b>翻译选中</b><small>中英互译，保留语气</small></span>
+          </button>
+          <button class="quick-card" type="button" data-quick="summarize">
+            <span class="quick-icon quick-icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M6 4.5h9l3 3V19a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14.5 4.8V8h3.2M8.5 12h7M8.5 15.3h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </span>
+            <span class="quick-text"><b>总结选中</b><small>把这段压成要点</small></span>
+          </button>
+          <button class="quick-card" type="button" data-quick="ask">
+            <span class="quick-icon quick-icon-rose" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4.5 19l.9-4.4A7.5 7.5 0 1 1 20 11.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 10.5h7M8.5 13.5h4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </span>
+            <span class="quick-text"><b>问 Coo</b><small>针对划词追问</small></span>
+          </button>
+          <button class="quick-card" type="button" data-quick="page">
+            <span class="quick-icon quick-icon-amber" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M6.5 4.5h8l3 3V19a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 4.8V8h3.2M8.5 11.5h7M8.5 14.5h7M8.5 17.5h4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </span>
+            <span class="quick-text"><b>整页提问</b><small>把当前页的可读文字交给 Coo</small></span>
+          </button>
+        </div>
+        <p class="welcome-foot">扩展只连接 <code>ws://127.0.0.1:17789</code>，不调用任何云端模型，也没有云端回退。</p>
+      </section>
+
+      <section id="chatView" class="chat-view hidden">
+        <div id="messages" class="messages" role="log" aria-live="polite"></div>
+        <div class="composer-shell">
+          <div id="selectionBar" class="context-bar hidden" aria-label="当前划词"></div>
+          <div class="composer">
+            <textarea id="composerInput" class="composer-input" rows="1" placeholder="想问这段选中的内容什么？" aria-label="输入消息"></textarea>
+            <div class="composer-actions">
+              <div class="composer-left">
+                <button id="selectionButton" class="composer-button" type="button" title="读取当前划词" aria-label="读取当前划词">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M7 4.5h10a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 18V6A1.5 1.5 0 0 1 7 4.5Z" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+              </div>
+              <div class="composer-right">
+                <button id="stopButton" class="stop-button hidden" type="button">停止</button>
+                <button id="sendButton" class="send-button" type="button" title="发送" aria-label="发送">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="composer-hint"><span>Enter 发送 · Shift+Enter 换行</span><span id="channelHint">本地通道连接中…</span></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="scrim" class="scrim hidden"></div>
+
+    <aside id="historyDrawer" class="drawer history-drawer" aria-hidden="true" aria-label="对话历史">
+      <div class="drawer-head">
+        <div>
+          <h2>对话历史</h2>
+          <p>保存在本机，最多 40 段</p>
+        </div>
+        <button class="icon-button drawer-close" type="button" data-close-drawer aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+      <div class="drawer-foot">
+        <button id="exportAllButton" class="text-button" type="button">导出全部</button>
+        <button id="clearAllButton" class="text-danger" type="button">清空全部对话</button>
+      </div>
+    </aside>
+
+    <aside id="settingsDrawer" class="drawer settings-drawer" aria-hidden="true" aria-label="设置">
+      <div class="drawer-head">
+        <div>
+          <h2>设置</h2>
+          <p>本地通道、界面与数据</p>
+        </div>
+        <button class="icon-button drawer-close" type="button" data-close-drawer aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body">
+        <section class="settings-section">
+          <div class="section-head"><h3>本地通道</h3><p>扩展只连接本机 Coopanion agent，不调用任何云端模型。</p></div>
+          <div class="channel-row">
+            <code id="settingsChannelUrl" class="channel-url">ws://127.0.0.1:17789/coopanion/browser</code>
+            <span id="settingsChannelStatus" class="channel-state">未连接</span>
+          </div>
+          <label class="field">
+            <span class="field-label">通道令牌</span>
+            <input id="settingChannelToken" class="input" type="password" autocomplete="off" spellcheck="false" placeholder="与桌面端设置中的令牌一致">
+            <span class="field-help">桌面端开启「本地浏览器通道」后必须填写同一个令牌；令牌只保存在本机浏览器里，不会写入日志。</span>
+          </label>
+          <div class="test-row">
+            <button id="settingsReconnectButton" class="secondary-button" type="button">重新连接</button>
+            <span class="field-help">桌面端尚未提供通道时，扩展会停在这里等待，不会回退到云端。</span>
+          </div>
+          <p class="field-help">接入协议见项目里的 <code>docs/local-channel.md</code>。开发时可以先运行 <code>node tools/stub-agent-server.mjs</code> 做端到端测试。</p>
+        </section>
+
+        <section class="settings-section">
+          <div class="section-head"><h3>界面与页面访问</h3><p>划词工具栏会出现在普通网页上。</p></div>
+          <label class="field">
+            <span class="field-label">主题</span>
+            <select id="settingTheme" class="input">
+              <option value="system">跟随系统</option>
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+            </select>
+          </label>
+          <label class="switch-row">
+            <span><b>显示划词工具栏</b><small>选中文字后出现「问 / 解释 / 翻译 / 总结」</small></span>
+            <input id="settingSelectionToolbar" type="checkbox" class="switch-input">
+          </label>
+          <label class="field">
+            <span class="field-label">不显示工具栏的网站</span>
+            <textarea id="settingDisabledHosts" class="input textarea" rows="3" spellcheck="false" placeholder="example.com&#10;another.site"></textarea>
+            <span class="field-help">一行一个域名，子域名也会一起排除。</span>
+          </label>
+          <label class="switch-row">
+            <span><b>检测桌面端 Coopanion</b><small>只读取本机 127.0.0.1:17788 的状态，不发送任何页面内容</small></span>
+            <input id="settingDetectDesktop" type="checkbox" class="switch-input">
+          </label>
+          <label class="switch-row">
+            <span><b>允许整页截图</b><small>整页提问时截取当前可见区域；关闭后只发送可读文字</small></span>
+            <input id="settingAllowCapture" type="checkbox" class="switch-input">
+          </label>
+          <label class="switch-row">
+            <span><b>允许 Coo 操作网页</b><small>点击、输入、滚动或前进后退；密码、银行卡和支付字段永远不填写。关闭时拒绝所有操作</small></span>
+            <input id="settingAllowPageActions" type="checkbox" class="switch-input">
+          </label>
+        </section>
+
+        <section class="settings-section">
+          <div class="section-head"><h3>数据</h3><p>对话只存放在这台电脑的浏览器里。</p></div>
+          <div class="data-actions">
+            <button id="exportChatsButton" class="secondary-button" type="button">导出全部对话</button>
+            <button id="clearChatsButton" class="danger-button" type="button">清空全部对话</button>
+          </div>
+        </section>
+
+        <section class="settings-section about-section">
+          <div class="section-head"><h3>关于</h3><p>Coopanion 浏览器伙伴 <span id="versionText"></span></p></div>
+          <p class="about-copy">这是 Coopanion 的浏览器侧边栏瘦客户端：采集你明确选中的文字、页面文字和按需截图，交给本机 agent；页面操作要在桌面端和扩展里都打开后才执行。不内置模型、不保存 API Key。</p>
+          <button id="openOptionsButton" class="inline-link" type="button">在独立页面打开设置</button>
+        </section>
+      </div>
+      <div class="drawer-foot settings-foot">
+        <button id="cancelSettingsButton" class="text-button" type="button">取消</button>
+        <button id="saveSettingsButton" class="primary-button" type="button">保存设置</button>
+      </div>
+    </aside>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+  </div>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

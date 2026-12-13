@@ -150,4 +150,10 @@ export const S: Partial<typeof en> = {
   ringLabel: 'Кольцо контекста',
   ring: 'Показывать на странице «Чат»',
   ringHint: 'Кольцо в поле ввода на странице «Чат» показывает, сколько осталось до того, как прошлый разговор будет приведён в порядок.',
+  browserChannelLabel: 'Local browser channel',
+  browserChannel: 'Let the Coopanion Edge extension connect',
+  browserChannelHint: 'The extension reaches Coo over a local WebSocket. The server listens only on 127.0.0.1:17789 and requires the token below.',
+  browserChannelToken: 'Channel token',
+  browserChannelTokenHint: 'The extension must send the same token in its hello. Left empty, turning the channel on generates and saves one; new connections use a changed token immediately.',
+  browserChannelGenerate: 'Generate',
 };

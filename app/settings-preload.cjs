@@ -20,6 +20,11 @@ contextBridge.exposeInMainWorld('coopanionWindow', {
       set: (on) => ipcRenderer.send('settings:login-item', on === true),
     },
   },
+  // the local browser channel's onboarding card (console/features/pet)
+  extension: {
+    openFolder: () => ipcRenderer.send('settings:extension', 'folder'),
+    openExtensionsPage: () => ipcRenderer.send('settings:extension', 'extensions'),
+  },
 });
 
 try {

@@ -14,6 +14,8 @@ declare global {
       setTheme(theme: { color: string; symbolColor: string }): void;
       /** Start at login; only in a packaged app. */
       loginItem?: { get(): boolean; set(on: boolean): void };
+      /** The local browser channel's shipped extension: open its folder, or Edge's extensions page. */
+      extension?: { openFolder(): void; openExtensionsPage(): void };
     };
   }
 }

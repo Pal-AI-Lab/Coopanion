@@ -34,6 +34,20 @@ import { unzipSync } from 'fflate';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const OUT = join(ROOT, 'build', 'app');
+/**
+ * The Edge extension loaded unpacked from the app's folder (the browser channel card): its source
+ * is its own checkout, not this repository. `COOPANION_EXTENSION_DIR` names it; otherwise a
+ * sibling `extension/` directory or the checkout on the current user's Desktop is used.
+ */
+const EXTENSION = [
+  process.env.COOPANION_EXTENSION_DIR,
+  join(ROOT, 'extension'),
+  process.env.USERPROFILE ? join(process.env.USERPROFILE, 'Desktop', 'Coopanion-Edge浏览器扩展') : '',
+].find((dir): dir is string => !!dir && existsSync(join(dir, 'manifest.json')));
+if (!EXTENSION) {
+  console.error('找不到浏览器扩展:设置 COOPANION_EXTENSION_DIR,或把扩展放在 extension/');
+  process.exit(1);
+}
 const run = (cmd: string, args: string[], cwd: string) => {
   const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
   if (r.status !== 0) process.exit(r.status ?? 1);
@@ -141,6 +155,15 @@ cpSync(join(ROOT, 'build', 'cortico'), join(OUT, 'build', 'cortico'), { recursiv
 cpSync(join(ROOT, 'build', 'console'), join(OUT, 'build', 'console'), { recursive: true, filter: (src) => !src.endsWith('.map') });
 // the coopanion World's panel bundle (core/companion.ts registers it)
 cpSync(join(ROOT, 'build', 'panels'), join(OUT, 'build', 'panels'), { recursive: true, filter: (src) => !src.endsWith('.map') });
+// the Edge extension, loaded unpacked from the app's folder (console/features/pet); backups and dev-only files stay out
+cpSync(EXTENSION, join(OUT, 'extension'), {
+  recursive: true,
+  filter: (src) => {
+    const rel = relative(EXTENSION, src).split(sep);
+    const name = rel[rel.length - 1];
+    return rel[0] !== 'tools' && rel[0] !== 'docs' && name !== 'REVIEW.md' && !name.includes('.bak');
+  },
+});
 writeFileSync(join(OUT, 'package.json'), JSON.stringify({
   name: rootPkg.name, productName: rootPkg.productName, version: rootPkg.version, description: rootPkg.description,
   license: rootPkg.license, author: rootPkg.author, homepage: rootPkg.homepage, type: 'module', main: 'app/main.cjs',

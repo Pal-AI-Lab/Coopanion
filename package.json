@@ -1,7 +1,7 @@
 {
   "name": "coopanion",
   "productName": "Coopanion",
-  "version": "0.2.28",
+  "version": "0.2.29",
   "private": true,
   "description": "A desktop companion built on Cortico: a pet on your screen that talks, listens and can operate the computer",
   "license": "AGPL-3.0-or-later",
@@ -21,6 +21,7 @@
     "console:layout": "electron scripts/console-layout.cjs",
     "build:installer": "tsx scripts/stage.ts && tsx scripts/pack.ts",
     "build:icons": "electron scripts/make-icons.cjs",
+    "sync:extension": "node scripts/sync-extension.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "typecheck:web": "tsc -p tsconfig.web.json",

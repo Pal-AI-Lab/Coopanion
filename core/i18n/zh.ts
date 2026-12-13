@@ -15,6 +15,24 @@ export default {
     roundsHard: { title: '单次唤醒上限', suffix: '次', description: '单次唤醒最多请求模型的次数，达到后结束本轮。' },
   },
 
+  /** 本地浏览器通道(Coopanion Edge 扩展)的设置项与发给扩展的错误文字 */
+  browserChannel: {
+    enabled: { title: '本地浏览器通道', description: '允许 Coopanion Edge 扩展通过本机 WebSocket 连接 Coo。服务只监听 127.0.0.1:17789，并且必须提供下方的令牌；默认开启。' },
+    token: { title: '通道令牌', description: '扩展握手时必须发送同一个令牌。留空会自动生成并保存；修改后新连接立即使用新令牌。' },
+    pageActions: { title: '允许 Coo 操作网页', description: '允许 Coo 在已连接的 Coopanion Edge 扩展里点击、输入、滚动和前进后退。扩展设置里的同一开关也要打开；密码、银行卡和支付字段永远不填写。' },
+    error: {
+      unauthorized: '本地通道令牌不正确',
+      protocol: '协议版本不匹配',
+      hello: '请先发送 hello',
+      busy: '上一个请求还在生成，请稍后再试',
+      badRequest: '请求格式不正确',
+      unavailable: '模型服务暂时不可用',
+      empty: '模型没有返回内容',
+      imageTooLarge: '截图超过 4 MiB',
+      visionUnavailable: '当前模型不能接收图片',
+    },
+  },
+
   /** 连续几次请求模型失败后,桌宠气泡里的说明 */
   failure: {
     text: (n: number, status: number, reason: string, advice: string) => `我连着 ${n} 次没能从模型那里拿到回复。错误${status ? ` ${status}` : ''}：${reason}。${advice}`,

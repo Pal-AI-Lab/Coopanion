@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coopanion 设置</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/icon32.png">
+  <link rel="stylesheet" href="options.css">
+  <script src="../shared/config.js"></script>
+</head>
+<body>
+  <div class="page">
+    <header class="page-head">
+      <div class="head-brand">
+        <div class="head-avatar"><img src="../assets/icon128.png" alt=""></div>
+        <div>
+          <h1>Coopanion 设置</h1>
+          <p>浏览器伙伴 <span id="versionText"></span> · 只连本机 agent，不调用云端模型</p>
+        </div>
+      </div>
+      <div class="head-actions">
+        <button id="openPanelButton" class="secondary-button" type="button">打开侧边栏</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="card">
+        <div class="card-head">
+          <h2>本地通道</h2>
+          <p>扩展只连接回环地址上的 Coopanion agent，不保存 API Key，也没有云端回退。</p>
+        </div>
+        <div class="channel-panel">
+          <code id="channelUrl">ws://127.0.0.1:17789/coopanion/browser</code>
+          <span id="channelStatus" class="channel-status">未连接</span>
+          <button id="reconnectButton" class="secondary-button" type="button">重新连接</button>
+        </div>
+        <p class="field-help">令牌来自桌面版 Coopanion 的「习惯 → 通用 → 本地浏览器通道」，点那里的「复制」按钮取得。</p>
+        <label class="field token-field">
+          <span class="field-label">通道令牌</span>
+          <input id="settingChannelToken" class="input" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 Coopanion 设置里的「通道令牌」">
+          <span class="field-help">桌面端开启「本地浏览器通道」后，这里必须填写同一个令牌。令牌只保存在本机浏览器存储中，不会写入日志，也不会发送给任何云端服务。</span>
+        </label>
+        <p class="field-help">接入协议见项目里的 <code>docs/local-channel.md</code>；开发时先运行 <code>node tools/stub-agent-server.mjs</code> 即可端到端测试（stub 不校验令牌）。</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>界面与页面访问</h2>
+          <p>划词工具栏会出现在普通网页上，不对扩展页、设置页或浏览器内置页生效。</p>
+        </div>
+        <div class="form-grid">
+          <label class="field">
+            <span class="field-label">主题</span>
+            <select id="settingTheme" class="input">
+              <option value="system">跟随系统</option>
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+            </select>
+          </label>
+          <label class="switch-row wide">
+            <span><b>显示划词工具栏</b><small>选中文字后出现「问 / 解释 / 翻译 / 总结」</small></span>
+            <input id="settingSelectionToolbar" type="checkbox" class="switch-input">
+          </label>
+          <label class="field wide">
+            <span class="field-label">不显示工具栏的网站</span>
+            <textarea id="settingDisabledHosts" class="input textarea" rows="4" spellcheck="false" placeholder="example.com&#10;another.site"></textarea>
+            <span class="field-help">一行一个域名，子域名也会一起排除。</span>
+          </label>
+          <label class="switch-row wide">
+            <span><b>检测桌面端 Coopanion</b><small>只读取本机 <code>127.0.0.1:17788</code> 的状态，不发送任何页面内容</small></span>
+            <input id="settingDetectDesktop" type="checkbox" class="switch-input">
+          </label>
+          <label class="switch-row wide">
+            <span><b>允许整页截图</b><small>整页提问时截取当前可见区域交给本机 agent；关闭后只发送可读文字</small></span>
+            <input id="settingAllowCapture" type="checkbox" class="switch-input">
+          </label>
+          <label class="switch-row wide">
+            <span><b>允许 Coo 操作网页</b><small>点击、输入、滚动或前进后退；密码、银行卡和支付字段永远不填写。桌面端也要开启同一项</small></span>
+            <input id="settingAllowPageActions" type="checkbox" class="switch-input">
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>数据</h2>
+          <p>对话只保存在这台电脑的浏览器里。扩展不保存模型密钥，也没有密钥可清。</p>
+        </div>
+        <div class="data-actions">
+          <button id="exportChatsButton" class="secondary-button" type="button">导出全部对话</button>
+          <button id="clearChatsButton" class="danger-button" type="button">清空全部对话</button>
+        </div>
+      </section>
+
+      <section class="card about">
+        <div class="card-head">
+          <h2>关于</h2>
+          <p>Coopanion 浏览器伙伴是桌面端 Coopanion 的侧边栏瘦客户端，不是替代品。</p>
+        </div>
+        <ul class="about-list">
+          <li>不内置模型、不调用 <code>/chat/completions</code>、不保存 API Key。</li>
+          <li>只采集你明确选中的文字和页面标题/URL，交给本机 agent。</li>
+          <li>只连接 <code>ws://127.0.0.1:17789</code>；非回环地址会被拒绝，没有云端回退。</li>
+          <li>默认不操作网页；两处「允许 Coo 操作网页」都打开后才按桌面端步骤点击、输入或滚动，密码、银行卡和支付字段永远跳过。</li>
+          <li>Manifest V3，无远程代码、无遥测。</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="save-bar">
+      <span id="saveHint" class="save-hint">修改后记得保存</span>
+      <div class="save-actions">
+        <button id="resetButton" class="text-button" type="button">撤销未保存修改</button>
+        <button id="saveButton" class="primary-button" type="button">保存设置</button>
+      </div>
+    </footer>
+  </div>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

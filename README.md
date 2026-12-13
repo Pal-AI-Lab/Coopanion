@@ -204,7 +204,7 @@ Open the settings window from the tray icon or from Coo's right-click menu.
 | Page | What's there |
 | --- | --- |
 | Start | Model connection, showing or hiding the pet, interface colors, the first-run guide |
-| Habits | Language and names, automatic updates, usage statistics, walking and touch responses, which settings Coo may change itself, shortcuts, display (including motion), sound, computer use, OBS overlay |
+| Habits | Language and names, automatic updates, usage statistics, walking and touch responses, which settings Coo may change itself, shortcuts, display (including motion), sound, computer use, OBS overlay, local browser channel |
 | Dress up | Figure, colors and accessories; import or uninstall figure packs |
 | Voice input | Recognition engine or transcription service, model download, talk key, microphone, listening mode, speech threshold |
 | System prompt | Persona and prompt templates; Ctrl+S saves, and **Apply now** puts the new prompt into the current conversation |
@@ -219,6 +219,18 @@ In **Usage & cost → By World**, a shared request’s tokens and cost are split
 Pause / resume and the switch to **Advanced mode** are at the bottom of the sidebar. Advanced mode adds the **Model connections**, Persona, Memory, **Console** and **Diagnostics** pages. Model connections is where you change models, adjust reasoning effort, add other compatible services, enter prices for services without built-in ones and install provider extensions.
 
 Settings show operation errors beside the initiating control. If that control is no longer visible, the error uses a bottom notification. Read failures stay in the affected content region; refresh failures preserve loaded data and edits until a successful retry. Diagnostics report connection, event and log failures separately. Saving an avatar or name, pausing Coo and cancelling an alarm use the updated state as confirmation.
+
+### Browser extension (Edge / Chrome)
+
+The side-panel extension brings the web into Coo: explain, translate or summarize a selection, ask about the whole page, take a screenshot when asked, and click or type only after you allow it. It ships no model and stores no API key; its only outbound channel is the loopback address on this machine.
+
+- **Settings → Habits → Local browser channel** is on by default; generate and copy the token there.
+- The extension source lives in `extension/`; pairing steps are in `extension/README.md`: open `edge://extensions` with developer mode on, then load the `extension` folder.
+- While no extension is connected, the settings page shows an onboarding card with three buttons: open the extensions page, copy the token, open the guide.
+- Two capabilities have separate switches: **Allow full-page screenshots** is on by default, **Allow Coo to operate web pages** is off by default. The desktop side has its own switch, and both must be on.
+- Follow-up questions on the same page keep the earlier turns: the last 10 turns, cleared after 30 idle minutes. **New conversation** in the panel starts fresh.
+
+Protocol details are in `docs/local-channel.md`.
 
 ### World extensions
 

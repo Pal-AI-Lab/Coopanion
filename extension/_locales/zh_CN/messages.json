@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "Coopanion 浏览器伙伴"
+  },
+  "extensionDescription": {
+    "message": "Coopanion 的浏览器瘦客户端：把划词、页面文字和按需截图交给本机 agent，在侧边栏显示回答；开启页面操作后可点击、输入和滚动。不调用云端模型。"
+  },
+  "actionTitle": {
+    "message": "打开 Coopanion"
+  }
+}

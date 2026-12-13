@@ -389,14 +389,24 @@ describe('Coo Pet Provider', () => {
     });
     await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
     const url = `http://127.0.0.1:${(server!.address() as { port: number }).port}`;
-    for (const protocol of PROTOCOLS) {
-      const instance = COO.create('x', entry({ baseUrl: url, options: { protocol }, spec: { model: 'm', thinking: false } }), host() as never);
-      const out = await instance.client.respond({ model: 'm', input: [] } as unknown as Request, { context: [message('user', '在吗')] });
-      expect(out.response.output.find((item) => item.type === 'message'), protocol).toMatchObject({ content: [{ text: 'ok' }] });
+    // The Anthropic SDK reads an ambient ANTHROPIC_AUTH_TOKEN when it gets none and would then send
+    // `Authorization: Bearer …` instead of this endpoint's own key. Reading it from the environment is
+    // a supported way to deploy, so this test isolates itself from such a shell and puts it back.
+    const ambient = process.env.ANTHROPIC_AUTH_TOKEN;
+    delete process.env.ANTHROPIC_AUTH_TOKEN;
+    try {
+      for (const protocol of PROTOCOLS) {
+        const instance = COO.create('x', entry({ baseUrl: url, options: { protocol }, spec: { model: 'm', thinking: false } }), host() as never);
+        const out = await instance.client.respond({ model: 'm', input: [] } as unknown as Request, { context: [message('user', '在吗')] });
+        expect(out.response.output.find((item) => item.type === 'message'), protocol).toMatchObject({ content: [{ text: 'ok' }] });
+      }
+      expect(seen.map((s) => s.path)).toEqual(['/responses', '/chat/completions', '/v1/messages', '/models/m:generateContent']);
+      expect(seen.map((s) => s.headers.authorization ?? s.headers['x-api-key'] ?? s.headers['x-goog-api-key']))
+        .toEqual(['Bearer sk-test', 'Bearer sk-test', 'sk-test', 'sk-test']);
+    } finally {
+      if (ambient !== undefined) process.env.ANTHROPIC_AUTH_TOKEN = ambient;
+      else delete process.env.ANTHROPIC_AUTH_TOKEN;
     }
-    expect(seen.map((s) => s.path)).toEqual(['/responses', '/chat/completions', '/v1/messages', '/models/m:generateContent']);
-    expect(seen.map((s) => s.headers.authorization ?? s.headers['x-api-key'] ?? s.headers['x-goog-api-key']))
-      .toEqual(['Bearer sk-test', 'Bearer sk-test', 'sk-test', 'sk-test']);
     expect(protocolOf(entry({ baseUrl: url }))).toBe('responses');
     for (const v of VENDORS) for (const r of ['cn', 'intl'] as const) expect(protocolOf(entry({ baseUrl: siteOf(v, r).baseUrl }))).toBe(siteOf(v, r).protocol);
   });
