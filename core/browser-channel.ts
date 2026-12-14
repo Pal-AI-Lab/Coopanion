@@ -27,6 +27,11 @@ import { responseRequest } from 'cortico/protocol/open-responses/context-helpers
 import { coreText } from './i18n/index.ts';
 import { INSTALL_PAGE_PATH, INSTALL_STATUS_PATH, renderInstallPage } from './install-page.ts';
 import { modelLanguage, replyLanguage } from './language.ts';
+import { writeDraft, type RecordedEvent, type SkillDraft } from './skills.ts';
+import { coreComplete, distillDraftToSkill, type DistillDraftOptions, type DistillToSkillResult } from './skill-distill.ts';
+import { listSkillViews, readSkillDetail, saveSkillEdit, skillProblemFromError } from './skill-manage.ts';
+import { appendChatLog } from './browser-chat.ts';
+import { clampSensitivity, type EscalationResult } from './browser-escalation.ts';
 
 export const BROWSER_CHANNEL_HOST = '127.0.0.1';
 export const BROWSER_CHANNEL_PORT = 17789;
@@ -52,6 +57,12 @@ export const MAX_ACT_STEPS = 20;
 export const MAX_ACT_WAIT_MS = 10_000;
 /** How long the extension gets to run a page action and answer. */
 const ACT_TIMEOUT_MS = 60_000;
+/** The desktop waits this much longer than the panel, so the panel's own confirmation timer always fires first. */
+const ACT_CONFIRM_GRACE_MS = 15_000;
+/** The confirmation wait in seconds: a whole number in this range, 60 when the setting is missing or malformed. */
+const ACT_CONFIRM_SECONDS_MIN = 60;
+const ACT_CONFIRM_SECONDS_MAX = 180;
+const ACT_CONFIRM_SECONDS_DEFAULT = 60;
 /** Recent ask turns kept in memory per conversation: 10 turns or 30,000 characters, dropped oldest first. */
 const MAX_CONVERSATION_TURNS = 10;
 const MAX_CONVERSATION_CHARS = 30_000;
@@ -66,29 +77,108 @@ const OPEN = 1;
 
 const ACTIONS = new Set(['ask', 'explain', 'translate', 'summarize', 'page']);
 
-/** One step of a page action the agent asks the extension to run. */
-export type BrowserActStep =
-  | { type: 'click'; selector?: string; text?: string }
-  | { type: 'type'; selector: string; text: string; submit?: boolean }
-  | { type: 'scroll'; dy: number }
-  | { type: 'wait'; ms: number }
-  | { type: 'back' }
-  | { type: 'forward' };
+/** The origin guard carried by an act: the site the steps were recorded on, and what a mismatch does. */
+export interface ActGuard {
+  origin: string;
+  mismatch: 'confirm' | 'refuse';
+}
 
-export interface BrowserActStepResult { index: number; ok: boolean; note: string }
-export interface BrowserActResult { ok: boolean; steps: BrowserActStepResult[] }
+/** What a step waits for after it runs: a selector's presence/absence, optionally with a count or text. */
+export interface BrowserActExpect {
+  selector: string;
+  state: 'present' | 'absent';
+  count?: number;
+  text?: string;
+  timeoutMs: number;
+}
+
+interface BrowserActExpectable { expect?: BrowserActExpect }
+
+/** The explicit retry policy one act step can carry; absent means `safe` (the old single retry). */
+export type BrowserActRetryMode = 'safe' | 'never' | 'safe_with_verify';
+
+/** The confirm selector a `safe_with_verify` step checks before retrying. */
+export interface BrowserActRetryVerify {
+  selector: string;
+  state: 'present' | 'absent';
+}
+
+interface BrowserActRetryable {
+  retry?: BrowserActRetryMode;
+  retryVerify?: BrowserActRetryVerify;
+}
+
+/** One step of a page action the agent asks the extension to run. `confirm` never carries `expect`. */
+export type BrowserActStep =
+  | ({ type: 'click'; selector?: string; text?: string } & BrowserActExpectable & BrowserActRetryable)
+  | ({ type: 'type'; selector: string; text: string; submit?: boolean } & BrowserActExpectable & BrowserActRetryable)
+  | ({ type: 'scroll'; dy: number } & BrowserActExpectable & BrowserActRetryable)
+  | ({ type: 'wait'; ms: number } & BrowserActExpectable & BrowserActRetryable)
+  | ({ type: 'back' } & BrowserActExpectable & BrowserActRetryable)
+  | ({ type: 'forward' } & BrowserActExpectable & BrowserActRetryable)
+  | { type: 'confirm'; question?: string; note?: string };
+
+/** How an act confirmation ended: the chosen action, or why the person gave none. Everything but skip/continue stops. */
+export type BrowserActConfirmAnswer = 'continue' | 'skip' | 'stop' | 'no' | 'dismissed' | 'timeout' | 'unavailable';
+
+/** How a step's target was found, in the order it was tried. */
+export type BrowserActTried = 'selector' | 'text' | 'single-visible';
+export interface BrowserActCandidate {
+  tag: string;
+  label: string;
+  visible: boolean;
+  id: string | null;
+  name: string | null;
+  ariaLabel: string | null;
+}
+/** The page as the extension saw it when a step failed. */
+export interface BrowserActObserved {
+  url: string;
+  title: string;
+  readyState: string;
+  candidates: BrowserActCandidate[];
+}
+/** Why a step failed, as a small stable enum rather than prose. */
+export type BrowserActReason =
+  | 'selector_invalid'
+  | 'not_found'
+  | 'found_hidden'
+  | 'found_disabled'
+  | 'found_covered'
+  | 'timeout_state';
+export interface BrowserActStepResult {
+  index: number;
+  ok: boolean;
+  note: string;
+  /** The step ran a second time after a missing target or an unmet expect. */
+  retried?: boolean;
+  code?: 'expect_failed' | 'target_not_found';
+  /** The failing step's machine-readable cause, when the extension knows it. */
+  reason?: BrowserActReason;
+  tried?: BrowserActTried[];
+  expected?: BrowserActExpect;
+  observed?: BrowserActObserved;
+}
+export interface BrowserActResult {
+  ok: boolean;
+  steps: BrowserActStepResult[];
+  /** A chain-level stop before a step ran, such as `origin_refused` or `unsafe_page`. */
+  code?: string;
+  /** Which rule refused the page when `code` is `unsafe_page`. */
+  rule?: 'login' | 'payment';
+}
 
 /** A page action that could not run; `code` is stable for the tool's text. */
 export class BrowserActError extends Error {
-  constructor(readonly code: string, message = '') {
+  constructor(readonly code: string, message = '', readonly missing?: string[]) {
     super(message || code);
     this.name = 'BrowserActError';
   }
 }
 
 /**
- * One step of a page action as a log record: its kind and where it points, with the selector or
- * visible text cut to `LOG_TEXT_MAX`. The text a `type` step enters is never logged, only its length;
+ * One step of a page action as a log record: its kind and where it points, with the selector and
+ * the click's visible text cut to `LOG_TEXT_MAX`. The text a `type` step enters is never logged, only its length;
  * page text never comes near this.
  */
 export function actStepLog(step: BrowserActStep | undefined, index: number): Record<string, unknown> {
@@ -96,13 +186,25 @@ export function actStepLog(step: BrowserActStep | undefined, index: number): Rec
   const record: Record<string, unknown> = { index, type: step.type };
   if (step.type === 'click') {
     if (step.selector) record.selector = step.selector.slice(0, LOG_TEXT_MAX);
-    else if (step.text) record.text = step.text.slice(0, LOG_TEXT_MAX);
+    if (step.text) record.text = step.text.slice(0, LOG_TEXT_MAX);
   } else if (step.type === 'type') {
     record.selector = step.selector.slice(0, LOG_TEXT_MAX);
     record.chars = step.text.length;
     if (step.submit) record.submit = true;
   } else if (step.type === 'scroll') record.dy = step.dy;
   else if (step.type === 'wait') record.ms = step.ms;
+  else if (step.type === 'confirm') {
+    if (step.question) record.question = step.question.slice(0, LOG_TEXT_MAX);
+    if (step.note) record.note = step.note.slice(0, LOG_TEXT_MAX);
+  }
+  if (step.type !== 'confirm' && step.expect) {
+    record.expect = {
+      selector: step.expect.selector.slice(0, LOG_TEXT_MAX),
+      state: step.expect.state,
+      timeoutMs: step.expect.timeoutMs,
+    };
+    if (step.retry) record.retry = step.retry;
+  }
   return record;
 }
 
@@ -111,13 +213,25 @@ export interface BrowserChannelSettings {
   enabled: boolean;
   token: string;
   pageActions: boolean;
+  /** The confirmation wait in seconds, clamped to 60–180. */
+  actConfirmSeconds: number;
+  /** Escalation sensitivity 0–1 (default 0.5), pushed to the extension. */
+  escalationSensitivity: number;
 }
 
-export type BrowserChannelSection = { enabled?: unknown; token?: unknown; pageActions?: unknown };
+export type BrowserChannelSection = { enabled?: unknown; token?: unknown; pageActions?: unknown; actConfirmSeconds?: unknown };
+export type BrowserEscalationSection = { sensitivity?: unknown };
 
 /** The narrow shape `companion.ts` passes in; the real config has many more fields. */
 export interface BrowserChannelConfigView {
   companion?: { browserChannel?: BrowserChannelSection };
+  browser?: { escalation?: BrowserEscalationSection };
+}
+
+/** A whole number of seconds in 60–180; a missing or malformed setting reads as 60. */
+function clampActConfirmSeconds(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return ACT_CONFIRM_SECONDS_DEFAULT;
+  return Math.min(ACT_CONFIRM_SECONDS_MAX, Math.max(ACT_CONFIRM_SECONDS_MIN, Math.round(value)));
 }
 
 export function readBrowserChannelSettings(config: BrowserChannelConfigView): BrowserChannelSettings {
@@ -126,6 +240,8 @@ export function readBrowserChannelSettings(config: BrowserChannelConfigView): Br
     enabled: section?.enabled === true,
     token: typeof section?.token === 'string' ? section.token.trim() : '',
     pageActions: section?.pageActions === true,
+    actConfirmSeconds: clampActConfirmSeconds(section?.actConfirmSeconds),
+    escalationSensitivity: clampSensitivity(config.browser?.escalation?.sensitivity),
   };
 }
 
@@ -166,6 +282,26 @@ export function watchBrowserChannel(config: BrowserChannelConfigView, onChange: 
       onChange();
     },
   });
+
+  // browser.escalation.sensitivity lives beside the browser channel settings, in the same group.
+  const browserConfig = (config.browser ??= {});
+  const currentEscalation = browserConfig.escalation;
+  const escalation: BrowserEscalationSection = currentEscalation && typeof currentEscalation === 'object' && !Array.isArray(currentEscalation)
+    ? currentEscalation
+    : {};
+  browserConfig.escalation = escalation;
+  let sensitivity = clampSensitivity(escalation.sensitivity);
+  Object.defineProperty(escalation, 'sensitivity', {
+    enumerable: true,
+    configurable: true,
+    get: () => sensitivity,
+    set: (next: unknown) => {
+      const value = clampSensitivity(next);
+      if (value === sensitivity) return;
+      sensitivity = value;
+      onChange();
+    },
+  });
 }
 
 /** A fresh URL-safe token (32 characters) for a channel whose token setting is still empty. */
@@ -188,6 +324,18 @@ export interface BrowserChannelDeps {
   vision: () => boolean;
   /** Whether the person allows the agent to act in the page from this desktop. */
   pageActions: () => boolean;
+  /** The configured confirmation wait in seconds (60–180); read at each act. */
+  actConfirmSeconds: () => number;
+  /** Asks the person to confirm one act step: continue, skip or stop. Aborted when the act ends first. */
+  confirm?: (question: string, choices: [string, string, string], signal: AbortSignal) => Promise<BrowserActConfirmAnswer>;
+  /** The skills directory; finished recordings are written as drafts under its `.drafts/`. */
+  skillsDirectory: () => string;
+  /** `<rootDir>` for browser-chat day files; absent outside the app's own assembly. */
+  chatRoot?: () => string;
+  /** Receives one browser-side escalation; absent outside the app's own assembly. */
+  escalation?: (input: Record<string, unknown>) => EscalationResult;
+  /** Current escalation sensitivity 0–1, pushed to the extension; defaults to 0.5. */
+  escalationSensitivity?: () => number;
   log: Logger;
 }
 
@@ -221,16 +369,88 @@ interface ActiveAsk {
   captureDone: (() => void) | null;
 }
 
+/** The wire capabilities an extension reported in its hello; missing lists mean an older shape. */
+export interface ClientCapabilities {
+  /** Features such as `guard`; an empty list is an older extension that honours none. */
+  features: string[];
+  /** Step types the build executes; absent when the client only sent the old array shape. */
+  stepTypes?: string[];
+  /** Expect fields the build understands; absent when the client only sent the old array shape. */
+  expectFields?: string[];
+  /** Retry modes the build honours; absent when the client only sent the old array shape. */
+  retryModes?: string[];
+}
+
+/** Parses both the old `capabilities: ['guard']` array and the object shape with field lists. */
+export function parseClientCapabilities(raw: unknown): ClientCapabilities {
+  if (Array.isArray(raw)) {
+    return { features: raw.filter((value): value is string => typeof value === 'string') };
+  }
+  if (!raw || typeof raw !== 'object') return { features: [] };
+  const value = raw as Record<string, unknown>;
+  const strings = (list: unknown): string[] | undefined => (Array.isArray(list)
+    ? list.filter((entry): entry is string => typeof entry === 'string')
+    : undefined);
+  const features = [
+    ...(Array.isArray(value.features) ? value.features.filter((entry): entry is string => typeof entry === 'string') : []),
+    ...(value.guard === true ? ['guard'] : []),
+  ];
+  const stepTypes = strings(value.stepTypes);
+  const expectFields = strings(value.expectFields);
+  const retryModes = strings(value.retryModes);
+  return {
+    features,
+    ...(stepTypes !== undefined ? { stepTypes } : {}),
+    ...(expectFields !== undefined ? { expectFields } : {}),
+    ...(retryModes !== undefined ? { retryModes } : {}),
+  };
+}
+
+/** Every field a step uses that the client's reported capability lists do not cover. */
+export function unsupportedActCapabilities(steps: readonly BrowserActStep[], capabilities: ClientCapabilities): string[] {
+  const missing: string[] = [];
+  const add = (value: string): void => { if (!missing.includes(value)) missing.push(value); };
+  for (const step of steps) {
+    if (capabilities.stepTypes && !capabilities.stepTypes.includes(step.type)) add(`type:${step.type}`);
+    if (step.type === 'confirm') continue;
+    if (capabilities.expectFields && step.expect) {
+      for (const key of Object.keys(step.expect)) {
+        if (step.expect[key as keyof BrowserActExpect] === undefined) continue;
+        if (!capabilities.expectFields.includes(key)) add(`expect.${key}`);
+      }
+    }
+    if (step.retry !== undefined && capabilities.retryModes && !capabilities.retryModes.includes(step.retry)) {
+      add(`retry:${step.retry}`);
+    }
+    if (step.retryVerify !== undefined && capabilities.retryModes
+      && !capabilities.retryModes.includes('safe_with_verify')) {
+      add('retryVerify');
+    }
+  }
+  return missing;
+}
+
 /** One authenticated extension connection. */
 interface ChannelClient {
   ws: WebSocket;
   send(frame: Record<string, unknown>): boolean;
+  /** Wire capabilities this build said it can honour in its hello; empty for an older extension. */
+  capabilities: ClientCapabilities;
 }
 
 interface PendingAct {
   id: string;
   client: ChannelClient;
-  timer: ReturnType<typeof setTimeout>;
+  /** The act budget; null while a confirmation is outstanding, so a person deciding does not use it. */
+  timer: ReturnType<typeof setTimeout> | null;
+  /** How long the person has to answer the outstanding confirmation; null when none is outstanding. */
+  confirmTimer: ReturnType<typeof setTimeout> | null;
+  /** The desktop's own confirmation wait: the setting plus grace, so the panel's timer fires first. */
+  confirmWaitMs: number;
+  /** The panel is waiting on an expect; the act budget is paused until it reports back. */
+  waiting: boolean;
+  /** Closes the outstanding confirmation when the act ends; null when none is outstanding. */
+  abortConfirm: (() => void) | null;
   /** The steps sent, so each step's result can be logged with what it was asked to do. */
   steps: readonly BrowserActStep[];
   signal?: AbortSignal;
@@ -266,49 +486,94 @@ export class BrowserChannel {
    * Runs `steps` in the newest connected extension panel and waits for its per-step result.
    * The desktop's own switch is checked here, so a disabled channel never sends `act`.
    */
-  async act(steps: readonly BrowserActStep[], signal?: AbortSignal): Promise<BrowserActResult> {
+  async act(steps: readonly BrowserActStep[], signal?: AbortSignal, fromStep = 0, guard?: ActGuard): Promise<BrowserActResult> {
     if (!this.deps.pageActions()) throw new BrowserActError('page_actions_disabled');
     if (this.pendingAct) {
       this.deps.log.warn('browser channel act refused: one is still running', { id: this.pendingAct.id });
       throw new BrowserActError('busy');
     }
     if (signal?.aborted) throw new BrowserActError('cancelled');
+    const startStep = parseBrowserActFromStep(fromStep, steps.length);
     const client = [...this.readyClients].at(-1);
     if (!client) {
       this.deps.log.warn('browser channel act failed: no extension is connected');
       throw new BrowserActError('no_extension');
     }
+    if (guard && !client.capabilities.features.includes('guard')) {
+      this.deps.log.warn('browser channel act refused: the extension cannot honour a site guard');
+      throw new BrowserActError('guard_unavailable', 'the connected extension is too old to honour a site guard');
+    }
+    const missing = unsupportedActCapabilities(steps, client.capabilities);
+    if (missing.length) {
+      this.deps.log.warn('browser channel act refused: the extension does not support every field', { missing });
+      throw new BrowserActError(
+        'unsupported_step',
+        `the connected extension does not support: ${missing.join(', ')}`,
+        missing,
+      );
+    }
     const id = `act_${randomUUID()}`;
+    const confirmMs = this.deps.actConfirmSeconds() * 1000;
     // One entry per call, with the plan: index, kind and where each step points (never a typed value).
     this.deps.log.info('browser channel act', {
-      id, count: steps.length, plan: steps.map((step, index) => actStepLog(step, index)),
+      id, count: steps.length, fromStep: startStep, confirmMs, plan: steps.map((step, index) => actStepLog(step, index)),
     });
     return await new Promise<BrowserActResult>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.deps.log.warn('browser channel act timed out', { id, ms: ACT_TIMEOUT_MS, count: steps.length });
-        this.finishAct(id, () => reject(new BrowserActError('timeout')));
-      }, ACT_TIMEOUT_MS);
-      timer.unref?.();
+      const pending: PendingAct = {
+        id, client, steps, signal, resolve, reject,
+        timer: null, confirmTimer: null, confirmWaitMs: confirmMs + ACT_CONFIRM_GRACE_MS, waiting: false, abortConfirm: null, onAbort: undefined,
+      };
       const onAbort = (): void => {
         this.deps.log.info('browser channel act cancelled', { id });
-        this.finishAct(id, () => reject(new BrowserActError('cancelled')));
+        this.finishAct(id, () => reject(new BrowserActError('cancelled')), true);
       };
-      this.pendingAct = { id, client, timer, steps, signal, onAbort, resolve, reject };
+      pending.onAbort = onAbort;
+      this.pendingAct = pending;
       signal?.addEventListener('abort', onAbort, { once: true });
-      if (!client.send({ type: 'act', id, steps })) {
+      this.armActTimer(pending);
+      if (!client.send({ type: 'act', id, steps, fromStep: startStep, confirmMs, ...(guard ? { guard } : {}) })) {
         this.deps.log.warn('browser channel act could not be sent, the extension is closing', { id });
         this.finishAct(id, () => reject(new BrowserActError('no_extension')));
       }
     });
   }
 
-  /** Clears the pending action once, so a timeout, an abort and a result cannot settle it twice. */
-  private finishAct(id: string, settle: () => void): void {
+  /** Starts the act budget; a confirmation or an expect wait in progress keeps it paused. */
+  private armActTimer(pending: PendingAct): void {
+    if (this.pendingAct !== pending || pending.timer !== null || pending.confirmTimer !== null || pending.waiting) return;
+    const timer = setTimeout(() => {
+      this.deps.log.warn('browser channel act timed out', { id: pending.id, ms: ACT_TIMEOUT_MS, count: pending.steps.length });
+      this.finishAct(pending.id, () => pending.reject(new BrowserActError('timeout')), true);
+    }, ACT_TIMEOUT_MS);
+    timer.unref?.();
+    pending.timer = timer;
+  }
+
+  /** Stops the act budget while the person decides. */
+  private suspendActTimer(pending: PendingAct): void {
+    if (pending.timer) clearTimeout(pending.timer);
+    pending.timer = null;
+  }
+
+  /**
+   * Clears the pending action once, so a timeout, an abort and a result cannot settle it twice.
+   * `tellExtension` sends the one `act_cancel` for a terminal path that leaves the page chain running.
+   */
+  private finishAct(id: string, settle: () => void, tellExtension = false): void {
     const pending = this.pendingAct;
     if (!pending || pending.id !== id) return;
-    clearTimeout(pending.timer);
+    if (pending.timer) clearTimeout(pending.timer);
+    if (pending.confirmTimer) clearTimeout(pending.confirmTimer);
+    pending.timer = null;
+    pending.confirmTimer = null;
+    const abortConfirm = pending.abortConfirm;
+    pending.abortConfirm = null;
     if (pending.onAbort) pending.signal?.removeEventListener('abort', pending.onAbort);
     this.pendingAct = null;
+    abortConfirm?.();
+    if (tellExtension) {
+      this.deps.log.info('browser channel act stopped', { id, sent: pending.client.send({ type: 'act_cancel', id }) });
+    }
     settle();
   }
 
@@ -333,6 +598,181 @@ export class BrowserChannel {
     });
   }
 
+  /** One finished recording from the panel: a draft for distillation, never a skill. */
+  private acceptRecordResult(client: ChannelClient, msg: Record<string, unknown>): void {
+    const id = typeof msg.id === 'string' ? msg.id : '';
+    const events = Array.isArray(msg.events) ? msg.events : null;
+    if (!id || !events) {
+      this.deps.log.warn('browser channel recording result is malformed', { id });
+      return;
+    }
+    const draft: SkillDraft = {
+      schema: 1,
+      id,
+      origin: typeof msg.origin === 'string' ? msg.origin : '',
+      url: typeof msg.url === 'string' ? msg.url : '',
+      title: typeof msg.title === 'string' ? msg.title : '',
+      at: new Date().toISOString(),
+      events: events as RecordedEvent[],
+    };
+    try {
+      const saved = writeDraft(this.deps.skillsDirectory(), draft);
+      this.deps.log.info('browser channel recording draft saved', { id: saved.id, events: saved.events.length });
+    } catch (err) {
+      this.deps.log.warn('browser channel recording draft failed', { id, err });
+    }
+  }
+
+  /** One recorded draft from the panel's button: distill it with the active model and reply. */
+  private async handleDistillDraft(client: ChannelClient, msg: Record<string, unknown>): Promise<void> {
+    const id = typeof msg.id === 'string' ? msg.id.trim() : '';
+    if (!id) return;
+    const hint = typeof msg.hint === 'string' && msg.hint.trim() ? msg.hint.trim().slice(0, 500) : undefined;
+    const options: DistillDraftOptions = {};
+    if (typeof msg.updateSkillId === 'string' && msg.updateSkillId.trim()) options.updateSkillId = msg.updateSkillId.trim();
+    if (msg.saveNew === true) options.saveNew = true;
+    let result: DistillToSkillResult;
+    try {
+      result = await distillDraftToSkill(
+        { complete: coreComplete(this.deps.llm, this.deps.spec) },
+        this.deps.skillsDirectory(),
+        id,
+        hint,
+        options,
+      );
+    } catch (err) {
+      this.deps.log.warn('browser channel distill failed', { id, err });
+      client.send({
+        type: 'distill_result', id, ok: false, steps: [],
+        problems: [{ code: 'failed', message: err instanceof Error ? err.message : String(err) }],
+      });
+      return;
+    }
+    this.deps.log.info('browser channel distill finished', {
+      id, ok: result.ok, skillId: result.skillId, problems: result.problems.map((problem) => problem.code),
+      existing: result.existing?.id, updated: result.updated,
+    });
+    client.send({
+      type: 'distill_result',
+      id,
+      ok: result.ok,
+      ...(result.skillId ? { skillId: result.skillId } : {}),
+      ...(result.name ? { name: result.name } : {}),
+      steps: result.steps,
+      problems: result.problems,
+      ...(result.warnings.length ? { warnings: result.warnings } : {}),
+      ...(result.existing ? { existing: result.existing } : {}),
+      ...(result.updated ? { updated: true } : {}),
+    });
+  }
+
+  /** Skills for the side panel's list; `stale` is read from each stored skill file. */
+  private handleSkillsList(client: ChannelClient): void {
+    try {
+      const view = listSkillViews(this.deps.skillsDirectory());
+      client.send({ type: 'skills_result', skills: view.skills, problems: view.problems });
+    } catch (err) {
+      this.deps.log.warn('browser channel skills list failed', { err });
+      client.send({
+        type: 'skills_result', skills: [],
+        problems: [{ code: 'list_failed', message: err instanceof Error ? err.message : String(err) }],
+      });
+    }
+  }
+
+  /** One skill's full record and its latest runs for the detail/edit view. */
+  private handleSkillGet(client: ChannelClient, msg: Record<string, unknown>): void {
+    const id = typeof msg.id === 'string' ? msg.id.trim() : '';
+    try {
+      const detail = readSkillDetail(this.deps.skillsDirectory(), id);
+      client.send({ type: 'skill_detail_result', id, ok: true, skill: detail.skill, runs: detail.runs });
+    } catch (err) {
+      const problem = skillProblemFromError(err);
+      client.send({ type: 'skill_detail_result', id, ok: false, problems: [problem] });
+    }
+  }
+
+  /** One message from the panel's chat written to the day's text log; a failure is only a logged problem. */
+  private handleChatLog(msg: Record<string, unknown>): void {
+    const root = this.deps.chatRoot?.();
+    if (!root) {
+      this.deps.log.warn('browser channel chat log has no directory configured', { id: msg.id });
+      return;
+    }
+    const result = appendChatLog(root, msg);
+    if (!result.ok) {
+      this.deps.log.warn('browser channel chat log failed', { id: msg.id, problem: result.problem });
+      return;
+    }
+    if (result.written) this.deps.log.info('browser channel chat logged', { id: msg.id, role: msg.role });
+  }
+
+  /** One escalation from the browser side: validation, sensitivity and limits live in NoticeWorld. */
+  private handleEscalation(msg: Record<string, unknown>): void {
+    if (!this.deps.escalation) {
+      this.deps.log.warn('browser channel escalation has no handler');
+      return;
+    }
+    try {
+      const result = this.deps.escalation({
+        why: msg.why,
+        excerpt: msg.excerpt,
+        at: msg.at,
+        sessionId: msg.sessionId,
+        ...(msg.reason !== undefined ? { reason: msg.reason } : {}),
+        ...(msg.sensitivity !== undefined ? { sensitivity: msg.sensitivity } : {}),
+      });
+      if (!result.ok) {
+        this.deps.log.info('browser channel escalation not sent', { code: result.code, held: result.held });
+        return;
+      }
+      this.deps.log.info('browser channel escalation', { sent: result.wake !== null, held: result.held });
+    } catch (err) {
+      this.deps.log.warn('browser channel escalation failed', { err });
+    }
+  }
+
+  /** The extension-facing settings frame; sent whenever the dial changes. */
+  private settingsFrame(): Record<string, unknown> {
+    return {
+      type: 'browser_settings',
+      escalationSensitivity: this.currentSensitivity(),
+    };
+  }
+
+  private currentSensitivity(): number {
+    return clampSensitivity(this.deps.escalationSensitivity?.() ?? 0.5);
+  }
+
+  /** Pushes the current browser settings to every connected extension panel (hot update). */
+  pushSettings(): void {
+    for (const client of this.readyClients) client.send(this.settingsFrame());
+  }
+
+  /** An operator edit from the detail view: same parseSkill validation, same id, new revision. */
+  private handleSkillSave(client: ChannelClient, msg: Record<string, unknown>): void {
+    const id = typeof msg.id === 'string' ? msg.id.trim() : '';
+    const editSource = msg.edit && typeof msg.edit === 'object' && !Array.isArray(msg.edit)
+      ? msg.edit as Record<string, unknown>
+      : msg;
+    const result = saveSkillEdit(this.deps.skillsDirectory(), id, {
+      name: editSource.name,
+      description: editSource.description,
+      inputs: editSource.inputs,
+      steps: editSource.steps,
+    });
+    this.deps.log.info('browser channel skill save', {
+      id, ok: result.ok, problems: result.problems.map((problem) => problem.code),
+    });
+    client.send({
+      type: 'skill_save_result',
+      id,
+      ok: result.ok,
+      ...(result.skill ? { skill: result.skill } : {}),
+      problems: result.problems,
+    });
+  }
+
   private acceptActError(client: ChannelClient, msg: Record<string, unknown>): void {
     const pending = this.pendingAct;
     if (!pending || pending.client !== client) return;
@@ -341,6 +781,77 @@ export class BrowserChannel {
     const detail = typeof msg.message === 'string' ? msg.message : '';
     this.deps.log.warn('browser channel act failed', { id: pending.id, code, detail: detail.slice(0, LOG_TEXT_MAX) });
     this.finishAct(pending.id, () => pending.reject(new BrowserActError(code, detail)));
+  }
+
+  /** One confirm step: ask the person, then answer the extension with continue, skip or stop. */
+  private async handleActConfirm(client: ChannelClient, msg: Record<string, unknown>): Promise<void> {
+    const id = typeof msg.id === 'string' ? msg.id : '';
+    if (!id) return;
+    const pending = this.pendingAct;
+    if (!pending || pending.id !== id || pending.client !== client) {
+      // The act already ended (timeout, cancel or a result): stop the chain waiting on this ask.
+      client.send({ type: 'act_confirm_result', id, action: 'stop' });
+      return;
+    }
+    if (pending.confirmTimer !== null) {
+      // One confirmation at a time; a second ask must not queue behind the open one.
+      client.send({ type: 'act_confirm_result', id, action: 'stop' });
+      return;
+    }
+    const index = typeof msg.index === 'number' && Number.isInteger(msg.index) ? msg.index : -1;
+    const question = typeof msg.question === 'string' ? msg.question.trim().slice(0, 200) : '';
+    const note = typeof msg.note === 'string' ? msg.note.trim().slice(0, 500) : '';
+    const asked = [question || 'Coo 想执行下一步操作，要继续吗？', note].filter(Boolean).join('\n');
+    this.deps.log.info('browser channel act confirm asked', { id, index, question: question.length, note: note.length });
+    // The act budget is paused until the person answers; the confirmation has its own, longer limit.
+    this.suspendActTimer(pending);
+    const controller = new AbortController();
+    pending.abortConfirm = () => controller.abort();
+    const answer = await this.confirmWithTimeout(asked, pending, controller);
+    pending.abortConfirm = null;
+    if (this.pendingAct !== pending) return;
+    const action = answer === 'continue' ? 'continue' : answer === 'skip' ? 'skip' : 'stop';
+    this.deps.log.info('browser channel act confirm answered', { id, index, action });
+    client.send({ type: 'act_confirm_result', id, action });
+    this.armActTimer(pending);
+  }
+
+  /** Waits the configured confirmation window plus grace; expiry closes the ask and answers stop. */
+  private confirmWithTimeout(
+    question: string,
+    pending: PendingAct,
+    controller: AbortController,
+  ): Promise<BrowserActConfirmAnswer> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const settle = (answer: BrowserActConfirmAnswer): void => {
+        if (settled) return;
+        settled = true;
+        if (pending.confirmTimer) clearTimeout(pending.confirmTimer);
+        pending.confirmTimer = null;
+        resolve(answer);
+      };
+      const timer = setTimeout(() => {
+        this.deps.log.warn('browser channel act confirm timed out', { id: pending.id, ms: pending.confirmWaitMs });
+        controller.abort();
+        settle('timeout');
+      }, pending.confirmWaitMs);
+      timer.unref?.();
+      pending.confirmTimer = timer;
+      if (!this.deps.confirm) { settle('unavailable'); return; }
+      try {
+        void this.deps.confirm(question, ['继续', '跳过', '停止'], controller.signal).then(
+          (answer) => settle(answer),
+          (err) => {
+            this.deps.log.warn('browser channel act confirm failed', { id: pending.id, err });
+            settle('unavailable');
+          },
+        );
+      } catch (err) {
+        this.deps.log.warn('browser channel act confirm failed', { id: pending.id, err });
+        settle('unavailable');
+      }
+    });
   }
 
   private clientClosed(client: ChannelClient): void {
@@ -471,7 +982,7 @@ export class BrowserChannel {
     this.server = null;
     this.wss = null;
     const pending = this.pendingAct;
-    if (pending) this.finishAct(pending.id, () => pending.reject(new BrowserActError('stopped')));
+    if (pending) this.finishAct(pending.id, () => pending.reject(new BrowserActError('stopped')), true);
     this.readyClients.clear();
     if (!server) return;
 
@@ -513,6 +1024,7 @@ export class BrowserChannel {
     const text = () => coreText(this.deps.language()).browserChannel;
     const client: ChannelClient = {
       ws,
+      capabilities: { features: [] },
       send: (frame) => {
         if (ws.readyState !== OPEN) return false;
         try { ws.send(JSON.stringify(frame)); return true; } catch { return false; }
@@ -737,6 +1249,8 @@ export class BrowserChannel {
           close(1002, 'protocol mismatch');
           return;
         }
+        // Capabilities are wire features and lists, not the app version; an absent shape means none.
+        client.capabilities = parseClientCapabilities(msg.capabilities);
         authenticated = true;
         this.readyClients.add(client);
         const clientInfo = msg.client && typeof msg.client === 'object' ? msg.client as Record<string, unknown> : {};
@@ -749,6 +1263,7 @@ export class BrowserChannel {
           type: 'ready',
           protocol: BROWSER_CHANNEL_PROTOCOL,
           agent: { name: 'Coopanion', version: this.deps.version },
+          escalationSensitivity: this.currentSensitivity(),
         });
         return;
       }
@@ -769,11 +1284,60 @@ export class BrowserChannel {
         case 'act_result':
           this.acceptActResult(client, msg);
           break;
+        case 'act_confirm':
+          void this.handleActConfirm(client, msg);
+          break;
+        case 'act_wait': {
+          const pending = this.pendingAct;
+          const id = typeof msg.id === 'string' ? msg.id : '';
+          if (pending && pending.id === id && pending.client === client) {
+            pending.waiting = true;
+            this.suspendActTimer(pending);
+          }
+          break;
+        }
+        case 'act_wait_done': {
+          const pending = this.pendingAct;
+          const id = typeof msg.id === 'string' ? msg.id : '';
+          if (pending && pending.id === id && pending.client === client) {
+            pending.waiting = false;
+            this.armActTimer(pending);
+          }
+          break;
+        }
+        case 'record_result':
+          this.acceptRecordResult(client, msg);
+          break;
+        case 'chat_log':
+          this.handleChatLog(msg);
+          break;
+        case 'escalation':
+        case 'browser_escalation':
+          this.handleEscalation(msg);
+          break;
+        case 'distill_draft':
+          void this.handleDistillDraft(client, msg);
+          break;
+        case 'skills_list':
+          this.handleSkillsList(client);
+          break;
+        case 'skill_get':
+          this.handleSkillGet(client, msg);
+          break;
+        case 'skill_save':
+          this.handleSkillSave(client, msg);
+          break;
         case 'error':
           this.acceptActError(client, msg);
           break;
         case 'cancel': {
           const id = typeof msg.id === 'string' ? msg.id : '';
+          const pending = this.pendingAct;
+          if (pending && pending.id === id) {
+            this.deps.log.info('browser channel act cancel', { id });
+            this.finishAct(id, () => pending.reject(new BrowserActError('cancelled')), true);
+            break;
+          }
           if (!active || active.id !== id) break;
           const record = active;
           record.finished = true;
@@ -912,6 +1476,85 @@ function historyUserText(ask: Ask, language: Language): string {
   return lines.join('\n');
 }
 
+/** The optional expectation on a step; refused when malformed rather than silently dropped. */
+function parseBrowserActExpect(raw: unknown, index: number): BrowserActExpect | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new BrowserActError('bad_steps', `step ${index + 1} has an expect that is not an object`);
+  }
+  const expect = raw as Record<string, unknown>;
+  const selector = typeof expect.selector === 'string' ? expect.selector.trim() : '';
+  if (!selector) throw new BrowserActError('bad_steps', `step ${index + 1} expect needs a selector`);
+  if (selector.length > 1_000) throw new BrowserActError('bad_steps', `step ${index + 1} expect selector is over 1000 characters`);
+  if (expect.state !== undefined && expect.state !== 'present' && expect.state !== 'absent') {
+    throw new BrowserActError('bad_steps', `step ${index + 1} expect state must be present or absent`);
+  }
+  let count: number | undefined;
+  if (expect.count !== undefined) {
+    if (typeof expect.count !== 'number' || !Number.isSafeInteger(expect.count) || expect.count < 0) {
+      throw new BrowserActError('bad_steps', `step ${index + 1} expect count must be a non-negative integer`);
+    }
+    count = expect.count;
+  }
+  let text: string | undefined;
+  if (expect.text !== undefined) {
+    if (typeof expect.text !== 'string') throw new BrowserActError('bad_steps', `step ${index + 1} expect text must be a string`);
+    text = expect.text;
+  }
+  const timeoutRaw = expect.timeoutMs === undefined ? 2_500 : Number(expect.timeoutMs);
+  if (!Number.isFinite(timeoutRaw)) {
+    throw new BrowserActError('bad_steps', `step ${index + 1} expect timeoutMs must be a number`);
+  }
+  return {
+    selector,
+    state: expect.state === 'absent' ? 'absent' : 'present',
+    ...(count !== undefined ? { count } : {}),
+    ...(text !== undefined ? { text } : {}),
+    timeoutMs: Math.round(Math.min(10_000, Math.max(200, timeoutRaw))),
+  };
+}
+
+/** The 0-based step to resume at; missing means 0 and an index outside the steps is refused. */
+export function parseBrowserActFromStep(raw: unknown, stepCount: number): number {
+  if (raw === undefined || raw === null) return 0;
+  const value = typeof raw === 'number' ? raw : NaN;
+  if (!Number.isInteger(value) || value < 0 || value >= stepCount) {
+    throw new BrowserActError('bad_steps', `fromStep must be an integer from 0 to ${stepCount - 1}`);
+  }
+  return value;
+}
+
+/** The explicit retry policy on a step; unknown values fail with `bad_retry` rather than being dropped. */
+function parseRetry(step: Record<string, unknown>, index: number): BrowserActRetryable {
+  let retry: BrowserActRetryMode | undefined;
+  if (step.retry !== undefined) {
+    if (step.retry !== 'safe' && step.retry !== 'never' && step.retry !== 'safe_with_verify') {
+      throw new BrowserActError('bad_retry', `step ${index + 1} retry must be safe, never or safe_with_verify`);
+    }
+    retry = step.retry;
+  }
+  let retryVerify: BrowserActRetryVerify | undefined;
+  if (step.retryVerify !== undefined && step.retryVerify !== null) {
+    if (!step.retryVerify || typeof step.retryVerify !== 'object' || Array.isArray(step.retryVerify)) {
+      throw new BrowserActError('bad_retry', `step ${index + 1} retryVerify must be an object`);
+    }
+    const raw = step.retryVerify as Record<string, unknown>;
+    const selector = typeof raw.selector === 'string' ? raw.selector.trim() : '';
+    if (!selector || selector.length > 1_000) {
+      throw new BrowserActError('bad_retry', `step ${index + 1} retryVerify needs a selector`);
+    }
+    const state = raw.state === undefined ? 'present' : raw.state;
+    if (state !== 'present' && state !== 'absent') {
+      throw new BrowserActError('bad_retry', `step ${index + 1} retryVerify state must be present or absent`);
+    }
+    retryVerify = { selector, state };
+  }
+  return {
+    ...(retry !== undefined ? { retry } : {}),
+    ...(retryVerify !== undefined ? { retryVerify } : {}),
+  };
+}
+
 /** Validates the agent's page-action steps; a bad step is refused before anything reaches the page. */
 export function parseBrowserActSteps(raw: unknown): BrowserActStep[] {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_ACT_STEPS) {
@@ -922,25 +1565,42 @@ export function parseBrowserActSteps(raw: unknown): BrowserActStep[] {
     const step = item && typeof item === 'object' && !Array.isArray(item) ? item as Record<string, unknown> : null;
     if (!step) throw new BrowserActError('bad_steps', `step ${index + 1} is not an object`);
     const type = typeof step.type === 'string' ? step.type : '';
+    if (type === 'confirm') {
+      if (step.expect !== undefined) throw new BrowserActError('bad_steps', `step ${index + 1} is a confirm and takes no expect`);
+      if (step.retry !== undefined || step.retryVerify !== undefined) {
+        throw new BrowserActError('bad_retry', `step ${index + 1} is a confirm and takes no retry`);
+      }
+      const question = typeof step.question === 'string' ? step.question.trim() : '';
+      const note = typeof step.note === 'string' ? step.note.trim() : '';
+      if (question.length > 200 || note.length > 500) {
+        throw new BrowserActError('bad_steps', `step ${index + 1} has a question over 200 or a note over 500 characters`);
+      }
+      return { type, ...(question ? { question } : {}), ...(note ? { note } : {}) };
+    }
+    const expect = parseBrowserActExpect(step.expect, index);
+    const retry = parseRetry(step, index);
+    const withExpect = <T extends object>(value: T): T & BrowserActExpectable & BrowserActRetryable => ({
+      ...value, ...(expect ? { expect } : {}), ...retry,
+    });
     if (type === 'click') {
       const selector = typeof step.selector === 'string' ? step.selector.trim() : '';
       const text = typeof step.text === 'string' ? step.text.trim() : '';
       if ((!selector && !text) || selector.length > 1_000 || text.length > 500) {
         throw new BrowserActError('bad_steps', `step ${index + 1} needs a selector or visible text`);
       }
-      return { type, ...(selector ? { selector } : {}), ...(text ? { text } : {}) };
+      return withExpect({ type, ...(selector ? { selector } : {}), ...(text ? { text } : {}) });
     }
     if (type === 'type') {
       const selector = typeof step.selector === 'string' ? step.selector.trim() : '';
       if (!selector || typeof step.text !== 'string') {
         throw new BrowserActError('bad_steps', `step ${index + 1} needs a selector and text`);
       }
-      return { type, selector, text: step.text.slice(0, 5_000), ...(step.submit === true ? { submit: true } : {}) };
+      return withExpect({ type, selector, text: step.text.slice(0, 5_000), ...(step.submit === true ? { submit: true } : {}) });
     }
     if (type === 'scroll') {
       const dy = Number(step.dy);
       if (!Number.isFinite(dy)) throw new BrowserActError('bad_steps', `step ${index + 1} needs a number dy`);
-      return { type, dy: Math.round(Math.max(-10_000, Math.min(10_000, dy))) };
+      return withExpect({ type, dy: Math.round(Math.max(-10_000, Math.min(10_000, dy))) });
     }
     if (type === 'wait') {
       const ms = Number(step.ms);
@@ -948,11 +1608,61 @@ export function parseBrowserActSteps(raw: unknown): BrowserActStep[] {
       const capped = Math.round(Math.min(MAX_ACT_WAIT_MS, ms));
       waitTotal += capped;
       if (waitTotal > 30_000) throw new BrowserActError('bad_steps', 'the steps wait for more than 30 seconds in total');
-      return { type, ms: capped };
+      return withExpect({ type, ms: capped });
     }
-    if (type === 'back' || type === 'forward') return { type };
+    if (type === 'back' || type === 'forward') return withExpect({ type });
     throw new BrowserActError('bad_steps', `step ${index + 1} has an unknown type`);
   });
+}
+
+/** The expectation a failed step reports back, validated and cut for the tool's text. */
+function parseActExpected(raw: unknown): BrowserActExpect | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const expect = raw as Record<string, unknown>;
+  const selector = typeof expect.selector === 'string' ? expect.selector.slice(0, 1_000) : '';
+  if (!selector) return undefined;
+  const count = typeof expect.count === 'number' && Number.isSafeInteger(expect.count) && expect.count >= 0
+    ? expect.count : undefined;
+  const text = typeof expect.text === 'string' ? expect.text.slice(0, 1_000) : undefined;
+  const timeoutRaw = typeof expect.timeoutMs === 'number' && Number.isFinite(expect.timeoutMs) ? expect.timeoutMs : 2_500;
+  return {
+    selector,
+    state: expect.state === 'absent' ? 'absent' : 'present',
+    ...(count !== undefined ? { count } : {}),
+    ...(text !== undefined ? { text } : {}),
+    timeoutMs: Math.round(Math.min(10_000, Math.max(200, timeoutRaw))),
+  };
+}
+
+/** The page scene a failed step reports back; at most five candidates reach the model. */
+function parseActObserved(raw: unknown): BrowserActObserved | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const observed = raw as Record<string, unknown>;
+  const candidates: BrowserActCandidate[] = [];
+  const optionalText = (value: unknown, max: number): string | null => (
+    typeof value === 'string' && value ? value.slice(0, max) : null
+  );
+  if (Array.isArray(observed.candidates)) {
+    for (const item of observed.candidates.slice(0, 5)) {
+      const candidate = item && typeof item === 'object' && !Array.isArray(item) ? item as Record<string, unknown> : null;
+      if (!candidate || typeof candidate.tag !== 'string' || typeof candidate.label !== 'string'
+        || typeof candidate.visible !== 'boolean') continue;
+      candidates.push({
+        tag: candidate.tag.slice(0, 40),
+        label: candidate.label.slice(0, 120),
+        visible: candidate.visible,
+        id: optionalText(candidate.id, 200),
+        name: optionalText(candidate.name, 200),
+        ariaLabel: optionalText(candidate.ariaLabel, 120),
+      });
+    }
+  }
+  return {
+    url: typeof observed.url === 'string' ? observed.url.slice(0, 2_000) : '',
+    title: typeof observed.title === 'string' ? observed.title.slice(0, 300) : '',
+    readyState: typeof observed.readyState === 'string' ? observed.readyState.slice(0, 40) : '',
+    candidates,
+  };
 }
 
 /** The extension's per-step result; anything malformed rejects the page action. */
@@ -963,9 +1673,26 @@ function parseActResult(msg: Record<string, unknown>): BrowserActResult | null {
     const step = item && typeof item === 'object' && !Array.isArray(item) ? item as Record<string, unknown> : null;
     if (!step || typeof step.index !== 'number' || !Number.isInteger(step.index)
       || typeof step.ok !== 'boolean' || typeof step.note !== 'string') return null;
-    steps.push({ index: step.index, ok: step.ok, note: step.note.slice(0, 500) });
+    const result: BrowserActStepResult = { index: step.index, ok: step.ok, note: step.note.slice(0, 500) };
+    if (step.retried === true) result.retried = true;
+    if (step.code === 'expect_failed' || step.code === 'target_not_found') result.code = step.code;
+    const reasons: readonly string[] = [
+      'selector_invalid', 'not_found', 'found_hidden', 'found_disabled', 'found_covered', 'timeout_state',
+    ];
+    if (typeof step.reason === 'string' && reasons.includes(step.reason)) result.reason = step.reason as BrowserActReason;
+    if (Array.isArray(step.tried)) {
+      result.tried = step.tried.filter((value): value is BrowserActTried =>
+        value === 'selector' || value === 'text' || value === 'single-visible').slice(0, 3);
+    }
+    const expected = parseActExpected(step.expected);
+    if (expected) result.expected = expected;
+    const observed = parseActObserved(step.observed);
+    if (observed) result.observed = observed;
+    steps.push(result);
   }
-  return { ok: msg.ok && steps.every((step) => step.ok), steps };
+  const code = typeof msg.code === 'string' && msg.code ? msg.code.slice(0, 80) : undefined;
+  const rule = msg.rule === 'login' || msg.rule === 'payment' ? msg.rule : undefined;
+  return { ok: msg.ok && steps.every((step) => step.ok), steps, ...(code ? { code } : {}), ...(rule ? { rule } : {}) };
 }
 
 /** The final text of a response, for providers that did not stream text deltas. */

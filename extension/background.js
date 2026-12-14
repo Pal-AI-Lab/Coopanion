@@ -323,7 +323,7 @@ async function resolveTab(tabId) {
 
 async function ensureContentScript(tabId) {
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['content/page.js'] });
+    await chrome.scripting.executeScript({ target: { tabId: tabId }, files: ['shared/config.js', 'content/recorder.js', 'content/page.js'] });
   } catch (err) {
     // Restricted pages (edge://, Web Store, PDF viewer, ...) cannot be injected.
   }
@@ -377,7 +377,7 @@ async function readPageText(tabId) {
  * Runs one page-action step in the active tab. The panel asks first, this reads the setting
  * again as a second lock, and the content script checks the page and the step once more.
  */
-async function runActStep(tabId, step) {
+async function runActStep(tabId, step, confirmed, fingerprint, resolve) {
   const data = await chrome.storage.local.get(STORAGE.settings);
   const settings = Config.normalizeSettings(data ? data[STORAGE.settings] : null);
   if (!settings.allowPageActions) {
@@ -386,8 +386,207 @@ async function runActStep(tabId, step) {
   const tab = await resolveTab(tabId);
   if (!tab || tab.id == null) throw new Error('找不到当前标签页。');
   if (!/^https?:/i.test(tab.url || '')) throw new Error('只允许在 http(s) 页面操作，file:// 页面不允许。');
-  const result = await sendToTab(tab, { type: 'coopanion:act-step', step: step });
+  const result = await sendToTab(tab, {
+    type: 'coopanion:act-step', step: step, confirmed: confirmed === true, fingerprint: fingerprint || null, resolve: resolve || 'selector-first'
+  });
   return result && typeof result === 'object' ? result : { ok: false, note: '页面没有回应。' };
+}
+
+/**
+ * Checks the live page's origin guard and login/payment rules in the content script before a
+ * chain starts. A page that cannot answer is not allowed to start.
+ */
+async function checkActGuard(tabId, guard) {
+  const data = await chrome.storage.local.get(STORAGE.settings);
+  const settings = Config.normalizeSettings(data ? data[STORAGE.settings] : null);
+  if (!settings.allowPageActions) {
+    return { ok: false, code: 'act_disabled', note: '扩展里没有开启「允许 Coo 操作网页」。' };
+  }
+  const tab = await resolveTab(tabId);
+  if (!tab || tab.id == null) return { ok: false, code: 'guard_unavailable' };
+  if (!/^https?:/i.test(tab.url || '')) return { ok: false, code: 'guard_unavailable' };
+  try {
+    // Forward the field as it came: an absent field means no guard, and a present invalid value
+    // must reach the page's own guard check instead of being rewritten to "no guard".
+    const message = { type: 'coopanion:check-act-guard' };
+    if (guard !== undefined) message.guard = guard;
+    const result = await sendToTab(tab, message);
+    return result && typeof result === 'object' ? result : { ok: false, code: 'guard_unavailable' };
+  } catch (err) {
+    return { ok: false, code: 'guard_unavailable' };
+  }
+}
+
+/**
+ * The tab recording right now, kept across the panel's polls so a later tab switch does not move
+ * stop/state to another page. The 2 s poll keeps the service worker from sleeping mid-recording.
+ */
+let recordingTabId = null;
+
+/**
+ * Events the content script flushed on its way out (page navigation / tab close), keyed by tab id.
+ * A full page load replaces the document, so the next record-stop finds an empty buffer there.
+ */
+const RECORD_STASH_KEY = 'coopanion.recordStash.v1';
+
+async function readRecordStashMap() {
+  try {
+    const data = await chrome.storage.session.get(RECORD_STASH_KEY);
+    const map = data ? data[RECORD_STASH_KEY] : null;
+    if (!map || typeof map !== 'object') return {};
+    return Object.assign({}, map);
+  } catch (err) {
+    return {};
+  }
+}
+
+async function stashRecordEvents(tabId, payload) {
+  if (tabId == null || !payload || typeof payload !== 'object') return;
+  const events = Array.isArray(payload.events) ? payload.events : [];
+  if (!events.length) return;
+  const map = await readRecordStashMap();
+  map[String(tabId)] = {
+    events: events,
+    origin: safeString(payload.origin, 300),
+    url: safeString(payload.url, 2000),
+    title: safeString(payload.title, 300),
+    reason: safeString(payload.reason, 40),
+    at: Date.now(),
+  };
+  await chrome.storage.session.set({ [RECORD_STASH_KEY]: map });
+}
+
+async function takeRecordStash(tabId) {
+  if (tabId == null) return null;
+  const key = String(tabId);
+  const map = await readRecordStashMap();
+  const item = map[key];
+  if (!item) return null;
+  delete map[key];
+  try {
+    if (Object.keys(map).length) await chrome.storage.session.set({ [RECORD_STASH_KEY]: map });
+    else await chrome.storage.session.remove(RECORD_STASH_KEY);
+  } catch (err) { /* ignore */ }
+  return item;
+}
+
+async function clearRecordStash(tabId) {
+  if (tabId == null) return;
+  const key = String(tabId);
+  const map = await readRecordStashMap();
+  if (!Object.prototype.hasOwnProperty.call(map, key)) return;
+  delete map[key];
+  try {
+    if (Object.keys(map).length) await chrome.storage.session.set({ [RECORD_STASH_KEY]: map });
+    else await chrome.storage.session.remove(RECORD_STASH_KEY);
+  } catch (err) { /* ignore */ }
+}
+
+function recordStashResult(stash) {
+  return {
+    ok: true,
+    recording: false,
+    events: stash.events,
+    origin: stash.origin,
+    url: stash.url,
+    title: stash.title,
+    reason: 'page-left',
+  };
+}
+
+async function startRecording() {
+  if (recordingTabId != null) {
+    const old = await resolveTab(recordingTabId);
+    recordingTabId = null;
+    if (old) {
+      try { await sendToTab(old, { type: 'coopanion:record-stop' }); } catch (err) { /* old tab gone */ }
+    }
+  }
+  const tab = await resolveTab(null);
+  if (!tab || tab.id == null) return { ok: false, error: '找不到当前标签页。' };
+  await clearRecordStash(tab.id);
+  const result = await sendToTab(tab, { type: 'coopanion:record-start' });
+  if (result && result.ok === true) recordingTabId = tab.id;
+  return result;
+}
+
+async function stopRecording() {
+  const tabId = recordingTabId;
+  const tab = await resolveTab(recordingTabId);
+  recordingTabId = null;
+  if (!tab) {
+    const stash = await takeRecordStash(tabId);
+    if (stash && Array.isArray(stash.events) && stash.events.length) return recordStashResult(stash);
+    return { ok: false, recording: false, events: [], origin: '', url: '', title: '', error: '录制的标签页已经关闭。' };
+  }
+  const result = await sendToTab(tab, { type: 'coopanion:record-stop' });
+  const events = result && Array.isArray(result.events) ? result.events : [];
+  if (!events.length) {
+    const stash = await takeRecordStash(tabId);
+    if (stash && Array.isArray(stash.events) && stash.events.length) return recordStashResult(stash);
+    return result;
+  }
+  await clearRecordStash(tabId);
+  return result;
+}
+
+async function recordingState() {
+  const tab = await resolveTab(recordingTabId);
+  if (!tab) return { recording: false, count: 0, origin: '', stopped: true };
+  return await sendToTab(tab, { type: 'coopanion:record-state' });
+}
+
+/**
+ * Ends the recording in its own tab when the person switches away, but keeps the tab id so the
+ * panel's next stop still collects the buffered events from that page exactly once.
+ */
+async function finaliseRecordingTab(reason) {
+  const tab = await resolveTab(recordingTabId);
+  if (!tab) return;
+  try {
+    await sendToTab(tab, { type: 'coopanion:record-finalise', reason: reason || 'tab-hidden' });
+  } catch (err) {
+    /* The tab or its content script is already gone; the panel's stop reports that separately. */
+  }
+}
+
+chrome.tabs.onActivated.addListener((activeInfo) => {
+  if (recordingTabId == null || activeInfo.tabId === recordingTabId) return;
+  void finaliseRecordingTab('tab-hidden');
+});
+
+/** Waits in the active tab for one step's expect; read-only, and the content script owns the timeout. */
+async function waitActExpect(tabId, expect) {
+  const data = await chrome.storage.local.get(STORAGE.settings);
+  const settings = Config.normalizeSettings(data ? data[STORAGE.settings] : null);
+  if (!settings.allowPageActions) {
+    return { ok: false, waitedMs: 0, matchedCount: 0, note: '扩展里没有开启「允许 Coo 操作网页」。' };
+  }
+  const tab = await resolveTab(tabId);
+  if (!tab || tab.id == null) throw new Error('找不到当前标签页。');
+  if (!/^https?:/i.test(tab.url || '')) throw new Error('只允许在 http(s) 页面操作，file:// 页面不允许。');
+  const result = await sendToTab(tab, { type: 'coopanion:act-expect', expect: expect });
+  return result && typeof result === 'object'
+    ? result
+    : { ok: false, waitedMs: 0, matchedCount: 0, reason: 'timeout_state', note: '页面没有回应。' };
+}
+
+/** Checks one retry-verification condition in the active tab without waiting. */
+async function checkActExpect(tabId, expect) {
+  const data = await chrome.storage.local.get(STORAGE.settings);
+  const settings = Config.normalizeSettings(data ? data[STORAGE.settings] : null);
+  if (!settings.allowPageActions) {
+    return { ok: false, code: 'act_disabled' };
+  }
+  const tab = await resolveTab(tabId);
+  if (!tab || tab.id == null) return { ok: false };
+  if (!/^https?:/i.test(tab.url || '')) return { ok: false };
+  try {
+    const result = await sendToTab(tab, { type: 'coopanion:check-act-expect', expect: expect });
+    return result && typeof result === 'object' ? result : { ok: false };
+  } catch (err) {
+    return { ok: false };
+  }
 }
 
 /** The visible area of the tab, as a JPEG data URL. Requires the page to be a normal web page. */
@@ -495,7 +694,29 @@ async function handleMessage(message, sender) {
       return await captureVisible(message.tabId);
 
     case 'coopanion:run-act-step':
-      return await runActStep(message.tabId, message.step);
+      return await runActStep(message.tabId, message.step, message.confirmed === true, message.fingerprint || null, message.resolve);
+    case 'coopanion:wait-act-expect':
+      return await waitActExpect(message.tabId, message.expect);
+    case 'coopanion:check-act-expect':
+      return await checkActExpect(message.tabId, message.expect);
+    case 'coopanion:check-act-guard':
+      return await checkActGuard(message.tabId, message.guard);
+
+    case 'coopanion:record-start':
+      return await startRecording();
+    case 'coopanion:record-stop':
+      return await stopRecording();
+    case 'coopanion:record-state':
+      return await recordingState();
+
+    case 'coopanion:record-flush': {
+      const tabId = sender && sender.tab && sender.tab.id != null ? sender.tab.id : null;
+      if (tabId == null || recordingTabId == null || tabId !== recordingTabId) {
+        return { ok: false, error: '当前没有在这个标签页录制。' };
+      }
+      await stashRecordEvents(tabId, message.payload);
+      return { ok: true };
+    }
 
     case 'coopanion:local-status':
       return await fetchLocalStatus();

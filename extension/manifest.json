@@ -48,6 +48,7 @@
       ],
       "js": [
         "shared/config.js",
+        "content/recorder.js",
         "content/page.js"
       ],
       "run_at": "document_idle"

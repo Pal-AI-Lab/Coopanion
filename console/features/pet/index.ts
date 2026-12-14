@@ -64,6 +64,7 @@ const RING_KEY = 'companion.contextRing';
 const BROWSER_CHANNEL_KEY = 'companion.browserChannel.enabled';
 const BROWSER_CHANNEL_TOKEN_KEY = 'companion.browserChannel.token';
 const BROWSER_CHANNEL_PAGE_ACTIONS_KEY = 'companion.browserChannel.pageActions';
+const BROWSER_CHANNEL_ACT_CONFIRM_KEY = 'companion.browserChannel.actConfirmSeconds';
 /** The app language: a key of the `companion` group, its choices from the Core. */
 const LANGUAGE_KEY = 'language';
 const LANGUAGE_OPTIONS = '/api/config/options/coopanion.language';
@@ -542,6 +543,25 @@ async function mount(ctx: PageContext): Promise<void> {
   const pageActions = ui.checkbox(S.browserChannelPageActions, {
     onChange: (on) => void save(BROWSER_CHANNEL_PAGE_ACTIONS_KEY, on, STATS_GROUP, pageActions.el),
   });
+  const actConfirm = ui.input({ type: 'number' });
+  actConfirm.min = '60'; actConfirm.max = '180'; actConfirm.step = '30';
+  actConfirm.placeholder = '60';
+  actConfirm.setAttribute('aria-label', S.browserChannelActConfirm);
+  actConfirm.addEventListener('change', () => {
+    const seconds = Math.round(Number(actConfirm.value));
+    if (actConfirm.value === '' || !Number.isFinite(seconds) || seconds < 60 || seconds > 180) {
+      actConfirm.value = actConfirm.dataset.saved ?? '60';
+      return;
+    }
+    actConfirm.value = String(seconds);
+    if (actConfirm.value !== actConfirm.dataset.saved) {
+      actConfirm.dataset.saved = actConfirm.value;
+      void save(BROWSER_CHANNEL_ACT_CONFIRM_KEY, seconds, STATS_GROUP, actConfirm);
+    }
+  }, { signal });
+  actConfirm.addEventListener('keydown', (e) => { if (e.key === 'Enter') actConfirm.blur(); }, { signal });
+  const actConfirmBox = ui.h('label', 'companion-rangebox');
+  actConfirmBox.append(ui.h('span', null, S.browserChannelActConfirm), actConfirm, ui.h('span', 'companion-rangeval', S.secondsUnit));
   const channelState = ui.h('p', 'home-note', S.browserChannelOff);
   // until an extension connects: what the browser companion does, and the three steps to load it unpacked
   const channelCard = ui.h('div', 'companion-channelcard');
@@ -581,8 +601,8 @@ async function mount(ctx: PageContext): Promise<void> {
     if (clients > 0) channelConnectedLine.textContent = S.browserChannelCardConnected(clients);
   };
   const channelBox = ui.h('div', 'companion-switchbox');
-  channelBox.append(browserChannel.el, tokenBox, channelState, pageActions.el);
-  const channelRow = row(S.browserChannelLabel, channelBox, [S.browserChannelHint, S.browserChannelTokenHint, S.browserChannelPageActionsHint]);
+  channelBox.append(browserChannel.el, tokenBox, channelState, pageActions.el, actConfirmBox);
+  const channelRow = row(S.browserChannelLabel, channelBox, [S.browserChannelHint, S.browserChannelTokenHint, S.browserChannelPageActionsHint, S.browserChannelActConfirmHint]);
 
   // sections: general, how Coo behaves and is reached, how it shows on the screen, sounds, computer use;
   // every row names its setting on the left, except one that only refines the row above it
@@ -861,6 +881,14 @@ async function mount(ctx: PageContext): Promise<void> {
     ring.setChecked(statsValues[RING_KEY] === true);
     browserChannel.setChecked(statsValues[BROWSER_CHANNEL_KEY] === true);
     pageActions.setChecked(statsValues[BROWSER_CHANNEL_PAGE_ACTIONS_KEY] === true);
+    const actConfirmSeconds = statsValues[BROWSER_CHANNEL_ACT_CONFIRM_KEY];
+    const actConfirmValue = typeof actConfirmSeconds === 'number' && Number.isFinite(actConfirmSeconds)
+      ? Math.min(180, Math.max(60, Math.round(actConfirmSeconds)))
+      : 60;
+    if (document.activeElement !== actConfirm) {
+      actConfirm.value = String(actConfirmValue);
+      actConfirm.dataset.saved = actConfirm.value;
+    }
     if (typeof statsValues[BROWSER_CHANNEL_TOKEN_KEY] === 'string' && document.activeElement !== channelToken) {
       channelToken.value = statsValues[BROWSER_CHANNEL_TOKEN_KEY] as string;
       channelToken.dataset.saved = channelToken.value;

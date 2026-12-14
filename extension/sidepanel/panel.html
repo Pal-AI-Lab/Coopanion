@@ -22,6 +22,7 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button id="skillsButton" class="text-button" type="button" title="技能（实验性功能）">技能</button>
         <button id="newConversationButton" class="text-button new-conversation" type="button">新对话</button>
         <button id="newChatButton" class="icon-button" type="button" title="新对话" aria-label="新对话">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -36,6 +37,26 @@
     </header>
 
     <main class="main">
+      <div id="recordingBar" class="recording-bar">
+        <span id="recordingDot" class="recording-dot hidden" aria-hidden="true"></span>
+        <span id="recordingStatus" class="recording-status">开始录制一段网页操作。</span>
+        <button id="recordingToggle" class="text-button" type="button">开始录制</button>
+      </div>
+      <div id="recordingPanel" class="recording-panel hidden">
+        <div class="recording-head">
+          <span class="recording-title">录制的步骤</span>
+          <button id="recordingDistill" class="primary-button" type="button">存为技能</button>
+          <button id="recordingSave" class="text-button" type="button">保存草稿</button>
+          <button id="recordingDiscard" class="text-button" type="button">丢弃</button>
+        </div>
+        <div id="recordingDistillChoice" class="recording-choice hidden">
+          <span id="recordingDistillChoiceText"></span>
+          <button id="recordingUpdateSkill" class="primary-button" type="button">更新已有技能</button>
+          <button id="recordingSaveNewSkill" class="text-button" type="button">另存为新技能</button>
+        </div>
+        <p id="recordingNote" class="recording-note hidden"></p>
+        <ol id="recordingList" class="recording-list"></ol>
+      </div>
       <div id="actionLog" class="action-log hidden" role="status" aria-live="polite"></div>
       <section id="welcomeView" class="welcome-view">
         <div class="hero">
@@ -114,6 +135,7 @@
                 <button id="selectionButton" class="composer-button" type="button" title="读取当前划词" aria-label="读取当前划词">
                   <svg viewBox="0 0 24 24" fill="none"><path d="M7 4.5h10a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 18V6A1.5 1.5 0 0 1 7 4.5Z" stroke="currentColor" stroke-width="1.6"/><path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
                 </button>
+                <button id="askCooButton" class="text-button ask-coo-button" type="button" title="让 Coo 看看" aria-label="让 Coo 看看">让 Coo 看看</button>
               </div>
               <div class="composer-right">
                 <button id="stopButton" class="stop-button hidden" type="button">停止</button>
@@ -226,6 +248,22 @@
       <div class="drawer-foot settings-foot">
         <button id="cancelSettingsButton" class="text-button" type="button">取消</button>
         <button id="saveSettingsButton" class="primary-button" type="button">保存设置</button>
+      </div>
+    </aside>
+
+    <aside id="skillsDrawer" class="drawer skills-drawer" aria-hidden="true" aria-label="技能">
+      <div class="drawer-head">
+        <div>
+          <h2>技能</h2>
+          <p class="skills-experimental">实验性功能，目前不成熟</p>
+        </div>
+        <button class="icon-button drawer-close" type="button" data-close-drawer aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body skills-body">
+        <div id="skillsList" class="skills-list"></div>
+        <div id="skillDetail" class="skill-detail"></div>
       </div>
     </aside>
 

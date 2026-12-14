@@ -23,6 +23,8 @@ const en: CoreText = {
     enabled: { title: 'Local browser channel', description: 'Let the Coopanion Edge extension reach Coo over a local WebSocket. The server listens only on 127.0.0.1:17789 and requires the token below. On by default.' },
     token: { title: 'Channel token', description: 'The extension must send the same token in its hello. Leave it empty to generate and save one; new connections use a changed token immediately.' },
     pageActions: { title: 'Let Coo act in the page', description: 'Lets Coo click, type, scroll, go back and go forward in the connected Coopanion Edge extension. The same switch in the extension must also be on. Password, card and payment fields are never filled.' },
+    actConfirmSeconds: { title: 'Time Coo waits for confirmation', description: 'How many seconds Coo waits for your answer before giving up and stopping when a page action asks you to confirm. Range 60–180 seconds.' },
+    escalationSensitivity: { title: 'Side panel wake-up sensitivity', description: '0 wakes Coo only when the person asks for Coo; 0.5 on stuck, failed or contradictory excerpts; 1 everything (debugging). The hard limits still apply.' },
     error: {
       unauthorized: 'The local channel token is incorrect',
       protocol: 'The protocol version does not match',

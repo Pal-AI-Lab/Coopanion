@@ -1,7 +1,7 @@
 {
   "name": "coopanion",
   "productName": "Coopanion",
-  "version": "0.2.30",
+  "version": "0.2.31",
   "private": true,
   "description": "A desktop companion built on Cortico: a pet on your screen that talks, listens and can operate the computer",
   "license": "AGPL-3.0-or-later",
@@ -26,7 +26,9 @@
     "typecheck": "tsc --noEmit",
     "typecheck:web": "tsc -p tsconfig.web.json",
     "test:worlds": "vitest run --config vitest.worlds.config.ts",
-    "typecheck:worlds": "tsc -p tsconfig.worlds.json"
+    "typecheck:worlds": "tsc -p tsconfig.worlds.json",
+    "verify": "node scripts/verify.mjs",
+    "repair": "node scripts/repair.mjs"
   },
   "dependencies": {
     "cortico-provider-coo": "workspace:*",

@@ -22,6 +22,18 @@ import {
   relativeTime
 } from '../shared/store.js';
 import { renderMarkdown, codeTextFromButton } from './lib/markdown.js';
+import { actStartIndex, runStepWithRetry } from '../shared/act-loop.js';
+import { EXTENSION_CAPABILITIES } from '../shared/capabilities.js';
+import {
+  ESCALATION_DEDUP_MS,
+  ESCALATION_QUEUE_LIMIT,
+  escalationDedupeKey,
+  escalationReasonForKind,
+  loadEscalationSensitivity,
+  persistEscalationSensitivity,
+  sanitizeEscalationSensitivity,
+  shouldEscalateFailure
+} from '../shared/escalation.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -51,11 +63,16 @@ const dom = {
   newConversationButton: $('#newConversationButton'),
   historyButton: $('#historyButton'),
   settingsButton: $('#settingsButton'),
+  skillsButton: $('#skillsButton'),
+  skillsDrawer: $('#skillsDrawer'),
+  skillsList: $('#skillsList'),
+  skillDetail: $('#skillDetail'),
   selectionBar: $('#selectionBar'),
   composerInput: $('#composerInput'),
   sendButton: $('#sendButton'),
   stopButton: $('#stopButton'),
   selectionButton: $('#selectionButton'),
+  askCooButton: $('#askCooButton'),
   channelHint: $('#channelHint'),
   scrim: $('#scrim'),
   historyDrawer: $('#historyDrawer'),
@@ -64,6 +81,20 @@ const dom = {
   clearAllButton: $('#clearAllButton'),
   exportAllButton: $('#exportAllButton'),
   toast: $('#toast'),
+  recordingBar: $('#recordingBar'),
+  recordingDot: $('#recordingDot'),
+  recordingStatus: $('#recordingStatus'),
+  recordingToggle: $('#recordingToggle'),
+  recordingPanel: $('#recordingPanel'),
+  recordingNote: $('#recordingNote'),
+  recordingList: $('#recordingList'),
+  recordingDistill: $('#recordingDistill'),
+  recordingSave: $('#recordingSave'),
+  recordingDiscard: $('#recordingDiscard'),
+  recordingDistillChoice: $('#recordingDistillChoice'),
+  recordingDistillChoiceText: $('#recordingDistillChoiceText'),
+  recordingUpdateSkill: $('#recordingUpdateSkill'),
+  recordingSaveNewSkill: $('#recordingSaveNewSkill'),
   settingsChannelUrl: $('#settingsChannelUrl'),
   settingsChannelStatus: $('#settingsChannelStatus'),
   settingsReconnectButton: $('#settingsReconnectButton'),
@@ -96,6 +127,8 @@ const CHANNEL_STATE_TTL_MS = 15 * 1000;
 const CHANNEL_STATE_HEARTBEAT_MS = 5 * 1000;
 /** Another panel's request blocks sending for this long if it never clears the key. */
 const REQUEST_TTL_MS = 2 * 60 * 1000;
+/** The panel's default confirmation wait; the desktop sends the configured value with each act. */
+const ACT_CONFIRM_TIMEOUT_DEFAULT_MS = 60 * 1000;
 const BUSY_HINT = 'Coo 还在回答，等这一轮结束再说。';
 
 const state = {
@@ -121,6 +154,38 @@ const state = {
   conversationTurn: 0,
   queuedAsk: null,
   request: null,
+  /** One frame per new chat message; held while the channel is down and flushed on ready. */
+  chatLogQueue: [],
+  /** Escalation frames held while the channel is down; duplicates suppressed for 60 s per session. */
+  escalationQueue: [],
+  escalationDedup: new Map(),
+  /** The page-action chain running now: its id, abort flag and pending confirmation. */
+  act: null,
+  /** The current recording session and, after stop, the draft waiting to be saved. */
+  recording: {
+    active: false,
+    count: 0,
+    origin: '',
+    url: '',
+    title: '',
+    reason: '',
+    events: [],
+    draft: null,
+    draftId: '',
+    pendingExisting: null,
+    pollTimer: 0
+  },
+  /** The side panel's skills view: list, selected detail and save state. */
+  skills: {
+    loaded: false,
+    list: [],
+    problems: [],
+    selectedId: '',
+    detail: null,
+    detailError: '',
+    editing: false,
+    saving: false
+  },
   reconnectAttempt: 0,
   reconnectTimer: 0,
   handshakeTimer: 0,
@@ -190,6 +255,66 @@ function formatTime(ms) {
   } catch (err) {
     return '';
   }
+}
+
+/** ISO 8601 with the local offset, so the desktop writes the day/time the person actually saw. */
+function localIsoTimestamp(ms) {
+  const date = new Date(Number(ms) || Date.now());
+  const pad = (value) => String(value).padStart(2, '0');
+  const offset = -date.getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const absolute = Math.abs(offset);
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+    + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds())
+    + sign + pad(Math.floor(absolute / 60)) + ':' + pad(absolute % 60);
+}
+
+function sendOrQueueChatLog(frame) {
+  if (sendJson(frame)) return;
+  if (state.chatLogQueue.some((entry) => entry.id === frame.id && entry.role === frame.role)) return;
+  state.chatLogQueue.push(frame);
+  if (state.chatLogQueue.length > 200) state.chatLogQueue.splice(0, state.chatLogQueue.length - 200);
+}
+
+function flushChatLogQueue() {
+  if (state.channelStatus !== 'open' || !state.chatLogQueue.length) return;
+  const pending = state.chatLogQueue.splice(0);
+  for (let index = 0; index < pending.length; index++) {
+    if (!sendJson(pending[index])) {
+      state.chatLogQueue = pending.slice(index).concat(state.chatLogQueue);
+      break;
+    }
+  }
+}
+
+/** One chat_log frame per new visible message; never the whole history. */
+function logChatMessage(message) {
+  if (!message || !message.id || !state.session || message.chatLogged) return;
+  const role = message.role === 'assistant' ? 'assistant' : 'user';
+  const content = String(message.content || '');
+  const text = content || (message.error ? '（失败）' + String(message.error) : (message.stopped ? '（已停止）' : ''));
+  if (!text) return;
+  let pageUrl = message.page && typeof message.page === 'object' ? String(message.page.url || '') : '';
+  if (!pageUrl && role === 'assistant') {
+    for (let i = state.session.messages.length - 1; i >= 0; i--) {
+      const previous = state.session.messages[i];
+      if (previous && previous.role === 'user' && previous.page && previous.page.url) {
+        pageUrl = String(previous.page.url);
+        break;
+      }
+    }
+  }
+  if (!pageUrl && state.page && state.page.url) pageUrl = String(state.page.url);
+  message.chatLogged = true;
+  sendOrQueueChatLog({
+    type: 'chat_log',
+    id: message.id,
+    at: localIsoTimestamp(message.createdAt || Date.now()),
+    role: role,
+    text: text,
+    sessionId: state.session.id,
+    ...(pageUrl ? { pageUrl: pageUrl.slice(0, 2000) } : {})
+  });
 }
 
 function greetingForNow() {
@@ -447,6 +572,109 @@ function sendJson(payload) {
   }
 }
 
+/** The last line of the last assistant reply; the only chat text an escalation may quote. */
+function lastAssistantExcerpt() {
+  if (!state.session || !Array.isArray(state.session.messages)) return '';
+  for (let index = state.session.messages.length - 1; index >= 0; index--) {
+    const message = state.session.messages[index];
+    if (!message || message.role !== 'assistant' || !message.content) continue;
+    const lines = String(message.content).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length) return lines[lines.length - 1].slice(0, 1600);
+  }
+  return '';
+}
+
+/** A step's visible target for the excerpt; a type step's value is never read, only its selector. */
+function stepExcerpt(step) {
+  if (!step || typeof step !== 'object') return lastAssistantExcerpt();
+  if (step.type === 'click') return String(step.text || step.selector || '').trim().slice(0, 1600) || lastAssistantExcerpt();
+  if (step.type === 'type') return String(step.selector || '').trim().slice(0, 1600) || lastAssistantExcerpt();
+  if (step.type === 'confirm') return String(step.question || step.note || '').trim().slice(0, 1600) || lastAssistantExcerpt();
+  if (step.type === 'wait') return 'wait ' + (Number(step.ms) || 0) + 'ms';
+  if (step.type === 'scroll') return 'scroll ' + (Number(step.dy) || 0) + 'px';
+  return String(step.selector || (step.expect && step.expect.selector) || step.type || '').trim().slice(0, 1600)
+    || lastAssistantExcerpt();
+}
+
+function stepFailureWhy(kind, index, step, outcome) {
+  const target = stepExcerpt(step);
+  const label = target ? '：' + target : '';
+  if (kind === 'recovered') return `第 ${index + 1} 步重试后成功${label}`;
+  const reason = [outcome && outcome.reason, outcome && outcome.code, outcome && outcome.note]
+    .filter(Boolean).join(' / ');
+  return `第 ${index + 1} 步失败${label}${reason ? '（' + reason + '）' : ''}`;
+}
+
+/** Sends one escalation frame, or queues it while the channel is down; identical why is suppressed for 60 s. */
+function sendEscalation(kind, why, excerpt) {
+  if (!state.session) return false;
+  const text = String(why || '').trim().slice(0, 500);
+  if (!text) return false;
+  const now = Date.now();
+  const key = escalationDedupeKey(state.session.id, text);
+  const last = state.escalationDedup.get(key);
+  if (typeof last === 'number' && now - last < ESCALATION_DEDUP_MS) return false;
+  state.escalationDedup.set(key, now);
+  if (state.escalationDedup.size > 200) {
+    const oldest = state.escalationDedup.keys().next().value;
+    if (oldest !== undefined) state.escalationDedup.delete(oldest);
+  }
+  const frame = {
+    type: 'escalation',
+    why: text,
+    excerpt: String(excerpt || '').trim().slice(0, 1600),
+    at: localIsoTimestamp(now),
+    sessionId: state.session.id,
+    reason: escalationReasonForKind(kind)
+  };
+  if (sendJson(frame)) return true;
+  if (state.escalationQueue.length >= ESCALATION_QUEUE_LIMIT) state.escalationQueue.shift();
+  state.escalationQueue.push(frame);
+  return false;
+}
+
+function maybeEscalateFailure(kind, why, excerpt) {
+  if (!shouldEscalateFailure(state.settings.escalationSensitivity, { kind: kind })) return false;
+  return sendEscalation(kind, why, excerpt);
+}
+
+function flushEscalationQueue() {
+  if (state.channelStatus !== 'open' || !state.escalationQueue.length) return;
+  const pending = state.escalationQueue.splice(0);
+  for (let index = 0; index < pending.length; index++) {
+    if (!sendJson(pending[index])) {
+      state.escalationQueue = pending.slice(index).concat(state.escalationQueue);
+      if (state.escalationQueue.length > ESCALATION_QUEUE_LIMIT) {
+        state.escalationQueue.splice(0, state.escalationQueue.length - ESCALATION_QUEUE_LIMIT);
+      }
+      break;
+    }
+  }
+}
+
+/** The desktop's browser_settings/ready value is kept locally so reopening the panel uses it. */
+function acceptEscalationSensitivity(value) {
+  const sensitivity = sanitizeEscalationSensitivity(value);
+  if (state.settings.escalationSensitivity === sensitivity) return;
+  state.settings = Object.assign({}, state.settings, { escalationSensitivity: sensitivity });
+  void persistEscalationSensitivity(chrome.storage.local, STORAGE.settings, sensitivity).catch(function () {});
+}
+
+/** The small "让 Coo 看看" button: the explicit operator trigger, allowed at sensitivity 0. */
+function requestOperatorEscalation() {
+  const excerpt = lastAssistantExcerpt();
+  if (!excerpt) {
+    showToast('还没有 Coo 的回复可以带过去。');
+    return;
+  }
+  const sent = maybeEscalateFailure('user_asked', 'the operator asked you to look at this', excerpt);
+  if (sent) {
+    showToast('已经请 Coo 看看这段。');
+    return;
+  }
+  showToast(state.channelStatus === 'open' ? '刚刚已经叫过 Coo 了。' : '本地通道还没连上，连上后会叫 Coo。', 'error');
+}
+
 function sendBinary(value) {
   const channel = state.channel;
   if (!channel || channel.readyState !== WebSocket.OPEN) return false;
@@ -495,6 +723,8 @@ function connectChannel(manual) {
     sendJson({
       type: 'hello',
       protocol: PROTOCOL_VERSION,
+      // Wire features and field lists this build can honour; this is not the app version.
+      capabilities: EXTENSION_CAPABILITIES,
       // The desktop's channel requires this token from its settings; it is never logged.
       token: state.settings.channelToken || '',
       client: {
@@ -525,6 +755,7 @@ function connectChannel(manual) {
     state.channel = null;
     clearTimeout(state.handshakeTimer);
     stopHeartbeat();
+    if (state.act) abortAct();
     if (state.request) {
       failActiveRequest('本地通道断开了，这一轮回答没有完成。');
     }
@@ -574,16 +805,29 @@ function handleChannelMessage(raw, channel) {
     }
     clearTimeout(state.handshakeTimer);
     state.channelAgent = message.agent && typeof message.agent === 'object' ? message.agent : null;
+    if (typeof message.escalationSensitivity === 'number' && Number.isFinite(message.escalationSensitivity)) {
+      acceptEscalationSensitivity(message.escalationSensitivity);
+    }
     state.channelAuthFailed = false;
     state.channelTokenInUse = state.settings.channelToken || '';
     state.reconnectAttempt = 0;
     setChannelStatus('open', '');
     startHeartbeat();
     flushQueuedAsk();
+    flushChatLogQueue();
+    flushEscalationQueue();
+    if (state.openDrawerId === 'skills') requestSkillsList();
     return;
   }
 
   if (message.type === 'pong') return;
+
+  if (message.type === 'browser_settings') {
+    if (typeof message.escalationSensitivity === 'number' && Number.isFinite(message.escalationSensitivity)) {
+      acceptEscalationSensitivity(message.escalationSensitivity);
+    }
+    return;
+  }
 
   if (message.type === 'notice') {
     if (message.text) showToast(String(message.text));
@@ -592,6 +836,42 @@ function handleChannelMessage(raw, channel) {
 
   if (message.type === 'act') {
     void handleAct(message);
+    return;
+  }
+
+  if (message.type === 'act_confirm_result') {
+    const act = state.act;
+    if (!act || String(message.id) !== act.id || !act.confirm) return;
+    const action = message.action;
+    act.confirm(action === 'continue' || action === 'skip' ? action : 'stop');
+    return;
+  }
+
+  if (message.type === 'act_cancel') {
+    const act = state.act;
+    if (!act || String(message.id) !== act.id) return;
+    act.cancelled = true;
+    abortAct();
+    return;
+  }
+
+  if (message.type === 'distill_result') {
+    handleDistillResult(message);
+    return;
+  }
+
+  if (message.type === 'skills_result') {
+    handleSkillsResult(message);
+    return;
+  }
+
+  if (message.type === 'skill_detail_result') {
+    handleSkillDetailResult(message);
+    return;
+  }
+
+  if (message.type === 'skill_save_result') {
+    handleSkillSaveResult(message);
     return;
   }
 
@@ -1227,31 +1507,71 @@ function scheduleStreamingRender() {
 /* Page actions from the desktop                                       */
 /* ------------------------------------------------------------------ */
 
+/** The page wait a step may carry; the desktop validates it, this only keeps the shape safe. */
+function normalizeActExpect(expect) {
+  if (!expect || typeof expect !== 'object') return null;
+  const selector = typeof expect.selector === 'string' ? expect.selector.trim().slice(0, 1000) : '';
+  if (!selector) return null;
+  const timeout = Number(expect.timeoutMs);
+  const out = {
+    selector: selector,
+    state: expect.state === 'absent' ? 'absent' : 'present',
+    timeoutMs: Math.round(Math.min(10000, Math.max(200, Number.isFinite(timeout) ? timeout : 2500)))
+  };
+  if (typeof expect.count === 'number' && Number.isSafeInteger(expect.count) && expect.count >= 0) out.count = expect.count;
+  if (typeof expect.text === 'string') out.text = expect.text;
+  return out;
+}
+
+function normalizeActRetryVerify(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const selector = typeof value.selector === 'string' ? value.selector.trim().slice(0, 1000) : '';
+  if (!selector) return null;
+  return { selector: selector, state: value.state === 'absent' ? 'absent' : 'present' };
+}
+
 function normalizeActStep(step) {
   if (!step || typeof step !== 'object') return null;
   const type = String(step.type || '');
+  const expect = type === 'confirm' ? null : normalizeActExpect(step.expect);
+  const retry = type !== 'confirm' && (step.retry === 'safe' || step.retry === 'never' || step.retry === 'safe_with_verify')
+    ? step.retry : '';
+  const retryVerify = type !== 'confirm' ? normalizeActRetryVerify(step.retryVerify) : null;
+  const withExpect = (value) => {
+    const out = expect ? { ...value, expect: expect } : value;
+    if (retry) out.retry = retry;
+    if (retryVerify) out.retryVerify = retryVerify;
+    return out;
+  };
   if (type === 'click') {
     const selector = typeof step.selector === 'string' ? step.selector.trim() : '';
     const text = typeof step.text === 'string' ? step.text.trim() : '';
     if (!selector && !text) return null;
-    return { type: type, selector: selector, text: text };
+    return withExpect({ type: type, selector: selector, text: text });
   }
   if (type === 'type') {
     const selector = typeof step.selector === 'string' ? step.selector.trim() : '';
     if (!selector || typeof step.text !== 'string') return null;
-    return { type: type, selector: selector, text: step.text.slice(0, 5000), submit: step.submit === true };
+    return withExpect({ type: type, selector: selector, text: step.text.slice(0, 5000), submit: step.submit === true });
   }
   if (type === 'scroll') {
     const dy = Number(step.dy);
     if (!Number.isFinite(dy)) return null;
-    return { type: type, dy: Math.round(Math.max(-10000, Math.min(10000, dy))) };
+    return withExpect({ type: type, dy: Math.round(Math.max(-10000, Math.min(10000, dy))) });
   }
   if (type === 'wait') {
     const ms = Number(step.ms);
     if (!Number.isFinite(ms) || ms < 0) return null;
-    return { type: type, ms: Math.round(Math.min(Config.LIMITS.actWaitMs, ms)) };
+    return withExpect({ type: type, ms: Math.round(Math.min(Config.LIMITS.actWaitMs, ms)) });
   }
-  if (type === 'back' || type === 'forward') return { type: type };
+  if (type === 'confirm') {
+    return {
+      type: type,
+      question: typeof step.question === 'string' ? step.question.trim().slice(0, 200) : '',
+      note: typeof step.note === 'string' ? step.note.trim().slice(0, 500) : ''
+    };
+  }
+  if (type === 'back' || type === 'forward') return withExpect({ type: type });
   return null;
 }
 
@@ -1263,6 +1583,7 @@ function describeActStep(step) {
   if (step.type === 'wait') return '等待 ' + (Number(step.ms) || 0) + 'ms';
   if (step.type === 'back') return '后退';
   if (step.type === 'forward') return '前进';
+  if (step.type === 'confirm') return step.question ? '确认：' + truncate(step.question, 40) : '等待确认';
   return '未知步骤';
 }
 
@@ -1297,6 +1618,157 @@ function finishActionLog(ok) {
   if (title) title.textContent = ok ? '网页操作完成' : '网页操作未完成';
 }
 
+/** Ends a running chain from outside its loop: the next check sees the flag and no step is sent. */
+function abortAct() {
+  const act = state.act;
+  if (!act) return;
+  act.aborted = true;
+  if (act.confirm) act.confirm('stop');
+  if (act.waitAbort) act.waitAbort();
+}
+
+/** The desktop's configured confirmation wait, clamped to 60–180 s; the default when the act does not say. */
+function actConfirmTimeoutMs(value) {
+  const ms = typeof value === 'number' && Number.isFinite(value) ? value : ACT_CONFIRM_TIMEOUT_DEFAULT_MS;
+  return Math.min(180000, Math.max(60000, Math.round(ms)));
+}
+
+/** Asks the desktop to confirm one step; resolves 'continue', 'skip' or 'stop'. */
+function requestActConfirm(act, index, question, note, step) {
+  return new Promise(function (resolve) {
+    let timer = 0;
+    const done = function (action) {
+      if (act.confirm !== done) return;
+      act.confirm = null;
+      clearTimeout(timer);
+      resolve(action);
+    };
+    timer = setTimeout(function () {
+      maybeEscalateFailure(
+        'failed',
+        '等待确认超时：' + truncate(question, 80),
+        step ? stepExcerpt(step) : lastAssistantExcerpt()
+      );
+      done('stop');
+    }, act.confirmMs);
+    act.confirm = done;
+    if (!sendJson({
+      type: 'act_confirm',
+      id: act.id,
+      index: index,
+      question: String(question || '').slice(0, 200),
+      note: String(note || '').slice(0, 500)
+    })) {
+      done('stop');
+    }
+  });
+}
+
+/** One step through the service worker to the page; a guarded step comes back with `needConfirm`. */
+async function runActStepInPage(step, confirmed, fingerprint, resolve) {
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({
+      type: 'coopanion:run-act-step',
+      step: step,
+      confirmed: confirmed === true,
+      fingerprint: fingerprint && typeof fingerprint === 'object' ? fingerprint : null,
+      resolve: resolve === 'text-first' ? 'text-first' : 'selector-first'
+    });
+  } catch (err) {
+    result = { ok: false, note: err && err.message ? err.message : String(err) };
+  }
+  if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
+    result = { ok: false, note: '页面没有回应。' };
+  }
+  return result;
+}
+
+/** Asks the page whether a `safe_with_verify` retry condition already holds; no waiting. */
+async function checkRetryVerifyInPage(retryVerify) {
+  try {
+    const result = await chrome.runtime.sendMessage({
+      type: 'coopanion:check-act-expect',
+      expect: { selector: retryVerify.selector, state: retryVerify.state }
+    });
+    return result && typeof result === 'object' ? result : { ok: false };
+  } catch (err) {
+    return { ok: false };
+  }
+}
+
+/** Asks the page to apply the act's origin guard and login/payment rules before the first step. */
+async function checkActGuard(guard) {
+  let result;
+  const message = { type: 'coopanion:check-act-guard' };
+  if (guard !== undefined) message.guard = guard;
+  try {
+    result = await chrome.runtime.sendMessage(message);
+  } catch (err) {
+    result = null;
+  }
+  return result && typeof result === 'object' ? result : { ok: false, code: 'guard_unavailable' };
+}
+
+function actGuardNote(code, check) {
+  if (code === 'origin_refused') return '这个技能录制的站点和当前站点不同，已拒绝回放。';
+  if (code === 'origin_mismatch') return '这个技能录制的站点和当前站点不同，需要确认。';
+  if (code === 'unsafe_page') return check && check.rule === 'payment' ? '当前页面是支付页，不能回放。' : '当前页面是登录页，不能回放。';
+  if (code === 'act_disabled') return '扩展里没有开启「允许 Coo 操作网页」。';
+  return '没能确认当前页面是否安全，回放没有开始。';
+}
+
+/**
+ * Waits in the page for an expect, suspending the desktop's act budget for as long as it waits.
+ * Resolves `{aborted:true}` at once when the act is stopped.
+ */
+async function waitForActExpect(act, expect) {
+  if (act.aborted) return { aborted: true };
+  let abortResolve = null;
+  const onAbort = function () { abortResolve({ aborted: true }); };
+  const abortPromise = new Promise(function (resolve) { abortResolve = resolve; });
+  act.waitAbort = onAbort;
+  sendJson({ type: 'act_wait', id: act.id });
+  // The content script owns the expect timeout; this watchdog only covers a page that stopped answering.
+  const timeoutMs = typeof expect.timeoutMs === 'number' ? expect.timeoutMs : 2500;
+  const watchdog = new Promise(function (resolve) {
+    setTimeout(function () { resolve({ ok: false, note: '页面没有回应。' }); }, timeoutMs + 2000);
+  });
+  try {
+    const waiting = chrome.runtime.sendMessage({ type: 'coopanion:wait-act-expect', expect: expect })
+      .then(function (result) {
+        return result && typeof result === 'object' ? result : { ok: false, note: '页面没有回应。' };
+      })
+      .catch(function (err) {
+        return { ok: false, note: err && err.message ? err.message : String(err) };
+      });
+    return await Promise.race([waiting, abortPromise, watchdog]);
+  } finally {
+    if (act.waitAbort === onAbort) act.waitAbort = null;
+    sendJson({ type: 'act_wait_done', id: act.id });
+  }
+}
+
+/** A wait in 100 ms slices, so a stop between slices ends it at once. */
+async function runActWait(act, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (act.aborted) return { ok: false, note: '已停止' };
+    await new Promise(function (resolve) {
+      setTimeout(resolve, Math.min(100, end - Date.now()));
+    });
+  }
+  return act.aborted ? { ok: false, note: '已停止' } : { ok: true, note: '等待 ' + ms + 'ms' };
+}
+
+/** Marks every step from `from` on as not run; the chain is ending. */
+function markActStepsSkipped(steps, rows, results, from, note) {
+  for (let rest = from; rest < steps.length; rest++) {
+    results.push({ index: rest, ok: false, note: note });
+    setActionRow(rows[rest], 'skip', note);
+  }
+}
+
 /** Runs the desktop's steps one at a time, showing every step before and after it runs. */
 async function handleAct(message) {
   const id = typeof message.id === 'string' ? message.id : '';
@@ -1313,45 +1785,448 @@ async function handleAct(message) {
   const steps = raw.map(normalizeActStep);
   const rows = beginActionLog(steps);
   const results = [];
-  for (let index = 0; index < steps.length; index++) {
-    const step = steps[index];
-    if (!step) {
-      results.push({ index: index, ok: false, note: '步骤格式不正确' });
-      setActionRow(rows[index], 'bad', '步骤格式不正确');
-      for (let rest = index + 1; rest < steps.length; rest++) {
-        results.push({ index: rest, ok: false, note: '前面的步骤失败，未执行' });
-        setActionRow(rows[rest], 'skip', '前面的步骤失败，未执行');
+  const rawGuard = message.guard;
+  let guard = null;
+  if (rawGuard !== undefined && rawGuard !== null) {
+    if (typeof rawGuard !== 'object' || Array.isArray(rawGuard)
+      || typeof rawGuard.origin !== 'string' || !rawGuard.origin.trim()
+      || (rawGuard.mismatch !== 'confirm' && rawGuard.mismatch !== 'refuse')) {
+      const note = '守卫参数不合法，一步都没跑';
+      const target = stepExcerpt(steps.find(Boolean));
+      maybeEscalateFailure('failed', '守卫拒绝：guard_unavailable（' + note + '）' + (target ? '：' + target : ''), target);
+      markActStepsSkipped(steps, rows, results, 0, note);
+      finishActionLog(false);
+      sendJson({ type: 'act_result', id: id, ok: false, code: 'guard_unavailable', note: note, steps: [] });
+      return;
+    }
+    guard = { origin: rawGuard.origin.trim(), mismatch: rawGuard.mismatch };
+  }
+  const act = { id: id, aborted: false, cancelled: false, confirm: null, waitAbort: null, confirmMs: actConfirmTimeoutMs(message.confirmMs) };
+  state.act = act;
+  // 桌宠发来的 act 也可能在等 expect，停止按钮得从这一刻起就露出来。
+  setComposerBusy(Boolean(state.request));
+  const start = actStartIndex(message.fromStep, steps.length);
+  for (let prior = 0; prior < start; prior++) {
+    setActionRow(rows[prior], 'skip', '从第 ' + (start + 1) + ' 步继续，未重放');
+  }
+  let stopped = false;
+  let failureCode = '';
+  // A confirm step's "continue" is consent for the step right after it, so that step runs without a second ask.
+  let approvedNext = false;
+  try {
+    const guardCheck = await checkActGuard(guard);
+    if (act.aborted) {
+      finishActionLog(false);
+      sendJson({ type: 'act_result', id: id, ok: false, code: act.cancelled ? 'cancelled' : 'stopped', steps: [] });
+      return;
+    }
+    if (guardCheck.code === 'origin_mismatch') {
+      const recorded = guard && guard.origin ? guard.origin : '原来的站点';
+      const current = typeof guardCheck.origin === 'string' && guardCheck.origin ? guardCheck.origin : '当前页面';
+      setActionRow(rows[start], 'running', '等待确认跨站点回放…');
+      const action = await requestActConfirm(act, start, '这个技能是在 ' + recorded + ' 录的，现在在 ' + current + ' 上，要继续吗？', '换站点回放', steps[start]);
+      if (act.aborted || action !== 'continue') {
+        setActionRow(rows[start], 'bad', '已停止');
+        markActStepsSkipped(steps, rows, results, start + 1, '已停止，未执行');
+        finishActionLog(false);
+        sendJson({ type: 'act_result', id: id, ok: false, code: act.cancelled ? 'cancelled' : 'stopped', steps: [] });
+        return;
       }
-      break;
+    } else if (guardCheck.ok !== true) {
+      const code = typeof guardCheck.code === 'string' && guardCheck.code ? guardCheck.code : 'guard_unavailable';
+      const note = actGuardNote(code, guardCheck);
+      const target = stepExcerpt(steps[start]);
+      maybeEscalateFailure('failed', '守卫拒绝：' + code + (target ? '：' + target : '') + '（' + note + '）', target);
+      setActionRow(rows[start], 'bad', note);
+      markActStepsSkipped(steps, rows, results, start + 1, note);
+      finishActionLog(false);
+      sendJson({
+        type: 'act_result',
+        id: id,
+        ok: false,
+        code: code,
+        ...(guardCheck.rule === 'login' || guardCheck.rule === 'payment' ? { rule: guardCheck.rule } : {}),
+        steps: []
+      });
+      return;
     }
-    setActionRow(rows[index], 'running', '执行中…');
-    let result;
-    try {
-      result = await chrome.runtime.sendMessage({ type: 'coopanion:run-act-step', step: step });
-    } catch (err) {
-      result = { ok: false, note: err && err.message ? err.message : String(err) };
-    }
-    if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
-      result = { ok: false, note: '页面没有回应。' };
-    }
-    const note = String(result.note || (result.ok ? '完成' : '失败')).slice(0, 300);
-    results.push({ index: index, ok: result.ok, note: note });
-    setActionRow(rows[index], result.ok ? 'ok' : 'bad', note);
-    if (!result.ok) {
-      for (let rest = index + 1; rest < steps.length; rest++) {
-        results.push({ index: rest, ok: false, note: '前面的步骤失败，未执行' });
-        setActionRow(rows[rest], 'skip', '前面的步骤失败，未执行');
+    for (let index = start; index < steps.length; index++) {
+      if (act.aborted) {
+        markActStepsSkipped(steps, rows, results, index, '已停止，未执行');
+        stopped = true;
+        break;
       }
-      break;
+      const approved = approvedNext;
+      approvedNext = false;
+      const step = steps[index];
+      if (!step) {
+        results.push({ index: index, ok: false, note: '步骤格式不正确' });
+        setActionRow(rows[index], 'bad', '步骤格式不正确');
+        markActStepsSkipped(steps, rows, results, index + 1, '前面的步骤失败，未执行');
+        break;
+      }
+      if (step.type === 'confirm') {
+        setActionRow(rows[index], 'running', '等待确认…');
+        const action = await requestActConfirm(act, index, step.question, step.note, step);
+        if (act.aborted || action === 'stop') {
+          results.push({ index: index, ok: false, note: '已停止' });
+          setActionRow(rows[index], 'bad', '已停止');
+          markActStepsSkipped(steps, rows, results, index + 1, '已停止，未执行');
+          stopped = true;
+          break;
+        }
+        if (action === 'skip') {
+          results.push({ index: index, ok: true, note: '已跳过下一步' });
+          setActionRow(rows[index], 'ok', '已跳过下一步');
+          if (index + 1 < steps.length) {
+            results.push({ index: index + 1, ok: false, note: '已按确认跳过' });
+            setActionRow(rows[index + 1], 'skip', '已按确认跳过');
+            index++;
+          }
+          continue;
+        }
+        results.push({ index: index, ok: true, note: '继续' });
+        setActionRow(rows[index], 'ok', '继续');
+        approvedNext = true;
+        continue;
+      }
+      setActionRow(rows[index], 'running', '执行中…');
+      const outcome = await runStepWithRetry(step, {
+        aborted: () => act.aborted,
+        pause: (ms) => runActWait(act, ms),
+        run: async (attempt, resolveMode) => {
+          if (step.type === 'wait') return runActWait(act, step.ms);
+          let result = await runActStepInPage(step, attempt === 0 ? approved : false, undefined, resolveMode);
+          if (!act.aborted && result.needConfirm === true && result.confirm && typeof result.confirm === 'object') {
+            setActionRow(rows[index], 'running', '等待确认…');
+            const action = await requestActConfirm(act, index, result.confirm.question, result.confirm.note, step);
+            if (act.aborted || action === 'stop') return { stopped: true };
+            if (action === 'skip') return { skipped: true };
+            result = await runActStepInPage(step, true, result.fingerprint, resolveMode);
+          }
+          return result;
+        },
+        waitExpect: (expect) => waitForActExpect(act, expect),
+        verifyRetry: (retryVerify) => checkRetryVerifyInPage(retryVerify)
+      });
+      if (outcome.stopped) {
+        results.push({ index: index, ok: false, note: '已停止' });
+        setActionRow(rows[index], 'bad', '已停止');
+        markActStepsSkipped(steps, rows, results, index + 1, '已停止，未执行');
+        stopped = true;
+        break;
+      }
+      if (outcome.skipped) {
+        results.push({ index: index, ok: false, note: '已按确认跳过' });
+        setActionRow(rows[index], 'skip', '已按确认跳过');
+        continue;
+      }
+      const note = String(outcome.note || (outcome.ok ? '完成' : '失败')).slice(0, 300);
+      const entry = { index: index, ok: outcome.ok, note: note };
+      if (outcome.retried) entry.retried = true;
+      if (outcome.code) entry.code = outcome.code;
+      if (outcome.reason) entry.reason = outcome.reason;
+      if (outcome.tried && (outcome.tried.length || outcome.code)) entry.tried = outcome.tried;
+      if (outcome.expected) entry.expected = outcome.expected;
+      if (outcome.observed) entry.observed = outcome.observed;
+      results.push(entry);
+      setActionRow(rows[index], outcome.ok ? 'ok' : 'bad', note);
+      if (act.aborted) {
+        markActStepsSkipped(steps, rows, results, index + 1, '已停止，未执行');
+        stopped = true;
+        break;
+      }
+      if (outcome.ok && outcome.retried) {
+        maybeEscalateFailure('recovered', stepFailureWhy('recovered', index, step, outcome), stepExcerpt(step));
+      }
+      if (!outcome.ok) {
+        maybeEscalateFailure('failed', stepFailureWhy('failed', index, step, outcome), stepExcerpt(step));
+        failureCode = outcome.code || '';
+        markActStepsSkipped(steps, rows, results, index + 1, '前面的步骤失败，未执行');
+        break;
+      }
+      // A click, submit, back or forward may navigate; give the next step a moment to see the new page.
+      if (step.type === 'back' || step.type === 'forward' || step.type === 'click' || (step.type === 'type' && step.submit)) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
     }
-    // A click, submit, back or forward may navigate; give the next step a moment to see the new page.
-    if (step.type === 'back' || step.type === 'forward' || step.type === 'click' || (step.type === 'type' && step.submit)) {
-      await new Promise((resolve) => setTimeout(resolve, 400));
+  } finally {
+    if (state.act === act) state.act = null;
+    dom.stopButton.textContent = '停止';
+    setComposerBusy(Boolean(state.request));
+  }
+  if (stopped) {
+    finishActionLog(false);
+    sendJson({ type: 'act_result', id: id, ok: false, code: act.cancelled ? 'cancelled' : 'stopped', steps: results });
+    return;
+  }
+  const ok = results.length === steps.length - start && results.every((step) => step.ok);
+  finishActionLog(ok);
+  sendJson({ type: 'act_result', id: id, ok: ok, ...(ok || !failureCode ? {} : { code: failureCode }), steps: results });
+}
+
+/* ------------------------------------------------------------------ */
+/* Recording                                                           */
+/* ------------------------------------------------------------------ */
+
+function describeRecordedEvent(event) {
+  if (!event || typeof event !== 'object') return '未知事件';
+  if (event.kind === 'navigate') return '跳转：' + String(event.url || '');
+  const names = { click: '点击', input: '输入', submit: '提交' };
+  const kind = names[event.kind] || String(event.kind || '事件');
+  const where = event.selector || event.text || '';
+  return kind + '：' + where + (event.weak ? '（弱选择器）' : '');
+}
+
+/** Why the recorder ended on its own, or '' for a manual stop. */
+function recordingNoteText(reason) {
+  if (reason === 'tab-hidden') return '切到别的标签页，录制已自动停止';
+  if (reason === 'origin') return '页面换了站点，录制已自动停止';
+  if (reason === 'page-left') return '页面跳走了，录制已自动停止';
+  return '';
+}
+
+function renderRecording() {
+  const r = state.recording;
+  const showDraft = !r.active && !!(r.draft && r.draft.events.length);
+  dom.recordingDot.classList.toggle('hidden', !r.active);
+  dom.recordingToggle.textContent = r.active ? '停止录制' : '开始录制';
+  dom.recordingToggle.classList.toggle('hidden', showDraft);
+  dom.recordingStatus.textContent = r.active ? '正在录制 · 已记 ' + r.count + ' 步' : '开始录制一段网页操作。';
+  dom.recordingBar.classList.toggle('hidden', showDraft);
+  dom.recordingPanel.classList.toggle('hidden', !showDraft);
+  const pending = showDraft && r.pendingExisting ? r.pendingExisting : null;
+  if (dom.recordingDistillChoice) {
+    dom.recordingDistillChoice.classList.toggle('hidden', !pending);
+    if (pending) {
+      dom.recordingDistillChoiceText.textContent = '已经有一个同站点的技能「' + pending.name + '」（' + pending.id + '）。要更新它，还是另存为新技能？';
     }
   }
-  const ok = results.length === steps.length && results.every((step) => step.ok);
-  finishActionLog(ok);
-  sendJson({ type: 'act_result', id: id, ok: ok, steps: results });
+  const note = showDraft ? recordingNoteText(r.reason) : '';
+  dom.recordingNote.textContent = note;
+  dom.recordingNote.classList.toggle('hidden', !note);
+  if (!showDraft) {
+    dom.recordingList.replaceChildren();
+    return;
+  }
+  dom.recordingList.replaceChildren();
+  r.draft.events.forEach(function (event, index) {
+    const row = create('li', 'recording-row');
+    row.appendChild(create('span', 'recording-idx', '#' + (index + 1)));
+    row.appendChild(create('span', 'recording-text', describeRecordedEvent(event)));
+    const remove = create('button', 'text-danger recording-delete', '删除');
+    remove.type = 'button';
+    remove.addEventListener('click', function () {
+      if (!state.recording.draft) return;
+      state.recording.draft.events.splice(index, 1);
+      state.recording.count = state.recording.draft.events.length;
+      if (!state.recording.draft.events.length) state.recording.draft = null;
+      renderRecording();
+    });
+    row.appendChild(remove);
+    dom.recordingList.appendChild(row);
+  });
+}
+
+function stopRecordingPoll() {
+  if (state.recording.pollTimer) clearInterval(state.recording.pollTimer);
+  state.recording.pollTimer = 0;
+}
+
+function startRecordingPoll() {
+  stopRecordingPoll();
+  state.recording.pollTimer = setInterval(function () {
+    void pollRecording();
+  }, 2000);
+}
+
+async function pollRecording() {
+  if (!state.recording.active) return;
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({ type: 'coopanion:record-state' });
+  } catch (err) {
+    result = null;
+  }
+  // The user may have stopped while this poll was in flight; then its state is already collected.
+  if (!state.recording.active) return;
+  if (!result || result.recording !== true) {
+    await stopRecording(true);
+    return;
+  }
+  state.recording.count = Number(result.count) || 0;
+  if (typeof result.origin === 'string' && result.origin) state.recording.origin = result.origin;
+  renderRecording();
+}
+
+async function startRecording() {
+  if (state.recording.active) return;
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({ type: 'coopanion:record-start' });
+  } catch (err) {
+    result = { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+  if (!result || result.ok !== true) {
+    showToast((result && result.error) || '无法开始录制，换一个普通网页试试。', 'error');
+    return;
+  }
+  state.recording.active = true;
+  state.recording.count = Number(result.count) || 0;
+  state.recording.origin = String(result.origin || '');
+  state.recording.url = String(result.url || '');
+  state.recording.title = String(result.title || '');
+  state.recording.reason = '';
+  state.recording.events = [];
+  state.recording.draft = null;
+  state.recording.draftId = '';
+  state.recording.pendingExisting = null;
+  startRecordingPoll();
+  renderRecording();
+  showToast('开始录制。');
+}
+
+async function stopRecording(auto) {
+  if (!state.recording.active && !auto) return;
+  state.recording.active = false;
+  stopRecordingPoll();
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({ type: 'coopanion:record-stop' });
+  } catch (err) {
+    result = { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+  const events = result && Array.isArray(result.events) ? result.events : [];
+  state.recording.events = events;
+  state.recording.count = events.length;
+  if (result && typeof result.origin === 'string' && result.origin) state.recording.origin = result.origin;
+  if (result && typeof result.url === 'string' && result.url) state.recording.url = result.url;
+  if (result && typeof result.title === 'string') state.recording.title = result.title;
+  state.recording.reason = result && typeof result.reason === 'string' ? result.reason : '';
+  state.recording.draftId = '';
+  state.recording.pendingExisting = null;
+  state.recording.draft = events.length
+    ? { events: events, url: state.recording.url, title: state.recording.title, origin: state.recording.origin }
+    : null;
+  renderRecording();
+  if (result && result.ok === false && result.error) {
+    maybeEscalateFailure('failed', '录制没有完成：' + String(result.error).slice(0, 200), lastAssistantExcerpt());
+    showToast(String(result.error), 'error');
+  } else if (events.length) {
+    showToast(auto ? '录制已停止。' : '录制停止，共 ' + events.length + ' 步。');
+  } else {
+    showToast(auto ? '录制已停止：页面已经离开，没有留下步骤。' : '录制停止，没有记录到步骤。', auto ? 'error' : '');
+  }
+}
+
+function saveRecordingDraft() {
+  const draft = state.recording.draft;
+  if (!draft || !draft.events.length) {
+    showToast('没有可保存的步骤。');
+    return;
+  }
+  const id = 'draft_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  const sent = sendJson({
+    type: 'record_result',
+    id: id,
+    events: draft.events,
+    url: draft.url,
+    title: draft.title,
+    origin: draft.origin
+  });
+  if (!sent) {
+    maybeEscalateFailure('failed', '草稿没有发送：本地通道没有连上', lastAssistantExcerpt());
+    showToast('本地通道没有连上，草稿没有发送。', 'error');
+    return;
+  }
+  state.recording.draft = null;
+  state.recording.draftId = '';
+  state.recording.pendingExisting = null;
+  state.recording.events = [];
+  state.recording.count = 0;
+  renderRecording();
+  showToast('草稿已发送到桌面端。');
+}
+
+/** Save the current draft and ask the desktop to turn it into a validated skill. */
+function distillRecordingDraft(choice) {
+  const draft = state.recording.draft;
+  if (!draft || !draft.events.length) {
+    showToast('没有可整理的步骤。');
+    return;
+  }
+  if (!state.recording.draftId) {
+    state.recording.draftId = 'draft_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  }
+  const id = state.recording.draftId;
+  const sent = sendJson({
+    type: 'record_result',
+    id: id,
+    events: draft.events,
+    url: draft.url,
+    title: draft.title,
+    origin: draft.origin
+  });
+  if (!sent) {
+    maybeEscalateFailure('failed', '草稿没有发送：本地通道没有连上', lastAssistantExcerpt());
+    showToast('本地通道没有连上，草稿没有发送。', 'error');
+    return;
+  }
+  const request = { type: 'distill_draft', id: id };
+  if (choice && typeof choice === 'object') {
+    if (typeof choice.updateSkillId === 'string' && choice.updateSkillId) request.updateSkillId = choice.updateSkillId;
+    if (choice.saveNew === true) request.saveNew = true;
+  }
+  if (!sendJson(request)) {
+    maybeEscalateFailure('failed', '技能整理请求没有发送：本地通道没有连上', lastAssistantExcerpt());
+    showToast('本地通道没有连上，技能没有开始整理。', 'error');
+    return;
+  }
+  state.recording.pendingExisting = null;
+  renderRecording();
+  showToast(choice && choice.updateSkillId ? '正在把草稿更新到已有技能…' : '正在把草稿整理成技能…');
+}
+
+/** The desktop's answer to a draft distillation: keep the draft on failure, clear it on success. */
+function handleDistillResult(message) {
+  const id = typeof message.id === 'string' ? message.id : '';
+  const matches = !!id && state.recording.draftId === id;
+  if (message.ok === true) {
+    const name = typeof message.name === 'string' && message.name ? '「' + message.name + '」' : '';
+    const skillId = typeof message.skillId === 'string' && message.skillId ? '：' + message.skillId : '';
+    showToast('技能' + name + (message.updated ? '已更新' : '已保存') + skillId + '。');
+    if (matches) {
+      state.recording.draft = null;
+      state.recording.draftId = '';
+      state.recording.pendingExisting = null;
+      state.recording.events = [];
+      state.recording.count = 0;
+      renderRecording();
+    }
+    if (state.skills.loaded || state.openDrawerId === 'skills') requestSkillsList();
+    return;
+  }
+  const existing = message.existing && typeof message.existing === 'object'
+    && typeof message.existing.id === 'string' && message.existing.id ? message.existing : null;
+  if (existing && matches) {
+    state.recording.pendingExisting = { id: existing.id, name: String(existing.name || existing.id) };
+    renderRecording();
+    showToast('这个站点已经有一个技能，请选择更新它还是另存为新技能。');
+    return;
+  }
+  const problems = Array.isArray(message.problems) ? message.problems : [];
+  const first = problems[0] && typeof problems[0].message === 'string' ? problems[0].message : '';
+  maybeEscalateFailure('failed', '草稿没能存成技能：' + (first || '未知问题'), lastAssistantExcerpt());
+  showToast(first ? '没能存成技能：' + first : '没能存成技能，草稿还在。', 'error');
+}
+
+function discardRecordingDraft() {
+  state.recording.draft = null;
+  state.recording.draftId = '';
+  state.recording.pendingExisting = null;
+  state.recording.events = [];
+  state.recording.count = 0;
+  renderRecording();
 }
 
 function userTextFor(payload) {
@@ -1511,6 +2386,7 @@ function dispatchAsk(payload) {
   if (!state.session.title) state.session.title = titleForSession(state.session);
   state.session.updatedAt = Date.now();
   if (!state.sessions.some((item) => item.id === state.session.id)) state.sessions.unshift(state.session);
+  logChatMessage(userMessage);
 
   const assistant = newMessage('assistant', '', { streaming: true });
   state.session.messages.push(assistant);
@@ -1554,6 +2430,7 @@ function finalizeRequest(kind, errorMessage) {
     delete assistant.streaming;
     if (kind === 'error') assistant.error = errorMessage || '本地 agent 返回了错误。';
     else if (!assistant.content && !assistant.stopped) assistant.error = '本地 agent 没有返回内容。';
+    logChatMessage(assistant);
   }
   state.request = null;
   void writeLastRequest('');
@@ -1579,7 +2456,16 @@ function failActiveRequest(message) {
 }
 
 function stopActiveRequest() {
-  if (!state.request) return;
+  const act = state.act;
+  if (act) {
+    act.cancelled = true;
+    abortAct();
+    if (state.channelStatus === 'open') sendJson({ type: 'cancel', id: act.id });
+  }
+  if (!state.request) {
+    if (act) dom.stopButton.textContent = '正在停止…';
+    return;
+  }
   if (state.channelStatus !== 'open') {
     const assistant = findMessage(state.request.assistantId);
     if (assistant) assistant.stopped = true;
@@ -1600,7 +2486,7 @@ function stopActiveRequest() {
 
 function setComposerBusy(busy) {
   dom.sendButton.disabled = busy;
-  dom.stopButton.classList.toggle('hidden', !busy);
+  dom.stopButton.classList.toggle('hidden', !busy && !state.act);
   dom.selectionButton.disabled = busy;
   if (busy) dom.composerInput.placeholder = 'Coo 正在回答…';
   else renderSelectionBar();
@@ -1807,28 +2693,439 @@ async function runQuickAction(action) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Skills view (experimental)                                          */
+/* ------------------------------------------------------------------ */
+
+function formatDateTime(value) {
+  if (!value) return '';
+  try {
+    return new Date(value).toLocaleString('zh-CN', { hour12: false });
+  } catch (err) {
+    return String(value);
+  }
+}
+
+function requestSkillsList() {
+  if (state.channelStatus !== 'open') return;
+  sendJson({ type: 'skills_list' });
+}
+
+function lastRunSummary(entry) {
+  if (!entry || !entry.lastRun) return '还没回放';
+  if (entry.lastRun.ok) return '上次成功';
+  const step = entry.lastRun.step ? ' 第 ' + entry.lastRun.step + ' 步' : '';
+  const code = entry.lastRun.code ? '（' + entry.lastRun.code + '）' : '';
+  return '上次失败' + step + code;
+}
+
+function handleSkillsResult(message) {
+  state.skills.loaded = true;
+  state.skills.list = Array.isArray(message.skills) ? message.skills : [];
+  state.skills.problems = Array.isArray(message.problems) ? message.problems : [];
+  renderSkillsList();
+}
+
+function renderSkillsList() {
+  if (!dom.skillsList) return;
+  dom.skillsList.replaceChildren();
+  const title = create('div', 'skills-list-head');
+  title.appendChild(create('span', 'skills-list-count', state.skills.list.length ? '共 ' + state.skills.list.length + ' 个技能' : ''));
+  const refresh = create('button', 'text-button', '刷新');
+  refresh.type = 'button';
+  refresh.addEventListener('click', () => requestSkillsList());
+  title.appendChild(refresh);
+  dom.skillsList.appendChild(title);
+  if (!state.skills.loaded) {
+    dom.skillsList.appendChild(create('div', 'skills-empty', '正在读取技能…'));
+    return;
+  }
+  if (!state.skills.list.length) {
+    dom.skillsList.appendChild(create('div', 'skills-empty', '还没有技能。录制一段网页操作，点「存为技能」就会出现在这里。'));
+  }
+  for (const entry of state.skills.list) {
+    const item = create('button', 'skill-list-item' + (entry.id === state.skills.selectedId ? ' current' : ''));
+    item.type = 'button';
+    item.dataset.skillId = entry.id;
+    const main = create('div', 'skill-list-main');
+    const nameRow = create('div', 'skill-list-name');
+    nameRow.appendChild(create('span', '', entry.name || entry.id));
+    if (entry.stale === true) nameRow.appendChild(create('span', 'skill-stale-mark', '该重录'));
+    main.appendChild(nameRow);
+    main.appendChild(create('div', 'skill-list-meta', entry.origin || ''));
+    main.appendChild(create('div', 'skill-list-meta',
+      lastRunSummary(entry) + ' · 更新于 ' + formatDateTime(entry.updatedAt) + (entry.revision ? ' · 第 ' + entry.revision + ' 版' : '')));
+    item.appendChild(main);
+    item.addEventListener('click', () => selectSkill(entry.id));
+    dom.skillsList.appendChild(item);
+  }
+  for (const problem of state.skills.problems) {
+    dom.skillsList.appendChild(create('div', 'skill-list-problem', (problem.path || '') + ' · ' + problem.code + (problem.message ? ' · ' + problem.message : '')));
+  }
+}
+
+function selectSkill(id) {
+  state.skills.selectedId = id;
+  state.skills.detail = null;
+  state.skills.detailError = '';
+  renderSkillsList();
+  renderSkillDetail();
+  if (!sendJson({ type: 'skill_get', id: id })) {
+    state.skills.detailError = '本地通道没有连上，读不到这个技能。';
+    renderSkillDetail();
+  }
+}
+
+function handleSkillDetailResult(message) {
+  const id = typeof message.id === 'string' ? message.id : '';
+  if (!id || id !== state.skills.selectedId) return;
+  if (message.ok === true && message.skill && typeof message.skill === 'object') {
+    state.skills.detail = {
+      skill: message.skill,
+      runs: Array.isArray(message.runs) ? message.runs : []
+    };
+    state.skills.detailError = '';
+  } else {
+    state.skills.detail = null;
+    const problems = Array.isArray(message.problems) ? message.problems : [];
+    state.skills.detailError = problems.length
+      ? problems.map((problem) => '[' + (problem.code || 'error') + '] ' + (problem.message || '')).join('\n')
+      : '读不到这个技能。';
+  }
+  renderSkillDetail();
+}
+
+function makeSkillField(labelText, input) {
+  const wrap = create('label', 'skill-field');
+  wrap.appendChild(create('span', 'skill-field-label', labelText));
+  wrap.appendChild(input);
+  return wrap;
+}
+
+function textInput(value, placeholder) {
+  const input = create('input', 'input skill-input');
+  input.type = 'text';
+  input.value = value == null ? '' : String(value);
+  if (placeholder) input.placeholder = placeholder;
+  return input;
+}
+
+function addSkillInputRow(container, input) {
+  const row = create('div', 'skill-input-row');
+  const key = textInput(input && input.key, 'key，例如 tag');
+  key.dataset.inputField = 'key';
+  const label = textInput(input && input.label, '显示名称，例如 版本号');
+  label.dataset.inputField = 'label';
+  const example = textInput(input && input.example, '示例（可选）');
+  example.dataset.inputField = 'example';
+  row.appendChild(key);
+  row.appendChild(label);
+  row.appendChild(example);
+  const remove = create('button', 'text-danger', '删除');
+  remove.type = 'button';
+  remove.dataset.skillAction = 'remove-input';
+  row.appendChild(remove);
+  container.appendChild(row);
+}
+
+function makeExpectField(node, labelText, control) {
+  const wrap = create('label', 'skill-field skill-expect-field');
+  wrap.appendChild(create('span', 'skill-field-label', labelText));
+  wrap.appendChild(control);
+  node.appendChild(wrap);
+}
+
+function renderSkillDetail() {
+  if (!dom.skillDetail) return;
+  dom.skillDetail.replaceChildren();
+  if (!state.skills.selectedId) {
+    dom.skillDetail.appendChild(create('div', 'skills-empty', '从左边选一个技能，查看步骤、修改并保存。'));
+    return;
+  }
+  if (state.skills.detailError) {
+    dom.skillDetail.appendChild(create('div', 'skill-form-error', state.skills.detailError));
+    return;
+  }
+  if (!state.skills.detail) {
+    dom.skillDetail.appendChild(create('div', 'skills-empty', '正在读取技能…'));
+    return;
+  }
+  const skill = state.skills.detail.skill;
+  const runs = state.skills.detail.runs || [];
+  const head = create('div', 'skill-detail-head');
+  head.appendChild(create('div', 'skill-detail-title', skill.name || skill.id));
+  head.appendChild(create('div', 'skill-list-meta',
+    skill.id + ' · ' + (skill.origin || '') + ' · 第 ' + (skill.revision || 1) + ' 版 · 更新于 ' + formatDateTime(skill.updatedAt)));
+  dom.skillDetail.appendChild(head);
+
+  const form = create('div', 'skill-form');
+  const name = textInput(skill.name);
+  name.dataset.skillField = 'name';
+  form.appendChild(makeSkillField('名称', name));
+  const description = create('textarea', 'input textarea skill-input');
+  description.rows = 2;
+  description.value = skill.description || '';
+  description.dataset.skillField = 'description';
+  form.appendChild(makeSkillField('说明', description));
+
+  const inputsHead = create('div', 'skill-section-head');
+  inputsHead.appendChild(create('span', '', '输入（inputs）'));
+  const addInput = create('button', 'text-button', '添加输入');
+  addInput.type = 'button';
+  addInput.dataset.skillAction = 'add-input';
+  inputsHead.appendChild(addInput);
+  form.appendChild(inputsHead);
+  const inputsBox = create('div', 'skill-inputs');
+  for (const input of skill.inputs || []) addSkillInputRow(inputsBox, input);
+  form.appendChild(inputsBox);
+
+  const stepsHead = create('div', 'skill-section-head');
+  stepsHead.appendChild(create('span', '', '步骤（按执行顺序）'));
+  form.appendChild(stepsHead);
+  const stepTable = create('div', 'skill-steps');
+  (skill.steps || []).forEach((step, index) => {
+    const node = create('div', 'skill-step');
+    node.dataset.stepIndex = String(index);
+    const title = create('div', 'skill-step-head');
+    title.appendChild(create('span', 'skill-step-idx', '#' + (index + 1)));
+    title.appendChild(create('span', 'skill-step-type', step.type));
+    node.appendChild(title);
+    if (step.type === 'confirm') {
+      node.appendChild(create('div', 'skill-list-meta', step.question || '确认步骤'));
+    } else {
+      if ('text' in step || step.type === 'click' || step.type === 'type') {
+        const text = textInput(step.text == null ? '' : step.text);
+        text.dataset.stepField = 'text';
+        node.appendChild(makeSkillField('text', text));
+      }
+      if (step.type === 'click' || step.type === 'type') {
+        const selector = textInput(step.selector == null ? '' : step.selector);
+        selector.dataset.stepField = 'selector';
+        node.appendChild(makeSkillField('selector', selector));
+      }
+      if (step.type === 'scroll' || step.type === 'wait') {
+        const info = step.type === 'scroll' ? 'dy = ' + step.dy : 'ms = ' + step.ms;
+        node.appendChild(create('div', 'skill-list-meta', info));
+      }
+      const say = textInput(step.say == null ? '' : step.say);
+      say.dataset.stepField = 'say';
+      node.appendChild(makeSkillField('say', say));
+      const retry = create('select', 'input skill-input');
+      retry.dataset.stepField = 'retry';
+      for (const value of ['safe', 'never', 'safe_with_verify']) {
+        const option = create('option', '', value === 'safe' ? 'safe（默认重试一次）' : value === 'never' ? 'never（不重试）' : 'safe_with_verify（确认已生效就不重试）');
+        option.value = value;
+        retry.appendChild(option);
+      }
+      retry.value = step.retry === 'never' || step.retry === 'safe_with_verify' ? step.retry : 'safe';
+      node.appendChild(makeSkillField('retry', retry));
+      const expect = step.expect || {};
+      const expectBox = create('div', 'skill-expect');
+      const expectSelector = textInput(expect.selector == null ? '' : expect.selector);
+      expectSelector.dataset.stepField = 'expect.selector';
+      makeExpectField(expectBox, 'expect.selector', expectSelector);
+      const expectState = create('select', 'input skill-input');
+      expectState.dataset.stepField = 'expect.state';
+      for (const value of ['present', 'absent']) {
+        const option = create('option', '', value);
+        option.value = value;
+        expectState.appendChild(option);
+      }
+      expectState.value = expect.state === 'absent' ? 'absent' : 'present';
+      makeExpectField(expectBox, 'expect.state', expectState);
+      const expectText = textInput(expect.text == null ? '' : expect.text);
+      expectText.dataset.stepField = 'expect.text';
+      makeExpectField(expectBox, 'expect.text', expectText);
+      const expectCount = textInput(expect.count == null ? '' : expect.count);
+      expectCount.dataset.stepField = 'expect.count';
+      expectCount.type = 'number';
+      expectCount.min = '0';
+      makeExpectField(expectBox, 'expect.count', expectCount);
+      const expectTimeout = textInput(expect.timeoutMs == null ? 2500 : expect.timeoutMs);
+      expectTimeout.dataset.stepField = 'expect.timeoutMs';
+      expectTimeout.type = 'number';
+      expectTimeout.min = '200';
+      expectTimeout.max = '10000';
+      makeExpectField(expectBox, 'expect.timeoutMs', expectTimeout);
+      node.appendChild(expectBox);
+    }
+    stepTable.appendChild(node);
+  });
+  form.appendChild(stepTable);
+
+  const actions = create('div', 'skill-form-actions');
+  const save = create('button', 'primary-button', '保存修改');
+  save.type = 'button';
+  save.dataset.skillAction = 'save';
+  if (state.skills.saving) save.disabled = true;
+  actions.appendChild(save);
+  actions.appendChild(create('span', 'field-help', '保存会用同一套校验；失败时不会写入文件。'));
+  form.appendChild(actions);
+  const error = create('div', 'skill-form-error hidden');
+  form.appendChild(error);
+  dom.skillDetail.appendChild(form);
+
+  const runsHead = create('div', 'skill-section-head');
+  runsHead.appendChild(create('span', '', '最近的运行（runs.jsonl）'));
+  dom.skillDetail.appendChild(runsHead);
+  const runsList = create('ul', 'skill-runs');
+  if (!runs.length) {
+    runsList.appendChild(create('li', 'skills-empty', '还没有回放记录。'));
+  }
+  for (const run of runs.slice().reverse()) {
+    const li = create('li', 'skill-run' + (run.ok ? ' ok' : ' bad'));
+    const step = run.failedStep ? ' 第 ' + run.failedStep + ' 步' : '';
+    const reason = run.reason || run.code || '';
+    li.textContent = formatDateTime(run.at) + ' · ' + (run.ok ? '成功' : '失败') + step
+      + (reason ? ' · ' + reason : '')
+      + (run.note ? ' · ' + truncate(run.note, 80) : '');
+    runsList.appendChild(li);
+  }
+  dom.skillDetail.appendChild(runsList);
+}
+
+function collectSkillEdit() {
+  const root = dom.skillDetail;
+  const detail = state.skills.detail;
+  if (!root || !detail) return null;
+  const name = root.querySelector('[data-skill-field="name"]');
+  const description = root.querySelector('[data-skill-field="description"]');
+  const inputs = Array.from(root.querySelectorAll('.skill-input-row')).map((row) => {
+    const key = row.querySelector('[data-input-field="key"]').value.trim();
+    const label = row.querySelector('[data-input-field="label"]').value.trim();
+    const exampleValue = row.querySelector('[data-input-field="example"]').value;
+    const out = { key: key, label: label };
+    if (exampleValue !== '') out.example = exampleValue;
+    return out;
+  }).filter((row) => row.key !== '' || row.label !== '' || row.example !== undefined);
+  const steps = Array.from(root.querySelectorAll('.skill-step')).map((node) => {
+    const index = Number(node.dataset.stepIndex);
+    const original = detail.skill.steps[index] || {};
+    const step = JSON.parse(JSON.stringify(original));
+    const field = (name) => node.querySelector('[data-step-field="' + name + '"]');
+    if (step.type === 'confirm') {
+      const say = field('say');
+      if (say) {
+        if (say.value.trim()) step.say = say.value.trim();
+        else delete step.say;
+      }
+      return step;
+    }
+    const text = field('text');
+    const selector = field('selector');
+    if (text) {
+      if (text.value !== '' || step.type === 'type') step.text = text.value;
+      else delete step.text;
+    }
+    if (selector) {
+      if (selector.value !== '' || step.type === 'type') step.selector = selector.value;
+      else delete step.selector;
+    }
+    const say = field('say');
+    if (say) {
+      if (say.value.trim()) step.say = say.value.trim();
+      else delete step.say;
+    }
+    const retry = field('retry');
+    if (retry) step.retry = retry.value;
+    const expectSelector = field('expect.selector');
+    if (expectSelector) {
+      const expect = {
+        selector: expectSelector.value.trim(),
+        state: field('expect.state') && field('expect.state').value === 'absent' ? 'absent' : 'present'
+      };
+      const expectText = field('expect.text');
+      if (expectText && expectText.value !== '') expect.text = expectText.value;
+      const expectCount = field('expect.count');
+      if (expectCount && expectCount.value !== '') expect.count = Number(expectCount.value);
+      const expectTimeout = field('expect.timeoutMs');
+      if (expectTimeout && expectTimeout.value !== '') expect.timeoutMs = Number(expectTimeout.value);
+      step.expect = expect;
+    }
+    return step;
+  });
+  return {
+    name: name ? name.value : detail.skill.name,
+    description: description ? description.value : detail.skill.description,
+    inputs: inputs,
+    steps: steps
+  };
+}
+
+function saveSkillDetailForm() {
+  const detail = state.skills.detail;
+  if (!detail || state.skills.saving) return;
+  const edit = collectSkillEdit();
+  if (!edit) return;
+  if (!sendJson({ type: 'skill_save', id: detail.skill.id, ...edit })) {
+    showToast('本地通道没有连上，技能没有保存。', 'error');
+    return;
+  }
+  state.skills.saving = true;
+  const save = dom.skillDetail.querySelector('[data-skill-action="save"]');
+  if (save) save.disabled = true;
+}
+
+function setSkillFormError(text) {
+  const error = dom.skillDetail && dom.skillDetail.querySelector('.skill-form-error');
+  if (!error) { if (text) showToast(text, 'error'); return; }
+  error.textContent = text || '';
+  error.classList.toggle('hidden', !text);
+}
+
+function handleSkillSaveResult(message) {
+  const id = typeof message.id === 'string' ? message.id : '';
+  state.skills.saving = false;
+  if (message.ok === true && message.skill && typeof message.skill === 'object') {
+    if (state.skills.selectedId === id) {
+      state.skills.detail = {
+        skill: message.skill,
+        runs: state.skills.detail ? state.skills.detail.runs : []
+      };
+      renderSkillDetail();
+    }
+    requestSkillsList();
+    showToast('技能已保存（第 ' + (message.skill.revision || 1) + ' 版）。');
+    return;
+  }
+  const problems = Array.isArray(message.problems) ? message.problems : [];
+  const text = problems.length
+    ? problems.map((problem) => (problem.step ? '第 ' + problem.step + ' 步 ' : '') + '[' + (problem.code || 'error') + '] ' + (problem.message || '')).join('\n')
+    : '技能没有保存。';
+  const save = dom.skillDetail && dom.skillDetail.querySelector('[data-skill-action="save"]');
+  if (save) save.disabled = false;
+  setSkillFormError(text);
+  showToast('技能没有保存：' + (problems[0] && problems[0].code ? problems[0].code : '校验失败'), 'error');
+}
+
+/* ------------------------------------------------------------------ */
 /* Drawers                                                             */
 /* ------------------------------------------------------------------ */
 
 function openDrawer(id) {
   closeDrawers();
   state.openDrawerId = id;
-  const drawer = id === 'history' ? dom.historyDrawer : dom.settingsDrawer;
+  const drawer = id === 'history' ? dom.historyDrawer : id === 'skills' ? dom.skillsDrawer : dom.settingsDrawer;
   drawer.classList.add('open');
   drawer.setAttribute('aria-hidden', 'false');
   dom.scrim.classList.remove('hidden');
   if (id === 'history') renderHistory();
   if (id === 'settings') populateSettingsForm();
+  if (id === 'skills') {
+    renderSkillsList();
+    renderSkillDetail();
+    requestSkillsList();
+  }
   const close = drawer.querySelector('[data-close-drawer]');
   if (close) close.focus();
 }
 
 function closeDrawers() {
   state.openDrawerId = '';
-  dom.historyDrawer.classList.remove('open');
-  dom.settingsDrawer.classList.remove('open');
-  dom.historyDrawer.setAttribute('aria-hidden', 'true');
-  dom.settingsDrawer.setAttribute('aria-hidden', 'true');
+  for (const drawer of [dom.historyDrawer, dom.settingsDrawer, dom.skillsDrawer]) {
+    if (!drawer) continue;
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+  }
   dom.scrim.classList.add('hidden');
 }
 
@@ -2013,6 +3310,7 @@ function readSettingsForm() {
     detectDesktop: dom.settingDetectDesktop.checked,
     allowCapture: dom.settingAllowCapture.checked,
     allowPageActions: dom.settingAllowPageActions.checked,
+    escalationSensitivity: state.settings.escalationSensitivity,
     channelToken: dom.settingChannelToken.value
   });
 }
@@ -2073,8 +3371,41 @@ function bindEvents() {
   dom.newConversationButton.addEventListener('click', newChat);
   dom.historyButton.addEventListener('click', () => openDrawer('history'));
   dom.settingsButton.addEventListener('click', () => openDrawer('settings'));
+  if (dom.skillsButton) dom.skillsButton.addEventListener('click', () => openDrawer('skills'));
+  if (dom.skillDetail) {
+    dom.skillDetail.addEventListener('click', (event) => {
+      const action = event.target && event.target.closest ? event.target.closest('[data-skill-action]') : null;
+      if (!action) return;
+      const kind = action.getAttribute('data-skill-action');
+      if (kind === 'add-input') {
+        const box = dom.skillDetail.querySelector('.skill-inputs');
+        if (box) addSkillInputRow(box, {});
+      } else if (kind === 'remove-input') {
+        const row = action.closest('.skill-input-row');
+        if (row) row.remove();
+      } else if (kind === 'save') {
+        saveSkillDetailForm();
+      }
+    });
+  }
   dom.reconnectButton.addEventListener('click', manualReconnect);
   dom.settingsReconnectButton.addEventListener('click', manualReconnect);
+  dom.recordingToggle.addEventListener('click', () => {
+    if (state.recording.active) void stopRecording(false);
+    else void startRecording();
+  });
+  dom.recordingDistill.addEventListener('click', () => distillRecordingDraft());
+  dom.recordingSave.addEventListener('click', saveRecordingDraft);
+  dom.recordingDiscard.addEventListener('click', discardRecordingDraft);
+  if (dom.recordingUpdateSkill) {
+    dom.recordingUpdateSkill.addEventListener('click', () => {
+      const existing = state.recording.pendingExisting;
+      if (existing && existing.id) distillRecordingDraft({ updateSkillId: existing.id });
+    });
+  }
+  if (dom.recordingSaveNewSkill) {
+    dom.recordingSaveNewSkill.addEventListener('click', () => distillRecordingDraft({ saveNew: true }));
+  }
 
   dom.composerInput.addEventListener('input', autoResizeComposer);
   dom.composerInput.addEventListener('compositionstart', () => { state.composition = true; });
@@ -2086,6 +3417,7 @@ function bindEvents() {
     }
   });
   dom.selectionButton.addEventListener('click', () => { void readCurrentSelection({ quiet: false }); });
+  if (dom.askCooButton) dom.askCooButton.addEventListener('click', requestOperatorEscalation);
 
   dom.scrim.addEventListener('click', closeDrawers);
   $$('[data-close-drawer]').forEach((button) => button.addEventListener('click', closeDrawers));
@@ -2162,6 +3494,9 @@ function bindEvents() {
   });
 
   window.addEventListener('beforeunload', () => {
+    if (state.recording.active) {
+      try { void chrome.runtime.sendMessage({ type: 'coopanion:record-stop' }); } catch (err) { /* ignore */ }
+    }
     state.intentionalClose = true;
     clearInterval(state.channelStateTimer);
     removeChannelState();
@@ -2182,7 +3517,19 @@ function bindEvents() {
 
 async function init() {
   state.settings = await getSettings();
+  // Load the operator's persisted dial before any trigger can decide to escalate.
+  state.settings = Object.assign({}, state.settings, {
+    escalationSensitivity: await loadEscalationSensitivity(chrome.storage.local, STORAGE.settings)
+  });
+  let escalationLabel = '';
+  try { escalationLabel = chrome.i18n.getMessage('askCooToLook'); } catch (err) { escalationLabel = ''; }
+  if (dom.askCooButton) {
+    dom.askCooButton.textContent = escalationLabel || '让 Coo 看看';
+    dom.askCooButton.title = dom.askCooButton.textContent;
+    dom.askCooButton.setAttribute('aria-label', dom.askCooButton.textContent);
+  }
   applyTheme();
+  renderRecording();
   populateSettingsForm();
   dom.versionText.textContent = 'v' + (chrome.runtime.getManifest().version || Config.VERSION);
 

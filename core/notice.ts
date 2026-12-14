@@ -31,21 +31,30 @@
  * `menuTold` beside it says the menu's change needs no telling any more, and is written the same way.
  */
 import { existsSync, readdirSync } from 'node:fs';
-import { asRecord, field, readState, writeState } from './state-file.ts';
+import { asRecord, field, isRecord, readState, writeState } from './state-file.ts';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Logger, ToolDef, ToolOutcome, World, WorldWebUiDecl, WorldHost } from 'cortico/core/types.ts';
 import type { Language } from 'cortico/core/language.ts';
-import { readTextFile } from 'cortico/core/util.ts';
+import { nowIso, readTextFile } from 'cortico/core/util.ts';
 import { describeTools, type WorldDefinition, type WorldDescribe, type WorldSection } from 'cortico/world.ts';
 import { DESKTOP_PET_DEFAULTS, MAX_HOVER_BUTTONS, SELF_KEYS, hoverButtonList, petText, selfAdjustMode } from 'cortico-world-desktop-pet';
 import { ALARM_TOOL_DECLS, Alarms, type Alarm } from './alarms.ts';
 import {
-  actStepLog, BrowserActError, MAX_ACT_STEPS, MAX_ACT_WAIT_MS, parseBrowserActSteps, type BrowserActResult, type BrowserActStep,
+  actStepLog, BrowserActError, MAX_ACT_STEPS, MAX_ACT_WAIT_MS, parseBrowserActFromStep, parseBrowserActSteps, type ActGuard, type BrowserActResult,
+  type BrowserActStep, type BrowserActStepResult,
 } from './browser-channel.ts';
 import type { GuideEnd } from './guide.ts';
 import { coreText } from './i18n/index.ts';
 import { modelLanguage, type ModelLanguage } from './language.ts';
+import { appendWakeRecord } from './browser-chat.ts';
+import { BrowserEscalationQueue, clampSensitivity, type EscalationResult } from './browser-escalation.ts';
+import { listSkills, readSkill, SkillError, type Skill, type SkillIndexEntry, type SkillStep } from './skills.ts';
+import { distillDraftToSkill, type DistillDeps, type DistillToSkillResult } from './skill-distill.ts';
+import { runSkill, type ReplayDeps, type ReplayOutcome } from './skill-replay.ts';
+import {
+  appendRun, computeStale, readRuns, summariseRuns, updateSkillHistory, type SkillRun,
+} from './skill-runs.ts';
 import { panelText } from './webui/strings.ts';
 
 export const NOTICE_ID = 'coopanion';
@@ -77,7 +86,15 @@ export interface NoticeAssembly {
   /** The introduction is running and makes its own changes. */
   guiding: () => boolean;
   /** Runs page-action steps in the connected extension; absent outside the app's own assembly. */
-  browserAct?: (steps: readonly BrowserActStep[]) => Promise<BrowserActResult>;
+  browserAct?: (steps: readonly BrowserActStep[], signal?: AbortSignal, fromStep?: number, guard?: ActGuard) => Promise<BrowserActResult>;
+  /** The skills directory; absent outside the app's own assembly, which hides the skill tool. */
+  skillsDirectory?: () => string;
+  /** One tool-less model turn for distilling a recorded draft; absent outside the app's own assembly. */
+  complete?: DistillDeps['complete'];
+  /** `<rootDir>` for browser-chat day files (chat log and wake-up audit lines); absent in tests. */
+  browserChatRoot?: () => string;
+  /** Injected clock (ms since epoch) for tests. */
+  now?: () => number;
   /** Where a page action is logged, in the channel's own log when the app assembles it; absent in tests. */
   log?: Logger;
   /** Rebuilds the session's system prefix when a World's tools no longer match it; resolves once they do. */
@@ -441,9 +458,40 @@ export class NoticeWorld implements World {
   private menuNews = false;
 
   private readonly alarms: Alarms;
+  private readonly escalations: BrowserEscalationQueue;
 
   constructor(private readonly a: NoticeAssembly, private readonly timezone: string) {
     this.alarms = new Alarms(a.alarmsFile, timezone, () => this.language);
+    this.escalations = new BrowserEscalationQueue({
+      now: () => this.a.now?.() ?? Date.now(),
+      sensitivity: () => this.a.read('browser.escalation.sensitivity'),
+      push: (wake) => {
+        const first = wake.items[0];
+        this.host?.pushDeferred({
+          type: 'coopanion.browserEscalation',
+          origin: 'internal',
+          meta: {
+            why: first?.why ?? wake.why,
+            excerpt: first?.excerpt ?? '',
+            at: first?.at ?? wake.at,
+            sessionId: first?.sessionId ?? '',
+            reason: first?.reason ?? '',
+            sensitivity: clampSensitivity(this.a.read('browser.escalation.sensitivity')),
+            items: wake.items.length,
+            truncated: wake.truncated,
+          },
+          render: () => wake.text,
+        }, { trigger: 'flush' });
+      },
+      logWake: (wake) => {
+        const root = this.a.browserChatRoot?.();
+        if (!root) return;
+        const result = appendWakeRecord(root, {
+          at: wake.at, why: wake.why, count: wake.items.length, truncated: wake.truncated,
+        });
+        if (!result.ok) this.a.log?.warn('browser escalation wake log failed', { problem: result.problem });
+      },
+    });
   }
 
   /** The model-text language of the app language as it is now. */
@@ -474,25 +522,37 @@ export class NoticeWorld implements World {
   tools(): ToolDef[] {
     const own = this.alarms.tools();
     if (!this.a.browserAct) return own;
-    return [...own, { ...BROWSER_ACT_DECL, handler: (args) => this.runBrowserAct(args) }];
+    const tools: ToolDef[] = [...own, { ...BROWSER_ACT_DECL, handler: (args, ctx) => this.runBrowserAct(args, ctx.signal) }];
+    if (this.a.skillsDirectory) {
+      tools.push({ ...BROWSER_SKILL_DECL, handler: (args, ctx) => this.runBrowserSkill(args, ctx.signal) });
+    }
+    return tools;
   }
 
   /** The agent's page-action call: validate first, then hand the steps to the extension. */
-  private async runBrowserAct(args: Record<string, unknown>): Promise<ToolOutcome> {
+  private async runBrowserAct(args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolOutcome> {
     const t = BROWSER_ACT_TEXT[this.language];
     const log = this.a.log;
     let steps: BrowserActStep[];
+    let fromStep: number;
     try {
       steps = parseBrowserActSteps(args.steps);
+      fromStep = parseBrowserActFromStep(args.fromStep, steps.length);
     } catch (err) {
-      log?.warn('browser act refused: the steps are invalid', { err });
+      log?.warn('browser act refused: the call is invalid', { err });
       return { text: t.badSteps(err instanceof Error ? err.message : String(err)), failed: true };
     }
     // The call, with the plan; the channel logs each step's result as it comes back.
-    log?.info('browser act', { count: steps.length, plan: steps.map((step, index) => actStepLog(step, index)) });
+    log?.info('browser act', { count: steps.length, fromStep, plan: steps.map((step, index) => actStepLog(step, index)) });
     try {
-      const result = await this.a.browserAct!(steps);
-      const lines = result.steps.map((step) => `- ${step.index + 1}. ${step.ok ? '✓' : '✗'} ${step.note}`);
+      const result = await this.a.browserAct!(steps, signal, fromStep);
+      if (!result.ok && result.steps.length === 0 && result.code) {
+        log?.info('browser act stopped before a step', { code: result.code, rule: result.rule });
+        return { text: t.error(result.code), failed: true };
+      }
+      const lines = result.steps.map((step) => !step.ok && (step.code === 'expect_failed' || step.code === 'target_not_found')
+        ? `- ${t.scene(step)}`
+        : `- ${step.index + 1}. ${step.ok ? '✓' : '✗'} ${step.note}`);
       log?.info('browser act finished', {
         ok: result.ok, count: result.steps.length, failed: result.steps.filter((step) => !step.ok).map((step) => step.index),
       });
@@ -505,6 +565,189 @@ export class NoticeWorld implements World {
       log?.warn('browser act failed', { code });
       return { text: t.error(code), failed: true };
     }
+  }
+
+  /** The agent's skill call: list, run one through the act path, or explain what is not built yet. */
+  private async runBrowserSkill(args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolOutcome> {
+    const action = typeof args.action === 'string' ? args.action : '';
+    if (action === 'list') {
+      try {
+        return { text: this.skillListText(this.skillEntries()) };
+      } catch (err) {
+        this.a.log?.warn('browser skill list failed', { err });
+        return { text: `[browser_skill 没执行] 读不到技能目录：${errorMessage(err)}`, failed: true };
+      }
+    }
+    if (action === 'distill') {
+      const draftId = typeof args.draftId === 'string' ? args.draftId.trim() : '';
+      if (!draftId) return { text: '[browser_skill 没执行] distill 需要 draftId。', failed: true };
+      if (!this.a.complete) return { text: '[browser_skill 没执行] 没有可用的模型，草稿没有整理。', failed: true };
+      const hint = typeof args.hint === 'string' && args.hint.trim() ? args.hint.trim().slice(0, 500) : undefined;
+      const dir = this.a.skillsDirectory!();
+      let result: DistillToSkillResult;
+      try {
+        result = await distillDraftToSkill({ complete: this.a.complete }, dir, draftId, hint);
+      } catch (err) {
+        this.a.log?.warn('browser skill distill failed', { draftId, err });
+        return { text: `[browser_skill 没执行] 整理草稿失败：${errorMessage(err)}`, failed: true };
+      }
+      this.a.log?.info('browser skill distilled', {
+        draftId, ok: result.ok, skillId: result.skillId, problems: result.problems.map((problem) => problem.code),
+      });
+      return this.distillOutcomeText(draftId, result);
+    }
+    if (action === 'save' || action === 'delete') {
+      return {
+        text: action === 'save'
+          ? '[browser_skill 未执行] save 还没实现：技能要由人看过、改过之后再保存。'
+          : '[browser_skill 未执行] delete 还没实现：请在技能列表里删除。',
+        failed: true,
+      };
+    }
+    if (action !== 'run') {
+      return { text: '[browser_skill 没执行] action 只能是 list、run、distill、save 或 delete。', failed: true };
+    }
+    const id = typeof args.id === 'string' ? args.id.trim() : '';
+    if (!id) return { text: '[browser_skill 没执行] run 需要技能 id。', failed: true };
+    const values = skillValues(args.values);
+    if (values === null) return { text: '[browser_skill 没执行] values 必须是字符串值组成的对象。', failed: true };
+    const dir = this.a.skillsDirectory!();
+    let skill: Skill;
+    try {
+      skill = readSkill(dir, id);
+    } catch (err) {
+      this.a.log?.warn('browser skill not read', { id, err });
+      return { text: `[browser_skill 没执行] 读不到技能 ${id}：${errorMessage(err)}`, failed: true };
+    }
+    const priorRuns = readRuns(dir, id);
+    const staleBefore = skill.stale === true || computeStale(priorRuns);
+    const staleCount = summariseRuns(priorRuns).consecutiveFailures;
+    const staleLine = staleBefore
+      ? (staleCount > 0 ? `这个技能连续 ${staleCount} 次回放失败，建议重录。` : '这个技能连续回放失败，建议重录。')
+      : '';
+    const deps: ReplayDeps = {
+      act: (steps, fromStep, guard, actSignal) => this.a.browserAct!(steps, actSignal, fromStep, guard),
+    };
+    let outcome: ReplayOutcome;
+    try {
+      outcome = await runSkill(deps, skill, values, { signal });
+    } catch (err) {
+      this.a.log?.warn('browser skill did not run', { id, err });
+      const why = err instanceof SkillError && err.code === 'missing_input'
+        ? `缺少输入：${err.message}`
+        : errorMessage(err);
+      const code = err instanceof SkillError ? err.code : 'error';
+      try {
+        appendRun(dir, id, {
+          at: nowIso(this.timezone),
+          appVersion: this.a.version,
+          ok: false,
+          stepsRun: 0,
+          totalSteps: skill.steps.length,
+          failedStep: null,
+          code,
+          note: why,
+          inputs: Object.keys(values),
+        });
+        updateSkillHistory(dir, id);
+      } catch (historyErr) {
+        this.a.log?.warn('browser skill run history failed', { id, err: historyErr });
+      }
+      return { text: `[browser_skill 没执行] 「${skill.name}」：${why}`, failed: true };
+    }
+    try {
+      appendRun(dir, id, this.skillRunRecord(skill, values, outcome));
+      updateSkillHistory(dir, id);
+    } catch (err) {
+      this.a.log?.warn('browser skill run history failed', { id, err });
+    }
+    this.a.log?.info('browser skill finished', {
+      id, ok: outcome.ok, code: outcome.code, failedStep: outcome.failedStep, steps: outcome.steps.length,
+    });
+    const result = this.skillOutcomeText(skill, outcome);
+    if (staleLine) result.text = `${staleLine}\n${result.text}`;
+    return result;
+  }
+
+  /** One run record for the history file; inputs are keys only, never values. */
+  private skillRunRecord(skill: Skill, values: Record<string, string>, outcome: ReplayOutcome): SkillRun {
+    const totalSteps = skill.steps.length;
+    const failedStep = outcome.ok ? null : (outcome.failedStep !== undefined ? outcome.failedStep + 1 : null);
+    const failedSkillStep = failedStep !== null ? skill.steps[failedStep - 1] : undefined;
+    const stepsRun = outcome.ok ? totalSteps : failedStep !== null ? Math.min(totalSteps, failedStep) : 0;
+    const expected = failedSkillStep && failedSkillStep.type !== 'confirm' ? failedSkillStep.expect : outcome.expected;
+    return {
+      at: nowIso(this.timezone),
+      appVersion: this.a.version,
+      ok: outcome.ok,
+      stepsRun,
+      totalSteps,
+      failedStep,
+      ...(failedSkillStep ? { failedType: failedSkillStep.type } : {}),
+      ...(outcome.code ? { code: outcome.code } : {}),
+      ...(outcome.reason ? { reason: outcome.reason } : {}),
+      ...(expected !== undefined ? { expected } : {}),
+      ...(outcome.observed !== undefined ? { observed: outcome.observed } : {}),
+      ...(outcome.note || !outcome.ok ? { note: outcome.note ?? outcome.message } : {}),
+      inputs: Object.keys(values),
+    };
+  }
+
+  /** The skill files, or an empty list before the directory exists; a read never creates it. */
+  private skillEntries(): SkillIndexEntry[] {
+    const dir = this.a.skillsDirectory!();
+    return existsSync(dir) ? listSkills(dir).skills : [];
+  }
+
+  private skillListText(entries: readonly SkillIndexEntry[]): string {
+    if (!entries.length) return '[browser_skill] 还没有技能。';
+    const lines = [`[browser_skill] 有 ${entries.length} 个技能：`];
+    for (const entry of entries) {
+      lines.push(`- ${entry.id} 「${entry.name}」 ${entry.origin}${entry.stale ? '（该重录）' : ''}`);
+    }
+    return lines.join('\n');
+  }
+
+  /** One Chinese line per step; a failure stops here with the scene and never claims success. */
+  private distillOutcomeText(draftId: string, result: DistillToSkillResult): ToolOutcome {
+    if (result.ok && result.skillId) {
+      const lines = [`[browser_skill] 已把草稿 ${draftId} 存成技能 ${result.skillId}${result.name ? `「${result.name}」` : ''}：`];
+      result.steps.forEach((step, index) => lines.push(`- ${index + 1}. ${describeSkillStep(step)}`));
+      if (result.warnings.length) lines.push(`提醒：${result.warnings.join('；')}`);
+      lines.push('问题：无');
+      return { text: lines.join('\n') };
+    }
+    const lines = [`[browser_skill 没存成] 草稿 ${draftId} 还是草稿，没有写入技能：`];
+    if (!result.problems.length) lines.push('- 没有可保存的结果');
+    for (const problem of result.problems) {
+      const where = problem.step ? `第 ${problem.step} 步 ` : '';
+      lines.push(`- ${where}[${problem.code}] ${problem.message}`);
+    }
+    lines.push('草稿保留在 skills/.drafts/ 里，可以改了再试。');
+    return { text: lines.join('\n'), failed: true };
+  }
+
+  /** One Chinese line per step; a failure stops here with the scene and never claims success. */
+  private skillOutcomeText(skill: Skill, outcome: ReplayOutcome): ToolOutcome {
+    const head = `「${skill.name}」`;
+    if (outcome.ok && outcome.steps.length) {
+      const lines = [`[browser_skill] ${head}已完成 ${outcome.steps.length} 步：`];
+      for (const step of outcome.steps) lines.push(`- ${step.index + 1}. ${step.ok ? '✓' : '✗'} ${step.note}`);
+      return { text: lines.join('\n') };
+    }
+    if (outcome.ok) {
+      return { text: `[browser_skill 未完成] ${head}没有返回每一步的结果，不能算完成。`, failed: true };
+    }
+    if (outcome.failedStep === undefined) {
+      return { text: `[browser_skill 没执行] ${head}没有开始：${outcome.message}`, failed: true };
+    }
+    const lines = [`[browser_skill 未完成] ${head}停在第 ${outcome.failedStep + 1} 步：`];
+    for (const step of outcome.steps) {
+      const mark = step.ok ? '✓' : step.index === outcome.failedStep ? '✗' : '·';
+      lines.push(`- ${step.index + 1}. ${mark} ${step.note}`);
+    }
+    lines.push(`- ${outcome.message}`);
+    return { text: lines.join('\n'), failed: true };
   }
 
   async start(host: WorldHost): Promise<void> {
@@ -567,6 +810,17 @@ export class NoticeWorld implements World {
     this.host?.pushDeferred({ type: 'coopanion.guide', origin: 'internal', render: () => guideText(end, this.language) }, { trigger: 'flush' });
   }
 
+  /**
+   * One browser-side escalation: validate why, apply the sensitivity dial and the hard limits,
+   * then wake Coo through the same pushDeferred path as every other internal event.
+   */
+  browserEscalation(raw: unknown): EscalationResult {
+    if (!this.host) {
+      return { ok: false, code: 'no_host', message: 'notice world is not started', wake: null, held: this.escalations.heldCount };
+    }
+    return this.escalations.submit(raw);
+  }
+
   private record(version: string): void {
     this.state.version = version;
     writeState(this.a.stateFile, `${JSON.stringify({ version, ...(this.state.menuTold ? { menuTold: true } : {}) }, null, 2)}\n`);
@@ -575,6 +829,7 @@ export class NoticeWorld implements World {
   private tick(): void {
     const host = this.host;
     if (!host) return;
+    this.escalations.flush();
     for (const { alarm, missed } of this.alarms.takeDue(Date.now())) {
       host.pushDeferred({ type: 'coopanion.alarm', origin: 'internal', render: () => this.alarms.dueText(alarm, missed) }, { trigger: 'flush' });
     }
@@ -634,11 +889,38 @@ export class NoticeWorld implements World {
   }
 }
 
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/** One saved skill step in a short human line: its say, its type and where it points. */
+function describeSkillStep(step: SkillStep): string {
+  if (step.type === 'confirm') return `确认：${step.question || '继续？'}`;
+  const say = step.say ? `${step.say} ` : '';
+  const target = step.type === 'click'
+    ? (step.selector || step.text || '')
+    : ('selector' in step ? step.selector : '');
+  return `${say}（${step.type}${target ? ` ${target}` : ''}）`;
+}
+
+/** Skill inputs from the model's JSON; scalar values are stringified, nested ones are refused. */
+function skillValues(raw: unknown): Record<string, string> | null {
+  if (raw === undefined || raw === null) return {};
+  if (!isRecord(raw)) return null;
+  const values: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string') values[key] = value;
+    else if (typeof value === 'number' || typeof value === 'boolean') values[key] = String(value);
+    else return null;
+  }
+  return values;
+}
+
 /** The one page-action tool; both switches gate it at run time. */
 const BROWSER_ACT_DECL: Omit<ToolDef, 'handler'> = {
   name: 'browser_act',
   tags: ['act'],
-  description: 'Act in the connected Coopanion Edge extension on the current page. Steps run in order: click by CSS selector or visible text, type into a field, scroll, wait, go back or forward. The extension shows every step in its side panel. It never fills password, card or payment fields and never acts on file:// pages. This works only when the person enabled page actions in both the desktop settings and the extension; otherwise the call fails. It returns one line per step.',
+  description: 'Act in the connected Coopanion Edge extension on the current page. Steps run in order: click by CSS selector or visible text, type into a field, scroll, wait, go back or forward, or ask the person to confirm. A step may carry an expect: the extension then waits in the page for that condition and, if it does not hold, retries the step once before reporting the page it saw. A confirm step asks the person in a bubble; continue runs the next step, skip skips it, and stop ends the action. fromStep resumes at that step index without replaying earlier steps. The extension shows every step in its side panel. It never fills password, card or payment fields and never acts on file:// pages. This works only when the person enabled page actions in both the desktop settings and the extension; otherwise the call fails. It returns one line per step.',
   parameters: {
     type: 'object',
     properties: {
@@ -650,20 +932,99 @@ const BROWSER_ACT_DECL: Omit<ToolDef, 'handler'> = {
         items: {
           type: 'object',
           properties: {
-            type: { type: 'string', enum: ['click', 'type', 'scroll', 'wait', 'back', 'forward'] },
+            type: { type: 'string', enum: ['click', 'type', 'scroll', 'wait', 'back', 'forward', 'confirm'] },
             selector: { type: 'string', description: 'CSS selector of the element to click or type into.' },
             text: { type: 'string', description: 'click without a selector: the visible text to find. type: the text to enter.' },
             submit: { type: 'boolean', description: 'type only: submit the form after entering the text.' },
             dy: { type: 'number', description: 'scroll: pixels, positive down.' },
             ms: { type: 'number', minimum: 0, maximum: MAX_ACT_WAIT_MS, description: 'wait: milliseconds.' },
+            question: { type: 'string', maxLength: 200, description: 'confirm: the question to ask the person.' },
+            note: { type: 'string', maxLength: 500, description: 'confirm: the detail shown under the question.' },
+            expect: {
+              type: 'object',
+              description: 'After the step, wait in the page for this condition; if it does not hold after one retry, the step fails with the page it saw.',
+              properties: {
+                selector: { type: 'string', maxLength: 1000, description: 'CSS selector to watch.' },
+                state: { type: 'string', enum: ['present', 'absent'], description: 'present by default: wait for it to appear; absent: wait for it to disappear.' },
+                count: { type: 'integer', minimum: 0, description: 'Exact number of visible matches.' },
+                text: { type: 'string', description: 'The matched element\'s visible text must contain this.' },
+                timeoutMs: { type: 'number', minimum: 200, maximum: 10000, description: 'How long to wait; default 2500.' },
+              },
+              required: ['selector'],
+            },
           },
           required: ['type'],
         },
       },
+      fromStep: { type: 'integer', minimum: 0, description: '0-based step index to start at; earlier steps are not replayed.' },
     },
     required: ['steps'],
   },
 };
+
+/** List, run, save or delete a saved page skill; running uses the same act path as browser_act. */
+const BROWSER_SKILL_DECL: Omit<ToolDef, 'handler'> = {
+  name: 'browser_skill',
+  tags: ['act'],
+  description: '列出、蒸馏或回放已保存的网页技能。action=list 列出技能（id、名称、录制站点、是否该重录）；action=distill 把一份录好的草稿（draftId）交给模型整理成技能，校验通过才写入，不通过时一个文件都不写、保留草稿并报出第几步和原因；action=run 按 id 回放一个技能，values 里的字符串按 {{key}} 占位符填进步骤，回放前会检查录制站点和登录页/支付页，换站点先请人确认；save 和 delete 还没实现，会说明。回放每步报告做了什么，遇到第一个失败就停下并给出页面现场，不会整套重试，也不会跳过失败步骤。',
+  parameters: {
+    type: 'object',
+    properties: {
+      action: { type: 'string', enum: ['list', 'run', 'distill', 'save', 'delete'], description: 'list 列出；distill 把草稿整理成技能；run 回放；save 和 delete 尚未实现。' },
+      id: { type: 'string', description: 'run、save、delete 的技能 id，例如 skill_20261214_001。' },
+      draftId: { type: 'string', description: 'distill：草稿 id，例如 draft_m1abc_xyz123。' },
+      hint: { type: 'string', maxLength: 500, description: 'distill 可选：一句「这是什么技能」，会随草稿交给模型。' },
+      values: {
+        type: 'object',
+        additionalProperties: { type: 'string' },
+        description: 'run：{{key}} 占位符的值，键是技能声明的输入名。',
+      },
+    },
+    required: ['action'],
+  },
+};
+
+/** A failed step's short line for the model: what was expected, then the scene's numbers and labels. */
+function actSceneLine(step: BrowserActStepResult, chinese: boolean): string {
+  const candidates = step.observed?.candidates ?? [];
+  const visible = candidates.filter((candidate) => candidate.visible).length;
+  const labels = candidates.map((candidate) => candidate.label).filter(Boolean).slice(0, 5);
+  const retried = step.retried ? (chinese ? '，重试过一次' : ', retried once') : '';
+  const scene = candidates.length
+    ? chinese
+      ? `；页面上有 ${candidates.length} 个候选${visible === 0 ? '，都不可见' : visible < candidates.length ? `，${visible} 个可见` : '，都可见'}${labels.length ? '：' + labels.map((label) => `「${label}」`).join('') : ''}`
+      : `; the page has ${candidates.length} candidate${candidates.length === 1 ? '' : 's'}${visible === 0 ? ', none visible' : visible < candidates.length ? `, ${visible} visible` : ', all visible'}${labels.length ? ': ' + labels.map((label) => `"${label}"`).join(', ') : ''}`
+    : '';
+  if (step.code === 'target_not_found') {
+    const note = step.note ? (chinese ? `（${step.note}）` : ` (${step.note})`) : '';
+    return chinese
+      ? `第 ${step.index + 1} 步没成${retried}：找不到要操作的元素${note}${scene}`
+      : `Step ${step.index + 1} failed${retried}: could not find the element to act on${note}${scene}`;
+  }
+  const expect = step.expected;
+  if (!expect) {
+    const note = step.note || (chinese ? '期望没有成立' : 'expectation not met');
+    return chinese ? `第 ${step.index + 1} 步没成${retried}：${note}${scene}` : `Step ${step.index + 1} failed${retried}: ${note}${scene}`;
+  }
+  const seconds = (expect.timeoutMs / 1000).toFixed(1) + 's';
+  const note = step.note && step.note !== '等待未成立' ? (chinese ? `（${step.note}）` : ` (${step.note})`) : '';
+  if (chinese) {
+    const what = [
+      `等 ${expect.selector} ${expect.state === 'absent' ? '消失' : '出现'}`,
+      expect.count !== undefined ? `正好 ${expect.count} 个` : '',
+      expect.text ? `包含「${expect.text}」` : '',
+      `${seconds} 没等到`,
+    ].filter(Boolean).join('，');
+    return `第 ${step.index + 1} 步没成${retried}：${what}${note}${scene}`;
+  }
+  const what = [
+    `waiting for ${expect.selector} to ${expect.state === 'absent' ? 'disappear' : 'appear'}`,
+    expect.count !== undefined ? `exactly ${expect.count}` : '',
+    expect.text ? `including "${expect.text}"` : '',
+    `timed out after ${seconds}`,
+  ].filter(Boolean).join(', ');
+  return `Step ${step.index + 1} failed${retried}: ${what}${note}${scene}`;
+}
 
 const BROWSER_ACT_TEXT: Record<ModelLanguage, {
   done: (n: number) => string;
@@ -671,12 +1032,14 @@ const BROWSER_ACT_TEXT: Record<ModelLanguage, {
   badSteps: (why: string) => string;
   unavailable: string;
   error: (code: string) => string;
+  scene: (step: BrowserActStepResult) => string;
 }> = {
   zh: {
     done: (n) => `[browser_act] 已完成 ${n} 步。`,
     failed: (n) => `[browser_act 未完成] ${n} 步里有失败:`,
     badSteps: (why) => `[browser_act 没执行] ${why}。`,
     unavailable: '[browser_act 没执行] 没有可用的浏览器扩展。',
+    scene: (step) => actSceneLine(step, true),
     error: (code) => ({
       page_actions_disabled: '[browser_act 没执行] 桌面端没有开启「允许 Coo 操作网页」。',
       no_extension: '[browser_act 没执行] 没有已连接的 Coopanion Edge 扩展。',
@@ -684,6 +1047,11 @@ const BROWSER_ACT_TEXT: Record<ModelLanguage, {
       timeout: '[browser_act 没完成] 扩展在限定时间内没有答复。',
       busy: '[browser_act 没执行] 另一个网页操作还在进行。',
       cancelled: '[browser_act 没完成] 操作被取消。',
+      stopped: '[browser_act 没完成] 操作已停止。',
+      origin_refused: '[browser_act 没执行] 录制站点和当前站点不同，已拒绝。',
+      unsafe_page: '[browser_act 没执行] 当前页面是登录页或支付页。',
+      guard_unavailable: '[browser_act 没执行] 没能确认当前页面是否安全。',
+      unsupported_step: '[browser_act 没执行] 当前扩展不支持这个操作里的步骤字段。',
       bad_result: '[browser_act 没完成] 扩展的回复无法识别。',
       failed: '[browser_act 没完成] 操作失败。',
     }[code] ?? `[browser_act 没完成] ${code}`),
@@ -693,6 +1061,7 @@ const BROWSER_ACT_TEXT: Record<ModelLanguage, {
     failed: (n) => `[browser_act not finished] One of the ${n} steps failed:`,
     badSteps: (why) => `[browser_act not run] ${why}.`,
     unavailable: '[browser_act not run] No browser extension is available.',
+    scene: (step) => actSceneLine(step, false),
     error: (code) => ({
       page_actions_disabled: '[browser_act not run] Page actions are off in the desktop settings.',
       no_extension: '[browser_act not run] No Coopanion Edge extension is connected.',
@@ -700,6 +1069,11 @@ const BROWSER_ACT_TEXT: Record<ModelLanguage, {
       timeout: '[browser_act not finished] The extension did not answer in time.',
       busy: '[browser_act not run] Another page action is still running.',
       cancelled: '[browser_act not finished] The action was cancelled.',
+      stopped: '[browser_act not finished] The action was stopped.',
+      origin_refused: '[browser_act not run] The recorded site and the current site differ, so it was refused.',
+      unsafe_page: '[browser_act not run] This is a login or payment page.',
+      guard_unavailable: '[browser_act not run] The page could not be checked for safety.',
+      unsupported_step: '[browser_act not run] The connected extension does not support a field in these steps.',
       bad_result: '[browser_act not finished] The extension answered in a shape it does not understand.',
       failed: '[browser_act not finished] The action failed.',
     }[code] ?? `[browser_act not finished] ${code}`),
@@ -707,11 +1081,12 @@ const BROWSER_ACT_TEXT: Record<ModelLanguage, {
 };
 
 const DESCRIBE: WorldDescribe = {
-  tools: describeTools([...ALARM_TOOL_DECLS, BROWSER_ACT_DECL], {
+  tools: describeTools([...ALARM_TOOL_DECLS, BROWSER_ACT_DECL, BROWSER_SKILL_DECL], {
     alarm_set: { zh: '给自己定一个唤醒,到时带着备注叫醒自己;可每天重复。', en: 'Sets a wake-up for itself, due with its note; it can repeat daily.' },
     alarm_list: { zh: '列出已定的唤醒。', en: 'Lists the wake-ups it has set.' },
     alarm_cancel: { zh: '取消一个唤醒。', en: 'Cancels a wake-up.' },
-    browser_act: { zh: '在已连接的 Coopanion Edge 扩展里操作当前网页:点击、输入、滚动、等待、前进或后退。', en: 'Acts on the current page in the connected Coopanion Edge extension: click, type, scroll, wait, go back or forward.' },
+    browser_act: { zh: '在已连接的 Coopanion Edge 扩展里操作当前网页:点击、输入、滚动、等待、前进或后退,在动手前请对方确认,并在步骤后等待页面达到期望;可以从第 N 步继续而不重放前面的步骤。', en: 'Acts on the current page in the connected Coopanion Edge extension: click, type, scroll, wait, go back or forward, ask the person to confirm first, and wait for a step\'s expectation; resume at step N without replaying earlier steps.' },
+    browser_skill: { zh: '列出、蒸馏或回放已保存的网页技能。蒸馏把草稿变成技能并校验;回放走和 browser_act 相同的通道:先查录制站点和登录/支付页,逐步报告,第一个失败就停。', en: 'Lists, distils or replays saved page skills. Distilling validates a draft before saving it; replay uses the same act channel, checks the recorded origin and login/payment pages, reports each step, and stops at the first failure.' },
   }),
   events: [
     { type: 'coopanion.guide', description: { zh: '使用向导结束,附向导里发生的事。', en: 'The introduction ended, with what happened in it.' }, trigger: 'flush' },
@@ -720,6 +1095,7 @@ const DESCRIBE: WorldDescribe = {
     { type: 'coopanion.updated', description: { zh: '应用升级了,附新版本的更新说明;有开发者的信时附最新一封。', en: 'The app was updated, with the release notes of the new version and the newest letter from the developers, if any.' }, trigger: 'flush' },
     { type: 'coopanion.menu-changed', description: { zh: '右键菜单改成只放悬停按钮,对悬停按钮还是默认的旧安装说一次。', en: 'The right-click menu now shows the hover buttons alone; told once to an earlier install whose hover buttons are the default ones.' }, trigger: 'flush' },
     { type: 'coopanion.settings-changed', description: { zh: '使用者改了桌宠的外观或习惯。', en: "The person changed the pet's looks or habits." }, trigger: 'debounce' },
+    { type: 'coopanion.browserEscalation', description: { zh: '浏览器侧边栏有一段想叫醒 Coo 的话，带原文和为什么。', en: 'The browser side panel has an excerpt it wants to wake Coo for, with why it matters.' }, trigger: 'flush' },
   ],
 };
 

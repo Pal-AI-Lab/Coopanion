@@ -1,0 +1,27 @@
+[33mcommit f021fcfa50d3b45aaf5a23590d5daf4611d45e82[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeat/browser-channel[m[33m)[m
+Author: qinmuxue <qinmuxue87@gmail.com>
+Date:   Mon Dec 14 12:51:59 2026 +0800
+
+    chore(browser-extension): 去掉界面文案里的「库…」口癖，收掉重复与死样式
+    
+    - 界面静态文案删掉句末的「库…」，句子其余不动（panel / stub / console strings / i18n 中文）
+    
+    - panel.js：三处一模一样的「还在回答」检查收成 requestBusy()，提示文案提成 BUSY_HINT
+    
+    - panel.css：删掉 232 行无人引用的规则（popover / reasoning / is-online 等），类名逐个在 html/js 里核过零命中
+
+[33mcommit 407f7984b19b02354a795737b9de5dd96ec87be2[m[33m ([m[1;31mfork/feat/browser-channel[m[33m)[m
+Author: qinmuxue <qinmuxue87@gmail.com>
+Date:   Sun Dec 13 20:51:58 2026 +0800
+
+    feat(app): serve a local install page from the browser channel
+    
+    Plain HTTP on the channel only answered 426 before. It now serves GET /install (a self-contained page that reports whether an extension is connected and walks through the store and unpacked-install steps) and GET /install/status. The guide window gains a fourth button that opens it in the default browser; when openExternal fails the URL is copied to the clipboard instead. Version bumped to 0.2.30.
+
+[33mcommit 15aefe9958c05d1d9fe5d5f813640dd9ac5e55a1[m
+Author: qinmuxue <qinmuxue87@gmail.com>
+Date:   Sun Dec 13 20:14:48 2026 +0800
+
+    feat(app): browser companion setup guide and store packaging
+    
+    Adds the install-guide window shown when the page capability is needed but no extension is connected; copies edge://extensions to the clipboard instead of calling openExternal (which cannot launch a browser-internal protocol on Windows); disables Save when the options page is unchanged and makes Reconnect save first; packs the extension into a store-ready zip; adds the privacy policy in zh and en.

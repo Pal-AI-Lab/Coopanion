@@ -8,6 +8,7 @@ import {
   setActiveSessionId,
   titleForSession
 } from '../shared/store.js';
+import { EXTENSION_CAPABILITIES } from '../shared/capabilities.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -85,6 +86,7 @@ function readForm() {
     detectDesktop: dom.settingDetectDesktop.checked,
     allowCapture: dom.settingAllowCapture.checked,
     allowPageActions: dom.settingAllowPageActions.checked,
+    escalationSensitivity: settings.escalationSensitivity,
     channelToken: dom.settingChannelToken.value
   });
 }
@@ -154,6 +156,8 @@ function probeChannel() {
       ws.send(JSON.stringify({
         type: 'hello',
         protocol: Config.PROTOCOL_VERSION,
+        // Wire features and field lists this build can honour; this is not the app version.
+        capabilities: EXTENSION_CAPABILITIES,
         token: settings.channelToken || '',
         client: {
           name: 'coopanion-browser-extension-options',

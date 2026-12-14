@@ -73,6 +73,8 @@ import {
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
 import { NOTICE_ID, noticeDefinition, type NoticeWorld } from './notice.ts';
+import { skillsDir } from './skills.ts';
+import { coreComplete } from './skill-distill.ts';
 import { coreText } from './i18n/index.ts';
 import { petToolDescriber } from './pet-status.ts';
 import { appLanguage, modelLanguage, replyLanguage } from './language.ts';
@@ -167,6 +169,9 @@ function companionGroup(language: Language): ConfigGroup {
         'companion.browserChannel.enabled': { type: 'boolean', title: b.enabled.title, description: b.enabled.description, 'x-hot': true, 'x-warning': true },
         'companion.browserChannel.token': { type: 'string', title: b.token.title, description: b.token.description, 'x-hot': true },
         'companion.browserChannel.pageActions': { type: 'boolean', title: b.pageActions.title, description: b.pageActions.description, 'x-hot': true, 'x-warning': true },
+        'companion.browserChannel.actConfirmSeconds': { type: 'number', title: b.actConfirmSeconds.title, description: b.actConfirmSeconds.description, 'x-hot': true },
+        // browser side escalation dial: 0 only when asked, 0.5 stuck/failed/contradiction, 1 everything
+        'browser.escalation.sensitivity': { type: 'number', title: b.escalationSensitivity.title, description: b.escalationSensitivity.description, minimum: 0, maximum: 1, 'x-hot': true },
         // Cormini copies `rounds` when the bot is built, so a change applies from the next start
         'rounds.soft': { type: 'integer', title: s.roundsSoft.title, minimum: 1, 'x-suffix': s.roundsSoft.suffix, 'x-hot': false, description: s.roundsSoft.description },
         'rounds.hard': { type: 'integer', title: s.roundsHard.title, minimum: 1, 'x-suffix': s.roundsHard.suffix, 'x-hot': false, description: s.roundsHard.description },
@@ -543,19 +548,27 @@ export async function main(): Promise<void> {
     petConnected: () => (pet as DesktopPetWorld | null)?.petState().connected === true,
     guiding: () => guiding,
     // The tool checks the desktop switch before anything is sent; BrowserChannel.act checks it again.
-    browserAct: async (steps) => {
+    browserAct: async (steps, signal, fromStep, guard) => {
       if (!readBrowserChannelSettings(loaded.config as unknown as BrowserChannelConfigView).pageActions) {
         throw new BrowserActError('page_actions_disabled');
       }
       const channel = browserChannel;
       try {
         if (!channel) throw new BrowserActError('no_extension');
-        return await channel.act(steps);
+        return await channel.act(steps, signal, fromStep, guard);
       } catch (err) {
         // No extension is connected anywhere: the app shows how to load it, and the error goes on unchanged.
         if (err instanceof BrowserActError && err.code === 'no_extension') askBrowserGuide();
         throw err;
       }
+    },
+    skillsDirectory: () => skillsDir(deployDir),
+    browserChatRoot: () => loaded.rootDir,
+    // One tool-less turn on the active endpoint, the same client asks use; Core is created later.
+    complete: (request) => {
+      const running = core;
+      if (!running) return Promise.reject(new Error('Core 还没准备好'));
+      return coreComplete(running.llm, () => running.activeSpec())(request);
     },
     // The page action is logged in the channel's own log; it is created further down, so read lazily.
     get log() { return browserLog; },
@@ -589,7 +602,8 @@ export async function main(): Promise<void> {
       // e2e harnesses give their persona
       rounds: { soft: 20, hard: 40 },
       context: { ...base.definition.defaults().context, maxTokens: 128_000, keepRatio: 0.25 },
-      companion: { telemetry: true, contextRing: false, autoUpdate: AUTO_UPDATE_DEFAULT, browserChannel: { enabled: true, token: '', pageActions: false } },
+      companion: { telemetry: true, contextRing: false, autoUpdate: AUTO_UPDATE_DEFAULT, browserChannel: { enabled: true, token: '', pageActions: false, actConfirmSeconds: 60 } },
+      browser: { escalation: { sensitivity: 0.5 } },
     }),
     // Cormini's own build with Coo's Persona class; the workspace is snapshotted before Coo can write to it
     build: (loaded, worlds) => {
@@ -734,7 +748,10 @@ export async function main(): Promise<void> {
       return;
     }
     ensureBrowserChannelToken();
-    if (browserChannel) return;
+    if (browserChannel) {
+      browserChannel.pushSettings();
+      return;
+    }
     const channel = new BrowserChannel({
       llm: bot.core.llm,
       spec: () => bot.core.activeSpec(),
@@ -743,6 +760,41 @@ export async function main(): Promise<void> {
       token: () => browserSettings().token.trim(),
       vision: browserChannelVision,
       pageActions: () => browserSettings().pageActions,
+      actConfirmSeconds: () => browserSettings().actConfirmSeconds,
+      skillsDirectory: () => skillsDir(loaded.rootDir),
+      chatRoot: () => loaded.rootDir,
+      escalation: (input) => (notice
+        ? notice.browserEscalation(input)
+        : { ok: false, code: 'no_host', message: 'notice world is not ready', wake: null, held: 0 }),
+      escalationSensitivity: () => browserSettings().escalationSensitivity,
+      // The pet's bubble is the app's ask plumbing: three plain buttons, so skipping is a choice of its own.
+      confirm: async (question, choices, signal) => {
+        const world = pet;
+        if (!world) return 'unavailable';
+        if (signal.aborted) return 'stop';
+        const dialog = world.dialog({
+          text: question,
+          closable: true,
+          input: {
+            kind: 'buttons',
+            options: [
+              { label: choices[0], primary: true },
+              { label: choices[1] },
+              { label: choices[2] },
+            ],
+          },
+        });
+        const close = (): void => dialog.close();
+        signal.addEventListener('abort', close, { once: true });
+        try {
+          const answer = await dialog.answer;
+          if ('index' in answer) return answer.index === 0 ? 'continue' : answer.index === 1 ? 'skip' : 'stop';
+          if ('closed' in answer) return 'dismissed';
+          return 'unavailable' in answer ? 'unavailable' : 'stop';
+        } finally {
+          signal.removeEventListener('abort', close);
+        }
+      },
       log: browserLog,
     });
     browserChannel = channel;

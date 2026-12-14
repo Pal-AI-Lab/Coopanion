@@ -34,6 +34,7 @@
     detectDesktop: true,
     allowCapture: true,
     allowPageActions: false,
+    escalationSensitivity: 0.5,
     channelToken: ''
   };
 
@@ -49,6 +50,13 @@
   };
 
   var THEMES = ['system', 'light', 'dark'];
+
+  /**
+   * Password, card, payment and one-time-code widgets. The page helper and the recorder both
+   * read this one pattern, so a field skipped in one place is skipped in the other. A left
+   * boundary keeps `card` and `otp` from matching inside longer words ("discard", "footprint").
+   */
+  var SENSITIVE_PATTERN = /(?<![a-z0-9])(?:card|otp)|password|passwd|pwd|cvv|cvc|credit|payment|billing|one[-_]?time|captcha|cc-|银行卡|信用卡|密码|支付|验证码/i;
 
   function isPlainObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -140,6 +148,9 @@
     if (typeof raw.detectDesktop === 'boolean') out.detectDesktop = raw.detectDesktop;
     if (typeof raw.allowCapture === 'boolean') out.allowCapture = raw.allowCapture;
     if (typeof raw.allowPageActions === 'boolean') out.allowPageActions = raw.allowPageActions;
+    if (typeof raw.escalationSensitivity === 'number' && Number.isFinite(raw.escalationSensitivity)) {
+      out.escalationSensitivity = Math.min(1, Math.max(0, raw.escalationSensitivity));
+    }
     // The desktop's channel token. It stays in local extension storage and is never logged.
     if (typeof raw.channelToken === 'string') out.channelToken = raw.channelToken.trim().slice(0, 512);
 
@@ -189,6 +200,7 @@
     LIMITS: LIMITS,
     DEFAULTS: DEFAULTS,
     STORAGE: STORAGE,
+    SENSITIVE_PATTERN: SENSITIVE_PATTERN,
     normalizeSettings: normalizeSettings,
     normalizeHost: normalizeHost,
     isLoopbackWebSocketUrl: isLoopbackWebSocketUrl,

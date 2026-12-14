@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +9,68 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const roots: string[] = [];
-afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+
+/** True only for a symlink or Windows junction; lstat never follows the link. */
+function isLink(path: string): boolean {
+  try { return lstatSync(path).isSymbolicLink(); } catch { return false; }
+}
+
+/** Remove the link itself, never its target: rmdirSync on a Windows junction, unlinkSync fallback. */
+function removeLink(path: string): void {
+  if (!isLink(path)) return;
+  if (process.platform === 'win32') {
+    try {
+      rmdirSync(path);
+      return;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    }
+  }
+  try {
+    unlinkSync(path);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+  }
+}
+
+/** Guard walk: strip every link entry without ever descending through it. */
+function stripLinks(dir: string): void {
+  let stat;
+  try { stat = lstatSync(dir); } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  if (stat.isSymbolicLink()) {
+    removeLink(dir);
+    return;
+  }
+  if (!stat.isDirectory()) return;
+  let entries: string[];
+  try { entries = readdirSync(dir); } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  for (const entry of entries) {
+    const path = join(dir, entry);
+    let child;
+    try { child = lstatSync(path); } catch { continue; }
+    if (child.isSymbolicLink()) removeLink(path);
+    else if (child.isDirectory()) stripLinks(path);
+  }
+}
+
+/**
+ * Removes one test root without following its `node_modules` junction into the repo.
+ * The junction is unlinked/rmdir'd first; then a guard walk removes any other link itself
+ * before rmSync cleans the remaining plain files and directories.
+ */
+function removeRootSafely(root: string): void {
+  removeLink(join(root, 'node_modules'));
+  stripLinks(root);
+  rmSync(root, { recursive: true, force: true });
+}
+
+afterEach(() => { for (const root of roots.splice(0)) removeRootSafely(root); });
 /** stop()'s wait for extensions in the `installing-stuck` run; its shutdown countdown is 100 ms. */
 const STUCK_EXTENSIONS_MS = 300;
 

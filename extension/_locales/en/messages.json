@@ -7,5 +7,8 @@
   },
   "actionTitle": {
     "message": "Open Coopanion"
+  },
+  "askCooToLook": {
+    "message": "Ask Coo to look"
   }
 }

@@ -179,6 +179,8 @@ const zh = {
   browserChannelCardConnected: (n: number) => `浏览器伙伴已连接（${n}）。`,
   browserChannelPageActions: '允许 Coo 操作网页',
   browserChannelPageActionsHint: 'Coo 可以在已连接的扩展里点击、输入、滚动和前进后退；扩展设置里的同一开关也要打开。密码、银行卡和支付字段永远不填写。',
+  browserChannelActConfirm: 'Coo 等你确认的时间',
+  browserChannelActConfirmHint: 'Coo 操作网页前问你时，最多等这么久；没有回答就放弃并停止。范围为 60–180 秒。',
 };
 
 export const en: typeof zh = {
@@ -350,6 +352,8 @@ export const en: typeof zh = {
   browserChannelCardConnected: (n: number) => `Browser companion connected (${n}).`,
   browserChannelPageActions: 'Let Coo act in the page',
   browserChannelPageActionsHint: 'Coo can click, type, scroll, go back and go forward in the connected extension; the same switch in the extension must also be on. Password, card and payment fields are never filled.',
+  browserChannelActConfirm: 'Time Coo waits for confirmation',
+  browserChannelActConfirmHint: 'How long Coo waits for your answer before giving up and stopping when a page action asks you to confirm. 60–180 seconds.',
 };
 
 export const S = pick({

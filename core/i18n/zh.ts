@@ -20,6 +20,8 @@ export default {
     enabled: { title: '本地浏览器通道', description: '允许 Coopanion Edge 扩展通过本机 WebSocket 连接 Coo。服务只监听 127.0.0.1:17789，并且必须提供下方的令牌；默认开启。' },
     token: { title: '通道令牌', description: '扩展握手时必须发送同一个令牌。留空会自动生成并保存；修改后新连接立即使用新令牌。' },
     pageActions: { title: '允许 Coo 操作网页', description: '允许 Coo 在已连接的 Coopanion Edge 扩展里点击、输入、滚动和前进后退。扩展设置里的同一开关也要打开；密码、银行卡和支付字段永远不填写。' },
+    actConfirmSeconds: { title: 'Coo 等你确认的时间', description: 'Coo 操作网页前问你时，最多等你多少秒；没有回答就放弃并停止。范围 60–180 秒。' },
+    escalationSensitivity: { title: '侧边栏叫醒灵敏度', description: '0 只在用户点名要 Coo 时叫醒；0.5 卡住、失败或前后对不上时叫醒；1 每条都叫醒（调试用）。硬上限不受影响。' },
     error: {
       unauthorized: '本地通道令牌不正确',
       protocol: '协议版本不匹配',

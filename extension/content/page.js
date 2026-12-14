@@ -402,8 +402,11 @@
       || el.tagName || '').slice(0, 60);
   }
 
-  /** One shared table for password, card and payment widgets; fields and click targets both use it. */
-  var SENSITIVE_PATTERN = /password|passwd|pwd|card|cvv|cvc|credit|payment|billing|one-time|银行卡|信用卡|密码|支付|验证码/;
+  /**
+   * One shared table for password, card, captcha and payment widgets; fields and click targets
+   * both use it. It lives in shared/config.js so the recorder reads exactly the same one.
+   */
+  var SENSITIVE_PATTERN = Config.SENSITIVE_PATTERN;
 
   /** One element, on its own: a password field, a card/payment field, or a control whose label names one. */
   function sensitiveNode(el, ownText) {
@@ -448,20 +451,152 @@
     return '';
   }
 
-  /** A click target by selector, or by visible text when no selector is given. */
-  function findClickTarget(selector, text) {
-    if (selector) {
-      try {
-        return document.querySelector(selector);
-      } catch (err) {
-        return null;
+  /** The URL and DOM rules that stop a whole act on a login or payment page. */
+  var ACT_LOGIN_PATH = /(?:^|\/)(login|signin|sign-in|auth|session)(?:\/|$)/i;
+  var ACT_PAYMENT_PATH = /(?:^|\/)(checkout|pay|payment|billing|order)(?:\/|$)/i;
+  var ACT_CARD_FIELD = /card|cvv|cvc|cc-|credit/i;
+
+  function visiblePasswordField() {
+    var fields = document.querySelectorAll('input');
+    for (var i = 0; i < fields.length; i++) {
+      if (String(fields[i].type || '').toLowerCase() === 'password' && isVisibleElement(fields[i])) return true;
+    }
+    return false;
+  }
+
+  function visibleCardField() {
+    var fields = document.querySelectorAll('input, select, textarea');
+    for (var i = 0; i < fields.length; i++) {
+      var el = fields[i];
+      if (!isVisibleElement(el)) continue;
+      var hay = [el.name, el.id, el.getAttribute('placeholder'), el.getAttribute('aria-label'),
+        el.getAttribute('title'), el.getAttribute('autocomplete'), el.type].join(' ');
+      if (ACT_CARD_FIELD.test(hay)) return true;
+    }
+    return false;
+  }
+
+  /** A login or payment page, from its URL or its visible fields; '' when it looks safe. */
+  function unsafeActRule() {
+    var path = String(location.pathname || '');
+    if (ACT_LOGIN_PATH.test(path)) return 'login';
+    if (ACT_PAYMENT_PATH.test(path)) return 'payment';
+    if (visiblePasswordField()) return 'login';
+    if (visibleCardField()) return 'payment';
+    return '';
+  }
+
+  /** Compares origins, not full URLs: guard.origin may be stored with a trailing slash. */
+  function sameOrigin(left, right) {
+    try {
+      return new URL(String(left)).origin === new URL(String(right)).origin;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  /** The guard origin as a usable http(s) origin; '' when the value is not one. */
+  function guardOrigin(value) {
+    if (typeof value !== 'string') return '';
+    var trimmed = value.trim();
+    if (!trimmed) return '';
+    try {
+      var parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+      return parsed.origin || '';
+    } catch (err) {
+      return '';
+    }
+  }
+
+  /** A guard from a message must be a plain object; arrays and other values are malformed. */
+  function isPlainGuard(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    try {
+      var proto = Object.getPrototypeOf(value);
+      return proto === Object.prototype || proto === null;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  /** Before a chain starts: refuse a login/payment page, and apply the act's origin guard. */
+  function actGuardResult(guard) {
+    var unsafe = unsafeActRule();
+    if (unsafe) return { ok: false, code: 'unsafe_page', rule: unsafe };
+    var origin = String(location.origin || '');
+    if (guard !== null && guard !== undefined) {
+      if (!isPlainGuard(guard)) {
+        return { ok: false, code: 'guard_unavailable', reason: 'bad_guard', origin: origin };
+      }
+      var expected = guardOrigin(guard.origin);
+      if (!expected) return { ok: false, code: 'guard_unavailable', reason: 'bad_origin', origin: origin };
+      if (!sameOrigin(origin, expected)) {
+        return {
+          ok: false,
+          code: guard.mismatch === 'refuse' ? 'origin_refused' : 'origin_mismatch',
+          origin: origin
+        };
       }
     }
-    if (!text) return null;
-    var candidates = document.querySelectorAll('a,button,[role="button"],input[type="button"],input[type="submit"],summary,label');
+    return { ok: true, origin: origin };
+  }
+
+  /** Words on a control that commit or destroy something the moment it is used. */
+  var CONFIRM_WORDS = ['提交', '保存', '确定', '确认', '删除', '移除', '清空', '发布', '上传', '购买', '下单', '支付', '付款', '结算', '订阅', '退订', '注销', '取消订单', '转账', '发送'];
+  var CONFIRM_WORDS_EN = /(?:^|[^a-z])(submit|save|confirm|delete|remove|clear|publish|upload|buy|purchase|pay|checkout|order|subscribe|unsubscribe|send)(?:[^a-z]|$)/;
+
+  /** What a control says it does, as the page shows it. */
+  function confirmHaystack(el) {
+    var parts = [];
+    try { parts.push(String(el.innerText || el.textContent || '')); } catch (err) { /* ignore */ }
+    parts.push(String(el.getAttribute('aria-label') || ''));
+    parts.push(String(el.getAttribute('title') || ''));
+    if (typeof el.value === 'string') parts.push(el.value);
+    parts.push(String(el.name || ''));
+    return parts.join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  /** Whether using this control commits or destroys something here; a plain link only navigates. */
+  function destructiveControl(el) {
+    var tag = String(el.tagName || '').toLowerCase();
+    var href = tag === 'a' ? String(el.getAttribute('href') || '') : '';
+    if (href && href !== '#' && !/^javascript:/i.test(href)) return false;
+    var hay = confirmHaystack(el);
+    for (var i = 0; i < CONFIRM_WORDS.length; i++) {
+      if (hay.indexOf(CONFIRM_WORDS[i]) >= 0) return true;
+    }
+    return CONFIRM_WORDS_EN.test(hay);
+  }
+
+  /** A small description of the control the person approved, checked again after they answer. */
+  function targetFingerprint(el, label) {
+    return { tag: String(el.tagName || '').toLowerCase(), label: String(label || elementLabel(el)) };
+  }
+
+  /** Whether the element still is the one the person approved; an absent fingerprint is not checked. */
+  function fingerprintMatches(fingerprint, el, label) {
+    if (!fingerprint || typeof fingerprint !== 'object') return true;
+    var now = targetFingerprint(el, label);
+    return String(fingerprint.tag || '') === now.tag && String(fingerprint.label || '') === now.label;
+  }
+
+  /** Every clickable element target resolution searches, in document order. */
+  function clickElements() {
+    try {
+      return document.querySelectorAll('a,button,[role="button"],input[type="button"],input[type="submit"],summary,label');
+    } catch (err) {
+      return [];
+    }
+  }
+
+  /** The first visible clickable element whose label contains `text`, exact matches first. */
+  function visibleTextTarget(text) {
+    var candidates = clickElements();
     var partial = null;
     for (var i = 0; i < candidates.length && i < 3000; i++) {
       var el = candidates[i];
+      if (!isVisibleElement(el)) continue;
       var label = '';
       try {
         label = String(el.innerText || el.textContent || el.value || '').replace(/\s+/g, ' ').trim();
@@ -473,6 +608,216 @@
       if (!partial && label.indexOf(text) >= 0) partial = el;
     }
     return partial;
+  }
+
+  /**
+   * The click target and the strategies tried: selector, then visible text, then a lone visible
+   * candidate. A retry tries the visible text first. When nothing is found, `reason` carries why:
+   * `selector_invalid`, `found_hidden` or `not_found`.
+   */
+  function resolveClickTarget(step, preferText) {
+    var selector = typeof step.selector === 'string' ? step.selector : '';
+    var text = typeof step.text === 'string' ? step.text : '';
+    var tried = [];
+    var selectorInvalid = false;
+    var foundHidden = false;
+    var order = preferText ? ['text', 'selector'] : ['selector', 'text'];
+    for (var i = 0; i < order.length; i++) {
+      var mode = order[i];
+      if (mode === 'selector') {
+        if (!selector) continue;
+        tried.push('selector');
+        var el = null;
+        try { el = document.querySelector(selector); } catch (err) { el = null; selectorInvalid = true; }
+        if (el && isVisibleElement(el)) return { el: el, tried: tried };
+        if (el) foundHidden = true;
+      } else {
+        if (!text) continue;
+        tried.push('text');
+        var byText = visibleTextTarget(text);
+        if (byText) return { el: byText, tried: tried };
+      }
+    }
+    // A selector that does not parse is a caller mistake, not a missing element: never guess
+    // another control to click on its behalf.
+    if (selectorInvalid) return { el: null, tried: tried, reason: 'selector_invalid' };
+    tried.push('single-visible');
+    var candidates = clickElements();
+    var only = null;
+    for (var j = 0; j < candidates.length; j++) {
+      if (!isVisibleElement(candidates[j])) continue;
+      if (only) return { el: null, tried: tried, reason: failureReason(selectorInvalid, foundHidden) };
+      only = candidates[j];
+    }
+    return { el: only, tried: tried, reason: only ? '' : failureReason(selectorInvalid, foundHidden) };
+  }
+
+  /** Why a lookup with no target failed; the selector parse outranks a hidden match. */
+  function failureReason(selectorInvalid, foundHidden) {
+    if (selectorInvalid) return 'selector_invalid';
+    if (foundHidden) return 'found_hidden';
+    return 'not_found';
+  }
+
+  /** The type target: its selector, then the one visible editable field when the selector finds none. */
+  function resolveTypeTarget(step) {
+    var selector = typeof step.selector === 'string' ? step.selector : '';
+    var tried = [];
+    var selectorInvalid = false;
+    var foundHidden = false;
+    if (selector) {
+      tried.push('selector');
+      var el = null;
+      try { el = document.querySelector(selector); } catch (err) { el = null; selectorInvalid = true; }
+      if (el && isVisibleElement(el)) return { el: el, tried: tried };
+      if (el) foundHidden = true;
+    }
+    if (selectorInvalid) return { el: null, tried: tried, reason: 'selector_invalid' };
+    tried.push('single-visible');
+    var fields = [];
+    try {
+      fields = document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="image"]):not([type="reset"]),textarea,[contenteditable="true"]');
+    } catch (err) {
+      fields = [];
+    }
+    var only = null;
+    for (var i = 0; i < fields.length; i++) {
+      if (!isVisibleElement(fields[i])) continue;
+      if (only) return { el: null, tried: tried, reason: failureReason(selectorInvalid, foundHidden) };
+      only = fields[i];
+    }
+    return { el: only, tried: tried, reason: only ? '' : failureReason(selectorInvalid, foundHidden) };
+  }
+
+  /** An element painted over the target's centre, when the browser can hit-test it; null when clear. */
+  function coveringElement(el) {
+    if (typeof document.elementFromPoint !== 'function') return null;
+    var rect = null;
+    try { rect = el.getBoundingClientRect(); } catch (err) { return null; }
+    if (!rect || (!rect.width && !rect.height)) return null;
+    var x = rect.left + rect.width / 2;
+    var y = rect.top + rect.height / 2;
+    var hit = null;
+    try { hit = document.elementFromPoint(x, y); } catch (err) { return null; }
+    if (!hit || hit === el) return null;
+    if (el.contains && el.contains(hit)) return null;
+    if (hit.contains && hit.contains(el)) return null;
+    return hit;
+  }
+
+  /** The page as a failed step reports it: url, title, readyState and up to five nearby candidates. */
+  function pageScene(selector, textHint) {
+    var seen = [];
+    function add(el) {
+      if (!el || seen.length >= 5) return;
+      for (var i = 0; i < seen.length; i++) if (seen[i] === el) return;
+      seen.push(el);
+    }
+    if (selector) {
+      try {
+        var found = document.querySelectorAll(selector);
+        for (var i = 0; i < found.length && seen.length < 5; i++) add(found[i]);
+      } catch (err) { /* invalid selector */ }
+    }
+    if (seen.length < 5 && textHint) {
+      var clickable = clickElements();
+      for (var j = 0; j < clickable.length && seen.length < 5; j++) {
+        if (elementLabel(clickable[j]).indexOf(textHint) >= 0) add(clickable[j]);
+      }
+    }
+    if (seen.length < 5) {
+      var all = clickElements();
+      for (var k = 0; k < all.length && seen.length < 5; k++) add(all[k]);
+    }
+    return {
+      url: String(location.href || '').slice(0, 2000),
+      title: String(document.title || '').slice(0, 300),
+      readyState: String(document.readyState || ''),
+      candidates: seen.map(function (el) {
+        return {
+          tag: String(el.tagName || '').toLowerCase(),
+          label: elementLabel(el),
+          visible: isVisibleElement(el),
+          id: el.id ? String(el.id).slice(0, 200) : null,
+          name: (el.getAttribute && el.getAttribute('name')) ? String(el.getAttribute('name')).slice(0, 200) : null,
+          ariaLabel: (el.getAttribute && el.getAttribute('aria-label')) ? String(el.getAttribute('aria-label')).slice(0, 120) : null
+        };
+      })
+    };
+  }
+
+  /** Whether one expect condition holds right now; only visible elements count. */
+  function expectHolds(expect) {
+    var selector = String(expect && expect.selector || '');
+    var found;
+    try {
+      found = document.querySelectorAll(selector);
+    } catch (err) {
+      return { invalid: true, ok: false, count: 0 };
+    }
+    var visible = [];
+    for (var i = 0; i < found.length; i++) {
+      if (isVisibleElement(found[i])) visible.push(found[i]);
+    }
+    var state = expect && expect.state === 'absent' ? 'absent' : 'present';
+    var wanted = expect && typeof expect.count === 'number' ? expect.count : 1;
+    var ok = state === 'absent' ? visible.length === 0 : visible.length >= wanted;
+    if (expect && typeof expect.count === 'number') ok = ok && visible.length === expect.count;
+    if (ok && expect && typeof expect.text === 'string' && expect.text) {
+      var text = expect.text;
+      ok = visible.some(function (el) {
+        var content = '';
+        try { content = String(el.innerText || el.textContent || ''); } catch (err) { content = ''; }
+        return content.indexOf(text) >= 0;
+      });
+    }
+    return { invalid: false, ok: ok, count: visible.length };
+  }
+
+  /**
+   * Waits for an expect in the page: a MutationObserver plus a 250 ms poll, both stopped at the
+   * timeout. Read-only; on failure it carries the scene.
+   */
+  function waitForExpect(expect) {
+    return new Promise(function (resolve) {
+      var started = Date.now();
+      var timeoutMs = Math.round(Math.max(200, Math.min(10000, Number(expect && expect.timeoutMs) || 2500)));
+      var settled = false;
+      var observer = null;
+      var poll = 0;
+      var timer = 0;
+      var settle = function (ok) {
+        if (settled) return;
+        settled = true;
+        if (observer) observer.disconnect();
+        clearInterval(poll);
+        clearTimeout(timer);
+        var check = expectHolds(expect);
+        var passed = ok && check.ok && !check.invalid;
+        var out = { ok: passed, waitedMs: Date.now() - started, matchedCount: check.count };
+        if (!passed) {
+          out.observed = pageScene(expect && expect.selector, expect && expect.text);
+          out.reason = check.invalid ? 'selector_invalid' : 'timeout_state';
+          out.note = check.invalid ? '选择器无效：' + String(expect && expect.selector || '') : '等待未成立';
+        }
+        resolve(out);
+      };
+      var evaluate = function (final) {
+        var check = expectHolds(expect);
+        if (check.invalid) { settle(false); return; }
+        if (check.ok) { settle(true); return; }
+        if (final) settle(false);
+      };
+      try {
+        observer = new MutationObserver(function () { evaluate(false); });
+        observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+      } catch (err) {
+        observer = null;
+      }
+      poll = setInterval(function () { evaluate(false); }, 250);
+      timer = setTimeout(function () { evaluate(true); }, timeoutMs);
+      evaluate(false);
+    });
   }
 
   /** Writes through the native setter so frameworks see the change; never evaluates page strings. */
@@ -497,7 +842,7 @@
     return true;
   }
 
-  async function runActStep(step) {
+  async function runActStep(step, confirmed, fingerprint, resolve) {
     if (!actPageAllowed()) return { ok: false, note: '只允许在 http(s) 页面操作，file:// 页面不允许。' };
     if (!step || typeof step !== 'object') return { ok: false, note: '步骤格式不正确。' };
     var type = String(step.type || '');
@@ -527,41 +872,102 @@
     if (type === 'click') {
       var selector = typeof step.selector === 'string' ? step.selector : '';
       var text = typeof step.text === 'string' ? step.text : '';
-      var target = findClickTarget(selector, text);
-      if (!target) return { ok: false, note: '没有找到' + (selector ? '：' + selector : '「' + text + '」') };
-      if (!isVisibleElement(target)) return { ok: false, note: '目标不可见或已从页面移除：' + (selector || elementLabel(target)) };
-      if (target.disabled === true || target.getAttribute('aria-disabled') === 'true') {
-        return { ok: false, note: '目标已禁用：' + elementLabel(target) };
+      var resolved = resolveClickTarget(step, resolve === 'text-first');
+      var tried = resolved.tried;
+      var target = resolved.el;
+      if (!target) {
+        var hint = selector ? '：' + selector : text ? '「' + text + '」' : '可点击的目标';
+        return {
+          ok: false, code: 'target_not_found', reason: resolved.reason || 'not_found',
+          note: '没有找到' + hint, tried: tried, observed: pageScene(selector, text)
+        };
       }
-      if (sensitiveField(target, 4, true)) return { ok: false, note: 'sensitive target skipped' };
+      if (target.disabled === true || target.getAttribute('aria-disabled') === 'true') {
+        return {
+          ok: false, reason: 'found_disabled', note: '目标已禁用：' + elementLabel(target), tried: tried,
+          observed: pageScene(selector, text)
+        };
+      }
+      if (sensitiveField(target, 4, true)) return { ok: false, note: 'sensitive target skipped', tried: tried };
       var label = elementLabel(target);
+      if (coveringElement(target)) {
+        return {
+          ok: false, code: 'target_not_found', reason: 'found_covered',
+          note: '目标被遮挡：' + label, tried: tried, observed: pageScene(selector, text)
+        };
+      }
+      if (confirmed !== true && destructiveControl(target)) {
+        return {
+          ok: false,
+          needConfirm: true,
+          note: '需要确认：' + label,
+          fingerprint: targetFingerprint(target, label),
+          tried: tried,
+          confirm: {
+            question: '要点击「' + label + '」吗？',
+            note: '这个操作会立即提交或改变页面上的数据。'
+          }
+        };
+      }
+      if (confirmed === true && fingerprint && !fingerprintMatches(fingerprint, target, label)) {
+        return { ok: false, note: '页面在确认前发生了变化，目标已不是原来的控件，这次没有点击。', tried: tried };
+      }
       try { target.scrollIntoView({ block: 'center', inline: 'center' }); } catch (err) { /* best effort */ }
       try {
         if (typeof target.click === 'function') target.click();
         else target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
       } catch (err) {
-        return { ok: false, note: '点击失败：' + label };
+        return { ok: false, note: '点击失败：' + label, tried: tried };
       }
-      return { ok: true, note: '点击「' + label + '」' };
+      return { ok: true, note: '点击「' + label + '」', tried: tried };
     }
 
     if (type === 'type') {
       var fieldSelector = typeof step.selector === 'string' ? step.selector : '';
-      if (!fieldSelector) return { ok: false, note: '缺少选择器。' };
-      var input = null;
-      try {
-        input = document.querySelector(fieldSelector);
-      } catch (err) {
-        return { ok: false, note: '选择器无效：' + fieldSelector };
+      if (!fieldSelector) return { ok: false, note: '缺少选择器。', tried: ['selector'] };
+      var resolvedInput = resolveTypeTarget(step);
+      var tried = resolvedInput.tried;
+      var input = resolvedInput.el;
+      if (!input) {
+        return {
+          ok: false,
+          code: 'target_not_found',
+          reason: resolvedInput.reason || 'not_found',
+          note: confirmed === true && fingerprint
+            ? '页面在确认前发生了变化，原来的输入框已不在，这次没有输入。'
+            : '没有找到：' + fieldSelector,
+          tried: tried,
+          observed: pageScene(fieldSelector, '')
+        };
       }
-      if (!input) return { ok: false, note: '没有找到：' + fieldSelector };
-      if (!isVisibleElement(input)) return { ok: false, note: '目标不可见或已从页面移除：' + fieldSelector };
+      if (input.disabled === true || input.getAttribute('aria-disabled') === 'true') {
+        return {
+          ok: false, reason: 'found_disabled', note: '目标已禁用：' + (fieldLabel(input) || fieldSelector),
+          tried: tried, observed: pageScene(fieldSelector, '')
+        };
+      }
       var sensitive = sensitiveField(input);
-      if (sensitive) return { ok: false, note: '已跳过' + sensitive + '：' + fieldSelector };
+      if (sensitive) return { ok: false, note: '已跳过' + sensitive + '：' + fieldSelector, tried: tried };
       var content = typeof step.text === 'string' ? step.text : '';
       var where = fieldLabel(input) || fieldSelector;
+      if (confirmed === true && fingerprint && !fingerprintMatches(fingerprint, input, where)) {
+        return { ok: false, note: '页面在确认前发生了变化，目标已不是原来的输入框，这次没有输入。', tried: tried };
+      }
+      if (step.submit === true && confirmed !== true) {
+        return {
+          ok: false,
+          needConfirm: true,
+          note: '需要确认后提交',
+          fingerprint: targetFingerprint(input, where),
+          tried: tried,
+          confirm: {
+            question: '要在「' + where + '」输入并提交吗？',
+            note: '会输入 ' + content.length + ' 个字符并提交表单。'
+          }
+        };
+      }
       try { input.focus(); } catch (err) { /* best effort */ }
-      if (!setFieldValue(input, content)) return { ok: false, note: '目标不能输入文字：' + fieldSelector };
+      if (!setFieldValue(input, content)) return { ok: false, note: '目标不能输入文字：' + fieldSelector, tried: tried };
       var submitted = false;
       if (step.submit === true) {
         submitted = true;
@@ -573,10 +979,10 @@
             input.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', bubbles: true }));
           }
         } catch (err) {
-          return { ok: false, note: '输入完成，但提交失败：' + fieldSelector };
+          return { ok: false, note: '输入完成，但提交失败：' + fieldSelector, tried: tried };
         }
       }
-      return { ok: true, note: '在「' + where + '」输入 ' + content.length + ' 个字符' + (submitted ? '并提交' : '') };
+      return { ok: true, note: '在「' + where + '」输入 ' + content.length + ' 个字符' + (submitted ? '并提交' : ''), tried: tried };
     }
 
     return { ok: false, note: '未知步骤：' + type };
@@ -586,14 +992,61 @@
   /* Messages from the service worker                                 */
   /* ---------------------------------------------------------------- */
 
+  /** The recorder module loaded before this script; answers the record-* messages. */
+  function recorderCall(method, value) {
+    var api = window.CoopanionRecorder;
+    if (!api || typeof api[method] !== 'function') {
+      return { ok: false, error: '录制模块没有加载，刷新页面后再试。' };
+    }
+    try {
+      return api[method](value);
+    } catch (err) {
+      return { ok: false, error: String(err && err.message ? err.message : err) };
+    }
+  }
+
   try {
     chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {
       if (!message || typeof message !== 'object') return false;
+      if (message.type === 'coopanion:record-start') {
+        sendResponse(recorderCall('start'));
+        return false;
+      }
+      if (message.type === 'coopanion:record-stop') {
+        sendResponse(recorderCall('stop'));
+        return false;
+      }
+      if (message.type === 'coopanion:record-finalise') {
+        sendResponse(recorderCall('finalise', message.reason || 'tab-hidden'));
+        return false;
+      }
+      if (message.type === 'coopanion:record-state') {
+        sendResponse(recorderCall('state'));
+        return false;
+      }
+      if (message.type === 'coopanion:check-act-guard') {
+        sendResponse(actGuardResult(message.guard));
+        return false;
+      }
       if (message.type === 'coopanion:act-step') {
-        runActStep(message.step).then(sendResponse).catch(function (err) {
+        runActStep(message.step, message.confirmed === true, message.fingerprint || null, message.resolve).then(sendResponse).catch(function (err) {
           sendResponse({ ok: false, note: String(err && err.message ? err.message : err) });
         });
         return true;
+      }
+      if (message.type === 'coopanion:act-expect') {
+        waitForExpect(message.expect).then(sendResponse).catch(function (err) {
+          sendResponse({ ok: false, waitedMs: 0, matchedCount: 0, reason: 'timeout_state', note: String(err && err.message ? err.message : err) });
+        });
+        return true;
+      }
+      if (message.type === 'coopanion:check-act-expect') {
+        var checkResult = expectHolds(message.expect);
+        sendResponse({
+          ok: checkResult.ok && !checkResult.invalid,
+          ...(checkResult.invalid ? { reason: 'selector_invalid' } : {})
+        });
+        return false;
       }
       if (message.type === 'coopanion:get-page-text') {
         sendResponse(readPageText());
