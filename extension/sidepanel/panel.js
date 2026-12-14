@@ -96,6 +96,7 @@ const CHANNEL_STATE_TTL_MS = 15 * 1000;
 const CHANNEL_STATE_HEARTBEAT_MS = 5 * 1000;
 /** Another panel's request blocks sending for this long if it never clears the key. */
 const REQUEST_TTL_MS = 2 * 60 * 1000;
+const BUSY_HINT = 'Coo 还在回答，等这一轮结束再说。';
 
 const state = {
   settings: Config.normalizeSettings({}),
@@ -176,6 +177,13 @@ function showToast(message, type, duration) {
   }, duration || (type === 'error' ? 4200 : 2600));
 }
 
+/** True when a request is in flight: shows the wait hint and returns true. */
+function requestBusy() {
+  if (!state.request) return false;
+  showToast(BUSY_HINT);
+  return true;
+}
+
 function formatTime(ms) {
   try {
     return new Date(Number(ms)).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
@@ -186,11 +194,11 @@ function formatTime(ms) {
 
 function greetingForNow() {
   const hour = new Date().getHours();
-  if (hour >= 5 && hour < 11) return { bubble: '早上好，库...', title: '今天想读点什么？' };
-  if (hour >= 11 && hour < 14) return { bubble: '午安，库...', title: '午休时想读点什么？' };
-  if (hour >= 14 && hour < 18) return { bubble: '下午好，库...', title: '选中一段文字，交给我' };
-  if (hour >= 18 && hour < 23) return { bubble: '晚上好，库...', title: '晚上想读点什么？' };
-  return { bubble: '夜深了，库...', title: '还没睡吗？想看点什么？' };
+  if (hour >= 5 && hour < 11) return { bubble: '早上好。', title: '今天想读点什么？' };
+  if (hour >= 11 && hour < 14) return { bubble: '午安。', title: '午休时想读点什么？' };
+  if (hour >= 14 && hour < 18) return { bubble: '下午好。', title: '选中一段文字，交给我' };
+  if (hour >= 18 && hour < 23) return { bubble: '晚上好。', title: '晚上想读点什么？' };
+  return { bubble: '夜深了。', title: '还没睡吗？想看点什么？' };
 }
 
 function currentSessionHasContent() {
@@ -1410,10 +1418,7 @@ async function readPageText() {
 
 /** The whole-page button: fetch the readable text and send one action `page` ask. */
 async function runPageAsk() {
-  if (state.request) {
-    showToast('Coo 还在回答，等这一轮结束再说，库...');
-    return;
-  }
+  if (requestBusy()) return;
   let page;
   try {
     page = await readPageText();
@@ -1448,10 +1453,7 @@ function makePayload(action, question) {
 }
 
 async function sendAsk(payload) {
-  if (state.request) {
-    showToast('Coo 还在回答，等这一轮结束再说，库...');
-    return;
-  }
+  if (requestBusy()) return;
   if (otherRequestActive()) {
     showToast('另一个窗口正在回答，等这一轮结束再说。');
     return;
@@ -1770,10 +1772,7 @@ function autoResizeComposer() {
 }
 
 async function sendComposer() {
-  if (state.request) {
-    showToast('Coo 还在回答，等这一轮结束再说，库...');
-    return;
-  }
+  if (requestBusy()) return;
   const text = dom.composerInput.value.trim();
   if (!text && !state.selection) {
     showToast('先选中一段文字，或写一句问题。');

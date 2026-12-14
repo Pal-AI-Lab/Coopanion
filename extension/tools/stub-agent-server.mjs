@@ -147,7 +147,7 @@ function handleClient(socket, request) {
     const question = String(payload.question || '');
     const selected = selection.length > 220 ? selection.slice(0, 220) + '…' : selection;
     const lines = [
-      '[本地 Stub] 收到一条 ' + action + ' 请求，库...',
+      '[本地 Stub] 收到一条 ' + action + ' 请求。',
       '',
       '页面：' + title,
       'URL：' + url

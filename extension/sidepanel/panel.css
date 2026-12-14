@@ -214,10 +214,6 @@ select:focus-visible {
   max-width: 210px;
 }
 
-.brand-status.is-online {
-  color: var(--ok);
-}
-
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -523,66 +519,6 @@ select:focus-visible {
   text-overflow: ellipsis;
 }
 
-.setup-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 18px 0 0;
-  padding: 10px 11px;
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--accent-soft) 45%, var(--panel)));
-}
-
-.setup-icon {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-.setup-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.setup-copy {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.35;
-}
-
-.setup-copy strong {
-  font-size: 12.5px;
-}
-
-.setup-copy span {
-  color: var(--ink-soft);
-  font-size: 11.5px;
-}
-
-.small-primary {
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: 9px;
-  padding: 7px 11px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  box-shadow: 0 4px 12px rgba(69, 98, 245, 0.24);
-}
-
-.small-primary:hover {
-  filter: brightness(1.05);
-}
-
 .desktop-card {
   display: flex;
   align-items: center;
@@ -686,14 +622,12 @@ select:focus-visible {
 .quick-icon-violet { color: #7b5cf0; background: rgba(123, 92, 240, 0.1); }
 .quick-icon-green { color: #19815e; background: rgba(25, 129, 94, 0.1); }
 .quick-icon-amber { color: #a5762f; background: rgba(165, 118, 47, 0.12); }
-.quick-icon-cyan { color: #237c8f; background: rgba(35, 124, 143, 0.1); }
 .quick-icon-rose { color: #b45950; background: rgba(180, 89, 80, 0.1); }
 
 :root[data-theme="dark"] .quick-icon-blue { background: rgba(123, 147, 255, 0.14); }
 :root[data-theme="dark"] .quick-icon-violet { background: rgba(164, 139, 255, 0.14); }
 :root[data-theme="dark"] .quick-icon-green { background: rgba(79, 190, 149, 0.13); }
 :root[data-theme="dark"] .quick-icon-amber { background: rgba(210, 171, 106, 0.13); }
-:root[data-theme="dark"] .quick-icon-cyan { background: rgba(95, 184, 204, 0.13); }
 :root[data-theme="dark"] .quick-icon-rose { background: rgba(224, 140, 131, 0.13); }
 
 .quick-text {
@@ -1074,37 +1008,6 @@ select:focus-visible {
   font-weight: 620;
 }
 
-.md .task-list {
-  list-style: none;
-  padding-left: 0.25em;
-}
-
-.reasoning {
-  margin: 0 0 8px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 10px;
-  padding: 6px 9px;
-  background: color-mix(in srgb, var(--panel-2) 55%, transparent);
-  color: var(--ink-soft);
-  font-size: 11.5px;
-}
-
-.reasoning summary {
-  cursor: pointer;
-  color: var(--ink-dim);
-  font-size: 11px;
-  user-select: none;
-}
-
-.reasoning[open] summary {
-  margin-bottom: 5px;
-}
-
-.reasoning .md {
-  font-size: 11.5px;
-  line-height: 1.55;
-}
-
 /* ------------------------------------------------------------------ */
 /* Composer                                                            */
 /* ------------------------------------------------------------------ */
@@ -1181,21 +1084,6 @@ select:focus-visible {
   height: 18px;
   object-fit: cover;
   border-radius: 4px;
-}
-
-.context-clear {
-  flex: 0 0 auto;
-  border: 0;
-  background: transparent;
-  color: var(--ink-dim);
-  font-size: 10.5px;
-  padding: 3px 5px;
-  border-radius: 5px;
-}
-
-.context-clear:hover {
-  background: var(--panel-2);
-  color: var(--ink);
 }
 
 .composer {
@@ -1335,79 +1223,6 @@ select:focus-visible {
 
 .composer-hint .err {
   color: var(--warn);
-}
-
-/* ------------------------------------------------------------------ */
-/* Popover                                                             */
-/* ------------------------------------------------------------------ */
-
-.popover {
-  position: fixed;
-  z-index: 60;
-  left: 12px;
-  bottom: 82px;
-  width: min(286px, calc(100vw - 24px));
-  padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--panel);
-  box-shadow: var(--shadow-lg);
-  animation: popIn 130ms ease both;
-}
-
-.popover button {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  width: 100%;
-  padding: 8px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  text-align: left;
-  color: var(--ink);
-}
-
-.popover button:hover {
-  background: var(--panel-2);
-}
-
-.popover-icon {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 650;
-}
-
-.popover button > span:last-child {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.35;
-}
-
-.popover b {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.popover small {
-  color: var(--ink-dim);
-  font-size: 10.5px;
-}
-
-.popover-danger:hover {
-  background: var(--danger-soft) !important;
-}
-
-.popover-danger .popover-icon {
-  background: var(--danger-soft);
-  color: var(--danger);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1673,35 +1488,6 @@ select.input {
   padding-right: 26px;
 }
 
-.input-with-button {
-  display: flex;
-  gap: 5px;
-}
-
-.input-with-button .input {
-  flex: 1 1 auto;
-}
-
-.input-button {
-  flex: 0 0 auto;
-  padding: 0 9px;
-  border: 1px solid var(--line-strong);
-  border-radius: 9px;
-  background: var(--panel);
-  color: var(--ink-soft);
-  font-size: 11px;
-}
-
-.input-button:hover {
-  background: var(--panel-2);
-}
-
-.field-row {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 10px;
-}
-
 .range {
   width: 100%;
   accent-color: var(--accent);
@@ -1810,15 +1596,6 @@ output {
   gap: 9px;
   margin-top: 12px;
 }
-
-.test-result {
-  font-size: 10.8px;
-  line-height: 1.35;
-  color: var(--ink-dim);
-}
-
-.test-result.ok { color: var(--ok); }
-.test-result.err { color: var(--danger); }
 
 .primary-button,
 .secondary-button,
@@ -1980,11 +1757,6 @@ output {
   to { opacity: 1; }
 }
 
-@keyframes popIn {
-  from { opacity: 0; transform: translateY(5px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 @keyframes blink {
   0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
   30% { opacity: 0.9; transform: translateY(-2px); }
@@ -2019,10 +1791,6 @@ output {
   .welcome-view {
     padding-left: 14px;
     padding-right: 14px;
-  }
-
-  .field-row {
-    grid-template-columns: 1fr;
   }
 
   .brand-status {

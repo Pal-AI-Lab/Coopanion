@@ -83,7 +83,7 @@ const zh = {
   registrySave: '保存',
   registryHelp: '立即用于搜索、更新和安装；留空恢复默认。',
   registrySaved: (url: string) => `已保存。当前源：${url}`,
-  noHitLines: ["这下什么都没有了，库！", "库？怎么什么都没有了？", "结果什么都没有了，库..."] as [string, string, string],
+  noHitLines: ["这下什么都没有了！", "怎么什么都没有了？", "结果什么都没有了。"] as [string, string, string],
   hitsElsewhere: (n: number) => `去掉其他筛选后有 ${n} 个`,
   clearOtherFilters: '清除其他筛选',
   searchFailed: (msg: string) => `读取失败： ${msg}`,
