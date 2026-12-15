@@ -49,9 +49,10 @@ import { coreText } from './i18n/index.ts';
 import { modelLanguage, type ModelLanguage } from './language.ts';
 import { appendWakeRecord } from './browser-chat.ts';
 import { BrowserEscalationQueue, clampSensitivity, type EscalationResult } from './browser-escalation.ts';
-import { listSkills, readSkill, SkillError, type Skill, type SkillIndexEntry, type SkillStep } from './skills.ts';
+import { listSkills, readDraft, readSkill, SkillError, type Skill, type SkillIndexEntry, type SkillStep, type SkillDraft } from './skills.ts';
 import { distillDraftToSkill, type DistillDeps, type DistillToSkillResult } from './skill-distill.ts';
 import { runSkill, type ReplayDeps, type ReplayOutcome } from './skill-replay.ts';
+import { proposeParams } from './skill-diff.ts';
 import {
   appendRun, computeStale, readRuns, summariseRuns, updateSkillHistory, type SkillRun,
 } from './skill-runs.ts';
@@ -578,6 +579,34 @@ export class NoticeWorld implements World {
         return { text: `[browser_skill 没执行] 读不到技能目录：${errorMessage(err)}`, failed: true };
       }
     }
+    if (action === 'propose') {
+      const draftIdA = typeof args.draftIdA === 'string' ? args.draftIdA.trim() : '';
+      const draftIdB = typeof args.draftIdB === 'string' ? args.draftIdB.trim() : '';
+      if (!draftIdA || !draftIdB) return { text: '[browser_skill 没执行] propose 需要 draftIdA 和 draftIdB 两份草稿。', failed: true };
+      const dir = this.a.skillsDirectory!();
+      let draftA: SkillDraft;
+      let draftB: SkillDraft;
+      try {
+        draftA = readDraft(dir, draftIdA);
+        draftB = readDraft(dir, draftIdB);
+      } catch (err) {
+        this.a.log?.warn('browser skill propose draft not read', { draftIdA, draftIdB, err });
+        return { text: `[browser_skill 没执行] 读不到草稿：${errorMessage(err)}`, failed: true };
+      }
+      const diff = proposeParams(draftA.events, draftB.events);
+      const lines: string[] = [];
+      lines.push(`两份草稿：${draftA.id} 与 ${draftB.id}`);
+      if (diff.proposals.length === 0) lines.push('没有提出参数。');
+      else {
+        lines.push(`提出 ${diff.proposals.length} 条参数：`);
+        for (const proposal of diff.proposals) {
+          lines.push(`- ${proposal.key}：第 ${proposal.at + 1} 步（${proposal.kind}）—— ${proposal.evidence}`);
+        }
+      }
+      for (const note of diff.notes) lines.push(`说明：${note}`);
+      this.a.log?.info('browser skill proposed', { draftIdA, draftIdB, proposals: diff.proposals.length, notes: diff.notes.length });
+      return { text: lines.join('\n') };
+    }
     if (action === 'distill') {
       const draftId = typeof args.draftId === 'string' ? args.draftId.trim() : '';
       if (!draftId) return { text: '[browser_skill 没执行] distill 需要 draftId。', failed: true };
@@ -605,7 +634,7 @@ export class NoticeWorld implements World {
       };
     }
     if (action !== 'run') {
-      return { text: '[browser_skill 没执行] action 只能是 list、run、distill、save 或 delete。', failed: true };
+      return { text: '[browser_skill 没执行] action 只能是 list、run、distill、propose、save 或 delete。', failed: true };
     }
     const id = typeof args.id === 'string' ? args.id.trim() : '';
     if (!id) return { text: '[browser_skill 没执行] run 需要技能 id。', failed: true };
@@ -966,13 +995,15 @@ const BROWSER_ACT_DECL: Omit<ToolDef, 'handler'> = {
 const BROWSER_SKILL_DECL: Omit<ToolDef, 'handler'> = {
   name: 'browser_skill',
   tags: ['act'],
-  description: '列出、蒸馏或回放已保存的网页技能。action=list 列出技能（id、名称、录制站点、是否该重录）；action=distill 把一份录好的草稿（draftId）交给模型整理成技能，校验通过才写入，不通过时一个文件都不写、保留草稿并报出第几步和原因；action=run 按 id 回放一个技能，values 里的字符串按 {{key}} 占位符填进步骤，回放前会检查录制站点和登录页/支付页，换站点先请人确认；save 和 delete 还没实现，会说明。回放每步报告做了什么，遇到第一个失败就停下并给出页面现场，不会整套重试，也不会跳过失败步骤。',
+  description: '列出、蒸馏或回放已保存的网页技能。action=list 列出技能（id、名称、录制站点、是否该重录）；action=distill 把一份录好的草稿（draftId）交给模型整理成技能，校验通过才写入，不通过时一个文件都不写、保留草稿并报出第几步和原因；action=run 按 id 回放一个技能，values 里的字符串按 {{key}} 占位符填进步骤，回放前会检查录制站点和登录页/支付页，换站点先请人确认；save 和 delete 还没实现，会说明。回放每步报告做了什么，遇到第一个失败就停下并给出页面现场，不会整套重试，也不会跳过失败步骤。action=propose 比较两份草稿（draftIdA、draftIdB），给出可提参数的提案和说明。',
   parameters: {
     type: 'object',
     properties: {
-      action: { type: 'string', enum: ['list', 'run', 'distill', 'save', 'delete'], description: 'list 列出；distill 把草稿整理成技能；run 回放；save 和 delete 尚未实现。' },
+      action: { type: 'string', enum: ['list', 'run', 'distill', 'propose', 'save', 'delete'], description: 'list 列出；distill 把草稿整理成技能；run 回放；propose 比较两份草稿给参数提案；save 和 delete 尚未实现。' },
       id: { type: 'string', description: 'run、save、delete 的技能 id，例如 skill_20261214_001。' },
       draftId: { type: 'string', description: 'distill：草稿 id，例如 draft_m1abc_xyz123。' },
+      draftIdA: { type: 'string', description: 'propose：第一份草稿 id。' },
+      draftIdB: { type: 'string', description: 'propose：第二份草稿 id。' },
       hint: { type: 'string', maxLength: 500, description: 'distill 可选：一句「这是什么技能」，会随草稿交给模型。' },
       values: {
         type: 'object',
@@ -1086,7 +1117,7 @@ const DESCRIBE: WorldDescribe = {
     alarm_list: { zh: '列出已定的唤醒。', en: 'Lists the wake-ups it has set.' },
     alarm_cancel: { zh: '取消一个唤醒。', en: 'Cancels a wake-up.' },
     browser_act: { zh: '在已连接的 Coopanion Edge 扩展里操作当前网页:点击、输入、滚动、等待、前进或后退,在动手前请对方确认,并在步骤后等待页面达到期望;可以从第 N 步继续而不重放前面的步骤。', en: 'Acts on the current page in the connected Coopanion Edge extension: click, type, scroll, wait, go back or forward, ask the person to confirm first, and wait for a step\'s expectation; resume at step N without replaying earlier steps.' },
-    browser_skill: { zh: '列出、蒸馏或回放已保存的网页技能。蒸馏把草稿变成技能并校验;回放走和 browser_act 相同的通道:先查录制站点和登录/支付页,逐步报告,第一个失败就停。', en: 'Lists, distils or replays saved page skills. Distilling validates a draft before saving it; replay uses the same act channel, checks the recorded origin and login/payment pages, reports each step, and stops at the first failure.' },
+    browser_skill: { zh: '列出、蒸馏或回放已保存的网页技能。蒸馏把草稿变成技能并校验;回放走和 browser_act 相同的通道:先查录制站点和登录/支付页,逐步报告,第一个失败就停。propose 传两份草稿的 id，比较后给出参数提案；', en: 'Lists, distils or replays saved page skills. Distilling validates a draft before saving it; replay uses the same act channel, checks the recorded origin and login/payment pages, reports each step, and stops at the first failure. propose takes two draft ids and compares them into proposed parameters.' },
   }),
   events: [
     { type: 'coopanion.guide', description: { zh: '使用向导结束,附向导里发生的事。', en: 'The introduction ended, with what happened in it.' }, trigger: 'flush' },

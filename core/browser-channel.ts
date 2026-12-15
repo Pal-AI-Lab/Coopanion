@@ -430,12 +430,17 @@ export function unsupportedActCapabilities(steps: readonly BrowserActStep[], cap
   return missing;
 }
 
+/** The extension contexts that hold a channel connection; an absent role is an older panel. */
+type ChannelRole = 'panel' | 'background' | 'options';
+
 /** One authenticated extension connection. */
 interface ChannelClient {
   ws: WebSocket;
   send(frame: Record<string, unknown>): boolean;
   /** Wire capabilities this build said it can honour in its hello; empty for an older extension. */
   capabilities: ClientCapabilities;
+  /** Which extension context said hello; page actions prefer an open panel. */
+  role: ChannelRole;
 }
 
 interface PendingAct {
@@ -483,8 +488,9 @@ export class BrowserChannel {
   }
 
   /**
-   * Runs `steps` in the newest connected extension panel and waits for its per-step result.
-   * The desktop's own switch is checked here, so a disabled channel never sends `act`.
+   * Runs `steps` in the newest connected extension and waits for its per-step result.
+   * An open panel is preferred so its stop control shows the action; without one the
+   * background service worker runs it. The desktop's own switch is checked here.
    */
   async act(steps: readonly BrowserActStep[], signal?: AbortSignal, fromStep = 0, guard?: ActGuard): Promise<BrowserActResult> {
     if (!this.deps.pageActions()) throw new BrowserActError('page_actions_disabled');
@@ -494,7 +500,7 @@ export class BrowserChannel {
     }
     if (signal?.aborted) throw new BrowserActError('cancelled');
     const startStep = parseBrowserActFromStep(fromStep, steps.length);
-    const client = [...this.readyClients].at(-1);
+    const client = this.actClient();
     if (!client) {
       this.deps.log.warn('browser channel act failed: no extension is connected');
       throw new BrowserActError('no_extension');
@@ -536,6 +542,13 @@ export class BrowserChannel {
         this.finishAct(id, () => reject(new BrowserActError('no_extension')));
       }
     });
+  }
+
+  /** The connection that runs page actions: the newest open panel, else the service worker. */
+  private actClient(): ChannelClient | undefined {
+    const clients = [...this.readyClients].reverse();
+    return clients.find((client) => client.role === 'panel')
+      ?? clients.find((client) => client.role === 'background');
   }
 
   /** Starts the act budget; a confirmation or an expect wait in progress keeps it paused. */
@@ -1025,6 +1038,7 @@ export class BrowserChannel {
     const client: ChannelClient = {
       ws,
       capabilities: { features: [] },
+      role: 'panel',
       send: (frame) => {
         if (ws.readyState !== OPEN) return false;
         try { ws.send(JSON.stringify(frame)); return true; } catch { return false; }
@@ -1251,11 +1265,13 @@ export class BrowserChannel {
         }
         // Capabilities are wire features and lists, not the app version; an absent shape means none.
         client.capabilities = parseClientCapabilities(msg.capabilities);
+        const clientInfo = msg.client && typeof msg.client === 'object' ? msg.client as Record<string, unknown> : {};
+        client.role = clientInfo.role === 'background' || clientInfo.role === 'options' ? clientInfo.role : 'panel';
         authenticated = true;
         this.readyClients.add(client);
-        const clientInfo = msg.client && typeof msg.client === 'object' ? msg.client as Record<string, unknown> : {};
         this.deps.log.info('browser channel client ready', {
           origin,
+          role: client.role,
           client: typeof clientInfo.name === 'string' ? clientInfo.name : '',
           version: typeof clientInfo.version === 'string' ? clientInfo.version : '',
         });

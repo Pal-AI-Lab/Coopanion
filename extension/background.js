@@ -16,6 +16,14 @@
 importScripts('shared/config.js');
 
 const Config = self.CoopanionConfig;
+
+// Keep in step with shared/capabilities.js; importScripts cannot load an ES module.
+const EXTENSION_CAPABILITIES = {
+  features: ['guard'],
+  stepTypes: ['click', 'type', 'scroll', 'wait', 'back', 'forward', 'confirm'],
+  expectFields: ['selector', 'state', 'count', 'text', 'timeoutMs'],
+  retryModes: ['safe', 'never', 'safe_with_verify']
+};
 const STORAGE = Config.STORAGE;
 
 const MENU = {
@@ -160,15 +168,714 @@ chrome.runtime.onInstalled.addListener(() => {
   void ensureDefaults();
   void configurePanelBehavior();
   buildContextMenus();
+  ensureChannelAlarm();
+  void connectBackgroundChannel();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   void configurePanelBehavior();
   buildContextMenus();
+  ensureChannelAlarm();
+  void connectBackgroundChannel();
 });
 
 void configurePanelBehavior();
 void ensureDefaults();
+
+/* ------------------------------------------------------------------ */
+/* Local browser channel (background connection)                       */
+/* ------------------------------------------------------------------ */
+
+const CHANNEL_ALARM = 'coopanion-browser-channel';
+const CHANNEL_PING_MS = 20000;
+const CHANNEL_HANDSHAKE_TIMEOUT_MS = 5000;
+const CHANNEL_RECONNECT_DELAYS = [1000, 2000, 4000, 8000, 15000];
+const ACT_CONFIRM_TIMEOUT_DEFAULT_MS = 60000;
+
+let channelSocket = null;
+let channelReady = false;
+let channelAuthFailed = false;
+let channelConnecting = null;
+let channelPingTimer = 0;
+let channelHandshakeTimer = 0;
+let channelReconnectTimer = 0;
+let channelReconnectAttempt = 0;
+let activeBackgroundAct = null;
+let pendingBackgroundConfirm = null;
+
+function sendChannelFrame(payload) {
+  const socket = channelSocket;
+  if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+  try {
+    socket.send(JSON.stringify(payload));
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function startChannelPing() {
+  stopChannelPing();
+  channelPingTimer = setInterval(function () {
+    sendChannelFrame({ type: 'ping', at: Date.now() });
+  }, CHANNEL_PING_MS);
+}
+
+function stopChannelPing() {
+  if (channelPingTimer) {
+    clearInterval(channelPingTimer);
+    channelPingTimer = 0;
+  }
+}
+
+function scheduleChannelReconnect() {
+  if (channelAuthFailed) return;
+  clearTimeout(channelReconnectTimer);
+  const delay = CHANNEL_RECONNECT_DELAYS[Math.min(channelReconnectAttempt, CHANNEL_RECONNECT_DELAYS.length - 1)];
+  channelReconnectAttempt += 1;
+  channelReconnectTimer = setTimeout(function () {
+    channelReconnectTimer = 0;
+    void connectBackgroundChannel();
+  }, delay);
+}
+
+async function readChannelSettings() {
+  const data = await chrome.storage.local.get(STORAGE.settings);
+  return Config.normalizeSettings(data ? data[STORAGE.settings] : null);
+}
+
+async function connectBackgroundChannel() {
+  if (typeof WebSocket === 'undefined') return;
+  if (channelAuthFailed) return;
+  if (channelSocket && (channelSocket.readyState === WebSocket.OPEN || channelSocket.readyState === WebSocket.CONNECTING)) return;
+  if (channelConnecting) return channelConnecting;
+  if (!Config.isLoopbackWebSocketUrl(Config.LOCAL_CHANNEL_URL)) return;
+  channelConnecting = (async function () {
+    clearTimeout(channelReconnectTimer);
+    channelReconnectTimer = 0;
+    const settings = await readChannelSettings();
+    if (channelSocket && (channelSocket.readyState === WebSocket.OPEN || channelSocket.readyState === WebSocket.CONNECTING)) return;
+    let socket;
+    try {
+      socket = new WebSocket(Config.LOCAL_CHANNEL_URL);
+    } catch (err) {
+      scheduleChannelReconnect();
+      return;
+    }
+    channelSocket = socket;
+    channelReady = false;
+    socket.onopen = function () {
+      if (channelSocket !== socket) return;
+      sendChannelFrame({
+        type: 'hello',
+        protocol: Config.PROTOCOL_VERSION,
+        capabilities: EXTENSION_CAPABILITIES,
+        token: settings.channelToken || '',
+        client: {
+          name: 'coopanion-browser-extension',
+          version: chrome.runtime.getManifest().version || Config.VERSION,
+          role: 'background'
+        }
+      });
+      clearTimeout(channelHandshakeTimer);
+      channelHandshakeTimer = setTimeout(function () {
+        if (channelSocket === socket && !channelReady) {
+          try { socket.close(1002, 'handshake timeout'); } catch (err) { /* ignore */ }
+        }
+      }, CHANNEL_HANDSHAKE_TIMEOUT_MS);
+    };
+    socket.onmessage = function (event) {
+      if (channelSocket !== socket) return;
+      let message;
+      try {
+        message = JSON.parse(String(event.data));
+      } catch (err) {
+        return;
+      }
+      if (!message || typeof message !== 'object') return;
+      handleChannelFrame(message);
+    };
+    socket.onerror = function () {
+      // onclose schedules the reconnect.
+    };
+    socket.onclose = function () {
+      if (channelSocket !== socket) return;
+      channelSocket = null;
+      channelReady = false;
+      clearTimeout(channelHandshakeTimer);
+      channelHandshakeTimer = 0;
+      stopChannelPing();
+      abortBackgroundAct();
+      resolveBackgroundConfirm('stop');
+      if (!channelAuthFailed) scheduleChannelReconnect();
+    };
+  })().catch(function (err) {
+    console.warn('[Coopanion] browser channel connect failed:', err);
+    scheduleChannelReconnect();
+  }).finally(function () {
+    channelConnecting = null;
+  });
+  return channelConnecting;
+}
+
+function dropChannelConnection(reason) {
+  const socket = channelSocket;
+  channelSocket = null;
+  channelReady = false;
+  clearTimeout(channelHandshakeTimer);
+  channelHandshakeTimer = 0;
+  clearTimeout(channelReconnectTimer);
+  channelReconnectTimer = 0;
+  stopChannelPing();
+  abortBackgroundAct();
+  resolveBackgroundConfirm('stop');
+  if (socket) {
+    try { socket.close(1000, reason || 'reconnect'); } catch (err) { /* ignore */ }
+  }
+}
+
+function ensureChannelAlarm() {
+  if (!chrome.alarms || typeof chrome.alarms.get !== 'function') return;
+  try {
+    chrome.alarms.get(CHANNEL_ALARM, function (existing) {
+      if (chrome.runtime.lastError) return;
+      if (!existing) chrome.alarms.create(CHANNEL_ALARM, { periodInMinutes: 0.5 });
+    });
+  } catch (err) {
+    // Alarms are unavailable; the socket heartbeat and reconnect timer still run while awake.
+  }
+}
+
+if (chrome.alarms && chrome.alarms.onAlarm && typeof chrome.alarms.onAlarm.addListener === 'function') {
+  chrome.alarms.onAlarm.addListener(function (alarm) {
+    if (alarm && alarm.name === CHANNEL_ALARM) void connectBackgroundChannel();
+  });
+}
+
+function restartBackgroundChannel() {
+  channelAuthFailed = false;
+  channelReconnectAttempt = 0;
+  dropChannelConnection('reconnect');
+  void connectBackgroundChannel();
+}
+
+chrome.storage.onChanged.addListener(function (changes, area) {
+  if (area !== 'local') return;
+  if (changes[STORAGE.channelReconnect]) {
+    restartBackgroundChannel();
+    return;
+  }
+  if (changes[STORAGE.settings]) {
+    const before = Config.normalizeSettings(changes[STORAGE.settings].oldValue).channelToken || '';
+    const after = Config.normalizeSettings(changes[STORAGE.settings].newValue).channelToken || '';
+    if (before !== after) restartBackgroundChannel();
+  }
+});
+
+function handleChannelFrame(message) {
+  if (message.type === 'ready') {
+    if (Number(message.protocol) !== Config.PROTOCOL_VERSION) {
+      channelAuthFailed = true;
+      try { if (channelSocket) channelSocket.close(1002, 'protocol mismatch'); } catch (err) { /* ignore */ }
+      return;
+    }
+    clearTimeout(channelHandshakeTimer);
+    channelHandshakeTimer = 0;
+    channelReady = true;
+    channelAuthFailed = false;
+    channelReconnectAttempt = 0;
+    startChannelPing();
+    return;
+  }
+  if (message.type === 'error') {
+    if (!channelReady && (message.code === 'unauthorized' || message.code === 'protocol')) {
+      channelAuthFailed = true;
+      try { if (channelSocket) channelSocket.close(1008, String(message.code)); } catch (err) { /* ignore */ }
+    }
+    return;
+  }
+  if (message.type === 'pong') return;
+  if (message.type === 'act') {
+    void handleBackgroundAct(message);
+    return;
+  }
+  if (message.type === 'act_confirm_result') {
+    const pending = pendingBackgroundConfirm;
+    if (!pending || String(message.id) !== pending.id) return;
+    const action = message.action === 'continue' || message.action === 'skip' ? message.action : 'stop';
+    pending.done(action);
+    return;
+  }
+  if (message.type === 'act_cancel') {
+    const act = activeBackgroundAct;
+    if (act && (typeof message.id !== 'string' || message.id === act.id)) {
+      act.cancelled = true;
+      abortBackgroundAct();
+    }
+  }
+}
+
+/* ---- page actions over the background connection ---- */
+
+/** 0-based step to start at, clamped into a non-empty steps array. */
+function actStartIndex(fromStep, stepCount) {
+  if (!Number.isInteger(fromStep) || fromStep < 0) return 0;
+  if (fromStep >= stepCount) return Math.max(0, stepCount - 1);
+  return fromStep;
+}
+
+function mergeActTried(all, more) {
+  if (!Array.isArray(more)) return;
+  for (const item of more) {
+    if (item !== 'selector' && item !== 'text' && item !== 'single-visible') continue;
+    if (!all.includes(item)) all.push(item);
+  }
+}
+
+function actRetryPolicy(step) {
+  if (step && step.retry === 'never') return 'never';
+  if (step && step.retry === 'safe_with_verify') return 'safe_with_verify';
+  return 'safe';
+}
+
+function actFailureFields(result) {
+  if (!result) return {};
+  return {
+    ...(result.code ? { code: result.code } : {}),
+    ...(result.reason ? { reason: result.reason } : {}),
+    ...(result.expected ? { expected: result.expected } : {}),
+    ...(result.observed ? { observed: result.observed } : {})
+  };
+}
+
+/** Keep in step with shared/act-loop.js; importScripts cannot load an ES module. */
+async function runStepWithRetry(step, hooks) {
+  const tried = [];
+  const policy = actRetryPolicy(step);
+  const attempts = policy === 'never' ? 1 : 2;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (hooks.aborted()) return { stopped: true };
+    const resolveMode = attempt === 0 ? 'selector-first' : 'text-first';
+    const result = await hooks.run(attempt, resolveMode);
+    mergeActTried(tried, result && result.tried);
+    if (hooks.aborted() || (result && result.stopped)) return { stopped: true };
+    if (result && result.skipped) return { skipped: true };
+    if (result && result.code === 'target_not_found') {
+      if (attempt === 0 && policy !== 'never') {
+        await hooks.pause(250);
+        continue;
+      }
+      return {
+        ok: false, code: 'target_not_found', note: result.note, tried: tried,
+        ...(result.reason ? { reason: result.reason } : {}),
+        observed: result.observed,
+        ...(attempt > 0 ? { retried: true } : {})
+      };
+    }
+    if (!result || !result.ok) {
+      return { ok: false, note: result && result.note, tried: tried, ...actFailureFields(result) };
+    }
+    if (!step.expect) {
+      return { ok: true, note: result.note, tried: tried, retried: attempt > 0 };
+    }
+    const wait = await hooks.waitExpect(step.expect);
+    if (hooks.aborted() || (wait && wait.aborted)) return { stopped: true };
+    if (wait && wait.ok) {
+      const suffix = tried.length ? '（换了找法，第二次成）' : '（第二次成）';
+      const note = attempt > 0 ? (result.note || '') + suffix : result.note;
+      return { ok: true, note: note, tried: tried, retried: attempt > 0 };
+    }
+    if (attempt === 0 && policy !== 'never') {
+      if (policy === 'safe_with_verify' && step.retryVerify && typeof hooks.verifyRetry === 'function') {
+        const verified = await hooks.verifyRetry(step.retryVerify);
+        if (hooks.aborted() || (verified && verified.aborted)) return { stopped: true };
+        if (verified && verified.ok) {
+          return {
+            ok: true, note: (result.note || '') + '（已确认第一次生效）',
+            tried: tried, retried: false
+          };
+        }
+      }
+      continue;
+    }
+    return {
+      ok: false, code: 'expect_failed', note: wait && wait.note, tried: tried,
+      reason: (wait && wait.reason) || 'timeout_state',
+      expected: step.expect, observed: wait && wait.observed,
+      ...(attempt > 0 ? { retried: true } : {})
+    };
+  }
+  return { ok: false, note: '步骤没有执行', tried: tried };
+}
+
+function normalizeActExpect(expect) {
+  if (!expect || typeof expect !== 'object') return null;
+  const selector = typeof expect.selector === 'string' ? expect.selector.trim().slice(0, 1000) : '';
+  if (!selector) return null;
+  const timeout = Number(expect.timeoutMs);
+  const out = {
+    selector: selector,
+    state: expect.state === 'absent' ? 'absent' : 'present',
+    timeoutMs: Math.round(Math.min(10000, Math.max(200, Number.isFinite(timeout) ? timeout : 2500)))
+  };
+  if (typeof expect.count === 'number' && Number.isSafeInteger(expect.count) && expect.count >= 0) out.count = expect.count;
+  if (typeof expect.text === 'string') out.text = expect.text;
+  return out;
+}
+
+function normalizeActRetryVerify(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const selector = typeof value.selector === 'string' ? value.selector.trim().slice(0, 1000) : '';
+  if (!selector) return null;
+  return { selector: selector, state: value.state === 'absent' ? 'absent' : 'present' };
+}
+
+function normalizeActStep(step) {
+  if (!step || typeof step !== 'object') return null;
+  const type = String(step.type || '');
+  const expect = type === 'confirm' ? null : normalizeActExpect(step.expect);
+  const retry = type !== 'confirm' && (step.retry === 'safe' || step.retry === 'never' || step.retry === 'safe_with_verify')
+    ? step.retry : '';
+  const retryVerify = type !== 'confirm' ? normalizeActRetryVerify(step.retryVerify) : null;
+  const withExpect = (value) => {
+    const out = expect ? { ...value, expect: expect } : value;
+    if (retry) out.retry = retry;
+    if (retryVerify) out.retryVerify = retryVerify;
+    return out;
+  };
+  if (type === 'click') {
+    const selector = typeof step.selector === 'string' ? step.selector.trim() : '';
+    const text = typeof step.text === 'string' ? step.text.trim() : '';
+    if (!selector && !text) return null;
+    return withExpect({ type: type, selector: selector, text: text });
+  }
+  if (type === 'type') {
+    const selector = typeof step.selector === 'string' ? step.selector.trim() : '';
+    if (!selector || typeof step.text !== 'string') return null;
+    return withExpect({ type: type, selector: selector, text: step.text.slice(0, 5000), submit: step.submit === true });
+  }
+  if (type === 'scroll') {
+    const dy = Number(step.dy);
+    if (!Number.isFinite(dy)) return null;
+    return withExpect({ type: type, dy: Math.round(Math.max(-10000, Math.min(10000, dy))) });
+  }
+  if (type === 'wait') {
+    const ms = Number(step.ms);
+    if (!Number.isFinite(ms) || ms < 0) return null;
+    return withExpect({ type: type, ms: Math.round(Math.min(Config.LIMITS.actWaitMs, ms)) });
+  }
+  if (type === 'confirm') {
+    return {
+      type: type,
+      question: typeof step.question === 'string' ? step.question.trim().slice(0, 200) : '',
+      note: typeof step.note === 'string' ? step.note.trim().slice(0, 500) : ''
+    };
+  }
+  if (type === 'back' || type === 'forward') return withExpect({ type: type });
+  return null;
+}
+
+function backgroundActConfirmTimeoutMs(value) {
+  const ms = typeof value === 'number' && Number.isFinite(value) ? value : ACT_CONFIRM_TIMEOUT_DEFAULT_MS;
+  return Math.min(180000, Math.max(60000, Math.round(ms)));
+}
+
+function abortBackgroundAct() {
+  const act = activeBackgroundAct;
+  if (!act) return;
+  act.aborted = true;
+  if (act.confirm) act.confirm('stop');
+  if (act.waitAbort) act.waitAbort();
+}
+
+function resolveBackgroundConfirm(action) {
+  const pending = pendingBackgroundConfirm;
+  if (!pending) return;
+  pending.done(action);
+}
+
+/** Lets an open panel show the action bar and stop button for an act running here. */
+function publishBackgroundActState(active, id) {
+  try {
+    const sent = chrome.runtime.sendMessage({
+      type: 'coopanion:background-act',
+      active: active === true,
+      id: id ? String(id) : ''
+    });
+    if (sent && typeof sent.catch === 'function') sent.catch(function () {});
+  } catch (err) {
+    // No extension page is open to receive it.
+  }
+}
+
+function requestBackgroundActConfirm(act, index, question, note) {
+  return new Promise(function (resolve) {
+    let timer = 0;
+    const done = function (action) {
+      if (act.confirm !== done) return;
+      act.confirm = null;
+      clearTimeout(timer);
+      if (pendingBackgroundConfirm && pendingBackgroundConfirm.done === done) pendingBackgroundConfirm = null;
+      resolve(action);
+    };
+    timer = setTimeout(function () { done('stop'); }, act.confirmMs);
+    act.confirm = done;
+    pendingBackgroundConfirm = { id: act.id, done: done };
+    if (!sendChannelFrame({
+      type: 'act_confirm',
+      id: act.id,
+      index: index,
+      question: String(question || '').slice(0, 200),
+      note: String(note || '').slice(0, 500)
+    })) {
+      done('stop');
+    }
+  });
+}
+
+async function backgroundWaitActExpect(act, expect) {
+  if (act.aborted) return { aborted: true };
+  let abortResolve = null;
+  const abortPromise = new Promise(function (resolve) { abortResolve = resolve; });
+  const onAbort = function () { abortResolve({ aborted: true }); };
+  act.waitAbort = onAbort;
+  sendChannelFrame({ type: 'act_wait', id: act.id });
+  const timeoutMs = typeof expect.timeoutMs === 'number' ? expect.timeoutMs : 2500;
+  const watchdog = new Promise(function (resolve) {
+    setTimeout(function () { resolve({ ok: false, note: '页面没有回应。' }); }, timeoutMs + 2000);
+  });
+  try {
+    const waiting = waitActExpect(null, expect).then(function (result) {
+      return result && typeof result === 'object' ? result : { ok: false, note: '页面没有回应。' };
+    }).catch(function (err) {
+      return { ok: false, note: err && err.message ? err.message : String(err) };
+    });
+    return await Promise.race([waiting, abortPromise, watchdog]);
+  } finally {
+    if (act.waitAbort === onAbort) act.waitAbort = null;
+    sendChannelFrame({ type: 'act_wait_done', id: act.id });
+  }
+}
+
+async function runBackgroundActWait(act, ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (act.aborted) return { ok: false, note: '已停止' };
+    await new Promise(function (resolve) {
+      setTimeout(resolve, Math.min(100, end - Date.now()));
+    });
+  }
+  return act.aborted ? { ok: false, note: '已停止' } : { ok: true, note: '等待 ' + ms + 'ms' };
+}
+
+async function runBackgroundActStep(step, confirmed, fingerprint, resolve) {
+  try {
+    return await runActStep(null, step, confirmed, fingerprint, resolve);
+  } catch (err) {
+    return { ok: false, note: err && err.message ? err.message : String(err) };
+  }
+}
+
+function markBackgroundStepsSkipped(results, from, total, note) {
+  for (let index = from; index < total; index++) results.push({ index: index, ok: false, note: note });
+}
+
+async function handleBackgroundAct(message) {
+  const id = typeof message.id === 'string' ? message.id : '';
+  if (!id) return;
+  const data = await chrome.storage.local.get(STORAGE.settings);
+  const settings = Config.normalizeSettings(data ? data[STORAGE.settings] : null);
+  if (!settings.allowPageActions) {
+    sendChannelFrame({
+      type: 'error',
+      id: id,
+      code: 'act_disabled',
+      message: '扩展里没有开启「允许 Coo 操作网页」。'
+    });
+    return;
+  }
+  const raw = Array.isArray(message.steps) ? message.steps.slice(0, Config.LIMITS.actSteps) : [];
+  if (!raw.length) {
+    sendChannelFrame({ type: 'act_result', id: id, ok: false, steps: [] });
+    return;
+  }
+  const steps = raw.map(normalizeActStep);
+  const results = [];
+  const rawGuard = message.guard;
+  let guard = null;
+  if (rawGuard !== undefined && rawGuard !== null) {
+    if (typeof rawGuard !== 'object' || Array.isArray(rawGuard)
+      || typeof rawGuard.origin !== 'string' || !rawGuard.origin.trim()
+      || (rawGuard.mismatch !== 'confirm' && rawGuard.mismatch !== 'refuse')) {
+      const note = '守卫参数不合法，一步都没跑';
+      markBackgroundStepsSkipped(results, 0, steps.length, note);
+      sendChannelFrame({ type: 'act_result', id: id, ok: false, code: 'guard_unavailable', note: note, steps: [] });
+      return;
+    }
+    guard = { origin: rawGuard.origin.trim(), mismatch: rawGuard.mismatch };
+  }
+  if (activeBackgroundAct) abortBackgroundAct();
+  const act = {
+    id: id,
+    aborted: false,
+    cancelled: false,
+    confirm: null,
+    waitAbort: null,
+    confirmMs: backgroundActConfirmTimeoutMs(message.confirmMs)
+  };
+  activeBackgroundAct = act;
+  publishBackgroundActState(true, act.id);
+  const start = actStartIndex(message.fromStep, steps.length);
+  let stopped = false;
+  let failureCode = '';
+  let approvedNext = false;
+  try {
+    const guardCheck = await checkActGuard(null, guard);
+    if (act.aborted) {
+      sendChannelFrame({ type: 'act_result', id: id, ok: false, code: act.cancelled ? 'cancelled' : 'stopped', steps: [] });
+      return;
+    }
+    if (guardCheck.code === 'origin_mismatch') {
+      const recorded = guard && guard.origin ? guard.origin : '原来的站点';
+      const current = typeof guardCheck.origin === 'string' && guardCheck.origin ? guardCheck.origin : '当前页面';
+      const action = await requestBackgroundActConfirm(
+        act, start,
+        '这个技能是在 ' + recorded + ' 录的，现在在 ' + current + ' 上，要继续吗？',
+        '换站点回放'
+      );
+      if (act.aborted || action !== 'continue') {
+        markBackgroundStepsSkipped(results, start + 1, steps.length, '已停止，未执行');
+        sendChannelFrame({ type: 'act_result', id: id, ok: false, code: act.cancelled ? 'cancelled' : 'stopped', steps: [] });
+        return;
+      }
+    } else if (guardCheck.ok !== true) {
+      const code = typeof guardCheck.code === 'string' && guardCheck.code ? guardCheck.code : 'guard_unavailable';
+      const note = code === 'act_disabled'
+        ? '扩展里没有开启「允许 Coo 操作网页」。'
+        : code === 'origin_refused'
+          ? '这个技能录制的站点和当前站点不同，已拒绝回放。'
+          : guardCheck.rule === 'payment'
+            ? '当前页面是支付页，不能回放。'
+            : guardCheck.rule === 'login'
+              ? '当前页面是登录页，不能回放。'
+              : '没能确认当前页面是否安全，回放没有开始。';
+      markBackgroundStepsSkipped(results, start, steps.length, note);
+      sendChannelFrame({
+        type: 'act_result',
+        id: id,
+        ok: false,
+        code: code,
+        ...(guardCheck.rule === 'login' || guardCheck.rule === 'payment' ? { rule: guardCheck.rule } : {}),
+        steps: []
+      });
+      return;
+    }
+    for (let index = start; index < steps.length; index++) {
+      if (act.aborted) {
+        markBackgroundStepsSkipped(results, index, steps.length, '已停止，未执行');
+        stopped = true;
+        break;
+      }
+      const approved = approvedNext;
+      approvedNext = false;
+      const step = steps[index];
+      if (!step) {
+        results.push({ index: index, ok: false, note: '步骤格式不正确' });
+        markBackgroundStepsSkipped(results, index + 1, steps.length, '前面的步骤失败，未执行');
+        break;
+      }
+      if (step.type === 'confirm') {
+        const action = await requestBackgroundActConfirm(act, index, step.question, step.note);
+        if (act.aborted || action === 'stop') {
+          results.push({ index: index, ok: false, note: '已停止' });
+          markBackgroundStepsSkipped(results, index + 1, steps.length, '已停止，未执行');
+          stopped = true;
+          break;
+        }
+        if (action === 'skip') {
+          results.push({ index: index, ok: true, note: '已跳过下一步' });
+          if (index + 1 < steps.length) {
+            results.push({ index: index + 1, ok: false, note: '已按确认跳过' });
+            index++;
+          }
+          continue;
+        }
+        results.push({ index: index, ok: true, note: '继续' });
+        approvedNext = true;
+        continue;
+      }
+      const outcome = await runStepWithRetry(step, {
+        aborted: () => act.aborted,
+        pause: (ms) => runBackgroundActWait(act, ms),
+        run: async (attempt, resolveMode) => {
+          if (step.type === 'wait') return runBackgroundActWait(act, step.ms);
+          let result = await runBackgroundActStep(step, attempt === 0 ? approved : false, undefined, resolveMode);
+          if (!act.aborted && result.needConfirm === true && result.confirm && typeof result.confirm === 'object') {
+            const action = await requestBackgroundActConfirm(act, index, result.confirm.question, result.confirm.note);
+            if (act.aborted || action === 'stop') return { stopped: true };
+            if (action === 'skip') return { skipped: true };
+            result = await runBackgroundActStep(step, true, result.fingerprint, resolveMode);
+          }
+          return result;
+        },
+        waitExpect: (expect) => backgroundWaitActExpect(act, expect),
+        verifyRetry: (retryVerify) => checkActExpect(null, retryVerify)
+      });
+      if (outcome.stopped) {
+        results.push({ index: index, ok: false, note: '已停止' });
+        markBackgroundStepsSkipped(results, index + 1, steps.length, '已停止，未执行');
+        stopped = true;
+        break;
+      }
+      if (outcome.skipped) {
+        results.push({ index: index, ok: false, note: '已按确认跳过' });
+        continue;
+      }
+      const note = String(outcome.note || (outcome.ok ? '完成' : '失败')).slice(0, 300);
+      const entry = { index: index, ok: outcome.ok, note: note };
+      if (outcome.retried) entry.retried = true;
+      if (outcome.code) entry.code = outcome.code;
+      if (outcome.reason) entry.reason = outcome.reason;
+      if (outcome.tried && (outcome.tried.length || outcome.code)) entry.tried = outcome.tried;
+      if (outcome.expected) entry.expected = outcome.expected;
+      if (outcome.observed) entry.observed = outcome.observed;
+      results.push(entry);
+      if (act.aborted) {
+        markBackgroundStepsSkipped(results, index + 1, steps.length, '已停止，未执行');
+        stopped = true;
+        break;
+      }
+      if (!outcome.ok) {
+        failureCode = outcome.code || '';
+        markBackgroundStepsSkipped(results, index + 1, steps.length, '前面的步骤失败，未执行');
+        break;
+      }
+      if (step.type === 'back' || step.type === 'forward' || step.type === 'click' || (step.type === 'type' && step.submit)) {
+        await new Promise(function (resolve) { setTimeout(resolve, 400); });
+      }
+    }
+  } finally {
+    if (activeBackgroundAct === act) {
+      activeBackgroundAct = null;
+      publishBackgroundActState(false, act.id);
+    }
+  }
+  if (stopped) {
+    sendChannelFrame({ type: 'act_result', id: id, ok: false, code: act.cancelled ? 'cancelled' : 'stopped', steps: results });
+    return;
+  }
+  const ok = results.length === steps.length - start && results.every((step) => step.ok);
+  sendChannelFrame({
+    type: 'act_result',
+    id: id,
+    ok: ok,
+    ...(ok || !failureCode ? {} : { code: failureCode }),
+    steps: results
+  });
+}
+
+ensureChannelAlarm();
+void connectBackgroundChannel();
 
 /* ------------------------------------------------------------------ */
 /* Pending actions and opening the panel                               */
@@ -234,33 +941,51 @@ async function openStandaloneWindow() {
   void notifyPanel();
 }
 
+function openSidePanel(windowId) {
+  try {
+    return chrome.sidePanel.open({ windowId: windowId });
+  } catch (err) {
+    return Promise.reject(err);
+  }
+}
+
+// Without a user gesture, an already-open panel can still claim the pending
+// action from a notification; create the standalone window only when none does.
+async function openFallback(pending) {
+  if (pending) {
+    void notifyPanel();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const data = await chrome.storage.session.get(STORAGE.pending);
+    if (!data[STORAGE.pending]) return;
+  }
+  await openStandaloneWindow();
+}
+
+function finishPanelOpen(opening, pending) {
+  return opening.then(async () => {
+    await rememberPending(pending);
+    if (pending) void notifyPanel();
+  }).catch(async (err) => {
+    console.warn('[Coopanion] sidePanel.open failed:', err);
+    await rememberPending(pending);
+    await openFallback(pending);
+  });
+}
+
 async function openPanel(tab, pending) {
-  await rememberPending(pending);
+  let opening;
   try {
     if (tab && tab.windowId != null) {
-      await chrome.sidePanel.open({ windowId: tab.windowId });
+      opening = openSidePanel(tab.windowId);
     } else {
       const activeWindow = await chrome.windows.getLastFocused({ populate: false });
-      if (activeWindow && activeWindow.id != null) {
-        await chrome.sidePanel.open({ windowId: activeWindow.id });
-      } else {
-        throw new Error('找不到可用的浏览器窗口。');
-      }
+      if (!activeWindow || activeWindow.id == null) throw new Error('找不到可用的浏览器窗口。');
+      opening = openSidePanel(activeWindow.id);
     }
-    if (pending) void notifyPanel();
   } catch (err) {
-    console.warn('[Coopanion] sidePanel.open failed:', err);
-    // An already-open panel (side panel or standalone window) can still
-    // receive the pending action. Give it a moment to claim the action before
-    // creating another window; this avoids two live views of one conversation.
-    if (pending) {
-      void notifyPanel();
-      await new Promise((resolve) => setTimeout(resolve, 350));
-      const data = await chrome.storage.session.get(STORAGE.pending);
-      if (!data[STORAGE.pending]) return;
-    }
-    await openStandaloneWindow();
+    opening = Promise.reject(err);
   }
+  await finishPanelOpen(opening, pending);
 }
 
 function makePending(tab, source, action, extra) {
@@ -277,27 +1002,34 @@ function makePending(tab, source, action, extra) {
   }, extra || {});
 }
 
+function selectionPending(tab, message) {
+  return makePending(tab, 'toolbar', safeString(message.action, 30), {
+    selectionText: safeString(message.text, Config.LIMITS.selection)
+  });
+}
+
 chrome.action.onClicked.addListener((tab) => {
   if (!panelBehaviorReady) void openPanel(tab || null, null);
 });
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (!tab) return;
+function pendingFromContextMenu(info, tab) {
   const id = String(info.menuItemId);
   if (CONTEXT_ACTIONS[id]) {
-    const pending = makePending(tab, 'context-selection', CONTEXT_ACTIONS[id], {
+    return makePending(tab, 'context-selection', CONTEXT_ACTIONS[id], {
       selectionText: safeString(info.selectionText, Config.LIMITS.selection)
     });
-    void openPanel(tab, pending);
-    return;
   }
-  if (id === MENU.pageOpen) {
-    void openPanel(tab, makePending(tab, 'context-page', 'page-open'));
-    return;
-  }
-  if (id === MENU.pageAsk) {
-    void openPanel(tab, makePending(tab, 'context-page', 'page-ask'));
-  }
+  if (id === MENU.pageOpen) return makePending(tab, 'context-page', 'page-open');
+  if (id === MENU.pageAsk) return makePending(tab, 'context-page', 'page-ask');
+  return null;
+}
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (!tab || tab.windowId == null) return;
+  const id = String(info.menuItemId);
+  if (!CONTEXT_ACTIONS[id] && id !== MENU.pageOpen && id !== MENU.pageAsk) return;
+  // sidePanel.open() needs the click's gesture, so it must run before any await.
+  void finishPanelOpen(openSidePanel(tab.windowId), pendingFromContextMenu(info, tab));
 });
 
 /* ------------------------------------------------------------------ */
@@ -670,12 +1402,11 @@ async function handleMessage(message, sender) {
 
   switch (message.type) {
     case 'coopanion:selection-action': {
-      const tab = sender && sender.tab ? sender.tab : await resolveTab(null);
+      const tab = await resolveTab(null);
       if (!tab) return { ok: false, error: '找不到当前标签页。' };
-      const pending = makePending(tab, 'toolbar', safeString(message.action, 30), {
-        selectionText: safeString(message.text, Config.LIMITS.selection)
-      });
-      await openPanel(tab, pending);
+      const pending = selectionPending(tab, message);
+      await rememberPending(pending);
+      await openFallback(pending);
       return { ok: true };
     }
 
@@ -721,15 +1452,24 @@ async function handleMessage(message, sender) {
     case 'coopanion:local-status':
       return await fetchLocalStatus();
 
-    case 'coopanion:open-panel': {
-      const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-      await openPanel(active || null, null);
-      return { ok: true };
-    }
-
     case 'coopanion:open-options':
       await chrome.runtime.openOptionsPage();
       return { ok: true };
+
+    case 'coopanion:get-background-act':
+      return { ok: true, id: activeBackgroundAct ? activeBackgroundAct.id : '' };
+
+    case 'coopanion:stop-act': {
+      const act = activeBackgroundAct;
+      if (!act) {
+        publishBackgroundActState(false, '');
+        return { ok: true, stopped: false };
+      }
+      act.cancelled = true;
+      sendChannelFrame({ type: 'cancel', id: act.id });
+      abortBackgroundAct();
+      return { ok: true, stopped: true };
+    }
 
     case 'coopanion:open-url': {
       const url = String(message.url || '');
@@ -747,6 +1487,20 @@ async function handleMessage(message, sender) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message && message.type === 'coopanion:selection-action') {
+    const senderTab = sender && sender.tab ? sender.tab : null;
+    if (senderTab && senderTab.windowId != null) {
+      // sidePanel.open() needs the click's gesture, which only survives while
+      // it is called synchronously before any await in this listener.
+      const opening = openSidePanel(senderTab.windowId);
+      const pending = selectionPending(senderTab, message);
+      void finishPanelOpen(opening, pending).then(
+        () => sendResponse({ ok: true }),
+        (err) => sendResponse({ ok: false, error: err && err.message ? err.message : String(err) })
+      );
+      return true;
+    }
+  }
   handleMessage(message, sender)
     .then((result) => sendResponse(result))
     .catch((err) => sendResponse({ ok: false, error: err && err.message ? err.message : String(err) }));

@@ -103,6 +103,7 @@ const POSITIONAL = /:nth-child\(|:nth-of-type\(|:first-child|:last-child/;
 const SYSTEM_PROMPT = `你会收到一个人在同一个网页上的操作记录。把它压缩成 3–8 步，能复现同一个结果；丢掉试探性点击、滚动和重复动作。
 每一步必须是 click、type、scroll、wait、back、forward 之一。
 每一步都必须带 expect，包含 selector，可选 state（present/absent）、count、text，以及可选 timeoutMs（200–10000）。
+wait 步必须带 ms（0–10000 的整数），并且同样必须带 expect；其他步不要带 ms。
 选择器优先用 [data-testid]、id、name、aria-label；绝不要用只靠 :nth-child/:nth-of-type/:first-child/:last-child 定位的选择器。
 每个 click 步除了 selector 还必须带 text：被点控件上看得见的文字，从操作记录里照原样抄，不缩写、不翻译、不改写；记录里这个控件没有文字就写 ""。
 输入的值必须写成 {{key}} 占位符，并在 inputs 里用中文 label 声明；不要编造具体值。

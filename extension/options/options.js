@@ -161,7 +161,8 @@ function probeChannel() {
         token: settings.channelToken || '',
         client: {
           name: 'coopanion-browser-extension-options',
-          version: chrome.runtime.getManifest().version || Config.VERSION
+          version: chrome.runtime.getManifest().version || Config.VERSION,
+          role: 'options'
         }
       }));
     } catch (err) {
@@ -263,7 +264,11 @@ function bind() {
   });
   dom.openPanelButton.addEventListener('click', async () => {
     try {
-      await chrome.runtime.sendMessage({ type: 'coopanion:open-panel' });
+      const win = await chrome.windows.getCurrent();
+      if (!win || win.id == null) throw new Error('找不到当前窗口。');
+      // sidePanel.open() needs the click's gesture; a message to the service
+      // worker loses it, so the options page calls it directly.
+      await chrome.sidePanel.open({ windowId: win.id });
     } catch (err) {
       showToast('打不开侧边栏，请点浏览器工具栏上的 Coopanion 图标。', 'error');
     }

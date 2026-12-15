@@ -161,6 +161,8 @@ const state = {
   escalationDedup: new Map(),
   /** The page-action chain running now: its id, abort flag and pending confirmation. */
   act: null,
+  /** The id of an act the background connection is running for this panel to show and stop. */
+  backgroundAct: '',
   /** The current recording session and, after stop, the draft waiting to be saved. */
   recording: {
     active: false,
@@ -729,7 +731,8 @@ function connectChannel(manual) {
       token: state.settings.channelToken || '',
       client: {
         name: 'coopanion-browser-extension',
-        version: chrome.runtime.getManifest().version || Config.VERSION
+        version: chrome.runtime.getManifest().version || Config.VERSION,
+        role: 'panel'
       }
     });
     clearTimeout(state.handshakeTimer);
@@ -1238,7 +1241,7 @@ function renderWelcome() {
 }
 
 function renderView() {
-  const chat = currentSessionHasContent();
+  const chat = currentSessionHasContent() || !!state.act || !!state.backgroundAct;
   dom.welcomeView.classList.toggle('hidden', chat);
   dom.chatView.classList.toggle('hidden', !chat);
   if (!chat) renderWelcome();
@@ -1589,6 +1592,7 @@ function describeActStep(step) {
 
 function beginActionLog(steps) {
   const log = dom.actionLog;
+  log.dataset.source = 'panel';
   log.replaceChildren();
   log.appendChild(create('div', 'action-log-title', 'Coo 正在操作网页'));
   const rows = steps.map((step, index) => {
@@ -1616,6 +1620,28 @@ function setActionRow(row, kind, note) {
 function finishActionLog(ok) {
   const title = dom.actionLog.querySelector('.action-log-title');
   if (title) title.textContent = ok ? '网页操作完成' : '网页操作未完成';
+}
+
+/** The action bar for an act the background is running while this panel is open. */
+function renderBackgroundAct() {
+  if (state.act) return;
+  const log = dom.actionLog;
+  if (!state.backgroundAct) {
+    if (log.dataset.source === 'background') {
+      delete log.dataset.source;
+      log.replaceChildren();
+      log.classList.add('hidden');
+    }
+    return;
+  }
+  log.dataset.source = 'background';
+  log.replaceChildren();
+  log.appendChild(create('div', 'action-log-title', 'Coo 正在操作网页'));
+  const row = create('div', 'action-log-row running');
+  row.appendChild(create('span', 'action-log-idx', '…'));
+  row.appendChild(create('span', 'action-log-text', '等待页面回应'));
+  log.appendChild(row);
+  log.classList.remove('hidden');
 }
 
 /** Ends a running chain from outside its loop: the next check sees the flag and no step is sent. */
@@ -1804,6 +1830,7 @@ async function handleAct(message) {
   const act = { id: id, aborted: false, cancelled: false, confirm: null, waitAbort: null, confirmMs: actConfirmTimeoutMs(message.confirmMs) };
   state.act = act;
   // 桌宠发来的 act 也可能在等 expect，停止按钮得从这一刻起就露出来。
+  renderView();
   setComposerBusy(Boolean(state.request));
   const start = actStartIndex(message.fromStep, steps.length);
   for (let prior = 0; prior < start; prior++) {
@@ -1953,6 +1980,8 @@ async function handleAct(message) {
   } finally {
     if (state.act === act) state.act = null;
     dom.stopButton.textContent = '停止';
+    renderBackgroundAct();
+    renderView();
     setComposerBusy(Boolean(state.request));
   }
   if (stopped) {
@@ -2462,6 +2491,16 @@ function stopActiveRequest() {
     abortAct();
     if (state.channelStatus === 'open') sendJson({ type: 'cancel', id: act.id });
   }
+  if (!act && state.backgroundAct) {
+    dom.stopButton.textContent = '正在停止…';
+    try {
+      const stopping = chrome.runtime.sendMessage({ type: 'coopanion:stop-act' });
+      if (stopping && typeof stopping.catch === 'function') stopping.catch(function () {});
+    } catch (err) {
+      // The service worker is restarting; the next state message resets the button.
+    }
+    if (!state.request) return;
+  }
   if (!state.request) {
     if (act) dom.stopButton.textContent = '正在停止…';
     return;
@@ -2486,7 +2525,7 @@ function stopActiveRequest() {
 
 function setComposerBusy(busy) {
   dom.sendButton.disabled = busy;
-  dom.stopButton.classList.toggle('hidden', !busy && !state.act);
+  dom.stopButton.classList.toggle('hidden', !busy && !state.act && !state.backgroundAct);
   dom.selectionButton.disabled = busy;
   if (busy) dom.composerInput.placeholder = 'Coo 正在回答…';
   else renderSelectionBar();
@@ -2560,10 +2599,38 @@ function dispatchFromMessage(user) {
 
 function listenForPending() {
   chrome.runtime.onMessage.addListener((message) => {
+    if (message && message.type === 'coopanion:background-act') {
+      applyBackgroundAct(message.active === true ? String(message.id || '') : '');
+      return;
+    }
     if (!message || message.type !== 'coopanion:pending-available') return;
     state.pendingAvailable = true;
     if (state.session) void consumePending();
   });
+}
+
+/** Shows or clears the action bar for an act the background service worker is running. */
+function applyBackgroundAct(id) {
+  const next = id ? String(id) : '';
+  if (state.backgroundAct === next) return;
+  state.backgroundAct = next;
+  if (!next && !state.act && !state.request) dom.stopButton.textContent = '停止';
+  renderBackgroundAct();
+  renderView();
+  setComposerBusy(Boolean(state.request));
+}
+
+function syncBackgroundAct() {
+  try {
+    const query = chrome.runtime.sendMessage({ type: 'coopanion:get-background-act' });
+    if (query && typeof query.then === 'function') {
+      query.then(function (result) {
+        if (result && result.ok && result.id) applyBackgroundAct(result.id);
+      }).catch(function () {});
+    }
+  } catch (err) {
+    // The service worker is not answering yet.
+  }
 }
 
 async function consumePending() {
@@ -3550,6 +3617,7 @@ async function init() {
 
   bindEvents();
   listenForPending();
+  syncBackgroundAct();
   void publishChannelState();
   startChannelStateHeartbeat();
   renderAll();

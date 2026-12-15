@@ -41,7 +41,7 @@ async function startOnEphemeral(ch: BrowserChannel): Promise<number> {
   return ((ch as any).server.address() as AddressInfo).port;
 }
 
-async function client(port: number, capabilities?: unknown) {
+async function client(port: number, capabilities?: unknown, role?: string) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/coopanion/browser`, { headers: { Host: '127.0.0.1:17789' } });
   const queue: Frame[] = [];
   const waiters: Array<() => void> = [];
@@ -53,7 +53,8 @@ async function client(port: number, capabilities?: unknown) {
   await new Promise<void>((resolveOpen, reject) => { ws.once('open', () => resolveOpen()); ws.once('error', reject); });
   const send = (value: unknown) => ws.send(JSON.stringify(value));
   send({
-    type: 'hello', protocol: 1, token: TOKEN, client: { name: 'smoke', version: '1' },
+    type: 'hello', protocol: 1, token: TOKEN,
+    client: { name: 'smoke', version: '1', ...(role !== undefined ? { role } : {}) },
     ...(capabilities !== undefined ? { capabilities } : {}),
   });
   const ready = await new Promise<Frame>((resolveReady) => {
@@ -144,6 +145,40 @@ describe('the act capability list check', () => {
     expect(error.code).toBe('unsupported_step');
     expect(error.missing).toEqual(['type:scroll', 'expect.text']);
     expect(await c.next(100)).toBeNull();
+  });
+});
+
+describe('act client selection by hello role', () => {
+  it('prefers an open panel over a background connection that said hello later', async () => {
+    const ch = channel();
+    channels.push(ch);
+    const port = await startOnEphemeral(ch);
+    const panel = await client(port, undefined, 'panel');
+    clients.push(panel.ws);
+    const background = await client(port, undefined, 'background');
+    clients.push(background.ws);
+    const pending = ch.act(steps([{ type: 'click', text: 'Go' }]));
+    const act = await panel.next();
+    expect(act).toMatchObject({ type: 'act' });
+    expect(await background.next(100)).toBeNull();
+    panel.send({ type: 'act_result', id: act!.id, ok: true, steps: [{ index: 0, ok: true, note: 'ok' }] });
+    await expect(pending).resolves.toMatchObject({ ok: true });
+  });
+
+  it('falls back to the background when no panel is connected and ignores an options probe', async () => {
+    const ch = channel();
+    channels.push(ch);
+    const port = await startOnEphemeral(ch);
+    const background = await client(port, undefined, 'background');
+    clients.push(background.ws);
+    const options = await client(port, undefined, 'options');
+    clients.push(options.ws);
+    const pending = ch.act(steps([{ type: 'click', text: 'Go' }]));
+    const act = await background.next();
+    expect(act).toMatchObject({ type: 'act' });
+    expect(await options.next(100)).toBeNull();
+    background.send({ type: 'act_result', id: act!.id, ok: true, steps: [{ index: 0, ok: true, note: 'ok' }] });
+    await expect(pending).resolves.toMatchObject({ ok: true });
   });
 });
 
