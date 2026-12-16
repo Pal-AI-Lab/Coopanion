@@ -30,12 +30,13 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { lstatSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename, extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { languageTag, type Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
-import { packFile, type FigurePack, type PackProblem } from './packs.ts';
+import { MANIFEST_FILE, packFile, type FigurePack, type PackProblem } from './packs.ts';
 import { BUNDLE_TYPE, IMPORT_LARGE, PACK_DEPTH, filesFromBundle, filesFromZip, type PackImporter } from './pack-import.ts';
 import { petText, type PetText } from './i18n/index.ts';
 import type { SpeechUnit } from './speech/index.ts';
@@ -82,8 +83,10 @@ export interface PetServerOptions {
   /** The saved looks, and the list a dressing page writes back whole. */
   looks(): unknown[];
   onLooks(looks: unknown): void;
-  /** The figure packs, looked up again for each request. */
+  /** A fresh scan, in order of precedence. */
   packs?(): FigurePack[];
+  /** The directories where installed packs may still be served. */
+  packRoots?(): string[];
   /** What was wrong in the pack directories, looked up again for each request. */
   packProblems?(): PackProblem[];
   /** Installs packs the dressing page sends; without it the page offers no import. */
@@ -112,6 +115,8 @@ export class PetServer {
   private overlayTold: boolean | null = null;
   private boundPort = 0;
   private readonly windowKey = randomUUID();
+  private readonly installed = new Map<string, { pack: FigurePack; stamp: string }>();
+  private indexedRoots: string[] = [];
 
   constructor(private readonly opts: PetServerOptions) {}
 
@@ -182,6 +187,7 @@ export class PetServer {
     this.dressers.clear();
     this.overlaySource = null;
     this.overlayViewers.clear();
+    this.installed.clear();
     this.wss?.close();
     this.wss = null;
     const http = this.http;
@@ -302,13 +308,38 @@ export class PetServer {
     this.syncOverlay();
   }
 
+  /** A list request refreshes the index shared by thumbnails, scripts and textures. */
+  private listPacks(): FigurePack[] {
+    const packs = this.opts.packs?.() ?? [];
+    this.indexedRoots = this.opts.packRoots?.().slice() ?? [];
+    this.installed.clear();
+    for (const pack of packs) {
+      if (pack.builtin) continue;
+      const stamp = manifestStamp(pack.dir);
+      if (stamp) this.installed.set(pack.id, { pack, stamp });
+    }
+    return packs;
+  }
+
+  private installedPack(id: string): FigurePack | undefined {
+    const hit = this.installed.get(id);
+    if (hit) {
+      const { dir } = hit.pack;
+      const roots = this.opts.packRoots?.();
+      // With duplicate ids the first root wins, so order matters too.
+      const sameRoots = !roots || (roots.length === this.indexedRoots.length && roots.every((r, i) => r === this.indexedRoots[i]));
+      if (sameRoots && manifestStamp(dir) === hit.stamp) return hit.pack;
+    }
+    return this.listPacks().find((p) => p.id === id && !p.builtin);
+  }
+
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!this.allowed(req, req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(421).end(); return; }
     const url = new URL(req.url ?? '/', 'http://x');
     const path = url.pathname;
     if (req.method === 'GET' && path === '/api/figures') {
       const importer = this.opts.importer;
-      return json(res, 200, (this.opts.packs?.() ?? []).map((pack) => {
+      return json(res, 200, this.listPacks().map((pack) => {
         const { id, base, manifest: m } = pack;
         return {
           id, base, name: m.name, thumb: m.thumb ?? null, entry: m.entry, export: m.export, model: m.model ?? null, axes: m.axes, presets: m.presets,
@@ -329,6 +360,7 @@ export class PetServer {
       const msg = parse(await readBody(req) ?? '');
       if (typeof msg?.id !== 'string') return json(res, 400, { error: 'bad json' });
       const out = await this.opts.importer.remove(msg.id);
+      this.installed.clear();
       return json(res, 'error' in out ? 400 : 200, out);
     }
     if (req.method === 'GET' && path === '/figure-frame') {
@@ -336,7 +368,7 @@ export class PetServer {
       // an installed pack (`?pack=<id>`) may fetch its own folder, which never redirects (a CSP path stops holding after
       // a redirect); a built-in pack, an unknown id or none connects nowhere
       const id = url.searchParams.get('pack');
-      const own = id && (this.opts.packs?.() ?? []).some((p) => p.id === id && !p.builtin) ? `${self}/packs/${id}/` : "'none'";
+      const own = id && this.installedPack(id) ? `${self}/packs/${id}/` : "'none'";
       return this.sendFile(res, join(this.opts.webDir, 'figure-frame.html'), [
         'sandbox allow-scripts', "default-src 'none'", `script-src ${self}`, `img-src ${self} data: blob:`, "style-src 'unsafe-inline'", `connect-src ${own}`,
         // the pet page holds it, and the console that shows the pet page in its own frames (another local port) is an ancestor too
@@ -345,7 +377,7 @@ export class PetServer {
     }
     if (req.method === 'GET' && path.startsWith('/packs/')) {
       const [, , id, ...rest] = path.split('/');
-      const pack = (this.opts.packs?.() ?? []).find((p) => p.id === id && !p.builtin);
+      const pack = this.installedPack(id);
       const full = pack ? packFile(pack, decodeURIComponent(rest.join('/'))) : null;
       if (!full) { res.writeHead(404).end(); return; }
       return this.sendFile(res, full, PACK_CSP, req.headers.origin === 'null');
@@ -415,6 +447,7 @@ export class PetServer {
     if (path === '/api/figures/import/install' && msg && typeof msg.token === 'string' && Array.isArray(msg.dirs)) {
       const replace = Array.isArray(msg.replace) ? msg.replace.filter((id): id is string => typeof id === 'string') : [];
       const out = await importer.install(msg.token, msg.dirs.filter((d): d is string => typeof d === 'string'), replace);
+      this.installed.clear();
       return json(res, 'error' in out ? 400 : 'conflicts' in out ? 409 : 200, out);
     }
     if (path === '/api/figures/import/cancel') { await importer.cancel(); return json(res, 200, { ok: true }); }
@@ -437,6 +470,15 @@ export class PetServer {
       res.writeHead(404).end();
     }
   }
+}
+
+/** Edits or replacement of a pack outside the dressing page invalidate its directory mapping. */
+function manifestStamp(dir: string): string | undefined {
+  try {
+    if (!lstatSync(dir).isDirectory()) return;
+    const s = statSync(join(dir, MANIFEST_FILE));
+    return `${s.dev}:${s.ino}:${s.size}:${s.mtimeMs}:${s.ctimeMs}`;
+  } catch { return; }
 }
 
 function parse(text: string): PageMessage | null {

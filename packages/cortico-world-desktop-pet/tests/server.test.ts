@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import type { FigurePack } from '../src/packs.ts';
+import { figurePacks, type FigurePack } from '../src/packs.ts';
 import { PetServer, type PageMessage, type PetServerOptions } from '../src/server.ts';
 
 const WEB_DIR = fileURLToPath(new URL('../web/', import.meta.url));
@@ -181,6 +181,45 @@ describe('OBS overlay', () => {
 });
 
 describe('installed pack files', () => {
+  it('scans once for the list, frame and files of a pack, and refreshes after a move or manifest edit', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'pet-figures-'));
+    try {
+      const dir = join(root, 'custom-name'), moved = join(root, 'moved');
+      cpSync(new URL('./fixtures/api2-pack/', import.meta.url), dir, { recursive: true });
+      const manifest = JSON.parse(readFileSync(join(dir, 'figure.json'), 'utf8'));
+      let scans = 0;
+      const roots = [root];
+      const server = await serve(undefined, {
+        packRoots: () => roots,
+        packs: () => { scans++; return figurePacks(roots).packs; },
+      });
+      const get = (path: string) => fetch(server.origin + path);
+      const base = '/packs/' + manifest.id + '/';
+      expect(await (await get('/api/figures')).json()).toContainEqual(expect.objectContaining({ id: manifest.id, base }));
+      expect((await get('/figure-frame?pack=' + manifest.id)).headers.get('content-security-policy')).toContain('connect-src ' + server.origin + base);
+      for (const file of [manifest.entry, manifest.model, manifest.thumb]) {
+        expect(Buffer.from(await (await get(base + file)).arrayBuffer())).toEqual(readFileSync(join(dir, file)));
+      }
+      expect(scans).toBe(1);
+      renameSync(dir, moved);
+      writeFileSync(join(moved, manifest.entry), 'new body');
+      expect(await (await get(base + manifest.entry)).text()).toBe('new body');
+      expect(scans).toBe(2);
+      writeFileSync(join(moved, 'figure.json'), JSON.stringify({ ...manifest, id: 'renamed' }));
+      expect((await get(base + manifest.entry)).status).toBe(404);
+      expect(await (await get('/packs/renamed/' + manifest.entry)).text()).toBe('new body');
+      const second = join(root, 'other-root');
+      cpSync(moved, join(second, 'same-id'), { recursive: true });
+      writeFileSync(join(second, 'same-id', manifest.entry), 'first root');
+      roots.unshift(second);
+      expect(await (await get('/packs/renamed/' + manifest.entry)).text()).toBe('first root');
+      roots.reverse();
+      expect(await (await get('/packs/renamed/' + manifest.entry)).text()).toBe('new body');
+      roots.length = 0;
+      expect((await get('/packs/renamed/' + manifest.entry)).status).toBe(404);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
   it('a pack page opened on its own is sandboxed, and its script is still served as a script', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pet-pack-'));
     writeFileSync(join(dir, 'page.html'), '<script>fetch("/api/state")</script>');
