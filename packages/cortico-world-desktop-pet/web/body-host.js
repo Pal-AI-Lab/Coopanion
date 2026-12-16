@@ -161,7 +161,7 @@ export function knownScheme(pack, scheme) {
 
 /**
  * `pack`: the entry of `/api/figures`; `start`: { x, facing, enter, skin }; `bounds`: { W, H, floorY, S };
- * `theme`: 'dark' | 'light'. Aborting discards a pending frame.
+ * `theme`: 'dark' | 'light'. The frame stays hidden until its first draw. Aborting discards a pending frame.
  */
 export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, onError, signal }) {
   return new Promise((resolve, reject) => {
@@ -176,6 +176,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
     // the frame's window onto the stage: all of it, or with the halo on, the halo's rect around the body (haloRect)
     const clip = document.createElement('div');
     clip.className = 'figure-clip';
+    clip.style.visibility = 'hidden';
     clip.appendChild(frame);
     let haloAt = '', haloShown = null;
     let ready = false, gone = false, seq = 0, size = bounds;
@@ -278,6 +279,8 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
       } else if (m.t === 'ready' && !ready) {
         ready = true;
         finishLoading();
+        layout = readLayout(m.layout, size, pack.intrinsicScale);
+        clip.style.visibility = '';
         z = typeof m.z === 'string' ? m.z : null;
         // only the manifest's words matter, and the list goes on to the World
         if (Array.isArray(m.words)) words = pack.vocab.map((w) => w.id).filter((id) => m.words.includes(id));

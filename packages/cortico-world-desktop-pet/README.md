@@ -339,6 +339,7 @@ Windows 上桌宠窗口从前台窗口拿走键盘，打字框关掉后还回去
 `【】<>`、逗号、顿号或空白,也不能长过行内标记能装下的长度,不然脚本里写不出来。
 
 工厂按 `factory(base, { model, scheme, kit, loadImage, asset, host })` 调用,返回一个身体;契约写在 `web/figure-frame.js` 开头。
+切换形象时，旧身体保持显示。沙箱等工厂返回和正在进行的 `loadImage` 加载结束，在新身体上调用 `step(0, true)` 绘制首帧，再把布局交给页面。连续切换时，页面移除已取消的沙箱。自己用 `fetch`、`Image` 等方式加载首帧资源的包应在工厂里等这些资源准备好再返回。
 用 kit 的包只要 `kit.createBody(host, { figure, words })`:`figure` 每画一帧调一次,`words` 是 kit 本身没有的词怎么做。
 `figure.extent` 是身体在当前装扮和这一类姿势下占的框，决定身体离屏幕边缘多近，页面按它算出的每侧距离(`layout` 的 `side.reachLeft`、`side.reachRight`,`side.reach` 是较大的那个)摆放悬停按钮、菜单和滑条(规则见「桌宠窗口」),所以它只随装扮或姿势类别变，不逐帧变。
 逐帧变化的画面范围另给 `figure.outline`,kit 在画完这一帧后把超出舞台的画面移回来，身体的位置不变。

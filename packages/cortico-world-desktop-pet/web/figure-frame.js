@@ -45,7 +45,7 @@
  *
  * Messages in: `init { entry, export, base, model, scheme, start, theme, bounds, language }` (the app language,
  * for the frame's own error messages), then `tick { dt, draw }`
- * once a frame, `windows { ledges, windows }` (null when there are none to read) and the calls above by name. Out: `loaded`, `ready { z, words }`, `frame { layout, events: [{ kind,
+ * once a frame, `windows { ledges, windows }` (null when there are none to read) and the calls above by name. Out: `loaded`, `ready { z, words, layout }` after the first draw, `frame { layout, events: [{ kind,
  * detail }], sounds: [{ name, kind, args }], z }` after each tick, `scheme { seq, z }`, and `error { message }`
  * once, after which it stops.
  */
@@ -66,14 +66,18 @@ function fail(err) {
 addEventListener('error', (e) => fail(e.error ?? e.message));
 addEventListener('unhandledrejection', (e) => fail(e.reason));
 
+// Some factories return the body with a chain of texture loads still in flight.
+const initialImages = new Set();
 function loadImage(url) {
-  return new Promise((ok, bad) => {
-    const im = new Image();
-    im.crossOrigin = 'anonymous';
-    im.onload = () => ok(im);
-    im.onerror = () => bad(new Error(t('figure.imageFailed', { url })));
-    im.src = String(url);
+  const im = new Image();
+  im.crossOrigin = 'anonymous';
+  const image = new Promise((ok, bad) => {
+    im.onload = () => { initialImages.delete(image); ok(im); };
+    im.onerror = () => { initialImages.delete(image); bad(new Error(t('figure.imageFailed', { url }))); };
   });
+  if (!body) initialImages.add(image);
+  im.src = String(url);
+  return image;
 }
 
 const host = {
@@ -99,9 +103,14 @@ addEventListener('message', async (e) => {
       const make = mod[m.export];
       if (typeof make !== 'function') throw new Error(t('figure.notFunction', { name: m.export }));
       const base = new URL(m.base);
-      body = await make(base, { model: m.model ?? undefined, scheme: m.scheme, kit, loadImage, asset: (p) => new URL(p, base), host: { ...host, start: m.start } });
-      for (const fn of ['step', 'layout', 'do']) if (typeof body?.[fn] !== 'function') throw new Error(t('figure.missingMethod', { name: fn }));
-      post({ t: 'ready', z: body.z ?? null, words: Array.isArray(body.words) ? body.words.filter((w) => typeof w === 'string') : null });
+      const next = await make(base, { model: m.model ?? undefined, scheme: m.scheme, kit, loadImage, asset: (p) => new URL(p, base), host: { ...host, start: m.start } });
+      for (const fn of ['step', 'layout', 'do']) if (typeof next?.[fn] !== 'function') throw new Error(t('figure.missingMethod', { name: fn }));
+      // A pack may handle a missing optional image. Its next load can start when the previous one settles.
+      while (!dead && initialImages.size) await Promise.allSettled(initialImages);
+      if (dead) return;
+      body = next;
+      body.step(0, true);
+      post({ t: 'ready', layout: body.layout(), z: body.z ?? null, words: Array.isArray(body.words) ? body.words.filter((w) => typeof w === 'string') : null });
     } else if (!body) {
       // calls that come before the body is ready have nothing to act on
     } else if (m.t === 'tick') {
