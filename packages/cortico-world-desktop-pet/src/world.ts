@@ -556,6 +556,7 @@ export class DesktopPetWorld implements World {
       looks: () => this.cfg.looks,
       onLooks: (looks) => this.saveLooks(looks),
       packs: () => this.packs(),
+      packRoots: () => this.opts.packRoots?.() ?? [],
       packProblems: () => this.packProblemsNow(),
       importer: this.importer ?? undefined,
       language: () => this.appLanguage,
