@@ -112,6 +112,8 @@ Cortico 是内核,Coopanion 是用它做的一个产品。使用者看到的界�
 
 GitHub Actions 会构建 Windows 的 x64 和 Arm 安装包(都在 x64 的 runner 上打)和两个 Mac 包(Apple 芯片、Intel,都在 Apple 芯片的 runner 上打),附到对应的 Release 上,连同自动更新读的 `latest.yml`(Windows x64)、`latest-arm64.yml`(Windows Arm)和 `latest-linux.yml`(AppImage)。Windows 安装版和 AppImage 由 `app/updater.cjs`(electron-updater)检查、下载新版本，并在退出时安装。`companion.autoUpdate` 默认开启，可在「习惯 → 通用」关闭；Core 通过 `companion:auto-update` 将初始值和修改后的值交给主进程，主进程收到初始值后才开始检查。关闭时取消下载、清除更新提示并阻止退出安装。Mac(临时签名装不了自动更新)、deb 和 Windows 便携版仍靠标题栏版本号右侧的提示手动下载。仓库配好 Steam 的变量和密钥后，同一个标签还会构建 Steam 版并上传到 Steam,见 [STEAM.md](STEAM.md)。
 
+AppImage 的文件名带版本号，安装更新会删掉旧文件、留下新文件名的文件。开机启动项(`~/.config/autostart/coopanion.desktop`)的 `Exec` 在安装时改指新文件;AppImage 启动时见它指的文件已不存在，也改指正在运行的这一个(`app/updater.cjs` 的 `relinkAutostart`)。
+
 ## 提交改动
 
 - 提 PR 前先跑 `pnpm run test`、`pnpm run test:worlds`、`pnpm run typecheck`、`pnpm run typecheck:web` 和 `pnpm run typecheck:worlds`，CI 也会跑这些检查。

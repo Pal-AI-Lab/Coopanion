@@ -10,9 +10,13 @@
  * releases page outright; while downloading, the bubble's second button shows that way on hover. What
  * the updater does is written to `updater.log` in the logs directory.
  * Turning updates off cancels the download, clears its notices and prevents installation on quit.
+ *
+ * An AppImage is named after its version, so installing an update removes the running file and leaves one
+ * under another name. The login item names the file it starts and follows it (`relinkAutostart`).
  */
-const { createWriteStream, mkdirSync } = require('node:fs');
+const { createWriteStream, existsSync, mkdirSync, writeFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
+const { readTextFile } = require('./read-text.cjs');
 
 const RELEASES_URL = 'https://github.com/Pal-AI-Lab/Coopanion/releases/latest';
 /** Releases come out at most a few times a day; a run left open for days still hears of them the same day. */
@@ -25,10 +29,22 @@ function canUpdate() {
 }
 
 /**
+ * Points the XDG autostart entry `entry` at `appImage` when the file its `Exec` names no longer exists.
+ * An entry that names an existing file is left as it is, and none is created.
+ */
+function relinkAutostart(entry, appImage) {
+  if (!existsSync(entry)) return;
+  const text = readTextFile(entry);
+  const next = text.replace(/^Exec="([^"]+)"/m, (line, named) => (existsSync(named) ? line : `Exec="${appImage}"`));
+  if (next !== text) writeFileSync(entry, next);
+}
+
+/**
  * Starts with the saved preference. `tell(step)` reports downloading, ready or failed; `tell(null)`
  * clears a cancelled update. `setEnabled(false)` cancels downloads and prevents installation on quit.
+ * `autostart` is the Linux login item's entry file.
  */
-function startUpdater({ logDir, tell, enabled }) {
+function startUpdater({ logDir, tell, enabled, autostart }) {
   const { autoUpdater } = require('electron-updater');
   mkdirSync(logDir, { recursive: true });
   const log = createWriteStream(join(logDir, 'updater.log'), { flags: 'a' });
@@ -39,6 +55,8 @@ function startUpdater({ logDir, tell, enabled }) {
   // the installer takes the directory registered for the app, or its default one when none is: an update goes
   // into the directory of the program that is running, so data beside it stays with it
   if (process.platform === 'win32') autoUpdater.installDirectory = dirname(process.execPath);
+  // emitted during the install, once the new AppImage is in place under a name other than the old one's
+  autoUpdater.on('appimage-filename-updated', (appImage) => relinkAutostart(autostart, appImage));
 
   return manageUpdates(autoUpdater, { tell, enabled });
 }
@@ -125,4 +143,4 @@ function manageUpdates(autoUpdater, { tell, enabled: initial }) {
   };
 }
 
-module.exports = { canUpdate, startUpdater, manageUpdates, CHECK_EVERY_MS, RELEASES_URL };
+module.exports = { canUpdate, startUpdater, manageUpdates, relinkAutostart, CHECK_EVERY_MS, RELEASES_URL };

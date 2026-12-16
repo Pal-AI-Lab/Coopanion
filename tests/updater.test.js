@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { AUTO_UPDATE_DEFAULT } from '../core/update-settings.ts';
@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { AppUpdater } = require('electron-updater/out/AppUpdater.js');
 const updaterRequire = createRequire(require.resolve('electron-updater'));
 const { CancellationError } = updaterRequire('builder-util-runtime');
-const { manageUpdates, CHECK_EVERY_MS } = require('../app/updater.cjs');
+const { manageUpdates, relinkAutostart, CHECK_EVERY_MS } = require('../app/updater.cjs');
 
 const deferred = () => {
   let resolve, reject;
@@ -170,5 +170,33 @@ describe('automatic updates', () => {
     updater.downloadError = null;
     run.setEnabled(true);
     await expect.poll(() => run.hasUpdate()).toBe(true);
+  });
+});
+
+describe('the login item after an AppImage update', () => {
+  /** The entry app/main.cjs writes when start at login is turned on. */
+  const entryFor = (appImage) => `[Desktop Entry]\nType=Application\nName=Coopanion\nExec="${appImage}" --background\nX-GNOME-Autostart-enabled=true\n`;
+  let entry, installed;
+  beforeEach(() => {
+    entry = join(root, 'coopanion.desktop');
+    installed = join(root, 'Coopanion-1.1.0-linux-x64.AppImage');
+  });
+
+  it('points an entry whose AppImage is gone at the installed file and keeps its other lines', () => {
+    writeFileSync(entry, `${entryFor(join(root, 'Coopanion-1.0.0-linux-x64.AppImage'))}Hidden=false\n`);
+    relinkAutostart(entry, installed);
+    expect(readFileSync(entry, 'utf8')).toBe(`${entryFor(installed)}Hidden=false\n`);
+  });
+
+  it('leaves an entry whose file exists, and creates none while start at login is off', () => {
+    relinkAutostart(entry, installed);
+    expect(existsSync(entry)).toBe(false);
+
+    const other = join(root, 'elsewhere', 'Coopanion.AppImage');
+    mkdirSync(join(root, 'elsewhere'));
+    writeFileSync(other, '');
+    writeFileSync(entry, entryFor(other));
+    relinkAutostart(entry, installed);
+    expect(readFileSync(entry, 'utf8')).toBe(entryFor(other));
   });
 });
