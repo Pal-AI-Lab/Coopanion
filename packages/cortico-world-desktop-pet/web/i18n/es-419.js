@@ -85,6 +85,7 @@ export default {
   // the dressing page
   'dress.title': 'Vestuario',
   'dress.preview': 'Vista previa',
+  'dress.playPreview': 'Vista previa animada',
   'dress.figure': 'Personaje',
   'dress.size': 'Tamaño',
   'dress.palette': 'Colores',

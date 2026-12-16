@@ -1,7 +1,7 @@
 /**
  * Dressing page: the body (a figure pack, src/packs.ts; Coo is one); for Coo the palette, four accessory slots
- * and their color channels, for another pack a row per dress-up axis of its manifest; with a live preview
- * of the body run as on the desktop (body-host.js).
+ * and their color channels, for another pack a row per dress-up axis of its manifest. An installed pack
+ * with a cover can be previewed on demand when the pet is already on the desktop.
  * Every change is saved through `POST /api/skin` (the dark/light switch through `POST /api/prefs`);
  * the World persists it and pushes it to the pet window. Changes made elsewhere arrive over
  * `/socket?role=dress`.
@@ -111,6 +111,40 @@ const loadPacks = () => Promise.all([fetch('/api/figures').then((r) => r.json())
 const lightFor = (s) => setGlow(preview, glowColor(packs.find((p) => p.id === s.figure), s));
 loadPacks();
 let wanted = null, loading = null;
+let onDesktop = false, liveRequested = false;
+const play = $('#previewCover');
+play.querySelector('.play-icon').innerHTML = ICONS.play;
+function playPreview() {
+  liveRequested = true;
+  void showFigure(skin);
+}
+play.addEventListener('click', playPreview);
+
+/** A cover represents the default picks. A different outfit needs the body. */
+function canCover(pack, s) {
+  if (!onDesktop || liveRequested || !pack?.thumb || pack.id !== s.figure || !pack.base.startsWith('/packs/')) return false;
+  const picks = picksOf(pack, s.scheme);
+  return pack.axes.every((a) => picks[a.id] === a.options[0].id);
+}
+
+function showCover(pack) {
+  body?.dispose();
+  body = fitPack = null;
+  sfx.usePack(null, null);
+  play.dataset.figure = pack.id;
+  const image = new Image();
+  image.alt = '';
+  image.onerror = () => {
+    if (image.parentNode !== play || play.hidden || play.disabled) return;
+    image.hidden = true;
+    playPreview();
+  };
+  play.querySelector('img').replaceWith(image);
+  play.disabled = false;
+  play.hidden = false;
+  image.src = pack.base + pack.thumb;
+}
+
 /** The look last put on the preview's body, so only a change is animated. */
 let shownLook = null;
 /** The pet window's frame rate settings, which the preview draws by; the resting rate until the World's `init` brings them. */
@@ -124,10 +158,14 @@ function previewFailed(id, err) {
   if (id !== 'coo' && wanted === id) void showFigure({ ...skin, figure: 'coo' });
 }
 async function showFigure(s) {
-  if (loading && wanted === s.figure) return;
+  if (wanted !== s.figure) liveRequested = false;
+  const listed = packs.find((p) => p.id === s.figure);
+  const cover = canCover(listed, s);
+  if (loading && wanted === s.figure && !cover) return;
   loading?.abort();
   loading = null;
   wanted = s.figure;
+  if (cover) return showCover(listed);
   const request = new AbortController();
   const { signal } = request;
   try {
@@ -141,8 +179,11 @@ async function showFigure(s) {
       return;
     }
     loading = request;
-    const pack = packs.find((p) => p.id === s.figure) ?? (await (await fetch('/api/figures', { signal })).json()).find((p) => p.id === s.figure);
+    play.disabled = true;
+    const pack = listed ?? (await (await fetch('/api/figures', { signal })).json()).find((p) => p.id === s.figure);
+    if (signal.aborted) return;
     if (!pack) throw new Error(t('figure.notInstalled'));
+    if (!listed && canCover(pack, skin)) return showCover(pack);
     const was = body?.layout;
     const holder = {};
     const next = await loadBody({
@@ -153,6 +194,7 @@ async function showFigure(s) {
       onError: (err) => { if (body === holder.body) previewFailed(pack.id, err); },
     });
     if (signal.aborted) { next.dispose(); return; }
+    play.hidden = true;
     holder.body = next;
     // the theme may have arrived while the body was loading
     next.set({ roam: 'calm', theme, motion: motionChoice });
@@ -168,6 +210,11 @@ async function showFigure(s) {
     sfx.usePack(pack.base, pack.sounds);
   } catch (err) {
     if (signal.aborted) return;
+    if (!play.hidden && play.querySelector('img').naturalWidth && s.figure === skin.figure && play.dataset.figure === s.figure) {
+      console.error(err);
+      play.disabled = false;
+      return;
+    }
     previewFailed(s.figure, err);
   } finally {
     if (loading === request) loading = null;
@@ -298,6 +345,7 @@ function renderFigure() {
       if (o.thumb) Object.assign(b.appendChild(el('img')), { src: pack.base + o.thumb, alt: '' });
       b.appendChild(el('span')).textContent = nameOf(o.name);
       b.addEventListener('click', () => {
+        liveRequested = true;
         apply({ ...skin, scheme: schemeOf(pack, { ...picks, [axis.id]: o.id }) }, true);
         sfx.sparkle(); body?.cue('cheer'); body?.cue('bounce');
       });
@@ -772,6 +820,8 @@ function connect() {
   const ws = new WebSocket(`ws://${location.host}/socket?role=dress`);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
+    const wasOnDesktop = onDesktop;
+    if (m.t === 'init' || m.t === 'desktop') onDesktop = m.onDesktop === true;
     if ((m.t === 'init' || m.t === 'prefs') && (m.theme === 'dark' || m.theme === 'light') && m.theme !== theme) { theme = m.theme; showTheme(); modeBtn.show(theme); body?.set({ theme }); renderLooks(); }
     if (m.t === 'init') { loadPacks(); void loadLooks(); announcePainted(); }
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.motion === 'string') {
@@ -786,6 +836,8 @@ function connect() {
       const worn = looks.find((l) => sameLook(l.skin, m.skin) && (l.scale ?? scale) === scale);
       if (worn) activeLook = worn.id;
       apply(normalizeSkin(m.skin), false);
+    } else if (onDesktop !== wasOnDesktop && !liveRequested && (!play.hidden || canCover(fitPack, skin) || loading)) {
+      void showFigure(skin);
     }
     if ((m.t === 'init' || m.t === 'prefs') && m.sounds && typeof m.sounds === 'object') sfx.configure({ volume: m.sounds.volume });
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.language === 'string' && m.language !== language()) void useLanguage(m.language).then(() => { showText(); render(); });
