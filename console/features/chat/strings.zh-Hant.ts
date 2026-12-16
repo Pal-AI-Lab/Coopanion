@@ -8,6 +8,7 @@ export const S: Partial<typeof en> = {
   traceHint: '進階模式的「控制台」頁：上下文、工具呼叫與原始事件',
   placeholder: (bot: string) => `給 ${bot} 傳訊息…`,
   connecting: '正在連線…',
+  sendDisconnected: '訊息未傳送。連線恢復後請再次傳送。',
   empty: (bot: string) => `還沒有和 ${bot} 說過話。`,
   older: '更早的對話',
   jumpBottom: '↓ 回到底部',
