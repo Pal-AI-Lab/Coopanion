@@ -813,7 +813,7 @@ app.whenReady().then(() => {
   // figure packs from the Workshop: more pack directories for the desktop-pet World (core/companion.ts)
   if (STEAM) core.opts.env.COOPANION_PACK_ROOTS = require('./steam.cjs').workshopPackRoots(BUILD.steamAppId, join(userData, 'logs')).join(delimiter);
   buildTray();
-  if (app.isPackaged && process.env.APPIMAGE) relinkAutostart(AUTOSTART, process.env.APPIMAGE);
   noteAutostart();
   void core.start();
+  if (app.isPackaged && process.env.APPIMAGE) relinkAutostart(AUTOSTART, process.env.APPIMAGE);
 });
