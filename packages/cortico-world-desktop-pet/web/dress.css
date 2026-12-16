@@ -25,6 +25,19 @@ body.dress-page{
   background-color:var(--wall); background-image:radial-gradient(var(--dot) 1.2px, transparent 1.3px); background-size:22px 22px;
 }
 .preview .floor{position:absolute; left:0; right:0; bottom:0; height:48px; background:var(--surface); border-top:1px solid var(--line)}
+.preview-cover{
+  position:absolute; inset:12px 0; margin:auto; height:calc(100% - 24px); display:flex; flex-direction:column; align-items:center;
+  width:240px; max-width:68%; gap:10px; border:0; padding:0; background:transparent; color:var(--text); cursor:pointer;
+}
+.preview-cover[hidden],.preview:has(.preview-cover:not([hidden])) .floor-icons{display:none}
+.preview-cover img{width:100%; min-height:0; flex:1; object-fit:contain; object-position:center bottom}
+.preview-cover .play-label{
+  display:flex; align-items:center; gap:5px; font-size:13px; line-height:18px; white-space:nowrap;
+  padding:6px 12px; border:1px solid var(--line); border-radius:18px; background:var(--surface); box-shadow:0 2px 8px var(--shadow);
+}
+.preview-cover:hover .play-label,.preview-cover:focus-visible .play-label{border-color:var(--accent)}
+.preview-cover:disabled{cursor:progress}
+.preview-cover .play-icon,.preview-cover svg{display:block; width:16px; height:16px}
 /* only the preview takes the pet's night/day (dress.js puts it on #preview); the page around it follows the settings window */
 .preview{--wall:#E8E6EE; --dot:#CFCBD9; --surface:#FFFFFF; --text:#1B1626; --muted:#6A6577; --line:#E2DFE8; --shadow:rgba(27,22,38,.12)}
 .preview[data-theme="dark"]{--wall:#10151C; --dot:#232B37; --surface:#151A22; --text:#E9EDF2; --muted:#8C95A3; --line:#252C37; --shadow:rgba(0,0,0,.32)}

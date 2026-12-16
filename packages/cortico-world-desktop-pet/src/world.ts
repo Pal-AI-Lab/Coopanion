@@ -547,6 +547,7 @@ export class DesktopPetWorld implements World {
       port: () => this.cfg.port,
       webDir: WEB_DIR,
       snapshot: () => this.snapshot(),
+      onDesktop: () => this.desktopTold === true,
       onPetMessage: (msg) => this.onPage(msg),
       onAudio: (frame) => this.onAudio(frame),
       onPetConnect: () => { this.petHidden = false; this.bodyMissing = null; this.log?.info('桌宠页面已连接'); this.tellDesktop(); },
@@ -1490,6 +1491,7 @@ export class DesktopPetWorld implements World {
     const on = this.server.petInWindow && !this.petHidden;
     if (on === this.desktopTold) return;
     this.desktopTold = on;
+    this.server.tellDressers(on);
     this.opts.onDesktopChange?.(on);
     if (on) this.tellHoliday();
   }

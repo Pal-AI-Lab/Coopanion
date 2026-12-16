@@ -71,6 +71,8 @@ export interface PetServerOptions {
   webDir: string;
   /** Snapshot sent to every new connection and served at `/api/state`. */
   snapshot(): Record<string, unknown>;
+  /** Whether the dressing page can leave the live preview to the desktop window. */
+  onDesktop?(): boolean;
   onPetMessage(msg: PageMessage): void;
   onAudio(frame: Int16Array): void;
   onPetConnect(): void;
@@ -103,8 +105,8 @@ export class PetServer {
   private wss: WebSocketServer | null = null;
   private pet: WebSocket | null = null;
   private petIsWindow = false;
-  /** Dressing pages and pet pages that only watch. */
-  private readonly dressers = new Set<WebSocket>();
+  /** The role of each watching page. */
+  private readonly watchers = new Map<WebSocket, string | null>();
   /** The pet window process sending the overlay's frames, and the overlay pages watching. */
   private overlaySource: WebSocket | null = null;
   private readonly overlayViewers = new Set<WebSocket>();
@@ -177,9 +179,9 @@ export class PetServer {
   }
 
   async stop(): Promise<void> {
-    for (const ws of [this.pet, ...this.dressers, this.overlaySource, ...this.overlayViewers]) ws?.close();
+    for (const ws of [this.pet, ...this.watchers.keys(), this.overlaySource, ...this.overlayViewers]) ws?.close();
     this.pet = null;
-    this.dressers.clear();
+    this.watchers.clear();
     this.overlaySource = null;
     this.overlayViewers.clear();
     this.wss?.close();
@@ -203,7 +205,13 @@ export class PetServer {
   /** Sends to the pet page and every dressing page. */
   broadcast(msg: PageMessage): void {
     const text = JSON.stringify(msg);
-    for (const ws of [this.pet, ...this.dressers]) if (ws && ws.readyState === ws.OPEN) ws.send(text);
+    for (const ws of [this.pet, ...this.watchers.keys()]) if (ws && ws.readyState === ws.OPEN) ws.send(text);
+  }
+
+  /** Desktop visibility only affects the dressing page's preview. */
+  tellDressers(onDesktop: boolean): void {
+    const text = JSON.stringify({ t: 'desktop', onDesktop });
+    for (const [ws, role] of this.watchers) if (role === 'dress' && ws.readyState === ws.OPEN) ws.send(text);
   }
 
   /** Follows `overlay()`: off closes the overlay pages; the source streams while it is on and a page watches. */
@@ -240,9 +248,11 @@ export class PetServer {
     const fromWindow = params.get('host') === 'window';
     if (params.get('role') === 'overlay-source') return this.acceptOverlaySource(ws);
     if (params.get('role') === 'overlay') return this.acceptOverlayViewer(ws);
-    ws.send(JSON.stringify({ t: 'init', ...this.opts.snapshot() }));
+    const role = params.get('role');
+    const preview = role === 'dress' ? { onDesktop: this.opts.onDesktop?.() ?? false } : {};
+    ws.send(JSON.stringify({ t: 'init', ...this.opts.snapshot(), ...preview }));
     // the pet window outranks a browser tab: a tab opened while the window is connected only watches
-    const watcher = params.get('role') !== 'pet' || (!fromWindow && this.petConnected && this.petIsWindow);
+    const watcher = role !== 'pet' || (!fromWindow && this.petConnected && this.petIsWindow);
     if (!watcher) {
       const old = this.pet;
       this.pet = ws;
@@ -266,15 +276,15 @@ export class PetServer {
       });
       return;
     }
-    if (params.get('role') === 'pet') {
+    if (role === 'pet') {
       ws.send(JSON.stringify({ t: 'watching' }));
       ws.on('message', (data, isBinary) => {
         const msg = isBinary ? null : parse(data.toString());
         if (msg && WATCHER_MESSAGES.has(msg.t)) this.opts.onPetMessage(msg);
       });
     }
-    this.dressers.add(ws);
-    ws.on('close', () => this.dressers.delete(ws));
+    this.watchers.set(ws, role);
+    ws.on('close', () => this.watchers.delete(ws));
   }
 
   private acceptOverlaySource(ws: WebSocket): void {
