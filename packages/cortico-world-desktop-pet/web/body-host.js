@@ -161,10 +161,11 @@ export function knownScheme(pack, scheme) {
 
 /**
  * `pack`: the entry of `/api/figures`; `start`: { x, facing, enter, skin }; `bounds`: { W, H, floorY, S };
- * `theme`: 'dark' | 'light'. Resolves to the body once it is ready.
+ * `theme`: 'dark' | 'light'. The frame stays hidden until its first draw. Aborting discards a pending frame.
  */
-export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, onError }) {
+export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, onError, signal }) {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.setAttribute('aria-hidden', 'true');
@@ -175,6 +176,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
     // the frame's window onto the stage: all of it, or with the halo on, the halo's rect around the body (haloRect)
     const clip = document.createElement('div');
     clip.className = 'figure-clip';
+    clip.style.visibility = 'hidden';
     clip.appendChild(frame);
     let haloAt = '', haloShown = null;
     let ready = false, gone = false, seq = 0, size = bounds;
@@ -183,11 +185,18 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
     const waits = new Map();
     const post = (m) => { if (!gone) frame.contentWindow?.postMessage(m, '*'); };
     const timer = setTimeout(() => fail(new Error(t('figure.notReady', { seconds: READY_MS / 1000 }))), READY_MS);
+    const abort = () => fail(signal.reason);
+    signal?.addEventListener('abort', abort, { once: true });
+
+    function finishLoading() {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    }
 
     function close() {
       if (gone) return;
       gone = true;
-      clearTimeout(timer);
+      finishLoading();
       removeEventListener('message', onMessage);
       clip.remove();
       for (const done of waits.values()) done();
@@ -260,7 +269,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
       const m = e.data || {};
       if (m.t === 'loaded' && !ready) {
         try {
-          const model = pack.model ? await (await fetch(new URL(pack.base + pack.model, location.href))).json() : null;
+          const model = pack.model ? await (await fetch(new URL(pack.base + pack.model, location.href), { signal })).json() : null;
           post({
             t: 'init', entry: new URL(pack.base + pack.entry, location.href).href, export: pack.export,
             base: new URL(pack.base, location.href).href, model, scheme: knownScheme(pack, start.scheme), start: { x: start.x, facing: start.facing, enter: start.enter, skin: start.skin }, theme, bounds: size,
@@ -269,7 +278,9 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
         } catch (err) { fail(err); }
       } else if (m.t === 'ready' && !ready) {
         ready = true;
-        clearTimeout(timer);
+        finishLoading();
+        layout = readLayout(m.layout, size, pack.intrinsicScale);
+        clip.style.visibility = '';
         z = typeof m.z === 'string' ? m.z : null;
         // only the manifest's words matter, and the list goes on to the World
         if (Array.isArray(m.words)) words = pack.vocab.map((w) => w.id).filter((id) => m.words.includes(id));

@@ -124,8 +124,12 @@ function previewFailed(id, err) {
   if (id !== 'coo' && wanted === id) void showFigure({ ...skin, figure: 'coo' });
 }
 async function showFigure(s) {
+  if (loading && wanted === s.figure) return;
+  loading?.abort();
+  loading = null;
   wanted = s.figure;
-  if (loading === s.figure) return;
+  const request = new AbortController();
+  const { signal } = request;
   try {
     if (body?.pack === s.figure) {
       body.set({ skin: s });
@@ -136,19 +140,19 @@ async function showFigure(s) {
       if (s.figure !== 'coo') await body.setScheme(s.scheme, { fade: .4 });
       return;
     }
-    loading = s.figure;
-    const pack = packs.find((p) => p.id === s.figure) ?? (await (await fetch('/api/figures')).json()).find((p) => p.id === s.figure);
+    loading = request;
+    const pack = packs.find((p) => p.id === s.figure) ?? (await (await fetch('/api/figures', { signal })).json()).find((p) => p.id === s.figure);
     if (!pack) throw new Error(t('figure.notInstalled'));
     const was = body?.layout;
     const holder = {};
     const next = await loadBody({
-      layer: $('#figureLayer'), pack, theme, bounds: bounds(fitFor(pack)),
+      layer: $('#figureLayer'), pack, signal, theme, bounds: bounds(fitFor(pack)),
       start: { x: was?.x ?? preview.clientWidth / 2, facing: was?.facing, skin: s, scheme: s.scheme },
       onEvent: () => {},
       onSound: (name, kind, ...args) => { if (body === holder.body) sfx.play(name, kind, ...args); },
       onError: (err) => { if (body === holder.body) previewFailed(pack.id, err); },
     });
-    if (wanted !== s.figure) { next.dispose(); return; }
+    if (signal.aborted) { next.dispose(); return; }
     holder.body = next;
     // the theme may have arrived while the body was loading
     next.set({ roam: 'calm', theme, motion: motionChoice });
@@ -163,9 +167,10 @@ async function showFigure(s) {
     }
     sfx.usePack(pack.base, pack.sounds);
   } catch (err) {
+    if (signal.aborted) return;
     previewFailed(s.figure, err);
   } finally {
-    if (loading === s.figure) loading = null;
+    if (loading === request) loading = null;
   }
   // a pick that came while the body was loading
   if (body?.pack === skin.figure && skin !== s) await showFigure(skin);
@@ -639,7 +644,7 @@ const importDialog = (() => {
     const replacing = chosen.some(p => p.id === skin.figure);
     $('#saved').textContent = t('import.done', { names: chosen.map(p => nameOf(p.name)).join(t('import.nameSep')) }) + (replacing ? t('import.replacing') : '');
     sfx.sparkle();
-    if (replacing) { body?.dispose(); body = null; }
+    if (replacing) { loading?.abort(); loading = null; body?.dispose(); body = null; }
     await loadPacks();
     if (replacing) void showFigure(skin);
   }
