@@ -8,6 +8,7 @@ export const S: Partial<typeof en> = {
   traceHint: '고급 모드의 「콘솔」 페이지: 컨텍스트, 도구 호출, 원시 이벤트',
   placeholder: (bot: string) => `${bot}에게 메시지 보내기…`,
   connecting: '연결하는 중…',
+  sendDisconnected: '메시지를 보내지 못했습니다. 연결이 복구되면 다시 보내세요.',
   empty: (bot: string) => `아직 ${bot}에게 한 말이 없습니다.`,
   older: '이전 대화',
   jumpBottom: '↓ 맨 아래로',

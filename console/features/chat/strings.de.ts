@@ -8,6 +8,7 @@ export const S: Partial<typeof en> = {
   traceHint: 'Die Seite „Konsole“ im erweiterten Modus: Kontext, Tool-Aufrufe und Rohereignisse',
   placeholder: (bot: string) => `Nachricht an ${bot}…`,
   connecting: 'Verbinde…',
+  sendDisconnected: 'Nachricht nicht gesendet. Sende sie erneut, sobald die Verbindung wieder steht.',
   empty: (bot: string) => `Noch nichts zu ${bot} gesagt.`,
   older: 'Früher',
   jumpBottom: '↓ Nach unten',
