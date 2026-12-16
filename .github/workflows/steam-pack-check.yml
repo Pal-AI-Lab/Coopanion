@@ -1,6 +1,6 @@
 name: steam-pack-check
 
-# Temporary: builds the Linux and macOS Steam builds of this branch and checks them, without uploading anything.
+# Temporary: builds the GitHub channel's macOS downloads of this branch as release.yml does, without publishing.
 # Removed before the pull request is merged.
 on:
   push:
@@ -10,18 +10,12 @@ permissions:
   contents: read
 
 jobs:
-  pack:
+  mac-github:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            depot: linux64
-            path: dist/linux-unpacked
-          - os: macos-latest
-            depot: macos
-            path: dist/mac-universal
-    runs-on: ${{ matrix.os }}
+        arch: [arm64, x64]
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -35,114 +29,24 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:installer
         env:
-          COOPANION_CHANNEL: steam
-          STEAM_APP_ID: '5892220'
-          DEBUG: electron-universal
-      - name: Archive the build
-        shell: bash
-        run: COPYFILE_DISABLE=1 tar --no-xattrs -cf steam-${{ matrix.depot }}.tar -C ${{ matrix.path }} .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: steam-${{ matrix.depot }}
-          path: steam-${{ matrix.depot }}.tar
-          if-no-files-found: error
-
-      - name: Linux, the native parts in the build's own executable
-        if: runner.os == 'Linux'
+          PACK_ARCH: ${{ matrix.arch }}
+          COOPANION_CHANNEL: ''
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          MAC_CSC_LINK: ''
+          MAC_CSC_KEY_PASSWORD: ''
+          APPLE_ID: ''
+          APPLE_APP_SPECIFIC_PASSWORD: ''
+          APPLE_TEAM_ID: ''
+      - name: What the build made
         run: |
           set -euo pipefail
-          app="$PWD/dist/linux-unpacked"
-          ls -la "$app" | head -40
-          ELECTRON_RUN_AS_NODE=1 "$app/coopanion" scripts/check-native.cjs "$app/resources/app" x64
-          ELECTRON_RUN_AS_NODE=1 "$app/coopanion" -e "require('$app/resources/app/node_modules/steamworks.js'); console.log('steamworks.js loaded', process.arch)"
-          ls "$app/resources/app/node_modules/steamworks.js/dist"
-
-      - name: macOS, what the universal app holds
-        if: runner.os == 'macOS'
-        run: |
-          set -euo pipefail
-          app="$PWD/dist/mac-universal/Coopanion.app"
+          ls -la dist
+          test -s dist/Coopanion-*-mac-${{ matrix.arch }}.dmg
+          test -s dist/Coopanion-*-mac-${{ matrix.arch }}.zip
+          app="$(ls -d dist/mac*/Coopanion.app)"
+          echo "$app"
           lipo -archs "$app/Contents/MacOS/Coopanion"
-          test "$(lipo -archs "$app/Contents/MacOS/Coopanion" | tr ' ' '\n' | sort | tr '\n' ' ')" = "arm64 x86_64 "
-          lipo -archs "$app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework"
-          ls "$app/Contents/Resources"
-          test -d "$app/Contents/Resources/app" && test ! -e "$app/Contents/Resources/app-x64" && test ! -e "$app/Contents/Resources/app.asar"
-          ls "$app/Contents/Resources/app/node_modules/steamworks.js/dist" "$app/Contents/Resources/app/node_modules/steamworks.js/dist/osx"
-          ls -d "$app"/Contents/Resources/app/node_modules/@esbuild/* "$app"/Contents/Resources/app/node_modules/@koromix/* "$app"/Contents/Resources/app/node_modules/sherpa-onnx-darwin-*
-          cat "$app/Contents/Resources/app/package.json"
-          du -sh "$app"
-          plutil -lint installer/mac-entitlements.plist
           codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -d --verbose=2 --entitlements - "$app" 2>&1 | head -60
-
-      - name: macOS, the native parts under each architecture
-        if: runner.os == 'macOS'
-        run: |
-          set -euo pipefail
-          app="$PWD/dist/mac-universal/Coopanion.app"
-          exe="$app/Contents/MacOS/Coopanion"
-          res="$app/Contents/Resources/app"
-          arch -arm64 env ELECTRON_RUN_AS_NODE=1 "$exe" scripts/check-native.cjs "$res" arm64
-          arch -arm64 env ELECTRON_RUN_AS_NODE=1 "$exe" -e "require('$res/node_modules/steamworks.js'); console.log('steamworks.js loaded', process.arch)"
-          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then sudo softwareupdate --install-rosetta --agree-to-license; fi
-          arch -x86_64 env ELECTRON_RUN_AS_NODE=1 "$exe" scripts/check-native.cjs "$res" x64
-          arch -x86_64 env ELECTRON_RUN_AS_NODE=1 "$exe" -e "require('$res/node_modules/steamworks.js'); console.log('steamworks.js loaded', process.arch)"
-
-      - name: macOS, the same under the hardened runtime with the Steam entitlements (ad hoc)
-        if: runner.os == 'macOS'
-        run: |
-          set -euo pipefail
-          cp -R dist/mac-universal/Coopanion.app hardened.app
-          perl -pe 's#</dict>#  <key>com.apple.security.cs.allow-dyld-environment-variables</key>\n    <true/>\n  </dict>#' installer/mac-entitlements.plist > steam-entitlements.plist
-          plutil -lint steam-entitlements.plist
-          cat steam-entitlements.plist
-          # every Mach-O file, deepest first, then the bundles, as electron-builder signs them
-          find hardened.app -type f -print0 | while IFS= read -r -d '' f; do
-            if file -b "$f" | grep -q '^Mach-O'; then echo "$f"; fi
-          done | awk '{ print gsub("/", "/"), $0 }' | sort -rn | cut -d' ' -f2- > machos.txt
-          wc -l machos.txt
-          while IFS= read -r f; do codesign --force --options runtime --entitlements steam-entitlements.plist --sign - "$f"; done < machos.txt
-          find hardened.app/Contents/Frameworks -depth \( -name '*.framework' -o -name '*.app' \) -print0 | while IFS= read -r -d '' b; do
-            codesign --force --options runtime --entitlements steam-entitlements.plist --sign - "$b"
-          done
-          codesign --force --options runtime --entitlements steam-entitlements.plist --sign - hardened.app
-          codesign --verify --deep --strict --verbose=2 hardened.app
-          codesign -d --verbose=2 --entitlements - hardened.app 2>&1 | head -60
-          exe="$PWD/hardened.app/Contents/MacOS/Coopanion"
-          res="$PWD/hardened.app/Contents/Resources/app"
-          arch -arm64 env ELECTRON_RUN_AS_NODE=1 "$exe" scripts/check-native.cjs "$res" arm64
-          arch -arm64 env ELECTRON_RUN_AS_NODE=1 "$exe" -e "require('$res/node_modules/steamworks.js'); console.log('steamworks.js loaded', process.arch)"
-          arch -x86_64 env ELECTRON_RUN_AS_NODE=1 "$exe" scripts/check-native.cjs "$res" x64
-          arch -x86_64 env ELECTRON_RUN_AS_NODE=1 "$exe" -e "require('$res/node_modules/steamworks.js'); console.log('steamworks.js loaded', process.arch)"
-
-  unpack:
-    needs: pack
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          pattern: steam-*
-          path: archives
-          merge-multiple: true
-      - name: Unpack as steam-upload does and look at what a depot would hold
-        run: |
-          set -euo pipefail
-          for depot in linux64 macos; do
-            mkdir -p "steam/$depot"
-            tar -xf "archives/steam-$depot.tar" -C "steam/$depot"
-          done
-          ls -la steam/linux64 | head -40
-          ls -la steam/macos
-          echo "AppleDouble files: $(find steam -name '._*' | wc -l)"
-          test "$(find steam -name '._*' | wc -l)" = 0
-          echo "symbolic links in the Mac app: $(find steam/macos -type l | wc -l)"
-          find steam/macos -type l | head -20
-          test "$(find steam/macos -type l | wc -l)" -gt 0
-          test -x steam/linux64/coopanion
-          test -x steam/linux64/chrome-sandbox
-          test -x steam/macos/Coopanion.app/Contents/MacOS/Coopanion
-          ELECTRON_RUN_AS_NODE=1 steam/linux64/coopanion scripts/check-native.cjs "$PWD/steam/linux64/resources/app" x64
-          du -sh steam/linux64 steam/macos
+          codesign -d --verbose=2 --entitlements - "$app" 2>&1 | head -40
+          ls -d "$app"/Contents/Resources/app/node_modules/@esbuild/* "$app"/Contents/Resources/app/node_modules/sherpa-onnx-darwin-*
+          tail -12 "$app/Contents/Resources/app/package.json"
