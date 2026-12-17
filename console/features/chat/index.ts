@@ -54,8 +54,8 @@ type ChatItem =
   | { kind: 'ask'; cursor: number; ts: string; askId: string; question: string; options: string[]; own: boolean }
   | { kind: 'activity'; cursor: number; ts: string; steps: string[]; ms: number };
 type UserItem = Extract<ChatItem, { kind: 'user' }>;
-/** A step row (`steps` > 0), or a touch or figure note (`steps` 0). */
-interface RunRow { cursor: number; steps: number; node: HTMLElement }
+/** A step row (`steps` > 0), or a touch or figure note (`steps` 0), with its node's cache key. */
+interface RunRow { key: string; cursor: number; steps: number; node: HTMLElement }
 interface RunPhase { state: 'idle' | 'delivering' | 'model' | 'tools' | 'backoff' | 'handoff'; running: readonly string[]; retryAt?: string }
 
 const stepLabel = (name: string): string => STEP[name] ?? name;
@@ -134,8 +134,6 @@ async function mount(ctx: PageContext): Promise<void> {
   /** Kept across re-renders: what is typed into an open question's own-answer box, and which step lists are expanded. */
   const ownDrafts = new Map<string, string>();
   const expanded = new Set<string>();
-  /** Runs already shown folded: a run takes its rows' open state only the first time it folds. */
-  const folded = new Set<string>();
 
   // ---- layout
   // the page's heading as on every page; the run phase and the way to the Console page take the note's line
@@ -346,21 +344,42 @@ async function mount(ctx: PageContext): Promise<void> {
   };
 
   /**
-   * A run of the bot's step rows, or of the person's notes, folded into one row keyed by its first
-   * row's cursor: a timeline where each step row keeps its own fold. The meta counts the steps.
+   * The thread's nodes by key, kept across renders with what they were built from (`sig`): a render
+   * builds only what is new or changed and leaves the rest where it is, so an open row, a fold in
+   * motion and a text selection survive the next item. Keys not met in a render are dropped.
    */
-  const runNode = (run: readonly RunRow[]): HTMLElement => {
+  const cache = new Map<string, { sig: string; els: HTMLElement[] }>();
+  let used = new Set<string>();
+  const keep = (key: string, sig: string, build: () => HTMLElement[]): HTMLElement[] => {
+    used.add(key);
+    const hit = cache.get(key);
+    if (hit && hit.sig === sig) return hit.els;
+    const els = build();
+    cache.set(key, { sig, els });
+    return els;
+  };
+  /** Makes `box`'s children `want`, in order, moving or removing only the nodes out of place. */
+  const place = (box: Element, want: readonly Node[]): void => {
+    want.forEach((n, i) => { if (box.childNodes[i] !== n) box.insertBefore(n, box.childNodes[i] ?? null); });
+    while (box.childNodes.length > want.length) box.lastChild!.remove();
+  };
+
+  /**
+   * A run of the bot's step rows, or of the person's notes, folded into one row keyed by its first
+   * row's cursor: a timeline where each step row keeps its own fold. The meta counts the steps. A
+   * run that forms while the person has one of its rows open starts open.
+   */
+  const runNode = (key: string, run: readonly RunRow[]): HTMLElement => {
     const steps = run.reduce((n, r) => n + r.steps, 0);
-    const rows = ui.h('div', 'fold-body run-rows');
-    for (const r of run) rows.append(r.node);
-    const key = `run:${run[0].cursor}`;
-    // a row that grows into a run while the person has one of its rows open stays open
-    if (!folded.has(key)) {
-      folded.add(key);
-      if (run.some((r) => expanded.has(String(r.cursor)))) expanded.add(key);
-    }
-    return foldRow('chat-activity chat-run', key,
-      [ui.h('span', 'chev'), ui.h('span', null, steps ? S.runs(run.length) : S.runsMine(run.length)), ui.h('span', 'meta', steps ? S.steps(steps) : '')], rows);
+    const [row] = keep(key, '', () => {
+      if (run.some((r) => r.steps && expanded.has(String(r.cursor)))) expanded.add(key);
+      return [foldRow('chat-activity chat-run', key, [ui.h('span', 'chev'), ui.h('span'), ui.h('span', 'meta')], ui.h('div', 'fold-body run-rows'))];
+    });
+    const [, title, meta] = row.querySelector(':scope > .fold-head')!.children;
+    title.textContent = steps ? S.runs(run.length) : S.runsMine(run.length);
+    meta.textContent = steps ? S.steps(steps) : '';
+    place(row.querySelector(':scope > .fold-body')!, run.map((r) => r.node));
+    return row;
   };
 
   /** The live row in place: its icon, title, meta and steps, so an open row stays open as steps come. */
@@ -372,65 +391,87 @@ async function mount(ctx: PageContext): Promise<void> {
     row.querySelector(':scope > .fold-body')!.replaceChildren(...stepItems(steps));
   };
 
-  // the bottom of the thread, which phase and activity frames redraw alone: the live row or the
-  // thinking dots under the bot's last group (`lastGroup`, null when the thread does not end with
-  // one), or the empty note
+  // what the last render laid out, for the bottom of the thread to go under: the thread's nodes,
+  // and the bot's last group (`lastGroup`, null when the thread does not end with one) with its
+  // nodes. Phase and activity frames redraw only the bottom: the live row or the thinking dots,
+  // under that group or in a row of their own, or the empty note
+  let threadNodes: HTMLElement[] = [];
   let lastGroup: HTMLElement | null = null;
+  let lastNodes: HTMLElement[] = [];
   let historyEmpty = false;
-  let tailNodes: HTMLElement[] = [];
   let liveNode: HTMLElement | null = null;
+  let dotsNode: HTMLElement | null = null;
+  let emptyNode: HTMLElement | null = null;
+  let tailRow: HTMLElement | null = null;
 
-  /** Rebuilds the thread: the bot's consecutive lines and steps share one avatar. */
+  /** Lays the thread out again: the bot's consecutive lines and steps share one avatar. */
   const render = (): void => {
     const stick = nearBottom();
     const focused = doc.activeElement instanceof HTMLInputElement && thread.contains(doc.activeElement) ? doc.activeElement : null;
     const caret = focused?.dataset.ask ? { askId: focused.dataset.ask, start: focused.selectionStart, end: focused.selectionEnd } : null;
-    thread.replaceChildren();
+    used = new Set();
+    const list: HTMLElement[] = [];
     if (more) {
-      const b = ui.button(S.older, { size: 'sm', onClick: () => { if (before !== null) stream.send(JSON.stringify({ t: 'more', before })); } });
-      b.classList.add('chat-older');
-      thread.append(b);
+      list.push(...keep('older', '', () => {
+        const b = ui.button(S.older, { size: 'sm', onClick: () => { if (before !== null) stream.send(JSON.stringify({ t: 'more', before })); } });
+        b.classList.add('chat-older');
+        return [b];
+      }));
     }
     const shown = [...items.values()].filter((it) => !(it.kind === 'user' && pending.has(it.cursor)) && it.kind !== 'answer');
-    let group: HTMLElement | null = null;
+    // the bot's group being filled, keyed by its first item's cursor (a run that forms in it keeps
+    // the group); laid out when something else comes
+    let group: { key: string; els: HTMLElement[] } | null = null;
+    const groups: Array<[HTMLElement, HTMLElement[]]> = [];
+    const closeGroup = (): void => {
+      if (!group) return;
+      const [row] = keep(`g:${group.key}`, '', () => {
+        const r = ui.h('div', 'msg-coo');
+        r.append(avatar(), ui.h('div', 'coo-body'));
+        return [r];
+      });
+      list.push(row);
+      groups.push([row.lastElementChild as HTMLElement, group.els]);
+      group = null;
+    };
+    const toCoo = (key: string, ...els: HTMLElement[]): void => {
+      group ??= { key, els: [] };
+      group.els.push(...els);
+    };
+    const toThread = (el: HTMLElement): void => { closeGroup(); list.push(el); };
+    /** The person's actions: centred, ending the bot's group. */
+    const aside = (key: string, node: HTMLElement): void => {
+      const [row] = keep(`x:${key}`, '', () => [ui.h('div', 'chat-aside')]);
+      place(row, [node]);
+      toThread(row);
+    };
     // the bot's step rows, or the person's notes, since the last line, message or change of who
-    // acted; appended once the next item shows how long the run is. A step row joins the bot's
+    // acted; laid out once the next item shows how long the run is. A step row joins the bot's
     // group and a note ends it
     let run: RunRow[] = [];
     const flushRun = (): void => {
       if (run.length > RUN_FOLD) {
-        const node = runNode(run);
-        if (run[0].steps) cooBody().append(node);
-        else aside(node);
+        const key = `run:${run[0].cursor}`;
+        const node = runNode(key, run);
+        if (run[0].steps) toCoo(String(run[0].cursor), node);
+        else aside(key, node);
       } else {
         for (const r of run) {
-          if (r.steps) cooBody().append(r.node);
-          else aside(r.node);
+          if (r.steps) toCoo(String(r.cursor), r.node);
+          else aside(r.key, r.node);
         }
       }
       run = [];
-    };
-    /** The person's actions: centred, ending the bot's group. */
-    const aside = (node: HTMLElement): void => {
-      group = null;
-      const row = ui.h('div', 'chat-aside');
-      row.append(node);
-      thread.append(row);
-    };
-    const cooBody = (): HTMLElement => {
-      if (group) return group;
-      const row = ui.h('div', 'msg-coo');
-      group = ui.h('div', 'coo-body');
-      row.append(avatar(), group);
-      thread.append(row);
-      return group;
     };
     for (const it of shown) {
       if (it.kind === 'activity') {
         const steps = shownSteps(it.steps);
         if (!steps.length) continue;
         if (run.length && !run[0].steps) flushRun();
-        run.push({ cursor: it.cursor, steps: steps.length, node: activityNode(String(it.cursor), steps, S.seconds(Math.max(1, Math.round(it.ms / 1000))), false) });
+        const key = `s:${it.cursor}`;
+        const meta = S.seconds(Math.max(1, Math.round(it.ms / 1000)));
+        const [node] = keep(key, `${steps.join()}|${meta}`, () => [activityNode(String(it.cursor), steps, meta, false)]);
+        run.push({ key, cursor: it.cursor, steps: steps.length, node });
         continue;
       }
       if (it.kind === 'touch' || it.kind === 'figure') {
@@ -439,75 +480,92 @@ async function mount(ctx: PageContext): Promise<void> {
         // a figure that did not load was not the person's doing: shown alone, never counted in a run
         // of theirs. A fall goes with the touches around it
         const mine = it.kind === 'touch' || it.figure.kind !== 'failed';
-        const note = ui.h('div', 'chat-note');
-        note.append(icon(doc, it.kind === 'touch' ? 'tap' : mine ? 'shirt' : 'warning'), ui.h('span', null, text));
-        if (!mine) { flushRun(); aside(note); continue; }
+        const key = `n:${it.cursor}`;
+        const [note] = keep(key, text, () => {
+          const n = ui.h('div', 'chat-note');
+          n.append(icon(doc, it.kind === 'touch' ? 'tap' : mine ? 'shirt' : 'warning'), ui.h('span', null, text));
+          return [n];
+        });
+        if (!mine) { flushRun(); aside(key, note); continue; }
         if (run.length && run[0].steps) flushRun();
-        run.push({ cursor: it.cursor, steps: 0, node: note });
+        run.push({ key, cursor: it.cursor, steps: 0, node: note });
         continue;
       }
       flushRun();
-      if (it.kind === 'user') { group = null; thread.append(userNode(it)); continue; }
-      if (it.kind === 'say') {
-        const body = cooBody();
-        for (const beat of it.beats) {
-          const row = ui.h('div', 'sayrow');
-          const said = ui.h('div', 'pet-bubble say');
-          said.append(linked(beat.text));
-          row.append(said);
-          if (beat.mood) row.append(ui.h('span', 'mood', localName(beat.mood)));
-          body.append(row);
-        }
-        for (const img of it.images ?? []) body.append(thumb(img));
-      } else if (it.kind === 'ask') cooBody().append(askNode(it, it.askId === openAsk));
+      if (it.kind === 'user') {
+        const sig = JSON.stringify([it.text, it.images?.map((i) => i.ref), it.via, discarded.has(it.cursor)]);
+        toThread(keep(`u:${it.cursor}`, sig, () => [userNode(it)])[0]);
+      } else if (it.kind === 'say') {
+        toCoo(String(it.cursor), ...keep(`y:${it.cursor}`, '', () => [
+          ...it.beats.map((beat) => {
+            const row = ui.h('div', 'sayrow');
+            const said = ui.h('div', 'pet-bubble say');
+            said.append(linked(beat.text));
+            row.append(said);
+            if (beat.mood) row.append(ui.h('span', 'mood', localName(beat.mood)));
+            return row;
+          }),
+          ...(it.images ?? []).map(thumb),
+        ]));
+      } else if (it.kind === 'ask') {
+        const key = `q:${it.askId}`;
+        const open = it.askId === openAsk;
+        const answer = [...items.values()].find((x) => x.kind === 'answer' && x.askId === it.askId);
+        toCoo(String(it.cursor), keep(key, JSON.stringify([open, answer ?? null, answerMax]), () => [askNode(it, open)])[0]);
+      }
     }
     flushRun();
-    lastGroup = group;
+    // the last group's nodes are laid out with the bottom of the thread
+    const last = group as { key: string; els: HTMLElement[] } | null;
+    closeGroup();
+    if (last) groups.pop();
+    for (const [body, els] of groups) place(body, els);
+    for (const key of cache.keys()) if (!used.has(key)) cache.delete(key);
+    threadNodes = list;
+    lastGroup = last ? list[list.length - 1].lastElementChild as HTMLElement : null;
+    lastNodes = last?.els ?? [];
     historyEmpty = shown.length === 0;
-    tailNodes = [];
-    liveNode = null;
     renderTail(stick);
-    if (caret) {
+    // a question whose box was rebuilt while its answer was being typed gets the caret back
+    if (caret && !focused!.isConnected) {
       const input = [...thread.querySelectorAll<HTMLInputElement>('input[data-ask]')].find((x) => x.dataset.ask === caret.askId);
       if (input && !input.disabled) { input.focus(); input.setSelectionRange(caret.start, caret.end); }
     }
   };
   const busy = (): boolean => phase?.state === 'model' || phase?.state === 'delivering';
 
-  /** Redraws the bottom of the thread only; the live row changes in place while it stays. */
+  /** Lays out the bottom of the thread only; the live row changes in place while it stays. */
   const renderTail = (stick = nearBottom()): void => {
     const liveSteps = live && !paused ? shownSteps(live.steps) : [];
     // more than one step: the title counts them, the meta names the one running now
     const current = phase?.state === 'tools' ? shownSteps(phase.running).at(-1) : undefined;
     const meta = liveSteps.length > 1 && current ? stepLabel(current) : '';
-    if (liveSteps.length && liveNode) fillActivity(liveNode, liveSteps, meta);
-    else {
-      for (const n of tailNodes) n.remove();
-      tailNodes = [];
+    let node: HTMLElement | null = null;
+    if (liveSteps.length) {
+      if (liveNode) fillActivity(liveNode, liveSteps, meta);
+      else liveNode = activityNode('live', liveSteps, meta, true);
+      node = liveNode;
+    } else {
       liveNode = null;
-      let node: HTMLElement | null = null;
-      if (liveSteps.length) node = liveNode = activityNode('live', liveSteps, meta, true);
-      else if (!paused && busy()) {
-        node = ui.h('div', 'pet-bubble say thinking');
-        node.append(ui.h('i'), ui.h('i'), ui.h('i'));
-        node.setAttribute('aria-label', S.thinking(bot));
-      }
-      if (node && lastGroup) {
-        lastGroup.append(node);
-        tailNodes.push(node);
-      } else if (node) {
-        const row = ui.h('div', 'msg-coo');
-        const body = ui.h('div', 'coo-body');
-        body.append(node);
-        row.append(avatar(), body);
-        thread.append(row);
-        tailNodes.push(row);
-      } else if (historyEmpty && !live) {
-        const empty = ui.h('div', 'chat-empty', S.empty(bot));
-        thread.append(empty);
-        tailNodes.push(empty);
+      if (!paused && busy()) {
+        node = dotsNode ??= ui.h('div', 'pet-bubble say thinking');
+        if (!dotsNode.childElementCount) dotsNode.append(ui.h('i'), ui.h('i'), ui.h('i'));
+        dotsNode.setAttribute('aria-label', S.thinking(bot));
       }
     }
+    const after: HTMLElement[] = [];
+    if (node && !lastGroup) {
+      tailRow ??= ui.h('div', 'msg-coo');
+      if (!tailRow.childElementCount) tailRow.append(avatar(), ui.h('div', 'coo-body'));
+      place(tailRow.lastElementChild!, [node]);
+      after.push(tailRow);
+    } else if (!node && historyEmpty && !live) {
+      emptyNode ??= ui.h('div', 'chat-empty');
+      emptyNode.textContent = S.empty(bot);
+      after.push(emptyNode);
+    }
+    if (lastGroup) place(lastGroup, node ? [...lastNodes, node] : lastNodes);
+    place(thread, [...threadNodes, ...after]);
     stuck = stick;
     if (stick) toBottom();
   };
@@ -567,7 +625,8 @@ async function mount(ctx: PageContext): Promise<void> {
         try { f = JSON.parse(raw) as Record<string, unknown>; } catch { return; }
         switch (f.t) {
           case 'init': {
-            items.clear(); pending.clear();
+            // a new start (a reconnect, a restarted Core) builds every node afresh
+            items.clear(); pending.clear(); cache.clear();
             bot = typeof f.bot === 'string' && f.bot ? f.bot : bot;
             paused = f.paused === true;
             phase = (f.phase as RunPhase | null) ?? null;
