@@ -414,7 +414,7 @@ async function mount(ctx: PageContext): Promise<void> {
         // shown alone, never counted in a run of theirs
         const mine = it.kind === 'touch' ? it.touch?.kind !== 'crash' : it.figure.kind !== 'failed';
         const note = ui.h('div', 'chat-note');
-        note.append(icon(doc, !mine ? 'warning' : it.kind === 'touch' ? 'tap' : 'shirt'), ui.h('span', null, text));
+        note.append(icon(doc, it.kind === 'touch' ? 'tap' : mine ? 'shirt' : 'warning'), ui.h('span', null, text));
         if (!mine) { flushRun(); aside(note); continue; }
         if (run.length && run[0].steps) flushRun();
         run.push({ cursor: it.cursor, steps: 0, node: note });
