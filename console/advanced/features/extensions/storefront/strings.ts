@@ -16,7 +16,7 @@ const zh = {
   prev: '上一页',
   next: '下一页',
   seeAll: '查看全部',
-  stories: '正在进行',
+  stories: '正在发生',
   storyKind: { story: '专题', event: '活动', update: '更新' },
   eventEnds: (date: string) => `截至 ${date}`,
   updated: (version: string) => `更新到 v${version}`,
@@ -45,6 +45,11 @@ const zh = {
   votes: (up: number, down: number) => `${up} 赞 · ${down} 踩`,
   chartEmpty: '这个榜单暂时没有扩展。',
   statsFailed: (error: string) => `取不到下载统计：${error}`,
+  readingTime: (n: number) => `约 ${n} 分钟读完`,
+  inThisStory: '文中的扩展',
+  viewDetails: '查看详情',
+  moreStories: '更多正在发生',
+  updateNotes: '这一版具体改了什么，写在详情页的「更新说明」里。',
   retry: '重试',
 };
 
@@ -84,6 +89,11 @@ export const en: typeof zh = {
   votes: (up: number, down: number) => `${up} up · ${down} down`,
   chartEmpty: 'No extensions on this chart yet.',
   statsFailed: (error: string) => `Download statistics unavailable: ${error}`,
+  readingTime: (n: number) => `${n} min read`,
+  inThisStory: 'In this story',
+  viewDetails: 'View details',
+  moreStories: 'More happening now',
+  updateNotes: 'What changed in this version is in the release notes on the details page.',
   retry: 'Retry',
 };
 

@@ -1238,6 +1238,29 @@ describe('World library and catalog', () => {
     expect(current()).toBe(2);
     expect(root.querySelector('.sf-charts-head .seg.active').textContent).toBe('好评');
   });
+  it('opens a 「正在发生」 card as an article with the install button inside, and closes it with Escape', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const shelf = root.querySelector('.sf-stories');
+    expect(shelf.querySelector('.sf-shelf-title').textContent).toBe('正在发生');
+    // The card itself has no install button: reading comes first.
+    expect(shelf.querySelector('.sf-get')).toBe(null);
+    const reader = root.querySelector('.sf-reader');
+    expect(reader.hidden).toBe(true);
+    shelf.querySelector('.sf-story-open[data-story="bottle"]').click(); await hash();
+    expect(window.location.hash).toContain('story=bottle');
+    expect(reader.hidden).toBe(false);
+    expect(reader.querySelector('.sf-article-title').textContent).toBe('和 Coo 共用一个匿名信箱');
+    expect(reader.querySelector('.sf-article-body .sf-article-quote')).not.toBe(null);
+    // The screenshot the article refers to is missing, so that figure is left out.
+    expect(reader.querySelector('.sf-article-figure')).toBe(null);
+    expect(reader.querySelectorAll('.sf-get').length).toBe(2);
+    reader.querySelector('.sf-reader-back').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await hash();
+    expect(window.location.hash).not.toContain('story=');
+    expect(reader.hidden).toBe(true);
+  });
   it('shows and hides the market at once, with no slide', async () => {
     const original = Element.prototype.animate;
     const animations = [];

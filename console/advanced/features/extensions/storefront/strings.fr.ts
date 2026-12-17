@@ -36,5 +36,10 @@ export const S: Partial<typeof en> = {
   votes: (up: number, down: number) => `${up} pour · ${down} contre`,
   chartEmpty: 'Aucune extension dans ce classement pour l’instant.',
   statsFailed: (error: string) => `Statistiques de téléchargement indisponibles : ${error}`,
+  readingTime: (n: number) => `${n} min de lecture`,
+  inThisStory: 'Dans cet article',
+  viewDetails: 'Voir les détails',
+  moreStories: 'Encore en ce moment',
+  updateNotes: 'Les changements de cette version sont décrits dans les notes de version de la page de détails.',
   retry: 'Réessayer',
 };

@@ -238,8 +238,98 @@
   .sf-rank-number{width:52px;font-size:28px}
 }
 
+/* ---------- 「正在发生」的文章(storefront/index.ts 的 article) ----------
+   盖在页面区上面。所有块同一宽度(680px,一行四十来个汉字),左右边齐：封面压标题；署名一行；正文里穿插配图、
+   活动要点卡、引言和步骤；结尾是扩展卡和别的文章。返回按钮是文章左边留白里的一颗胶囊，和标题左对齐，滚动时停在那里；留白放不下时放到封面上方 */
+.sf-reader{position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:16px calc(var(--world-inset) - 10px) 72px var(--world-inset);background:var(--background);container-type:inline-size}
+.sf-reader[hidden]{display:none}
+.sf-reader:not([hidden]){animation:sf-reader-in var(--motion-slow) var(--motion-out)}
+@keyframes sf-reader-in{from{opacity:0;transform:translateY(14px)}}
+@keyframes sf-fade-in{from{opacity:0}}
+.sf-article{max-width:680px;margin:0 auto}
+.sf-reader-bar{position:sticky;top:0;z-index:4;display:flex;align-items:flex-start;height:0}
+.sf-reader-back{display:inline-flex;align-items:center;gap:2px;height:32px;padding:0 13px 0 7px;border:0;border-radius:999px;color:var(--ink);font:inherit;font-size:13px;font-weight:640;cursor:pointer;background:color-mix(in srgb,var(--sheet) 74%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 0 0 .5px var(--line-2),0 6px 16px -8px rgb(0 0 0/.35);transition:background-color var(--motion-fast)}
+.sf-reader-back .icon{width:18px;height:18px;stroke-width:2.2}
+.sf-reader-back:hover{background:var(--sheet)}
+.sf-reader-back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 封面：截图铺满，左下角压分类、标题、导语，底下垫一块渐隐的模糊 */
+.sf-article-cover{position:relative;height:clamp(260px,26vw,360px);margin-top:0;overflow:hidden;border-radius:22px;color:#fff;background:var(--sheet-3);box-shadow:0 0 0 .5px rgb(0 0 0/.06),0 24px 48px -32px rgb(0 0 0/.5)}
+.sf-article-img{position:absolute;inset:0}
+.sf-article-img img{object-position:50% 30%}
+.sf-article-veil{position:absolute;inset:auto 0 0 0;height:72%;pointer-events:none;background:linear-gradient(to top,rgb(0 0 0/.55),rgb(0 0 0/.18) 60%,rgb(0 0 0/0));-webkit-backdrop-filter:blur(20px) saturate(1.2);backdrop-filter:blur(20px) saturate(1.2);-webkit-mask-image:linear-gradient(to top,#000 40%,transparent);mask-image:linear-gradient(to top,#000 40%,transparent)}
+.sf-article-headline{position:absolute;left:28px;right:28px;bottom:26px;display:grid;gap:8px;text-shadow:0 1px 12px rgb(0 0 0/.25)}
+.sf-article-kind{font-size:12px;font-weight:720;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.sf-article-title{margin:0;font-size:clamp(24px,2.8vw,32px);line-height:1.15;font-weight:780;text-wrap:balance}
+.sf-article-dek{margin:0;font-size:15.5px;line-height:1.55;opacity:.88;text-wrap:pretty}
+
+/* 署名：扩展、作者、截止或版本、阅读时长；右边装 */
+.sf-article-byline{display:flex;align-items:center;gap:12px;margin:22px 0 0;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.sf-article-byline>.extension-avatar{flex:none;width:40px;height:40px}
+.sf-article-who{display:grid;gap:2px;flex:1;min-width:0}
+.sf-article-app{font-size:14.5px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sf-article-meta{font-size:12.5px;color:var(--ink-dim)}
+.sf-article-byline>.sf-get{flex:none}
+
+/* 正文：窄栏；配图、要点、引言占宽栏 */
+.sf-article-body{margin-top:28px}
+.sf-article-lede{margin:0 0 26px;font-size:19px;line-height:1.75;font-weight:520;color:var(--ink);text-wrap:pretty}
+.sf-article-h{margin:30px 0 10px;font-size:21px;line-height:1.35;font-weight:740;color:var(--ink)}
+.sf-article-p{margin:0 0 18px;font-size:15.5px;line-height:1.9;color:color-mix(in srgb,var(--ink) 86%,var(--ink-soft));text-wrap:pretty}
+.sf-article-figure{margin:22px 0 28px}
+.sf-article-shot{display:block;overflow:hidden;border-radius:16px;background-color:var(--sheet-2);box-shadow:0 0 0 .5px var(--line-2),0 18px 40px -28px rgb(0 0 0/.45)}
+.sf-article-shot:not([data-state=loaded]){aspect-ratio:16/9}
+.sf-article-shot img{height:auto;max-height:560px;object-fit:contain}
+.sf-article-figure figcaption{margin-top:10px;font-size:12.5px;color:var(--ink-dim);text-align:center}
+.sf-article-quote{margin:14px 0 30px;padding:0 12px;text-align:center}
+.sf-article-quote::before{content:'“';display:block;height:34px;font:700 56px/1 Georgia,serif;color:var(--accent)}
+.sf-article-quote p{margin:0;font-size:21px;line-height:1.55;font-weight:650;color:var(--ink);text-wrap:balance}
+.sf-article-steps{counter-reset:sf-step;display:grid;gap:10px;margin:6px 0 26px;padding:0;list-style:none}
+.sf-article-steps li{counter-increment:sf-step;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:14px;padding:12px 16px;border-radius:12px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2);font-size:14.5px;line-height:1.6;color:var(--ink)}
+.sf-article-steps li strong{font-weight:700;margin-right:.5em}
+.sf-article-steps li::before{content:counter(sf-step);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:13.5px;font-weight:750}
+.sf-article-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px 24px;margin:0 0 32px;padding:20px 24px;border-radius:18px;background:color-mix(in srgb,var(--accent) 7%,var(--sheet));box-shadow:0 0 0 .5px var(--line-2)}
+.sf-article-fact dt{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-dim)}
+.sf-article-fact dd{margin:4px 0 0;font-size:14.5px;line-height:1.5;font-weight:620;color:var(--ink)}
+
+/* 结尾：扩展卡与别的文章 */
+.sf-article-end{margin:40px 0 0;padding-top:28px;border-top:1px solid var(--line)}
+.sf-article-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:18px 20px;border-radius:18px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2),0 14px 30px -24px rgb(0 0 0/.45)}
+.sf-article-card>.extension-avatar{width:56px;height:56px}
+.sf-article-card-text{display:grid;gap:3px;min-width:0}
+.sf-article-card-label{font-size:11px;font-weight:720;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.sf-article-card-name{font-size:16px;font-weight:720;color:var(--ink)}
+.sf-article-card-desc{margin:0;font-size:12.5px;line-height:1.55;color:var(--ink-soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sf-article-card-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.sf-article-more{margin-top:34px}
+.sf-article-more-title{margin:0 0 6px;font-size:17px;font-weight:720;color:var(--ink)}
+.sf-article-next{display:grid;grid-template-columns:76px minmax(0,1fr) 16px;align-items:center;gap:14px;width:100%;padding:12px 8px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-color var(--motion-fast)}
+.sf-article-next:first-of-type{border-top:0}
+.sf-article-next:hover{background:var(--sheet-2)}
+.sf-article-next:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.sf-article-next-img{width:76px;height:50px;border-radius:9px}
+.sf-article-next-text{display:grid;gap:2px;min-width:0}
+.sf-article-next-kind{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-dim)}
+.sf-article-next-title{font-size:14px;font-weight:640;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sf-article-next>.icon{width:16px;height:16px;color:var(--ink-dim)}
+/* 文章两边的留白不到约 130px 时，返回按钮放进文章上方，跟着滚走 */
+@container (max-width:950px){
+  .sf-reader-bar{position:static;height:auto;margin-bottom:12px}
+}
+@container (max-width:640px){
+  .sf-article-cover{height:260px;border-radius:18px}
+  .sf-article-headline{left:22px;right:22px;bottom:22px}
+  .sf-article-title{font-size:24px}
+  .sf-article-dek{font-size:14px}
+  .sf-article-lede{font-size:17px}
+  .sf-article-quote p{font-size:19px}
+  .sf-article-card{grid-template-columns:auto minmax(0,1fr)}
+  .sf-article-card-actions{grid-column:1 / -1;flex-direction:row;justify-content:flex-end}
+}
+
 /* 中低动态：不上浮、不倾斜 */
 :where(:root:not([data-motion="high"])) {
+  .sf-reader:not([hidden]){animation-name:sf-fade-in}
   .sf-story:not(.is-bone):hover,.sf-category:hover{transform:none}
   .sf-category:hover .sf-category-fan .extension-avatar:is(:nth-child(1),:nth-child(3)){transform:rotate(var(--sf-tilt))}
 }

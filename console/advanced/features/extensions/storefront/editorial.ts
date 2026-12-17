@@ -1,5 +1,5 @@
 /**
- * 发现页的编辑内容：头图、故事卡与主题合集。演示版写在这里；正式版由索引仓下发，格式与这里的类型相同。
+ * 发现页的编辑内容：头图、「正在发生」的卡片和文章，与主题合集。演示版写在这里；正式版由索引仓下发，格式与这里的类型相同。
  * 这些文字是数据，照索引仓的惯例写中英两份，其他界面语言显示英文。引用的包不在市场列表里时，那一项不显示。
  */
 import { pick } from '../../../../base/language.ts';
@@ -18,14 +18,27 @@ export interface HeroEntry {
   subtitle: string;
 }
 
-/** 故事卡：编辑写的专题，或作者提交的活动(带截止日期)。 */
+/**
+ * 文章的一段。`figure` 引用包的第几张截图，包没有那张时这一段不显示；`facts` 是活动的要点(时间、参与方式、奖励)。
+ */
+export type ArticleBlock =
+  | { kind: 'lede' | 'h' | 'p'; text: string }
+  | { kind: 'figure'; shot: number; caption?: string }
+  | { kind: 'quote'; text: string }
+  | { kind: 'steps'; items: string[] }
+  | { kind: 'facts'; items: { label: string; value: string }[] };
+
+/** 「正在发生」的一张卡和点开后的文章：编辑写的专题，或作者提交的活动(带截止日期)。 */
 export interface StoryEntry {
+  /** 路由里用的名字(`story=`) */
+  id: string;
   package: string;
   kind: 'story' | 'event';
   title: string;
   body: string;
   /** 活动的最后一天(YYYY-MM-DD) */
   ends?: string;
+  article: ArticleBlock[];
 }
 
 export interface CollectionEntry {
@@ -65,25 +78,83 @@ const HEROES: readonly { package: string; media?: string; mediaHasText?: boolean
   },
 ];
 
-const STORIES: readonly { package: string; kind: StoryEntry['kind']; title: Text; body: Text; ends?: string }[] = [
+type Block =
+  | { lede: Text } | { h: Text } | { p: Text }
+  | { figure: number; caption?: Text }
+  | { quote: Text }
+  | { steps: Text[] }
+  | { facts: { label: Text; value: Text }[] };
+
+const STORIES: readonly { id: string; package: string; kind: StoryEntry['kind']; title: Text; body: Text; ends?: string; article: readonly Block[] }[] = [
   {
+    id: 'memory-core',
     package: 'cortico-world-memory-core',
     kind: 'story',
     title: { zh: '让 Coo 接上上次的话', en: 'Let Coo pick up where you left off' },
     body: { zh: '记忆核心在聊天时带回相关的旧记忆，还能在 3D「记忆星河」里翻找。', en: 'Memory Core brings back related memories as you talk, and lets you browse them in a 3D star map.' },
+    article: [
+      { lede: { zh: '上周随口提过的考试、上个月说好的约定，Coo 下次还记得吗？装上记忆核心，聊过的重要事，下次还能接上。', en: 'The exam you mentioned last week, the plan you made last month: will Coo remember next time? With Memory Core, the things that mattered come back when you talk again.' } },
+      { h: { zh: '聊着聊着，旧记忆自己回来', en: 'Old memories return on their own' } },
+      { p: { zh: '你不用特意提醒。聊天时，记忆核心会把和眼下话题相关的旧记忆带回来，Coo 就能顺着上次的话往下说，而不是每次都从头认识你。', en: 'You don’t need to remind it. As you talk, Memory Core brings back older memories related to the topic at hand, so Coo can carry on from last time instead of meeting you anew each day.' } },
+      { figure: 0 },
+      { h: { zh: '在「记忆星河」里翻找', en: 'Browse the star map' } },
+      { p: { zh: '想看看 Coo 记住了什么，就打开 3D「记忆星河」。可以搜索、筛选，点一颗星查看它的档案；记忆有出处时，还能核对当时的原话。', en: 'To see what Coo remembers, open the 3D star map. Search and filter, click a star to read its record, and where a memory has a source, check the original words.' } },
+      { quote: { zh: '重要的事长期保留；暂时用不到的记忆沉到冷层，也找得回。', en: 'Important things are kept for good; memories not needed for now sink to a cold layer, and can still be found.' } },
+      { h: { zh: '五个工具，管好每一条记忆', en: 'Five tools for every memory' } },
+      { steps: [
+        { zh: '写入：把值得记住的事存下来', en: 'Write: keep what’s worth remembering' },
+        { zh: '改口：事情变了，就改掉旧的说法', en: 'Correct: when things change, update what was said' },
+        { zh: '召回：聊天时按需取回', en: 'Recall: bring memories back when needed' },
+        { zh: '状态：看看记了多少、哪些在冷层', en: 'Status: see how much is kept, and what’s in the cold layer' },
+        { zh: '日程：记下约好的时间', en: 'Schedule: note the times you agreed on' },
+      ] },
+      { figure: 1 },
+      { p: { zh: '装好以后不用额外设置，Coo 会在聊天里自然用上它。', en: 'Nothing to set up after installing: Coo uses it naturally as you chat.' } },
+    ],
   },
   {
+    id: 'fishx-daily',
     package: 'cortico-world-fishx',
     kind: 'event',
     title: { zh: '每日挑战打卡', en: 'Daily challenge' },
     body: { zh: '青空极限运动：18 项极限运动，每天一个挑战，完成后合成明信片。', en: 'Sky Extreme: 18 extreme sports, one challenge a day, and a postcard when you finish.' },
     ends: '2026-12-31',
+    article: [
+      { lede: { zh: '冲浪、翼装、攀冰……每天一个新挑战。和 Coo 一起完成当天的挑战，就能合成一张属于这一天的明信片。', en: 'Surfing, wingsuits, ice climbing… a new challenge every day. Finish today’s with Coo and you get a postcard made for the day.' } },
+      { facts: [
+        { label: { zh: '活动时间', en: 'When' }, value: { zh: '即日起至 2026 年 12 月 31 日', en: 'From now until December 31, 2026' } },
+        { label: { zh: '怎么参加', en: 'How to join' }, value: { zh: '装好青空极限运动，每天打开完成当日挑战', en: 'Install Sky Extreme and finish the challenge each day' } },
+        { label: { zh: '完成奖励', en: 'Reward' }, value: { zh: '一张合成的明信片 PNG', en: 'A postcard PNG made for you' } },
+      ] },
+      { h: { zh: '18 项运动，从世界地标出发', en: '18 sports from famous landmarks' } },
+      { p: { zh: '青空极限运动内置 18 项极限运动和世界知名地标，也可以自建运动，导入导出给朋友。每完成一次，五个领域的熟练度都会成长。', en: 'Sky Extreme comes with 18 extreme sports and world landmarks; you can also make your own sports and share them by export. Each run grows your skill across five areas.' } },
+      { figure: 0 },
+      { h: { zh: '怎么打卡', en: 'How to check in' } },
+      { steps: [
+        { zh: '在扩展市场装好青空极限运动', en: 'Install Sky Extreme from the market' },
+        { zh: '每天打开，接下当天的挑战', en: 'Open it each day and take on the challenge' },
+        { zh: '和 Coo 一起完成挑战', en: 'Finish the challenge together with Coo' },
+        { zh: '合成当天的明信片，存进相册', en: 'Make the day’s postcard and keep it' },
+      ] },
+      { quote: { zh: '纯文字也能完整游玩；想要配图，可以接委派插件、OpenAI / Gemini 或本地 ComfyUI。', en: 'It plays fully in text alone; for pictures, connect a delegate plugin, OpenAI / Gemini, or a local ComfyUI.' } },
+      { p: { zh: '数据只存在本机的 fish-x/ 文件夹里。有建议可以到作者的仓库提 issue。', en: 'Data stays on your computer, in the fish-x/ folder. Suggestions are welcome as issues on the author’s repository.' } },
+    ],
   },
   {
+    id: 'bottle',
     package: 'cortico-world-bottle',
     kind: 'story',
     title: { zh: '和 Coo 共用一个匿名信箱', en: 'Share an anonymous mailbox with Coo' },
     body: { zh: '漂流瓶：你写信，Coo 回信、留纸条。', en: 'Drift Bottle: you write letters; Coo answers and leaves notes.' },
+    article: [
+      { lede: { zh: '有些话不想当面说，写下来就好。漂流瓶是你和 Coo 共用的一个匿名信箱。', en: 'Some things are easier written than said. Drift Bottle is an anonymous mailbox you share with Coo.' } },
+      { h: { zh: '你写信，Coo 回信', en: 'You write, Coo writes back' } },
+      { p: { zh: '你可以亲笔写一封信投进去；Coo 会写信、回信，有时还会留一张小纸条。不用署名，也不用想好怎么开头。', en: 'Write a letter in your own words and drop it in; Coo writes letters, replies, and sometimes leaves a small note. No signature needed, and no need to know how to begin.' } },
+      { figure: 0 },
+      { quote: { zh: '私人原信和回音，分别授权共读。', en: 'Your private letters and the replies are shared separately, only if you allow it.' } },
+      { h: { zh: '读不读，由你决定', en: 'You decide who reads what' } },
+      { p: { zh: '你写的原信和 Coo 的回音分开授权：哪些可以一起读、哪些只留给自己，都由你决定。', en: 'Your letters and Coo’s replies have separate permissions: you choose what can be read together and what stays yours alone.' } },
+    ],
   },
 ];
 
@@ -109,5 +180,16 @@ const COLLECTIONS: readonly { id: string; title: Text; subtitle: Text; packages:
 ];
 
 export const heroes = (): HeroEntry[] => HEROES.map(entry => ({ package: entry.package, ...entry.media ? { media: entry.media, mediaHasText: !!entry.mediaHasText } : {}, eyebrow: text(entry.eyebrow), title: text(entry.title), subtitle: text(entry.subtitle) }));
-export const stories = (): StoryEntry[] => STORIES.map(entry => ({ package: entry.package, kind: entry.kind, title: text(entry.title), body: text(entry.body), ...(entry.ends ? { ends: entry.ends } : {}) }));
+const block = (entry: Block): ArticleBlock =>
+  'lede' in entry ? { kind: 'lede', text: text(entry.lede) }
+  : 'h' in entry ? { kind: 'h', text: text(entry.h) }
+  : 'p' in entry ? { kind: 'p', text: text(entry.p) }
+  : 'figure' in entry ? { kind: 'figure', shot: entry.figure, ...entry.caption ? { caption: text(entry.caption) } : {} }
+  : 'quote' in entry ? { kind: 'quote', text: text(entry.quote) }
+  : 'steps' in entry ? { kind: 'steps', items: entry.steps.map(text) }
+  : { kind: 'facts', items: entry.facts.map(item => ({ label: text(item.label), value: text(item.value) })) };
+export const stories = (): StoryEntry[] => STORIES.map(entry => ({
+  id: entry.id, package: entry.package, kind: entry.kind, title: text(entry.title), body: text(entry.body),
+  ...(entry.ends ? { ends: entry.ends } : {}), article: entry.article.map(block),
+}));
 export const collections = (): CollectionEntry[] => COLLECTIONS.map(entry => ({ id: entry.id, title: text(entry.title), subtitle: text(entry.subtitle), packages: entry.packages }));
