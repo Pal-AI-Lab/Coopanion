@@ -245,7 +245,12 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const row = ui.h('div', 'sf-shelf-row'); row.append(...items);
     const tools = ui.h('div', 'sf-shelf-tools');
     if (opts.more) { const more = ui.h('button', 'sf-more', S.seeAll); more.type = 'button'; more.addEventListener('click', opts.more, { signal }); tools.append(more); }
-    const page = (dir: number) => row.scrollBy({ left: dir * row.clientWidth * .9, behavior: smooth() });
+    // 翻一屏：可见宽度(去掉内边距)加一道间距，下一屏正好从第一张完整的开始
+    const page = (dir: number) => {
+      const css = win.getComputedStyle(row);
+      const span = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + (parseFloat(css.columnGap) || 0);
+      row.scrollBy({ left: dir * span, behavior: smooth() });
+    };
     const prev = arrow('chevron-left', S.prev, () => page(-1)), next = arrow('chevron-right', S.next, () => page(1));
     const paint = () => { prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; tools.classList.toggle('is-static', row.scrollWidth <= row.clientWidth + 4); };
     row.addEventListener('scroll', paint, { passive: true, signal });
@@ -303,16 +308,20 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     // 正在发生：编辑写的专题、作者的活动，加最近两周有更新说明的新版本；点开是文章
     const storyCards = happenings(list, named, now).map(storyCard);
     if (storyCards.length) content.append(shelf(S.stories, storyCards, { cls: 'sf-stories' }));
-    // 主题合集
-    for (const collection of collections()) {
+    // 主题合集：前两个之后插 Coo 认证，再接剩下的
+    const themed = collections().map(collection => {
       const members = collection.packages.map(name => named.get(name)).filter((hit): hit is ListedHit => !!hit);
-      if (members.length) content.append(shelf(collection.title, columns(members.map(hit => lockup(hit)), 2), { sub: collection.subtitle, cls: 'sf-lockups' }));
-    }
+      return members.length ? shelf(collection.title, columns(members.map(hit => lockup(hit)), 2), { sub: collection.subtitle, cls: 'sf-lockups' }) : undefined;
+    }).filter((box): box is HTMLElement => !!box);
+    content.append(...themed.slice(0, 2));
+    const coo = certified(list, stats).slice(0, SHELF_SIZE);
+    if (coo.length) content.append(shelf(S.certified, columns(coo.map(hit => lockup(hit)), 2), { more: () => { access!.showCatalog({ certified: true }); go('all'); }, cls: 'sf-lockups sf-certified' }));
+    content.append(...themed.slice(2));
     // 热门榜、本周新品精选：要两周统计
     if (stats) {
       const end = windowEnd(stats);
       const top = chart('hot', list, stats, end, SHELF_SIZE);
-      if (top.length) content.append(shelf(S.hot, columns(top.map((entry, i) => lockup(entry.hit, i + 1)), 3), { sub: S.chartWindow(stats.from, stats.to), more: () => go('charts', { chart: 'hot' }), cls: 'sf-lockups' }));
+      if (top.length) content.append(shelf(S.hot, columns(top.map((entry, i) => lockup(entry.hit, i + 1)), 3), { sub: S.chartWindow(stats.from, stats.to), more: () => go('charts', { chart: 'hot' }), cls: 'sf-lockups sf-chart' }));
       const picks = newPicks(list, stats, end, warned, 8);
       if (picks.length) content.append(shelf(S.newPicks, picks.map(hit => featureTile(hit)), { cls: 'sf-tiles' }));
     } else if (statsError) content.append(problem(S.statsFailed(statsError), retryStats));
@@ -320,9 +329,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const lines = ui.h('div', 'sf-shelf-row'); lines.append(...columns(lockupBones(9), 3));
       content.append(bone('sf-bone-title'), lines);
     }
-    // Coo 认证
-    const coo = certified(list, stats).slice(0, SHELF_SIZE);
-    if (coo.length) content.append(shelf(S.certified, columns(coo.map(hit => lockup(hit)), 2), { more: () => { access!.showCatalog({ certified: true }); go('all'); }, cls: 'sf-lockups sf-certified' }));
     page.scrollTop = keep; queueGlow();
   }
   function retryStats() { statsError = ''; statsFor = ''; draw(true); requestStats(); }
