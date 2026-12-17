@@ -39,6 +39,7 @@ export const S: Partial<typeof en> = {
   readingTime: (n: number) => `${n} min de lectura`,
   inThisStory: 'En esta nota',
   moreStories: 'Más de lo que está pasando',
+  back: 'Volver',
   updateNotes: 'Lo que cambió en esta versión está en las notas de la versión, en la página de detalles.',
   retry: 'Reintentar',
 };

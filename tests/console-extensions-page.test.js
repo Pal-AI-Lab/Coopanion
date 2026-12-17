@@ -1313,7 +1313,7 @@ describe('World library and catalog', () => {
     expect(window.location.hash).toContain('story=hero-parlor');
     expect(reader.querySelector('.sf-article-title').textContent).toBe('和 Coo 坐上同一张牌桌');
     expect(root.querySelector('.modal')).toBe(null);
-    expect(reader.querySelector('.sf-reader-back').textContent).toBe('发现');
+    expect(reader.querySelector('.sf-reader-back').textContent).toBe('返回');
     // The end card has no separate details button: the whole card opens details, and so does the byline.
     expect(reader.querySelector('.sf-article-details')).toBe(null);
     reader.querySelector('.sf-article-card-open').click(); await flush();

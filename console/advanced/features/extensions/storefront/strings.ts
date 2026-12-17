@@ -48,6 +48,7 @@ const zh = {
   readingTime: (n: number) => `约 ${n} 分钟读完`,
   inThisStory: '文中的扩展',
   moreStories: '更多正在发生',
+  back: '返回',
   updateNotes: '这一版具体改了什么，写在详情页的「更新说明」里。',
   retry: '重试',
 };
@@ -91,6 +92,7 @@ export const en: typeof zh = {
   readingTime: (n: number) => `${n} min read`,
   inThisStory: 'In this story',
   moreStories: 'More happening now',
+  back: 'Back',
   updateNotes: 'What changed in this version is in the release notes on the details page.',
   retry: 'Retry',
 };

@@ -39,6 +39,7 @@ export const S: Partial<typeof en> = {
   readingTime: (n: number) => `約 ${n} 分で読めます`,
   inThisStory: 'この記事の拡張',
   moreStories: 'ほかの話題',
+  back: '戻る',
   updateNotes: 'このバージョンの変更点は、詳細ページの更新履歴に書かれています。',
   retry: '再試行',
 };

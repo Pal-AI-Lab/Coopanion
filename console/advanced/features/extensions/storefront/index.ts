@@ -410,14 +410,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
    * 在浏览历史里新加的一条，返回时退一步历史(和浏览器的后退一致);否则(刷新、直接打开的地址)换掉当前地址。
    */
   let trail: { id: string; pushed: boolean; scroll: number }[] = [];
-  /** 第一篇从哪里点开：返回按钮上写回到哪里。 */
-  let trailFrom: 'hero' | 'shelf' = 'shelf';
   let pending: { id: string; next: boolean } | undefined;
   let readerId = '';
   /** 关闭文章的动画；动画中又打开文章时取消它。 */
   let leaving: Animation | undefined;
   function openStory(id: string, from: 'hero' | 'shelf' | 'more') {
-    if (from !== 'more') trailFrom = from;
     pending = { id, next: from === 'more' };
     go('discover', { story: id });
   }
@@ -478,6 +475,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     reader.replaceChildren(...article(item, shelf.filter(entry => entry.id !== id)));
     reader.hidden = false;
     reader.scrollTop = back ? trail.at(-1)!.scroll : 0;
+    fitBack(true);
     playMedia();
     enter(opening ? 'open' : back ? 'back' : 'next');
     reader.querySelector<HTMLElement>('.sf-reader-back')?.focus({ preventScroll: true });
@@ -503,6 +501,25 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)').forEach(part => play(part, 28, 560, 110));
     } else play(target, how === 'back' ? -24 : 36, 460);
   }
+  /**
+   * 返回按钮放不放得下字：文章左边的留白(从内容左边到文章左边)装不下整个 pill 时收成圆形(storefront.css 的 is-compact)。
+   * 字宽按当前语言量，所以各语言在各自该收的时候收。
+   */
+  function fitBack(initial = false) {
+    const back = reader.querySelector<HTMLElement>('.sf-reader-back'), label = back?.querySelector<HTMLElement>('.sf-reader-back-label');
+    const text = reader.querySelector<HTMLElement>('.sf-article');
+    if (!back || !label || !text || reader.hidden) return;
+    const room = text.getBoundingClientRect().left - back.parentElement!.getBoundingClientRect().left;
+    // pill 的宽：左右内边距、箭头、字和字前的间距
+    const compact = label.scrollWidth + 40 + 12 > room;
+    if (compact === back.classList.contains('is-compact')) return;
+    // 刚打开的文章直接是该有的样子；窗口变宽变窄时才有收起、展开的过渡
+    const parts = [back, label];
+    if (initial) for (const part of parts) part.style.transition = 'none';
+    back.classList.toggle('is-compact', compact);
+    if (initial) { void back.offsetWidth; for (const part of parts) part.style.transition = ''; }
+  }
+  if (win.ResizeObserver) { const size = new win.ResizeObserver(() => fitBack()); size.observe(reader); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
   reader.addEventListener('keydown', event => {
     // 文章上开着弹窗(详情、确认)时 Esc 归弹窗关
     if (event.key === 'Escape' && !event.defaultPrevented && !doc.querySelector('.modal[aria-modal="true"]')) { event.preventDefault(); leaveStory(); }
@@ -511,16 +528,15 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /**
    * 文章版式：所有块同一宽度，左右边齐。上面是封面(分类、标题、导语压在模糊垫子上),下面一行署名(扩展、作者、
    * 阅读时长、安装，点扩展开详情);正文里穿插配图、活动要点卡、引言和步骤；结尾是扩展卡(整张点开详情)和别的文章。
-   * 返回按钮在文章左边的留白里，和封面上沿对齐，滚动时停在那里；留白放不下字时只剩箭头，再窄就挤进页面两侧的留白，
-   * 和翻页的竖条同一位置，始终看得到。
+   * 返回按钮在文章左边的留白里，和封面上沿对齐，滚动时停在那里；留白放不下字时收成圆形按钮，贴在文章左边。
+   * 文章两边始终给圆形按钮留着位置，按钮不出内容区。
    */
   function article(item: Happening, others: Happening[]) {
     const { hit } = item;
     const box = ui.h('div', 'sf-article');
     const bar = ui.h('div', 'sf-reader-bar');
-    const label = trail.length > 1 ? S.stories : trailFrom === 'hero' ? S.sections.discover : S.stories;
-    const back = ui.h('button', 'sf-reader-back'); back.type = 'button'; back.setAttribute('aria-label', label);
-    back.append(icon(doc, 'chevron-left'), ui.h('span', 'sf-reader-back-label', label));
+    const back = ui.h('button', 'sf-reader-back'); back.type = 'button'; back.setAttribute('aria-label', S.back);
+    back.append(icon(doc, 'chevron-left'), ui.h('span', 'sf-reader-back-label', S.back));
     back.addEventListener('click', leaveStory, { signal });
     bar.append(back);
 

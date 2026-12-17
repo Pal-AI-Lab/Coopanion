@@ -39,6 +39,7 @@ export const S: Partial<typeof en> = {
   readingTime: (n: number) => `약 ${n}분 분량`,
   inThisStory: '이 글의 확장',
   moreStories: '더 보기',
+  back: '뒤로',
   updateNotes: '이번 버전에서 바뀐 내용은 상세 페이지의 업데이트 내역에 있습니다.',
   retry: '다시 시도',
 };

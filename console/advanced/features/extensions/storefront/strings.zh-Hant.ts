@@ -39,6 +39,7 @@ export const S: Partial<typeof en> = {
   readingTime: (n: number) => `約 ${n} 分鐘讀完`,
   inThisStory: '文中的擴充',
   moreStories: '更多正在發生',
+  back: '返回',
   updateNotes: '這一版具體改了什麼，寫在詳情頁的「更新說明」裡。',
   retry: '重試',
 };

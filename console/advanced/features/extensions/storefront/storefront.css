@@ -241,21 +241,21 @@
 /* ---------- 「正在发生」的文章(storefront/index.ts 的 article) ----------
    盖在页面区上面。所有块同一宽度(880px,一行五十来个汉字),左右边齐：封面压标题；署名一行；正文里穿插配图、
    活动要点卡、引言和步骤；结尾是扩展卡和别的文章。返回按钮是文章左边留白里一行主题色的字，和标题左对齐，滚动时停在那里；留白放不下时放到封面上方 */
-.sf-reader{position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:16px calc(var(--world-inset) - 10px) 72px var(--world-inset);background:var(--background);container-type:inline-size}
+.sf-reader{--sf-back-room:42px;position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:16px calc(var(--world-inset) - 10px) 72px var(--world-inset);background:var(--background);container-type:inline-size}
 .sf-reader[hidden]{display:none}
-.sf-article{max-width:880px;margin:0 auto}
+.sf-article{max-width:min(880px,calc(100% - 2 * var(--sf-back-room)));margin:0 auto}
 .sf-reader-bar{position:sticky;top:0;z-index:4;display:flex;align-items:flex-start;height:0}
-.sf-reader-back{display:inline-flex;align-items:center;gap:2px;height:30px;margin-left:-6px;padding:0 8px 0 2px;border:0;border-radius:8px;background:none;color:var(--accent);font:inherit;font-size:13.5px;font-weight:640;cursor:pointer;transition:background-color var(--motion-fast)}
-.sf-reader-back .icon{width:18px;height:18px;stroke-width:2.2}
-.sf-reader-back:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+/* 返回：主题色底的 pill,文章左边的留白放得下时在内容左边(和页面标题对齐)。放不下(index.ts 量了字宽，加 is-compact)
+   时收成圆形按钮、箭头居中，在文章左边隔 12px。文章两边始终各留 --sf-back-room(圆形按钮 30px 加间距 12px),
+   所以按钮最远退到内容左边，不出内容区。收起和展开有过渡 */
+.sf-reader-back{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:auto;height:30px;margin-left:0;padding:0 13px 0 7px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:inherit;font-size:13.5px;font-weight:650;cursor:pointer;box-shadow:0 4px 12px -6px color-mix(in srgb,var(--accent) 70%,transparent);interpolate-size:allow-keywords;transition:width var(--motion-slow) var(--motion-out),padding var(--motion-slow) var(--motion-out),margin-left var(--motion-slow) var(--motion-out),filter var(--motion-fast)}
+.sf-reader-back .icon{flex:none;width:18px;height:18px;stroke-width:2.4}
+.sf-reader-back-label{overflow:hidden;max-width:14em;margin-left:2px;white-space:nowrap;transition:max-width var(--motion-slow) var(--motion-out),opacity var(--motion-base),margin-left var(--motion-slow) var(--motion-out)}
+.sf-reader-back:hover{filter:brightness(1.08)}
 .sf-reader-back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* 留白放不下字(文章左边不到约 90px)时只留箭头，样子和翻页的竖条一样；它待在文章左边，文章边挤过来时被推进
-   页面两侧的留白，最远到翻页竖条的位置(内容边外 26px,留白更窄时贴着整页边),始终在页面上 */
-@container (max-width:1060px){
-  .sf-reader-back{justify-content:center;width:22px;height:44px;padding:0;border-radius:11px;margin-left:max(max(calc(-1 * var(--world-inset)),-26px),min(-2px,calc(max(0px,(100cqw - 880px) / 2) - 26px)))}
-  .sf-reader-back-label{display:none}
-  .sf-reader-back:hover{background:color-mix(in srgb,var(--sheet) 80%,transparent);box-shadow:0 0 0 .5px var(--line-2),0 4px 14px -6px rgb(0 0 0/.3)}
-}
+.sf-reader-back.is-compact{width:30px;padding:0;margin-left:max(0px,calc((100cqw - 880px) / 2 - var(--sf-back-room)))}
+.sf-reader-back.is-compact .sf-reader-back-label{max-width:0;margin-left:0;opacity:0}
+:where(:root[data-motion="low"]) :is(.sf-reader-back,.sf-reader-back-label){transition:none}
 
 /* 封面：截图铺满，左下角压分类、标题、导语，底下垫一块渐隐的模糊 */
 .sf-article-cover{position:relative;height:clamp(260px,30vw,440px);margin-top:0;overflow:hidden;border-radius:22px;color:#fff;background:var(--sheet-3);box-shadow:0 0 0 .5px rgb(0 0 0/.06),0 24px 48px -32px rgb(0 0 0/.5)}
