@@ -110,6 +110,8 @@
 /* 货架 */
 .sf-shelf{display:grid;gap:12px;min-width:0}
 .sf-shelf-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
+/* 头图下面第一排货架不画分隔线：它在背景渗透里，线会把渗透切开 */
+.sf-hero-stage+.sf-shelf>.sf-shelf-head{border-top:0;padding-top:0}
 .sf-shelf-titles{min-width:0}
 .sf-shelf-title{margin:0;font-size:19px;font-weight:720;color:var(--ink)}
 .sf-shelf-sub{margin:3px 0 0;font-size:12.5px;color:var(--ink-dim)}
