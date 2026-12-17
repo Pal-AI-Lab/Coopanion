@@ -1959,6 +1959,38 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 
 /* Shared library entries retain their geometry beneath the catalog overlay. */
 .featureslot-world{overflow:hidden;scrollbar-gutter:auto;padding:0}
+/* The cart at the tabs' right end (worlds/cart.ts), a popup layer (120) under the hover hints (130): Worlds downloaded since the process started, waiting for its
+   restart. Its list is one card per World, up to five tall; more scroll in a column that keeps its scrollbar's room
+   (scrollbar-gutter), so the cards are as wide with a scrollbar as without. */
+.world-cart{align-self:flex-start;margin:7px 0 0 auto}
+.world-cart-button{display:flex;align-items:center;gap:5px;height:30px;padding:0 9px;border:0;border-radius:999px;background:none;color:var(--ink-soft);font:inherit;cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
+.world-cart-button .icon{width:18px;height:18px;stroke-width:1.8}
+.world-cart-button:hover,.world-cart-button[aria-expanded=true]{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.world-cart-button.has-items{color:var(--ink)}
+.world-cart-button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.world-cart-count{display:grid;place-items:center;min-width:19px;height:19px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink-soft);font:650 11px/1 var(--sans);font-variant-numeric:tabular-nums}
+.world-cart-count[hidden]{display:none}
+.world-cart-pop{position:fixed;z-index:120;box-sizing:border-box;display:flex;flex-direction:column;width:340px;overflow:hidden;background:var(--sheet);border:1px solid var(--border);border-radius:12px;box-shadow:0 14px 34px -14px var(--shadow-strong);color:var(--ink);font:13px/1.35 var(--sans);transition:opacity var(--motion-fast) ease-out}
+.world-cart-pop[hidden]{display:none}
+@starting-style{.world-cart-pop{opacity:0}}
+.world-cart-pop:focus{outline:none}
+.world-cart-title{flex:none;padding:11px 14px 7px;font-size:12px;font-weight:650;color:var(--ink-dim)}
+.world-cart-list{flex:1;min-height:0;display:grid;align-content:start;gap:2px;max-height:calc(5 * 56px + 4 * 2px);padding:0 0 6px 6px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.world-cart-item{display:flex;align-items:center;min-width:0;height:56px;border-radius:9px;transition:background-color var(--motion-fast)}
+.world-cart-item:hover,.world-cart-item:focus-within{background:var(--surface-hover)}
+.world-cart-open{flex:1;min-width:0;display:flex;align-items:center;gap:10px;height:100%;padding:0 6px 0 8px;border:0;border-radius:9px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.world-cart-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.world-cart-open .world-avatar{width:38px;height:38px}
+.world-cart-text{display:grid;gap:2px;min-width:0}
+.world-cart-name{font-size:13.5px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.world-cart-desc{font-size:12px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.world-cart-remove{flex:none;display:grid;place-items:center;width:30px;height:30px;margin-right:8px;padding:0;border:0;border-radius:8px;background:none;color:var(--ink-dim);cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
+.world-cart-remove .icon{width:16px;height:16px}
+.world-cart-remove:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.world-cart-remove:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)}
+.world-cart-remove[aria-busy=true]{opacity:.4;pointer-events:none}
+.world-cart-empty{margin:0;padding:2px 14px 10px 8px;font-size:12.5px;line-height:1.55;color:var(--ink-dim)}
+:where(:root[data-motion="low"]) {.world-cart-pop{transition:none}}
 .featureslot-world>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + 10px));margin-bottom:16px}
 /* The compact field of the World pages' toolbars, filter row, panels and group names: 32px; its focus is
    every other page's. */

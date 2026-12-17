@@ -22,6 +22,7 @@ import { measureReflow, motionLevel } from '../../../base/motion.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { foldText, searchTerms } from '../extensions/search.ts';
 import { mountStorefront } from '../extensions/storefront/index.ts';
+import { pendingCart, type PendingCart } from './cart.ts';
 
 const worldPageId = (id: string) => pageIdFor('world', id);
 /** Row controls, left to right. */
@@ -230,6 +231,13 @@ export function mountWorlds(ctx: FeatureContext): void {
     onAdded: name => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name }; railList.scrollTop = 0; },
   });
   if (store && market) store.connect(market.access);
+  // The cart at the tabs' right end: the Worlds downloaded since the process started, waiting for its restart.
+  let cart: PendingCart | undefined;
+  if (market) {
+    const owner = market;
+    cart = pendingCart(ctx, doc, { remove: (name, anchor) => owner.remove(name, anchor, { ask: false }), details: name => owner.details(name) });
+    tabs.el.append(cart.el);
+  }
   function listError(source: 'worlds' | 'extensions', text: string): void {
     if ((listErrors.get(source) ?? '') === text) return;
     if (text) listErrors.set(source, text); else listErrors.delete(source);
@@ -771,6 +779,11 @@ export function mountWorlds(ctx: FeatureContext): void {
     const items = worldLibrary(worlds, extensions, recent);
     readyList.querySelector('.placeholder')?.remove();
     lampNodes.clear(); renderRail(items); fitStateColumn();
+    cart?.update(items.filter(item => item.extension && needsRestart(item) && item.extension.state !== 'removed').map(item => ({
+      name: item.extension!.name, label: item.label,
+      description: item.extension!.metadata?.description ?? item.extension!.description ?? '',
+      avatar: () => avatar(item),
+    })));
     if (!items.length) readyList.replaceChildren(...listErrors.size ? [] : [ui.placeholder(S.noWorlds)]);
     readyGroup.hidden = !listErrors.size && !!items.length && !items.some(item => !needsRestart(item));
   }

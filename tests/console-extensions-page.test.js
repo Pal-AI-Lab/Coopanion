@@ -957,6 +957,33 @@ describe('World library and catalog', () => {
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect([...root.querySelectorAll('.world-pending-list .world-library-entry')].map(entry => entry.dataset.key)).toEqual(['new-mod']);
   });
+  it('counts the downloads waiting for a restart in the cart, lists them on hover and removes one at once', async () => {
+    const updated = { ...LIST.extensions[0], installedVersion: '1.1.0', state: 'pending-restart' };
+    const fresh = { name: 'new-mod', spec: '^1.0.0', version: '1.0.0', kind: 'world', loaded: false, state: 'pending-restart', description: '新来的', metadata: { displayName: '新扩展' } };
+    const list = { ...LIST, extensions: [updated, fresh] };
+    const uninstalled = [];
+    const { root } = await openWorlds({ list, onUninstall: body => { uninstalled.push(body.name); list.extensions = list.extensions.filter(item => item.name !== body.name); } });
+    const button = root.querySelector('.pagetabs .world-cart-button');
+    // Only the new download counts; an update over a loaded version is not in the cart.
+    expect(button.querySelector('.world-cart-count').textContent).toBe('1');
+    expect(button.getAttribute('aria-label')).toBe('等待重启的 World：1 个');
+    const pop = document.querySelector('.world-cart-pop');
+    expect(pop.hidden).toBe(true);
+    button.dispatchEvent(new MouseEvent('mouseenter')); await flush();
+    expect(pop.hidden).toBe(false);
+    expect(pop.querySelector('.world-cart-title').textContent).toBe('已下载，重启后生效 · 1');
+    expect([...pop.querySelectorAll('.world-cart-name')].map(node => node.textContent)).toEqual(['新扩展']);
+    expect(pop.querySelector('.world-cart-desc').textContent).toBe('新来的');
+    // Only the trash button has a hover hint; the cart button and the cards have none.
+    expect(button.hasAttribute('title')).toBe(false);
+    expect([...pop.querySelectorAll('[title]')].map(node => [node.className, node.title])).toEqual([['world-cart-remove', '移除']]);
+    pop.querySelector('.world-cart-remove').click(); await flush(); await flush();
+    // No confirmation: nothing of the download runs yet.
+    expect(document.querySelector('.modal')).toBeNull();
+    expect(uninstalled).toEqual(['new-mod']);
+    expect(button.querySelector('.world-cart-count').hidden).toBe(true);
+    expect(pop.querySelector('.world-cart-empty').textContent).toBe('从扩展市场下载的 World 会先放在这里，重启进程后才开始运行。');
+  });
   it('merges runtime Worlds with packages and puts recent pending downloads first', () => {
     const worlds = [{ id: 'alpha', status: 'active' }, { id: 'builtin', status: 'inactive' }];
     const old = { name: 'older', state: 'pending-restart', kind: 'world' };

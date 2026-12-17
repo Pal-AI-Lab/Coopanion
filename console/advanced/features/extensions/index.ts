@@ -462,7 +462,8 @@ export interface ExtensionController {
   activate(until?: Promise<unknown>): void;
   /** Opens the package's install information: installed version, location and releases. */
   details(name: string): void;
-  remove(name: string, anchor: Anchor): Promise<void>;
+  /** Removes the package; `ask: false` skips the confirmation (a download nothing of which runs yet). */
+  remove(name: string, anchor: Anchor, opts?: { ask?: boolean }): Promise<void>;
   /** Restarts the process, as the restart control does: asks first, then reloads the page once it is back. */
   restart(): Promise<void>;
   /** What the storefront views read from the market and do through it. */
@@ -1775,8 +1776,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       return problemAnchorVisible(control) ? control : marketControl(identity);
     }, problem);
   }
-  async function remove(name: string, anchor: Anchor) {
-    if (busy.has(name) || !await ui.confirm({ title: S.remove, body: S.removeBody, danger: true }) || signal.aborted) return;
+  async function remove(name: string, anchor: Anchor, opts: { ask?: boolean } = {}) {
+    if (busy.has(name) || (opts.ask !== false && !await ui.confirm({ title: S.remove, body: S.removeBody, danger: true })) || signal.aborted) return;
     if (!await load() || signal.aborted) return;
     const item = installed.find(entry => entry.name === name);
     if (!item) return;
