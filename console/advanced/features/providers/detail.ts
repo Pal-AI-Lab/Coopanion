@@ -283,6 +283,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         } });
       select.classList.add('connection-module-select');
       select.options[0].dataset.placeholder = 'true';
+      // a placeholder only: once a type is chosen it cannot be chosen again
+      select.options[0].disabled = true;
       select.setAttribute('aria-label', S.module);
       const moduleField = ui.field(S.module + ' *', select);
       const required = ui.h('span', 'connection-module-hint', editing.entry.kind ? '' : S.chooseModule);

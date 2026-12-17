@@ -774,6 +774,13 @@ describe('provider connection cards', () => {
     return page;
   }
   const order = (root) => [...root.querySelectorAll('.connection-cards > .connection-card')].map(card => card.dataset.provider);
+  it('a new connection\'s type starts on a placeholder that cannot be chosen again', async () => {
+    const { root } = await openConnections();
+    [...root.querySelectorAll('.connection-create button')][0].click(); await flush(60);
+    const select = root.querySelector('.connection-module-select');
+    expect(select.value).toBe('');
+    expect(select.options[0].disabled).toBe(true);
+  });
   it('asks before deleting a connection, and refuses one a Bot uses', async () => {
     const deleted = [];
     const { root } = await openConnections({ references: { b: ['Coo'] }, onDelete: url => deleted.push(url) });
