@@ -134,6 +134,8 @@ async function mount(ctx: PageContext): Promise<void> {
   /** Kept across re-renders: what is typed into an open question's own-answer box, and which step lists are expanded. */
   const ownDrafts = new Map<string, string>();
   const expanded = new Set<string>();
+  /** Runs already shown folded: a run takes its rows' open state only the first time it folds. */
+  const folded = new Set<string>();
 
   // ---- layout
   // the page's heading as on every page; the run phase and the way to the Console page take the note's line
@@ -330,13 +332,15 @@ async function mount(ctx: PageContext): Promise<void> {
     return row;
   };
 
+  const stepItems = (steps: readonly string[]): HTMLElement[] => steps.map((s) => {
+    const li = ui.h('li');
+    li.append(icon(doc, stepIcon(s)), ui.h('span', null, stepLabel(s)));
+    return li;
+  });
+
   const activityNode = (key: string, steps: readonly string[], meta: string, running: boolean): HTMLElement => {
     const ol = ui.h('ol', 'fold-body');
-    for (const s of steps) {
-      const li = ui.h('li');
-      li.append(icon(doc, stepIcon(s)), ui.h('span', null, stepLabel(s)));
-      ol.append(li);
-    }
+    ol.append(...stepItems(steps));
     return foldRow(running ? 'chat-activity live' : 'chat-activity', key,
       [running ? ui.h('span', 'spinner') : ui.h('span', 'chev'), icon(doc, activityIcon(steps)), ui.h('span', null, activityTitle(steps)), ui.h('span', 'meta', meta)], ol);
   };
@@ -349,9 +353,32 @@ async function mount(ctx: PageContext): Promise<void> {
     const steps = run.reduce((n, r) => n + r.steps, 0);
     const rows = ui.h('div', 'fold-body run-rows');
     for (const r of run) rows.append(r.node);
-    return foldRow('chat-activity chat-run', `run:${run[0].cursor}`,
+    const key = `run:${run[0].cursor}`;
+    // a row that grows into a run while the person has one of its rows open stays open
+    if (!folded.has(key)) {
+      folded.add(key);
+      if (run.some((r) => expanded.has(String(r.cursor)))) expanded.add(key);
+    }
+    return foldRow('chat-activity chat-run', key,
       [ui.h('span', 'chev'), ui.h('span', null, steps ? S.runs(run.length) : S.runsMine(run.length)), ui.h('span', 'meta', steps ? S.steps(steps) : '')], rows);
   };
+
+  /** The live row in place: its icon, title, meta and steps, so an open row stays open as steps come. */
+  const fillActivity = (row: HTMLElement, steps: readonly string[], meta: string): void => {
+    const [, mark, title, note] = row.querySelector(':scope > .fold-head')!.children;
+    mark.replaceWith(icon(doc, activityIcon(steps)));
+    title.textContent = activityTitle(steps);
+    note.textContent = meta;
+    row.querySelector(':scope > .fold-body')!.replaceChildren(...stepItems(steps));
+  };
+
+  // the bottom of the thread, which phase and activity frames redraw alone: the live row or the
+  // thinking dots under the bot's last group (`lastGroup`, null when the thread does not end with
+  // one), or the empty note
+  let lastGroup: HTMLElement | null = null;
+  let historyEmpty = false;
+  let tailNodes: HTMLElement[] = [];
+  let liveNode: HTMLElement | null = null;
 
   /** Rebuilds the thread: the bot's consecutive lines and steps share one avatar. */
   const render = (): void => {
@@ -365,7 +392,6 @@ async function mount(ctx: PageContext): Promise<void> {
       thread.append(b);
     }
     const shown = [...items.values()].filter((it) => !(it.kind === 'user' && pending.has(it.cursor)) && it.kind !== 'answer');
-    if (shown.length === 0 && !live && !busy()) thread.append(ui.h('div', 'chat-empty', S.empty(bot)));
     let group: HTMLElement | null = null;
     // the bot's step rows, or the person's notes, since the last line, message or change of who
     // acted; appended once the next item shows how long the run is. A step row joins the bot's
@@ -436,24 +462,55 @@ async function mount(ctx: PageContext): Promise<void> {
       } else if (it.kind === 'ask') cooBody().append(askNode(it, it.askId === openAsk));
     }
     flushRun();
-    const liveSteps = live ? shownSteps(live.steps) : [];
-    // more than one step: the title counts them, the meta names the one running now
-    const current = phase?.state === 'tools' ? shownSteps(phase.running).at(-1) : undefined;
-    if (!paused && liveSteps.length) cooBody().append(activityNode('live', liveSteps, liveSteps.length > 1 && current ? stepLabel(current) : '', true));
-    else if (!paused && busy()) {
-      const dots = ui.h('div', 'pet-bubble say thinking');
-      dots.append(ui.h('i'), ui.h('i'), ui.h('i'));
-      dots.setAttribute('aria-label', S.thinking(bot));
-      cooBody().append(dots);
-    }
+    lastGroup = group;
+    historyEmpty = shown.length === 0;
+    tailNodes = [];
+    liveNode = null;
+    renderTail(stick);
     if (caret) {
       const input = [...thread.querySelectorAll<HTMLInputElement>('input[data-ask]')].find((x) => x.dataset.ask === caret.askId);
       if (input && !input.disabled) { input.focus(); input.setSelectionRange(caret.start, caret.end); }
     }
+  };
+  const busy = (): boolean => phase?.state === 'model' || phase?.state === 'delivering';
+
+  /** Redraws the bottom of the thread only; the live row changes in place while it stays. */
+  const renderTail = (stick = nearBottom()): void => {
+    const liveSteps = live && !paused ? shownSteps(live.steps) : [];
+    // more than one step: the title counts them, the meta names the one running now
+    const current = phase?.state === 'tools' ? shownSteps(phase.running).at(-1) : undefined;
+    const meta = liveSteps.length > 1 && current ? stepLabel(current) : '';
+    if (liveSteps.length && liveNode) fillActivity(liveNode, liveSteps, meta);
+    else {
+      for (const n of tailNodes) n.remove();
+      tailNodes = [];
+      liveNode = null;
+      let node: HTMLElement | null = null;
+      if (liveSteps.length) node = liveNode = activityNode('live', liveSteps, meta, true);
+      else if (!paused && busy()) {
+        node = ui.h('div', 'pet-bubble say thinking');
+        node.append(ui.h('i'), ui.h('i'), ui.h('i'));
+        node.setAttribute('aria-label', S.thinking(bot));
+      }
+      if (node && lastGroup) {
+        lastGroup.append(node);
+        tailNodes.push(node);
+      } else if (node) {
+        const row = ui.h('div', 'msg-coo');
+        const body = ui.h('div', 'coo-body');
+        body.append(node);
+        row.append(avatar(), body);
+        thread.append(row);
+        tailNodes.push(row);
+      } else if (historyEmpty && !live) {
+        const empty = ui.h('div', 'chat-empty', S.empty(bot));
+        thread.append(empty);
+        tailNodes.push(empty);
+      }
+    }
     stuck = stick;
     if (stick) toBottom();
   };
-  const busy = (): boolean => phase?.state === 'model' || phase?.state === 'delivering';
 
   const renderQueue = (): void => {
     queueBox.replaceChildren();
@@ -546,7 +603,12 @@ async function mount(ctx: PageContext): Promise<void> {
             scroll.scrollTop = scroll.scrollHeight - height;
             return;
           }
-          case 'item': addItem(f.item as ChatItem, f.pending === true); sortItems(); refresh(); return;
+          case 'item': {
+            const it = f.item as ChatItem;
+            // the steps that ran live come back as this row: it stays open if the live row was
+            if (it.kind === 'activity' && expanded.delete('live')) expanded.add(String(it.cursor));
+            addItem(it, f.pending === true); sortItems(); refresh(); return;
+          }
           case 'sent': {
             const mine = sentById.get(f.id as number);
             sentById.delete(f.id as number);
@@ -597,9 +659,10 @@ async function mount(ctx: PageContext): Promise<void> {
             return;
           }
           case 'ask': openAsk = typeof f.askId === 'string' ? f.askId : null; render(); return;
-          case 'phase': phase = f.phase as RunPhase; refresh(); readContext(); return;
-          case 'activity': live = Array.isArray(f.steps) ? { steps: f.steps as string[], startedAt: f.startedAt as number } : null; render(); return;
-          case 'paused': paused = f.paused === true; refresh(); return;
+          // the run's phase, the live steps and pausing change only the bottom of the thread
+          case 'phase': phase = f.phase as RunPhase; syncPhase(); renderTail(); readContext(); return;
+          case 'activity': live = Array.isArray(f.steps) ? { steps: f.steps as string[], startedAt: f.startedAt as number } : null; renderTail(); return;
+          case 'paused': paused = f.paused === true; syncPhase(); renderTail(); renderQueue(); return;
           case 'bot': bot = typeof f.bot === 'string' && f.bot ? f.bot : bot; composer.setPlaceholder(S.placeholder(bot)); composer.setImageWarning(imagesSeen ? null : S.imagesUnseen(bot)); refresh(); return;
           case 'draft': {
             const text = typeof f.text === 'string' ? f.text : '';
