@@ -30,6 +30,8 @@ const CATEGORY_ICONS: Record<Exclude<CatalogCategory, 'all'>, ConsoleIconName> =
 };
 /** 榜单页每个榜单列出的名次。 */
 const CHART_SIZE = 30;
+/** 背景渗透在头图下面再铺多远。 */
+const GLOW_BELOW = 96;
 /** 发现页货架上的个数。 */
 const SHELF_SIZE = 12;
 
@@ -47,8 +49,8 @@ export interface Storefront {
   connect(access: MarketAccess): void;
 }
 
-/** `root` 放切换条与页面。 */
-export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, root: HTMLElement): Storefront {
+/** `root` 放切换条与页面；`page` 是整页(标题与页签所在),发现页头图的背景渗透铺在它里面。 */
+export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, root: HTMLElement, page: HTMLElement): Storefront {
   const doc = root.ownerDocument, win = doc.defaultView!;
   const numbers = new Intl.NumberFormat(LANGUAGE);
   const smooth = (): ScrollBehavior => motionLevel(win) === 'low' ? 'instant' : 'smooth';
@@ -70,6 +72,30 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
   stage.append(...Object.values(pages));
   root.append(nav, stage);
+  // 背景渗透：当前头图的模糊版从头图向四周铺到整页的边(标题、页签、切换条之下),在边上淡到透明。
+  // 它在页面区外面，跟着头图的位置走；头图滚出页面区时一起淡出。
+  const glow = ui.h('div', 'sf-glow'); glow.setAttribute('aria-hidden', 'true');
+  page.prepend(glow); lifecycle.add(() => glow.remove());
+  let heroBox: HTMLElement | undefined, glowFrame = 0;
+  const placeGlow = () => {
+    glowFrame = 0;
+    const hero = heroBox?.isConnected && glow.hasAttribute('data-on') ? heroBox.getBoundingClientRect() : undefined;
+    glow.toggleAttribute('data-hero', !!hero?.width);
+    if (!hero?.width) return;
+    const slot = page.getBoundingClientRect(), view = pages.discover.getBoundingClientRect();
+    const seen = Math.max(0, Math.min(hero.bottom, view.bottom) - Math.max(hero.top, view.top)) / hero.height;
+    glow.style.height = `${Math.max(0, hero.bottom - slot.top + GLOW_BELOW)}px`;
+    glow.style.setProperty('--sf-hx', `${hero.left - slot.left}px`);
+    glow.style.setProperty('--sf-hy', `${hero.top - slot.top}px`);
+    glow.style.setProperty('--sf-hw', `${hero.width}px`);
+    glow.style.setProperty('--sf-hh', `${hero.height}px`);
+    glow.style.setProperty('--sf-seen', seen.toFixed(3));
+  };
+  const queueGlow = () => { if (!glowFrame) glowFrame = win.requestAnimationFrame(placeGlow); };
+  pages.discover.addEventListener('scroll', queueGlow, { passive: true, signal });
+  win.addEventListener('resize', queueGlow, { signal });
+  if (win.ResizeObserver) { const size = new win.ResizeObserver(queueGlow); size.observe(page); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
+  lifecycle.add(() => { if (glowFrame) win.cancelAnimationFrame(glowFrame); });
 
   let access: MarketAccess | undefined;
   let section: Section | undefined;
@@ -84,7 +110,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     router.navigate(['world'], { view: 'market', ...next === 'discover' ? {} : { section: next }, ...query });
   }
   function sync() {
-    if (router.route.segments[0] !== 'world' || router.route.query.view !== 'market') return;
+    const shown = router.route.segments[0] === 'world' && router.route.query.view === 'market';
+    glow.toggleAttribute('data-on', shown && !isSection(router.route.query.section));
+    queueGlow();
+    if (!shown) return;
     const next: Section = isSection(router.route.query.section) ? router.route.query.section : 'discover';
     const kind: ChartKind = isChart(router.route.query.chart) ? router.route.query.chart : 'hot';
     const changed = next !== section || kind !== chartKind;
@@ -113,12 +142,12 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
 
   // ---------- 小部件 ----------
   /** 图片：加载完成前是占位底色(高动态时带微光),加载后淡入；加载失败留占位底色。 */
-  function picture(src: string | undefined, cls: string) {
+  function picture(src: string | undefined, cls: string, fallback?: string) {
     const box = ui.h('span', `sf-img ${cls}`);
     if (src) {
       const img = ui.h('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = src;
-      img.addEventListener('load', () => { box.dataset.state = 'loaded'; }, { signal, once: true });
-      img.addEventListener('error', () => { box.dataset.state = 'failed'; }, { signal, once: true });
+      img.addEventListener('load', () => { box.dataset.state = 'loaded'; }, { signal });
+      img.addEventListener('error', () => { if (fallback && img.src !== new URL(fallback, doc.baseURI).href) img.src = fallback; else box.dataset.state = 'failed'; }, { signal });
       box.append(img);
     } else box.dataset.state = 'failed';
     return box;
@@ -210,7 +239,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const page = pages.discover, list = hits();
     const keep = page.scrollTop;
     const content = ui.h('div', 'sf-discover-content');
-    page.replaceChildren(content);
+    page.replaceChildren(content); glow.replaceChildren(); heroBox = undefined;
     if (!list && access?.failure()) { content.append(ui.h('p', 'sf-problem', access.failure())); return; }
     if (!list) {
       const hero = ui.h('div', 'sf-hero is-bone'); hero.append(bone('sf-bone-fill'));
@@ -253,17 +282,15 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     // Coo 认证
     const coo = certified(list, stats).slice(0, SHELF_SIZE);
     if (coo.length) content.append(shelf(S.certified, columns(coo.map(hit => lockup(hit)), 2), { more: () => { access!.showCatalog({ certified: true }); go('all'); }, cls: 'sf-lockups sf-certified' }));
-    page.scrollTop = keep;
+    page.scrollTop = keep; queueGlow();
   }
   function retryStats() { statsError = ''; statsFor = ''; draw(true); requestStats(); }
 
   /**
-   * 头图轮播。背景渗透：当前头图的模糊版垫在头图后面，只在头图四周露出一圈，向外渐隐到页面底色。
-   * 头图上只写编辑的文字，文字底下垫一块模糊；点头图开详情。
+   * 头图轮播。头图上只写编辑的文字，文字底下垫一块模糊；点头图开详情。背景渗透的各层放进页面上的 `glow`。
    */
   function heroCarousel(list: { entry: ReturnType<typeof heroes>[number]; hit: ListedHit }[]) {
     const stage = ui.h('section', 'sf-hero-stage');
-    const glow = ui.h('div', 'sf-hero-glow'); glow.setAttribute('aria-hidden', 'true');
     const box = ui.h('div', 'sf-hero-box');
     const track = ui.h('div', 'sf-hero-track');
     const dots = ui.h('div', 'sf-hero-dots');
@@ -274,13 +301,18 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       open.addEventListener('click', () => access!.open(hit), { signal });
       const copy = ui.h('div', 'sf-hero-copy');
       copy.append(ui.h('span', 'sf-hero-eyebrow', entry.eyebrow), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
-      slide.append(picture(hit.screenshots?.[0], 'sf-hero-img'), ui.h('span', 'sf-hero-veil'), open, copy);
+      const art = picture(entry.media ?? hit.screenshots?.[0], 'sf-hero-img', hit.screenshots?.[0]);
+      // 动图自带标题时不再叠编辑的文字；动图没加载上、换成截图时照常叠
+      if (entry.media && entry.mediaHasText) art.querySelector('img')?.addEventListener('load', event => {
+        slide.classList.toggle('has-own-text', (event.target as HTMLImageElement).src === new URL(entry.media!, doc.baseURI).href);
+      }, { signal });
+      slide.append(art, ui.h('span', 'sf-hero-veil'), open, copy);
       const dot = ui.h('button', 'sf-hero-dot'); dot.type = 'button'; dot.setAttribute('aria-label', entry.title);
       dot.addEventListener('click', () => show(i), { signal });
       dots.append(dot);
       return slide;
     });
-    const layers = list.map(({ hit }) => { const layer = picture(hit.screenshots?.[0], 'sf-hero-glow-img'); glow.append(layer); return layer; });
+    const layers = list.map(({ entry, hit }) => { const layer = picture(entry.media ?? hit.screenshots?.[0], 'sf-glow-img', hit.screenshots?.[0]); glow.append(layer); return layer; });
     function show(i: number) {
       at = (i + slides.length) % slides.length;
       track.style.setProperty('--sf-at', String(at));
@@ -295,7 +327,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     };
     track.append(...slides);
     box.append(track);
-    stage.append(glow, box);
+    stage.append(box); heroBox = box;
     if (slides.length > 1) { box.append(dots); stage.append(side('chevron-left', S.prev, 'is-prev', -1), side('chevron-right', S.next, 'is-next', 1)); }
     show(0);
     return stage;
