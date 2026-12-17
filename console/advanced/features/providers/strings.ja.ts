@@ -22,6 +22,7 @@ export const S: Partial<typeof en> = {
   extraHeaders: '追加リクエストヘッダー（JSON オブジェクト）', extraBody: '追加リクエストボディ（JSON オブジェクト）', priceRules: '料金ルール全体（JSON 配列）',
   shared: '共有設定：この接続は複数のボットで使えます。変更するとこの共有設定が変わります。異なる設定が必要な場合は新しい接続を作成してください。',
   remove: '接続を削除', duplicate: '接続を複製', cancel: '変更を破棄', save: '保存', saved: '保存しました',
+  changedElsewhere: "この接続は別の場所で変更されました", overwrite: "編集を始めた後に、別の設定ページまたは bot で設定が変わりました。「確認」をクリックすると今の変更で上書きし、「キャンセル」をクリックするといったん保存しません。",
   draftNote: '編集内容はこのブラウザーに一時保存され、保存時に設定へ書き込まれます。API Key は一時保存されません。',
   chooseModule: '接続の種類を選択してください。', invalidNumber: '許容範囲内の数値を入力してください。',
   contextAboveOutput: 'コンテキスト上限は最大出力 token 数より大きくしてください。',

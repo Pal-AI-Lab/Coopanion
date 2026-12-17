@@ -22,6 +22,7 @@ export const S: Partial<typeof en> = {
   extraHeaders: 'Zusätzliche Header (JSON-Objekt)', extraBody: 'Zusätzlicher Anfrage-Body (JSON-Objekt)', priceRules: 'Vollständige Preisregeln (JSON-Array)',
   shared: 'Geteilte Konfiguration: Mehrere Bots können diese Verbindung nutzen. Änderungen aktualisieren diese geteilte Konfiguration; lege eine weitere Verbindung an, wenn du andere Einstellungen brauchst.',
   remove: 'Verbindung löschen', duplicate: 'Verbindung duplizieren', cancel: 'Änderungen verwerfen', save: 'Speichern', saved: 'Gespeichert',
+  changedElsewhere: "Diese Verbindung wurde anderswo geändert", overwrite: "Ihre Konfiguration hat sich geändert, nachdem Sie mit der Bearbeitung begonnen haben, vielleicht in einer anderen Einstellungsseite oder durch einen Bot. Klicken Sie auf Bestätigen, um sie durch Ihre Änderungen zu ersetzen, oder auf Abbrechen, um vorerst nicht zu speichern.",
   draftNote: 'Änderungen bleiben in diesem Browser und werden beim Speichern in die Konfiguration geschrieben. API Keys werden nie zwischengespeichert.',
   chooseModule: 'Wähle einen Verbindungstyp.', invalidNumber: 'Gib eine Zahl im erlaubten Bereich ein.',
   contextAboveOutput: 'Das Kontextlimit muss größer als die max. Ausgabe-Tokens sein.',
