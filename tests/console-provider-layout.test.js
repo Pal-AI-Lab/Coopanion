@@ -19,12 +19,12 @@ it('each editor block stands for the fields Cortico names for it', () => {
 it('a module laid out by its blocks: the fields of each, the module\'s own fields in the protocol block', () => {
   const layout = layoutOf({ sections }, schema);
   expect(layout.map((group) => group.id)).toEqual(sections.map((section) => section.id));
-  expect(layout.find((group) => group.id === 'connection-protocol').items).toEqual([{ field: 'secret' }, { option: 'protocol' }, { option: 'temperatureFloor' }, { option: 'extraBody' }]);
+  expect(layout.find((group) => group.id === 'connection-protocol').items).toEqual([{ field: 'secret' }, { field: 'maxRetryAfterMs' }, { option: 'protocol' }, { option: 'temperatureFloor' }, { option: 'extraBody' }]);
 });
 
 it('a module with panels of its own keeps only its request fields and object fields in the protocol block, and each panel as a group', () => {
   const layout = layoutOf({ sections: [...sections, { id: 'own', title: 'Own', description: 'Words' }] }, schema);
-  expect(layout.find((group) => group.id === 'connection-protocol').items).toEqual([{ field: 'secret' }, { option: 'protocol' }, { option: 'extraBody' }]);
+  expect(layout.find((group) => group.id === 'connection-protocol').items).toEqual([{ field: 'secret' }, { field: 'maxRetryAfterMs' }, { option: 'protocol' }, { option: 'extraBody' }]);
   expect(layout.at(-1)).toEqual({ id: 'own', title: 'Own', description: 'Words', defaultOpen: undefined, items: [{ panel: 'own' }] });
 });
 

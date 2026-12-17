@@ -1576,7 +1576,6 @@
 /* 页内第一节贴着面板槽的上内边距（与其他页面页头下 24px 一致），节可以包在一两层容器里 */
 .panelslot > .sheet:is(:first-child, .read-feedback:empty:first-child + *), .panelslot > :first-child > .sheet:is(:first-child, .read-feedback:empty:first-child + *), .panelslot > :first-child > :first-child > .sheet:is(:first-child, .read-feedback:empty:first-child + *) { padding-top: 0; }
 
-/* 卡片:连接在右上,删除在右下,图标底边对齐状态行。 */
 /* 与下面的卡片同宽,同样留出滚动条的位置;内边距多 1px、外边距收回 1px,按钮的焦点框不被裁掉 */
 .connection-create { flex:none; margin:-1px -1px 12px; padding:4px; overflow:hidden; scrollbar-gutter:stable; }
 /* 新装或删除的供应商类型等重启:每个供应商的「供应商类型」下面都有这一行,样式同 World 的重启按钮 */

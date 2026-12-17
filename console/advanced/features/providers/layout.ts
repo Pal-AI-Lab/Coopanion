@@ -14,7 +14,7 @@ export const BLOCKS: Record<string, { title: () => string; fields: readonly Conn
   'connection-endpoint': { title: () => S.connection, fields: ['baseUrl', 'key'] },
   'connection-model': { title: () => S.modelSection, fields: ['model', 'reasoning', 'serviceTier', 'multimodal', 'temperature', 'maxTokens', 'contextWindow'] },
   'connection-pricing': { title: () => S.pricing, fields: ['pricing'] },
-  'connection-protocol': { title: () => S.advanced, fields: ['secret'] },
+  'connection-protocol': { title: () => S.advanced, fields: ['secret', 'maxRetryAfterMs'] },
 };
 
 /** Request knobs the advanced block holds even when the module's own panels draw its other fields. */

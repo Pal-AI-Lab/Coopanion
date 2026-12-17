@@ -7,7 +7,7 @@ export const cooText: Partial<typeof en> = {
   protocolHint: '기본값은 URL에 따라 정해집니다. 목록에 있는 서비스는 자체 프로토콜을, 그 밖의 URL은 responses를 씁니다. responses: POST <URL>/responses, chat: POST <URL>/chat/completions, anthropic: Messages API이며 URL은 /v1 앞부분까지, gemini: Gemini API이며 URL은 /models 앞부분까지 입력합니다.',
   badProtocol: (protocols: string) => `프로토콜은 ${protocols} 중 하나여야 합니다`,
   httpRemote: "원격 주소는 https만 쓸 수 있습니다. http는 암호화되지 않아 API Key와 대화가 평문으로 전송됩니다. 이 컴퓨터나 로컬 네트워크의 주소는 http를 써도 됩니다.",
-  layout: { connection: '연결', model: '모델', pricing: '가격', advanced: '고급 설정', generation: '생성', key: '키' },
+  layout: { connection: '연결', model: '모델', pricing: '가격', advanced: '고급 설정', generation: '생성', requests: '요청', key: '키' },
   chatgpt: {
     panel: 'ChatGPT 계정',
     description: 'ChatGPT 계정으로 로그인하며, 요청은 해당 계정의 ChatGPT 요금제 사용량에 포함됩니다.',

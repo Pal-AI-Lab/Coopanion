@@ -100,13 +100,14 @@ function takes(entry: LLMProviderEntry, mime: string): boolean {
     || (protocolOf(entry) === 'responses' && vendorOf(entry.baseUrl)?.audioInput === true && responsesAudioMime(mime) !== null));
 }
 
-/** The editor's groups: the protocol beside the address, generation and the key's variable under advanced. */
+/** The editor's groups: the protocol beside the address; generation, the retry wait and the key's variable under advanced. */
 const layout = (t: ReturnType<typeof cooText>): ConnectionLayoutGroup[] => [
   { id: 'connection', title: t.layout.connection, items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }] },
   { id: 'model', title: t.layout.model, items: [{ field: 'model' }, { field: 'reasoning' }, { field: 'serviceTier' }, { field: 'multimodal' }] },
   { id: 'pricing', title: t.layout.pricing, defaultOpen: false, items: [{ field: 'pricing' }] },
   { id: 'advanced', title: t.layout.advanced, defaultOpen: false, items: [
     { caption: t.layout.generation }, { field: 'temperature' }, { field: 'maxTokens' }, { field: 'contextWindow' },
+    { caption: t.layout.requests }, { field: 'maxRetryAfterMs' },
     { caption: t.layout.key }, { field: 'secret' },
   ] },
 ];

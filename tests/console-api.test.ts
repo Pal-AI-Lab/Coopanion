@@ -181,12 +181,12 @@ describe('routes the advanced mode uses beyond the public table', () => {
 
   it('model module layouts: the framework fields the editor draws, and a module layout as the list carries it', async () => {
     // the fields the endpoint editor (console/advanced/features/providers/detail.ts) draws by name
-    expect([...CONNECTION_FIELDS].sort()).toEqual(['baseUrl', 'contextWindow', 'key', 'maxTokens', 'model', 'multimodal', 'pricing', 'reasoning', 'secret', 'serviceTier', 'temperature']);
+    expect([...CONNECTION_FIELDS].sort()).toEqual(['baseUrl', 'contextWindow', 'key', 'maxRetryAfterMs', 'maxTokens', 'model', 'multimodal', 'pricing', 'reasoning', 'secret', 'serviceTier', 'temperature']);
     const modules = (await json(await get('/api/provider-modules'))).body as unknown as Array<{ id: string; layout?: unknown }>;
     const layout = modules.find((m) => m.id === COO.id)?.layout as Array<{ id: string; title: string; defaultOpen?: boolean; items: unknown[] }>;
     expect(layout.map((group) => group.id)).toEqual(['connection', 'model', 'pricing', 'advanced']);
     expect(layout[0]).toEqual({ id: 'connection', title: expect.any(String), items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }] });
-    expect(layout[3]!.items).toEqual(expect.arrayContaining([{ caption: expect.any(String) }, { field: 'temperature' }]));
+    expect(layout[3]!.items).toEqual(expect.arrayContaining([{ caption: expect.any(String) }, { field: 'temperature' }, { field: 'maxRetryAfterMs' }]));
     const chatgpt = modules.find((m) => m.id === CHATGPT_PROVIDER.id)?.layout as Array<{ items: unknown[] }>;
     expect(chatgpt[0]!.items).toEqual([{ panel: 'chatgpt' }]);
   });

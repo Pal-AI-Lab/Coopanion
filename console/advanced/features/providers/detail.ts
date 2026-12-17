@@ -13,6 +13,9 @@ import type { ConnectionField } from 'cortico/providers/webui/types.ts';
 import { layoutOf, type Group } from './layout.ts';
 import { S } from './strings.ts';
 
+type Property = NonNullable<ConfigGroup['schema']['properties']>[string];
+type Schema = ReadonlyMap<string, Property>;
+
 export interface DetailController { dispose(): void; }
 interface Options {
   ctx: FeatureContext; root: HTMLElement; modules: Module[]; saved: Detail | null; draft: Editing | null;
@@ -233,7 +236,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     errors.set('pricing', prices.validate);
   }
   /** A framework field by its layout name. */
-  function frameworkField(body: HTMLElement, box: HTMLElement, name: ConnectionField, module: Module, spec: Spec) {
+  function frameworkField(body: HTMLElement, box: HTMLElement, name: ConnectionField, module: Module, spec: Spec, framework: Schema) {
     switch (name) {
       case 'baseUrl':
         field(body, 'baseUrl', S.url, editing.entry.baseUrl, value => { editing.entry.baseUrl = value; pricesChanged(); defaultsChanged(); }, value => {
@@ -279,10 +282,12 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       }
       case 'temperature': case 'maxTokens': case 'contextWindow': numberField(body, name, spec); return;
       case 'pricing': pricingField(body, box); return;
+      // declared by the framework's own configuration: seconds on screen, milliseconds in the entry
+      case 'maxRetryAfterMs': { const property = framework.get(name); if (property) configOption(body, name, entryPath(name), property); return; }
     }
   }
   /** One of the module's own fields, `options.<path>` as its configuration declares it. An unset choice shows the module's default. */
-  function optionField(body: HTMLElement, path: string, schema: Map<string, NonNullable<ConfigGroup['schema']['properties']>[string]>) {
+  function optionField(body: HTMLElement, path: string, schema: Schema) {
     const property = schema.get(path);
     if (!property) return;
     const at = entryPath(`options.${path}`);
@@ -298,9 +303,14 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       body.append(ui.field(label, select));
       return;
     }
-    const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read()); change(); } }, lifecycle.signal);
+    configOption(body, path, at, property);
+  }
+  /** A field drawn as the settings page draws its declaration; a nullable number left blank leaves the key out. */
+  function configOption(body: HTMLElement, path: string, at: ReturnType<typeof entryPath>, property: Property) {
+    const label = property.title ?? path, unit = property['x-suffix'];
+    const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read() ?? undefined); change(); } }, lifecycle.signal);
     control.node.setAttribute('aria-label', label);
-    body.append(ui.field(label, control.node));
+    body.append(ui.field(label + (unit ? ` (${unit})` : ''), control.node));
     if (property.description) body.append(ui.h('p', 'tdesc', property.description));
   }
   /** The probe sends one request with what the form holds; an address, when the form has one, and a model must be there first. */
@@ -325,7 +335,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const selectedModule = modules.find(module => module.id === editing.entry.kind);
     // read before anything is taken down, so the old groups stay until the new ones replace them
     const [groups, prices] = selectedModule ? await Promise.all([
-      post<ConfigGroup[]>('/api/provider-modules/config', { name: identity, entry: editing.entry }, opts).then(all => all.filter(group => !group.id.endsWith('.connection'))),
+      post<ConfigGroup[]>('/api/provider-modules/config', { name: identity, entry: editing.entry }, opts),
       // a module whose editor has no cost field has no prices to show
       layoutOf(selectedModule, new Map()).some(group => group.items.some(item => 'field' in item && item.field === 'pricing')) ? loadPrices() : [],
     ]) : [[], []];
@@ -374,16 +384,19 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     if (!selectedModule) { reflow?.play(); return; }
     const flow = ui.h('div', 'connection-flow');
     identityCard.el.after(flow);
-    // the module's own fields, by their path under `options.`
-    const schema = new Map(groups.flatMap(group => Object.entries(group.schema.properties ?? {}))
-      .filter(([path]) => path.startsWith(prefix + 'options.')).map(([path, property]) => [path.slice((prefix + 'options.').length), property]));
+    // the module's own fields, by their path under `options.`; the framework's, by their name
+    const under = (start: string, all: ConfigGroup[]): Schema => new Map(all.flatMap(group => Object.entries(group.schema.properties ?? {}))
+      .filter(([path]) => path.startsWith(start)).map(([path, property]) => [path.slice(start.length), property]));
+    const framework = groups.filter(group => group.id.endsWith('.connection'));
+    const schema = under(prefix + 'options.', groups.filter(group => !framework.includes(group)));
+    const own = under(prefix, framework);
     const pending: Array<{ panel: string; host: HTMLElement }> = [];
     for (const group of layoutOf(selectedModule, schema)) {
       const box = ui.h('div', 'connection-step'); box.dataset.step = `${editing.entry.kind}:${group.id}`; flow.append(box);
       const body = sheet(box, group);
       for (const item of group.items) {
         if ('caption' in item) body.append(ui.h('div', 'connection-caption', item.caption));
-        else if ('field' in item) frameworkField(body, box, item.field, selectedModule, spec);
+        else if ('field' in item) frameworkField(body, box, item.field, selectedModule, spec, own);
         else if ('option' in item) optionField(body, item.option, schema);
         else { const host = ui.h('div'); body.append(host); pending.push({ panel: item.panel, host }); }
       }

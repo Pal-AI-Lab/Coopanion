@@ -7,7 +7,7 @@ export const cooText: Partial<typeof en> = {
   protocolHint: "Par défaut, selon l'URL : un service listé utilise son propre protocole, toute autre URL utilise responses. responses : POST <URL>/responses ; chat : POST <URL>/chat/completions ; anthropic : la Messages API, avec l'URL avant /v1 ; gemini : la Gemini API, avec l'URL avant /models.",
   badProtocol: (protocols: string) => `Le protocole doit être l'un de ${protocols}`,
   httpRemote: "Une adresse distante doit utiliser https : http n'est pas chiffré, l'API Key et la conversation circuleraient en clair. Les adresses de cet ordinateur ou du réseau local peuvent utiliser http.",
-  layout: { connection: 'Connexion', model: 'Modèle', pricing: 'Tarification', advanced: 'Paramètres avancés', generation: 'Génération', key: 'Clé' },
+  layout: { connection: 'Connexion', model: 'Modèle', pricing: 'Tarification', advanced: 'Paramètres avancés', generation: 'Génération', requests: 'Requêtes', key: 'Clé' },
   chatgpt: {
     panel: 'Compte ChatGPT',
     description: "Connexion avec un compte ChatGPT ; les requêtes sont décomptées de l'offre ChatGPT de ce compte.",

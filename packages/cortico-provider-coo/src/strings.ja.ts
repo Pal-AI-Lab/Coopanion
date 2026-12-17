@@ -7,7 +7,7 @@ export const cooText: Partial<typeof en> = {
   protocolHint: '既定では URL で決まります。一覧にあるサービスはそれぞれのプロトコルを、それ以外の URL は responses を使います。responses：POST <URL>/responses、chat：POST <URL>/chat/completions、anthropic：Messages API（URL は /v1 より前の部分）、gemini：Gemini API（URL は /models より前の部分）。',
   badProtocol: (protocols: string) => `プロトコルは ${protocols} のいずれかにしてください`,
   httpRemote: "リモートのアドレスは https のみ使えます。http は暗号化されず、API Key と会話が平文で送られます。このコンピューターやローカルネットワークのアドレスは http でもかまいません。",
-  layout: { connection: '接続', model: 'モデル', pricing: '料金', advanced: '詳細設定', generation: '生成', key: 'キー' },
+  layout: { connection: '接続', model: 'モデル', pricing: '料金', advanced: '詳細設定', generation: '生成', requests: 'リクエスト', key: 'キー' },
   chatgpt: {
     panel: 'ChatGPT アカウント',
     description: 'ChatGPT アカウントでサインインし、リクエストはそのアカウントの ChatGPT プランの利用量に含まれます。',
