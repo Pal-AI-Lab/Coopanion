@@ -38,7 +38,6 @@ export const S: Partial<typeof en> = {
   statsFailed: (error: string) => `ダウンロード統計を取得できません：${error}`,
   readingTime: (n: number) => `約 ${n} 分で読めます`,
   inThisStory: 'この記事の拡張',
-  viewDetails: '詳細を見る',
   moreStories: 'ほかの話題',
   updateNotes: 'このバージョンの変更点は、詳細ページの更新履歴に書かれています。',
   retry: '再試行',

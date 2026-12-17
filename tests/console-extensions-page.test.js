@@ -1284,7 +1284,52 @@ describe('World library and catalog', () => {
     // The screenshot the article refers to is missing, so that figure is left out.
     expect(reader.querySelector('.sf-article-figure')).toBe(null);
     expect(reader.querySelectorAll('.sf-get').length).toBe(2);
-    reader.querySelector('.sf-reader-back').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await hash();
+    // Opened here, so Escape steps back in history (async in jsdom) to the market.
+    const before = window.location.hash;
+    reader.querySelector('.sf-reader-back').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    for (let i = 0; i < 40 && window.location.hash === before; i++) await new Promise(resolve => setTimeout(resolve, 5));
+    await hash();
+    expect(window.location.hash).not.toContain('story=');
+    expect(reader.hidden).toBe(true);
+  });
+  it('opens articles from the hero and from the article list, and the back button steps back one article at a time', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' },
+    ];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    // Articles opened here step back in history, which lands a little later in jsdom.
+    const back = async () => {
+      const before = window.location.hash;
+      root.querySelector('.sf-reader-back').click();
+      for (let i = 0; i < 40 && window.location.hash === before; i++) await new Promise(resolve => setTimeout(resolve, 5));
+      await hash();
+    };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const reader = root.querySelector('.sf-reader');
+    // The hero opens its own article, not the package details.
+    root.querySelector('.sf-hero-open[data-story="hero-parlor"]').click(); await hash();
+    expect(window.location.hash).toContain('story=hero-parlor');
+    expect(reader.querySelector('.sf-article-title').textContent).toBe('和 Coo 坐上同一张牌桌');
+    expect(root.querySelector('.modal')).toBe(null);
+    expect(reader.querySelector('.sf-reader-back').textContent).toBe('发现');
+    // The end card has no separate details button: the whole card opens details, and so does the byline.
+    expect(reader.querySelector('.sf-article-details')).toBe(null);
+    reader.querySelector('.sf-article-card-open').click(); await flush();
+    expect(root.ownerDocument.querySelector('.modal')).not.toBe(null);
+    root.ownerDocument.querySelector('.modal').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await flush();
+    expect(root.ownerDocument.querySelector('.modal')).toBe(null);
+    expect(reader.hidden).toBe(false);
+    // The list at the end lists 「正在发生」 only; following it and going back returns to the hero article first.
+    const next = [...reader.querySelectorAll('.sf-article-next')];
+    expect(next.map(row => row.querySelector('.sf-article-next-title').textContent)).toEqual(['和 Coo 共用一个匿名信箱']);
+    next[0].click(); await hash();
+    expect(window.location.hash).toContain('story=bottle');
+    await back();
+    expect(window.location.hash).toContain('story=hero-parlor');
+    expect(reader.hidden).toBe(false);
+    await back();
     expect(window.location.hash).not.toContain('story=');
     expect(reader.hidden).toBe(true);
   });

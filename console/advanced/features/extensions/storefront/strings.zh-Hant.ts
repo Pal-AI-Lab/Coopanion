@@ -38,7 +38,6 @@ export const S: Partial<typeof en> = {
   statsFailed: (error: string) => `取不到下載統計：${error}`,
   readingTime: (n: number) => `約 ${n} 分鐘讀完`,
   inThisStory: '文中的擴充',
-  viewDetails: '查看詳情',
   moreStories: '更多正在發生',
   updateNotes: '這一版具體改了什麼，寫在詳情頁的「更新說明」裡。',
   retry: '重試',

@@ -38,7 +38,6 @@ export const S: Partial<typeof en> = {
   statsFailed: (error: string) => `Statistiche dei download non disponibili: ${error}`,
   readingTime: (n: number) => `${n} min di lettura`,
   inThisStory: 'In questo articolo',
-  viewDetails: 'Vedi dettagli',
   moreStories: 'Altro che sta succedendo',
   updateNotes: 'Le novità di questa versione sono nelle note di rilascio, nella pagina dei dettagli.',
   retry: 'Riprova',

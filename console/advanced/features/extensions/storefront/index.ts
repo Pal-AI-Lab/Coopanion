@@ -15,7 +15,7 @@ import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
 import { loadStats } from './data.ts';
 import { CHART_KINDS, certified, chart, newPicks, recentUpdates, type ChartKind, type Stats } from './rank.ts';
-import { collections, heroes, stories, type ArticleBlock } from './editorial.ts';
+import { collections, heroStories, heroes, stories, type ArticleBlock } from './editorial.ts';
 
 type Section = 'discover' | 'categories' | 'charts' | 'all';
 const SECTIONS: readonly { id: Section; icon: ConsoleIconName }[] = [
@@ -34,6 +34,8 @@ const CHART_SIZE = 30;
 const GLOW_BELOW = 220;
 /** 发现页货架上的个数。 */
 const SHELF_SIZE = 12;
+/** 文章末尾「更多正在发生」列几篇。 */
+const MORE_STORIES = 4;
 
 const isSection = (value: unknown): value is Section => SECTIONS.some(entry => entry.id === value);
 const isVideo = (src: string) => /\.(?:mp4|webm|m4v|mov)(?:[?#]|$)/i.test(src);
@@ -235,7 +237,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     row.append(main, getSlot(hit));
     return row;
   }
-  /** 一条货架：标题、可选的「查看全部」、左右翻页，内容横向滚动。 */
+  /** 一条货架：标题、可选的「查看全部」,内容横向滚动；左右翻页和头图一样，是贴在两侧留白里的竖条。 */
   function shelf(heading: string, items: HTMLElement[], opts: { sub?: string; more?: () => void; cls?: string } = {}) {
     const box = ui.h('section', `sf-shelf ${opts.cls ?? ''}`);
     const head = ui.h('header', 'sf-shelf-head');
@@ -243,26 +245,27 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     titles.append(ui.h('h2', 'sf-shelf-title', heading), ...opts.sub ? [ui.h('p', 'sf-shelf-sub', opts.sub)] : []);
     head.append(titles);
     const row = ui.h('div', 'sf-shelf-row'); row.append(...items);
-    const tools = ui.h('div', 'sf-shelf-tools');
-    if (opts.more) { const more = ui.h('button', 'sf-more', S.seeAll); more.type = 'button'; more.addEventListener('click', opts.more, { signal }); tools.append(more); }
+    if (opts.more) { const more = ui.h('button', 'sf-more', S.seeAll); more.type = 'button'; more.addEventListener('click', opts.more, { signal }); head.append(more); }
     // 翻一屏：可见宽度(去掉内边距)加一道间距，下一屏正好从第一张完整的开始
     const page = (dir: number) => {
       const css = win.getComputedStyle(row);
       const span = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + (parseFloat(css.columnGap) || 0);
       row.scrollBy({ left: dir * span, behavior: smooth() });
     };
-    const prev = arrow('chevron-left', S.prev, () => page(-1)), next = arrow('chevron-right', S.next, () => page(1));
-    const paint = () => { prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; tools.classList.toggle('is-static', row.scrollWidth <= row.clientWidth + 4); };
+    const prev = edgeArrow(-1, () => page(-1)), next = edgeArrow(1, () => page(1));
+    const paint = () => { prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; };
     row.addEventListener('scroll', paint, { passive: true, signal });
     win.requestAnimationFrame(paint);
     if (win.ResizeObserver) { const size = new win.ResizeObserver(paint); size.observe(row); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
-    tools.append(prev, next); head.append(tools);
-    box.append(head, row);
+    const body = ui.h('div', 'sf-shelf-body'); body.append(row, prev, next);
+    box.append(head, body);
     return box;
   }
-  function arrow(name: ConsoleIconName, label: string, run: () => void) {
-    const button = ui.h('button', 'sf-arrow'); button.type = 'button'; button.setAttribute('aria-label', label); button.title = label;
-    button.append(icon(doc, name)); button.addEventListener('click', run, { signal });
+  /** 翻页的竖条：放在内容两侧的留白里，指针进了那一块(头图或货架连同两边留白)才露出来；翻不动时不显示。 */
+  function edgeArrow(dir: -1 | 1, run: () => void) {
+    const label = dir < 0 ? S.prev : S.next;
+    const button = ui.h('button', `sf-edge-arrow ${dir < 0 ? 'is-prev' : 'is-next'}`); button.type = 'button'; button.setAttribute('aria-label', label); button.title = label;
+    button.append(icon(doc, dir < 0 ? 'chevron-left' : 'chevron-right')); button.addEventListener('click', run, { signal });
     return button;
   }
   /** 加载中的灰块。 */
@@ -334,7 +337,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   function retryStats() { statsError = ''; statsFor = ''; draw(true); requestStats(); }
 
   /**
-   * 头图轮播。头图上只写编辑的文字，文字底下垫一块模糊；点头图开详情。背景渗透的各层放进页面上的 `glow`。
+   * 头图轮播。头图上只写编辑的文字，文字底下垫一块模糊；点头图打开它连着的那篇文章。背景渗透的各层放进页面上的 `glow`。
    */
   function heroCarousel(list: { entry: ReturnType<typeof heroes>[number]; hit: ListedHit }[]) {
     const stage = ui.h('section', 'sf-hero-stage');
@@ -344,8 +347,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     let at = 0;
     const slides = list.map(({ entry, hit }, i) => {
       const slide = ui.h('article', 'sf-hero');
-      const open = ui.h('button', 'sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', `${entry.title} · ${title(hit)}`);
-      open.addEventListener('click', () => access!.open(hit), { signal });
+      const open = ui.h('button', 'sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', `${entry.title} · ${title(hit)}`); open.dataset.story = entry.story;
+      open.addEventListener('click', () => openStory(entry.story, 'hero'), { signal });
       const copy = ui.h('div', 'sf-hero-copy');
       copy.append(ui.h('span', 'sf-hero-eyebrow', entry.eyebrow), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
       // 视频或动图自带标题时不再叠编辑的文字；没加载上、换成截图时照常叠
@@ -366,15 +369,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       heroAt = at; playMedia();
       [...dots.children].forEach((dot, j) => dot.setAttribute('aria-current', j === at ? 'true' : 'false'));
     }
-    const side = (name: ConsoleIconName, label: string, cls: string, step: number) => {
-      const button = ui.h('button', `sf-hero-arrow ${cls}`); button.type = 'button'; button.setAttribute('aria-label', label); button.title = label;
-      button.append(icon(doc, name)); button.addEventListener('click', () => show(at + step), { signal });
-      return button;
-    };
     track.append(...slides);
     box.append(track);
     stage.append(box); heroBox = box;
-    if (slides.length > 1) { box.append(dots); stage.append(side('chevron-left', S.prev, 'is-prev', -1), side('chevron-right', S.next, 'is-next', 1)); }
+    if (slides.length > 1) { box.append(dots); stage.append(edgeArrow(-1, () => show(at - 1)), edgeArrow(1, () => show(at + 1))); }
     show(0);
     return stage;
   }
@@ -396,7 +394,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   function storyCard(item: Happening) {
     const card = ui.h('article', 'sf-story');
     const open = ui.h('button', 'sf-story-open'); open.type = 'button'; open.setAttribute('aria-label', item.title); open.dataset.story = item.id;
-    open.addEventListener('click', () => go('discover', { story: item.id }), { signal });
+    open.addEventListener('click', () => openStory(item.id, 'shelf'), { signal });
     const copy = ui.h('div', 'sf-story-copy');
     copy.append(ui.h('span', 'sf-story-kind', S.storyKind[item.kind]), ui.h('h3', 'sf-story-title', item.title), ui.h('p', 'sf-story-body', item.body), ...item.note ? [ui.h('span', 'sf-story-note', item.note)] : []);
     const app = ui.h('div', 'sf-story-app');
@@ -406,48 +404,124 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
 
   // ---------- 文章 ----------
+  /**
+   * 读过的一串文章：从发现页(头图或「正在发生」)点进来的是第一篇，文章里点「更多正在发生」往后接一篇；
+   * 返回一篇篇退回去，退完回到发现页。每篇记着滚到哪里，退回时回到原处。`pushed` 表示这一篇是这里点开、
+   * 在浏览历史里新加的一条，返回时退一步历史(和浏览器的后退一致);否则(刷新、直接打开的地址)换掉当前地址。
+   */
+  let trail: { id: string; pushed: boolean; scroll: number }[] = [];
+  /** 第一篇从哪里点开：返回按钮上写回到哪里。 */
+  let trailFrom: 'hero' | 'shelf' = 'shelf';
+  let pending: { id: string; next: boolean } | undefined;
   let readerId = '';
+  /** 关闭文章的动画；动画中又打开文章时取消它。 */
+  let leaving: Animation | undefined;
+  function openStory(id: string, from: 'hero' | 'shelf' | 'more') {
+    if (from !== 'more') trailFrom = from;
+    pending = { id, next: from === 'more' };
+    go('discover', { story: id });
+  }
+  function leaveStory() {
+    const top = trail.at(-1), prev = trail.at(-2);
+    if (top?.pushed) win.history.back();
+    else router.replace(['world'], { view: 'market', ...prev ? { story: prev.id } : {} });
+  }
+  /** 头图的文章和「正在发生」的条目合在一起找。 */
+  function readable(list: ListedHit[], named: Map<string, ListedHit>, now: number) {
+    const shelf = happenings(list, named, now);
+    const fixed = heroStories().flatMap((story): Happening[] => { const hit = named.get(story.package); return hit ? [{ id: story.id, hit, kind: story.kind, title: story.title, body: story.body, article: story.article }] : []; });
+    return { shelf, all: [...shelf, ...fixed] };
+  }
   /** 按路由开关文章；市场列表还没到时先不开，到了再开；找不到这篇就回到发现页。 */
   function syncReader() {
     const route = router.route.query;
     const id = router.route.segments[0] === 'world' && route.view === 'market' && !isSection(route.section) && route.story ? route.story : '';
     if (!id) {
-      if (!reader.hidden) {
-        const back = readerId;
-        reader.hidden = true; reader.replaceChildren(); readerId = '';
-        playMedia();
-        if (reader.contains(doc.activeElement) || doc.activeElement === doc.body) pages.discover.querySelector<HTMLElement>(`.sf-story-open[data-story="${CSS.escape(back)}"]`)?.focus({ preventScroll: true });
+      pending = undefined;
+      if (!reader.hidden && !leaving) {
+        const origin = trail[0]?.id ?? readerId;
+        trail = []; readerId = '';
+        const focused = reader.contains(doc.activeElement) || doc.activeElement === doc.body;
+        const done = () => {
+          leaving = undefined;
+          reader.hidden = true; reader.replaceChildren();
+          playMedia();
+          if (focused) pages.discover.querySelector<HTMLElement>(`[data-story="${CSS.escape(origin)}"]`)?.focus({ preventScroll: true });
+        };
+        if (motionLevel(win) === 'low' || !reader.animate) done();
+        else {
+          leaving = reader.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(40px)' }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+          void leaving.finished.then(() => { leaving?.cancel(); done(); }, () => undefined);
+        }
       }
       return;
     }
-    if (id === readerId) return;
+    if (id === readerId && !leaving) return;
     const list = hits();
     if (!list) return;
-    const all = happenings(list, byName(), Date.now());
+    const { shelf, all } = readable(list, byName(), Date.now());
     const item = all.find(entry => entry.id === id);
-    if (!item) { router.replace(['world'], { view: 'market' }); return; }
+    if (!item) { trail = []; router.replace(['world'], { view: 'market' }); return; }
+    const opening = reader.hidden || !!leaving;
+    if (leaving) { leaving.cancel(); leaving = undefined; }
+    // 接着读下一篇、退回上一篇，或从发现页重新开始一串
+    const at = trail.findIndex(entry => entry.id === id);
+    let back = false;
+    if (pending?.id === id && pending.next && trail.length) {
+      trail.at(-1)!.scroll = reader.scrollTop;
+      trail.push({ id, pushed: true, scroll: 0 });
+    } else if (at >= 0 && at < trail.length - 1) {
+      trail.length = at + 1; back = true;
+    } else if (at < 0 || opening) trail = [{ id, pushed: pending?.id === id, scroll: 0 }];
+    pending = undefined;
     readerId = id;
-    reader.replaceChildren(...article(item, all.filter(entry => entry.id !== id)));
-    reader.scrollTop = 0; reader.hidden = false;
+    reader.replaceChildren(...article(item, shelf.filter(entry => entry.id !== id)));
+    reader.hidden = false;
+    reader.scrollTop = back ? trail.at(-1)!.scroll : 0;
     playMedia();
+    enter(opening ? 'open' : back ? 'back' : 'next');
     reader.querySelector<HTMLElement>('.sf-reader-back')?.focus({ preventScroll: true });
   }
+  /**
+   * 进场：从发现页打开时整页从下面升上来、渐显(底下的发现页透出来又被盖住);文章里往下一篇时内容升上来，
+   * 退回上一篇时内容从上面落回来。低动态不动；中动态只渐显。
+   */
+  function enter(how: 'open' | 'next' | 'back') {
+    const level = motionLevel(win);
+    if (level === 'low') return;
+    const rise = level === 'high';
+    const target = how === 'open' ? reader : reader.querySelector<HTMLElement>('.sf-article');
+    if (!target?.animate) return;
+    // 升起用长一点、收尾很缓的曲线；渐显短一些、匀一些，升到一半时已经看清
+    const play = (el: HTMLElement, from: number, duration: number, delay = 0) => {
+      if (rise) el.animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], { duration, delay, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.round(duration * .7), delay, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' });
+    };
+    if (how === 'open') {
+      play(reader, 72, 600);
+      // 正文比封面晚一点到
+      reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)').forEach(part => play(part, 28, 560, 110));
+    } else play(target, how === 'back' ? -24 : 36, 460);
+  }
   reader.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); go('discover'); }
+    // 文章上开着弹窗(详情、确认)时 Esc 归弹窗关
+    if (event.key === 'Escape' && !event.defaultPrevented && !doc.querySelector('.modal[aria-modal="true"]')) { event.preventDefault(); leaveStory(); }
   }, { signal });
 
   /**
    * 文章版式：所有块同一宽度，左右边齐。上面是封面(分类、标题、导语压在模糊垫子上),下面一行署名(扩展、作者、
-   * 阅读时长、安装);正文里穿插配图、活动要点卡、引言和步骤；结尾是扩展卡和别的文章。返回按钮在文章左边的留白里，
-   * 和标题左对齐，滚动时停在那里；留白放不下时放在封面上方。
+   * 阅读时长、安装，点扩展开详情);正文里穿插配图、活动要点卡、引言和步骤；结尾是扩展卡(整张点开详情)和别的文章。
+   * 返回按钮在文章左边的留白里，和封面上沿对齐，滚动时停在那里；留白放不下字时只剩箭头，再窄就挤进页面两侧的留白，
+   * 和翻页的竖条同一位置，始终看得到。
    */
   function article(item: Happening, others: Happening[]) {
     const { hit } = item;
     const box = ui.h('div', 'sf-article');
     const bar = ui.h('div', 'sf-reader-bar');
-    const back = ui.h('button', 'sf-reader-back'); back.type = 'button';
-    back.append(icon(doc, 'chevron-left'), ui.h('span', '', S.stories));
-    back.addEventListener('click', () => go('discover'), { signal });
+    const label = trail.length > 1 ? S.stories : trailFrom === 'hero' ? S.sections.discover : S.stories;
+    const back = ui.h('button', 'sf-reader-back'); back.type = 'button'; back.setAttribute('aria-label', label);
+    back.append(icon(doc, 'chevron-left'), ui.h('span', 'sf-reader-back-label', label));
+    back.addEventListener('click', leaveStory, { signal });
     bar.append(back);
 
     const head = ui.h('header', 'sf-article-cover');
@@ -458,9 +532,12 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const blocks = item.article ?? updateArticle(hit);
     const words = blocks.map(block => 'text' in block ? block.text : block.kind === 'steps' ? block.items.join('') : block.kind === 'facts' ? block.items.map(f => f.value).join('') : '').join('') + item.body;
     const byline = ui.h('div', 'sf-article-byline');
-    const who = ui.h('div', 'sf-article-who');
+    const by = ui.h('button', 'sf-article-by'); by.type = 'button';
+    const who = ui.h('span', 'sf-article-who');
     who.append(ui.h('span', 'sf-article-app', title(hit)), ui.h('span', 'sf-article-meta', [hit.author, item.note, S.readingTime(readingMinutes(words))].filter(Boolean).join(' · ')));
-    byline.append(access!.avatar(hit), who, getSlot(hit));
+    by.append(access!.avatar(hit), who);
+    by.addEventListener('click', () => access!.open(hit), { signal });
+    byline.append(by, getSlot(hit));
 
     const body = ui.h('div', 'sf-article-body');
     for (const block of blocks) {
@@ -470,23 +547,21 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
 
     const end = ui.h('aside', 'sf-article-end');
     const card = ui.h('div', 'sf-article-card');
+    const open = ui.h('button', 'sf-article-card-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
+    open.addEventListener('click', () => access!.open(hit), { signal });
     const text = ui.h('div', 'sf-article-card-text');
     text.append(ui.h('span', 'sf-article-card-label', S.inThisStory), ui.h('strong', 'sf-article-card-name', title(hit)), ui.h('p', 'sf-article-card-desc', hit.description));
-    const actions = ui.h('div', 'sf-article-card-actions');
-    const details = ui.h('button', 'btn secondary sm sf-article-details', S.viewDetails); details.type = 'button';
-    details.addEventListener('click', () => access!.open(hit), { signal });
-    actions.append(getSlot(hit), details);
-    card.append(access!.avatar(hit), text, actions);
+    card.append(open, access!.avatar(hit), text, getSlot(hit));
     end.append(card);
     if (others.length) {
       const more = ui.h('nav', 'sf-article-more'); more.setAttribute('aria-label', S.moreStories);
       more.append(ui.h('h2', 'sf-article-more-title', S.moreStories));
-      for (const other of others.slice(0, 4)) {
+      for (const other of others.slice(0, MORE_STORIES)) {
         const row = ui.h('button', 'sf-article-next'); row.type = 'button';
         const words = ui.h('span', 'sf-article-next-text');
         words.append(ui.h('span', 'sf-article-next-kind', S.storyKind[other.kind]), ui.h('span', 'sf-article-next-title', other.title));
         row.append(cover(other.hit, 'sf-article-next-img', other.kind === 'update' ? 0 : 1), words, icon(doc, 'chevron-right'));
-        row.addEventListener('click', () => go('discover', { story: other.id }), { signal });
+        row.addEventListener('click', () => openStory(other.id, 'more'), { signal });
         more.append(row);
       }
       end.append(more);
