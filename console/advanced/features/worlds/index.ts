@@ -215,7 +215,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   };
   lifecycle.own(router.onChange(show)); show();
   // The market is a storefront: its switch bar and pages, with the catalog (search, filters and cards) as its 「全部」 page.
-  const store = canBrowse ? mountStorefront(ctx, catalog, root) : undefined;
+  const store = canBrowse ? mountStorefront(ctx, catalog) : undefined;
   if (store) store.stage.prepend(marketFeedback);
   if (store) market = mountExtensionContent({ ...ctx, root: store.allRoot }, 'world', {
     restartRoot, restartStatus,

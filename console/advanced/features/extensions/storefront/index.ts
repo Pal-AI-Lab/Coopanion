@@ -47,10 +47,8 @@ export interface Storefront {
   connect(access: MarketAccess): void;
 }
 
-/**
- * `root` 放切换条与页面；`page` 是整页(标题与页签所在),发现页头图的背景渗透铺在它的顶部。
- */
-export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, root: HTMLElement, page: HTMLElement): Storefront {
+/** `root` 放切换条与页面。 */
+export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, root: HTMLElement): Storefront {
   const doc = root.ownerDocument, win = doc.defaultView!;
   const numbers = new Intl.NumberFormat(LANGUAGE);
   const smooth = (): ScrollBehavior => motionLevel(win) === 'low' ? 'instant' : 'smooth';
@@ -72,11 +70,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
   stage.append(...Object.values(pages));
   root.append(nav, stage);
-  // 背景渗透：当前头图的模糊放大版铺满整页顶部(标题、页签、切换条之下),只在发现页显示，往下滚动时淡出
-  const backdrop = ui.h('div', 'sf-backdrop'); backdrop.setAttribute('aria-hidden', 'true');
-  page.prepend(backdrop); lifecycle.add(() => backdrop.remove());
-  const fade = () => backdrop.style.setProperty('--sf-fade', String(Math.max(0, 1 - pages.discover.scrollTop / 420)));
-  pages.discover.addEventListener('scroll', fade, { passive: true, signal });
 
   let access: MarketAccess | undefined;
   let section: Section | undefined;
@@ -91,9 +84,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     router.navigate(['world'], { view: 'market', ...next === 'discover' ? {} : { section: next }, ...query });
   }
   function sync() {
-    const shown = router.route.segments[0] === 'world' && router.route.query.view === 'market';
-    backdrop.toggleAttribute('data-on', shown && !isSection(router.route.query.section));
-    if (!shown) return;
+    if (router.route.segments[0] !== 'world' || router.route.query.view !== 'market') return;
     const next: Section = isSection(router.route.query.section) ? router.route.query.section : 'discover';
     const kind: ChartKind = isChart(router.route.query.chart) ? router.route.query.chart : 'hot';
     const changed = next !== section || kind !== chartKind;
@@ -219,7 +210,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const page = pages.discover, list = hits();
     const keep = page.scrollTop;
     const content = ui.h('div', 'sf-discover-content');
-    page.replaceChildren(content); backdrop.replaceChildren();
+    page.replaceChildren(content);
     if (!list && access?.failure()) { content.append(ui.h('p', 'sf-problem', access.failure())); return; }
     if (!list) {
       const hero = ui.h('div', 'sf-hero is-bone'); hero.append(bone('sf-bone-fill'));
@@ -231,7 +222,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const named = byName(), now = Date.now();
     // 头图
     const heroList = heroes().map(entry => ({ entry, hit: named.get(entry.package) })).filter((pair): pair is { entry: typeof pair.entry; hit: ListedHit } => !!pair.hit);
-    if (heroList.length) content.append(heroCarousel(heroList, backdrop));
+    if (heroList.length) content.append(heroCarousel(heroList));
     // 正在进行：编辑写的专题、作者的活动，加最近两周有更新说明的新版本
     const storyCards: HTMLElement[] = [];
     for (const story of stories()) {
@@ -262,12 +253,18 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     // Coo 认证
     const coo = certified(list, stats).slice(0, SHELF_SIZE);
     if (coo.length) content.append(shelf(S.certified, columns(coo.map(hit => lockup(hit)), 2), { more: () => { access!.showCatalog({ certified: true }); go('all'); }, cls: 'sf-lockups sf-certified' }));
-    page.scrollTop = keep; fade();
+    page.scrollTop = keep;
   }
   function retryStats() { statsError = ''; statsFor = ''; draw(true); requestStats(); }
 
-  function heroCarousel(list: { entry: ReturnType<typeof heroes>[number]; hit: ListedHit }[], backdrop: HTMLElement) {
-    const box = ui.h('section', 'sf-hero-box');
+  /**
+   * 头图轮播。背景渗透：当前头图的模糊版垫在头图后面，只在头图四周露出一圈，向外渐隐到页面底色。
+   * 头图上只写编辑的文字，文字底下垫一块模糊；点头图开详情。
+   */
+  function heroCarousel(list: { entry: ReturnType<typeof heroes>[number]; hit: ListedHit }[]) {
+    const stage = ui.h('section', 'sf-hero-stage');
+    const glow = ui.h('div', 'sf-hero-glow'); glow.setAttribute('aria-hidden', 'true');
+    const box = ui.h('div', 'sf-hero-box');
     const track = ui.h('div', 'sf-hero-track');
     const dots = ui.h('div', 'sf-hero-dots');
     let at = 0;
@@ -277,17 +274,13 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       open.addEventListener('click', () => access!.open(hit), { signal });
       const copy = ui.h('div', 'sf-hero-copy');
       copy.append(ui.h('span', 'sf-hero-eyebrow', entry.eyebrow), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
-      const app = ui.h('div', 'sf-hero-app');
-      const name = ui.h('span', 'sf-hero-app-text'); name.append(ui.h('b', '', title(hit)), ui.h('span', '', hit.description));
-      app.append(access!.avatar(hit), name, getSlot(hit));
-      slide.append(picture(hit.screenshots?.[0], 'sf-hero-img'), ui.h('span', 'sf-hero-shade'), open, copy, app);
+      slide.append(picture(hit.screenshots?.[0], 'sf-hero-img'), ui.h('span', 'sf-hero-veil'), open, copy);
       const dot = ui.h('button', 'sf-hero-dot'); dot.type = 'button'; dot.setAttribute('aria-label', entry.title);
       dot.addEventListener('click', () => show(i), { signal });
       dots.append(dot);
       return slide;
     });
-    // 背景渗透：当前头图的模糊放大版铺在页面顶部，渐隐到页面底色
-    const layers = list.map(({ hit }) => { const layer = picture(hit.screenshots?.[0], 'sf-backdrop-img'); backdrop.append(layer); return layer; });
+    const layers = list.map(({ hit }) => { const layer = picture(hit.screenshots?.[0], 'sf-hero-glow-img'); glow.append(layer); return layer; });
     function show(i: number) {
       at = (i + slides.length) % slides.length;
       track.style.setProperty('--sf-at', String(at));
@@ -295,12 +288,17 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       layers.forEach((layer, j) => layer.classList.toggle('is-current', j === at));
       [...dots.children].forEach((dot, j) => dot.setAttribute('aria-current', j === at ? 'true' : 'false'));
     }
+    const side = (name: ConsoleIconName, label: string, cls: string, step: number) => {
+      const button = ui.h('button', `sf-hero-arrow ${cls}`); button.type = 'button'; button.setAttribute('aria-label', label); button.title = label;
+      button.append(icon(doc, name)); button.addEventListener('click', () => show(at + step), { signal });
+      return button;
+    };
     track.append(...slides);
     box.append(track);
-    if (slides.length > 1) box.append(arrow('chevron-left', S.prev, () => show(at - 1)), arrow('chevron-right', S.next, () => show(at + 1)), dots);
-    box.querySelectorAll('.sf-arrow').forEach((button, i) => button.classList.add(i ? 'is-next' : 'is-prev'));
+    stage.append(glow, box);
+    if (slides.length > 1) { box.append(dots); stage.append(side('chevron-left', S.prev, 'is-prev', -1), side('chevron-right', S.next, 'is-next', 1)); }
     show(0);
-    return box;
+    return stage;
   }
   function storyCard(hit: ListedHit, kind: string, heading: string, body: string, note?: string) {
     const card = ui.h('article', 'sf-story');

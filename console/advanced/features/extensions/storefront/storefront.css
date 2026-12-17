@@ -39,52 +39,50 @@
 .sf-bone-line.is-short{width:40%}
 .sf-bone-rank{flex:none;width:30px;height:30px;margin:0 21px}
 @keyframes sf-shimmer{from{background-position:150% 0}to{background-position:-50% 0}}
-:root[data-motion="high"] :is(.sf-bone,.sf-img:not([data-state])){background-image:linear-gradient(100deg,transparent 25%,color-mix(in srgb,var(--sheet) 75%,transparent) 50%,transparent 75%);background-size:200% 100%;animation:sf-shimmer 1.4s linear infinite}
+:root[data-motion="high"] :is(.sf-bone,.sf-img:not([data-state],.sf-hero-glow-img)){background-image:linear-gradient(100deg,transparent 25%,color-mix(in srgb,var(--sheet) 75%,transparent) 50%,transparent 75%);background-size:200% 100%;animation:sf-shimmer 1.4s linear infinite}
 
 /* ---------- 发现 ---------- */
-/* 背景渗透：铺满整页顶部(标题、页签、切换条与货架之下),向下渐隐到页面底色；只在发现页，往下滚动时淡出 */
-.featureslot-world{position:relative;isolation:isolate}
-.featureslot-world>.sf-backdrop{position:absolute;z-index:-1;left:0;right:0;top:0;width:auto;max-width:none;height:min(720px,100%);margin:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity var(--motion-slow) var(--motion-out);-webkit-mask-image:linear-gradient(180deg,#000 0%,rgb(0 0 0/.6) 45%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,rgb(0 0 0/.6) 45%,transparent 100%)}
-.featureslot-world>.sf-backdrop[data-on]{opacity:var(--sf-fade,1)}
-.featureslot-world:has(>.sf-backdrop[data-on])>.featureintro{background:transparent}
-.sf-backdrop-img{position:absolute;inset:-80px;opacity:0;background:none;transition:opacity 600ms var(--motion-out)}
-.sf-backdrop-img img{filter:blur(70px) saturate(1.6);transform:scale(1.2)}
-.sf-backdrop-img.is-current[data-state=loaded]{opacity:.62}
-:root[data-color-mode="dark"] .sf-backdrop-img.is-current[data-state=loaded]{opacity:.42}
-.sf-backdrop-img:not(.is-current) img,.sf-backdrop-img[data-state=failed]{animation:none;background:none}
-/* 渗透之上，切换条的选中底色与悬停底色要透一点 */
-.featureslot-world:has(>.sf-backdrop[data-on]) .sf-nav-item:hover{background:color-mix(in srgb,var(--sheet) 55%,transparent)}
-.sf-discover-content{display:flex;flex-direction:column;gap:30px;padding-top:4px}
+.sf-discover-content{display:flex;flex-direction:column;gap:30px;padding-top:36px}
 
 /* 头图 */
-.sf-hero-box{position:relative;flex:none;overflow:clip;border-radius:18px;box-shadow:0 0 0 .5px rgb(0 0 0/.08),0 22px 44px -26px rgb(0 0 0/.55)}
+.sf-hero-stage{position:relative;flex:none;isolation:isolate;container-type:inline-size}
+/* 背景渗透：当前头图的模糊版垫在头图后面，四周露出一圈，向外渐隐到页面底色。左右只有页面区的
+   内边距(约 24px)可用，上下多一些；外圈用遮罩淡到透明，被页面区裁到的地方也没有硬边 */
+.sf-hero-glow{position:absolute;z-index:-1;inset:-36px -24px -56px;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent),linear-gradient(180deg,transparent,#000 36px,#000 calc(100% - 56px),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 24px,#000 calc(100% - 24px),transparent),linear-gradient(180deg,transparent,#000 36px,#000 calc(100% - 56px),transparent);mask-composite:intersect}
+.sf-hero-glow-img{position:absolute;inset:20px 8px 24px;border-radius:24px;background:none;opacity:0;filter:blur(30px) saturate(1.7);transition:opacity 500ms var(--motion-out)}
+.sf-hero-glow-img.is-current[data-state=loaded]{opacity:.9}
+:root[data-color-mode="dark"] .sf-hero-glow-img.is-current[data-state=loaded]{opacity:.6}
+.sf-hero-box{position:relative;overflow:clip;border-radius:18px;box-shadow:0 0 0 .5px rgb(0 0 0/.06)}
 .sf-hero-track{display:grid;grid-auto-flow:column;grid-auto-columns:100%;transform:translateX(calc(var(--sf-at,0) * -100%));transition:transform 420ms var(--motion-out)}
-.sf-hero{position:relative;height:clamp(250px,32vw,340px);overflow:hidden;color:#fff;background:var(--sheet-3)}
+.sf-hero{position:relative;height:clamp(250px,32vw,360px);overflow:hidden;color:#fff;background:var(--sheet-3)}
 .sf-hero.is-bone{flex:none;border-radius:18px;background:none}
 .sf-hero-img{position:absolute;inset:0}
 .sf-hero-img img{object-position:50% 30%}
-.sf-hero-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgb(0 0 0/0) 25%,rgb(0 0 0/.6) 100%),linear-gradient(90deg,rgb(0 0 0/.42),rgb(0 0 0/0) 62%)}
+/* 文字底下的模糊：从左下角向上、向右渐隐，换哪张图字都看得清 */
+.sf-hero-veil{position:absolute;left:0;bottom:0;width:min(64%,620px);height:78%;pointer-events:none;background:linear-gradient(to top right,rgb(0 0 0/.42),rgb(0 0 0/.16) 55%,rgb(0 0 0/0));-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);-webkit-mask-image:linear-gradient(to top,#000 35%,transparent),linear-gradient(to right,#000 50%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to top,#000 35%,transparent),linear-gradient(to right,#000 50%,transparent);mask-composite:intersect}
 .sf-hero-open{position:absolute;inset:0;z-index:1;border:0;padding:0;background:none;cursor:pointer}
 .sf-hero-open:focus-visible{outline:3px solid #fff;outline-offset:-6px;border-radius:14px}
-.sf-hero-copy{position:absolute;z-index:2;left:28px;right:38%;bottom:86px;display:grid;gap:6px;pointer-events:none;text-shadow:0 1px 12px rgb(0 0 0/.35)}
-.sf-hero-eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.88}
+.sf-hero-copy{position:absolute;z-index:2;left:32px;bottom:30px;max-width:min(40%,460px);display:grid;gap:6px;pointer-events:none;text-shadow:0 1px 10px rgb(0 0 0/.25)}
+.sf-hero-eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
 .sf-hero-title{margin:0;font-size:clamp(22px,2.6vw,30px);line-height:1.2;font-weight:760;text-wrap:balance}
-.sf-hero-sub{margin:0;font-size:13.5px;line-height:1.5;opacity:.92}
-.sf-hero-app{position:absolute;z-index:2;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;padding:11px 18px 11px 28px;pointer-events:none;background:rgb(0 0 0/.24);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border-top:1px solid rgb(255 255 255/.14)}
-.sf-hero-app .extension-avatar{flex:none;width:40px;height:40px}
-.sf-hero-app-text{display:grid;gap:1px;flex:1;min-width:0}
-.sf-hero-app-text b{font-size:13.5px;font-weight:650}
-.sf-hero-app-text span{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sf-hero-app .extension-get:not(:disabled){background:rgb(255 255 255/.2);color:#fff}
-.sf-hero-app .extension-get:not(:disabled):hover{background:rgb(255 255 255/.32)}
-.sf-hero-box>.sf-arrow{position:absolute;z-index:3;top:calc(50% - 46px);width:34px;height:34px;background:rgb(0 0 0/.28);color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity var(--motion-fast),background-color var(--motion-fast)}
-.sf-hero-box>.sf-arrow.is-prev{left:14px}
-.sf-hero-box>.sf-arrow.is-next{right:14px}
-.sf-hero-box:is(:hover,:focus-within)>.sf-arrow{opacity:1}
-.sf-hero-box>.sf-arrow:hover{background:rgb(0 0 0/.45)}
-.sf-hero-dots{position:absolute;z-index:3;top:16px;right:18px;display:flex;gap:6px}
-.sf-hero-dot{width:7px;height:7px;padding:0;border:0;border-radius:4px;background:rgb(255 255 255/.45);cursor:pointer;transition:width var(--motion-base) var(--motion-out),background-color var(--motion-fast)}
-.sf-hero-dot[aria-current=true]{width:20px;background:#fff}
+.sf-hero-sub{margin:0;font-size:13.5px;line-height:1.5;opacity:.8}
+/* 第几张：底部正中的一排点；头图窄到和文字挤在一起时不显示 */
+.sf-hero-dots{position:absolute;z-index:3;left:50%;bottom:16px;display:flex;gap:7px;padding:6px 9px;border-radius:999px;transform:translateX(-50%);background:rgb(0 0 0/.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.sf-hero-dot{width:6px;height:6px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.45);cursor:pointer;transition:background-color var(--motion-fast)}
+.sf-hero-dot:hover{background:rgb(255 255 255/.75)}
+.sf-hero-dot[aria-current=true]{background:#fff}
+@container (max-width:760px){
+  .sf-hero-dots{display:none}
+  .sf-hero-copy{right:32px;max-width:none}
+}
+/* 左右翻：贴在头图两侧边缘的扁竖条，悬停时出现 */
+.sf-hero-arrow{position:absolute;z-index:3;top:50%;display:grid;place-items:center;width:18px;height:52px;margin-top:-26px;padding:0;border:0;border-radius:9px;color:var(--ink-soft);cursor:pointer;background:color-mix(in srgb,var(--sheet) 72%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 0 0 .5px var(--line-2),0 4px 12px -6px rgb(0 0 0/.35);opacity:0;transition:opacity var(--motion-fast),color var(--motion-fast),background-color var(--motion-fast)}
+.sf-hero-arrow.is-prev{left:-9px}
+.sf-hero-arrow.is-next{right:-9px}
+.sf-hero-arrow .icon{width:14px;height:14px;stroke-width:2.2}
+.sf-hero-stage:is(:hover,:focus-within)>.sf-hero-arrow{opacity:1}
+.sf-hero-arrow:hover{color:var(--ink);background:var(--sheet)}
+.sf-hero-arrow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* 货架 */
 .sf-shelf{display:grid;gap:12px;min-width:0}
@@ -136,7 +134,7 @@
 .sf-story-app{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 14px 12px 16px;pointer-events:none}
 .sf-story-app .extension-avatar{flex:none;width:32px;height:32px}
 .sf-story-name{flex:1;min-width:0;font-size:13px;font-weight:620;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:is(.sf-story-app,.sf-tile-foot,.sf-hero-app) .sf-get{pointer-events:auto}
+:is(.sf-story-app,.sf-tile-foot) .sf-get{pointer-events:auto}
 
 /* 本周新品精选 */
 .sf-tiles .sf-shelf-row{grid-auto-columns:minmax(240px,calc((100% - 2 * 18px) / 3))}
@@ -208,7 +206,6 @@
 @container (max-width:1180px){ .sf-lockups .sf-shelf-row{grid-auto-columns:calc((100% - 18px) / 2)} }
 @container console-content (max-width:850px){
   .sf-shelf-row{grid-auto-columns:calc((100% - 18px) / 2)}
-  .sf-hero-copy{right:22%}
 }
 @media(max-width:760px){
   .world-market:not([hidden]){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
