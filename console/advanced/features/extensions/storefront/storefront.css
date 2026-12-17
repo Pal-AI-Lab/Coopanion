@@ -97,11 +97,11 @@
   .sf-hero-copy{right:32px;max-width:none}
 }
 /* 左右翻：贴在头图两侧边缘的扁竖条，悬停时出现 */
-.sf-hero-arrow{position:absolute;z-index:3;top:50%;display:grid;place-items:center;width:28px;height:60px;margin-top:-30px;padding:0;border:0;border-radius:14px;color:var(--ink-soft);cursor:pointer;background:transparent;opacity:0;transition:opacity var(--motion-fast),color var(--motion-fast),background-color var(--motion-fast),box-shadow var(--motion-fast)}
+.sf-hero-arrow{position:absolute;z-index:3;top:50%;display:grid;place-items:center;width:22px;height:60px;margin-top:-30px;padding:0;border:0;border-radius:11px;color:var(--ink-soft);cursor:pointer;background:transparent;opacity:0;transition:opacity var(--motion-fast),color var(--motion-fast),background-color var(--motion-fast),box-shadow var(--motion-fast)}
 /* 放在内容外面，紧挨头图(隔 4px);留白不够时贴着整页边 */
-.sf-hero-arrow.is-prev{left:max(calc(-1 * var(--world-inset)),-32px)}
-.sf-hero-arrow.is-next{right:max(calc(10px - var(--world-inset)),-32px)}
-.sf-hero-arrow .icon{width:20px;height:20px;stroke-width:2.2}
+.sf-hero-arrow.is-prev{left:max(calc(-1 * var(--world-inset)),-26px)}
+.sf-hero-arrow.is-next{right:max(calc(10px - var(--world-inset)),-26px)}
+.sf-hero-arrow .icon{width:18px;height:18px;stroke-width:2.2}
 /* 指针进了头图(连同两边的留白)只露箭头；指到按钮上才有底 */
 .sf-hero-stage::before{content:'';position:absolute;z-index:-1;inset:0 calc(10px - var(--world-inset)) 0 calc(-1 * var(--world-inset))}
 .sf-hero-stage:is(:hover,:focus-within)>.sf-hero-arrow{opacity:1}
