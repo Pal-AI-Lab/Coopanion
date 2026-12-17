@@ -17,9 +17,11 @@
 @starting-style{.sf-nav:not([hidden]){opacity:0;transform:translateX(-10px)}}
 :where(:root:not([data-motion="high"])){@starting-style{.sf-nav:not([hidden]){transform:none}}}
 
-/* 标题与页签栏：半透明底色加模糊，压在背景渗透上面，字不被底下的颜色抢；底色左右铺到整页边 */
+/* 标题与页签栏：半透明底色加模糊，压在背景渗透上面，字不被底下的颜色抢；底色左右铺到整页边。
+   下沿不切一刀：有头图渗透时不画分隔线，这层往下多铺 28px,底色和模糊一起在最后 40px 里渐隐，像 App Store 顶栏的滚动边缘 */
 .featureslot.featureslot-world>.featureintro{background:transparent;isolation:isolate}
-.featureslot.featureslot-world>.featureintro::before{content:'';position:absolute;z-index:-1;inset:0 -50vw;background:color-mix(in srgb,var(--background) 58%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.4);backdrop-filter:blur(28px) saturate(1.4);pointer-events:none}
+.featureslot.featureslot-world:has(>.sf-glow[data-on][data-hero])>.featureintro{border-bottom-color:transparent}
+.featureslot.featureslot-world>.featureintro::before{content:'';position:absolute;z-index:-1;inset:0 -50vw -28px;background:color-mix(in srgb,var(--background) 58%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.4);backdrop-filter:blur(28px) saturate(1.4);-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),rgb(0 0 0/.55) calc(100% - 22px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 40px),rgb(0 0 0/.55) calc(100% - 22px),transparent);pointer-events:none}
 
 /* 页面区：每页自己滚动，切走再回来还在原处 */
 .sf-stage{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
