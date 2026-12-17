@@ -1764,31 +1764,36 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       // The control centres on the header; what goes under it (problems, removal, the version history)
       // hangs below it, outside the centring.
       const cta = ui.h('div', 'extension-detail-cta'), below = ui.h('div', 'extension-detail-cta-below');
-      // The market card's control, repainted with the cards: install, its progress, an update, installed.
-      if (!item?.builtin) {
+      // The market card's control, repainted with the cards: install, its progress, an update, installed;
+      // an installed provider's delete sits to its right, the two centred together.
+      {
         const isInstalled = () => installed.some(entry => entry.name === data.name && entry.state !== 'removed');
         const os = listed?.os ?? data.os, base = listed ?? { description: data.description ?? '', downloads: { month: 0 }, dependents: 0, links: {} };
         const blocked = !data.manifest || !!data.problems?.length || data.manifest.kind !== owner;
         const control = ui.h('div', 'extension-detail-control'), anchor: Anchor = () => control.querySelector('.extension-get');
-        const paint = () => control.replaceChildren(installControl({ ...base, name: data.name, version: data.version, os, installed: isInstalled() }, owner, { anchor, blocked }));
+        const eraseControl = () => {
+          const current = local && installed.find(entry => entry.name === local.name && entry.state !== 'removed');
+          // a built-in one is only installed: nothing to delete
+          if (owner !== 'provider' || !current || current.builtin) return [];
+          const erase = ui.h('button', 'extension-get extension-erase') as HTMLButtonElement; erase.type = 'button';
+          const reason = removalBlockReason(current);
+          erase.setAttribute('aria-label', S.remove); attachHint(erase, () => removalBlockReason(installed.find(entry => entry.name === current.name)) || S.remove); erase.append(icon(doc, 'trash'));
+          erase.disabled = !!reason || busy.has(current.name);
+          erase.addEventListener('click', () => void (async () => {
+            erase.disabled = true;
+            try {
+              await remove(current.name, () => erase);
+              if (!installed.some(entry => entry.name === current.name && entry.state !== 'removed') && detailDrawer?.box === box) detailDrawer.handle.dispose();
+            } finally { erase.disabled = !!removalBlockReason(installed.find(entry => entry.name === current.name)) || busy.has(current.name); }
+          })(), { signal });
+          return [erase];
+        };
+        const paint = () => control.replaceChildren(installControl({ ...base, name: data.name, version: data.version, os, installed: isInstalled() }, owner, { anchor, blocked }), ...eraseControl());
         paint(); detailControls.set(control, paint); cta.append(control);
         if (!isInstalled()) {
           for (const text of data.problems ?? []) below.append(ui.h('p', 'extension-cta-problem', text));
           if (!osSupported(os)) below.append(ui.h('p', 'extension-cta-problem', S.osUnsupported(platformName(platform))));
         }
-      }
-      if (owner === 'provider' && local && local.state !== 'removed') {
-        const erase = ui.button(S.remove, { variant: 'danger', onClick: async () => {
-          erase.disabled = true;
-          try {
-            await remove(local.name, () => erase);
-            if (!installed.some(item => item.name === local.name && item.state !== 'removed') && detailDrawer?.box === box) detailDrawer.handle.dispose();
-          } finally { erase.disabled = !!removalBlockReason(installed.find(item => item.name === local.name)) || busy.has(local.name); }
-        } });
-        const reason = removalBlockReason(local);
-        erase.disabled = !!reason || busy.has(local.name);
-        if (reason) erase.title = reason;
-        below.append(erase);
       }
       if (listed?.supersededBy) {
         const next = listed.supersededBy, target = states[owner].hits.find(entry => entry.name === next);
@@ -1865,7 +1870,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         { k: S.fieldDownloads, v: hit ? downloadsText(hit) : '—' }, { k: S.fieldDependents, v: hit ? String(hit.dependents) : '—' },
       ];
       information.append(ui.kv(rows));
-      {
+      // a built-in extension comes with the app and has no versions to choose
+      if (!item?.builtin) {
         const releases = ui.h('details', 'extension-releases'); releases.open = historyOpen;
         releases.append(ui.h('summary', '', S.fieldHistory));
         const history = ui.h('div', 'extension-history');
