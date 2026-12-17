@@ -22,8 +22,8 @@
 .featureslot.featureslot-world>.featureintro{background:transparent;isolation:isolate}
 .featureslot.featureslot-world:has(>.sf-glow[data-on][data-hero])>.featureintro{border-bottom-color:transparent}
 /* 有头图时页签栏下面不再空出一条：页头和别的页一样高，头图紧接在页签栏下面(页签文字底下本来就留着 20px) */
-.featureslot.featureslot-world:has(>.sf-glow[data-on][data-hero])>.featureintro{margin-bottom:0}
-.featureslot.featureslot-world:has(>.sf-glow[data-on][data-hero]) .sf-discover-content{padding-top:0}
+.featureslot.featureslot-world:has(>.sf-glow[data-discover][data-hero])>.featureintro{margin-bottom:0}
+.featureslot.featureslot-world:has(>.sf-glow[data-discover][data-hero]) .sf-discover-content{padding-top:0}
 
 /* 页面区：每页自己滚动，切走再回来还在原处 */
 .sf-stage{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}

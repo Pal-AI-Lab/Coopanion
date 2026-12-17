@@ -109,7 +109,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   doc.addEventListener('visibilitychange', playMedia, { signal });
   const placeGlow = () => {
     glowFrame = 0;
-    const hero = heroBox?.isConnected && glow.hasAttribute('data-on') ? heroBox.getBoundingClientRect() : undefined;
+    // 打开文章时渗透层熄掉(data-on),但头图的位置照量：头图贴着页签栏的排法(storefront.css)看 data-discover,不能因为开文章变
+    const hero = heroBox?.isConnected && glow.hasAttribute('data-discover') ? heroBox.getBoundingClientRect() : undefined;
     glow.toggleAttribute('data-hero', !!hero?.width);
     if (!hero?.width) return;
     const slot = page.getBoundingClientRect(), view = pages.discover.getBoundingClientRect();
@@ -142,6 +143,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
   function sync() {
     const shown = router.route.segments[0] === 'world' && router.route.query.view === 'market';
+    glow.toggleAttribute('data-discover', shown && !isSection(router.route.query.section));
     glow.toggleAttribute('data-on', shown && !isSection(router.route.query.section) && !router.route.query.story);
     nav.hidden = !shown;
     queueGlow(); playMedia();
