@@ -454,7 +454,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
         else {
           // 落下时边缘一起羽化开(storefront.css 的 is-moving),看不到整块的硬边
           reader.classList.add('is-moving');
-          leaving = reader.animate([{ opacity: 1, transform: 'none', '--sf-feather': '0px' }, { '--sf-feather': `${FEATHER}px`, offset: .3 }, { opacity: 0, transform: 'translateY(40px)', '--sf-feather': `${FEATHER}px` }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+          leaving = reader.animate([{ opacity: 1, transform: 'none', '--sf-feather': '0px' }, { '--sf-feather': `${FEATHER}px`, offset: .3 }, { opacity: 0, transform: 'translateY(24px)', '--sf-feather': `${FEATHER}px` }], { duration: 170, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
           void leaving.finished.then(() => { leaving?.cancel(); done(); }, () => undefined);
         }
       }
@@ -503,14 +503,14 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.round(duration * .7), delay, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' });
     };
     if (how === 'open') {
-      play(reader, 72, 460);
+      play(reader, 40, 300);
       // 升起时整块的上边和左右边是羽化的，快落定、已经不透明时才收成直边(storefront.css 的 is-moving)
       reader.classList.add('is-moving');
-      void reader.animate([{ '--sf-feather': `${FEATHER}px` }, { '--sf-feather': `${FEATHER}px`, offset: .25 }, { '--sf-feather': '0px' }], { duration: 360, easing: 'cubic-bezier(.4,0,.2,1)' })
+      void reader.animate([{ '--sf-feather': `${FEATHER}px` }, { '--sf-feather': `${FEATHER}px`, offset: .2 }, { '--sf-feather': '0px' }], { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)' })
         .finished.then(() => { if (!leaving) reader.classList.remove('is-moving'); }, () => undefined);
       // 正文比封面晚一点到
-      reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)').forEach(part => play(part, 24, 420, 60));
-    } else play(target, how === 'back' ? -24 : 36, 460);
+      reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)').forEach(part => play(part, 16, 280, 40));
+    } else play(target, how === 'back' ? -16 : 24, 300);
   }
   /**
    * 返回按钮放不放得下字：文章左边的留白(从内容左边到文章左边)装不下整个 pill 时收成圆形(storefront.css 的 is-compact)。
