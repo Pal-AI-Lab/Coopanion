@@ -3,7 +3,7 @@
  * themselves (`[typed]` events, delivered with `preempt`); the pet's lines show as the bubbles the pet
  * itself draws, its questions can be answered here, and the tool steps between two lines fold into
  * one row. More than three of those rows in a row, or of notes on what the person did (touches,
- * figure changes; not a fall or a figure that failed to load), fold into one more; the bot's rows
+ * figure changes, falls; not a figure that failed to load), fold into one more; the bot's rows
  * and the person's notes never share a run.
  * Messages the bot has not taken in yet wait above the composer, where they can be sent at once
  * (`interrupt`) or taken back.
@@ -410,9 +410,9 @@ async function mount(ctx: PageContext): Promise<void> {
       if (it.kind === 'touch' || it.kind === 'figure') {
         const line = it.kind === 'touch' ? (it.touch ? S.touch(it.touch, bot) : it.text ?? '') : S.figure(it.figure.kind, localName(it.figure.name), bot);
         const text = it.kind === 'figure' && it.figure.reason ? S.figureWhy(line, it.figure.reason) : line;
-        // a fall the pet took on its own and a figure that did not load were not the person's doing:
-        // shown alone, never counted in a run of theirs
-        const mine = it.kind === 'touch' ? it.touch?.kind !== 'crash' : it.figure.kind !== 'failed';
+        // a figure that did not load was not the person's doing: shown alone, never counted in a run
+        // of theirs. A fall goes with the touches around it
+        const mine = it.kind === 'touch' || it.figure.kind !== 'failed';
         const note = ui.h('div', 'chat-note');
         note.append(icon(doc, it.kind === 'touch' ? 'tap' : mine ? 'shirt' : 'warning'), ui.h('span', null, text));
         if (!mine) { flushRun(); aside(note); continue; }
