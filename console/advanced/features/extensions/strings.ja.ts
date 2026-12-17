@@ -53,6 +53,8 @@ export const S: Partial<typeof en> = {
     certified: "認証済みを優先",
     rating: '評価',
     downloads: 'ダウンロード数（30 日）',
+    hot: '直近 2 週間のダウンロード数',
+    rising: '急上昇',
     date: '最近の公開',
     name: '名前',
   },

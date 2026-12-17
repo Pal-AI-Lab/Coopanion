@@ -50,10 +50,20 @@ export function wilsonLower(up: number, down: number): number {
   return (p + z2 / (2 * n) - z * Math.sqrt((p * (1 - p) + z2 / (4 * n)) / n)) / (1 + z2 / n);
 }
 
-const age = (stats: Stats, name: string, now: number) => {
+const age = (stats: Pick<Stats, 'created'>, name: string, now: number) => {
   const created = stats.created.get(name);
   return created ? now - Date.parse(created) : Infinity;
 };
+
+/**
+ * 上升的倍数：最近 14 天比再往前 14 天，前一段按至少 RISING_FLOOR 算；首发不满 28 天、最近 14 天不到 RISING_MIN 次的
+ * 不算上升(0)。「全部」页按上升最快排序也用它。
+ */
+export function risingValue(stats: Pick<Stats, 'recent' | 'previous' | 'created'>, name: string, now: number): number {
+  const recent = stats.recent.get(name) ?? 0;
+  if (recent < RISING_MIN || age(stats, name, now) < 2 * WINDOW_DAYS * DAY_MS) return 0;
+  return recent / Math.max(stats.previous.get(name) ?? 0, RISING_FLOOR);
+}
 const byName = (a: Ranked, b: Ranked) => a.hit.name.localeCompare(b.hit.name);
 
 /** 一个榜单的前 `limit` 名。 */
@@ -65,8 +75,7 @@ export function chart<H extends RankHit>(kind: ChartKind, hits: readonly H[], st
       ranked = hits.filter(hit => recent(hit) > 0).map(hit => ({ hit, value: recent(hit) }));
       break;
     case 'rising':
-      ranked = hits.filter(hit => recent(hit) >= RISING_MIN && age(stats, hit.name, now) >= 2 * WINDOW_DAYS * DAY_MS)
-        .map(hit => ({ hit, value: recent(hit) / Math.max(stats.previous.get(hit.name) ?? 0, RISING_FLOOR) }))
+      ranked = hits.map(hit => ({ hit, value: risingValue(stats, hit.name, now) }))
         .filter(entry => entry.value > 1);
       break;
     case 'new':

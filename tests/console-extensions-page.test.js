@@ -507,6 +507,22 @@ describe('arrangeHits', () => {
     expect(sorted).toEqual(['positive', 'z-zero', 'a-unknown', 'b-unknown']);
     expect(arrangeHits(hits, opts({ minDownloads: 1 })).shown.map(h => h.name)).toEqual(['positive']);
   });
+  it('sorts as the charts do: two-week downloads, rising only for packages a month old, and votes by their lower bound', () => {
+    const day = 86_400_000, end = Date.parse('2026-12-16T23:59:59Z'), at = days => new Date(end - days * day).toISOString();
+    const hits = [hit({ name: 'old-steady', rating: { up: 40, down: 4 } }), hit({ name: 'old-climbing', rating: { up: 2, down: 0 } }), hit({ name: 'fresh', rating: { up: 0, down: 0 } })];
+    const trend = {
+      recent: new Map([['old-steady', 900], ['old-climbing', 300], ['fresh', 2000]]),
+      previous: new Map([['old-steady', 800], ['old-climbing', 30], ['fresh', 0]]),
+      created: new Map([['old-steady', at(200)], ['old-climbing', at(90)], ['fresh', at(5)]]),
+      end,
+    };
+    const order = sort => arrangeHits(hits, opts({ sort, trend, pageSize: 10 })).shown.map(h => h.name);
+    expect(order('hot')).toEqual(['fresh', 'old-steady', 'old-climbing']);
+    // A package out for less than 28 days has nothing to rise from, however many downloads it has.
+    expect(order('rising')).toEqual(['old-climbing', 'old-steady', 'fresh']);
+    // Two votes, both up, still rank below forty up and four down.
+    expect(order('rating')).toEqual(['old-steady', 'old-climbing', 'fresh']);
+  });
   it('筛选看名字、描述与关键字;隐藏已安装是另一道', () => {
     const hits = [
       hit({ name: 'alpha', description: '甲' }),
@@ -1258,9 +1274,11 @@ describe('World library and catalog', () => {
     expect([...root.querySelectorAll('.sf-category')].map(card => card.dataset.category)).toEqual(['chat', 'game']);
     // No page title; each category is a colour block with its picture, then the words.
     expect(root.querySelector('.sf-categories h2')).toBe(null);
-    expect(root.querySelector('.sf-category[data-category="game"]').dataset.tone).toBe('amber');
+    expect(root.querySelector('.sf-category[data-category="game"]').dataset.tone).toBe('lilac');
     expect(root.querySelector('.sf-category[data-category="game"] .sf-category-art svg')).not.toBe(null);
     expect(root.querySelector('.sf-category[data-category="game"] .sf-category-name').textContent).toBe('玩游戏');
+    // The card says nothing about how many packages it holds.
+    expect(root.querySelector('.sf-category').textContent).not.toMatch(/\d/);
     root.querySelector('.sf-category[data-category="game"]').click();
     window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect(current()).toBe(3); expect(shown()).toEqual(['sf-all']);
@@ -1272,6 +1290,14 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.sf-charts .seg')).toBe(null);
     expect([...root.querySelectorAll('.sf-charts .sf-rank-shelf')].map(box => box.dataset.chart)).toEqual(['hot', 'rising', 'new', 'rated']);
     expect(root.querySelector('.sf-charts [data-chart="rated"] .sf-shelf-title').textContent).toBe('好评');
+    // No counting window and no figures on the cards; the title leads to the catalog sorted the chart's way.
+    expect(root.querySelector('.sf-charts .sf-shelf-sub')).toBe(null);
+    expect(root.querySelector('.sf-charts .sf-more')).toBe(null);
+    root.querySelector('.sf-charts [data-chart="rated"] .sf-shelf-link').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(current()).toBe(3);
+    expect(root.querySelector('.world-catalog-actions select').value).toBe('rating');
+    expect(root.querySelector('.world-catalog-categories [data-category="all"]').getAttribute('aria-pressed')).toBe('true');
   });
   it('opens a 「正在发生」 card as an article with the install button inside, and closes it with Escape', async () => {
     const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
@@ -1379,7 +1405,13 @@ describe('World library and catalog', () => {
     const hits = [{ ...HITS.hits[0], tags: ['im', 'experimental'] }, { ...HITS.hits[1], tags: ['game'] }];
     const { root } = await openWorlds({ hits: { hits, index } });
     const category = id => root.querySelector(`.world-catalog-categories [data-category="${id}"]`);
-    expect(category('game').querySelector('.extension-tag-count').textContent).toBe('1');
+    // The categories run in one row above the list, each with its icon; the sidebar keeps the other filters.
+    expect(category('game').closest('.world-catalog-chipbar')).not.toBe(null);
+    // The row sits right above the search field.
+    expect(category('game').closest('.world-catalog-chipbar').nextElementSibling.classList.contains('extension-toolbar')).toBe(true);
+    expect(root.querySelector('.world-catalog-filters .world-catalog-categories')).toBe(null);
+    expect(category('game').querySelector('svg')).not.toBe(null);
+    expect(category('game').textContent).toBe('玩游戏');
     expect(category('streaming').hidden).toBe(true);
     const sidebarTags = [...root.querySelectorAll('.world-catalog-filters .extension-tagbar .extension-tag')].map(tag => tag.textContent);
     expect(sidebarTags.some(text => text.startsWith('游戏') || text.startsWith('即时通讯'))).toBe(false);

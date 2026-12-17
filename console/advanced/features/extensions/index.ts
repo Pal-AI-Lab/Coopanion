@@ -1,7 +1,7 @@
 /** 扩展管理页。扩展信息与运行状态由服务端提供；安装、卸载后需重启进程才能生效。World 与供应商页面共用内容。 */
 
 import { get, post, pickPath } from '../../../base/api.ts';
-import { icon, brandMark, cooFigure, COO_FACE_NAMES } from '../../../base/ui/icons.ts';
+import { icon, brandMark, cooFigure, COO_FACE_NAMES, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { dialogEnvironment, notice } from '../../../base/ui/index.ts';
 import { drawer } from '../../../base/ui/overlay.ts';
 import { renderMarkdown } from './markdown.ts';
@@ -9,6 +9,7 @@ import { gallery, takeImages } from './gallery.ts';
 import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
 import { CATALOG_CATEGORY_IDS, inCatalogCategory, isFunctionTag, type CatalogCategory } from './catalog.ts';
+import { risingValue, wilsonLower } from './storefront/rank.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
 import { fold, measureReflow, motionLevel } from '../../../base/motion.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
@@ -268,10 +269,21 @@ export interface PackageDetailView {
 
 /**
  * 结果的排序口径。
- * `certified` 先排认证,其余按名字;`rating` 按喜欢减不喜欢。
+ * `certified` 先排认证,其余按名字;`rating` 按赞占比的置信下界(和榜单的好评榜一样);
+ * `hot`、`rising` 按两周下载统计(`trend`),和榜单的热门、上升最快一样，统计没到时 `hot` 按近 30 天下载量。
  */
-export type HitSort = 'certified' | 'downloads' | 'date' | 'name' | 'rating';
-const HIT_SORTS: readonly HitSort[] = ['certified', 'name', 'date', 'downloads', 'rating'];
+export type HitSort = 'certified' | 'downloads' | 'hot' | 'rising' | 'date' | 'name' | 'rating';
+const HIT_SORTS: readonly HitSort[] = ['certified', 'name', 'date', 'downloads', 'hot', 'rising', 'rating'];
+/** 「全部」页顶上类别条每个类别的小图标 */
+const CATEGORY_ICONS: Record<CatalogCategory, ConsoleIconName> = {
+  all: 'list', chat: 'message', game: 'gamepad', streaming: 'play', companion: 'heart', media: 'mic',
+  creative: 'palette', web: 'globe', computer: 'monitor', diagnostics: 'activity', other: 'boxes',
+};
+/** 只有 World 扩展市场有两周下载统计，别的类别不给按热门、上升最快排 */
+const TREND_SORTS: readonly HitSort[] = ['hot', 'rising'];
+
+/** 两周下载统计(榜单用的那一份):最近 14 天、再往前 14 天的下载量，首发时间，统计截止的时刻。 */
+export interface DownloadTrend { recent: ReadonlyMap<string, number>; previous: ReadonlyMap<string, number>; created: ReadonlyMap<string, string>; end: number }
 
 export interface ArrangeOptions {
   filter: string;
@@ -279,6 +291,8 @@ export interface ArrangeOptions {
   tagLabel?: (id: string) => string | undefined;
   hideInstalled: boolean;
   sort: HitSort;
+  /** `hot`、`rising` 排序用的两周下载统计 */
+  trend?: DownloadTrend;
   page: number;
   pageSize: number;
   /** 选中的标签,包要全部带上才算命中 */
@@ -353,7 +367,9 @@ export function arrangeHits(
     if (rank === undefined) return false;
     ranks.set(h, rank); return true;
   });
-  const score = (h: SearchHitView) => h.rating ? h.rating.up - h.rating.down : -Infinity;
+  const score = (h: SearchHitView) => h.rating ? wilsonLower(h.rating.up, h.rating.down) : -1;
+  const trend = opts.trend, recent = (h: SearchHitView) => trend ? trend.recent.get(h.name) ?? 0 : h.downloads.month ?? -1;
+  const rising = (h: SearchHitView) => trend ? risingValue(trend, h.name, trend.end) : 0;
   matched.sort((a, b) => {
     const ahead = (ranks.get(b) ?? 0) - (ranks.get(a) ?? 0);
     if (ahead) return ahead;
@@ -361,6 +377,8 @@ export function arrangeHits(
       case 'certified': return Number(!!b.certified) - Number(!!a.certified) || a.name.localeCompare(b.name);
       case 'rating': return score(b) - score(a) || (b.rating?.up ?? 0) - (a.rating?.up ?? 0) || a.name.localeCompare(b.name);
       case 'downloads': return (b.downloads.month ?? -1) - (a.downloads.month ?? -1) || a.name.localeCompare(b.name);
+      case 'hot': return recent(b) - recent(a) || a.name.localeCompare(b.name);
+      case 'rising': return rising(b) - rising(a) || recent(b) - recent(a) || a.name.localeCompare(b.name);
       // 发布时间是 ISO 串,按串比就是按时间比;没有日期的排在最后
       case 'date': return (b.date ?? '').localeCompare(a.date ?? '') || a.name.localeCompare(b.name);
       default: return a.name.localeCompare(b.name);
@@ -487,8 +505,10 @@ export interface MarketAccess {
   control(hit: ListedHit, anchor: Anchor): HTMLButtonElement;
   /** The package's icon, or the Cortico mark when it has none or it fails to load. */
   avatar(hit: SearchHitView): HTMLElement;
-  /** Shows the catalog with `filter` applied and every other filter and the search cleared. */
-  showCatalog(filter: { category?: CatalogCategory; certified?: boolean }): void;
+  /** Shows the catalog with `filter` applied and every other filter and the search cleared; `sort` changes the order too. */
+  showCatalog(filter: { category?: CatalogCategory; certified?: boolean; newOnly?: boolean; sort?: HitSort }): void;
+  /** Hands over the two-week download counts the charts use, so the catalog can sort as they do. */
+  setTrend(trend: DownloadTrend): void;
 }
 
 type ExtensionContext = Pick<FeatureContext, 'ui' | 'lifecycle' | 'capabilities'> & { doc: Document };
@@ -518,12 +538,14 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   if (root) try {
     const saved = JSON.parse(win.sessionStorage.getItem(storageKey) ?? '{}');
     for (const kind of categories) if (saved[kind]) Object.assign(states[kind], saved[kind], { hits: [], fetched: false, generation: 0, messages: {} });
-    for (const kind of categories) if (!HIT_SORTS.includes(states[kind].sort)) states[kind].sort = 'certified';
+    for (const kind of categories) if (!HIT_SORTS.includes(states[kind].sort) || (kind !== 'world' && TREND_SORTS.includes(states[kind].sort))) states[kind].sort = 'certified';
     for (const kind of categories) if (!CATALOG_CATEGORY_IDS.includes(states[kind].catalogCategory)) states[kind].catalogCategory = 'all';
   } catch { /* Storage can be disabled by the browser. */ }
   /** 注意事项 the viewer excludes. They outlast the session and apply to both markets. */
   const exclusionsKey = 'cortico.extensions.exclusions.v1:' + win.location.origin;
   let exclusions: string[] = [];
+  /** 市场首页拿到的两周下载统计，按热门、上升最快排序时用 */
+  let trend: DownloadTrend | undefined;
   try { const saved: unknown = JSON.parse(win.localStorage.getItem(exclusionsKey) ?? '[]'); if (Array.isArray(saved)) exclusions = saved.filter((id): id is string => typeof id === 'string'); } catch { /* Storage can be disabled by the browser. */ }
   const saveExclusions = () => { try { win.localStorage.setItem(exclusionsKey, JSON.stringify(exclusions)); } catch { /* Optional browser state. */ } };
   let installed: ExtensionView[] = [];
@@ -921,13 +943,15 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     control: (hit, anchor) => installControl(hit, kind, { anchor, onInstalled: () => { if (workspace) workspace.reveal(hit.name); else details(hit.name); } }),
     avatar: hit => { const local = installed.find(item => item.name === hit.name); return packageAvatar(hit.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)); },
     // As a category picked in the catalog does, it starts without exclusions.
-    showCatalog: ({ category = 'all', certified = false }) => {
+    showCatalog: ({ category = 'all', certified = false, newOnly = false, sort }) => {
       if (exclusions.length) { exclusions = []; saveExclusions(); }
-      clearFilters(false, category, certified);
+      if (sort) states[kind].sort = sort;
+      clearFilters(false, category, certified, newOnly);
     },
+    setTrend: value => { trend = value; if (TREND_SORTS.includes(states[kind].sort)) renderMarket(); },
   };
-  function clearFilters(keepQuery = false, category: CatalogCategory = 'all', certified = false) {
-    Object.assign(states[kind], { catalogCategory: category, installation: 'all', filter: keepQuery ? states[kind].filter : '', tags: [], officialOnly: false, certifiedOnly: certified, newOnly: false, author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, page: 0 });
+  function clearFilters(keepQuery = false, category: CatalogCategory = 'all', certified = false, newOnly = false) {
+    Object.assign(states[kind], { catalogCategory: category, installation: 'all', filter: keepQuery ? states[kind].filter : '', tags: [], officialOnly: false, certifiedOnly: certified, newOnly, author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, page: 0 });
     save(); render();
   }
   const tagLabel = (id: string) => marketIndex.tags[id]?.label;
@@ -1500,7 +1524,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const back = leaving ? places.get(key) : undefined;
     if (back) state.page = Math.floor(back.index / pageSize());
     const terms = searchTerms(state.filter);
-    const arrange: ArrangeOptions = { filter: state.filter, tagLabel, sort: state.sort, hideInstalled: state.installation === 'available', page: state.page, pageSize: pageSize(), tags: state.tags, officialOnly: state.officialOnly, certifiedOnly: state.certifiedOnly, newOnly: state.newOnly, ...advancedFilters(state) };
+    const arrange: ArrangeOptions = { filter: state.filter, tagLabel, sort: state.sort, trend, hideInstalled: state.installation === 'available', page: state.page, pageSize: pageSize(), tags: state.tags, officialOnly: state.officialOnly, certifiedOnly: state.certifiedOnly, newOnly: state.newOnly, ...advancedFilters(state) };
     const result = arrangeHits(hits, arrange); if (state.fetched) state.page = result.page;
     if (result.matched) emptyFace = undefined;
     if (clearButton) clearButton.disabled = !filtersActive(state);
@@ -2063,7 +2087,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     for (const area of [...workspace ? [] : ['restart'], 'updates', 'index']) { messageNodes[area] = ui.msgline(); messageNodes[area].setAttribute('role', 'status'); }
     const filters = ui.rowbar(); filters.classList.add('extension-toolbar');
     const clear = clearButton = ui.button('', { onClick: () => clearFilters() }); clear.classList.add('extension-clear'); clear.append(icon(doc, 'close'), ui.h('span', '', S.clearFilters));
-    filters.append(ui.input({ type: 'search', value: state.filter, placeholder: S.filterPlaceholder, onInput: value => { state.filter = value; state.page = 0; renderMarket(); save(); } }), ui.select({ value: state.sort, options: HIT_SORTS.map(value => ({ value, label: S.sortLabel[value] })), onChange: value => { state.sort = value as HitSort; state.page = 0; renderMarket(); save(); } }), sizePicker(), clear, ui.button(S.refresh, { onClick: () => { void replayCards(Promise.all([load(), search(kind)])); void checkUpdates(); } }));
+    filters.append(ui.input({ type: 'search', value: state.filter, placeholder: S.filterPlaceholder, onInput: value => { state.filter = value; state.page = 0; renderMarket(); save(); } }), ui.select({ value: state.sort, options: HIT_SORTS.filter(value => kind === 'world' || !TREND_SORTS.includes(value)).map(value => ({ value, label: S.sortLabel[value] })), onChange: value => { state.sort = value as HitSort; state.page = 0; renderMarket(); save(); } }), sizePicker(), clear, ui.button(S.refresh, { onClick: () => { void replayCards(Promise.all([load(), search(kind)])); void checkUpdates(); } }));
     const advancedToggle = ui.h('button', 'extension-advanced-toggle' + (state.advanced ? ' is-open' : ''), S.advancedSearch) as HTMLButtonElement; advancedToggle.type = 'button';
     advancedToggle.setAttribute('aria-expanded', String(state.advanced)); advancedToggle.setAttribute('aria-controls', 'extension-advanced');
     advancedToggle.addEventListener('click', () => {
@@ -2141,19 +2165,38 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       };
       syncFilterLayout(); toggle.setAttribute('aria-controls', side.id);
       filters.insertBefore(toggle, clear);
-      const categoryList = ui.h('div', 'world-catalog-categories');
+      // 类别在搜索栏上方横着一排(照 App Store 的分类条);放不下时两头有翻页的竖条，和市场货架的一样(storefront.css)
+      const categoryList = ui.h('div', 'world-catalog-categories'); categoryList.setAttribute('role', 'group'); categoryList.setAttribute('aria-label', S.catalogCategory);
       const categoryButtons = CATALOG_CATEGORY_IDS.map(value => {
-        const button = ui.button(S.catalogCategories[value], { onClick: () => selectCategory(value) });
-        button.dataset.category = value; button.append(ui.h('span', 'extension-tag-count')); categoryList.append(button);
+        const button = ui.button('', { onClick: () => selectCategory(value) });
+        button.dataset.category = value; button.replaceChildren(icon(doc, CATEGORY_ICONS[value]), ui.h('span', '', S.catalogCategories[value]));
+        categoryList.append(button);
         return button;
       });
+      const chipArrow = (dir: -1 | 1) => {
+        const label = (dir < 0 ? S.prevPage : S.nextPage).replace(/[‹›]/g, '').trim();
+        const button = ui.h('button', `sf-edge-arrow ${dir < 0 ? 'is-prev' : 'is-next'}`) as HTMLButtonElement; button.type = 'button';
+        button.setAttribute('aria-label', label); button.title = label; button.append(icon(doc, dir < 0 ? 'chevron-left' : 'chevron-right'));
+        button.addEventListener('click', () => categoryList.scrollBy({ left: dir * categoryList.clientWidth * .8, behavior: motionLevel(win) === 'low' ? 'auto' : 'smooth' }), { signal });
+        return button;
+      };
+      const chipPrev = chipArrow(-1), chipNext = chipArrow(1);
+      const paintChipArrows = () => {
+        chipPrev.disabled = categoryList.scrollLeft < 4;
+        chipNext.disabled = categoryList.scrollLeft + categoryList.clientWidth > categoryList.scrollWidth - 4;
+        chipBar.classList.toggle('can-prev', !chipPrev.disabled); chipBar.classList.toggle('can-next', !chipNext.disabled);
+      };
+      const chipBar = ui.h('div', 'world-catalog-chipbar'); chipBar.append(categoryList, chipPrev, chipNext);
+      categoryList.addEventListener('scroll', paintChipArrows, { passive: true, signal });
+      if (win.ResizeObserver) { const size = new win.ResizeObserver(paintChipArrows); size.observe(categoryList); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
       paintCategories = () => {
         for (const button of categoryButtons) {
           const value = button.dataset.category as CatalogCategory, count = catalogHits(state).filter(hit => inCatalogCategory(hit.tags, value)).length;
           button.setAttribute('aria-pressed', String(state.catalogCategory === value));
-          button.querySelector('.extension-tag-count')!.textContent = state.fetched ? String(count) : '';
           button.hidden = state.fetched && !count && value !== 'all' && state.catalogCategory !== value;
         }
+        chipBar.hidden = categoryButtons.every(button => button.dataset.category === 'all' || button.hidden);
+        win.requestAnimationFrame(paintChipArrows);
       };
       for (const [button, mark, label] of [[advancedToggle, 'sliders', S.advancedSearch], [registryToggle, 'globe', S.registryLabel]] as const) {
         button.classList.add('world-catalog-toggle'); button.replaceChildren(icon(doc, mark));
@@ -2182,12 +2225,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         value: state.installation, onSelect: value => { state.installation = value as CategoryState['installation']; state.page = 0; renderMarket(); save(); },
       });
       installation.el.classList.add('world-catalog-installation');
-      side.append(installation.el, ui.h('h3', '', S.catalogCategory), categoryList, tagBar);
+      side.append(installation.el, tagBar);
       const manualFold = ui.h('details', 'world-manual') as HTMLDetailsElement; manualFold.addEventListener('toggle', showProblems, { signal }); manualFold.append(ui.h('summary', '', S.manual), manual.body);
       manualFold.open = manualOpen;
       scrollRoot.replaceChildren(messageNodes.list, activeBar, marketGrid, marketPager, manualFold);
       body.append(side, scrollRoot);
-      panel.append(filters, advanced, registryPanel, messageNodes.updates, messageNodes.index, body);
+      panel.append(chipBar, filters, advanced, registryPanel, messageNodes.updates, messageNodes.index, body);
     }
     for (const [area, value] of Object.entries(state.messages)) if (messageNodes[area]) { messageNodes[area].textContent = value.text; messageNodes[area].className = 'msgline' + (value.bad ? ' bad' : ''); }
     paintListProblems(); paintRestartNote();

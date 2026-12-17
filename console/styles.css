@@ -2139,13 +2139,23 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-catalog-installation{display:flex;width:100%;margin:0 0 16px}
 .world-catalog-installation>*{flex:1 1 0;min-width:0;padding-inline:4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .world-catalog-filters h3{margin:0 0 8px;padding:0 10px;line-height:18px;font-size:11px;color:var(--ink-dim);font-weight:500}
-.world-catalog-categories{display:flex;flex-direction:column;gap:2px;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:16px}
-.world-catalog-categories .btn{display:flex;align-items:center;width:100%;justify-content:flex-start;text-align:left;border:0;background:transparent;color:var(--ink-soft);font-size:12.5px;min-height:32px;padding:6px 10px;border-radius:8px}
-.world-catalog-categories .btn:hover{background:var(--hover);color:var(--ink)}
-.world-catalog-categories .btn .extension-tag-count{margin-left:auto;padding-left:8px;font-size:11px;font-weight:400;color:var(--ink-dim)}
+/* 类别条：搜索栏上方横着一排，放不下时左右翻(翻页竖条和两头渐隐在 storefront.css 的市场样式里) */
+.world-catalog-chipbar{position:relative;isolation:isolate;min-width:0;margin:2px 0 14px}
+.world-catalog-chipbar[hidden]{display:none}
+.world-catalog-categories{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:-6px -4px -10px;padding:6px 4px 10px}
+.world-catalog-categories::-webkit-scrollbar{display:none}
+.world-catalog-categories .btn{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:6px 14px 6px 11px;border:0;border-radius:10px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2),0 2px 6px -3px rgb(0 0 0/.2);color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap}
+.world-catalog-categories .btn:hover{background:var(--sheet-2)}
 .world-catalog-categories .btn[hidden]{display:none}
+.world-catalog-categories .btn .icon{flex:none;width:16px;height:16px;stroke-width:2.1;color:var(--chip-tone,var(--ink-soft))}
+.world-catalog-categories .btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--sheet));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
+.world-catalog-categories .btn[aria-pressed=true] .icon{color:var(--accent)}
+/* 图标的颜色和分类页色块的色调对上(storefront/category-art.ts) */
+.world-catalog-categories :is([data-category=chat],[data-category=media],[data-category=diagnostics]){--chip-tone:#5f9a78}
+.world-catalog-categories :is([data-category=game],[data-category=creative],[data-category=other]){--chip-tone:#8a72c8}
+.world-catalog-categories :is([data-category=streaming],[data-category=computer]){--chip-tone:#d9774b}
+.world-catalog-categories :is([data-category=companion],[data-category=web]){--chip-tone:#c49a22}
 .world-catalog-filters .extension-tagbar .extension-tag-row{margin-bottom:14px}
-.world-catalog-categories .btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 8%,transparent);color:var(--accent);font-weight:600}
 .world-catalog-filters .extension-tagbar-label{display:block;padding:0 10px;line-height:18px;font-size:11px}
 .world-catalog-filters .extension-tagbar{display:block;margin:0 0 20px;padding:0;border:0}
 .world-catalog-filters .extension-tag-row{display:flex;flex-direction:column;align-items:stretch;gap:2px;max-height:none;overflow:visible;margin-top:8px}

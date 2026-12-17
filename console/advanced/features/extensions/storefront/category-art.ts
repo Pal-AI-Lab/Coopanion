@@ -1,91 +1,111 @@
 /**
- * 分类页每个类别的色块插画：一个色调的底，上面一幅线条插画。只用四个色调(storefront.css 的 data-tone),
- * 同色调的类别靠插画区分。图形按 200×120 画，线宽、圆角统一；颜色全在样式表里：
- * `p` 纸色填充加描边，`m` 中间色填充加描边，`i` 实心深色，`l` 只描边，`lm` 中间色描边，`bg` 角上的淡色圆。
+ * 分类页每个类别的色块图形：一个色调的底，右下角一组单色调的渐变图形，会被卡片边缘裁掉一部分。
+ * 只用四个色调(storefront.css 的 data-tone),每个色调两种颜色，图形从左上的浅色渐到右下的深色。
+ * 图形按 200×200 画、贴卡片右下角，可以画出这个框；`s` 粗描边，`t` 细描边，`f` 实心，`h` 淡的光晕，
+ * `b` 底色填充加描边(压住后面的图形),`w` 底色描边(画在实心上的勾)。
  */
 import type { CatalogCategory } from '../catalog.ts';
 
-export type CategoryTone = 'green' | 'blue' | 'amber' | 'plum';
-type Shape = [tag: 'rect' | 'circle' | 'ellipse' | 'path' | 'line', cls: string, attrs: Record<string, string | number>];
+export type CategoryTone = 'green' | 'lilac' | 'peach' | 'yellow';
+type Shape = [tag: 'rect' | 'circle' | 'ellipse' | 'path', cls: string, attrs: Record<string, string | number>];
 
-const r = (cls: string, x: number, y: number, width: number, height: number, rx: number, extra: Record<string, string | number> = {}): Shape => ['rect', cls, { x, y, width, height, rx, ...extra }];
+const r = (cls: string, x: number, y: number, width: number, height: number, rx: number): Shape => ['rect', cls, { x, y, width, height, rx }];
 const c = (cls: string, cx: number, cy: number, radius: number): Shape => ['circle', cls, { cx, cy, r: radius }];
+const e = (cls: string, cx: number, cy: number, rx: number, ry: number): Shape => ['ellipse', cls, { cx, cy, rx, ry }];
 const p = (cls: string, d: string): Shape => ['path', cls, { d }];
-const l = (cls: string, x1: number, y1: number, x2: number, y2: number): Shape => ['line', cls, { x1, y1, x2, y2 }];
 /** 四角星的闪光 */
 const spark = (cls: string, x: number, y: number, s: number): Shape => p(cls, `M${x} ${y - s}Q${x + s * .18} ${y - s * .18} ${x + s} ${y}Q${x + s * .18} ${y + s * .18} ${x} ${y + s}Q${x - s * .18} ${y + s * .18} ${x - s} ${y}Q${x - s * .18} ${y - s * .18} ${x} ${y - s}Z`);
+/** 等轴的立方体：六边形外框加中间的 Y */
+function cube(x: number, y: number, s: number): Shape {
+  const w = s * .866, h = s / 2;
+  return p('s', `M${x} ${y - s}L${x + w} ${y - h}L${x + w} ${y + h}L${x} ${y + s}L${x - w} ${y + h}L${x - w} ${y - h}ZM${x - w} ${y - h}L${x} ${y}L${x + w} ${y - h}M${x} ${y}L${x} ${y + s}`);
+}
 
 export const CATEGORY_TONES: Record<Exclude<CatalogCategory, 'all'>, CategoryTone> = {
-  chat: 'blue', web: 'blue', computer: 'blue',
-  companion: 'green', diagnostics: 'green', other: 'green',
-  game: 'amber', creative: 'amber',
-  streaming: 'plum', media: 'plum',
+  chat: 'green', game: 'lilac', streaming: 'peach', companion: 'yellow', media: 'green',
+  creative: 'lilac', web: 'yellow', computer: 'peach', diagnostics: 'green', other: 'lilac',
 };
 
 const ART: Record<Exclude<CatalogCategory, 'all'>, Shape[]> = {
-  // 两个对话气泡，一个在打字
+  // 两个对话气泡
   chat: [
-    p('p', 'M62 70L55 91L82 74'), r('p', 46, 28, 78, 48, 15), c('i', 72, 52, 3.6), c('i', 85, 52, 3.6), c('i', 98, 52, 3.6),
-    p('m', 'M146 80L156 98L133 86'), r('m', 104, 52, 58, 36, 12), l('l', 116, 65, 148, 65), l('l', 116, 75, 136, 75),
+    r('f', 112, 116, 124, 92, 34),
+    p('b', 'M66 40H134A36 36 0 0 1 170 76V94A36 36 0 0 1 134 130H86L58 154L62 127A36 36 0 0 1 30 94V76A36 36 0 0 1 66 40Z'),
+    c('f', 72, 85, 8), c('f', 100, 85, 8), c('f', 128, 85, 8),
   ],
   // 手柄
   game: [
-    r('p', 48, 40, 104, 50, 25), r('i', 64, 61, 22, 7, 2), r('i', 71.5, 53.5, 7, 22, 2),
-    c('m', 124, 58, 5.5), c('i', 137, 71, 5.5), l('l', 94, 50, 106, 50), spark('m', 164, 30, 9), spark('p', 38, 30, 6),
+    r('s', 22, 74, 210, 112, 56), r('f', 50, 122, 46, 15, 5), r('f', 65.5, 106.5, 15, 46, 5),
+    c('f', 150, 116, 11), c('f', 178, 142, 11), spark('h', 150, 36, 18), spark('f', 192, 52, 9),
   ],
-  // 直播画面：播放键、直播标记和信号
+  // 一圈圈往外传的信号，最里面是播放键
   streaming: [
-    r('p', 46, 28, 108, 66, 11), p('m', 'M91 47L115 61L91 75Z'), r('i', 56, 37, 28, 12, 6), c('p', 63, 43, 2.4),
-    p('l', 'M160 26a12 12 0 0 1 12 12'), p('l', 'M160 16a22 22 0 0 1 22 22'),
+    e('s', 84, 112, 60, 80), e('s', 150, 112, 42, 58), e('s', 198, 112, 28, 40),
+    p('f', 'M66 92Q66 84 73 88L95 104Q102 110 95 116L73 132Q66 136 66 128Z'),
   ],
-  // 一颗心和闪光
+  // 心和它的光
   companion: [
-    p('m', 'M100 94C70 76 56 62 56 47C56 36 64 28 75 28C87 28 95 36 100 44C105 36 113 28 125 28C136 28 144 36 144 47C144 62 130 76 100 94Z'),
-    c('p', 74, 45, 5), spark('p', 158, 30, 10), spark('p', 42, 78, 7),
+    c('h', 130, 118, 98),
+    p('f', 'M130 176C74 140 56 112 56 86C56 62 73 46 94 46C109 46 122 55 130 68C138 55 151 46 166 46C187 46 204 62 204 86C204 112 186 140 130 176Z'),
+    spark('f', 40, 150, 13), spark('h', 56, 34, 9),
   ],
-  // 话筒和声波
+  // 声波
   media: [
-    r('p', 86, 22, 28, 48, 14), l('lm', 93, 38, 107, 38), l('lm', 93, 47, 107, 47), p('l', 'M74 54a26 26 0 0 0 52 0'), l('l', 100, 80, 100, 95), l('l', 87, 95, 113, 95),
-    l('lm', 52, 54, 52, 68), l('lm', 61, 46, 61, 76), l('lm', 139, 46, 139, 76), l('lm', 148, 54, 148, 68),
+    r('f', 28, 100, 14, 40, 7), r('f', 54, 80, 14, 80, 7), r('f', 80, 55, 14, 130, 7), r('f', 106, 70, 14, 100, 7),
+    r('f', 132, 45, 14, 150, 7), r('f', 158, 75, 14, 90, 7), r('f', 184, 92, 14, 56, 7),
   ],
-  // 调色盘和画笔
+  // 起伏的颜料和一笔
   creative: [
-    p('p', 'M96 28C130 28 150 45 150 63C150 75 140 79 130 77C120 75 113 81 117 89C120 96 112 98 100 98C72 98 50 82 50 63C50 43 69 28 96 28Z'),
-    c('m', 76, 50, 6.5), c('i', 99, 43, 6.5), c('m', 121, 50, 6.5), c('i', 70, 71, 6.5),
-    l('l', 136, 98, 166, 40), c('m', 135, 99, 5),
+    p('h', 'M-20 214C30 160 90 108 152 100C204 94 236 136 236 214Z'),
+    p('s', 'M34 78C70 36 110 112 150 70S206 56 214 80'),
+    c('f', 98, 160, 13), c('f', 140, 144, 9), c('f', 174, 168, 16),
   ],
   // 地球和指针
   web: [
-    c('p', 92, 60, 33), ['ellipse', 'l', { cx: 92, cy: 60, rx: 14, ry: 33 }], l('l', 59, 60, 125, 60), l('lm', 64, 44, 120, 44), l('lm', 64, 76, 120, 76),
-    p('i', 'M120 72L120 104L128 96L134 108L141 105L135 93L146 93Z'),
+    c('s', 150, 134, 78), e('t', 150, 134, 34, 78), p('t', 'M72 134H228'), p('t', 'M84 94Q150 112 216 94'), p('t', 'M84 174Q150 156 216 174'),
+    p('f', 'M18 26L18 88L33 74L44 100L57 94L46 69L67 69Z'),
   ],
-  // 电脑屏幕上叠着两个窗口
+  // 叠着的两个窗口
   computer: [
-    r('p', 56, 24, 88, 58, 8), r('m', 44, 84, 112, 9, 4.5), r('m', 66, 34, 42, 28, 5), l('l', 72, 42, 84, 42), r('p', 94, 46, 40, 26, 5), l('l', 100, 54, 116, 54), l('lm', 100, 62, 124, 62),
+    r('s', 34, 38, 150, 112, 20), c('f', 58, 62, 6), c('f', 78, 62, 6),
+    r('b', 100, 104, 150, 112, 20), r('h', 120, 128, 70, 12, 6), r('h', 120, 152, 100, 12, 6),
   ],
-  // 检查单：心跳线和对勾
+  // 心电图和一个勾
   diagnostics: [
-    r('p', 68, 24, 64, 78, 9), r('m', 87, 17, 26, 13, 5), p('l', 'M78 64h12l6-14l8 27l6-13h18'),
-    c('m', 136, 92, 14), p('l', 'M129.5 92l4.5 4.5l8.5-9'),
+    p('s', 'M-10 124H56L78 74L104 176L128 98L144 124H230'),
+    c('f', 166, 54, 30), p('w', 'M152 55L162 65L181 45'),
   ],
-  // 四个盒子，一个歪着
+  // 连起来的积木
   other: [
-    r('p', 64, 26, 32, 32, 8), r('m', 104, 26, 32, 32, 8), r('m', 64, 66, 32, 32, 8), r('p', 104, 66, 32, 32, 8, { transform: 'rotate(12 120 82)' }), spark('m', 156, 30, 8),
+    p('t', 'M98 52H174M98 172H174M70 80V144M202 80V144'),
+    cube(70, 52, 32), cube(202, 52, 32), cube(70, 172, 32), cube(202, 172, 32),
   ],
 };
 
+let seq = 0;
+
 export function categoryArt(doc: Document, id: Exclude<CatalogCategory, 'all'>) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = doc.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 200 120'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
-  const halo = doc.createElementNS(ns, 'circle');
-  halo.setAttribute('class', 'bg'); halo.setAttribute('cx', '182'); halo.setAttribute('cy', '6'); halo.setAttribute('r', '46');
-  svg.append(halo);
+  const ns = 'http://www.w3.org/2000/svg', uid = `sf-cat-${++seq}`;
+  const el = (tag: string, attrs: Record<string, string | number>) => {
+    const node = doc.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+    return node;
+  };
+  const svg = el('svg', { viewBox: '0 0 200 200', preserveAspectRatio: 'xMaxYMax meet', 'aria-hidden': 'true', focusable: 'false' });
+  // 整幅图共用一个从左上到右下的渐变；光晕是中间浓、往外淡的圆
+  const defs = el('defs', {});
+  const line = el('linearGradient', { id: `${uid}-g`, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 200, y2: 200 });
+  line.append(el('stop', { offset: 0, class: 'k1' }), el('stop', { offset: 1, class: 'k2' }));
+  const glow = el('radialGradient', { id: `${uid}-h` });
+  glow.append(el('stop', { offset: 0, class: 'k1' }), el('stop', { offset: 1, class: 'k0' }));
+  defs.append(line, glow); svg.append(defs);
+  const paint = `url(#${uid}-g)`;
   for (const [tag, cls, attrs] of ART[id]) {
-    const el = doc.createElementNS(ns, tag);
-    el.setAttribute('class', cls);
-    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, String(value));
-    svg.append(el);
+    const node = el(tag, { ...attrs, class: cls });
+    if (cls === 's' || cls === 't' || cls === 'b') node.setAttribute('stroke', paint);
+    if (cls === 'f') node.setAttribute('fill', paint);
+    if (cls === 'h') node.setAttribute('fill', tag === 'circle' ? `url(#${uid}-h)` : paint);
+    svg.append(node);
   }
   return svg;
 }

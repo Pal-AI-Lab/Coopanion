@@ -7,10 +7,9 @@
  */
 import { icon, type ConsoleIconName } from '../../../../base/ui/icons.ts';
 import { motionLevel } from '../../../../base/motion.ts';
-import { LANGUAGE } from '../../../../base/language.ts';
 import type { FeatureContext } from '../../feature.ts';
-import type { ListedHit, MarketAccess } from '../index.ts';
-import { CATALOG_CATEGORY_IDS, inCatalogCategory } from '../catalog.ts';
+import type { HitSort, ListedHit, MarketAccess } from '../index.ts';
+import { CATALOG_CATEGORY_IDS, inCatalogCategory, type CatalogCategory } from '../catalog.ts';
 import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
 import { loadStats } from './data.ts';
@@ -27,6 +26,10 @@ const SECTIONS: readonly { id: Section; icon: ConsoleIconName }[] = [
 ];
 /** 榜单页每个榜单列出的名次(一排横着翻)。 */
 const CHART_SIZE = 30;
+/** 点榜单标题去「全部」页时用的筛选和排序，和这个榜的口径对上 */
+const CHART_CATALOG: Record<ChartKind, { newOnly?: boolean; sort: HitSort }> = {
+  hot: { sort: 'hot' }, rising: { sort: 'rising' }, new: { newOnly: true, sort: 'hot' }, rated: { sort: 'rating' },
+};
 /** 背景渗透在头图下面再铺多远：从头图下沿上方 40px 起，到这里淡回页面底色(storefront.css)。 */
 const GLOW_BELOW = 220;
 /** 发现页货架上的个数。 */
@@ -58,7 +61,6 @@ export interface Storefront {
 /** `root` 放切换条与页面；`page` 是整页(标题与页签所在),发现页头图的背景渗透铺在它里面。 */
 export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, root: HTMLElement, page: HTMLElement): Storefront {
   const doc = root.ownerDocument, win = doc.defaultView!;
-  const numbers = new Intl.NumberFormat(LANGUAGE);
   const smooth = (): ScrollBehavior => motionLevel(win) === 'low' ? 'instant' : 'smooth';
 
   const nav = ui.h('nav', 'sf-nav'); nav.setAttribute('aria-label', S.sectionsLabel); nav.hidden = true;
@@ -169,7 +171,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     if (key === statsFor && (stats || statsError)) return;
     statsLoading = true; statsError = ''; statsFor = key;
     loadStats().then(
-      value => { stats = value; },
+      value => { stats = value; access?.setTrend({ ...value, end: windowEnd(value) }); },
       (err: unknown) => { statsError = err instanceof Error ? err.message : String(err); },
     ).finally(() => { statsLoading = false; if (!signal.aborted) draw(); });
   }
@@ -230,7 +232,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
   /** 一行：图标、名字、一句话，点开详情；右边是安装按钮。`rank` 给出时名字前写名次。 */
   function lockup(hit: ListedHit, rank?: number, meta?: string) {
-    const row = ui.h('div', 'sf-lockup');
+    const row = ui.h('div', 'sf-lockup'); if (rank) row.dataset.rank = String(rank);
     const main = ui.h('button', 'sf-lockup-main'); main.type = 'button';
     const text = ui.h('span', 'sf-lockup-text');
     text.append(ui.h('span', 'sf-lockup-name', title(hit)), ui.h('span', 'sf-lockup-sub', meta ?? hit.description));
@@ -239,15 +241,24 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     row.append(main, getSlot(hit));
     return row;
   }
-  /** 一条货架：标题、可选的「查看全部」,内容横向滚动；左右翻页和头图一样，是贴在两侧留白里的竖条。 */
-  function shelf(heading: string, items: HTMLElement[], opts: { sub?: string; more?: () => void; cls?: string } = {}) {
+  /**
+   * 一条货架：标题、可选的「查看全部」,内容横向滚动；左右翻页和头图一样，是贴在两侧留白里的竖条。
+   * `link` 时没有「查看全部」,标题本身带个箭头，点了做 `more`(榜单页)。
+   */
+  function shelf(heading: string, items: HTMLElement[], opts: { sub?: string; more?: () => void; link?: boolean; cls?: string } = {}) {
     const box = ui.h('section', `sf-shelf ${opts.cls ?? ''}`);
     const head = ui.h('header', 'sf-shelf-head');
     const titles = ui.h('div', 'sf-shelf-titles');
-    titles.append(ui.h('h2', 'sf-shelf-title', heading), ...opts.sub ? [ui.h('p', 'sf-shelf-sub', opts.sub)] : []);
+    const h2 = ui.h('h2', 'sf-shelf-title');
+    if (opts.link && opts.more) {
+      const link = ui.h('button', 'sf-shelf-link'); link.type = 'button';
+      link.append(ui.h('span', '', heading), icon(doc, 'chevron-right')); link.addEventListener('click', opts.more, { signal });
+      h2.append(link);
+    } else h2.textContent = heading;
+    titles.append(h2, ...opts.sub ? [ui.h('p', 'sf-shelf-sub', opts.sub)] : []);
     head.append(titles);
     const row = ui.h('div', 'sf-shelf-row'); row.append(...items);
-    if (opts.more) { const more = ui.h('button', 'sf-more', S.seeAll); more.type = 'button'; more.addEventListener('click', opts.more, { signal }); head.append(more); }
+    if (opts.more && !opts.link) { const more = ui.h('button', 'sf-more', S.seeAll); more.type = 'button'; more.addEventListener('click', opts.more, { signal }); head.append(more); }
     // 翻一屏：可见宽度(去掉内边距)加一道间距，下一屏正好从第一张完整的开始
     const page = (dir: number) => {
       const css = win.getComputedStyle(row);
@@ -326,7 +337,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     if (stats) {
       const end = windowEnd(stats);
       const top = chart('hot', list, stats, end, SHELF_SIZE);
-      if (top.length) content.append(shelf(S.hot, columns(top.map((entry, i) => lockup(entry.hit, i + 1)), 3), { sub: S.chartWindow(stats.from, stats.to), more: () => go('charts', { chart: 'hot' }), cls: 'sf-lockups sf-chart' }));
+      if (top.length) content.append(shelf(S.hot, columns(top.map((entry, i) => lockup(entry.hit, i + 1)), 3), { more: () => go('charts', { chart: 'hot' }), cls: 'sf-lockups sf-chart' }));
       const picks = newPicks(list, stats, end, warned, 8);
       if (picks.length) content.append(shelf(S.newPicks, picks.map(hit => featureTile(hit)), { cls: 'sf-tiles' }));
     } else if (statsError) content.append(problem(S.statsFailed(statsError), retryStats));
@@ -648,19 +659,17 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
 
   // ---------- 分类 ----------
   /** 每个类别一块色块插画(category-art.ts),下面写名字、一句话和个数；没有扩展的类别不显示。 */
+  /** 分类页：一块一块的卡片，上面是这一类的色块图形，下面写名字和一句话。 */
   function drawCategories() {
     const page = pages.categories, list = hits();
     const keep = page.scrollTop;
     const grid = ui.h('div', 'sf-category-grid');
-    for (const id of CATALOG_CATEGORY_IDS) {
-      if (id === 'all') continue;
-      const members = list?.filter(hit => inCatalogCategory(hit.tags, id)) ?? [];
-      if (list && !members.length) continue;
+    const shown = CATALOG_CATEGORY_IDS.filter((id): id is Exclude<CatalogCategory, 'all'> => id !== 'all' && (!list || list.some(hit => inCatalogCategory(hit.tags, id))));
+    for (const id of shown) {
       const card = ui.h('button', 'sf-category'); card.type = 'button'; card.dataset.category = id; card.dataset.tone = CATEGORY_TONES[id];
       const art = ui.h('span', 'sf-category-art'); art.append(categoryArt(doc, id));
       const text = ui.h('span', 'sf-category-text');
-      text.append(ui.h('span', 'sf-category-name', E.catalogCategories[id]), ui.h('span', 'sf-category-hint', S.categoryHints[id] ?? ''),
-        list ? ui.h('span', 'sf-category-count', S.categoryCount(members.length)) : bone('sf-bone-line is-short'));
+      text.append(ui.h('span', 'sf-category-name', E.catalogCategories[id]), ui.h('span', 'sf-category-hint', S.categoryHints[id] ?? ''));
       card.append(art, text);
       card.addEventListener('click', () => { access!.showCatalog({ category: id }); go('all'); }, { signal });
       grid.append(card);
@@ -684,14 +693,13 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     if (!list && access?.failure()) { content.append(ui.h('p', 'sf-problem', access.failure())); return; }
     for (const kind of CHART_KINDS) {
       const needsStats = kind !== 'rated';
-      const sub = kind === 'rated' ? S.ratedWindow : stats ? S.chartWindow(stats.from, stats.to) : undefined;
+      const opts = { more: () => { access!.showCatalog(CHART_CATALOG[kind]); go('all'); }, link: true, cls: 'sf-rank-shelf' };
       let box: HTMLElement;
-      // 统计没到时副标题先空一行占着，到了以后下面的榜单不往下挪(带 chart= 进来时已经滚到了那一排)
-      if (!list || (needsStats && !stats && !statsError)) box = shelf(S.charts[kind], rankBones(), { sub: '\u00a0', cls: 'sf-rank-shelf' });
-      else if (needsStats && !stats) { box = shelf(S.charts[kind], [], { cls: 'sf-rank-shelf' }); box.append(problem(S.statsFailed(statsError), retryStats)); }
+      if (!list || (needsStats && !stats && !statsError)) box = shelf(S.charts[kind], rankBones(), opts);
+      else if (needsStats && !stats) { box = shelf(S.charts[kind], [], opts); box.append(problem(S.statsFailed(statsError), retryStats)); }
       else {
         const ranked = chart(kind, list, stats ?? { from: '', to: '', recent: new Map(), previous: new Map(), created: new Map() }, stats ? windowEnd(stats) : Date.now(), CHART_SIZE);
-        box = shelf(S.charts[kind], ranked.map(({ hit, value }, i) => rankCard(hit, i + 1, metric(kind, hit, value))), { sub, cls: 'sf-rank-shelf' });
+        box = shelf(S.charts[kind], ranked.map(({ hit }, i) => rankCard(hit, i + 1)), opts);
         if (!ranked.length) box.append(ui.h('p', 'sf-empty', S.chartEmpty));
       }
       box.dataset.chart = kind;
@@ -708,13 +716,13 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       scroll(60);
     } else page.scrollTop = keep;
   }
-  /** 榜单的一张卡：左上角名次，正中大图标、名字、一句话和指标，底下安装；整张点开详情。 */
-  function rankCard(hit: ListedHit, rank: number, meta: string) {
+  /** 榜单的一张卡：左上角名次，正中大图标、名字、两行简介，底下安装；整张点开详情。 */
+  function rankCard(hit: ListedHit, rank: number) {
     const card = ui.h('article', 'sf-rank-card'); card.dataset.rank = String(rank);
     const open = ui.h('button', 'sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', `${rank} · ${title(hit)}`);
     open.addEventListener('click', () => access!.open(hit), { signal });
     card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit),
-      ui.h('span', 'sf-rank-name', title(hit)), ui.h('span', 'sf-rank-desc', hit.description), ui.h('span', 'sf-rank-metric', meta), getSlot(hit));
+      ui.h('span', 'sf-rank-name', title(hit)), ui.h('span', 'sf-rank-desc', hit.description), getSlot(hit));
     return card;
   }
   function rankBones() {
@@ -723,13 +731,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       card.append(bone('sf-bone-avatar'), bone('sf-bone-line'), bone('sf-bone-line is-short'));
       return card;
     });
-  }
-  function metric(kind: ChartKind, hit: ListedHit, value: number) {
-    switch (kind) {
-      case 'hot': case 'new': return S.downloads(numbers.format(value));
-      case 'rising': return S.rising(value.toFixed(1), numbers.format(stats?.previous.get(hit.name) ?? 0));
-      case 'rated': return S.votes(hit.rating?.up ?? 0, hit.rating?.down ?? 0);
-    }
   }
 
   // ---------- 重画 ----------

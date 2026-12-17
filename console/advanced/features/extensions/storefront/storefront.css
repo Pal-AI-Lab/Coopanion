@@ -61,7 +61,7 @@
 :root[data-motion="high"] :is(.sf-bone,.sf-img:not([data-state],.sf-glow-img)){background-image:linear-gradient(100deg,transparent 25%,color-mix(in srgb,var(--sheet) 75%,transparent) 50%,transparent 75%);background-size:200% 100%;animation:sf-shimmer 1.4s linear infinite}
 
 /* ---------- 发现 ---------- */
-.sf-discover-content{display:flex;flex-direction:column;gap:30px;padding-top:8px;container:sf-discover/inline-size}
+.sf-discover-content{display:flex;flex-direction:column;gap:52px;padding-top:8px;container:sf-discover/inline-size}
 
 /* 头图 */
 .sf-hero-stage{position:relative;flex:none;isolation:isolate;container-type:inline-size}
@@ -110,58 +110,75 @@
 .sf-edge-arrow .icon{width:18px;height:18px;stroke-width:2.2}
 .sf-edge-arrow:disabled{visibility:hidden}
 /* 指针进了头图或货架(连同两边的留白)只露箭头；指到按钮上才有底 */
-:is(.sf-hero-stage,.sf-shelf-body)::before{content:'';position:absolute;z-index:-1;inset:0 calc(10px - var(--world-inset)) 0 calc(-1 * var(--world-inset))}
-:is(.sf-hero-stage,.sf-shelf-body):is(:hover,:focus-within)>.sf-edge-arrow{opacity:1}
+:is(.sf-hero-stage,.sf-shelf-body,.world-catalog-chipbar)::before{content:'';position:absolute;z-index:-1;inset:0 calc(10px - var(--world-inset)) 0 calc(-1 * var(--world-inset))}
+:is(.sf-hero-stage,.sf-shelf-body,.world-catalog-chipbar):is(:hover,:focus-within)>.sf-edge-arrow{opacity:1}
+/* 「全部」页的类别条：竖条和类别一样高；滚到一半时两头渐隐 */
+.sf-all .world-catalog-chipbar{margin-right:var(--world-inset)}
+.world-catalog-chipbar>.sf-edge-arrow{height:34px;margin-top:-17px}
+.world-catalog-chipbar.can-prev>.world-catalog-categories{mask-image:linear-gradient(90deg,transparent,#000 32px)}
+.world-catalog-chipbar.can-next>.world-catalog-categories{mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
+.world-catalog-chipbar.can-prev.can-next>.world-catalog-categories{mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
 .sf-edge-arrow:hover{color:var(--ink);background:color-mix(in srgb,var(--sheet) 80%,transparent);box-shadow:0 0 0 .5px var(--line-2),0 4px 14px -6px rgb(0 0 0/.3)}
 .sf-edge-arrow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* 货架 */
-.sf-shelf{display:grid;gap:12px;min-width:0}
-.sf-shelf-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid var(--line)}
-/* 头图下面第一排货架不画分隔线：它在背景渗透里，线会把渗透切开 */
-.sf-hero-stage+.sf-shelf>.sf-shelf-head{border-top:0;padding-top:0}
+/* 货架之间靠留白分开，不画分隔线 */
+.sf-shelf{display:grid;gap:18px;min-width:0}
+.sf-shelf-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .sf-shelf-titles{min-width:0}
-.sf-shelf-title{margin:0;font-size:19px;font-weight:720;color:var(--ink)}
-.sf-shelf-sub{margin:3px 0 0;font-size:12.5px;color:var(--ink-dim)}
+.sf-shelf-title{margin:0;font-size:21px;line-height:1.25;font-weight:720;letter-spacing:-.01em;color:var(--ink)}
+.sf-shelf-sub{margin:4px 0 0;font-size:12.5px;color:var(--ink-dim)}
+/* 榜单页的标题本身是链接，带个箭头 */
+.sf-shelf-link{display:inline-flex;align-items:center;gap:2px;margin:0 0 0 -6px;padding:2px 6px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;cursor:pointer}
+.sf-shelf-link .icon{width:20px;height:20px;stroke-width:2.4;color:var(--ink-dim);transition:transform var(--motion-fast) var(--motion-out),color var(--motion-fast)}
+.sf-shelf-link:hover{color:var(--accent)}
+.sf-shelf-link:hover .icon{color:var(--accent);transform:translateX(2px)}
+.sf-shelf-link:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .sf-more{flex:none;padding:4px 6px;border:0;border-radius:6px;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .sf-more:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 /* 横向滚动的一行会把竖直方向也裁掉：底下留 44px 给卡片的阴影(悬停时最远到卡片下方约 36px),再用负边距收回，
    排版不变，阴影不会被一条直线切断。
+   左右两边的 6px 只是给阴影的，翻页滚动时邻卡会滑进这一条、挨着翻页竖条露出来，所以左右按内容边裁掉(留 1px 给描边)。
    每屏放整数个(--cols),不露半张：发现页内容宽 1000px 起 4 个，700px 起 3 个，再窄 2 个；翻页正好翻一屏 */
 .sf-shelf-body{position:relative;isolation:isolate;min-width:0}
-.sf-shelf-row{--cols:4;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - (var(--cols) - 1) * 18px) / var(--cols));gap:18px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;margin:-6px -6px -44px;padding:6px 6px 44px;scroll-padding:0 6px}
+.sf-shelf-row{--cols:4;--gap:18px;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));gap:var(--gap);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;margin:-6px -6px -44px;padding:6px 6px 44px;scroll-padding:0 6px;clip-path:inset(-8px 5px -8px 5px)}
 .sf-shelf-row::-webkit-scrollbar{display:none}
 .sf-shelf-row>*{scroll-snap-align:start;min-width:0}
 .sf-column{display:grid;align-content:start}
 
 /* 一行扩展：图标、名字、一句话、安装按钮 */
-.sf-lockup{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 0}
-.sf-column>.sf-lockup:not(:last-child){box-shadow:inset 0 -1px 0 var(--line)}
+.sf-lockup{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 0}
+.sf-lockups .sf-shelf-row{--gap:24px}
 .sf-lockup-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .sf-lockup-main:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
-.sf-lockup .extension-avatar{flex:none;width:48px;height:48px}
-.sf-lockup-text{display:grid;gap:2px;min-width:0}
+.sf-lockup .extension-avatar{flex:none;width:52px;height:52px}
+.sf-lockup-text{display:grid;gap:3px;min-width:0}
 .sf-lockup.is-bone .sf-lockup-text{flex:1;gap:8px}
-.sf-lockup-name{font-size:13.5px;font-weight:620;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 名字长了折成两行(和 App Store 的列表一样),一句话只占一行 */
+.sf-lockup-name{font-size:14px;line-height:1.3;font-weight:620;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .sf-lockup-main:hover .sf-lockup-name{color:var(--accent)}
-.sf-lockup-sub{font-size:12px;line-height:1.45;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sf-lockup-rank{flex:none;width:20px;font-size:17px;font-weight:720;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink-soft)}
+.sf-lockup-sub{font-size:12.5px;line-height:1.45;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sf-lockup-rank{flex:none;width:22px;font-size:18px;font-weight:760;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink-dim)}
+/* 前三名的名次是金、银、铜色(榜单页的大卡片也一样) */
+:is(.sf-lockup,.sf-rank-card)[data-rank="1"] :is(.sf-lockup-rank,.sf-rank-no){color:#d39b12}
+:is(.sf-lockup,.sf-rank-card)[data-rank="2"] :is(.sf-lockup-rank,.sf-rank-no){color:#8e9aa6}
+:is(.sf-lockup,.sf-rank-card)[data-rank="3"] :is(.sf-lockup-rank,.sf-rank-no){color:#bf7438}
 .sf-get{flex:none;display:grid;place-items:center}
 .sf-get .extension-get{position:static;margin:0}
 
 /* 故事卡 */
-.sf-story{position:relative;display:flex;flex-direction:column;height:350px;overflow:hidden;border-radius:16px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2),0 12px 28px -20px rgb(0 0 0/.5);transition:box-shadow var(--motion-base) var(--motion-out),transform var(--motion-base) var(--motion-out)}
+.sf-story{position:relative;display:flex;flex-direction:column;height:372px;overflow:hidden;border-radius:16px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2),0 12px 28px -20px rgb(0 0 0/.5);transition:box-shadow var(--motion-base) var(--motion-out),transform var(--motion-base) var(--motion-out)}
 .sf-story:not(.is-bone):hover{box-shadow:0 0 0 .5px var(--line-strong),0 18px 36px -20px rgb(0 0 0/.55);transform:translateY(-2px)}
 .sf-story.is-bone{background:var(--sheet-2);box-shadow:none}
-.sf-story-img{flex:none;height:160px}
+.sf-story-img{flex:none;height:172px}
 .sf-story-open{position:absolute;inset:0;z-index:1;padding:0;border:0;background:none;cursor:pointer}
 .sf-story-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:16px}
-.sf-story-copy{display:grid;align-content:start;gap:4px;flex:1;min-height:0;padding:14px 16px 0}
+.sf-story-copy{display:grid;align-content:start;gap:6px;flex:1;min-height:0;padding:18px 18px 0}
 .sf-story-kind{font-size:11px;font-weight:720;letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
-.sf-story-title{margin:0;font-size:16px;line-height:1.3;font-weight:720;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.sf-story-title{margin:0;font-size:17px;line-height:1.3;font-weight:720;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .sf-story-body{margin:0;font-size:12.5px;line-height:1.55;color:var(--ink-soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .sf-story-note{font-size:11.5px;color:var(--ink-dim)}
-.sf-story-app{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 14px 12px 16px;pointer-events:none}
+.sf-story-app{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 16px 16px 18px;pointer-events:none}
 .sf-story-app .extension-avatar{flex:none;width:32px;height:32px}
 .sf-story-name{flex:1;min-width:0;font-size:13px;font-weight:620;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :is(.sf-story-app,.sf-tile-foot) .sf-get{pointer-events:auto}
@@ -171,53 +188,52 @@
 .sf-tile-img{aspect-ratio:16/9}
 .sf-tile-open{position:absolute;inset:0;z-index:1;padding:0;border:0;background:none;cursor:pointer}
 .sf-tile-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:14px}
-.sf-tile-foot{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;pointer-events:none}
-.sf-tile-foot .extension-avatar{flex:none;width:40px;height:40px}
+.sf-tile-foot{position:relative;z-index:2;display:flex;align-items:center;gap:12px;padding:16px 16px 16px 18px;pointer-events:none}
+.sf-tile-foot .extension-avatar{flex:none;width:44px;height:44px}
 .sf-tile-foot .sf-lockup-text{flex:1}
+.sf-tile-foot .sf-lockup-name{display:block;white-space:nowrap;text-overflow:ellipsis}
 
 /* Coo 认证：带底色的一块，里面是和「本周新品精选」一样的应用卡片 */
-.sf-certified{padding:0 18px 18px;border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--extension-badge) 12%,transparent),color-mix(in srgb,var(--extension-badge) 3%,transparent))}
-.sf-certified .sf-shelf-head{border-top:0;padding-top:16px}
-.sf-certified .sf-edge-arrow{--sf-edge-out:18px}
+.sf-certified{padding:0 22px 24px;border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--extension-badge) 12%,transparent),color-mix(in srgb,var(--extension-badge) 3%,transparent))}
+.sf-certified .sf-shelf-head{padding-top:22px}
+.sf-certified .sf-edge-arrow{--sf-edge-out:22px}
 .sf-certified .sf-shelf-title{color:color-mix(in srgb,var(--extension-badge) 70%,var(--ink))}
 
-/* ---------- 分类(index.ts 的 drawCategories;插画在 category-art.ts) ----------
-   每个类别一块色块插画，下面写名字、一句话和个数。只有四个色调(data-tone),每个色调三种颜色：底、中间色、深色描边 */
-.sf-category-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:26px 20px;padding-top:8px}
-.sf-category{display:grid;align-content:start;gap:12px;min-width:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+/* ---------- 分类(index.ts 的 drawCategories;图形在 category-art.ts) ----------
+   一块一块的卡片：上面一块色块，右下角一组单色调的渐变图形，会被色块边缘裁掉一部分；下面写名字和一句话。
+   只有四个色调(data-tone),每个色调一个底色和图形的浅、深两色 */
+.sf-category-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:28px 20px;padding-top:8px}
+.sf-category{display:grid;align-content:start;gap:14px;min-width:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .sf-category:focus-visible{outline:none}
 .sf-category:focus-visible .sf-category-art{outline:2px solid var(--accent);outline-offset:3px}
-.sf-category[data-tone=green]{--sf-tone-bg:#e4efe7;--sf-tone-mid:#9fcfb2;--sf-tone-ink:#2f6a4a}
-.sf-category[data-tone=blue]{--sf-tone-bg:#e3ebf5;--sf-tone-mid:#a7c2e2;--sf-tone-ink:#2e5580}
-.sf-category[data-tone=amber]{--sf-tone-bg:#f5ebdc;--sf-tone-mid:#ebc58f;--sf-tone-ink:#85561c}
-.sf-category[data-tone=plum]{--sf-tone-bg:#ede6f2;--sf-tone-mid:#c6b2d9;--sf-tone-ink:#5b3e76}
-/* 暗色：底压暗，描边提亮，纸色用深一点的卡片色 */
-:root[data-color-mode="dark"] .sf-category[data-tone]{--sf-tone-ink:color-mix(in srgb,var(--sf-tone-mid) 72%,#fff);--sf-tone-bg:color-mix(in srgb,var(--sf-tone-mid) 15%,var(--sheet))}
-.sf-category-art{--sf-paper:#fff;display:block;aspect-ratio:5/3;overflow:hidden;border-radius:14px;background:var(--sf-tone-bg);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--sf-tone-ink) 14%,transparent);transition:transform var(--motion-base) var(--motion-out),box-shadow var(--motion-base) var(--motion-out)}
-:root[data-color-mode="dark"] .sf-category-art{--sf-paper:color-mix(in srgb,var(--sf-tone-mid) 10%,var(--sheet-2))}
-.sf-category-art svg{display:block;width:100%;height:100%;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform var(--motion-base) var(--motion-out)}
-.sf-category-art .p{fill:var(--sf-paper);stroke:var(--sf-tone-ink)}
-.sf-category-art .m{fill:var(--sf-tone-mid);stroke:var(--sf-tone-ink)}
-.sf-category-art .i{fill:var(--sf-tone-ink);stroke:none}
-.sf-category-art .l{fill:none;stroke:var(--sf-tone-ink)}
-.sf-category-art .lm{fill:none;stroke:var(--sf-tone-mid);stroke-width:4}
-.sf-category-art .bg{fill:var(--sf-tone-mid);stroke:none;opacity:.35}
-:root[data-color-mode="dark"] .sf-category-art .bg{opacity:.16}
-.sf-category:hover .sf-category-art{transform:translateY(-2px);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--sf-tone-ink) 18%,transparent),0 14px 26px -18px color-mix(in srgb,var(--sf-tone-ink) 70%,transparent)}
-.sf-category:hover .sf-category-art svg{transform:scale(1.035)}
-.sf-category-text{display:grid;gap:3px;min-width:0;padding:0 2px}
+.sf-category[data-tone=green]{--sf-tone-bg:#e3eedf;--sf-tone-1:#c3dcc6;--sf-tone-2:#7fae93}
+.sf-category[data-tone=lilac]{--sf-tone-bg:#e9e3ef;--sf-tone-1:#d3c7ea;--sf-tone-2:#9a85d0}
+.sf-category[data-tone=peach]{--sf-tone-bg:#f7e6d8;--sf-tone-1:#f3c4a6;--sf-tone-2:#e2875e}
+.sf-category[data-tone=yellow]{--sf-tone-bg:#f6efd4;--sf-tone-1:#f1e2a8;--sf-tone-2:#dcbb52}
+:root[data-color-mode="dark"] .sf-category[data-tone]{--sf-tone-bg:color-mix(in srgb,var(--sf-tone-2) 16%,var(--sheet))}
+.sf-category-art{position:relative;display:block;aspect-ratio:5/3;overflow:hidden;border-radius:16px;background:var(--sf-tone-bg);transition:transform var(--motion-base) var(--motion-out),box-shadow var(--motion-base) var(--motion-out)}
+/* 图形贴右下角，占色块的大部分 */
+.sf-category-art svg{position:absolute;right:0;bottom:0;display:block;width:82%;height:94%;overflow:visible;fill:none;stroke-width:14;stroke-linecap:round;stroke-linejoin:round;transform-origin:100% 100%;transition:transform var(--motion-slow) var(--motion-out)}
+.sf-category-art .k0{stop-color:var(--sf-tone-1);stop-opacity:0}
+.sf-category-art .k1{stop-color:var(--sf-tone-1);stop-opacity:.6}
+.sf-category-art .k2{stop-color:var(--sf-tone-2)}
+.sf-category-art .t{stroke-width:8}
+.sf-category-art .b{fill:var(--sf-tone-bg)}
+.sf-category-art .h{opacity:.75}
+.sf-category-art .w{stroke:var(--sf-tone-bg);stroke-width:7}
+:root[data-color-mode="dark"] .sf-category-art svg{opacity:.8}
+.sf-category:hover .sf-category-art{transform:translateY(-2px);box-shadow:0 14px 26px -18px color-mix(in srgb,var(--sf-tone-2) 90%,transparent)}
+.sf-category:hover .sf-category-art svg{transform:scale(1.04)}
+.sf-category-text{display:grid;gap:4px;min-width:0;padding:0 2px}
 .sf-category-name{font-size:15px;font-weight:700}
 .sf-category:hover .sf-category-name{color:var(--accent)}
-.sf-category-hint{font-size:12.5px;line-height:1.45;color:var(--ink-soft)}
-.sf-category-count{margin-top:2px;font-size:11.5px;color:var(--ink-dim)}
-.sf-category-text>.sf-bone{width:64px}
+.sf-category-hint{font-size:12.5px;line-height:1.5;color:var(--ink-soft)}
 
 /* ---------- 榜单(index.ts 的 drawCharts) ----------
-   四个榜单上下排，每个是一排横着翻的卡片(照 App Store 的榜单):左上角名次，正中大图标、名字、一句话、指标，底下安装 */
-.sf-charts-content{display:flex;flex-direction:column;gap:30px;padding-top:8px;container:sf-discover/inline-size}
-.sf-charts-content>.sf-shelf:first-child>.sf-shelf-head{border-top:0;padding-top:0}
+   四个榜单上下排，每个是一排横着翻的卡片(照 App Store 的榜单):左上角名次，正中大图标、名字、两行简介，底下安装；标题点了去「全部」 */
+.sf-charts-content{display:flex;flex-direction:column;gap:48px;padding-top:8px;container:sf-discover/inline-size}
 .sf-rank-shelf .sf-shelf-row{--cols:5}
-.sf-rank-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;min-height:248px;padding:20px 14px 16px;border-radius:18px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2),0 10px 24px -18px rgb(0 0 0/.4);text-align:center;transition:box-shadow var(--motion-base) var(--motion-out),transform var(--motion-base) var(--motion-out)}
+.sf-rank-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:256px;padding:22px 16px 18px;border-radius:18px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2),0 10px 24px -18px rgb(0 0 0/.4);text-align:center;transition:box-shadow var(--motion-base) var(--motion-out),transform var(--motion-base) var(--motion-out)}
 .sf-rank-card:has(>.sf-rank-open:hover){transform:translateY(-2px);box-shadow:0 0 0 .5px var(--line-strong),0 16px 30px -20px rgb(0 0 0/.5)}
 .sf-rank-card.is-bone{justify-content:center;gap:12px;background:var(--sheet-2);box-shadow:none}
 .sf-rank-card.is-bone .sf-bone{background-color:var(--sheet-3)}
@@ -227,14 +243,11 @@
 .sf-rank-open{position:absolute;inset:0;z-index:1;padding:0;border:0;border-radius:18px;background:none;cursor:pointer}
 .sf-rank-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .sf-rank-no{position:absolute;left:16px;top:13px;font-size:21px;font-weight:760;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink-dim)}
-.sf-rank-card[data-rank="1"] .sf-rank-no{color:#d39b12}
-.sf-rank-card[data-rank="2"] .sf-rank-no{color:#8e9aa6}
-.sf-rank-card[data-rank="3"] .sf-rank-no{color:#bf7438}
 .sf-rank-card>.extension-avatar{flex:none;width:72px;height:72px;margin:6px 0 10px;box-shadow:0 8px 18px -12px rgb(0 0 0/.45)}
 .sf-rank-name{max-width:100%;font-size:14.5px;font-weight:680;line-height:1.3;color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .sf-rank-card:has(>.sf-rank-open:hover) .sf-rank-name{color:var(--accent)}
-.sf-rank-desc{max-width:100%;font-size:12px;line-height:1.45;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sf-rank-metric{font-size:11px;font-weight:600;color:var(--ink-dim)}
+/* 简介固定占两行，一排卡片的安装按钮对齐 */
+.sf-rank-desc{max-width:100%;min-height:calc(2 * 1.5em);font-size:12.5px;line-height:1.5;color:var(--ink-soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .sf-rank-card>.sf-get{position:relative;z-index:2;margin-top:auto;padding-top:10px}
 .sf-rank-shelf>.sf-empty,.sf-rank-shelf>.sf-problem{margin:0}
 
