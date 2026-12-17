@@ -465,6 +465,29 @@ export interface ExtensionController {
   remove(name: string, anchor: Anchor): Promise<void>;
   /** Restarts the process, as the restart control does: asks first, then reloads the page once it is back. */
   restart(): Promise<void>;
+  /** What the storefront views read from the market and do through it. */
+  access: MarketAccess;
+}
+
+/** A listed package with whether it is installed now (the search's own flag predates installs since). */
+export type ListedHit = SearchHitView & { installed: boolean };
+/** The market as the storefront views (storefront/) use it: its results, its install control and its catalog. */
+export interface MarketAccess {
+  /** The listed packages once the first search has answered; `undefined` before. */
+  hits(): readonly ListedHit[] | undefined;
+  /** The failed search's message; empty when the last search answered. */
+  failure(): string;
+  tags(): Readonly<Record<string, MarketTagView>>;
+  /** `listener` runs after each redraw of the market: new results, install state, updates or an operation's progress. */
+  subscribe(listener: () => void): () => void;
+  /** Opens the package's information drawer. */
+  open(hit: SearchHitView): void;
+  /** The install control the catalog cards use; errors open beside what `anchor` finds. */
+  control(hit: ListedHit, anchor: Anchor): HTMLButtonElement;
+  /** The package's icon, or the Cortico mark when it has none or it fails to load. */
+  avatar(hit: SearchHitView): HTMLElement;
+  /** Shows the catalog with `filter` applied and every other filter and the search cleared. */
+  showCatalog(filter: { category?: CatalogCategory; certified?: boolean }): void;
 }
 
 type ExtensionContext = Pick<FeatureContext, 'ui' | 'lifecycle' | 'capabilities'> & { doc: Document };
@@ -886,8 +909,24 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   /** 「清除筛选」清搜索词、标签、徽标筛选与高级搜索,保留注意事项的排除。 */
   const filtersActive = (state: CategoryState) => !!((state.catalogCategory !== 'all' || state.installation !== 'all') || state.filter.trim() || state.tags.length || state.officialOnly || state.certifiedOnly || state.newOnly || state.author.trim() || state.keyword.trim() || state.license.trim() || state.sinceDays || state.minDownloads);
   /** 「清除其他筛选」只留下搜索词。 */
-  function clearFilters(keepQuery = false) {
-    Object.assign(states[kind], { catalogCategory: 'all', installation: 'all', filter: keepQuery ? states[kind].filter : '', tags: [], officialOnly: false, certifiedOnly: false, newOnly: false, author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, page: 0 });
+  const redrawn = new Set<() => void>();
+  const listedHits = (): ListedHit[] => states[kind].hits.map(hit => ({ ...named(hit), installed: installed.some(item => item.name === hit.name && item.state !== 'removed') }));
+  const access: MarketAccess = {
+    hits: () => states[kind].fetched || states[kind].hits.length ? listedHits() : undefined,
+    failure: () => states[kind].messages.market?.bad ? states[kind].messages.market.text : '',
+    tags: () => marketIndex.tags,
+    subscribe: listener => { redrawn.add(listener); return () => redrawn.delete(listener); },
+    open: hit => openDetail(named(hit), kind),
+    control: (hit, anchor) => installControl(hit, kind, { anchor, onInstalled: () => { if (workspace) workspace.reveal(hit.name); else details(hit.name); } }),
+    avatar: hit => { const local = installed.find(item => item.name === hit.name); return packageAvatar(hit.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)); },
+    // As a category picked in the catalog does, it starts without exclusions.
+    showCatalog: ({ category = 'all', certified = false }) => {
+      if (exclusions.length) { exclusions = []; saveExclusions(); }
+      clearFilters(false, category, certified);
+    },
+  };
+  function clearFilters(keepQuery = false, category: CatalogCategory = 'all', certified = false) {
+    Object.assign(states[kind], { catalogCategory: category, installation: 'all', filter: keepQuery ? states[kind].filter : '', tags: [], officialOnly: false, certifiedOnly: certified, newOnly: false, author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, page: 0 });
     save(); render();
   }
   const tagLabel = (id: string) => marketIndex.tags[id]?.label;
@@ -1546,6 +1585,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     shown = { key, page: result.page, size: pageSize() };
     if (leaving) placeAt(back); else if (toTop) scrollRoot.scrollTop = 0;
     reflow?.play();
+    for (const listener of redrawn) listener();
     return leaving;
   }
   /**
@@ -2187,5 +2227,5 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     // Whether a provider is in use depends on the connections under Settings, which may have changed.
     if (kind === 'provider') void load();
   };
-  return { details, remove, activate, restart, refresh: load, worldDetails };
+  return { details, remove, activate, restart, refresh: load, worldDetails, access };
 }

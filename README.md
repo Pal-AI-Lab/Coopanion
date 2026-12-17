@@ -222,7 +222,7 @@ Settings show operation errors beside the initiating control. If that control is
 
 ### World extensions
 
-In **World extensions → Extension market** you can search for Worlds, filter by category or tag, and install one with **Add to My Worlds** on its card, or open its details first. Packages in the [official index](https://github.com/Pal-AI-Lab/cortico-extensions) also show tags, votes and comments; commenting needs a GitHub sign-in. Caution tags can be excluded; packages with an excluded tag stay out of the results, and the exclusion is remembered next time.
+**World extensions → Extension market** opens on **Discover**: featured Worlds, stories and events, themed collections, the top chart, new this week and Coo Certified. **Categories** shows each category as a card that opens its list; **Charts** ranks Popular, Rising and New by the last two weeks' downloads, and Top rated by votes. Under **All** you can search for Worlds, filter by category or tag, and install one with **Add to My Worlds** on its card, or open its details first. Packages in the [official index](https://github.com/Pal-AI-Lab/cortico-extensions) also show tags, votes and comments; commenting needs a GitHub sign-in. Caution tags can be excluded; packages with an excluded tag stay out of the results, and the exclusion is remembered next time.
 
 A newly installed extension shows up under **Applies on restart**; click **Restart process** to load it. In **My Worlds** you can:
 

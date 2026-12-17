@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./advanced/features/prompts/prompts.css";
+@import "./advanced/features/extensions/storefront/storefront.css";
 @import "./features/cost/cost.css";
 @import "../shared/ui/problem.css";
 @import "../shared/ui/modal.css";
@@ -1991,20 +1992,20 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-library-label{display:block;max-width:100%;max-height:0;margin-top:0;opacity:0;font:500 11px/14px var(--sans);color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:max-height var(--world-duration) var(--world-easing),margin var(--world-duration) var(--world-easing),opacity var(--motion-fast)}
 .world-workspace[data-view=market] .world-library-label{max-height:14px;margin-top:8px;opacity:1;transition-delay:0s,0s,200ms}
 /* App icons: one rounded tile with a hairline edge, a soft drop shadow and a faint top light. */
-.world-avatar,.world-catalog .extension-avatar{--icon-edge:color-mix(in srgb,var(--ink) 13%,transparent);position:relative;border-radius:28%;background:var(--sheet);box-shadow:0 0 0 .5px var(--icon-edge),0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 6px 14px -7px color-mix(in srgb,var(--ink) 30%,transparent)}
-.world-avatar::after,.world-catalog .extension-avatar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgb(255 255 255/.16),rgb(255 255 255/0) 42%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.35)}
+.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar{--icon-edge:color-mix(in srgb,var(--ink) 13%,transparent);position:relative;border-radius:28%;background:var(--sheet);box-shadow:0 0 0 .5px var(--icon-edge),0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 6px 14px -7px color-mix(in srgb,var(--ink) 30%,transparent)}
+.world-avatar::after,:is(.world-catalog,.sf-stage) .extension-avatar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgb(255 255 255/.16),rgb(255 255 255/0) 42%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.35)}
 /* In dark mode the top light is a hint only, so the tiles stay flat against the dark surface. */
-:root[data-color-mode="dark"] :is(.world-avatar,.world-catalog .extension-avatar)::after{background:linear-gradient(180deg,rgb(255 255 255/.05),rgb(255 255 255/0) 40%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.08)}
-:root[data-color-mode="dark"] :is(.world-avatar,.world-catalog .extension-avatar){box-shadow:0 0 0 .5px var(--icon-edge),0 2px 6px -3px rgb(0 0 0/.5)}
+:root[data-color-mode="dark"] :is(.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar)::after{background:linear-gradient(180deg,rgb(255 255 255/.05),rgb(255 255 255/0) 40%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.08)}
+:root[data-color-mode="dark"] :is(.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar){box-shadow:0 0 0 .5px var(--icon-edge),0 2px 6px -3px rgb(0 0 0/.5)}
 .world-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;color:var(--ink-soft);transition:transform var(--motion-fast) var(--world-easing),outline-color var(--motion-fast)}
 .world-avatar img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-fit:cover}
 /* Without its own icon a package shows the Cortico mark on the plain tile, framed like every other icon. */
-.world-catalog .extension-avatar-default{background:none}
-.world-avatar.is-default,.world-catalog .extension-avatar-default{color:color-mix(in srgb,var(--accent) 55%,var(--ink-soft))}
+:is(.world-catalog,.sf-stage) .extension-avatar-default{background:none}
+.world-avatar.is-default,:is(.world-catalog,.sf-stage) .extension-avatar-default{color:color-mix(in srgb,var(--accent) 55%,var(--ink-soft))}
 .world-avatar.is-default .brandmark{width:62%;height:62%}
 .world-avatar.is-default .accent{stroke:currentColor}
-.world-catalog .extension-avatar-default,.world-catalog .extension-avatar-image{border-radius:inherit}
-.world-catalog .extension-avatar .brandmark{width:62%;height:62%}
+:is(.world-catalog,.sf-stage) .extension-avatar-default,:is(.world-catalog,.sf-stage) .extension-avatar-image{border-radius:inherit}
+:is(.world-catalog,.sf-stage) .extension-avatar .brandmark{width:62%;height:62%}
 /* The ring around each avatar is the World's state, in the same color as its state text. */
 .world-library-entry,.world-dock-tip{--world-state-color:var(--ink-dim);--world-ring:var(--world-state-color)}
 .world-library-entry[data-state=attached],.world-dock-tip[data-state=attached]{--world-state-color:var(--accent)}

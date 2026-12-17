@@ -166,7 +166,7 @@ const cardOf = (root, title) => {
   return hit;
 };
 const lives = [];
-function mount(caps = { extensions: true, restart: true, supervised: true }) { window.history.replaceState(null, '', '#/world?view=market'); const context = mkCtx({ worlds: true, ...caps }); lives.push(context.lifecycle); mountWorlds(context.ctx); return context; }
+function mount(caps = { extensions: true, restart: true, supervised: true }) { window.history.replaceState(null, '', '#/world?view=market&section=all'); const context = mkCtx({ worlds: true, ...caps }); lives.push(context.lifecycle); mountWorlds(context.ctx); return context; }
 const WIDTH = 1100;
 beforeEach(() => { calls = []; window.sessionStorage.clear(); window.history.replaceState(null, '', '#/extensions/world'); Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => WIDTH }); HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => { lives.splice(0).forEach(life => life.dispose()); vi.unstubAllGlobals(); document.body.replaceChildren(); });
@@ -933,7 +933,7 @@ describe('provider page tabs', () => {
 describe('World library and catalog', () => {
   async function openWorlds(over = {}, caps = { worlds: true, extensions: true, worldActivation: true, restart: true, supervised: true }) {
     stub(over);
-    window.history.replaceState(null, '', '#/world?view=market');
+    window.history.replaceState(null, '', '#/world?view=market&section=all');
     const context = mkCtx(caps); lives.push(context.lifecycle);
     mountWorlds(context.ctx); await flush(); return context;
   }
@@ -985,7 +985,7 @@ describe('World library and catalog', () => {
     const extension = { name: 'builtin:world:builtin', worldId: 'builtin', kind: 'world', builtin: true, loaded: false, state: 'failed' };
     expect(worldLibrary([world], [extension])).toEqual([{ key: extension.name, label: world.id, world, extension }]);
   });
-  it('keeps the same avatars and scroll position when the library expands into management rows', async () => {
+  it('keeps the rail and the catalog as they were across a trip to My World, and hides the rail in the market', async () => {
     const { root, ctx } = await openWorlds();
     const rail = root.querySelector('.world-library');
     const railItems = [...rail.querySelectorAll('.world-library-item')];
@@ -998,16 +998,15 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.world-market').hidden).toBe(true);
     expect(rail.hidden).toBe(false);
     expect(root.querySelector('.world-workspace').dataset.view).toBe('mine');
-    ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    ctx.router.navigate(['world'], { view: 'market', section: 'all' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    // The storefront has no rail: it stays in its place, out of reach, keeping its scroll for My World.
+    expect(root.querySelector('.world-workspace').dataset.view).toBe('store');
     expect(root.querySelector('.world-library')).toBe(rail);
-    expect(rail.hidden).toBe(false);
+    expect(rail.inert).toBe(true);
     expect(libraryScroll.scrollTop).toBe(25);
     expect(root.querySelectorAll('.world-blade .world-avatar')).toHaveLength(0);
     expect([...rail.querySelectorAll('.world-library-item')]).toEqual(railItems);
     expect(search.value).toBe('found'); expect(scroll.scrollTop).toBe(40);
-    railItems.find(item => item.getAttribute('aria-label') === '甲扩展').click(); await flush();
-    expect(root.querySelector('.world-workspace').dataset.view).toBe('market');
-    expect(document.querySelector('.extension-detail')).not.toBeNull();
   });
   it('keeps catalog metadata beside the title and links an installed package to its row', async () => {
     const hit = { ...HITS.hits[1], summary: { tools: 3, events: 2 } };
@@ -1212,7 +1211,29 @@ describe('World library and catalog', () => {
       expect(animations.some(a => a.element.classList.contains('world-library-entry') && a.frames[0].transform === 'translateY(90px)')).toBe(true);
     } finally { if (original) Element.prototype.animate = original; else delete Element.prototype.animate; }
   });
-  it('hides the market at once when leaving it, and slides it in when entering', async () => {
+  it('switches the storefront\'s sections and opens a category card as the catalog with that category chosen', async () => {
+    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' } } };
+    const hits = [{ ...HITS.hits[0], tags: ['im'] }, { ...HITS.hits[1], tags: ['game'] }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index } });
+    const go = async query => { ctx.router.navigate(['world'], { view: 'market', ...query }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    const current = () => [...root.querySelectorAll('.sf-nav-item')].findIndex(item => item.getAttribute('aria-current') === 'page');
+    const shown = () => [...root.querySelectorAll('.sf-stage > :is(.sf-page, .sf-all)')].filter(page => !page.hidden).map(page => page.className);
+    await go({});
+    expect(current()).toBe(0); expect(shown()).toEqual(['sf-page sf-discover']);
+    await go({ section: 'categories' });
+    expect(current()).toBe(1);
+    // Only categories with packages get a card.
+    expect([...root.querySelectorAll('.sf-category')].map(card => card.dataset.category)).toEqual(['chat', 'game']);
+    root.querySelector('.sf-category[data-category="game"]').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(current()).toBe(3); expect(shown()).toEqual(['sf-all']);
+    expect(root.querySelector('.world-catalog-categories [data-category="game"]').getAttribute('aria-pressed')).toBe('true');
+    expect([...root.querySelectorAll('.world-catalog .extension-market-card')].map(card => card.dataset.name)).toEqual([HITS.hits[1].name]);
+    await go({ section: 'charts', chart: 'rated' });
+    expect(current()).toBe(2);
+    expect(root.querySelector('.sf-charts-head .seg.active').textContent).toBe('好评');
+  });
+  it('shows and hides the market at once, with no slide', async () => {
     const original = Element.prototype.animate;
     const animations = [];
     Element.prototype.animate = function(frames) {
@@ -1228,13 +1249,10 @@ describe('World library and catalog', () => {
       ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
       expect(market.hidden).toBe(true);
       expect(animations).toHaveLength(0);
-      // Entering: shown and slid in; finishing late changes nothing.
+      // Entering: shown at once, without the slide over the rail it had when the rail docked beside it.
       ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
       expect(market.hidden).toBe(false);
-      expect(animations).toHaveLength(1);
-      expect(animations[0].frames.at(-1)).toEqual({ clipPath: 'inset(0 0 0 0%)' });
-      animations[0].finish(); await flush();
-      expect(market.hidden).toBe(false);
+      expect(animations).toHaveLength(0);
       expect(market.inert).toBe(false);
     } finally { if (original) Element.prototype.animate = original; else delete Element.prototype.animate; }
   });
@@ -1914,7 +1932,7 @@ describe('feedback across re-renders and background reads', () => {
   it('shows a failed World list read above the catalog in the market view', async () => {
     const over = { worldStatus: 503, listStatus: 503 }; stub(over);
     const { root } = mount(); await flush();
-    const above = root.querySelector('.world-market > .world-list-feedback');
+    const above = root.querySelector('.world-market .sf-stage > .world-list-feedback');
     expect(above.closest('[inert], [hidden]')).toBeNull();
     // The catalog shows the extension list's own failure; the World list's shows here once.
     expect(above.querySelectorAll('.extension-list-problem')).toHaveLength(1);
@@ -1936,11 +1954,11 @@ describe('feedback across re-renders and background reads', () => {
     await view();
     held.forEach(release => release()); await flush(100);
     expect(visibleProblem()).toBeNull();
-    await view({ view: 'market' });
+    await view({ view: 'market', section: 'all' });
     expect(visibleProblem()?.textContent).toContain('found-mod failed');
     expect(visibleProblem().textContent).not.toContain('filler-0 failed');
     visibleProblem().querySelector('.extension-problem-close').click();
-    await view(); await view({ view: 'market' });
+    await view(); await view({ view: 'market', section: 'all' });
     expect(visibleProblem()?.textContent).toContain('filler-0 failed');
   });
   it('names the GitHub account retry and reloads the account from it', async () => {
