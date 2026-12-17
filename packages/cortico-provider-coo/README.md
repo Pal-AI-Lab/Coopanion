@@ -90,7 +90,15 @@ ChatGPT 套餐。表里的 `CHATGPT`(`vendors.ts`)给界面列出它,模型、�
   5 分钟不发请求，之后重发，上限持续多久就这样等多久;对 Core 来说只是一个慢请求，不算失败，不进连续失败的计数。新事件抢占时等待结束。
   已经流出输出的请求和诊断请求(控制台的测试连接)仍以这个 429 失败;Coopanion 的失败气泡不算它。
 - **WebUI 面板方法**:页 `llm:chatgpt` 的面板 `chatgpt`,参数是端点名:`signIn` 回授权 URL,由调用方送到系统浏览器;`state` 报登录进度,
-  登录完成后带上套餐的模型名;`signOut` 等进行中的刷新写完，删掉令牌并撤销 refresh token。回调每次登录只接受一次。`connect.ts` 的 `connectChatGPT` 建端点、登录、选模型、测试并设为当前端点。
+  登录完成后带上套餐的模型名,端点的模型不在套餐里时换成套餐的第一个(`chosen`);`signOut` 等进行中的刷新写完，删掉令牌并撤销 refresh token。
+  从没保存过的端点(`saved` 为 false)不能登录;编辑页有未保存改动时带 `editing`。回调每次登录只接受一次。删除端点时先注销(`onDelete`)。
+  `connect.ts` 的 `connectChatGPT` 建端点、登录、测试并设为当前端点。
+- **编辑页**:两个模块都用 `layout` 排自己的字段：`coo` 把协议放进「连接」,温度、最大输出、上下文上限和密钥变量名放进「高级设置」;
+  `chatgpt` 先是「ChatGPT 账号」再是「模型」(套餐的模型要登录后才列得出)。账号区是本包的浏览器面板 `src/webui/client.ts`,
+  `pnpm run build` 打成 `dist/webui.js`,只用框架的类型。它不写进 `cortico.webUiClient`:Cortico 把那个产物给包的默认模块
+  (`coo`),而面板属于 `chatgpt`,由应用按页 `llm:chatgpt` 提供。登录、状态、注销都作用在端点目录的账号上，编辑页里有没保存的改动也一样;
+  从没保存过的端点点登录时先通过 `saveConnection` 保存，保存后重挂的面板接着登录。登录选出套餐模型时，表单没有别的未保存改动就直接保存，
+  有的话模型只填进表单，跟着其余改动一起保存。
 
 端点配置示例(`<CORTICO_HOME>/providers/qwen/config.json`,密钥在同目录 `.env` 的 `QWEN_API_KEY`):
 

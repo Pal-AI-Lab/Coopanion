@@ -32,14 +32,16 @@ export function bundledWebUiAssets(worlds: ReadonlyArray<{ id: string; packageNa
 }
 
 /**
- * The panel bundle of a World in core/, `webui.js` and `webui.css` in `dir` as scripts/stage.ts
- * builds them; none when the bundle is not built. `version` with the bundle's hash names its URL.
+ * A panel bundle scripts/stage.ts builds, `webui.js` and `webui.css` in `dir`, for page `pageId`: the
+ * World in core/, or the ChatGPT module of Coo Pet Provider (its package's `dist/`, which Cortico would
+ * serve for the package's default module); none when the bundle is not built.
+ * `version` with the bundle's hash names its URL.
  */
-export function appWebUiAsset(id: string, dir: string, version: string): ExtensionWebUiAsset[] {
+export function appWebUiAsset(pageId: string, packageName: string, dir: string, version: string): ExtensionWebUiAsset[] {
   const jsFile = join(dir, 'webui.js');
   if (!existsSync(jsFile)) return [];
   const cssFile = join(dir, 'webui.css');
-  return [asset(pageIdFor('world', id), id, version, jsFile, existsSync(cssFile) ? cssFile : null)];
+  return [asset(pageId, packageName, version, jsFile, existsSync(cssFile) ? cssFile : null)];
 }
 
 /**

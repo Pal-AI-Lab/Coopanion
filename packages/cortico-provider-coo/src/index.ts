@@ -22,6 +22,7 @@ import type { BaseProvider, ProviderModule, ProviderInstance } from 'cortico/pro
 import type { LLMProviderEntry, ReasoningTier } from 'cortico/core/types.ts';
 import type { ConfigGroup } from 'cortico/core/config-schema.ts';
 import type { Language } from 'cortico/core/language.ts';
+import type { ConnectionLayoutGroup } from 'cortico/providers/webui/types.ts';
 import { isContextOverflow } from 'cortico/providers/transport/errors.ts';
 import { AttachmentFallback } from 'cortico/providers/transport/attachment-fallback.ts';
 import { ModelCatalog } from 'cortico/providers/openai-responses-compat/native.ts';
@@ -33,7 +34,7 @@ import { vendorPrices } from './pricing.ts';
 import { VendorResponses, responsesAudioMime } from './responses.ts';
 import { cooText } from './strings.ts';
 import { plainRemote } from './address.ts';
-import { PROTOCOLS, VENDORS, effortOf, locate, siteOf, vendorOf, vendorName, type Language as VendorLanguage, type Protocol } from './vendors.ts';
+import { COO_MODULE, PROTOCOLS, VENDORS, defaultProtocol, effortOf, locate, siteOf, vendorOf, vendorName, type Language as VendorLanguage, type Protocol } from './vendors.ts';
 
 /** vendors.ts spells out Cortico's `Language`; this stops compiling when the two differ. */
 const SAME_LANGUAGES: [Language, VendorLanguage] extends [VendorLanguage, Language] ? true : never = true;
@@ -59,7 +60,7 @@ const cooOptions = (entry: LLMProviderEntry): CooOptions => (entry.options ?? {}
 const MODELS_MAX = 2000;
 
 export const protocolOf = (entry: LLMProviderEntry): Protocol =>
-  cooOptions(entry).protocol ?? locate(entry.baseUrl)?.site.protocol ?? 'responses';
+  cooOptions(entry).protocol ?? defaultProtocol(entry.baseUrl);
 
 /** The Messages API states an oversized prompt as `prompt is too long`, the Gemini API as a token count over the maximum. */
 function contextOverflow(error: { status: number; body: string }): boolean {
@@ -67,7 +68,8 @@ function contextOverflow(error: { status: number; body: string }): boolean {
     || (error.status === 400 && /prompt is too long|exceeds? the (model's )?context|input token count.*exceeds the maximum/i.test(error.body));
 }
 
-function optionsGroup(name: string, t: CooText): ConfigGroup {
+/** The module's own fields; the protocol's default is the one the endpoint's address picks. */
+function optionsGroup(name: string, entry: LLMProviderEntry, t: CooText): ConfigGroup {
   return {
     id: `llm.coo.${name}`,
     owner: 'provider:coo',
@@ -75,7 +77,7 @@ function optionsGroup(name: string, t: CooText): ConfigGroup {
       type: 'object', title: name,
       properties: {
         [`providers.${name}.options.protocol`]: {
-          type: 'string', enum: [...PROTOCOLS], title: t.protocol, description: t.protocolHint,
+          type: 'string', enum: [...PROTOCOLS], default: defaultProtocol(entry.baseUrl), title: t.protocol, description: t.protocolHint,
         },
       },
     },
@@ -98,8 +100,19 @@ function takes(entry: LLMProviderEntry, mime: string): boolean {
     || (protocolOf(entry) === 'responses' && vendorOf(entry.baseUrl)?.audioInput === true && responsesAudioMime(mime) !== null));
 }
 
+/** The editor's groups: the protocol beside the address, generation and the key's variable under advanced. */
+const layout = (t: ReturnType<typeof cooText>): ConnectionLayoutGroup[] => [
+  { id: 'connection', title: t.layout.connection, items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }] },
+  { id: 'model', title: t.layout.model, items: [{ field: 'model' }, { field: 'reasoning' }, { field: 'serviceTier' }, { field: 'multimodal' }] },
+  { id: 'pricing', title: t.layout.pricing, defaultOpen: false, items: [{ field: 'pricing' }] },
+  { id: 'advanced', title: t.layout.advanced, defaultOpen: false, items: [
+    { caption: t.layout.generation }, { field: 'temperature' }, { field: 'maxTokens' }, { field: 'contextWindow' },
+    { caption: t.layout.key }, { field: 'secret' },
+  ] },
+];
+
 export const COO = {
-  id: 'coo',
+  id: COO_MODULE,
   title: 'Coo Pet Provider',
   description: 'DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, OpenAI, Anthropic, Gemini and xAI.',
   describe: { protocols: ['openai-responses', 'openai-chat', 'anthropic-messages', 'gemini'], auth: ['api-key'], local: false, input: ['text', 'image', 'audio', 'video'] },
@@ -112,7 +125,8 @@ export const COO = {
   reasoningTiers: tiers(cooText('en').tiers),
   serviceTiers: [],
   normalize,
-  config: (name, _entry, language) => [optionsGroup(name, cooText(language))],
+  config: (name, entry, language) => [optionsGroup(name, entry, cooText(language))],
+  webUi: (host) => ({ layout: layout(cooText(host.language)) }),
   validateEntry: (entry, language) => {
     const { protocol } = cooOptions(entry);
     if (protocol !== undefined && !PROTOCOLS.includes(protocol))

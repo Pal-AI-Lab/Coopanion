@@ -92,6 +92,9 @@ async function testAndStart(call: WebUiCall, name: string): Promise<ConnectResul
 export interface SignInState {
   signedIn: boolean;
   email: string | null;
+  /** The account's name and picture, when its sign-in carried them. */
+  name?: string | null;
+  picture?: string | null;
   phase: 'idle' | 'waiting' | 'done' | 'failed';
   reason: string | null;
   /** The plan's models, once a sign-in is done. */
@@ -104,10 +107,7 @@ export const SIGN_IN_PANEL = 'chatgpt';
 /** The WebUI route of a sign-in method of the `chatgpt` module. */
 const signInRoute = (method: string) => `/api/webui/providers/${encodeURIComponent(`llm:${CHATGPT_MODULE}`)}/panels/${SIGN_IN_PANEL}/${method}`;
 
-export const chatgptState = (call: WebUiCall, name: string) => call<SignInState>(signInRoute('state'), { args: [name] });
-
-/** Revokes and removes the tokens of the ChatGPT endpoint `name`. */
-export const signOutChatGPT = (call: WebUiCall, name: string) => call<SignInState>(signInRoute('signOut'), { args: [name] });
+const chatgptState = (call: WebUiCall, name: string) => call<SignInState>(signInRoute('state'), { args: [name] });
 
 /** How often a sign-in under way is looked at. */
 const SIGN_IN_POLL_MS = 1000;
@@ -138,8 +138,8 @@ export async function signInChatGPT(call: WebUiCall, name: string, open: (url: s
 
 /**
  * Signs the ChatGPT endpoint `name` in (`signInChatGPT`), creating the app's endpoint the first time,
- * and once it is in and its test passes makes it active and resumes the run. When the plan's model
- * list leaves out the endpoint's model, the endpoint takes the first model it lists.
+ * and once it is in and its test passes makes it active and resumes the run. The sign-in itself gives
+ * the endpoint the plan's first model when the plan leaves its model out (`chatgpt/index.ts`).
  */
 export async function connectChatGPT(call: WebUiCall, open: (url: string) => void, opts: SignInOptions & { name?: string } = {}): Promise<ConnectResult> {
   const name = opts.name ?? endpointName(CHATGPT, 'cn');
@@ -148,15 +148,6 @@ export async function connectChatGPT(call: WebUiCall, open: (url: string) => voi
     if (!list.providers.some((p) => p.name === name)) await call('/api/providers', { name, entry: chatgptEntry() });
     const state = await signInChatGPT(call, name, open, opts);
     if (state.phase !== 'done' || !state.signedIn) return { ok: false, ms: null, why: state.reason ?? state.phase };
-    const first = state.models?.[0];
-    if (first) {
-      const d = await call<Detail>(`/api/providers/${encodeURIComponent(name)}`);
-      const spec = d.entry.spec as Record<string, unknown> | undefined;
-      if (!state.models!.includes(String(spec?.model ?? ''))) {
-        const entry = { ...d.entry, spec: { ...spec, model: first }, multimodal: (CHATGPT.vision ?? []).includes(first) };
-        await call(`/api/providers/${encodeURIComponent(name)}/save`, { name: d.name, entry, expectedRevision: d.revision });
-      }
-    }
   } catch (err) {
     return { ok: false, ms: null, why: errText(err) };
   }
