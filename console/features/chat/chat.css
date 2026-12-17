@@ -69,12 +69,14 @@
 .chat-activity.open > .fold-head .chev { transform: rotate(45deg); }
 .chat-activity .meta::before { content: '· '; }
 .chat-activity .meta:empty { display: none; }
-.chat-activity ol { margin: 0; padding: 2px 0 2px 30px; font-size: 12.5px; line-height: 1.7; }
+.chat-activity ol { margin: 0; padding: 2px 0 2px 21px; list-style: none; font-size: 12.5px; line-height: 1.7; }
+.chat-activity li { display: flex; align-items: center; gap: 6px; }
+.chat-activity .icon, .chatview .chat-note .icon { width: 14px; height: 14px; flex: none; stroke-width: 1.8; }
 .chat-activity.live > .fold-head { color: var(--ink-soft); }
 /* Coo 连续的多行步骤，或你连续的多条动作，折成一行；展开是左边一条竖线串起的各行 */
 .chat-run .run-rows { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 2px 8px; padding-left: 8px; border-left: 1.5px solid var(--line-2); }
 /* 你的动作(摸头、戳、换装扮、换形象):一行小字，单条和折叠段都居中；折叠段展开后各行在标题下居中，标题不动 */
-.chatview .chat-note { padding: 2px 8px; font-size: 12.5px; line-height: 1.5; color: var(--ink-dim); }
+.chatview .chat-note { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 12.5px; line-height: 1.5; color: var(--ink-dim); }
 .chat-aside { align-self: stretch; display: flex; justify-content: center; }
 .chat-aside > .chat-run { display: flex; flex-direction: column; align-items: center; }
 .chat-aside > .chat-run > .run-rows { align-items: center; margin-left: 0; padding-left: 0; border-left: 0; }

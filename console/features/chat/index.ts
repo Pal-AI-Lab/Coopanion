@@ -3,7 +3,8 @@
  * themselves (`[typed]` events, delivered with `preempt`); the pet's lines show as the bubbles the pet
  * itself draws, its questions can be answered here, and the tool steps between two lines fold into
  * one row. More than three of those rows in a row, or of notes on what the person did (touches,
- * figure changes), fold into one more; the bot's rows and the person's notes never share a run.
+ * figure changes; not a fall or a figure that failed to load), fold into one more; the bot's rows
+ * and the person's notes never share a run.
  * Messages the bot has not taken in yet wait above the composer, where they can be sent at once
  * (`interrupt`) or taken back.
  *
@@ -21,6 +22,7 @@ import { baseLanguage, LANGUAGE } from '../../base/language.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { panelStreamRoute } from '../../base/protocol.ts';
 import { openStream } from '../../base/stream.ts';
+import { icon, type ConsoleIconName } from '../../base/ui/icons.ts';
 import { promptInput } from '../../base/ui/prompt-input.tsx';
 import { actionProblem } from '../../base/ui/problem.ts';
 import { S as UI } from '../../base/ui/strings.ts';
@@ -58,6 +60,25 @@ interface RunPhase { state: 'idle' | 'delivering' | 'model' | 'tools' | 'backoff
 
 const stepLabel = (name: string): string => STEP[name] ?? name;
 const shownSteps = (steps: readonly string[]): string[] => steps.filter((s) => s in STEP);
+
+/** A step's icon: the computer, walking, moving about, settings, quiet, its own look. */
+function stepIcon(name: string): ConsoleIconName {
+  if (name.startsWith('pet_cua_')) return 'monitor';
+  switch (name) {
+    case 'pet_move_to': return 'footprints';
+    case 'pet_act': return 'sparkles';
+    case 'pet_set': return 'sliders';
+    case 'pet_quiet': return 'moon';
+    case 'pet_see_self': return 'eye';
+    default: return 'activity';
+  }
+}
+
+/** A folded row's icon: its steps' one icon, or a mixed one. */
+function activityIcon(steps: readonly string[]): ConsoleIconName {
+  const first = stepIcon(steps[0]);
+  return steps.every((s) => stepIcon(s) === first) ? first : 'activity';
+}
 
 /** One folded row's title: a run of computer steps, one step by name, or a count. */
 function activityTitle(steps: readonly string[]): string {
@@ -311,9 +332,13 @@ async function mount(ctx: PageContext): Promise<void> {
 
   const activityNode = (key: string, steps: readonly string[], meta: string, running: boolean): HTMLElement => {
     const ol = ui.h('ol', 'fold-body');
-    for (const s of steps) ol.append(ui.h('li', null, stepLabel(s)));
+    for (const s of steps) {
+      const li = ui.h('li');
+      li.append(icon(doc, stepIcon(s)), ui.h('span', null, stepLabel(s)));
+      ol.append(li);
+    }
     return foldRow(running ? 'chat-activity live' : 'chat-activity', key,
-      [running ? ui.h('span', 'spinner') : ui.h('span', 'chev'), ui.h('span', null, activityTitle(steps)), ui.h('span', 'meta', meta)], ol);
+      [running ? ui.h('span', 'spinner') : ui.h('span', 'chev'), icon(doc, activityIcon(steps)), ui.h('span', null, activityTitle(steps)), ui.h('span', 'meta', meta)], ol);
   };
 
   /**
@@ -385,8 +410,14 @@ async function mount(ctx: PageContext): Promise<void> {
       if (it.kind === 'touch' || it.kind === 'figure') {
         const line = it.kind === 'touch' ? (it.touch ? S.touch(it.touch, bot) : it.text ?? '') : S.figure(it.figure.kind, localName(it.figure.name), bot);
         const text = it.kind === 'figure' && it.figure.reason ? S.figureWhy(line, it.figure.reason) : line;
+        // a fall the pet took on its own and a figure that did not load were not the person's doing:
+        // shown alone, never counted in a run of theirs
+        const mine = it.kind === 'touch' ? it.touch?.kind !== 'crash' : it.figure.kind !== 'failed';
+        const note = ui.h('div', 'chat-note');
+        note.append(icon(doc, !mine ? 'warning' : it.kind === 'touch' ? 'tap' : 'shirt'), ui.h('span', null, text));
+        if (!mine) { flushRun(); aside(note); continue; }
         if (run.length && run[0].steps) flushRun();
-        run.push({ cursor: it.cursor, steps: 0, node: ui.h('div', 'chat-note', text) });
+        run.push({ cursor: it.cursor, steps: 0, node: note });
         continue;
       }
       flushRun();
