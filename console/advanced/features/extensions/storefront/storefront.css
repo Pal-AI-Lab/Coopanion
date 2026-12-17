@@ -1,20 +1,33 @@
-/* ---------- 扩展市场店面：左侧切换条与发现、分类、榜单三页(storefront/index.ts) ---------- */
+/* ---------- 扩展市场店面：页签栏里的切换条与发现、分类、榜单三页(storefront/index.ts) ---------- */
 .world-workspace[data-view=store] .world-library{visibility:hidden}
-.world-market:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);left:var(--world-inset);padding-left:0;border-left:0}
+/* 市场占满左右：页面区往左让出 24px,头图的翻页竖条和卡片阴影在里面不被裁 */
+.world-market:not([hidden]){display:flex;flex-direction:column;left:max(0px,calc(var(--world-inset) - 24px));padding-left:0;border-left:0}
 
-/* 切换条 */
-.sf-nav{display:flex;flex-direction:column;gap:2px;width:148px;padding:2px 14px 0 0;border-right:1px solid var(--line)}
-.sf-nav-item{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--ink-soft);font:inherit;font-size:13.5px;font-weight:550;text-align:left;cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
-.sf-nav-item .icon{flex:none;width:18px;height:18px;stroke-width:1.8}
-.sf-nav-item:hover{background:var(--sheet-2);color:var(--ink)}
-.sf-nav-item[aria-current=page]{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent);font-weight:650}
+/* 切换条：页签「扩展市场」右边的一组小页签，只在扩展市场出现 */
+.sf-nav{align-self:flex-start;display:flex;align-items:center;gap:2px;margin:7px 0 0 -10px;padding-left:16px;position:relative}
+.sf-nav[hidden]{display:none}
+.sf-nav::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--line-2)}
+.sf-nav-item{display:flex;align-items:center;gap:6px;height:30px;padding:0 11px;border:0;border-radius:999px;background:none;color:var(--ink-soft);font:inherit;font-size:13px;font-weight:550;white-space:nowrap;cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
+.sf-nav-item .icon{flex:none;width:15px;height:15px;stroke-width:1.9}
+.sf-nav-item:hover{background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink)}
+.sf-nav-item[aria-current=page]{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-weight:650}
 .sf-nav-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* 切到扩展市场时从页签旁边滑出来 */
+.sf-nav:not([hidden]){transition:opacity var(--motion-base) var(--motion-out),transform var(--motion-base) var(--motion-out)}
+@starting-style{.sf-nav:not([hidden]){opacity:0;transform:translateX(-10px)}}
+:where(:root:not([data-motion="high"])){@starting-style{.sf-nav:not([hidden]){transform:none}}}
+
+/* 标题与页签栏：半透明底色加模糊，压在背景渗透上面，字不被底下的颜色抢；底色左右铺到整页边 */
+.featureslot.featureslot-world>.featureintro{background:transparent;isolation:isolate}
+.featureslot.featureslot-world>.featureintro::before{content:'';position:absolute;z-index:-1;inset:0 -50vw;background:color-mix(in srgb,var(--background) 58%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.4);backdrop-filter:blur(28px) saturate(1.4);pointer-events:none}
 
 /* 页面区：每页自己滚动，切走再回来还在原处 */
-.sf-stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+.sf-stage{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .sf-stage>.world-list-feedback{flex:none;padding:0 var(--world-inset) 0 24px}
 .sf-page{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:0 calc(var(--world-inset) - 10px) 48px 24px}
 .sf-all{display:flex;flex-direction:column;flex:1;min-height:0;padding-left:24px}
+.sf-img video{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--motion-slow) var(--motion-out)}
+.sf-img[data-state=loaded] video{opacity:1}
 .sf-page[hidden],.sf-all[hidden]{display:none}
 .sf-page-title{margin:4px 0 18px;font-size:22px;font-weight:750;color:var(--ink)}
 .sf-problem{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0;padding:12px 0;font-size:13px;color:var(--ink-soft)}
@@ -51,7 +64,6 @@
 .featureslot-world{position:relative;isolation:isolate}
 .featureslot-world>.sf-glow{--sf-fade-x:linear-gradient(90deg,transparent 0,rgb(0 0 0/.35) calc(var(--sf-hx) * .55),#000 var(--sf-hx),#000 calc(var(--sf-hx) + var(--sf-hw)),rgb(0 0 0/.35) calc(var(--sf-hx) + var(--sf-hw) + (100% - var(--sf-hx) - var(--sf-hw)) * .45),transparent 100%);--sf-fade-y:linear-gradient(180deg,transparent 0,rgb(0 0 0/.35) calc(var(--sf-hy) * .55),#000 var(--sf-hy),#000 calc(var(--sf-hy) + var(--sf-hh)),transparent 100%);position:absolute;z-index:-1;left:0;right:0;top:0;width:auto;max-width:none;margin:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity var(--motion-slow) var(--motion-out);-webkit-mask-image:var(--sf-fade-x),var(--sf-fade-y);-webkit-mask-composite:source-in;mask-image:var(--sf-fade-x),var(--sf-fade-y);mask-composite:intersect}
 .featureslot-world>.sf-glow[data-on][data-hero]{opacity:var(--sf-seen,1)}
-.featureslot-world:has(>.sf-glow[data-on][data-hero])>.featureintro{background:transparent}
 .sf-glow-img{position:absolute;inset:-60px;background:none;opacity:0;filter:blur(56px) saturate(1.5);transition:opacity 500ms var(--motion-out)}
 .sf-glow-img.is-current[data-state=loaded]{opacity:.62}
 :root[data-color-mode="dark"] .sf-glow-img.is-current[data-state=loaded]{opacity:.5}
@@ -205,19 +217,13 @@
 .sf-rank-desc{font-size:12.5px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sf-rank-metric{font-size:11.5px;font-weight:600;color:var(--ink-dim)}
 
-/* ---------- 窄窗口：切换条移到顶上横排 ---------- */
+/* ---------- 窄窗口 ---------- */
 /* 一行扩展的货架：页面区不到约 1000px 宽时每屏两列，名字和一句话放得下 */
 @container (max-width:1180px){ .sf-lockups .sf-shelf-row{grid-auto-columns:calc((100% - 18px) / 2)} }
 @container console-content (max-width:850px){
   .sf-shelf-row{grid-auto-columns:calc((100% - 18px) / 2)}
 }
 @media(max-width:760px){
-  .world-market:not([hidden]){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-  .sf-nav{flex-direction:row;width:auto;gap:4px;padding:0 0 8px;margin-right:var(--world-inset);overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
-  .sf-nav-item{flex:none;height:32px}
-  .sf-page{padding-left:0;padding-top:12px}
-  .sf-all{padding-left:0;padding-top:12px}
-  .sf-stage>.world-list-feedback{padding-left:0}
   .sf-shelf-row{grid-auto-columns:85%}
   .sf-rank-number{width:52px;font-size:28px}
 }

@@ -1220,6 +1220,11 @@ describe('World library and catalog', () => {
     const shown = () => [...root.querySelectorAll('.sf-stage > :is(.sf-page, .sf-all)')].filter(page => !page.hidden).map(page => page.className);
     await go({});
     expect(current()).toBe(0); expect(shown()).toEqual(['sf-page sf-discover']);
+    // The section switch sits in the page tabs, beside 「扩展市场」, and only while the market is shown.
+    const nav = root.querySelector('.pagetabs > .sf-nav');
+    expect(nav.hidden).toBe(false);
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(nav.hidden).toBe(true);
     await go({ section: 'categories' });
     expect(current()).toBe(1);
     // Only categories with packages get a card.

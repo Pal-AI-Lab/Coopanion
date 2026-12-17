@@ -9,7 +9,7 @@ const text = (value: Text) => pick(value);
 
 export interface HeroEntry {
   package: string;
-  /** 头图用的动图或图片地址；没有或加载失败时用包的第一张截图 */
+  /** 头图用的视频(mp4/webm,静音循环)、动图或图片地址；没有或加载失败时用包的第一张截图 */
   media?: string;
   /** `media` 自己带着标题文字：显示它时头图上不再叠编辑的文字 */
   mediaHasText?: boolean;
@@ -38,8 +38,8 @@ export interface CollectionEntry {
 const HEROES: readonly { package: string; media?: string; mediaHasText?: boolean; eyebrow: Text; title: Text; subtitle: Text }[] = [
   {
     package: 'cortico-world-daily-tarot',
-    // 演示用的动图不入库：开发中的宣传视频前 4 秒，放在 build/console/demo/ 下才有，没有时用截图
-    media: 'demo/daily-tarot.gif',
+    // 演示用的视频不入库：开发中的宣传视频前 4 秒，放在 build/console/demo/ 下才有，没有时用截图
+    media: 'demo/daily-tarot.mp4',
     mediaHasText: true,
     eyebrow: { zh: '抢先看', en: 'Sneak peek' },
     title: { zh: '和 Coo 一起读塔罗', en: 'Read tarot with Coo' },

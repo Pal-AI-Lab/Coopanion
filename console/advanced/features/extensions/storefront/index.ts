@@ -1,5 +1,5 @@
 /**
- * 扩展市场的店面：左侧切换条(发现、分类、榜单、全部)与前三个页面。「全部」是原来的目录面板(搜索、筛选与卡片),
+ * 扩展市场的店面：切换条(发现、分类、榜单、全部，放在页签「扩展市场」右侧)与前三个页面。「全部」是原来的目录面板(搜索、筛选与卡片),
  * 挂在 `allRoot` 里，由调用方创建；店面经 `connect` 拿到它的 `MarketAccess`,读市场列表、开详情、装扩展。
  *
  * 这一版不做个性化：每个用户看到的货架相同，只由市场列表、两周下载统计与编辑内容(editorial.ts)决定。
@@ -36,12 +36,15 @@ const GLOW_BELOW = 96;
 const SHELF_SIZE = 12;
 
 const isSection = (value: unknown): value is Section => SECTIONS.some(entry => entry.id === value);
+const isVideo = (src: string) => /\.(?:mp4|webm|m4v|mov)(?:[?#]|$)/i.test(src);
 const isChart = (value: unknown): value is ChartKind => CHART_KINDS.includes(value as ChartKind);
 /** 统计区间的结束时刻：新品与上升按它算，快照旧了也不会把新品算老。 */
 const windowEnd = (stats: Stats) => Date.parse(`${stats.to}T23:59:59Z`);
 const title = (hit: ListedHit) => hit.displayName || hit.name.replace(/^cortico-world-/, '');
 
 export interface Storefront {
+  /** 切换条：调用方放进页签栏，只在扩展市场显示 */
+  nav: HTMLElement;
   /** 「全部」页的根，原来的目录面板挂在这里 */
   allRoot: HTMLElement;
   /** 页面区，市场的出错提示放在它的开头 */
@@ -55,7 +58,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const numbers = new Intl.NumberFormat(LANGUAGE);
   const smooth = (): ScrollBehavior => motionLevel(win) === 'low' ? 'instant' : 'smooth';
 
-  const nav = ui.h('nav', 'sf-nav'); nav.setAttribute('aria-label', S.sectionsLabel);
+  const nav = ui.h('nav', 'sf-nav'); nav.setAttribute('aria-label', S.sectionsLabel); nav.hidden = true;
   const stage = ui.h('div', 'sf-stage');
   const pages = {
     discover: ui.h('div', 'sf-page sf-discover'),
@@ -71,12 +74,33 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     navButtons.set(id, button); nav.append(button);
   }
   stage.append(...Object.values(pages));
-  root.append(nav, stage);
+  root.append(stage);
   // 背景渗透：当前头图的模糊版从头图向四周铺到整页的边(标题、页签、切换条之下),在边上淡到透明。
   // 它在页面区外面，跟着头图的位置走；头图滚出页面区时一起淡出。
   const glow = ui.h('div', 'sf-glow'); glow.setAttribute('aria-hidden', 'true');
   page.prepend(glow); lifecycle.add(() => glow.remove());
   let heroBox: HTMLElement | undefined, glowFrame = 0;
+  /** 头图里当前那张的序号；头图的视频与背景渗透里的同一段视频只在它是当前张、发现页在显示时播放。 */
+  let heroAt = 0;
+  /**
+   * 只播当前头图的视频(和渗透层里同一段，对齐到同一时刻);别的张、离开发现页、窗口在后台或动效为「低」时暂停在当前帧。
+   */
+  function playMedia() {
+    const live = !nav.hidden && !pages.discover.hidden && doc.visibilityState === 'visible' && motionLevel(win) !== 'low';
+    const slides = pages.discover.querySelectorAll<HTMLElement>('.sf-hero');
+    const layers = glow.querySelectorAll<HTMLElement>('.sf-glow-img');
+    slides.forEach((slide, i) => {
+      const front = slide.querySelector<HTMLVideoElement>('.sf-hero-img video'), back = layers[i]?.querySelector('video');
+      for (const video of [front, back]) {
+        if (!video) continue;
+        if (live && i === heroAt) {
+          if (video === back && front) video.currentTime = front.currentTime;
+          if (video.paused) void video.play().catch(() => undefined);
+        } else if (!video.paused) video.pause();
+      }
+    });
+  }
+  doc.addEventListener('visibilitychange', playMedia, { signal });
   const placeGlow = () => {
     glowFrame = 0;
     const hero = heroBox?.isConnected && glow.hasAttribute('data-on') ? heroBox.getBoundingClientRect() : undefined;
@@ -92,6 +116,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     glow.style.setProperty('--sf-seen', seen.toFixed(3));
   };
   const queueGlow = () => { if (!glowFrame) glowFrame = win.requestAnimationFrame(placeGlow); };
+  lifecycle.add(() => { for (const video of [...root.querySelectorAll('video'), ...glow.querySelectorAll('video')]) { video.pause(); video.removeAttribute('src'); video.load(); } });
   pages.discover.addEventListener('scroll', queueGlow, { passive: true, signal });
   win.addEventListener('resize', queueGlow, { signal });
   if (win.ResizeObserver) { const size = new win.ResizeObserver(queueGlow); size.observe(page); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
@@ -112,7 +137,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   function sync() {
     const shown = router.route.segments[0] === 'world' && router.route.query.view === 'market';
     glow.toggleAttribute('data-on', shown && !isSection(router.route.query.section));
-    queueGlow();
+    nav.hidden = !shown;
+    queueGlow(); playMedia();
     if (!shown) return;
     const next: Section = isSection(router.route.query.section) ? router.route.query.section : 'discover';
     const kind: ChartKind = isChart(router.route.query.chart) ? router.route.query.chart : 'hot';
@@ -142,15 +168,32 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
 
   // ---------- 小部件 ----------
   /** 图片：加载完成前是占位底色(高动态时带微光),加载后淡入；加载失败留占位底色。 */
-  function picture(src: string | undefined, cls: string, fallback?: string) {
+  /**
+   * 图片或视频(按扩展名);`fallback` 是主图加载不上时换用的图片。视频静音循环，由 `playMedia` 决定播不播。
+   * `onShown(primary)` 在显示出来时调用，`primary` 表示显示的是 `src` 而不是 `fallback`。
+   */
+  function picture(src: string | undefined, cls: string, fallback?: string, onShown?: (primary: boolean) => void) {
     const box = ui.h('span', `sf-img ${cls}`);
-    if (src) {
-      const img = ui.h('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = src;
-      img.addEventListener('load', () => { box.dataset.state = 'loaded'; }, { signal });
-      img.addEventListener('error', () => { if (fallback && img.src !== new URL(fallback, doc.baseURI).href) img.src = fallback; else box.dataset.state = 'failed'; }, { signal });
-      box.append(img);
-    } else box.dataset.state = 'failed';
+    fill(box, src, fallback, onShown);
     return box;
+  }
+  function fill(box: HTMLElement, src: string | undefined, fallback: string | undefined, onShown: ((primary: boolean) => void) | undefined, primary = true) {
+    const shown = () => { box.dataset.state = 'loaded'; onShown?.(primary); };
+    const failed = () => { box.replaceChildren(); if (fallback) fill(box, fallback, undefined, onShown, false); else box.dataset.state = 'failed'; };
+    if (!src) { failed(); return; }
+    if (isVideo(src)) {
+      const video = ui.h('video');
+      video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'auto';
+      video.disablePictureInPicture = true; video.setAttribute('aria-hidden', 'true'); video.src = src;
+      video.addEventListener('loadeddata', () => { shown(); playMedia(); }, { signal, once: true });
+      video.addEventListener('error', failed, { signal, once: true });
+      box.append(video);
+    } else {
+      const img = ui.h('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = src;
+      img.addEventListener('load', shown, { signal, once: true });
+      img.addEventListener('error', failed, { signal, once: true });
+      box.append(img);
+    }
   }
   /** 包的封面：有截图用截图，没有就用放大的图标叠在它自己的模糊底色上。 */
   function cover(hit: ListedHit, cls: string, shot = 0) {
@@ -301,11 +344,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       open.addEventListener('click', () => access!.open(hit), { signal });
       const copy = ui.h('div', 'sf-hero-copy');
       copy.append(ui.h('span', 'sf-hero-eyebrow', entry.eyebrow), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
-      const art = picture(entry.media ?? hit.screenshots?.[0], 'sf-hero-img', hit.screenshots?.[0]);
-      // 动图自带标题时不再叠编辑的文字；动图没加载上、换成截图时照常叠
-      if (entry.media && entry.mediaHasText) art.querySelector('img')?.addEventListener('load', event => {
-        slide.classList.toggle('has-own-text', (event.target as HTMLImageElement).src === new URL(entry.media!, doc.baseURI).href);
-      }, { signal });
+      // 视频或动图自带标题时不再叠编辑的文字；没加载上、换成截图时照常叠
+      const art = picture(entry.media ?? hit.screenshots?.[0], 'sf-hero-img', hit.screenshots?.[0],
+        primary => slide.classList.toggle('has-own-text', primary && !!entry.media && !!entry.mediaHasText));
       slide.append(art, ui.h('span', 'sf-hero-veil'), open, copy);
       const dot = ui.h('button', 'sf-hero-dot'); dot.type = 'button'; dot.setAttribute('aria-label', entry.title);
       dot.addEventListener('click', () => show(i), { signal });
@@ -318,6 +359,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       track.style.setProperty('--sf-at', String(at));
       slides.forEach((slide, j) => { slide.inert = j !== at; });
       layers.forEach((layer, j) => layer.classList.toggle('is-current', j === at));
+      heroAt = at; playMedia();
       [...dots.children].forEach((dot, j) => dot.setAttribute('aria-current', j === at ? 'true' : 'false'));
     }
     const side = (name: ConsoleIconName, label: string, cls: string, step: number) => {
@@ -433,7 +475,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
 
   return {
-    allRoot: pages.all, stage,
+    nav, allRoot: pages.all, stage,
     connect(own) {
       access = own;
       const stop = own.subscribe(() => { requestStats(); draw(); });
