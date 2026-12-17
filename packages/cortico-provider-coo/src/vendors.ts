@@ -350,7 +350,7 @@ export function connectionVendor(connection: { module?: string; baseUrl?: string
   return locate(connection.baseUrl);
 }
 
-/** A new ChatGPT plan endpoint with `model`; it has no key, the sign-in writes the account's tokens to its `.env`. */
+/** A new ChatGPT plan endpoint with `model`; it has no key, the sign-in writes the account's tokens to its `account.env`. */
 export function chatgptEntry(model = CHATGPT.model) {
   return {
     kind: CHATGPT_MODULE,
