@@ -503,13 +503,13 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.round(duration * .7), delay, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' });
     };
     if (how === 'open') {
-      play(reader, 72, 600);
+      play(reader, 72, 460);
       // 升起时整块的上边和左右边是羽化的，快落定、已经不透明时才收成直边(storefront.css 的 is-moving)
       reader.classList.add('is-moving');
-      void reader.animate([{ '--sf-feather': `${FEATHER}px` }, { '--sf-feather': `${FEATHER}px`, offset: .35 }, { '--sf-feather': '0px' }], { duration: 600, easing: 'cubic-bezier(.4,0,.2,1)' })
+      void reader.animate([{ '--sf-feather': `${FEATHER}px` }, { '--sf-feather': `${FEATHER}px`, offset: .25 }, { '--sf-feather': '0px' }], { duration: 360, easing: 'cubic-bezier(.4,0,.2,1)' })
         .finished.then(() => { if (!leaving) reader.classList.remove('is-moving'); }, () => undefined);
       // 正文比封面晚一点到
-      reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)').forEach(part => play(part, 28, 560, 110));
+      reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)').forEach(part => play(part, 24, 420, 60));
     } else play(target, how === 'back' ? -24 : 36, 460);
   }
   /**
