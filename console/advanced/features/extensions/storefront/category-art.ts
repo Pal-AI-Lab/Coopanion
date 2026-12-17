@@ -1,111 +1,114 @@
 /**
- * 分类页每个类别的色块图形：一个色调的底，右下角一组单色调的渐变图形，会被卡片边缘裁掉一部分。
- * 只用四个色调(storefront.css 的 data-tone),每个色调两种颜色，图形从左上的浅色渐到右下的深色。
- * 图形按 200×200 画、贴卡片右下角，可以画出这个框；`s` 粗描边，`t` 细描边，`f` 实心，`h` 淡的光晕，
- * `b` 底色填充加描边(压住后面的图形),`w` 底色描边(画在实心上的勾)。
+ * 分类页每个类别色块上的构成：圆、方、三角、弧线这些基本形，大块、互相叠印(正片叠底)、被色块边缘裁掉，
+ * 再配一两条细的辅助线或点阵。不画具体的物件，只用形和位置暗示这一类(对话是两个叠着的气泡形，游戏是十字和四个圆……)。
+ * 只用四个色调(storefront.css 的 data-tone),每个色调浅、中、深三色和白色。图按 240×144 画(色块是 5:3)。
+ * `{u}` 换成这一幅的 id 前缀，渐变的 id 不和别的图撞。
+ *
+ * 类：`t1` `t2` `t3` 浅、中、深填充，`w` 白，`x` 叠印，`soft` 半透明，`ln` 深色细线，`st` 深色描边，`ws` 白色描边，`rings` 中间色的环，`dot` 点阵。
+ * 渐变：`g12` 浅到中，`g23` 中到深。
  */
 import type { CatalogCategory } from '../catalog.ts';
 
 export type CategoryTone = 'green' | 'lilac' | 'peach' | 'yellow';
-type Shape = [tag: 'rect' | 'circle' | 'ellipse' | 'path', cls: string, attrs: Record<string, string | number>];
-
-const r = (cls: string, x: number, y: number, width: number, height: number, rx: number): Shape => ['rect', cls, { x, y, width, height, rx }];
-const c = (cls: string, cx: number, cy: number, radius: number): Shape => ['circle', cls, { cx, cy, r: radius }];
-const e = (cls: string, cx: number, cy: number, rx: number, ry: number): Shape => ['ellipse', cls, { cx, cy, rx, ry }];
-const p = (cls: string, d: string): Shape => ['path', cls, { d }];
-/** 四角星的闪光 */
-const spark = (cls: string, x: number, y: number, s: number): Shape => p(cls, `M${x} ${y - s}Q${x + s * .18} ${y - s * .18} ${x + s} ${y}Q${x + s * .18} ${y + s * .18} ${x} ${y + s}Q${x - s * .18} ${y + s * .18} ${x - s} ${y}Q${x - s * .18} ${y - s * .18} ${x} ${y - s}Z`);
-/** 等轴的立方体：六边形外框加中间的 Y */
-function cube(x: number, y: number, s: number): Shape {
-  const w = s * .866, h = s / 2;
-  return p('s', `M${x} ${y - s}L${x + w} ${y - h}L${x + w} ${y + h}L${x} ${y + s}L${x - w} ${y + h}L${x - w} ${y - h}ZM${x - w} ${y - h}L${x} ${y}L${x + w} ${y - h}M${x} ${y}L${x} ${y + s}`);
-}
 
 export const CATEGORY_TONES: Record<Exclude<CatalogCategory, 'all'>, CategoryTone> = {
   chat: 'green', game: 'lilac', streaming: 'peach', companion: 'yellow', media: 'green',
   creative: 'lilac', web: 'yellow', computer: 'peach', diagnostics: 'green', other: 'lilac',
 };
 
-const ART: Record<Exclude<CatalogCategory, 'all'>, Shape[]> = {
-  // 两个对话气泡
-  chat: [
-    r('f', 112, 116, 124, 92, 34),
-    p('b', 'M66 40H134A36 36 0 0 1 170 76V94A36 36 0 0 1 134 130H86L58 154L62 127A36 36 0 0 1 30 94V76A36 36 0 0 1 66 40Z'),
-    c('f', 72, 85, 8), c('f', 100, 85, 8), c('f', 128, 85, 8),
-  ],
-  // 手柄
-  game: [
-    r('s', 22, 74, 210, 112, 56), r('f', 50, 122, 46, 15, 5), r('f', 65.5, 106.5, 15, 46, 5),
-    c('f', 150, 116, 11), c('f', 178, 142, 11), spark('h', 150, 36, 18), spark('f', 192, 52, 9),
-  ],
-  // 一圈圈往外传的信号，最里面是播放键
-  streaming: [
-    e('s', 84, 112, 60, 80), e('s', 150, 112, 42, 58), e('s', 198, 112, 28, 40),
-    p('f', 'M66 92Q66 84 73 88L95 104Q102 110 95 116L73 132Q66 136 66 128Z'),
-  ],
-  // 心和它的光
-  companion: [
-    c('h', 130, 118, 98),
-    p('f', 'M130 176C74 140 56 112 56 86C56 62 73 46 94 46C109 46 122 55 130 68C138 55 151 46 166 46C187 46 204 62 204 86C204 112 186 140 130 176Z'),
-    spark('f', 40, 150, 13), spark('h', 56, 34, 9),
-  ],
-  // 声波
-  media: [
-    r('f', 28, 100, 14, 40, 7), r('f', 54, 80, 14, 80, 7), r('f', 80, 55, 14, 130, 7), r('f', 106, 70, 14, 100, 7),
-    r('f', 132, 45, 14, 150, 7), r('f', 158, 75, 14, 90, 7), r('f', 184, 92, 14, 56, 7),
-  ],
-  // 起伏的颜料和一笔
-  creative: [
-    p('h', 'M-20 214C30 160 90 108 152 100C204 94 236 136 236 214Z'),
-    p('s', 'M34 78C70 36 110 112 150 70S206 56 214 80'),
-    c('f', 98, 160, 13), c('f', 140, 144, 9), c('f', 174, 168, 16),
-  ],
-  // 地球和指针
-  web: [
-    c('s', 150, 134, 78), e('t', 150, 134, 34, 78), p('t', 'M72 134H228'), p('t', 'M84 94Q150 112 216 94'), p('t', 'M84 174Q150 156 216 174'),
-    p('f', 'M18 26L18 88L33 74L44 100L57 94L46 69L67 69Z'),
-  ],
-  // 叠着的两个窗口
-  computer: [
-    r('s', 34, 38, 150, 112, 20), c('f', 58, 62, 6), c('f', 78, 62, 6),
-    r('b', 100, 104, 150, 112, 20), r('h', 120, 128, 70, 12, 6), r('h', 120, 152, 100, 12, 6),
-  ],
-  // 心电图和一个勾
-  diagnostics: [
-    p('s', 'M-10 124H56L78 74L104 176L128 98L144 124H230'),
-    c('f', 166, 54, 30), p('w', 'M152 55L162 65L181 45'),
-  ],
-  // 连起来的积木
-  other: [
-    p('t', 'M98 52H174M98 172H174M70 80V144M202 80V144'),
-    cube(70, 52, 32), cube(202, 52, 32), cube(70, 172, 32), cube(202, 172, 32),
-  ],
+const fill = (id: string) => `fill="url(#{u}${id})"`;
+/** 点阵：从 (x, y) 起 cols×rows 个小点，间距 gap */
+function dots(x: number, y: number, cols: number, rows: number, gap = 9) {
+  let out = '';
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out += `<circle cx="${x + c * gap}" cy="${y + r * gap}" r="1.4"/>`;
+  return `<g class="dot">${out}</g>`;
+}
+
+const ART: Record<Exclude<CatalogCategory, 'all'>, string> = {
+  // 一个大圆的气泡带一个楔形的尾巴，前面叠一条胶囊形的回复，里面三个点
+  chat:
+    `<circle class="ln" cx="146" cy="62" r="74"/>`
+    + `<circle cx="146" cy="62" r="56" ${fill('g12')}/>`
+    + `<path class="t3 x" d="M108 92L88 132L134 108Z"/>`
+    + `<rect class="x" x="138" y="80" width="112" height="44" rx="22" ${fill('g23')}/>`
+    + `<circle class="w" cx="166" cy="102" r="5"/><circle class="w" cx="184" cy="102" r="5"/><circle class="w" cx="202" cy="102" r="5"/>`
+    + dots(28, 24, 4, 3),
+  // 底下一个半圆，上面一个十字和四个圆排成菱形
+  game:
+    `<path d="M48 144A76 76 0 0 1 200 144Z" ${fill('g12')}/>`
+    + `<path class="ln" d="M0 108H240"/>`
+    + `<rect class="t3 x" x="70" y="58" width="56" height="18"/><rect class="t3 x" x="89" y="39" width="18" height="56"/>`
+    + `<circle class="t3" cx="176" cy="38" r="10"/><circle class="w" cx="198" cy="60" r="10"/><circle class="t2 x" cx="176" cy="82" r="10"/><circle class="st" cx="154" cy="60" r="9"/>`
+    + dots(196, 104, 3, 3),
+  // 从左下角一圈圈往外传的环，右边一个大三角(播放)叠在环上，角上一个小圆点
+  streaming:
+    `<g class="rings"><circle cx="56" cy="124" r="30" opacity=".95"/><circle cx="56" cy="124" r="56" opacity=".7"/><circle cx="56" cy="124" r="82" opacity=".45"/><circle cx="56" cy="124" r="108" opacity=".25"/></g>`
+    + `<path class="x" d="M140 30L214 72L140 114Z" ${fill('g23')}/>`
+    + `<circle class="t3" cx="212" cy="24" r="6"/>`
+    + `<path class="ln" d="M140 0V144"/>`,
+  // 两个叠着的圆，交叠处颜色更深；一条轨道上一颗小圆
+  companion:
+    `<circle class="ln" cx="126" cy="72" r="68"/>`
+    + `<circle cx="104" cy="72" r="44" ${fill('g12')}/>`
+    + `<circle class="t2 x" cx="150" cy="72" r="44"/>`
+    + `<circle class="t3" cx="188" cy="18" r="8"/>`
+    + dots(24, 104, 4, 3),
+  // 一个大圆，前面一排高低不一的竖条(声波),一条水平的基线
+  media:
+    `<circle class="t1" cx="164" cy="64" r="50"/>`
+    + `<path class="ln" d="M0 72H240"/>`
+    + [30, 58, 92, 122, 78, 106, 54, 82, 34].map((h, i) => `<rect class="x" x="${48 + i * 18}" y="${72 - h / 2}" width="10" height="${h}" rx="5" ${fill('g23')} opacity="${i % 3 === 1 ? .6 : .95}"/>`).join('')
+    + dots(200, 110, 3, 3),
+  // 包豪斯的三个基本形：圆、方、三角，叠在一起
+  creative:
+    `<circle cx="88" cy="58" r="44" ${fill('g12')}/>`
+    + `<rect class="t3 x" x="104" y="62" width="58" height="58" transform="rotate(-12 133 91)"/>`
+    + `<path class="t2 x" d="M168 20L222 120H130Z"/>`
+    + `<circle class="w" cx="168" cy="64" r="7"/>`
+    + `<path class="ln" d="M20 128A120 120 0 0 1 236 40"/>`,
+  // 一个地球：实心的圆，白色的经纬线，外面几个点连着线
+  web:
+    `<path class="ln" d="M36 30L86 50M210 34L172 52M204 120L168 100"/>`
+    + `<circle class="t3" cx="36" cy="30" r="5"/><circle class="t3" cx="210" cy="34" r="5"/><circle class="t3" cx="204" cy="120" r="5"/>`
+    + `<circle cx="126" cy="74" r="52" ${fill('g12')}/>`
+    + `<g class="ws"><ellipse cx="126" cy="74" rx="22" ry="52"/><path d="M74 74H178"/><path d="M82 48Q126 60 170 48"/><path d="M82 100Q126 88 170 100"/></g>`,
+  // 三块错开叠着的窗口，左上角三个点
+  computer:
+    `<rect x="46" y="24" width="108" height="72" rx="6" ${fill('g12')}/>`
+    + `<rect class="t2 x" x="82" y="48" width="108" height="72" rx="6"/>`
+    + `<rect class="t3 soft" x="118" y="72" width="108" height="72" rx="6"/>`
+    + `<circle class="t3" cx="58" cy="36" r="3"/><circle class="t3" cx="68" cy="36" r="3" opacity=".6"/><circle class="t3" cx="78" cy="36" r="3" opacity=".35"/>`
+    + dots(18, 108, 3, 3),
+  // 方格纸上的一条心跳线，拐点是空心圆；右上角一个圆里有个勾
+  diagnostics:
+    `<g class="ln grid">${[24, 48, 72, 96, 120, 144, 168, 192, 216].map(x => `<path d="M${x} 0V144"/>`).join('')}${[24, 48, 72, 96, 120].map(y => `<path d="M0 ${y}H240"/>`).join('')}</g>`
+    + `<circle cx="204" cy="28" r="40" ${fill('g12')}/>`
+    + `<path class="ws" d="M190 30L200 40L218 22"/>`
+    + `<path class="st st-bold" d="M0 84H72L92 44L114 116L132 64L146 84H240"/>`
+    + `<circle class="w st" cx="92" cy="44" r="5"/><circle class="w st" cx="114" cy="116" r="5"/><circle class="w st" cx="132" cy="64" r="5"/>`,
+  // 2×2 的格子，四格放四个不同的基本形
+  other:
+    `<path class="ln" d="M120 10V134M40 72H200"/>`
+    + `<rect x="62" y="22" width="42" height="42" ${fill('g12')}/>`
+    + `<circle class="t3 x" cx="158" cy="43" r="22"/>`
+    + `<path class="t2 x" d="M83 82L106 122H60Z"/>`
+    + `<path class="t3 x" d="M136 122V80A42 42 0 0 1 178 122Z"/>`
+    + `<circle class="w" cx="158" cy="43" r="6"/>`
+    + dots(206, 18, 3, 3),
 };
 
 let seq = 0;
 
 export function categoryArt(doc: Document, id: Exclude<CatalogCategory, 'all'>) {
-  const ns = 'http://www.w3.org/2000/svg', uid = `sf-cat-${++seq}`;
-  const el = (tag: string, attrs: Record<string, string | number>) => {
-    const node = doc.createElementNS(ns, tag);
-    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
-    return node;
-  };
-  const svg = el('svg', { viewBox: '0 0 200 200', preserveAspectRatio: 'xMaxYMax meet', 'aria-hidden': 'true', focusable: 'false' });
-  // 整幅图共用一个从左上到右下的渐变；光晕是中间浓、往外淡的圆
-  const defs = el('defs', {});
-  const line = el('linearGradient', { id: `${uid}-g`, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: 200, y2: 200 });
-  line.append(el('stop', { offset: 0, class: 'k1' }), el('stop', { offset: 1, class: 'k2' }));
-  const glow = el('radialGradient', { id: `${uid}-h` });
-  glow.append(el('stop', { offset: 0, class: 'k1' }), el('stop', { offset: 1, class: 'k0' }));
-  defs.append(line, glow); svg.append(defs);
-  const paint = `url(#${uid}-g)`;
-  for (const [tag, cls, attrs] of ART[id]) {
-    const node = el(tag, { ...attrs, class: cls });
-    if (cls === 's' || cls === 't' || cls === 'b') node.setAttribute('stroke', paint);
-    if (cls === 'f') node.setAttribute('fill', paint);
-    if (cls === 'h') node.setAttribute('fill', tag === 'circle' ? `url(#${uid}-h)` : paint);
-    svg.append(node);
-  }
+  const uid = `sf-cat-${++seq}-`;
+  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 240 144'); svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+  const defs = '<defs>'
+    + '<linearGradient id="{u}g12" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="k1"/><stop offset="1" class="k2"/></linearGradient>'
+    + '<linearGradient id="{u}g23" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="k2"/><stop offset="1" class="k3"/></linearGradient>'
+    + '</defs>';
+  // 内容是这个文件里写死的图，不含外来的东西
+  svg.innerHTML = (defs + ART[id]).replaceAll('{u}', uid);
   return svg;
 }

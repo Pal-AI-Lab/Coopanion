@@ -206,24 +206,40 @@
 .sf-category{display:grid;align-content:start;gap:14px;min-width:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .sf-category:focus-visible{outline:none}
 .sf-category:focus-visible .sf-category-art{outline:2px solid var(--accent);outline-offset:3px}
-.sf-category[data-tone=green]{--sf-tone-bg:#e3eedf;--sf-tone-1:#c3dcc6;--sf-tone-2:#7fae93}
-.sf-category[data-tone=lilac]{--sf-tone-bg:#e9e3ef;--sf-tone-1:#d3c7ea;--sf-tone-2:#9a85d0}
-.sf-category[data-tone=peach]{--sf-tone-bg:#f7e6d8;--sf-tone-1:#f3c4a6;--sf-tone-2:#e2875e}
-.sf-category[data-tone=yellow]{--sf-tone-bg:#f6efd4;--sf-tone-1:#f1e2a8;--sf-tone-2:#dcbb52}
-:root[data-color-mode="dark"] .sf-category[data-tone]{--sf-tone-bg:color-mix(in srgb,var(--sf-tone-2) 16%,var(--sheet))}
-.sf-category-art{position:relative;display:block;aspect-ratio:5/3;overflow:hidden;border-radius:16px;background:var(--sf-tone-bg);transition:transform var(--motion-base) var(--motion-out),box-shadow var(--motion-base) var(--motion-out)}
-/* 图形贴右下角，占色块的大部分 */
-.sf-category-art svg{position:absolute;right:0;bottom:0;display:block;width:82%;height:94%;overflow:visible;fill:none;stroke-width:14;stroke-linecap:round;stroke-linejoin:round;transform-origin:100% 100%;transition:transform var(--motion-slow) var(--motion-out)}
-.sf-category-art .k0{stop-color:var(--sf-tone-1);stop-opacity:0}
-.sf-category-art .k1{stop-color:var(--sf-tone-1);stop-opacity:.6}
+/* 每个色调：底色，图形的浅、中、深三色 */
+.sf-category[data-tone=green]{--sf-tone-bg:#e4efe0;--sf-tone-1:#d6eedb;--sf-tone-2:#8fc6a3;--sf-tone-3:#3f8a62}
+.sf-category[data-tone=lilac]{--sf-tone-bg:#ebe5f2;--sf-tone-1:#ece4fb;--sf-tone-2:#ad97e3;--sf-tone-3:#6b52b8}
+.sf-category[data-tone=peach]{--sf-tone-bg:#f8e7da;--sf-tone-1:#ffe2cf;--sf-tone-2:#f09a6c;--sf-tone-3:#c25a2c}
+.sf-category[data-tone=yellow]{--sf-tone-bg:#f7f0d6;--sf-tone-1:#fdf2c6;--sf-tone-2:#ebc75a;--sf-tone-3:#a87f12}
+:root[data-color-mode="dark"] .sf-category[data-tone]{--sf-tone-bg:color-mix(in srgb,var(--sf-tone-2) 15%,var(--sheet))}
+.sf-category-art{position:relative;display:block;aspect-ratio:5/3;overflow:hidden;border-radius:16px;background:var(--sf-tone-bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),inset 0 0 0 .5px color-mix(in srgb,var(--sf-tone-3) 12%,transparent);transition:transform var(--motion-base) var(--motion-out),box-shadow var(--motion-base) var(--motion-out)}
+:root[data-color-mode="dark"] .sf-category-art{box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--sf-tone-2) 22%,transparent)}
+.sf-category-art svg{position:absolute;inset:0;display:block;width:100%;height:100%;transform-origin:50% 50%;transition:transform var(--motion-slow) var(--motion-out)}
+/* 构成的颜色：浅、中、深三色和白；叠印(x)用正片叠底，交叠处自然变深；细线和点阵是辅助的构成线 */
+.sf-category-art svg{isolation:isolate}
+.sf-category-art .k1{stop-color:var(--sf-tone-1)}
 .sf-category-art .k2{stop-color:var(--sf-tone-2)}
-.sf-category-art .t{stroke-width:8}
-.sf-category-art .b{fill:var(--sf-tone-bg)}
-.sf-category-art .h{opacity:.75}
-.sf-category-art .w{stroke:var(--sf-tone-bg);stroke-width:7}
-:root[data-color-mode="dark"] .sf-category-art svg{opacity:.8}
+.sf-category-art .k3{stop-color:var(--sf-tone-3)}
+.sf-category-art .t1{fill:var(--sf-tone-1)}
+.sf-category-art .t2{fill:var(--sf-tone-2)}
+.sf-category-art .t3{fill:var(--sf-tone-3)}
+.sf-category-art .w{fill:#fff}
+.sf-category-art .x{mix-blend-mode:multiply;opacity:.88}
+.sf-category-art .soft{opacity:.55}
+.sf-category-art .ln{fill:none;stroke:var(--sf-tone-3);stroke-width:1;opacity:.35}
+.sf-category-art .grid{opacity:.14}
+.sf-category-art .st{stroke:var(--sf-tone-3);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.sf-category-art .st:not(.w){fill:none}
+.sf-category-art .st-bold{stroke-width:5}
+.sf-category-art .ws,.sf-category-art .ws *{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sf-category-art g.ws>*{stroke-width:2;opacity:.75}
+.sf-category-art .rings circle{fill:none;stroke:var(--sf-tone-2);stroke-width:10}
+.sf-category-art .dot{fill:var(--sf-tone-3);opacity:.4}
+/* 暗色底上正片叠底会把形压没，改成直接半透明 */
+:root[data-color-mode="dark"] .sf-category-art .x{mix-blend-mode:normal;opacity:.8}
+:root[data-color-mode="dark"] .sf-category-art .ln{opacity:.5}
 .sf-category:hover .sf-category-art{transform:translateY(-2px);box-shadow:0 14px 26px -18px color-mix(in srgb,var(--sf-tone-2) 90%,transparent)}
-.sf-category:hover .sf-category-art svg{transform:scale(1.04)}
+.sf-category:hover .sf-category-art svg{transform:scale(1.03)}
 .sf-category-text{display:grid;gap:4px;min-width:0;padding:0 2px}
 .sf-category-name{font-size:15px;font-weight:700}
 .sf-category:hover .sf-category-name{color:var(--accent)}
