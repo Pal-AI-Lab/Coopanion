@@ -239,14 +239,14 @@
 }
 
 /* ---------- 「正在发生」的文章(storefront/index.ts 的 article) ----------
-   盖在页面区上面。所有块同一宽度(780px,一行四十几个汉字),左右边齐：封面压标题；署名一行；正文里穿插配图、
+   盖在页面区上面。所有块同一宽度(880px,一行五十来个汉字),左右边齐：封面压标题；署名一行；正文里穿插配图、
    活动要点卡、引言和步骤；结尾是扩展卡和别的文章。返回按钮是文章左边留白里一行主题色的字，和标题左对齐，滚动时停在那里；留白放不下时放到封面上方 */
 .sf-reader{position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:16px calc(var(--world-inset) - 10px) 72px var(--world-inset);background:var(--background);container-type:inline-size}
 .sf-reader[hidden]{display:none}
 .sf-reader:not([hidden]){animation:sf-reader-in var(--motion-slow) var(--motion-out)}
 @keyframes sf-reader-in{from{opacity:0;transform:translateY(14px)}}
 @keyframes sf-fade-in{from{opacity:0}}
-.sf-article{max-width:780px;margin:0 auto}
+.sf-article{max-width:880px;margin:0 auto}
 .sf-reader-bar{position:sticky;top:0;z-index:4;display:flex;align-items:flex-start;height:0}
 .sf-reader-back{display:inline-flex;align-items:center;gap:2px;height:30px;margin-left:-6px;padding:0 8px 0 2px;border:0;border-radius:8px;background:none;color:var(--accent);font:inherit;font-size:13.5px;font-weight:640;cursor:pointer;transition:background-color var(--motion-fast)}
 .sf-reader-back .icon{width:18px;height:18px;stroke-width:2.2}
@@ -254,7 +254,7 @@
 .sf-reader-back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* 封面：截图铺满，左下角压分类、标题、导语，底下垫一块渐隐的模糊 */
-.sf-article-cover{position:relative;height:clamp(260px,28vw,400px);margin-top:0;overflow:hidden;border-radius:22px;color:#fff;background:var(--sheet-3);box-shadow:0 0 0 .5px rgb(0 0 0/.06),0 24px 48px -32px rgb(0 0 0/.5)}
+.sf-article-cover{position:relative;height:clamp(260px,30vw,440px);margin-top:0;overflow:hidden;border-radius:22px;color:#fff;background:var(--sheet-3);box-shadow:0 0 0 .5px rgb(0 0 0/.06),0 24px 48px -32px rgb(0 0 0/.5)}
 .sf-article-img{position:absolute;inset:0}
 .sf-article-img img{object-position:50% 30%}
 .sf-article-veil{position:absolute;inset:auto 0 0 0;height:72%;pointer-events:none;background:linear-gradient(to top,rgb(0 0 0/.55),rgb(0 0 0/.18) 60%,rgb(0 0 0/0));-webkit-backdrop-filter:blur(20px) saturate(1.2);backdrop-filter:blur(20px) saturate(1.2);-webkit-mask-image:linear-gradient(to top,#000 40%,transparent);mask-image:linear-gradient(to top,#000 40%,transparent)}
@@ -312,8 +312,8 @@
 .sf-article-next-kind{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-dim)}
 .sf-article-next-title{font-size:14px;font-weight:640;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sf-article-next>.icon{width:16px;height:16px;color:var(--ink-dim)}
-/* 文章两边的留白不到约 130px 时，返回按钮放进文章上方，跟着滚走 */
-@container (max-width:1020px){
+/* 文章两边的留白不到约 90px 时，返回按钮放进文章上方，跟着滚走 */
+@container (max-width:1060px){
   .sf-reader-bar{position:static;height:auto;margin-bottom:10px}
 }
 @container (max-width:640px){
