@@ -77,8 +77,8 @@
 :root[data-color-mode="dark"] .sf-glow-img.is-current[data-state=loaded]{opacity:.45}
 .sf-hero-box{position:relative;overflow:clip;border-radius:18px;box-shadow:0 0 0 .5px rgb(0 0 0/.06)}
 .sf-hero-track{display:grid;grid-auto-flow:column;grid-auto-columns:100%;transform:translateX(calc(var(--sf-at,0) * -100%));transition:transform 420ms var(--motion-out)}
-/* 头图按自己的宽度定高(7:4),页面区最宽(1120px)时 640px,窄时不低于 250px */
-.sf-hero{position:relative;height:clamp(250px,57.143cqw,640px);overflow:hidden;color:#fff;background:var(--sheet-3)}
+/* 头图按自己的宽度定高(1120:620),页面区最宽(1120px)时 620px,窄时不低于 250px */
+.sf-hero{position:relative;height:clamp(250px,55.357cqw,620px);overflow:hidden;color:#fff;background:var(--sheet-3)}
 .sf-hero.is-bone{flex:none;border-radius:18px;background:none}
 .sf-hero-img{position:absolute;inset:0}
 .sf-hero-img img{object-position:50% 30%}
