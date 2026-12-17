@@ -30,8 +30,8 @@ const CATEGORY_ICONS: Record<Exclude<CatalogCategory, 'all'>, ConsoleIconName> =
 };
 /** 榜单页每个榜单列出的名次。 */
 const CHART_SIZE = 30;
-/** 背景渗透在头图下面再铺多远。 */
-const GLOW_BELOW = 96;
+/** 背景渗透在头图下面再铺多远：渐隐曲线(storefront.css)约 190px 外才全透明。 */
+const GLOW_BELOW = 200;
 /** 发现页货架上的个数。 */
 const SHELF_SIZE = 12;
 
