@@ -275,6 +275,9 @@ export const VENDORS: readonly Vendor[] = [
   },
 ];
 
+/** The provider module of the listed services (`index.ts`). */
+export const COO_MODULE = 'coo';
+
 /** The provider module of a signed-in ChatGPT plan's endpoint (`chatgpt/index.ts`). */
 export const CHATGPT_MODULE = 'chatgpt';
 
@@ -323,6 +326,9 @@ export function locate(baseUrl: string | undefined): Located | null {
   }
   return null;
 }
+
+/** The protocol of an endpoint with none set: the listed service's own, Responses for any other URL. */
+export const defaultProtocol = (baseUrl: string | undefined): Protocol => locate(baseUrl)?.site.protocol ?? 'responses';
 
 /** The service an endpoint's base URL points at, or null for any other URL. */
 export const vendorOf = (baseUrl: string | undefined): Vendor | null => locate(baseUrl)?.vendor ?? null;

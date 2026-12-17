@@ -29,6 +29,8 @@ export interface ConfigProperty {
   maximum?: number;
   multipleOf?: number;
   enum?: string[];
+  /** 未设置时实际生效的取值 */
+  default?: string | number | boolean;
   items?: { type?: string; minimum?: number; maximum?: number };
   nullable?: boolean;
   'x-scale'?: number;

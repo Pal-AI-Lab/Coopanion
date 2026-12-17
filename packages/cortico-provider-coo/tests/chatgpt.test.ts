@@ -48,7 +48,7 @@ const jwt = (claims: Record<string, unknown>, key: KeyObject = KEY.privateKey) =
 };
 
 /** The fake authorization server. `scope` is what it grants; `signWith` the key of its ID tokens. */
-async function authServer(opts: { scope?: string; signWith?: KeyObject; refreshError?: string; onRefresh?: () => void } = {}) {
+async function authServer(opts: { scope?: string; signWith?: KeyObject; refreshError?: string; onRefresh?: () => void; profile?: Record<string, unknown> } = {}) {
   const seen = { exchanges: [] as Array<Record<string, string>>, refreshes: [] as Array<Record<string, string>>, revoked: [] as string[] };
   let challenge = '';
   let nonce = '';
@@ -67,7 +67,7 @@ async function authServer(opts: { scope?: string; signWith?: KeyObject; refreshE
       if (!pkce || form.code !== 'code-1' || form.client_id !== CLIENT || form.resource !== CHATGPT_RESOURCE) return json(400, { error: 'invalid_grant' });
       return json(200, {
         access_token: 'at-1', refresh_token: 'rt-1', token_type: 'Bearer', expires_in: 3600, scope: opts.scope ?? CHATGPT_SCOPES,
-        id_token: jwt({ iss: issuer, aud: CLIENT, sub: 'account-1', email: 'person@example.com', nonce, exp: Math.floor(Date.now() / 1000) + 3600 }, opts.signWith),
+        id_token: jwt({ iss: issuer, aud: CLIENT, sub: 'account-1', email: 'person@example.com', ...opts.profile, nonce, exp: Math.floor(Date.now() / 1000) + 3600 }, opts.signWith),
       });
     }
     seen.refreshes.push(form);
@@ -100,14 +100,15 @@ function recordingLog(): Logger & { warns: string[] } {
 const svc = (issuer: string, api = 'http://127.0.0.1:9/v1'): ChatGPTService => ({ issuer, api, appName: 'Test App' });
 
 /** The module as the app registers it, against `service`, with one endpoint `chatgpt` under a fresh directory. */
-function setup(service: ChatGPTService, baseUrl?: string, log: Logger = nullLogger()) {
+function setup(service: ChatGPTService, baseUrl?: string, log: Logger = nullLogger(), save: (name: string, entry: LLMProviderEntry) => void = () => {}) {
   const root = mkdtempSync(join(tmpdir(), 'chatgpt-'));
   const dir = join(root, 'chatgpt');
   mkdirSync(dir);
   const module = chatgptModule(service, () => root);
   const e = entry(baseUrl);
+  writeFileSync(join(dir, 'config.json'), JSON.stringify(e));
   const create = () => module.create('chatgpt', e, { stateDir: dir, secret: () => '', readBlob: () => null, keepThinking: () => true, log });
-  const console = module.webUi!({ language: 'en', entries: () => [{ name: 'chatgpt', entry: e }], instance: create, save: () => {} });
+  const console = module.webUi!({ language: 'en', entries: () => [{ name: 'chatgpt', entry: e }], instance: create, save });
   const invoke = <T>(method: string) => console.invoke!(SIGN_IN_PANEL, method, ['chatgpt']) as Promise<T>;
   return { root, dir, module, create, console, invoke, entry: e };
 }
@@ -136,8 +137,9 @@ describe('Sign in with ChatGPT', () => {
   it('registers on the first sign-in, exchanges the code with its PKCE verifier, and signs in again under the issued client id', async () => {
     const auth = await authServer();
     const { dir, module, console, invoke } = setup(svc(auth.issuer));
-    // the WebUI server answers only methods of a declared panel
-    expect(console.panels?.map((p) => p.id)).toContain(SIGN_IN_PANEL);
+    // the editor shows the model block and the sign-in: no address, key or price
+    expect(console.panels?.map((p) => p.builtin ?? p.id)).toEqual([SIGN_IN_PANEL, 'connection-model']);
+    expect(console.layout?.map((group) => group.id)).toEqual(['account', 'model']);
     writeFileSync(join(dir, '.env'), 'OTHER_KEY=kept\n');
     expect(module.availability!('chatgpt', entry(), 'en')).toEqual({ ready: false, reason: cooText('en').chatgpt.signedOut });
     expect(module.normalize!(entry('https://elsewhere.example/v1')).baseUrl).toBe('http://127.0.0.1:9/v1');
@@ -259,6 +261,11 @@ CHATGPT_SCOPE=${PLAN_SCOPE}
     await account.signOut();
     expect(auth.seen.revoked).toEqual(['rt-1']);
     expect(readStored(dir)).toEqual({ hostId: 'urn:uuid:x', clientId: CLIENT });
+
+    // deleting the endpoint signs it out the same way
+    writeFileSync(join(dir, '.env'), env.replace('rt-1', 'rt-2'));
+    await chatgptModule(svc(auth.issuer), () => tmpdir()).onDelete!('chatgpt', entry(), dir);
+    expect(auth.seen.revoked).toEqual(['rt-1', 'rt-2']);
   });
 });
 
@@ -430,6 +437,53 @@ describe('requests billed to a ChatGPT plan', () => {
     expect(usageLimited(err)).toBe(true);
   });
 
+  it('a sign-in gives an endpoint whose model the plan does not list the plan\'s first model, with images as that model takes them', async () => {
+    const auth = await authServer();
+    const api = await listen((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ models: [{ slug: 'gpt-6-luna', display_name: 'Luna', visibility: 'list' }] }));
+    });
+    const saved: LLMProviderEntry[] = [];
+    const { invoke } = setup(svc(auth.issuer, `${api}/v1`), undefined, nullLogger(), (_name, e) => { saved.push(e); });
+    const { url } = await invoke<{ url: string }>('signIn');
+    auth.authorized(url);
+    await callback(url, { code: 'code-1', scope: CHATGPT_SCOPES, client_id: CLIENT });
+    expect(await settled(invoke)).toMatchObject({ phase: 'done', signedIn: true, models: ['gpt-6-luna'], chosen: 'gpt-6-luna' });
+    expect(saved.at(-1)).toMatchObject({ spec: { model: 'gpt-6-luna', thinking: true }, multimodal: true });
+  });
+
+  it('signs in the account of the endpoint\'s directory while an editor holds changes to it; an endpoint never saved cannot sign in', async () => {
+    const auth = await authServer();
+    const root = mkdtempSync(join(tmpdir(), 'chatgpt-'));
+    mkdirSync(join(root, 'saved'));
+    writeFileSync(join(root, 'saved', 'config.json'), JSON.stringify(entry()));
+    const module = chatgptModule(svc(auth.issuer), () => root);
+    const editor = (name: string) => module.webUi!({ language: 'en', editing: true, entries: () => [{ name, entry: entry() }], instance: () => { throw new Error('no instance'); }, save: () => {} });
+    await expect(editor('draft').invoke!(SIGN_IN_PANEL, 'signIn', ['draft'])).rejects.toThrow(cooText('en').chatgpt.saveFirst);
+    expect(await editor('draft').invoke!(SIGN_IN_PANEL, 'state', ['draft'])).toMatchObject({ saved: false, editing: true, signedIn: false });
+    const { url } = await editor('saved').invoke!(SIGN_IN_PANEL, 'signIn', ['saved']) as { url: string };
+    expect(url.startsWith(`${auth.issuer}/api/accounts/authorize?`)).toBe(true);
+    expect(await editor('saved').invoke!(SIGN_IN_PANEL, 'state', ['saved'])).toMatchObject({ saved: true, editing: true, phase: 'waiting' });
+  });
+
+  it('keeps the name and an https picture an ID token carries, and drops them when the next sign-in carries none', async () => {
+    const profile: Record<string, unknown> = { name: '  Pat   Example ', picture: 'https://pictures.example/p.png?s=48' };
+    const auth = await authServer({ profile });
+    const { invoke, dir } = setup(svc(auth.issuer));
+    const signIn = async () => {
+      const { url } = await invoke<{ url: string }>('signIn');
+      auth.authorized(url);
+      await callback(url, { code: 'code-1', scope: CHATGPT_SCOPES, client_id: CLIENT });
+      return settled(invoke);
+    };
+    expect(await signIn()).toMatchObject({ signedIn: true, name: 'Pat Example', picture: 'https://pictures.example/p.png?s=48' });
+    expect(readFileSync(join(dir, '.env'), 'utf8')).toContain('CHATGPT_NAME=Pat%20Example');
+    // a picture over http is not one the settings page loads
+    delete profile.name;
+    profile.picture = 'http://pictures.example/p.png';
+    expect(await signIn()).toMatchObject({ signedIn: true, name: null, picture: null });
+    expect(readFileSync(join(dir, '.env'), 'utf8')).not.toContain('CHATGPT_NAME');
+  });
+
   it('lists the models the plan lists, in its order', async () => {
     const { create } = await signedInEndpoint((req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ models: [
@@ -451,27 +505,26 @@ describe('connecting a ChatGPT plan through the WebUI routes', () => {
       if (path.endsWith('/signIn')) return { url: 'https://auth.example/authorize?x=1' };
       if (path.endsWith('/state')) return waiting-- > 0 ? { phase: 'waiting', signedIn: false } : { ...final, signedIn: final.phase === 'done', models };
       if (path.endsWith('/test')) return { ok: true, elapsedMs: 7 };
-      if (body === undefined) return { name: 'chatgpt', entry: { kind: 'chatgpt', spec: { model: 'old-model' } }, revision: 'r1' };
       return {};
     }) as WebUiCall;
     return { call, calls };
   }
 
-  it('creates the endpoint, opens the authorization URL, waits for the sign-in, takes a listed model, tests, activates and resumes', async () => {
+  it('creates the endpoint, opens the authorization URL, waits for the sign-in, tests, activates and resumes', async () => {
     const { call, calls } = fakeConsole({ phase: 'done' }, ['plan-model']);
     const opened: string[] = [];
     const r = await connectChatGPT(call, (url) => opened.push(url), { pollMs: 1 });
     expect(r).toMatchObject({ ok: true, ms: 7 });
     expect(opened).toEqual(['https://auth.example/authorize?x=1']);
     const route = `/api/webui/providers/${encodeURIComponent('llm:chatgpt')}/panels/chatgpt`;
+    // the module's sign-in gives the endpoint the plan's model
     expect(calls.map(([path]) => path)).toEqual([
       '/api/providers', '/api/providers', `${route}/signIn`, `${route}/state`, `${route}/state`, `${route}/state`,
-      '/api/providers/chatgpt', '/api/providers/chatgpt/save', '/api/providers/chatgpt/test', '/api/providers/chatgpt/activate', '/api/run/resume',
+      '/api/providers/chatgpt/test', '/api/providers/chatgpt/activate', '/api/run/resume',
     ]);
     expect(calls[1]![1]).toMatchObject({ name: 'chatgpt', entry: { kind: 'chatgpt' } });
     expect(calls[1]![1]).not.toHaveProperty('secretValue');
     expect(calls[2]![1]).toEqual({ args: ['chatgpt'] });
-    expect(calls[7]![1]).toMatchObject({ entry: { spec: { model: 'plan-model' } }, expectedRevision: 'r1' });
   });
 
   it('stops at a failed sign-in with its reason and leaves the active endpoint alone', async () => {

@@ -61,6 +61,10 @@ const KEYS = {
   clientId: 'CHATGPT_CLIENT_ID',
   subject: 'CHATGPT_SUBJECT',
   email: 'CHATGPT_EMAIL',
+  /** The account's display name from the ID token, URL-encoded (a value is one run of non-space characters). */
+  name: 'CHATGPT_NAME',
+  /** The account's picture from the ID token, an https URL. */
+  picture: 'CHATGPT_PICTURE',
   accessToken: 'CHATGPT_ACCESS_TOKEN',
   /** Epoch milliseconds. */
   expiresAt: 'CHATGPT_EXPIRES_AT',
@@ -135,7 +139,7 @@ const decode = (part: string): Record<string, unknown> => JSON.parse(Buffer.from
  * The account an ID token names, after its RS256 signature is checked against the issuer's key set
  * and its issuer, audience (the issued client id), expiry and nonce against what was sent.
  */
-async function verifyIdToken(token: string, opts: { service: ChatGPTService; clientId: string; nonce: string; fetchImpl: typeof fetch }): Promise<{ subject: string; email: string | null }> {
+async function verifyIdToken(token: string, opts: { service: ChatGPTService; clientId: string; nonce: string; fetchImpl: typeof fetch }): Promise<Identity> {
   const bad = (why: string) => new ChatGPTAuthError('invalid_id_token', `The ChatGPT identity could not be verified: ${why}`);
   const parts = token.split('.');
   if (parts.length !== 3) throw bad('not a JWT');
@@ -156,7 +160,18 @@ async function verifyIdToken(token: string, opts: { service: ChatGPTService; cli
   if (typeof claims.exp !== 'number' || claims.exp * 1000 < Date.now() - 60_000) throw bad('expired');
   if (claims.nonce !== opts.nonce) throw bad('nonce');
   if (typeof claims.sub !== 'string' || !claims.sub) throw bad('subject');
-  return { subject: claims.sub, email: typeof claims.email === 'string' ? claims.email : null };
+  return { subject: claims.sub, email: typeof claims.email === 'string' ? claims.email : null, name: displayName(claims.name), picture: httpsUrl(claims.picture) };
+}
+
+/** The account an ID token names: `name` and `picture` only when the token carries them (the `profile` scope's claims). */
+interface Identity { subject: string; email: string | null; name: string | null; picture: string | null }
+
+const displayName = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim().replace(/\s+/g, ' ') : null;
+
+/** A picture the settings page may load: https only. */
+function httpsUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try { const url = new URL(value); return url.protocol === 'https:' ? url.href : null; } catch { return null; }
 }
 
 interface TokenReply { access_token?: unknown; refresh_token?: unknown; id_token?: unknown; token_type?: unknown; expires_in?: unknown; scope?: unknown }
@@ -164,6 +179,9 @@ interface TokenReply { access_token?: unknown; refresh_token?: unknown; id_token
 export interface SignInStatus {
   signedIn: boolean;
   email: string | null;
+  /** The account's name and picture, when its sign-in carried them. */
+  name: string | null;
+  picture: string | null;
   /** `waiting`: the browser has not come back yet; `done` / `failed`: the last sign-in since the app started. */
   phase: 'idle' | 'waiting' | 'done' | 'failed';
   /** Why the last sign-in failed: the service's error code, or what did not check out. */
@@ -185,8 +203,10 @@ export class ChatGPTAccount {
   read(): Stored { return readStored(this.dir); }
 
   status(): SignInStatus {
+    const stored = this.read();
     return {
-      signedIn: signedIn(this.dir), email: this.read().email ?? null,
+      signedIn: signedIn(this.dir), email: stored.email ?? null,
+      name: stored.name ? decodeURIComponent(stored.name) : null, picture: stored.picture ?? null,
       phase: this.flow ? 'waiting' : this.outcome?.phase ?? 'idle', reason: this.outcome?.reason ?? null,
     };
   }
@@ -285,7 +305,9 @@ export class ChatGPTAccount {
     const identity = await verifyIdToken(reply.id_token, { service: this.service, clientId, nonce: sent.nonce, fetchImpl: this.fetchImpl });
     const stored = this.read();
     if (stored.subject && stored.subject !== identity.subject) throw new ChatGPTAuthError('account_mismatch', 'This is another ChatGPT account than the one this endpoint signed in with');
-    writeStored(this.dir, { ...tokens, refreshToken: reply.refresh_token, scope: scopes.join(','), subject: identity.subject, email: identity.email ?? undefined });
+    writeStored(this.dir, { ...tokens, refreshToken: reply.refresh_token, scope: scopes.join(','), subject: identity.subject, email: identity.email ?? undefined,
+      // a sign-in without them leaves none from an earlier one
+      name: identity.name ? encodeURIComponent(identity.name) : undefined, picture: identity.picture ?? undefined });
     // a new sign-in starts without the pause of the old one's usage limit
     this.pausedUntil = 0;
   }
