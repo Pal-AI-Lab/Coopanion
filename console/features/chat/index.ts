@@ -2,8 +2,10 @@
  * 「对话」: the desktop-pet World's chat panel as a page. The person types and sends images as
  * themselves (`[typed]` events, delivered with `preempt`); the pet's lines show as the bubbles the pet
  * itself draws, its questions can be answered here, and the tool steps between two lines fold into
- * one row. Messages the bot has not taken in yet wait above the composer, where they can be sent at
- * once (`interrupt`) or taken back.
+ * one row. More than three of those rows in a row, or of notes on what the person did (touches,
+ * figure changes), fold into one more; the bot's rows and the person's notes never share a run.
+ * Messages the bot has not taken in yet wait above the composer, where they can be sent at once
+ * (`interrupt`) or taken back.
  *
  * Everything shown comes from the World's stream (packages/cortico-world-desktop-pet/src/chat.ts);
  * the phase line is Core's RunPhase as the World passes it on. The ring in the composer shows while
@@ -11,8 +13,10 @@
  * (context.ts) then, at each phase change and every few seconds.
  */
 import type { WebUiImageAttachment } from 'cortico/web/shared/client-panel.ts';
+import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { ICONS, linked } from 'cortico-world-desktop-pet/web/ui.js';
 import { get } from '../../base/api.ts';
+import { fold } from '../../base/motion.ts';
 import { baseLanguage, LANGUAGE } from '../../base/language.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { panelStreamRoute } from '../../base/protocol.ts';
@@ -32,6 +36,8 @@ const RING_GROUP = 'companion';
 const RING_KEY = 'companion.contextRing';
 /** How often the context ring reads `/api/status` while the window is visible, besides each phase change. */
 const CONTEXT_POLL_MS = 5000;
+/** Consecutive step rows, or touch and figure notes, past this many fold into one row. */
+const RUN_FOLD = 3;
 
 interface WireImage { ref: string; mime: string; name?: string }
 interface SayBeat { text: string; mood?: Record<string, string> }
@@ -46,6 +52,8 @@ type ChatItem =
   | { kind: 'ask'; cursor: number; ts: string; askId: string; question: string; options: string[]; own: boolean }
   | { kind: 'activity'; cursor: number; ts: string; steps: string[]; ms: number };
 type UserItem = Extract<ChatItem, { kind: 'user' }>;
+/** A step row (`steps` > 0), or a touch or figure note (`steps` 0). */
+interface RunRow { cursor: number; steps: number; node: HTMLElement }
 interface RunPhase { state: 'idle' | 'delivering' | 'model' | 'tools' | 'backoff' | 'handoff'; running: readonly string[]; retryAt?: string }
 
 const stepLabel = (name: string): string => STEP[name] ?? name;
@@ -279,17 +287,45 @@ async function mount(ctx: PageContext): Promise<void> {
     return box;
   };
 
+  /**
+   * A row whose head opens `body` below it. The body opens and closes by its own height (`fold`), so
+   * the rows below move with it; `key` keeps it open across re-renders.
+   */
+  const foldRow = (cls: string, key: string, head: readonly Node[], body: HTMLElement): HTMLElement => {
+    const row = ui.h('div', cls);
+    const btn = ui.h('button', 'fold-head');
+    btn.type = 'button';
+    btn.append(...head);
+    const paint = (open: boolean): void => { row.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
+    paint(expanded.has(key));
+    body.hidden = !expanded.has(key);
+    btn.addEventListener('click', () => {
+      const open = !expanded.has(key);
+      if (open) expanded.add(key); else expanded.delete(key);
+      paint(open);
+      fold(body, open, { duration: cssMs(body, '--motion-base', 200), easing: 'ease', fade: false });
+    }, { signal: ctx.signal });
+    row.append(btn, body);
+    return row;
+  };
+
   const activityNode = (key: string, steps: readonly string[], meta: string, running: boolean): HTMLElement => {
-    const d = doc.createElement('details');
-    d.className = running ? 'chat-activity live' : 'chat-activity';
-    d.open = expanded.has(key);
-    d.addEventListener('toggle', () => { if (d.open) expanded.add(key); else expanded.delete(key); }, { signal: ctx.signal });
-    const sum = doc.createElement('summary');
-    sum.append(running ? ui.h('span', 'spinner') : ui.h('span', 'chev'), ui.h('span', null, activityTitle(steps)), ui.h('span', 'meta', meta));
-    const ol = doc.createElement('ol');
+    const ol = ui.h('ol', 'fold-body');
     for (const s of steps) ol.append(ui.h('li', null, stepLabel(s)));
-    d.append(sum, ol);
-    return d;
+    return foldRow(running ? 'chat-activity live' : 'chat-activity', key,
+      [running ? ui.h('span', 'spinner') : ui.h('span', 'chev'), ui.h('span', null, activityTitle(steps)), ui.h('span', 'meta', meta)], ol);
+  };
+
+  /**
+   * A run of the bot's step rows, or of the person's notes, folded into one row keyed by its first
+   * row's cursor: a timeline where each step row keeps its own fold. The meta counts the steps.
+   */
+  const runNode = (run: readonly RunRow[]): HTMLElement => {
+    const steps = run.reduce((n, r) => n + r.steps, 0);
+    const rows = ui.h('div', 'fold-body run-rows');
+    for (const r of run) rows.append(r.node);
+    return foldRow('chat-activity chat-run', `run:${run[0].cursor}`,
+      [ui.h('span', 'chev'), ui.h('span', null, steps ? S.runs(run.length) : S.runsMine(run.length)), ui.h('span', 'meta', steps ? S.steps(steps) : '')], rows);
   };
 
   /** Rebuilds the thread: the bot's consecutive lines and steps share one avatar. */
@@ -306,6 +342,30 @@ async function mount(ctx: PageContext): Promise<void> {
     const shown = [...items.values()].filter((it) => !(it.kind === 'user' && pending.has(it.cursor)) && it.kind !== 'answer');
     if (shown.length === 0 && !live && !busy()) thread.append(ui.h('div', 'chat-empty', S.empty(bot)));
     let group: HTMLElement | null = null;
+    // the bot's step rows, or the person's notes, since the last line, message or change of who
+    // acted; appended once the next item shows how long the run is. A step row joins the bot's
+    // group and a note ends it
+    let run: RunRow[] = [];
+    const flushRun = (): void => {
+      if (run.length > RUN_FOLD) {
+        const node = runNode(run);
+        if (run[0].steps) cooBody().append(node);
+        else aside(node);
+      } else {
+        for (const r of run) {
+          if (r.steps) cooBody().append(r.node);
+          else aside(r.node);
+        }
+      }
+      run = [];
+    };
+    /** The person's actions: centred, ending the bot's group. */
+    const aside = (node: HTMLElement): void => {
+      group = null;
+      const row = ui.h('div', 'chat-aside');
+      row.append(node);
+      thread.append(row);
+    };
     const cooBody = (): HTMLElement => {
       if (group) return group;
       const row = ui.h('div', 'msg-coo');
@@ -315,9 +375,22 @@ async function mount(ctx: PageContext): Promise<void> {
       return group;
     };
     for (const it of shown) {
+      if (it.kind === 'activity') {
+        const steps = shownSteps(it.steps);
+        if (!steps.length) continue;
+        if (run.length && !run[0].steps) flushRun();
+        run.push({ cursor: it.cursor, steps: steps.length, node: activityNode(String(it.cursor), steps, S.seconds(Math.max(1, Math.round(it.ms / 1000))), false) });
+        continue;
+      }
+      if (it.kind === 'touch' || it.kind === 'figure') {
+        const line = it.kind === 'touch' ? (it.touch ? S.touch(it.touch, bot) : it.text ?? '') : S.figure(it.figure.kind, localName(it.figure.name), bot);
+        const text = it.kind === 'figure' && it.figure.reason ? S.figureWhy(line, it.figure.reason) : line;
+        if (run.length && run[0].steps) flushRun();
+        run.push({ cursor: it.cursor, steps: 0, node: ui.h('div', 'chat-note', text) });
+        continue;
+      }
+      flushRun();
       if (it.kind === 'user') { group = null; thread.append(userNode(it)); continue; }
-      if (it.kind === 'touch') { group = null; thread.append(ui.h('div', 'chat-note', it.touch ? S.touch(it.touch, bot) : it.text ?? '')); continue; }
-      if (it.kind === 'figure') { group = null; const line = S.figure(it.figure.kind, localName(it.figure.name), bot); thread.append(ui.h('div', 'chat-note', it.figure.reason ? S.figureWhy(line, it.figure.reason) : line)); continue; }
       if (it.kind === 'say') {
         const body = cooBody();
         for (const beat of it.beats) {
@@ -330,8 +403,8 @@ async function mount(ctx: PageContext): Promise<void> {
         }
         for (const img of it.images ?? []) body.append(thumb(img));
       } else if (it.kind === 'ask') cooBody().append(askNode(it, it.askId === openAsk));
-      else if (it.kind === 'activity' && shownSteps(it.steps).length) cooBody().append(activityNode(String(it.cursor), shownSteps(it.steps), S.seconds(Math.max(1, Math.round(it.ms / 1000))), false));
     }
+    flushRun();
     const liveSteps = live ? shownSteps(live.steps) : [];
     // more than one step: the title counts them, the meta names the one running now
     const current = phase?.state === 'tools' ? shownSteps(phase.running).at(-1) : undefined;
