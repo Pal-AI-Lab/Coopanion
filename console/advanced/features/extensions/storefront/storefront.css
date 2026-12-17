@@ -243,6 +243,10 @@
    活动要点卡、引言和步骤；结尾是扩展卡和别的文章。返回按钮是文章左边留白里一行主题色的字，和标题左对齐，滚动时停在那里；留白放不下时放到封面上方 */
 .sf-reader{--sf-back-room:42px;position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:16px calc(var(--world-inset) - 10px) 72px var(--world-inset);background:var(--background);container-type:inline-size}
 .sf-reader[hidden]{display:none}
+/* 进场、退场时(index.ts 加 is-moving,同时把 --sf-feather 在 0 和 80px 之间动画)上边和左右边羽化，
+   整块文章层在页头和渗透上面移动、渐显时看不到硬边；落定时羽化收到 0,再去掉 */
+@property --sf-feather{syntax:'<length>';inherits:false;initial-value:0px}
+.sf-reader.is-moving{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 var(--sf-feather)),linear-gradient(to right,transparent,#000 var(--sf-feather),#000 calc(100% - var(--sf-feather)),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent,#000 var(--sf-feather)),linear-gradient(to right,transparent,#000 var(--sf-feather),#000 calc(100% - var(--sf-feather)),transparent);mask-composite:intersect}
 .sf-article{max-width:min(880px,calc(100% - 2 * var(--sf-back-room)));margin:0 auto}
 .sf-reader-bar{position:sticky;top:0;z-index:4;display:flex;align-items:flex-start;height:0}
 /* 返回：主题色底的 pill,文章左边的留白放得下时在内容左边(和页面标题对齐)。放不下(index.ts 量了字宽，加 is-compact)

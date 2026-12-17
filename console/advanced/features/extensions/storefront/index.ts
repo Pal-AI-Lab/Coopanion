@@ -34,6 +34,8 @@ const CHART_SIZE = 30;
 const GLOW_BELOW = 220;
 /** 发现页货架上的个数。 */
 const SHELF_SIZE = 12;
+/** 文章进场、退场时边缘羽化的宽度(px)。 */
+const FEATHER = 80;
 /** 文章末尾「更多正在发生」列几篇。 */
 const MORE_STORIES = 4;
 
@@ -443,13 +445,16 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
         const focused = reader.contains(doc.activeElement) || doc.activeElement === doc.body;
         const done = () => {
           leaving = undefined;
+          reader.classList.remove('is-moving');
           reader.hidden = true; reader.replaceChildren();
           playMedia();
           if (focused) pages.discover.querySelector<HTMLElement>(`[data-story="${CSS.escape(origin)}"]`)?.focus({ preventScroll: true });
         };
         if (motionLevel(win) === 'low' || !reader.animate) done();
         else {
-          leaving = reader.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(40px)' }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+          // 落下时边缘一起羽化开(storefront.css 的 is-moving),看不到整块的硬边
+          reader.classList.add('is-moving');
+          leaving = reader.animate([{ opacity: 1, transform: 'none', '--sf-feather': '0px' }, { '--sf-feather': `${FEATHER}px`, offset: .3 }, { opacity: 0, transform: 'translateY(40px)', '--sf-feather': `${FEATHER}px` }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
           void leaving.finished.then(() => { leaving?.cancel(); done(); }, () => undefined);
         }
       }
@@ -499,6 +504,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     };
     if (how === 'open') {
       play(reader, 72, 600);
+      // 升起时整块的上边和左右边是羽化的，快落定、已经不透明时才收成直边(storefront.css 的 is-moving)
+      reader.classList.add('is-moving');
+      void reader.animate([{ '--sf-feather': `${FEATHER}px` }, { '--sf-feather': `${FEATHER}px`, offset: .35 }, { '--sf-feather': '0px' }], { duration: 600, easing: 'cubic-bezier(.4,0,.2,1)' })
+        .finished.then(() => { if (!leaving) reader.classList.remove('is-moving'); }, () => undefined);
       // 正文比封面晚一点到
       reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)').forEach(part => play(part, 28, 560, 110));
     } else play(target, how === 'back' ? -24 : 36, 460);
