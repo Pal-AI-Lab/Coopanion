@@ -14,7 +14,6 @@ export const S: Partial<typeof en> = {
   hot: '人気ランキング',
   newPicks: '今週の新着ピックアップ',
   certified: 'Coo 認証',
-  categoriesTitle: 'カテゴリから探す',
   categoryCount: (n: number) => `${n} 件の拡張`,
   categoryHints: {
     chat: 'QQ や WeChat などで Coo と話す',

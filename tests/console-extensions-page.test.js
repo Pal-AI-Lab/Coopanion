@@ -1256,6 +1256,11 @@ describe('World library and catalog', () => {
     expect(current()).toBe(1);
     // Only categories with packages get a card.
     expect([...root.querySelectorAll('.sf-category')].map(card => card.dataset.category)).toEqual(['chat', 'game']);
+    // No page title; each category is a colour block with its picture, then the words.
+    expect(root.querySelector('.sf-categories h2')).toBe(null);
+    expect(root.querySelector('.sf-category[data-category="game"]').dataset.tone).toBe('amber');
+    expect(root.querySelector('.sf-category[data-category="game"] .sf-category-art svg')).not.toBe(null);
+    expect(root.querySelector('.sf-category[data-category="game"] .sf-category-name').textContent).toBe('玩游戏');
     root.querySelector('.sf-category[data-category="game"]').click();
     window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect(current()).toBe(3); expect(shown()).toEqual(['sf-all']);
@@ -1263,7 +1268,10 @@ describe('World library and catalog', () => {
     expect([...root.querySelectorAll('.world-catalog .extension-market-card')].map(card => card.dataset.name)).toEqual([HITS.hits[1].name]);
     await go({ section: 'charts', chart: 'rated' });
     expect(current()).toBe(2);
-    expect(root.querySelector('.sf-charts-head .seg.active').textContent).toBe('好评');
+    // Every chart is its own row of cards, one above the other; there is no switch.
+    expect(root.querySelector('.sf-charts .seg')).toBe(null);
+    expect([...root.querySelectorAll('.sf-charts .sf-rank-shelf')].map(box => box.dataset.chart)).toEqual(['hot', 'rising', 'new', 'rated']);
+    expect(root.querySelector('.sf-charts [data-chart="rated"] .sf-shelf-title').textContent).toBe('好评');
   });
   it('opens a 「正在发生」 card as an article with the install button inside, and closes it with Escape', async () => {
     const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];

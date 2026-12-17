@@ -23,7 +23,6 @@ const zh = {
   hot: '热门榜',
   newPicks: '本周新品精选',
   certified: 'Coo 认证',
-  categoriesTitle: '按类别浏览',
   categoryCount: (n: number) => `${n} 个扩展`,
   categoryHints: {
     chat: '在 QQ、微信等聊天软件里和 Coo 说话',
@@ -67,7 +66,6 @@ export const en: typeof zh = {
   hot: 'Top charts',
   newPicks: 'New this week',
   certified: 'Coo Certified',
-  categoriesTitle: 'Browse by category',
   categoryCount: (n: number) => `${n} extensions`,
   categoryHints: {
     chat: 'Talk to Coo in QQ, WeChat and other chat apps',

@@ -14,7 +14,6 @@ export const S: Partial<typeof en> = {
   hot: '熱門榜',
   newPicks: '本週新品精選',
   certified: 'Coo 認證',
-  categoriesTitle: '按類別瀏覽',
   categoryCount: (n: number) => `${n} 個擴充`,
   categoryHints: {
     chat: '在 QQ、微信等聊天軟體裡和 Coo 說話',

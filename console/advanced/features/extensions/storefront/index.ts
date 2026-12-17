@@ -10,12 +10,13 @@ import { motionLevel } from '../../../../base/motion.ts';
 import { LANGUAGE } from '../../../../base/language.ts';
 import type { FeatureContext } from '../../feature.ts';
 import type { ListedHit, MarketAccess } from '../index.ts';
-import { CATALOG_CATEGORY_IDS, inCatalogCategory, type CatalogCategory } from '../catalog.ts';
+import { CATALOG_CATEGORY_IDS, inCatalogCategory } from '../catalog.ts';
 import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
 import { loadStats } from './data.ts';
 import { CHART_KINDS, certified, chart, newPicks, recentUpdates, type ChartKind, type Stats } from './rank.ts';
 import { collections, heroStories, heroes, stories, type ArticleBlock } from './editorial.ts';
+import { CATEGORY_TONES, categoryArt } from './category-art.ts';
 
 type Section = 'discover' | 'categories' | 'charts' | 'all';
 const SECTIONS: readonly { id: Section; icon: ConsoleIconName }[] = [
@@ -24,11 +25,7 @@ const SECTIONS: readonly { id: Section; icon: ConsoleIconName }[] = [
   { id: 'charts', icon: 'trophy' },
   { id: 'all', icon: 'list' },
 ];
-const CATEGORY_ICONS: Record<Exclude<CatalogCategory, 'all'>, ConsoleIconName> = {
-  chat: 'message', game: 'gamepad', streaming: 'play', companion: 'heart', media: 'mic',
-  creative: 'palette', web: 'globe', computer: 'monitor', diagnostics: 'wrench', other: 'boxes',
-};
-/** 榜单页每个榜单列出的名次。 */
+/** 榜单页每个榜单列出的名次(一排横着翻)。 */
 const CHART_SIZE = 30;
 /** 背景渗透在头图下面再铺多远：从头图下沿上方 40px 起，到这里淡回页面底色(storefront.css)。 */
 const GLOW_BELOW = 220;
@@ -153,6 +150,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const next: Section = isSection(router.route.query.section) ? router.route.query.section : 'discover';
     const kind: ChartKind = isChart(router.route.query.chart) ? router.route.query.chart : 'hot';
     const changed = next !== section || kind !== chartKind;
+    if (changed && next === 'charts' && isChart(router.route.query.chart)) chartScroll = true;
     section = next; chartKind = kind;
     for (const [id, button] of navButtons) button.setAttribute('aria-current', id === next ? 'page' : 'false');
     for (const [id, page] of Object.entries(pages)) page.hidden = id !== next;
@@ -322,7 +320,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     }).filter((box): box is HTMLElement => !!box);
     content.append(...themed.slice(0, 2));
     const coo = certified(list, stats).slice(0, SHELF_SIZE);
-    if (coo.length) content.append(shelf(S.certified, columns(coo.map(hit => lockup(hit)), 2), { more: () => { access!.showCatalog({ certified: true }); go('all'); }, cls: 'sf-lockups sf-certified' }));
+    if (coo.length) content.append(shelf(S.certified, coo.map(hit => featureTile(hit)), { more: () => { access!.showCatalog({ certified: true }); go('all'); }, cls: 'sf-tiles sf-certified' }));
     content.append(...themed.slice(2));
     // 热门榜、本周新品精选：要两周统计
     if (stats) {
@@ -649,6 +647,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
 
   // ---------- 分类 ----------
+  /** 每个类别一块色块插画(category-art.ts),下面写名字、一句话和个数；没有扩展的类别不显示。 */
   function drawCategories() {
     const page = pages.categories, list = hits();
     const keep = page.scrollTop;
@@ -657,56 +656,76 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       if (id === 'all') continue;
       const members = list?.filter(hit => inCatalogCategory(hit.tags, id)) ?? [];
       if (list && !members.length) continue;
-      const card = ui.h('button', 'sf-category'); card.type = 'button'; card.dataset.category = id;
-      const glyph = ui.h('span', 'sf-category-glyph'); glyph.append(icon(doc, CATEGORY_ICONS[id]));
+      const card = ui.h('button', 'sf-category'); card.type = 'button'; card.dataset.category = id; card.dataset.tone = CATEGORY_TONES[id];
+      const art = ui.h('span', 'sf-category-art'); art.append(categoryArt(doc, id));
       const text = ui.h('span', 'sf-category-text');
       text.append(ui.h('span', 'sf-category-name', E.catalogCategories[id]), ui.h('span', 'sf-category-hint', S.categoryHints[id] ?? ''),
         list ? ui.h('span', 'sf-category-count', S.categoryCount(members.length)) : bone('sf-bone-line is-short'));
-      const fan = ui.h('span', 'sf-category-fan');
-      const top = [...members].filter(hit => hit.icon).sort((a, b) => (stats?.recent.get(b.name) ?? b.downloads.month ?? 0) - (stats?.recent.get(a.name) ?? a.downloads.month ?? 0)).slice(0, 3);
-      for (const hit of top) fan.append(access!.avatar(hit));
-      card.append(glyph, text, fan);
+      card.append(art, text);
       card.addEventListener('click', () => { access!.showCatalog({ category: id }); go('all'); }, { signal });
       grid.append(card);
     }
-    page.replaceChildren(ui.h('h2', 'sf-page-title', S.categoriesTitle), grid);
+    page.replaceChildren(grid);
     page.scrollTop = keep;
   }
 
   // ---------- 榜单 ----------
-  const chartSwitch = ui.segmented(CHART_KINDS.map(kind => ({ value: kind, label: S.charts[kind] })), { value: chartKind, onSelect: value => go('charts', value === 'hot' ? {} : { chart: value }) });
+  /** 路由里带 `chart=` 进来时，画完滚到那个榜单；之后重画(统计到了、安装状态变了)不再滚。 */
+  let chartScroll = false;
+  /**
+   * 榜单页：四个榜单上下排，每个是一排横着翻的大卡片(名次、大图标、名字、一句话、指标、安装)。
+   * 下载榜要两周统计，统计没到时那几排先放灰块；好评榜只看投票，不等统计。
+   */
   function drawCharts() {
     const page = pages.charts, list = hits();
-    chartSwitch.setValue(chartKind);
-    const head = ui.h('header', 'sf-charts-head');
-    head.append(chartSwitch.el);
-    const body = ui.h('ol', 'sf-rank-list');
-    const needsStats = chartKind !== 'rated';
-    if (list && stats) head.append(ui.h('span', 'sf-charts-window', chartKind === 'rated' ? S.ratedWindow : S.chartWindow(stats.from, stats.to)));
-    else if (list && !needsStats) head.append(ui.h('span', 'sf-charts-window', S.ratedWindow));
-    page.replaceChildren(head, body);
-    if (!list && access?.failure()) { page.append(ui.h('p', 'sf-problem', access.failure())); body.remove(); return; }
-    if (!list || (needsStats && !stats && !statsError)) {
-      for (let i = 0; i < 8; i++) { const card = ui.h('li', 'sf-rank is-bone'); card.append(bone('sf-bone-rank'), bone('sf-bone-avatar'), bone('sf-bone-line')); body.append(card); }
-      return;
+    const keep = page.scrollTop;
+    const content = ui.h('div', 'sf-charts-content');
+    page.replaceChildren(content);
+    if (!list && access?.failure()) { content.append(ui.h('p', 'sf-problem', access.failure())); return; }
+    for (const kind of CHART_KINDS) {
+      const needsStats = kind !== 'rated';
+      const sub = kind === 'rated' ? S.ratedWindow : stats ? S.chartWindow(stats.from, stats.to) : undefined;
+      let box: HTMLElement;
+      // 统计没到时副标题先空一行占着，到了以后下面的榜单不往下挪(带 chart= 进来时已经滚到了那一排)
+      if (!list || (needsStats && !stats && !statsError)) box = shelf(S.charts[kind], rankBones(), { sub: '\u00a0', cls: 'sf-rank-shelf' });
+      else if (needsStats && !stats) { box = shelf(S.charts[kind], [], { cls: 'sf-rank-shelf' }); box.append(problem(S.statsFailed(statsError), retryStats)); }
+      else {
+        const ranked = chart(kind, list, stats ?? { from: '', to: '', recent: new Map(), previous: new Map(), created: new Map() }, stats ? windowEnd(stats) : Date.now(), CHART_SIZE);
+        box = shelf(S.charts[kind], ranked.map(({ hit, value }, i) => rankCard(hit, i + 1, metric(kind, hit, value))), { sub, cls: 'sf-rank-shelf' });
+        if (!ranked.length) box.append(ui.h('p', 'sf-empty', S.chartEmpty));
+      }
+      box.dataset.chart = kind;
+      content.append(box);
     }
-    if (needsStats && !stats) { page.append(problem(S.statsFailed(statsError), retryStats)); return; }
-    const ranked = chart(chartKind, list, stats ?? { from: '', to: '', recent: new Map(), previous: new Map(), created: new Map() }, stats ? windowEnd(stats) : Date.now(), CHART_SIZE);
-    if (!ranked.length) { page.append(ui.h('p', 'sf-empty', S.chartEmpty)); return; }
-    ranked.forEach(({ hit, value }, i) => {
-      const card = ui.h('li', 'sf-rank');
-      const open = ui.h('button', 'sf-rank-main'); open.type = 'button';
-      const text = ui.h('span', 'sf-rank-text');
-      text.append(ui.h('span', 'sf-rank-name', title(hit)), ui.h('span', 'sf-rank-desc', hit.description), ui.h('span', 'sf-rank-metric', metric(hit, value)));
-      open.append(ui.h('span', 'sf-rank-number', String(i + 1)), access!.avatar(hit), text);
-      open.addEventListener('click', () => access!.open(hit), { signal });
-      card.dataset.rank = String(i + 1);
-      card.append(open, getSlot(hit));
-      body.append(card);
+    if (chartScroll && list) {
+      // 刚打开市场时页面区可能还没排出来，等它有了高度再滚；期间重画了就交给新画的这一份
+      const target = content.querySelector<HTMLElement>(`[data-chart="${chartKind}"]`);
+      const scroll = (tries: number) => {
+        if (!target?.isConnected || !chartScroll) return;
+        if (page.clientHeight) { chartScroll = false; target.scrollIntoView({ block: 'start' }); }
+        else if (tries) win.requestAnimationFrame(() => scroll(tries - 1));
+      };
+      scroll(60);
+    } else page.scrollTop = keep;
+  }
+  /** 榜单的一张卡：左上角名次，正中大图标、名字、一句话和指标，底下安装；整张点开详情。 */
+  function rankCard(hit: ListedHit, rank: number, meta: string) {
+    const card = ui.h('article', 'sf-rank-card'); card.dataset.rank = String(rank);
+    const open = ui.h('button', 'sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', `${rank} · ${title(hit)}`);
+    open.addEventListener('click', () => access!.open(hit), { signal });
+    card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit),
+      ui.h('span', 'sf-rank-name', title(hit)), ui.h('span', 'sf-rank-desc', hit.description), ui.h('span', 'sf-rank-metric', meta), getSlot(hit));
+    return card;
+  }
+  function rankBones() {
+    return Array.from({ length: 5 }, () => {
+      const card = ui.h('div', 'sf-rank-card is-bone');
+      card.append(bone('sf-bone-avatar'), bone('sf-bone-line'), bone('sf-bone-line is-short'));
+      return card;
     });
   }
-  function metric(hit: ListedHit, value: number) {
-    switch (chartKind) {
+  function metric(kind: ChartKind, hit: ListedHit, value: number) {
+    switch (kind) {
       case 'hot': case 'new': return S.downloads(numbers.format(value));
       case 'rising': return S.rising(value.toFixed(1), numbers.format(stats?.previous.get(hit.name) ?? 0));
       case 'rated': return S.votes(hit.rating?.up ?? 0, hit.rating?.down ?? 0);

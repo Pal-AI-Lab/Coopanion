@@ -14,7 +14,6 @@ export const S: Partial<typeof en> = {
   hot: 'Mais populares',
   newPicks: 'Novidades da semana',
   certified: 'Certificadas pelo Coo',
-  categoriesTitle: 'Navegar por categoria',
   categoryCount: (n: number) => `${n} extensões`,
   categoryHints: {
     chat: 'Fale com o Coo no QQ, WeChat e outros apps de chat',

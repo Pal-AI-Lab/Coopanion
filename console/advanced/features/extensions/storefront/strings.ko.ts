@@ -14,7 +14,6 @@ export const S: Partial<typeof en> = {
   hot: '인기 차트',
   newPicks: '이번 주 신규 추천',
   certified: 'Coo 인증',
-  categoriesTitle: '카테고리별로 보기',
   categoryCount: (n: number) => `확장 ${n}개`,
   categoryHints: {
     chat: 'QQ, WeChat 등 채팅 앱에서 Coo와 대화',
