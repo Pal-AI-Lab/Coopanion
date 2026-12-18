@@ -846,6 +846,12 @@ export function createPet(els, opts) {
 
   /* pointer: stage-pixel coordinates; `p.t` is when it happened (ms), else now */
   const now = (p) => p?.t ?? performance.now();
+  /** Records where the pointer is at `p.t`, keeping the last 110 ms (and at least two points) for `velocity`. */
+  function sample(p) {
+    const t = now(p);
+    pointer.samples.push({ t, x: p.x, y: p.y });
+    while (pointer.samples.length > 2 && t - pointer.samples[0].t > 110) pointer.samples.shift();
+  }
   function velocity() {
     const s = pointer.samples;
     if (s.length < 2) return { x: 0, y: 0 };
@@ -872,11 +878,9 @@ export function createPet(els, opts) {
   }
   /** Returns the cursor the stage should show. */
   function pointerMove(p) {
-    const t = now(p);
     const ddx = p.x - pointer.x, ddy = p.y - pointer.y;
     Object.assign(pointer, { x: p.x, y: p.y, inside: true });
-    pointer.samples.push({ t, x: p.x, y: p.y });
-    while (pointer.samples.length > 2 && t - pointer.samples[0].t > 110) pointer.samples.shift();
+    sample(p);
     pointer.vx = lerp(pointer.vx, velocity().x, .35);
 
     if (press && pet.mode !== 'drag' && Math.hypot(p.x - press.x, p.y - press.y) > 6) grab();
@@ -901,6 +905,8 @@ export function createPet(els, opts) {
     if (pet.mode === 'drag') {
       // hand over from the scruff anchor to the feet anchor without a visual jump
       const foot = toStage(128, 256);
+      // the release is the last sample: a pointer held still past the window throws nothing
+      sample(p);
       const v = velocity();
       pet.x = clamp(foot.x, minX(), maxX());
       const speed = Math.hypot(v.x, v.y);
