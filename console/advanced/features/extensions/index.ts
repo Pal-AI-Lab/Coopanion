@@ -555,6 +555,8 @@ export interface MarketAccess {
   subscribe(listener: () => void): () => void;
   /** Opens the package's information: a page where the market has one (`DetailPage`), otherwise a drawer. */
   open(hit: SearchHitView): void;
+  /** The package's name as the catalog cards show it. */
+  title(hit: SearchHitView): string;
   /** The install control the catalog cards use; errors open beside what `anchor` finds. */
   control(hit: ListedHit, anchor: Anchor): HTMLButtonElement;
   /** The package's icon, or the Cortico mark when it has none or it fails to load. */
@@ -1014,6 +1016,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   const filtersActive = (state: CategoryState) => !!((state.catalogCategory !== 'all' || state.installation !== 'all') || state.filter.trim() || state.tags.length || state.officialOnly || state.certifiedOnly || state.newOnly || state.platform || state.author.trim() || state.keyword.trim() || state.license.trim() || state.sinceDays || state.minDownloads);
   /** 「清除其他筛选」只留下搜索词。 */
   const redrawn = new Set<() => void>();
+  /** A package's name as the market shows it everywhere: the index's display name, else an installed copy's, else its package name. */
+  const hitTitle = (hit: SearchHitView) => { const local = installed.find(item => item.name === hit.name); return hit.displayName ?? local?.metadata?.displayName ?? local?.label ?? hit.name; };
   const listedHits = (): ListedHit[] => states[kind].hits.map(hit => ({ ...named(hit), installed: installed.some(item => item.name === hit.name && item.state !== 'removed') }));
   const access: MarketAccess = {
     hits: () => states[kind].fetched || states[kind].hits.length ? listedHits() : undefined,
@@ -1021,6 +1025,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     tags: () => marketIndex.tags,
     subscribe: listener => { redrawn.add(listener); return () => redrawn.delete(listener); },
     open: hit => openDetail(named(hit), kind),
+    title: hitTitle,
     control: (hit, anchor) => installControl(hit, kind, { anchor, onInstalled: () => { if (workspace) workspace.reveal(hit.name); else details(hit.name); } }),
     certifiedMark: () => {
       const mark = ui.h('span', 'extension-certified-mark'); mark.tabIndex = 0; mark.setAttribute('aria-label', S.certified);
@@ -1688,14 +1693,14 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     for (const card of marketGrid.querySelectorAll<HTMLElement>(':scope > .extension-market-card[data-name]')) knownHeights.set(card.dataset.name!, contentHeight(card));
     marketGrid.replaceChildren(...result.shown.map(hit => {
       const card = ui.h('article', 'extension-card extension-market-card' + (hit.installed ? ' is-installed' : ''));
-      const owner = kind; card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', hit.displayName ?? hit.name);
+      const owner = kind; card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', hitTitle(hit));
       card.addEventListener('click', event => { if (!(event.target as Element).closest('button, a')) openDetail(hit, owner); }, { signal });
       card.addEventListener('keydown', event => { if (event.target === card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openDetail(hit, owner); } }, { signal });
       const heading = ui.h('div', 'extension-card-heading'); const local = installed.find(item => item.name === hit.name);
       const listed = state.hits.some(item => item.name === hit.name);
       const titleBlock = ui.h('div', 'extension-card-titleblock'), titleLine = ui.h('div', 'extension-card-titleline');
       const title = ui.h('span', 'extension-card-title');
-      writeMarked(title, hit.displayName ?? local?.metadata?.displayName ?? local?.label ?? hit.name, terms);
+      writeMarked(title, hitTitle(hit), terms);
       titleLine.append(title);
       const metaRow = ui.h('div', 'extension-card-metarow');
       // 署名用 author,悬停 npm 账号;没有 author 时写 `npm@账号`。

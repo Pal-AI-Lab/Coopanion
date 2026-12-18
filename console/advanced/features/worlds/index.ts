@@ -106,9 +106,8 @@ export function mountWorlds(ctx: FeatureContext): void {
     ...(canBrowse ? [{ value: 'market', label: S.marketTab }] : []),
   ], {
     onSelect: value => {
-      // 扩展市场 opens where it was left (its section, chart, article); My World is one page.
-      const place = value === 'market' ? recalledRoute(win, MARKET_PLACE, ['world']) : undefined;
-      router.navigate(['world'], value === 'market' ? place?.query.view === 'market' ? place.query : { view: 'market' } : undefined);
+      // 扩展市场 opens where it was left (its section, chart, article; only market routes are kept); My World is one page.
+      router.navigate(['world'], value === 'market' ? recalledRoute(win, MARKET_PLACE, ['world'])?.query ?? { view: 'market' } : undefined);
     },
   });
   lifecycle.own(router.onChange(route => { if (route.segments[0] === 'world' && route.query.view === 'market') rememberRoute(win, MARKET_PLACE, route); }));
@@ -211,7 +210,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (next === 'mine' && focusRequested) focusSelected();
     catalog.hidden = next !== 'market';
     // The cart belongs to the market: My World lists the downloads waiting for a restart itself.
-    if (cart) cart.el.hidden = next !== 'market';
+    cart?.showIn(next === 'market');
     market?.activate();
   };
   lifecycle.own(router.onChange(show)); show();
@@ -239,7 +238,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   if (market) {
     const owner = market;
     cart = pendingCart(ctx, doc, { remove: (name, anchor) => owner.remove(name, anchor, { ask: false }), details: name => owner.details(name) });
-    cart.el.hidden = current !== 'market';
+    cart.showIn(current === 'market');
     tabs.el.append(cart.el);
   }
   function listError(source: 'worlds' | 'extensions', text: string): void {

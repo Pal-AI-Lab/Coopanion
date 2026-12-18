@@ -31,7 +31,7 @@ function sheetFade(sheet: HTMLElement): KeyframeAnimationOptions {
  * 整层进场：底色原地渐显(底色要是跟着升，顶上那一条会最后才被盖住，底下紧贴页签栏的标题看着像压在这一页上面),
  * 起步快，很快把底下的页面盖住；上面的东西(返回按钮、内容)从下面升上来、渐显，`parts` 是比它们再晚一点到的内容。
  */
-export function sheetIn(win: Window, sheet: HTMLElement, parts: Iterable<HTMLElement>) {
+function sheetIn(win: Window, sheet: HTMLElement, parts: Iterable<HTMLElement>) {
   if (motionLevel(win) === 'low' || !sheet.animate) return;
   const layers = [...sheet.children] as HTMLElement[];
   // 退场到一半又打开：先停掉还在往下落的
@@ -42,7 +42,7 @@ export function sheetIn(win: Window, sheet: HTMLElement, parts: Iterable<HTMLEle
 }
 
 /** 整层退场：底色原地淡出(和渗透亮回来同一套时长、曲线),上面的东西往下落一点。动效为「低」时返回 `undefined`,调用方直接收起。 */
-export function sheetOut(win: Window, sheet: HTMLElement): Animation | undefined {
+function sheetOut(win: Window, sheet: HTMLElement): Animation | undefined {
   if (motionLevel(win) === 'low' || !sheet.animate) return undefined;
   const timing = sheetFade(sheet);
   if (motionLevel(win) === 'high') for (const layer of sheet.children) (layer as HTMLElement).animate([{ transform: 'none' }, { transform: 'translateY(24px)' }], timing);
@@ -50,7 +50,7 @@ export function sheetOut(win: Window, sheet: HTMLElement): Animation | undefined
 }
 
 /** 停在左上角的返回按钮那一行(`.sf-reader-bar`)。 */
-export function backBar(doc: Document, signal: AbortSignal, onBack: () => void) {
+function backBar(doc: Document, signal: AbortSignal, onBack: () => void) {
   const bar = doc.createElement('div'); bar.className = 'sf-reader-bar';
   const back = doc.createElement('button'); back.type = 'button'; back.className = 'sf-reader-back'; back.setAttribute('aria-label', S.back);
   const label = doc.createElement('span'); label.className = 'sf-reader-back-label'; label.textContent = S.back;
@@ -64,7 +64,7 @@ export function backBar(doc: Document, signal: AbortSignal, onBack: () => void) 
  * 返回按钮放不放得下字：内容左边的留白(从整层内容左边到中间那一栏左边)装不下整个 pill 时收成圆形(storefront.css 的 is-compact)。
  * 字宽按当前语言量，所以各语言在各自该收的时候收。刚打开(`initial`)时直接是该有的样子，窗口变宽变窄时才有过渡。
  */
-export function fitBack(sheet: HTMLElement, column: Element | null, initial = false) {
+function fitBack(sheet: HTMLElement, column: Element | null, initial = false) {
   const back = sheet.querySelector<HTMLElement>('.sf-reader-back'), label = back?.querySelector<HTMLElement>('.sf-reader-back-label');
   if (!back || !label || !column || sheet.hidden) return;
   const room = column.getBoundingClientRect().left - back.parentElement!.getBoundingClientRect().left;

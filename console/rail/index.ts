@@ -14,7 +14,7 @@ import { actionProblem } from '../base/ui/problem.ts';
 import { get, post, setConfig } from '../base/api.ts';
 import type { WebUiLamp } from 'cortico/web/shared/webui-protocol.ts';
 import { buildHash, type Route, type Router } from '../base/router.ts';
-import { placeHash, recalledRoute, rememberRoute } from '../base/places.ts';
+import { recalledRoute, rememberRoute, type Place } from '../base/places.ts';
 import { icon, type ConsoleIconName } from '../base/ui/icons.ts';
 import { notice } from '../base/ui/index.ts';
 import { countLamps, lampRow, paintLamps } from '../base/ui/lamp.ts';
@@ -101,7 +101,7 @@ export function createRail(deps: RailDeps): Rail {
   nav.id = 'companion-navigation';
   nav.setAttribute('aria-label', S.navAria);
   nav.addEventListener('scroll', () => nav.classList.toggle('is-scrolled', nav.scrollTop > 0), { signal });
-  let entries: Array<{ item: HTMLAnchorElement; segments: readonly string[]; pageId?: string; lamps?: HTMLSpanElement }> = [];
+  let entries: Array<{ item: HTMLAnchorElement; segments: readonly string[]; place?: Place; pageId?: string; lamps?: HTMLSpanElement }> = [];
   let lamps: Record<string, readonly WebUiLamp[]> = {};
   let navLife: AbortController | null = null;
   signal.addEventListener('abort', () => navLife?.abort(), { once: true });
@@ -127,8 +127,7 @@ export function createRail(deps: RailDeps): Rail {
     item.addEventListener('click', (ev) => {
       if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       ev.preventDefault();
-      const place = recalledRoute(win, placeScope(it.segments), it.segments);
-      if (place) router.navigate(place.segments, place.query); else router.navigate(it.segments);
+      if (entry.place) router.navigate(entry.place.segments, entry.place.query); else router.navigate(it.segments);
     }, { signal: itemSignal });
     parent.append(item);
     entries.push(entry);
@@ -236,15 +235,16 @@ export function createRail(deps: RailDeps): Rail {
    */
   const placeScope = (segments: readonly string[]): string => `rail:${segments.join('/')}`;
   const applyRoute = (): void => {
-    for (const { item, segments } of entries) {
+    for (const entry of entries) {
+      const { item, segments } = entry;
       const on = !!route && segments.every((s, i) => route!.segments[i] === s);
       item.classList.toggle('active', on);
       if (on) {
         item.setAttribute('aria-current', 'page');
         rememberRoute(win, placeScope(segments), route!);
       } else item.removeAttribute('aria-current');
-      const place = recalledRoute(win, placeScope(segments), segments);
-      item.href = place ? placeHash(place) : buildHash(segments);
+      entry.place = recalledRoute(win, placeScope(segments), segments);
+      item.href = entry.place ? buildHash(entry.place.segments, entry.place.query) : buildHash(segments);
     }
   };
 

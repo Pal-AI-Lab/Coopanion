@@ -54,15 +54,24 @@ export function fold(el: HTMLElement, open: boolean, opts: FoldOptions = {}): An
   }
   const borders = sides.reduce((sum, side) => sum + (parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0), 0);
   if (borders) none[axis === 'y' ? 'marginBottom' : 'marginRight'] = `${-borders}px`;
-  const overflow = el.style.overflow;
-  if (clip) el.style.overflow = 'hidden';
   const motion = el.animate(open ? [none, full] : [full, none], { duration, easing, fill: !open && !hide ? 'forwards' : 'none' });
-  const restore = () => { if (clip) el.style.overflow = overflow; };
-  void motion.finished.then(() => { restore(); if (!open && hide) el.hidden = true; }, restore);
+  if (clip) clipFor(el, motion);
+  void motion.finished.then(() => { if (!open && hide) el.hidden = true; }, () => undefined);
   return motion;
 }
 
-const resizeOverflow = new WeakMap<HTMLElement, string>();
+const clipped = new WeakMap<HTMLElement, { overflow: string; runs: number }>();
+/**
+ * Clips `el` while `motion` runs. Its own overflow comes back after the last of motions that overlap (a fold clicked
+ * again halfway): each would otherwise keep the clip the one before set as the overflow to restore.
+ */
+function clipFor(el: HTMLElement, motion: Animation): void {
+  const entry = clipped.get(el) ?? { overflow: el.style.overflow, runs: 0 };
+  entry.runs++; clipped.set(el, entry);
+  el.style.overflow = 'hidden';
+  const done = () => { if (--entry.runs) return; el.style.overflow = entry.overflow; clipped.delete(el); };
+  void motion.finished.then(done, done);
+}
 
 export interface ResizeOptions {
   duration?: number;
@@ -87,16 +96,8 @@ export function resize(el: HTMLElement, change: () => void, opts: ResizeOptions 
   if (motionLevel(win) === 'low' || !el.animate) return;
   const to = el.getBoundingClientRect().height;
   if (Math.abs(to - from) >= .5) {
-    // The box's own overflow, kept from before the first of resizes that interrupt one another.
-    if (!resizeOverflow.has(el)) resizeOverflow.set(el, el.style.overflow);
-    el.style.overflow = 'hidden';
     const box = (height: number): Keyframe => ({ height: `${height}px`, minHeight: '0px', maxHeight: 'none' });
-    const motion = el.animate([box(from), box(to)], { id: 'resize', duration, easing });
-    const restore = () => {
-      if (el.getAnimations().some(running => running.id === 'resize' && running !== motion) || !resizeOverflow.has(el)) return;
-      el.style.overflow = resizeOverflow.get(el)!; resizeOverflow.delete(el);
-    };
-    void motion.finished.then(restore, restore);
+    clipFor(el, el.animate([box(from), box(to)], { id: 'resize', duration, easing }));
   }
   for (const part of arriving) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(.4,0,.2,1)' });
 }

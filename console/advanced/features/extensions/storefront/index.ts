@@ -46,7 +46,6 @@ const isChart = (value: unknown): value is ChartKind => CHART_KINDS.includes(val
 const windowEnd = (stats: Stats) => Date.parse(`${stats.to}T23:59:59Z`);
 /** 阅读时长：中日文按每分钟约 400 字，其他按每分钟约 220 个词。 */
 const readingMinutes = (text: string) => Math.max(1, Math.round(/[\u3040-\u30ff\u4e00-\u9fff]/.test(text) ? text.replace(/\s/g, '').length / 400 : text.split(/\s+/).filter(Boolean).length / 220));
-const title = (hit: ListedHit) => hit.displayName || hit.name.replace(/^cortico-world-/, '');
 
 export interface Storefront {
   /** 切换条：调用方放进页签栏，只在扩展市场显示 */
@@ -137,6 +136,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   lifecycle.add(() => { if (glowFrame) win.cancelAnimationFrame(glowFrame); });
 
   let access: MarketAccess | undefined;
+  const title = (hit: ListedHit) => access!.title(hit);
   let section: Section | undefined;
   let chartKind: ChartKind = 'hot';
   let stats: Stats | undefined, statsError = '', statsLoading = false, statsFor = '';
@@ -710,7 +710,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   function draw(force = false) {
     if (!section || section === 'all') return;
     const list = hits();
-    const key = `${section}|${chartKind}|${access?.failure() ?? ''}|${list ? list.length + (list[0]?.name ?? '') + (list.at(-1)?.name ?? '') : '-'}|${stats ? stats.to : statsError ? 'x' : '-'}`;
+    const key = `${section}|${access?.failure() ?? ''}|${list ? list.length + (list[0]?.name ?? '') + (list.at(-1)?.name ?? '') : '-'}|${stats ? stats.to : statsError ? 'x' : '-'}`;
     if (!force && key === drawnKey) { refreshSlots(); return; }
     drawnKey = key;
     slots = slots.filter(({ slot }) => slot.isConnected && !pages[section!].contains(slot));

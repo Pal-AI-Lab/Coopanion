@@ -19,6 +19,8 @@ export interface CartItem {
 export interface PendingCart {
   el: HTMLElement;
   update(items: readonly CartItem[]): void;
+  /** Shows or hides the cart; hiding closes its list too (Back, say, can leave the market with the list kept open). */
+  showIn(shown: boolean): void;
 }
 
 export function pendingCart(
@@ -94,5 +96,5 @@ export function pendingCart(
     if (!pop.hidden) popover.show();
   }
   update([]);
-  return { el, update };
+  return { el, update, showIn: shown => { el.hidden = !shown; if (!shown && !pop.hidden) popover.hide(); } };
 }

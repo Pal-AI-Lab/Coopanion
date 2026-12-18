@@ -9,7 +9,7 @@
  */
 
 /** 榜单的统计天数。 */
-export const WINDOW_DAYS = 14;
+const WINDOW_DAYS = 14;
 const DAY_MS = 86_400_000;
 const RISING_MIN = 50, RISING_FLOOR = 25, RATED_MIN_VOTES = 3;
 

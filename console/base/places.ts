@@ -3,10 +3,12 @@
  * - the last route inside each page and inside each of its sub-tabs (`rememberRoute`, `recalledRoute`), and
  * - the scroll of a scroller (`keepScroll`), across it being hidden and shown or made anew when its page opens again.
  */
-import { buildHash, type Route } from './router.ts';
+import type { Route } from './router.ts';
 
 const ROUTES_KEY = 'coopanion.places.routes.v1';
 const SCROLL_KEY = 'coopanion.places.scroll.v1';
+/** How long a kept scroll waits for the content it needs (a list read from the network, drawn in stages). */
+const AIM_MS = 4000;
 
 function readMap(win: Window, key: string): Record<string, unknown> {
   try {
@@ -34,9 +36,6 @@ export function recalledRoute(win: Window, scope: string, prefix: readonly strin
   return { segments: value.segments, query };
 }
 
-/** The hash of a place, for a link's href. */
-export const placeHash = (place: Place): string => buildHash(place.segments, place.query);
-
 export interface ScrollKeeper {
   /** Aim for the kept position again: the owner has just shown the scroller, or drawn what it scrolls. */
   restore(): void;
@@ -59,8 +58,8 @@ interface KeptScroll { top: number; name?: string; offset?: number }
 /**
  * Keeps `el`'s scroll under `key`. A scroller that is hidden forgets its position and one made anew starts at the top,
  * so the kept position comes back when the scroller shows again (seen by a ResizeObserver, or told by `restore`) and
- * again each time its content changes, until the user does something in it: a wheel, a press or a key (in `within`
- * too). From then on where it scrolls to is what is kept.
+ * again each time its content changes, for AIM_MS or until the user does something in it: a wheel, a press or a key (in
+ * `within` too). From then on where it scrolls to is what is kept.
  */
 export function keepScroll(el: HTMLElement, key: string, signal: AbortSignal, opts: KeepScrollOptions = {}): ScrollKeeper {
   const { within = el, anchor } = opts;
@@ -70,7 +69,7 @@ export function keepScroll(el: HTMLElement, key: string, signal: AbortSignal, op
     return { top: Number(value?.top) || 0, ...typeof value?.name === 'string' ? { name: value.name, offset: Number(value.offset) || 0 } : {} };
   };
   let kept = read();
-  let aiming = kept.top > 0;
+  let aiming = false;
   const shown = () => el.isConnected && !el.closest('[hidden]') && (el.checkVisibility?.() ?? true);
   const items = () => anchor ? [...el.querySelectorAll<HTMLElement>(anchor.selector)] : [];
   const aim = () => {
@@ -88,7 +87,14 @@ export function keepScroll(el: HTMLElement, key: string, signal: AbortSignal, op
   };
   el.addEventListener('scroll', () => { if (!aiming && shown()) record(); }, { passive: true, signal });
   for (const type of ['wheel', 'pointerdown', 'touchstart', 'keydown']) within.addEventListener(type, () => { aiming = false; }, { passive: true, signal });
-  const restore = () => { aiming = kept.top > 0; aim(); };
+  let giveUp = 0;
+  const restore = () => {
+    aiming = kept.top > 0; aim();
+    // Content that comes later than this is no reason to move a page the user may be reading (or scrolling by keys
+    // pressed elsewhere) back to where it was.
+    win.clearTimeout(giveUp); if (aiming) giveUp = win.setTimeout(() => { aiming = false; }, AIM_MS);
+  };
+  signal.addEventListener('abort', () => win.clearTimeout(giveUp), { once: true });
   const hold = () => { aiming = false; record(); };
   if (typeof win.ResizeObserver === 'function') {
     let visible = false;
@@ -105,5 +111,6 @@ export function keepScroll(el: HTMLElement, key: string, signal: AbortSignal, op
     content.observe(el, { childList: true, subtree: true });
     signal.addEventListener('abort', () => content.disconnect(), { once: true });
   }
+  restore();
   return { restore, hold };
 }
