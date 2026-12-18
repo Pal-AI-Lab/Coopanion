@@ -1483,6 +1483,29 @@ describe('World library and catalog', () => {
     expect(window.location.hash).not.toContain('story=');
     expect(reader.hidden).toBe(true);
   });
+  it('draws 「更多正在发生」 from the live posts again on each open, and keeps it when coming back from another page', async () => {
+    const stories = Array.from({ length: 8 }, (_, i) => ({ ...FEED.stories[0], package: undefined, author: { name: '编辑部' }, id: `s-${i}`, title: `稿 ${i}` }));
+    const { root, ctx } = await openWorlds({ hits: { hits: [HITS.hits[0]], index: { tags: {} } }, feed: { ...FEED, heroes: [], stories } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    const more = () => [...root.querySelectorAll('.sf-story-reader .sf-article-next-title')].map(node => node.textContent);
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    root.querySelector('.sf-story-open[data-story="s-0"]').click(); await hash();
+    const first = more();
+    expect(first).toHaveLength(4);
+    expect(first).not.toContain('稿 0');
+    // 去别的设置页再回到这篇：不重抽
+    random.mockReturnValue(0);
+    ctx.router.navigate(['prompts']); await hash();
+    ctx.router.navigate(['world'], { view: 'market', story: 's-0' }); await hash();
+    expect(more()).toEqual(first);
+    // 回到发现页再点开：重抽
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    root.querySelector('.sf-story-open[data-story="s-0"]').click(); await hash();
+    expect(more()).toHaveLength(4);
+    expect(more()).not.toEqual(first);
+    random.mockRestore();
+  });
   it('shows at most ten heroes in a random order picked again on each visit, with at most five full-size dots', async () => {
     const hits = [{ ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' }];
     const heroes = Array.from({ length: 12 }, (_, i) => ({ ...FEED.heroes[0], id: `hero-${i}`, title: `头图 ${i}` }));

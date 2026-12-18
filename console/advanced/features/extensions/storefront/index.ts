@@ -40,6 +40,11 @@ const GLOW_BELOW = 220;
 const SHELF_SIZE = 12;
 /** 文章末尾「更多正在发生」列几篇。 */
 const MORE_STORIES = 4;
+/**
+ * 每篇文章结尾「更多正在发生」抽到的稿子(只抽开发者的投稿，不含自动的版本更新)。点开一篇时重新随机抽；
+ * 在文章之间退回、去别的设置页再回来照旧(离开 World 页时市场整个拆掉，所以记在模块里);在上的稿子变了才重抽。
+ */
+const morePicks = new Map<string, { from: string; ids: string[] }>();
 /** 页面上一直没有位图加载出来时，SVG 头像最多等这么久就显示。 */
 const SVG_WAIT_MS = 1500;
 
@@ -153,6 +158,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   let stats: Stats | undefined;
   /** 编辑内容，接上市场后读一次 */
   let feed: Feed = EMPTY_FEED;
+  /** 编辑内容读到了(或确定读不到)没有；没读到前地址里的文章先不当作找不到 */
+  let feedRead = false;
   /** 上次画货架时的数据；变了才重画，只是安装状态变了时只换安装按钮。 */
   /** 上次画的是哪一份：栏目、榜单、错误与列表(列表换了才是新的一份，统计跟着列表算)。编辑内容到了另外强制重画。 */
   let drawn: readonly unknown[] = [];
@@ -553,6 +560,13 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   let trail: { id: string; pushed: boolean; scroll: number }[] = [];
   let pending: { id: string; next: boolean } | undefined;
   let readerId = '';
+  function moreStories(id: string, shelf: Happening[], fresh: boolean): Happening[] {
+    const posts = shelf.filter(entry => entry.kind !== 'update' && entry.id !== id);
+    const from = posts.map(entry => entry.id).sort().join(' ');
+    let pick = morePicks.get(id);
+    if (fresh || pick?.from !== from) morePicks.set(id, pick = { from, ids: shuffled(posts.map(entry => entry.id)).slice(0, MORE_STORIES) });
+    return pick.ids.flatMap(other => posts.find(entry => entry.id === other) ?? []);
+  }
   function openStory(id: string, from: 'hero' | 'shelf' | 'more') {
     pending = { id, next: from === 'more' };
     go('discover', { story: id });
@@ -580,12 +594,13 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     }
     if (id === readerId && reader.isOpen) return;
     // 列表还没到(连不上时要等到超时)也先按空列表找：不挂扩展的稿子(比如内置的兜底头图)用不着列表，马上打开；
-    // 挂扩展的找不到就等列表到了再找
+    // 挂扩展的找不到就等列表到了再找。编辑内容还没读到时同样先等(从别的设置页回来时市场重新挂上，列表有缓存、编辑内容要重读)
     const list = hits();
     const { shelf, all } = readable(list ?? [], byName(), Date.now());
     const item = all.find(entry => entry.id === id);
-    if (!item) { if (list) { trail = []; router.replace(['world'], { view: 'market' }); } return; }
+    if (!item) { if (list && feedRead) { trail = []; router.replace(['world'], { view: 'market' }); } return; }
     const opening = !reader.isOpen;
+    const clicked = pending?.id === id;
     // 接着读下一篇、退回上一篇，或从发现页重新开始一串
     const at = trail.findIndex(entry => entry.id === id);
     let back = false;
@@ -600,7 +615,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     // 从发现页打开时整页升上来，正文比封面晚一点到；往下一篇时内容升上来，退回上一篇时从上面落回来。
     // 关上后焦点回到这一串第一篇在发现页上的卡片(发现页可能已经重画过)
     const origin = trail[0]!.id;
-    const box = article(item, shelf.filter(entry => entry.id !== id));
+    const box = article(item, moreStories(id, shelf, clicked));
     reader.open(box, {
       opener: () => pages.discover.querySelector<HTMLElement>(`[data-story="${CSS.escape(origin)}"]`),
       from: back ? -16 : 24,
@@ -655,7 +670,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     if (others.length) {
       const more = ui.h('nav', 'sf-article-more'); more.setAttribute('aria-label', S.moreStories);
       more.append(ui.h('h2', 'sf-article-more-title', S.moreStories));
-      for (const other of others.slice(0, MORE_STORIES)) {
+      for (const other of others) {
         const row = ui.h('button', 'sf-article-next'); row.type = 'button';
         const words = ui.h('span', 'sf-article-next-text');
         words.append(ui.h('span', 'sf-article-next-kind', S.storyKind[other.kind]), ui.h('span', 'sf-article-next-title', other.title));
@@ -834,7 +849,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const stop = own.subscribe(() => { draw(); syncReader(); });
       lifecycle.add(() => { stop(); });
       sync(); draw(true);
-      void loadFeed(signal).then(value => { if (signal.aborted) return; feed = value; draw(true); syncReader(); });
+      void loadFeed(signal).then(value => { if (signal.aborted) return; feed = value; feedRead = true; draw(true); syncReader(); });
     },
   };
 }
