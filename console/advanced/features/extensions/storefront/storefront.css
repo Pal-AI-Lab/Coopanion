@@ -357,6 +357,11 @@
 .extension-fact-value{max-width:100%;margin:0;font-size:15px;font-weight:650;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
 .extension-fact-sub{max-width:100%;margin:0;font-size:12px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .extension-fact-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.extension-fact-value.is-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 平台：每个平台一个标志，悬停说出平台名 */
+.extension-fact-platforms{display:flex;justify-content:center;align-items:center;gap:12px;height:20px}
+.extension-fact-platform{display:grid;place-items:center;color:var(--ink)}
+.extension-fact-platform .icon{width:18px;height:18px}
 .extension-fact-kind{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:nowrap}
 .extension-fact-kind>span{overflow:hidden;text-overflow:ellipsis}
 .extension-fact-kind .icon{flex:none;width:16px;height:16px;stroke-width:2.1;color:var(--accent)}

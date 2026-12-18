@@ -411,6 +411,17 @@ describe('installation feedback', () => {
     ({ root } = mount()); await flush();
     expect(category(await detail(root))).toBeUndefined();
   });
+  it('names the first author large and the others under it, and shows a mark for each platform', async () => {
+    stub({ detail: { ...DETAIL, author: 'someone & other、third', os: ['!linux'] } });
+    const { root } = mount(); await flush();
+    const page = await detail(root);
+    const fact = label => [...page.querySelectorAll('.extension-fact')].find(cell => cell.querySelector('.extension-fact-label').textContent === label);
+    expect(fact('作者').querySelector('.extension-fact-value').textContent).toBe('someone');
+    expect(fact('作者').querySelector('.extension-fact-sub').textContent).toBe('other、third');
+    // Excluding Linux leaves Windows and macOS, as marks instead of words.
+    expect([...fact('平台').querySelectorAll('.extension-fact-platform')].map(mark => mark.getAttribute('aria-label'))).toEqual(['Windows', 'macOS']);
+    expect(fact('平台').querySelector('.extension-fact-value').textContent).toBe('');
+  });
   it('a market detail that fails to load shows the error on its page and leaves the list intact', async () => {
     stub({ detailStatus: 502 });
     const { root } = mount();

@@ -401,6 +401,20 @@ export function osAllowed(os: readonly string[] | undefined, platform: string): 
 }
 const PLATFORM_NAMES: Record<string, string> = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
 const platformName = (value: string) => PLATFORM_NAMES[value] ?? value;
+const PLATFORM_ICONS: Record<string, ConsoleIconName> = { win32: 'windows', darwin: 'apple', linux: 'linux' };
+/** The platforms an `os` list lets a package run on, out of the three Coo runs on; undefined when it names another. */
+function osPlatforms(os: readonly string[]): string[] | undefined {
+  if (os.some(value => !PLATFORM_ICONS[value.replace(/^!/, '')])) return undefined;
+  const listed = os.filter(value => !value.startsWith('!'));
+  return listed.length ? listed : Object.keys(PLATFORM_ICONS).filter(platform => !os.includes('!' + platform));
+}
+/**
+ * An author field as people write it, split into its people: package.json's `author` is meant for one person, but
+ * packages put several there ("a & b", "a、b", "a；原版：b").
+ */
+export function authorNames(author: string): string[] {
+  return author.split(/\s*(?:&|＆|、|，|,|；|;|\band\b)\s*/).map(name => name.trim()).filter(Boolean);
+}
 /** `os` 的读法:正向列表写「仅 X」,只有排除项写「不支持 X」。 */
 function osText(os: readonly string[]): string {
   const listed = os.filter(value => !value.startsWith('!'));
@@ -2107,12 +2121,25 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * small label over its value. A fact the package does not give is left out; with none, there is no row.
    */
   function factsRow(data: PackageDetailView, listed: SearchHitView | undefined, local: ExtensionView | undefined, item: ExtensionView | undefined, badgeList: HTMLElement[]) {
-    const facts: Array<{ label: string; value: string | Node; sub?: string; title?: string }> = [];
+    // Every fact is two lines at most: its value, then a line of small type.
+    const facts: Array<{ label: string; value: string | Node; sub?: string; title?: string; line?: boolean }> = [];
     const author = item?.author ?? data.author ?? listed?.author;
-    if (author) facts.push({ label: S.authorLabel, value: author });
+    if (author) {
+      // The first author large, the others under it.
+      const [first = author, ...rest] = authorNames(author);
+      facts.push({ label: S.authorLabel, value: first, line: true, ...rest.length ? { sub: rest.join(S.listSeparator), title: author } : {} });
+    }
     if (data.unpackedSize !== undefined) facts.push({ label: S.fieldSize, value: ui.fmt.bytes(data.unpackedSize), ...data.fileCount ? { sub: S.fileCount(data.fileCount) } : {} });
     const os = listed?.os ?? data.os;
-    if (os?.length) facts.push({ label: S.fieldPlatform, value: osText(os) });
+    if (os?.length) {
+      // A mark for each platform it runs on, named on hover; an os list naming something else stays text.
+      const platforms = osPlatforms(os);
+      if (platforms?.length) {
+        const value = ui.h('span', 'extension-fact-platforms');
+        for (const platform of platforms) { const mark = ui.h('span', 'extension-fact-platform'); mark.dataset.platform = platform; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', platformName(platform)); mark.append(icon(doc, PLATFORM_ICONS[platform])); value.append(mark); }
+        facts.push({ label: S.fieldPlatform, value, title: osText(os) });
+      } else facts.push({ label: S.fieldPlatform, value: osText(os) });
+    }
     // Only an indexed package has tags to pick its category by. Like the other facts, two lines at most: the first
     // in the catalog's order (the specific ones before 电脑与应用 and 诊断), then the rest in small type. A package in
     // none of the categories (其他) shows no category.
@@ -2129,7 +2156,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const row = ui.h('dl', 'extension-page-facts');
     for (const fact of facts) {
       const cell = ui.h('div', 'extension-fact');
-      const value = ui.h('dd', 'extension-fact-value'); value.append(fact.value);
+      const value = ui.h('dd', fact.line ? 'extension-fact-value is-line' : 'extension-fact-value'); value.append(fact.value);
       cell.append(ui.h('dt', 'extension-fact-label', fact.label), value, ...fact.sub ? [ui.h('dd', 'extension-fact-sub', fact.sub)] : []);
       if (fact.title) cell.title = fact.title;
       row.append(cell);
