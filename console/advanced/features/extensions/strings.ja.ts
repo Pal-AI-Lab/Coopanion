@@ -168,7 +168,6 @@ export const S: Partial<typeof en> = {
   commentFailed: (msg: string) => `コメントを投稿できませんでした：${msg}`,
   commentsLoadFailed: (msg: string) => `コメントを読み込めませんでした：${msg}`,
   noComments: 'まだコメントはありません。',
-  loadMore: 'さらに読み込む',
   moreReplies: (count: number) => `残りの返信 ${count} 件を表示`,
   commentExpand: 'もっと見る',
   commentCollapse: '折りたたむ',

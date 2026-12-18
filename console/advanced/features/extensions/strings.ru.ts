@@ -174,7 +174,6 @@ export const S: Partial<typeof en> = {
   commentFailed: (msg: string) => `Комментарий не отправлен: ${msg}`,
   commentsLoadFailed: (msg: string) => `Не удалось загрузить комментарии: ${msg}`,
   noComments: 'Комментариев пока нет.',
-  loadMore: 'Загрузить ещё',
   moreReplies: (count: number) => `Ещё ответов: ${count}`,
   commentExpand: 'Показать полностью',
   commentCollapse: 'Свернуть',

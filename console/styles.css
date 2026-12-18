@@ -1846,7 +1846,7 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-comment-toggle:hover { text-decoration: underline; }
 .extension-comment-toggle[hidden] { display: none; }
 .extension-comment-empty { margin: 4px 0 0; font-size: 12.5px; }
-.extension-comment-more { margin-top: 4px; }
+.extension-comment-pager { margin-top: 4px; }
 .extension-comment-actions .extension-insert-code { margin-left: auto; padding: 4px 7px; }
 .extension-comment-actions .extension-insert-code svg { width: 15px; height: 15px; }
 .extension-comment-reply { display: inline-flex; margin-left: 6px; padding: 2px; border: 0; border-radius: 4px; background: none; color: var(--ink-dim); cursor: pointer; }

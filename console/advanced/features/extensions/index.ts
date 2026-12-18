@@ -23,7 +23,10 @@ import { extensionForWorld } from '../worlds/library.ts';
 
 /** Replies a comment shows before the rest wait behind a button. */
 const REPLY_PREVIEW = 2;
-/** A placeholder version some packages publish before their first real release; shown only while it is their latest. */
+/**
+ * The placeholder npm itself publishes when a package first goes through staged publishing (two files, a `stub` field,
+ * published with the package): no release, and never what `latest` points to.
+ */
 const STAGE_VERSION = '0.0.0-stage';
 /** 扩展类别。与 `ExtensionKind` 同形;这一页只用它分组与选关键字。 */
 export type ExtensionKindView = 'world' | 'provider' | 'bot';
@@ -709,9 +712,17 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     node.classList.add('extension-pager');
     node.replaceChildren(ui.h('span', 'muted', S.shown(total ? page * size + 1 : 0, Math.min(total, (page + 1) * size), total)), ui.h('span', 'grow'));
     const pages = Math.max(1, Math.ceil(total / size)); if (pages === 1) return;
+    pageButtons(node, page, pages - 1, change);
+  }
+  /**
+   * Appends 上一页, where the list is and 下一页 to `node`. `last` is the last page's index, or undefined while it is not
+   * known yet (a list read page by page): then only the page shows, and 下一页 stays on. Returns 下一页.
+   */
+  function pageButtons(node: HTMLElement, page: number, last: number | undefined, change: (page: number) => void): HTMLButtonElement {
     const prev = ui.button(S.prevPage, { onClick: () => change(page - 1) }); prev.disabled = page === 0;
-    const next = ui.button(S.nextPage, { onClick: () => change(page + 1) }); next.disabled = page === pages - 1;
-    node.append(prev, ui.h('span', '', S.pageOf(page + 1, pages)), next);
+    const next = ui.button(S.nextPage, { onClick: () => change(page + 1) }); next.disabled = page === last;
+    node.append(prev, ui.h('span', '', last === undefined ? String(page + 1) : S.pageOf(page + 1, last + 1)), next);
+    return next;
   }
   /** 包文档按 name@version 缓存,失败的也留着:registry 连不上时翻页、筛选不会反复重发。 */
   const detailsCache = new Map<string, Promise<PackageDetailView>>();
@@ -724,12 +735,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const aliases = [documentNames.get(hit.name), local?.metadata?.displayName, local?.label].filter((name): name is string => !!name && name !== hit.displayName);
     return aliases.length ? { ...hit, aliases } : hit;
   };
-  /**
-   * The 0.0.0-stage placeholder some packages publish before their first release: while it is all they have it shows as
-   * their version; once there is a real release it leaves the history and its count.
-   */
+  /** npm's 0.0.0-stage placeholder (see STAGE_VERSION) is no release: kept out of the history and its count. */
   function withoutStage(data: PackageDetailView): PackageDetailView {
-    if (data.version === STAGE_VERSION) return data;
     const history = data.history.filter(release => release.version !== STAGE_VERSION);
     const dropped = data.history.length - history.length;
     return dropped ? { ...data, history, versionCount: Math.max(0, data.versionCount - dropped) } : data;
@@ -1409,16 +1416,18 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       try {
         const posted = await withGithub(() => post<CommentView>('/api/extensions/comments', { name, body }, { signal }));
         if (signal.aborted) return;
-        input.value = ''; list.querySelector('.extension-comment-empty')?.remove(); list.prepend(thread(posted));
+        // A new comment is the newest: it goes first on the first page, which shows.
+        input.value = '';
+        const first = pages[0]; if (first) { first.nodes = [thread(posted), ...first.nodes.filter(node => !node.classList.contains('extension-comment-empty'))]; show(0); }
         countOne();
       } catch (error) { if (!signal.aborted && !needsLogin(error)) problems.show(submit, S.commentFailed(errorText(error))); }
       finally { lock.dispose(); }
     } });
     const actions = ui.h('div', 'extension-comment-actions'); actions.append(accountSlot(), textBlockButton(input), submit);
     const composer = ui.h('div', 'extension-comment-composer'); composer.append(input, actions);
-    const more = ui.button(S.loadMore, { size: 'sm', onClick: () => void page() }); more.classList.add('extension-comment-more'); more.hidden = true;
+    const nav = ui.rowbar(); nav.classList.add('extension-pager', 'extension-comment-pager'); nav.hidden = true;
     const link = ui.h('a', 'extension-discussion-link', S.openDiscussion); link.target = '_blank'; link.rel = 'noopener noreferrer'; link.hidden = true;
-    section.append(heading, composer, list, listStatus, more, link);
+    section.append(heading, composer, list, listStatus, nav, link);
     const countOne = () => { if (rating) { rating.comments++; for (const node of doc.querySelectorAll<HTMLElement>('[data-comments-for]')) if (node.dataset.commentsFor === name) node.lastElementChild!.textContent = ui.fmt.count(rating.comments); } };
     /** 顶层评论与它的回复;回复只有一层,都以顶层评论为 `replyTo`。 */
     function thread(top: CommentView) {
@@ -1460,20 +1469,51 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       el.append(replies);
       return el;
     }
-    let cursor: string | undefined;
-    async function page() {
-      const lock = ui.disable(more); listStatus.textContent = '';
-
+    /**
+     * The pages read so far, each kept as drawn (an open reply, a comment opened whole stay as they were) with the cursor
+     * to the one after it. The list reads on only from its last page, so how many pages there are is known once a page
+     * comes without a cursor; until then the pager shows only the page.
+     */
+    const pages: Array<{ nodes: HTMLElement[]; next?: string }> = [];
+    let at = 0, nextButton: HTMLButtonElement | undefined;
+    function paintNav() {
+      const end = pages.findIndex(page => !page.next), last = end < 0 ? undefined : end;
+      nav.hidden = last === 0; nav.replaceChildren(ui.h('span', 'grow'));
+      nextButton = pageButtons(nav, at, last, index => void turn(index));
+    }
+    function show(index: number) {
+      const shown = list.hasChildNodes(), nodes = pages[index]!.nodes;
+      at = index;
+      if (shown) resize(list, () => list.replaceChildren(...nodes), { duration: cssMs(list, '--motion-slow', 280), arriving: nodes });
+      else list.replaceChildren(...nodes);
+      paintNav();
+      // The pager is under the list: a page read from it starts at its first comment.
+      if (!shown) return;
+      let view = section.parentElement;
+      while (view && !/auto|scroll/.test(win.getComputedStyle(view).overflowY)) view = view.parentElement;
+      if (view && list.getBoundingClientRect().top < view.getBoundingClientRect().top) list.scrollIntoView({ block: 'start', behavior: motionLevel(win) === 'low' ? 'instant' : 'smooth' });
+    }
+    /** Shows page `index`: from what was read, or read now from the page before it (the current page keeps showing meanwhile). */
+    async function turn(index: number) {
+      if (pages[index]) { show(index); return; }
+      const cursor = index ? pages[index - 1]?.next : undefined;
+      if (index && !cursor) return;
+      const lock = nextButton ? ui.disable(nextButton) : undefined; listStatus.textContent = '';
       try {
         const data = await get<CommentPageView>('/api/extensions/comments?name=' + encodeURIComponent(name) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), { signal });
         if (signal.aborted) return;
-        list.append(...data.comments.map(thread)); cursor = data.next; more.hidden = !cursor;
-        if (!list.hasChildNodes()) list.append(ui.h('p', 'muted extension-comment-empty', S.noComments));
+        const nodes = data.comments.map(thread);
+        if (!index && !nodes.length) nodes.push(ui.h('p', 'muted extension-comment-empty', S.noComments));
+        pages[index] = { nodes, ...data.next ? { next: data.next } : {} };
         if (data.discussion && /^https:\/\//.test(data.discussion)) { link.href = data.discussion; link.hidden = false; }
-      } catch (error) { if (!signal.aborted) { if (cursor) problems.show(more, S.commentsLoadFailed(errorText(error))); else { listStatus.textContent = S.commentsLoadFailed(errorText(error)); listStatus.classList.add('bad'); } } }
-      finally { lock.dispose(); }
+        show(index);
+      } catch (error) {
+        if (signal.aborted) return;
+        if (index && nextButton) problems.show(nextButton, S.commentsLoadFailed(errorText(error)));
+        else { listStatus.textContent = S.commentsLoadFailed(errorText(error)); listStatus.classList.add('bad'); }
+      } finally { lock?.dispose(); }
     }
-    void page();
+    void turn(0);
     return section;
   }
   function details(name: string) {

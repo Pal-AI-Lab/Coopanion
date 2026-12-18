@@ -859,13 +859,6 @@ describe('extension card and history controls', () => {
     expect([...document.querySelectorAll('.extension-version-action')].map(action => action.dataset.version)).toEqual(['3.1.0', '3.0.0']);
     expect(document.body.textContent).not.toContain('0.0.0-stage');
   });
-  it('shows 0.0.0-stage while it is the latest version', async () => {
-    stub({ detail: { ...DETAIL, version: '0.0.0-stage', versionCount: 1, history: [{ version: '0.0.0-stage', date: '2026-06-01T00:00:00.000Z' }] } });
-    const { root } = mount(); await flush();
-    filterMarket(root, 'found');
-    cardOf(root, 'found-mod').click(); await flush();
-    expect([...document.querySelectorAll('.extension-version-action')].map(action => action.dataset.version)).toEqual(['0.0.0-stage']);
-  });
 });
 
 describe('provider connection cards', () => {
@@ -2241,6 +2234,31 @@ describe('comment replies', () => {
     const section = await openWith([{ id: 'c1', author: 'top', body: 'hello', createdAt: '2026-12-01T00:00:00Z', replies }]);
     expect(texts(section)).toEqual(['u1', 'u2', 'u3']);
     expect(section.querySelector('.extension-comment-more-replies')).toBeNull();
+  });
+  it('turns comment pages, keeps the ones read, and counts the pages once the last has come', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 7 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch, asked = [];
+    const comment = n => ({ id: 'c' + n, author: 'a' + n, body: 'body ' + n, createdAt: '2026-12-01T00:00:00Z' });
+    vi.stubGlobal('fetch', (url, init) => {
+      if (!String(url).startsWith('/api/extensions/comments')) return original(url, init);
+      const cursor = new URL(String(url), 'http://x').searchParams.get('cursor'); asked.push(cursor);
+      const page = cursor ? { comments: [comment(6), comment(7)], total: 7 } : { comments: [1, 2, 3, 4, 5].map(comment), total: 7, next: 'p2' };
+      return Promise.resolve(new Response(JSON.stringify(page)));
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    const section = document.querySelector('.extension-comments'), nav = section.querySelector('.extension-comment-pager');
+    const authors = () => [...section.querySelectorAll('.extension-comment-list > .extension-comment .extension-comment-head b')].map(node => node.textContent);
+    const press = label => buttons(nav).find(node => node.textContent.trim() === label).click();
+    expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
+    // Before the last page has come, only the page shows.
+    expect(nav.hidden).toBe(false); expect(nav.textContent).toContain('‹ 上一页1下一页 ›');
+    press('下一页 ›'); await flush();
+    expect(authors()).toEqual(['a6', 'a7']);
+    expect(nav.textContent).toContain('2 / 2');
+    expect(buttons(nav).find(node => node.textContent.trim() === '下一页 ›').disabled).toBe(true);
+    press('‹ 上一页'); await flush();
+    expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
+    expect(asked).toEqual([null, 'p2']);
   });
 });
 

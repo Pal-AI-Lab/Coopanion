@@ -168,7 +168,6 @@ export const S: Partial<typeof en> = {
   commentFailed: (msg: string) => `No se publicó tu comentario: ${msg}`,
   commentsLoadFailed: (msg: string) => `No se pudieron cargar los comentarios: ${msg}`,
   noComments: 'Aún no hay comentarios.',
-  loadMore: 'Cargar más',
   moreReplies: (count: number) => `Ver ${count} respuestas más`,
   commentExpand: 'Ver más',
   commentCollapse: 'Ver menos',
