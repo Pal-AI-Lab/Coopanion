@@ -11,13 +11,13 @@ export const FEATHER = 80;
 
 /**
  * 一块从下面升上来(`from` px)、渐显；动效为「中」时只渐显，「低」时不动。
- * 升起用长一点、收尾很缓的曲线；渐显短一些、匀一些，升到一半时已经看清。
+ * 升起用长一点、收尾很缓的曲线；渐显短一些、匀一些(默认升起时长的七成),升到一半时已经看清。
  */
-export function rise(win: Window, el: HTMLElement, from: number, duration: number, delay = 0) {
+export function rise(win: Window, el: HTMLElement, from: number, duration: number, delay = 0, fade = Math.round(duration * .7)) {
   const level = motionLevel(win);
   if (level === 'low' || !el.animate) return;
   if (level === 'high') el.animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], { duration, delay, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
-  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.round(duration * .7), delay, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' });
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, delay, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' });
 }
 
 /**
@@ -26,7 +26,9 @@ export function rise(win: Window, el: HTMLElement, from: number, duration: numbe
  */
 export function sheetIn(win: Window, sheet: HTMLElement, parts: Iterable<HTMLElement>, moving: () => boolean = () => false) {
   if (motionLevel(win) === 'low' || !sheet.animate) return;
-  rise(win, sheet, 40, 300);
+  // 整层的底色很快就不透明，先把底下的页面挡住；不然前一两百毫秒里底下的标题、卡片比这一页自己的内容还清楚，
+  // 看着像压在它上面。内容(`parts`)照常晚一点升上来。
+  rise(win, sheet, 40, 300, 0, 90);
   sheet.classList.add('is-moving');
   void sheet.animate([{ '--sf-feather': `${FEATHER}px` }, { '--sf-feather': `${FEATHER}px`, offset: .2 }, { '--sf-feather': '0px' }], { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)' })
     .finished.then(() => { if (!moving()) sheet.classList.remove('is-moving'); }, () => undefined);
