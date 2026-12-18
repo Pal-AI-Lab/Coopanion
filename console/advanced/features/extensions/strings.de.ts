@@ -212,8 +212,8 @@ export const S: Partial<typeof en> = {
   installWarningLead: (name: string) => `Der Erweiterungsindex gibt „${name}“ diese Risiko-Tags:`,
   installWarningNote: 'Offizieller Hinweis',
   installWarningAdvice: (world: boolean) => world
-    ? 'Nach dem Hinzufügen läuft sie zusammen mit Coo auf diesem Computer. Füge sie nur hinzu, wenn du der Autorin oder dem Autor vertraust und weißt, was sie tut; löschen kannst du sie jederzeit.'
-    : 'Nach der Installation läuft sie zusammen mit Coo auf diesem Computer. Installiere sie nur, wenn du der Autorin oder dem Autor vertraust und weißt, was sie tut; löschen kannst du sie jederzeit.',
+    ? 'Nach dem Hinzufügen läuft sie zusammen mit Coo auf diesem Computer. Füge sie nur hinzu, wenn du der Autorin oder dem Autor vertraust und weißt, was sie tut.'
+    : 'Nach der Installation läuft sie zusammen mit Coo auf diesem Computer. Installiere sie nur, wenn du der Autorin oder dem Autor vertraust und weißt, was sie tut.',
   installWarningOk: (world: boolean) => world ? 'Trotzdem hinzufügen' : 'Trotzdem installieren',
   excludeTag: (label: string) => `„${label}“ ausschließen`,
   stopExcluding: (label: string) => `„${label}“ nicht mehr ausschließen`,

@@ -211,7 +211,7 @@ export const S: Partial<typeof en> = {
   installWarningTitle: (world: boolean) => world ? '這個 World 帶有風險標籤' : '這個擴充功能帶有風險標籤',
   installWarningLead: (name: string) => `擴充功能索引給「${name}」標了下面的風險標籤：`,
   installWarningNote: '官方註釋',
-  installWarningAdvice: (world: boolean) => `${world ? '加入' : '安裝'}後它會和 Coo 一起在這台電腦上執行。請只在信任作者、清楚它會做什麼時再${world ? '加入' : '安裝'}；之後不想用了，隨時可以刪除。`,
+  installWarningAdvice: (world: boolean) => `${world ? '加入' : '安裝'}後它會和 Coo 一起在這台電腦上執行。請只在信任作者、清楚它會做什麼時再${world ? '加入' : '安裝'}。`,
   installWarningOk: (world: boolean) => world ? '仍要加入' : '仍要安裝',
   excludeTag: (label: string) => `排除「${label}」`,
   stopExcluding: (label: string) => `取消排除「${label}」`,

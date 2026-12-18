@@ -212,8 +212,8 @@ export const S: Partial<typeof en> = {
   installWarningLead: (name: string) => `L’indice delle estensioni assegna a “${name}” questi tag di rischio:`,
   installWarningNote: 'Nota ufficiale',
   installWarningAdvice: (world: boolean) => world
-    ? 'Una volta aggiunto, questo World viene eseguito su questo computer insieme a Coo. Aggiungilo solo se ti fidi dell’autore e sai cosa farà; puoi eliminarlo in qualsiasi momento.'
-    : 'Una volta installata, questa estensione viene eseguita su questo computer insieme a Coo. Installala solo se ti fidi dell’autore e sai cosa farà; puoi eliminarla in qualsiasi momento.',
+    ? 'Una volta aggiunto, questo World viene eseguito su questo computer insieme a Coo. Aggiungilo solo se ti fidi dell’autore e sai cosa farà.'
+    : 'Una volta installata, questa estensione viene eseguita su questo computer insieme a Coo. Installala solo se ti fidi dell’autore e sai cosa farà.',
   installWarningOk: (world: boolean) => world ? 'Aggiungi comunque' : 'Installa comunque',
   excludeTag: (label: string) => `Escludi “${label}”`,
   stopExcluding: (label: string) => `Non escludere più “${label}”`,

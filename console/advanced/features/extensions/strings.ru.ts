@@ -217,7 +217,7 @@ export const S: Partial<typeof en> = {
   installWarningTitle: (world: boolean) => world ? 'У этого World есть метки риска' : 'У этого расширения есть метки риска',
   installWarningLead: (name: string) => `Индекс расширений присвоил «${name}» такие метки риска:`,
   installWarningNote: 'Официальное примечание',
-  installWarningAdvice: (world: boolean) => `После ${world ? 'добавления' : 'установки'} оно работает на этом компьютере вместе с Coo. ${world ? 'Добавляйте' : 'Устанавливайте'} его, только если доверяете автору и понимаете, что оно делает; удалить его можно в любой момент.`,
+  installWarningAdvice: (world: boolean) => `После ${world ? 'добавления' : 'установки'} оно работает на этом компьютере вместе с Coo. ${world ? 'Добавляйте' : 'Устанавливайте'} его, только если доверяете автору и понимаете, что оно делает.`,
   installWarningOk: (world: boolean) => world ? 'Всё равно добавить' : 'Всё равно установить',
   excludeTag: (label: string) => `Исключить «${label}»`,
   stopExcluding: (label: string) => `Не исключать «${label}»`,

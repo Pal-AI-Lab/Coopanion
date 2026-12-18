@@ -228,7 +228,7 @@ const zh = {
   installWarningTitle: (world: boolean): string => world ? '这个 World 带有风险标签' : '这个扩展带有风险标签',
   installWarningLead: (name: string) => `扩展索引给「${name}」标了下面的风险标签：`,
   installWarningNote: '官方注释',
-  installWarningAdvice: (world: boolean) => `${world ? '添加' : '安装'}后它会和 Coo 一起在这台电脑上运行。请只在信任作者、清楚它会做什么时再${world ? '添加' : '安装'}；之后不想用了，随时可以删除。`,
+  installWarningAdvice: (world: boolean) => `${world ? '添加' : '安装'}后它会和 Coo 一起在这台电脑上运行。请只在信任作者、清楚它会做什么时再${world ? '添加' : '安装'}。`,
   installWarningOk: (world: boolean): string => world ? '仍要添加' : '仍要安装',
 };
 
@@ -450,7 +450,7 @@ export const en: typeof zh = {
   installWarningTitle: (world: boolean): string => world ? 'This World carries risk tags' : 'This extension carries risk tags',
   installWarningLead: (name: string) => `The extension index gives “${name}” these risk tags:`,
   installWarningNote: 'Official note',
-  installWarningAdvice: (world: boolean) => `Once ${world ? 'added' : 'installed'}, it runs on this computer alongside Coo. ${world ? 'Add' : 'Install'} it only if you trust its author and know what it will do; you can delete it any time.`,
+  installWarningAdvice: (world: boolean) => `Once ${world ? 'added' : 'installed'}, it runs on this computer alongside Coo. ${world ? 'Add' : 'Install'} it only if you trust its author and know what it will do.`,
   installWarningOk: (world: boolean): string => world ? 'Add anyway' : 'Install anyway',
 };
 

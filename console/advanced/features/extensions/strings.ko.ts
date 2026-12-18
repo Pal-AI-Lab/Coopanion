@@ -211,7 +211,7 @@ export const S: Partial<typeof en> = {
   installWarningTitle: (world: boolean) => world ? '이 World에는 위험 태그가 있습니다' : '이 확장에는 위험 태그가 있습니다',
   installWarningLead: (name: string) => `확장 인덱스는 “${name}”에 다음 위험 태그를 붙였습니다:`,
   installWarningNote: '공식 안내',
-  installWarningAdvice: (world: boolean) => `${world ? '추가' : '설치'}하면 Coo와 함께 이 컴퓨터에서 실행됩니다. 작성자를 믿을 수 있고 무엇을 하는지 알 때만 ${world ? '추가' : '설치'}하세요. 필요 없어지면 언제든 삭제할 수 있습니다.`,
+  installWarningAdvice: (world: boolean) => `${world ? '추가' : '설치'}하면 Coo와 함께 이 컴퓨터에서 실행됩니다. 작성자를 믿을 수 있고 무엇을 하는지 알 때만 ${world ? '추가' : '설치'}하세요.`,
   installWarningOk: (world: boolean) => world ? '그래도 추가' : '그래도 설치',
   excludeTag: (label: string) => `‘${label}’ 제외`,
   stopExcluding: (label: string) => `‘${label}’ 제외 해제`,
