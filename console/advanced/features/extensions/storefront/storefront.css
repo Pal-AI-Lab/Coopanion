@@ -344,8 +344,8 @@
 .extension-strip.can-next>.extension-strip-list{mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
 .extension-strip.can-prev.can-next>.extension-strip-list{mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
 /* 一行要点：上面小字标签，下面值；放不下时换行 */
-/* 格子之间不画线，只在整行下面一条线，和后面的截图(没有截图时是简介)隔开 */
-.extension-page-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));margin:0;padding:4px 0 20px;border-bottom:1px solid var(--line)}
+/* 格子之间不画线，整行上下各一条线：上面和标签隔开，下面和截图(没有截图时是简介)隔开 */
+.extension-page-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));margin:0;padding:16px 0 18px;border-block:1px solid var(--line)}
 .extension-fact{display:grid;align-content:start;justify-items:center;gap:6px;min-width:0;padding:2px 14px;text-align:center}
 .extension-fact-label{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-dim)}
 .extension-fact-value{max-width:100%;margin:0;font-size:15px;font-weight:650;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
@@ -372,7 +372,13 @@
 .extension-detail-page>.extension-detail-side{position:static;padding-top:18px;border-top:1px solid var(--line)}
 .extension-detail-page .extension-comments>h4{margin-top:0;font-size:19px;font-weight:700;color:var(--ink)}
 .extension-page-technical{padding-top:18px;border-top:1px solid var(--line)}
-.extension-page-technical>.extension-detail-tabs{margin:0 0 12px}
+.extension-page-technical>.extension-detail-panel{min-width:0}
+/* 技术信息：标题右边是切换；窄了换到标题下面 */
+.extension-page-heading-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:14px}
+.extension-page-heading-row>.extension-page-heading{margin:0}
+.extension-page-heading-row>.extension-detail-tabs{margin:0}
+/* 信息表最上面和最下面不画线，只留行间的线 */
+.extension-page-technical .extension-detail-information>.kvtable{margin-top:0;border-block:0}
 
 /* 封面：截图铺满，左下角压分类、标题、导语，底下垫一块渐隐的模糊 */
 .sf-article-cover{position:relative;height:clamp(260px,30vw,440px);margin-top:0;overflow:hidden;border-radius:22px;color:#fff;background:var(--sheet-3);box-shadow:0 0 0 .5px rgb(0 0 0/.06),0 24px 48px -32px rgb(0 0 0/.5)}

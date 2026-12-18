@@ -1707,26 +1707,33 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-tag.is-badge.is-new:hover { border-color: var(--extension-new); background: color-mix(in srgb, var(--extension-new) 16%, var(--background)); }
 /* 扩展详情里的工具与事件 */
 .extension-describe { margin-top: 0; }
-.extension-describe-count { font-variant-numeric: tabular-nums; }
-.extension-tool-list, .extension-event-list { display: grid; border-block: 1px solid var(--line); }
-.extension-tool { border-bottom: 1px solid var(--line); }
-.extension-tool:last-child { border-bottom: 0; }
-.extension-tool > summary { list-style: none; cursor: pointer; display: grid; gap: 3px; padding: 8px 2px; }
+/* 工具与事件：小标题带个数，下面各是一张圆角卡片，一行一项。工具：名字和标签一行，下面一句说明，右边箭头，点开看完整说明；
+   事件：名字一行，说明另起一行 */
+.extension-describe > h4.extension-detail-heading-note { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 14px; font-weight: 650; color: var(--ink); }
+.extension-describe > .extension-tool-list + h4.extension-detail-heading-note { margin-top: 22px; }
+.extension-describe-count { font-variant-numeric: tabular-nums; font-size: 11.5px; font-weight: 600; color: var(--ink-soft); background: var(--sheet-2); border-radius: 10px; padding: 1px 8px; }
+.extension-tool-list, .extension-event-list { display: grid; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--sheet); }
+.extension-tool + .extension-tool, .extension-event + .extension-event { border-top: 1px solid var(--line); }
+.extension-tool > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: center; padding: 12px 14px 12px 16px; }
 .extension-tool > summary::-webkit-details-marker { display: none; }
-.extension-tool > summary:hover code { color: var(--accent); }
-.extension-tool-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.extension-tool-head code { font-size: 12.5px; color: var(--ink); }
-.extension-tool-tag { font-size: 10.5px; color: var(--ink-dim); border: 1px solid var(--line-strong); border-radius: 5px; padding: 0 5px; }
-.extension-tool-brief { font-size: 12px; color: var(--ink-soft); line-height: 1.5; }
+.extension-tool > summary:hover { background: var(--sheet-2); }
+.extension-tool > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.extension-tool-head { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.extension-tool-head code, .extension-event code { font: 600 13px/1.35 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.extension-tool-tag { font-size: 11px; font-weight: 600; line-height: 18px; color: var(--ink-soft); background: var(--sheet-2); border-radius: 9px; padding: 0 8px; }
+.extension-tool-tag:is([data-tag=write], [data-tag=act]) { color: var(--extension-caution); background: color-mix(in srgb, var(--extension-caution) 12%, transparent); }
+.extension-tool-tag[data-tag=speak] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.extension-tool-brief { grid-column: 1; font-size: 13px; color: var(--ink-soft); line-height: 1.55; }
+.extension-tool-chevron { grid-column: 2; grid-row: 1 / span 2; width: 14px; height: 14px; color: var(--ink-dim); transition: transform .18s ease; }
+.extension-tool[open] .extension-tool-chevron { transform: rotate(90deg); }
 .extension-tool[open] .extension-tool-brief { display: none; }
-.extension-tool-full { margin: 0 2px 10px; font-size: 12px; line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
+.extension-tool-full { padding: 0 16px 14px; font-size: 13px; line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
 .extension-tool-full p { margin: 0; white-space: pre-wrap; }
-.extension-tool-full .extension-tool-summary { margin-bottom: 8px; color: var(--ink); }
-.extension-tool-label { display: block; margin-bottom: 2px; font-size: 11px; color: var(--ink-dim); }
-.extension-event { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--ink-soft); }
-.extension-event:last-child { border-bottom: 0; }
-.extension-event code { font-size: 12px; color: var(--ink); }
-.extension-describe-more { margin-top: 8px; }
+.extension-tool-full .extension-tool-summary { margin-bottom: 10px; color: var(--ink); }
+.extension-tool-label { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--ink-dim); }
+.extension-event { display: grid; gap: 4px; padding: 11px 16px; }
+.extension-event-text { font-size: 13px; line-height: 1.55; color: var(--ink-soft); }
+.extension-describe-more { margin-top: 10px; }
 .extension-detail-main > .extension-tag-row { margin-top: 12px; }
 .extension-tag-feedback { align-self: center; font-size: 12px; }
 /* 详情两栏 */

@@ -12,6 +12,7 @@ import { CATALOG_CATEGORY_IDS, inCatalogCategory, isFunctionTag, type CatalogCat
 import { risingValue, wilsonLower } from './storefront/rank.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
 import { fold, measureReflow, motionLevel } from '../../../base/motion.ts';
+import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
@@ -1075,8 +1076,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const row = ui.h('details', 'extension-tool');
         const summary = ui.h('summary');
         const head = ui.h('span', 'extension-tool-head'); head.append(ui.h('code', '', tool.name));
-        for (const tag of tool.tags) head.append(ui.h('span', 'extension-tool-tag', S.toolTagNames[tag as keyof typeof S.toolTagNames] ?? tag));
-        summary.append(head, ui.h('span', 'extension-tool-brief', tool.summary ?? firstSentence(tool.description)));
+        for (const tag of tool.tags) { const chip = ui.h('span', 'extension-tool-tag', S.toolTagNames[tag as keyof typeof S.toolTagNames] ?? tag); chip.dataset.tag = tag; head.append(chip); }
+        const chevron = icon(doc, 'chevron-right'); chevron.classList.add('extension-tool-chevron');
+        summary.append(head, ui.h('span', 'extension-tool-brief', tool.summary ?? firstSentence(tool.description)), chevron);
         const full = ui.h('div', 'extension-tool-full');
         if (tool.summary) full.append(ui.h('p', 'extension-tool-summary', tool.summary));
         full.append(ui.h('span', 'extension-tool-label', S.modelDescription), ui.h('p', '', tool.description));
@@ -1101,7 +1103,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (describe.events?.length) {
         const shown = 8, events = describe.events;
         const list = ui.h('div', 'extension-event-list');
-        const row = (event: EventDescribeView) => { const el = ui.h('div', 'extension-event'); el.append(ui.h('code', '', event.type), ui.h('span', '', event.description)); return el; };
+        const row = (event: EventDescribeView) => { const el = ui.h('div', 'extension-event'); el.append(ui.h('code', '', event.type), ui.h('span', 'extension-event-text', event.description)); return el; };
         list.append(...events.slice(0, shown).map(row));
         section.append(heading(S.eventsHeading, events.length), list);
         if (events.length > shown) {
@@ -1115,10 +1117,11 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function promptsSection(describe?: ExtensionDescribeView): { title: string; el: HTMLElement } | null {
     if (!describe?.prompts?.length) return null;
     const section = ui.h('section', 'extension-describe extension-prompts');
+    // One prompt is just its text under the tab; several each get their title, with the key after it.
+    const titled = describe.prompts.length > 1;
     for (const prompt of describe.prompts) {
-      // Headed like the information tab's 简介; the prompt's key follows the title.
-      const head = ui.h('h4', 'extension-detail-heading-note', prompt.title); head.append(ui.h('code', '', prompt.key));
-      section.append(head, ui.h('pre', 'extension-prompt-body', prompt.content));
+      if (titled) { const head = ui.h('h4', 'extension-detail-heading-note', prompt.title); head.append(ui.h('code', '', prompt.key)); section.append(head); }
+      section.append(ui.h('pre', 'extension-prompt-body', prompt.content));
     }
     return { title: S.promptsTabWorld, el: section };
   }
@@ -1927,11 +1930,23 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const prompts = promptsSection(data.describe);
       if (prompts) { const panel = ui.h('div', 'extension-detail-panel'); panel.append(prompts.el); pages.push({ value: 'prompts', label: prompts.title, el: panel }); }
       const switched: HTMLElement[] = [];
+      let techTabs: HTMLElement | undefined;
       if (pages.length > 1) {
         const tab = pages.some(page => page.value === box.dataset.tab) ? box.dataset.tab! : 'info';
-        const show = (value: string) => { box.dataset.tab = value; for (const page of pages) page.el.hidden = page.value !== value; };
-        const tabs = ui.segmented(pages.map(({ value, label }) => ({ value, label })), { value: tab, onSelect: show });
+        // On the page a switch folds the old panel shut and the new one open together, as the console's folds do,
+        // so the height moves smoothly instead of jumping.
+        const show = (value: string, animate = false) => {
+          if (animate && value === box.dataset.tab) return;
+          box.dataset.tab = value;
+          for (const page of pages) {
+            const open = page.value === value;
+            if (animate) { if (open || !page.el.hidden) fold(page.el, open, { duration: cssMs(page.el, '--motion-base', 200), easing: 'ease' }); }
+            else page.el.hidden = !open;
+          }
+        };
+        const tabs = ui.segmented(pages.map(({ value, label }) => ({ value, label })), { value: tab, onSelect: value => show(value, page) });
         tabs.el.classList.add('extension-detail-tabs');
+        techTabs = tabs.el;
         switched.push(tabs.el, ...pages.map(page => page.el)); show(tab);
       } else switched.push(info);
       // Pictures in the description go to the gallery; the text keeps the rest.
@@ -2020,7 +2035,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         win.requestAnimationFrame(() => { if (!intro.isConnected) return; const long = intro.scrollHeight > intro.clientHeight + 4 || fold.classList.contains('is-open'); more.hidden = !long; fold.classList.toggle('is-long', long); });
         if (side) { side.classList.add('extension-page-section'); parts.push(side); }
         const technical = ui.h('section', 'extension-page-section extension-page-technical');
-        technical.append(ui.h('h3', 'extension-page-heading', S.technicalInfo), ...switched);
+        // The switch sits right of the heading.
+        const technicalHead = ui.h('div', 'extension-page-heading-row');
+        technicalHead.append(ui.h('h3', 'extension-page-heading', S.technicalInfo), ...techTabs ? [techTabs] : []);
+        technical.append(technicalHead, ...switched.filter(node => node !== techTabs));
         parts.push(technical);
         box.replaceChildren(...parts);
         activeComment?.focus({ preventScroll: true });
