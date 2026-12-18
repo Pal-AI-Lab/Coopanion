@@ -9,14 +9,14 @@ import { icon, type ConsoleIconName } from '../../../../base/ui/icons.ts';
 import { motionLevel } from '../../../../base/motion.ts';
 import type { FeatureContext } from '../../feature.ts';
 import type { HitSort, ListedHit, MarketAccess } from '../index.ts';
-import { CATALOG_CATEGORY_IDS, inCatalogCategory, type CatalogCategory } from '../catalog.ts';
+import { inCatalogCategory, type CatalogCategory } from '../catalog.ts';
 import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
 import { CHART_KINDS, chart, ordered, recentUpdates, type ChartKind, type Stats } from './rank.ts';
 import { EMPTY_FEED, HERO_MAX, defaultCategoryShelves, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HeroEntry, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
 import { fallbackHero } from './fallback.ts';
 import { isSvgUrl } from './data.ts';
-import { CATEGORY_TONES, categoryArt } from './category-art.ts';
+import { categoryArt, categoryTone } from './category-art.ts';
 import { pageSheet } from './sheet.ts';
 import { edgeArrow, edgeArrows } from './edges.ts';
 import { keepScroll } from '../../../../base/places.ts';
@@ -51,9 +51,10 @@ const morePicks = new Map<string, { from: string; ids: string[] }>();
 const SVG_WAIT_MS = 1500;
 
 const isSection = (value: unknown): value is Section => SECTIONS.some(entry => entry.id === value);
-/** 分类页里能点开的类别(「全部」不算) */
-type PageCategory = Exclude<CatalogCategory, 'all'>;
-const isCategory = (value: unknown): value is PageCategory => value !== 'all' && (CATALOG_CATEGORY_IDS as readonly unknown[]).includes(value);
+/**
+ * 地址里的类别(`category=`):类别由市场索引定义，索引读到之前认不出，先按样子收下，画的时候再看有没有。「全部」不算。
+ */
+const isCategoryId = (value: unknown): value is CatalogCategory => typeof value === 'string' && value !== 'all' && /^[a-z][a-z0-9-]*$/.test(value);
 const isVideo = (src: string) => /\.(?:mp4|webm|m4v|mov)(?:[?#]|$)/i.test(src);
 const isChart = (value: unknown): value is ChartKind => CHART_KINDS.includes(value as ChartKind);
 /** 阅读时长：中日文按每分钟约 400 字，其他按每分钟约 220 个词。 */
@@ -159,7 +160,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const title = (hit: ListedHit) => access!.title(hit);
   let section: Section | undefined;
   /** 分类页里点开的类别(地址里的 `category=`);没有时分类页是类别网格 */
-  let category: PageCategory | undefined;
+  let category: CatalogCategory | undefined;
   /** 点开类别前网格滚到的位置，返回时回到那里 */
   let gridScroll = 0, backToGrid = false;
   let chartKind: ChartKind = 'hot';
@@ -192,7 +193,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     if (!shown) return;
     const { chart, ...rest } = router.route.query;
     const next: Section = isSection(rest.section) ? rest.section : 'discover';
-    const nextCategory = next === 'categories' && isCategory(rest.category) ? rest.category : undefined;
+    const nextCategory = next === 'categories' && isCategoryId(rest.category) ? rest.category : undefined;
     const changed = next !== section || nextCategory !== category;
     backToGrid = next === 'categories' && !!category && !nextCategory;
     // 每次进发现页重新抽头图(读文章、退回来不算)
@@ -213,6 +214,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   // ---------- 数据 ----------
   const hits = () => access?.hits()?.filter(hit => !hit.supersededBy);
   const byName = () => new Map((hits() ?? []).map(hit => [hit.name, hit]));
+  /** 市场索引的类别加上自己的「其他」;索引没读到时只有「其他」 */
+  const categoryList = () => [...access?.categories() ?? [], { id: 'other', label: E.catalogCategories.other, hint: S.otherHint, tags: [] }];
+  const categoryEntry = (id: CatalogCategory) => categoryList().find(entry => entry.id === id);
+  const inCategory = (tags: readonly string[] | undefined, id: CatalogCategory) => inCatalogCategory(access?.categories(), tags, id);
 
   // ---------- 小部件 ----------
   /**
@@ -412,8 +417,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       case 'packages': {
         const q = spec.query, sort = q.sort ?? 'hot';
         // 这个版本还不认识的类别：不知道哪些包算，整排不显示
-        if (q.category !== undefined && !isCategory(q.category)) return undefined;
-        const pool = list.filter(hit => (!q.category || inCatalogCategory(hit.tags, q.category)) && (!q.certified || hit.certified) && (!q.official || hit.official) && (q.tags ?? []).every(tag => hit.tags?.includes(tag)));
+        if (q.category !== undefined && !categoryEntry(q.category)) return undefined;
+        const pool = list.filter(hit => (!q.category || inCategory(hit.tags, q.category)) && (!q.certified || hit.certified) && (!q.official || hit.official) && (q.tags ?? []).every(tag => hit.tags?.includes(tag)));
         const picked = ordered(sort, pool, stats, end).slice(0, q.limit ?? 9);
         const more = () => { access!.showCatalog({ category: q.category, certified: q.certified, official: q.official, tags: q.tags, ...CHART_CATALOG[sort] }); go('all'); };
         return picked.length ? row(spec.title, picked, spec.style, { ...look, more }) : undefined;
@@ -784,12 +789,13 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const keep = backToGrid ? gridScroll : page.scrollTop;
     backToGrid = false;
     const grid = ui.h('div', 'sf-category-grid');
-    const shown = CATALOG_CATEGORY_IDS.filter((id): id is Exclude<CatalogCategory, 'all'> => id !== 'all' && (!list || list.some(hit => inCatalogCategory(hit.tags, id))));
-    for (const id of shown) {
-      const card = ui.h('button', 'sf-category'); card.type = 'button'; card.dataset.category = id; card.dataset.tone = CATEGORY_TONES[id];
+    // 色调按类别在索引里的位置轮着取(已知的类别有自己的色调)，所以先编号再挑有扩展的
+    const shown = categoryList().map((entry, at) => ({ ...entry, at })).filter(({ id }) => !list || list.some(hit => inCategory(hit.tags, id)));
+    for (const { id, label, hint, at } of shown) {
+      const card = ui.h('button', 'sf-category'); card.type = 'button'; card.dataset.category = id; card.dataset.tone = categoryTone(id, at);
       const art = ui.h('span', 'sf-category-art'); art.append(categoryArt(doc, id));
       const text = ui.h('span', 'sf-category-text');
-      text.append(ui.h('span', 'sf-category-name', E.catalogCategories[id]), ui.h('span', 'sf-category-hint', S.categoryHints[id] ?? ''));
+      text.append(ui.h('span', 'sf-category-name', label), ui.h('span', 'sf-category-hint', hint));
       card.append(art, text);
       card.addEventListener('click', () => { gridScroll = page.scrollTop; page.scrollTop = 0; go('categories', { category: id }); }, { signal });
       grid.append(card);
@@ -805,15 +811,17 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
    * 没写时是这个类别的热门、上升最快、新品；最后一个按钮进「全部」页看这个类别的全部扩展。
    * 编辑内容还没读到时先是骨架，免得先画默认货架、读到布局后又整页换掉。
    */
-  function drawCategory(id: PageCategory) {
+  function drawCategory(id: CatalogCategory) {
     const page = pages.categories, list = hits();
+    // 索引里没有这个类别(地址是旧的，或类别被改掉了):回到类别网格
+    if (list && !categoryEntry(id)) { router.replace(['world'], { view: 'market', section: 'categories' }); return; }
     const keep = page.scrollTop;
     const content = ui.h('div', 'sf-category-page');
     const head = ui.h('div', 'sf-page-head');
     const back = ui.h('button', 'pagetitle-back') as HTMLButtonElement; back.type = 'button';
     back.title = S.backToCategories; back.setAttribute('aria-label', S.backToCategories); back.append(icon(doc, 'arrow-left'));
     back.addEventListener('click', () => go('categories'), { signal });
-    head.append(back, ui.h('h2', 'sf-page-title', E.catalogCategories[id]));
+    head.append(back, ui.h('h2', 'sf-page-title', categoryEntry(id)?.label ?? ''));
     content.append(head);
     page.replaceChildren(content);
     const problem = marketProblem();
@@ -829,7 +837,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       if (box) { content.append(box); shown++; }
     }
     if (!shown && !problem) content.append(ui.h('p', 'sf-empty', S.categoryEmpty));
-    if (list.some(hit => inCatalogCategory(hit.tags, id))) {
+    if (list.some(hit => inCategory(hit.tags, id))) {
       const all = ui.button(S.categoryAll, { onClick: () => { access!.showCatalog({ category: id }); go('all'); } });
       all.classList.add('sf-category-all'); content.append(all);
     }

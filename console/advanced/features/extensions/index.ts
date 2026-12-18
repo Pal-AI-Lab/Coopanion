@@ -8,10 +8,10 @@ import { renderMarkdown } from './markdown.ts';
 import { gallery, takeImages } from './gallery.ts';
 import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
-import { CATALOG_CATEGORY_IDS, inCatalogCategory, isFunctionTag, type CatalogCategory } from './catalog.ts';
+import { catalogCategoryIds, inCatalogCategory, isFunctionTag, type CatalogCategory, type CatalogCategoryEntry } from './catalog.ts';
 import { risingValue, wilsonLower, type Stats } from './storefront/rank.ts';
 import { isSvgUrl, statsOf } from './storefront/data.ts';
-import { CATEGORY_TONES } from './storefront/category-art.ts';
+import { categoryTone } from './storefront/category-art.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
 import { fold, measureReflow, motionLevel, resize } from '../../../base/motion.ts';
 import { rise } from './storefront/sheet.ts';
@@ -177,6 +177,8 @@ export interface PromptDescribeView {
 /** 搜索回应里的市场数据部分;从没读到过时只有 `error`(列表是 npm 的搜索结果)。 */
 export interface MarketIndexView {
   tags: Record<string, MarketTagView>;
+  /** 市场的类别，按显示顺序;读不到索引时缺席，只剩「全部」与「其他」 */
+  categories?: CatalogCategoryEntry[];
   /** 「新品」算首次发布后多少天 */
   newDays?: number;
   error?: string;
@@ -297,10 +299,12 @@ export interface PackageDetailView {
 export type HitSort = 'certified' | 'downloads' | 'hot' | 'rising' | 'date' | 'name' | 'rating';
 const HIT_SORTS: readonly HitSort[] = ['certified', 'name', 'date', 'downloads', 'hot', 'rising', 'rating'];
 /** 「全部」页顶上类别条每个类别的小图标 */
-const CATEGORY_ICONS: Record<CatalogCategory, ConsoleIconName> = {
+const CATEGORY_ICONS: Partial<Record<CatalogCategory, ConsoleIconName>> = {
   all: 'list', chat: 'message', game: 'gamepad', streaming: 'play', companion: 'heart', media: 'mic',
   creative: 'palette', web: 'globe', computer: 'monitor', diagnostics: 'activity', other: 'boxes',
 };
+/** 索引里新加、这个版本还没配图标的类别用通用的 */
+const categoryIcon = (id: CatalogCategory): ConsoleIconName => CATEGORY_ICONS[id] ?? 'package';
 /** 只有 World 扩展市场有下载统计，别的类别不给按热门、上升最快排 */
 const TREND_SORTS: readonly HitSort[] = ['hot', 'rising'];
 
@@ -581,6 +585,8 @@ export interface MarketAccess {
   showCatalog(filter: { category?: CatalogCategory; certified?: boolean; official?: boolean; newOnly?: boolean; tags?: readonly string[]; sort?: HitSort }): void;
   /** The two-week download counts the charts and the catalog's hot and rising sorts use; `undefined` without market data. */
   trend(): Stats | undefined;
+  /** The market's categories from the index, in display order; empty until the index is read. `all` and `other` are not among them. */
+  categories(): readonly CatalogCategoryEntry[];
 }
 
 type ExtensionContext = Pick<FeatureContext, 'ui' | 'lifecycle' | 'capabilities'> & { doc: Document };
@@ -612,7 +618,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const saved = JSON.parse(win.sessionStorage.getItem(storageKey) ?? '{}');
     for (const kind of categories) if (saved[kind]) Object.assign(states[kind], saved[kind], { hits: [], fetched: false, generation: 0, messages: {} });
     for (const kind of categories) if (!HIT_SORTS.includes(states[kind].sort) || (kind !== 'world' && TREND_SORTS.includes(states[kind].sort))) states[kind].sort = 'certified';
-    for (const kind of categories) if (!CATALOG_CATEGORY_IDS.includes(states[kind].catalogCategory)) states[kind].catalogCategory = 'all';
   } catch { /* Storage can be disabled by the browser. */ }
   /** 注意事项 the viewer excludes. They outlast the session and apply to both markets. */
   const exclusionsKey = 'cortico.extensions.exclusions.v1:' + win.location.origin;
@@ -1057,6 +1062,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     unavailable: () => marketIndex.error ? S.indexFailed(marketIndex.error) : '',
     retry: () => search(kind),
     tags: () => marketIndex.tags,
+    categories: () => marketIndex.categories ?? [],
     subscribe: listener => { redrawn.add(listener); return () => redrawn.delete(listener); },
     open: hit => openDetail(named(hit), kind),
     title: hitTitle,
@@ -1099,7 +1105,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     return box;
   }
   /** 注意事项 only exclude: the notice and warning tags, and after them the plain tags that pick no category. */
-  const isExclusion = (id: string) => { const tag = marketIndex.tags[id]; return !!tag && (tag.style === 'notice' || tag.style === 'warning' || (!tag.style && !isFunctionTag(id))); };
+  const isExclusion = (id: string) => { const tag = marketIndex.tags[id]; return !!tag && (tag.style === 'notice' || tag.style === 'warning' || (!tag.style && !isFunctionTag(marketIndex.categories, id))); };
+  /** 类别的名字:「全部」「其他」是自己的，其余按索引 */
+  const categoryName = (id: CatalogCategory) => id === 'all' || id === 'other' ? S.catalogCategories[id] : marketIndex.categories?.find(entry => entry.id === id)?.label ?? id;
+  const inCategory = (tags: readonly string[] | undefined, id: CatalogCategory) => inCatalogCategory(marketIndex.categories, tags, id);
   function toggleTag(id: string) {
     const state = states[kind];
     state.tags = state.tags.includes(id) ? state.tags.filter(t => t !== id) : [...state.tags, id];
@@ -1730,7 +1739,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const reflow = measureCards();
     const state = states[kind];
     paintCategories?.();
-    const listed = (pool: SearchHitView[]) => pool.filter(hit => inCatalogCategory(hit.tags, state.catalogCategory)).map(h => ({ ...named(h), installed: installed.some(p => p.name === h.name && p.state !== 'removed') })).filter(h => state.installation !== 'installed' || h.installed);
+    const listed = (pool: SearchHitView[]) => pool.filter(hit => inCategory(hit.tags, state.catalogCategory)).map(h => ({ ...named(h), installed: installed.some(p => p.name === h.name && p.state !== 'removed') })).filter(h => state.installation !== 'installed' || h.installed);
     const hits = listed(catalogHits(state)), unexcluded = listed(catalogHits(state, true));
     // 注意事项 only exclude, so a selection carried over from before holds none of them.
     state.tags = state.tags.filter(id => marketIndex.tags[id] && !isExclusion(id) && !exclusions.includes(id));
@@ -1901,7 +1910,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     // The installation switch and the advanced fields are drawn with the panel, so removing them redraws it.
     const drop = (change: () => void) => () => { change(); state.page = 0; save(); render(); };
     const chosen = [
-      ...state.catalogCategory !== 'all' ? [item(S.catalogCategories[state.catalogCategory], drop(() => { state.catalogCategory = 'all'; }))] : [],
+      ...state.catalogCategory !== 'all' ? [item(categoryName(state.catalogCategory), drop(() => { state.catalogCategory = 'all'; }))] : [],
       ...state.installation !== 'all' ? [item(state.installation === 'installed' ? S.alreadyInstalled : S.notInstalled, drop(() => { state.installation = 'all'; }))] : [],
       ...state.certifiedOnly ? [item(S.certified, drop(() => { state.certifiedOnly = false; }))] : [],
       ...state.officialOnly ? [item(S.officialRelease, drop(() => { state.officialOnly = false; }))] : [],
@@ -1956,6 +1965,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const data = await get<{ hits: SearchHitView[]; partial?: boolean; registry?: string; index?: MarketIndexView }>(`/api/extensions/search?kind=${owner}`, { signal });
       if (signal.aborted || state.generation !== generation) return;
       registry = data.registry ?? ''; marketIndex = data.index ?? { tags: {} }; state.hits = data.hits; state.fetched = true;
+      // 记着的类别(上次会话的，或从分类页点进来的)索引里没有了时回到全部
+      for (const owner of categories) if (!catalogCategoryIds(marketIndex.categories).includes(states[owner].catalogCategory)) states[owner].catalogCategory = 'all';
       message(owner, 'index', [data.partial ? S.partial : '', data.index?.stale ? S.indexStale(data.index.stale) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); }
     } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) renderMarket(); } }
   }
@@ -2325,13 +2336,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     // Only an indexed package has tags to pick its category by. Like the other facts, two lines at most: the first
     // in the catalog's order (the specific ones before 电脑与应用 and 诊断), then the rest in small type. A package in
     // none of the categories (其他) shows no category.
-    const kinds = listed?.tags ? CATALOG_CATEGORY_IDS.filter(id => id !== 'all' && id !== 'other' && inCatalogCategory(listed.tags, id)) : [];
+    const kinds = listed?.tags ? (marketIndex.categories ?? []).filter(entry => inCategory(listed.tags, entry.id)) : [];
     if (kinds.length) {
       const [first, ...rest] = kinds;
-      const value = ui.h('span', 'extension-fact-kind'); value.dataset.category = first;
-      value.append(icon(doc, CATEGORY_ICONS[first]), ui.h('span', '', S.catalogCategories[first]));
-      const names = kinds.map(id => S.catalogCategories[id]);
-      facts.push({ label: S.detailCategory, value, ...rest.length ? { sub: rest.map(id => S.catalogCategories[id]).join(S.listSeparator), title: names.join(S.listSeparator) } : {} });
+      const value = ui.h('span', 'extension-fact-kind'); value.dataset.category = first.id;
+      value.append(icon(doc, categoryIcon(first.id)), ui.h('span', '', first.label));
+      facts.push({ label: S.detailCategory, value, ...rest.length ? { sub: rest.map(entry => entry.label).join(S.listSeparator), title: kinds.map(entry => entry.label).join(S.listSeparator) } : {} });
     }
     if (badgeList.length) { const value = ui.h('span', 'extension-fact-badges'); value.append(...badgeList); facts.push({ label: S.detailBadges, value }); }
     if (!facts.length) return undefined;
@@ -2557,14 +2567,21 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       filters.insertBefore(toggle, clear);
       // 类别在搜索栏上方横着一排(照 App Store 的分类条);放不下时两头有翻页的竖条，和市场货架的一样(storefront.css)
       const categoryList = ui.h('div', 'world-catalog-categories'); categoryList.setAttribute('role', 'group'); categoryList.setAttribute('aria-label', S.catalogCategory);
-      const categoryButtons = CATALOG_CATEGORY_IDS.map(value => {
-        const button = ui.button('', { onClick: () => selectCategory(value) });
-        button.dataset.category = value; button.replaceChildren(icon(doc, CATEGORY_ICONS[value]), ui.h('span', '', S.catalogCategories[value]));
-        // The icon takes the colour of the category's card on the categories page.
-        if (value !== 'all') button.dataset.tone = CATEGORY_TONES[value];
-        categoryList.append(button);
-        return button;
-      });
+      // The buttons follow the index's categories, so they are built again when those change.
+      let categoryButtons: HTMLButtonElement[] = [], builtFor = '';
+      const buildCategories = () => {
+        const ids = catalogCategoryIds(marketIndex.categories), key = ids.map(id => `${id}:${categoryName(id)}`).join('\n');
+        if (key === builtFor) return;
+        builtFor = key;
+        categoryButtons = ids.map((value, i) => {
+          const button = ui.button('', { onClick: () => selectCategory(value) });
+          button.dataset.category = value; button.replaceChildren(icon(doc, categoryIcon(value)), ui.h('span', '', categoryName(value)));
+          // The icon takes the colour of the category's card on the categories page.
+          if (value !== 'all') button.dataset.tone = categoryTone(value, i - 1);
+          return button;
+        });
+        categoryList.replaceChildren(...categoryButtons);
+      };
       const chips = scrollStrip(categoryList, 'world-catalog-chipbar'), chipBar = chips.el;
       // 换了类别(比如从分类页点进来)时把它滚进类别条里看得见的地方，两头留出渐隐的宽度；
       // 类别条还没排出来(页面刚切过来)时等到有宽度再滚。只在类别变了时滚，不打断手动拖动
@@ -2579,8 +2596,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         if (shift) categoryList.scrollLeft += shift;
       };
       paintCategories = () => {
+        buildCategories();
         for (const button of categoryButtons) {
-          const value = button.dataset.category as CatalogCategory, count = catalogHits(state).filter(hit => inCatalogCategory(hit.tags, value)).length;
+          const value = button.dataset.category as CatalogCategory, count = catalogHits(state).filter(hit => inCategory(hit.tags, value)).length;
           button.setAttribute('aria-pressed', String(state.catalogCategory === value));
           button.hidden = state.fetched && !count && value !== 'all' && state.catalogCategory !== value;
         }

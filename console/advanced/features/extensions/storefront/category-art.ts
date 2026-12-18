@@ -11,10 +11,16 @@ import type { CatalogCategory } from '../catalog.ts';
 
 type CategoryTone = 'green' | 'lilac' | 'peach' | 'yellow';
 
-export const CATEGORY_TONES: Record<Exclude<CatalogCategory, 'all'>, CategoryTone> = {
+const TONES: Partial<Record<CatalogCategory, CategoryTone>> = {
   chat: 'green', game: 'lilac', streaming: 'peach', companion: 'yellow', media: 'green',
   creative: 'lilac', web: 'yellow', computer: 'peach', diagnostics: 'green', other: 'lilac',
 };
+const CYCLE: readonly CategoryTone[] = ['green', 'lilac', 'peach', 'yellow'];
+/**
+ * 类别色块的色调。类别由市场索引定义，这里只给已知的类别配好色;索引里新加的类别按它在列表里的位置 `at` 轮着取，
+ * 图用「其他」的。
+ */
+export const categoryTone = (id: CatalogCategory, at: number): CategoryTone => TONES[id] ?? CYCLE[((at % CYCLE.length) + CYCLE.length) % CYCLE.length]!;
 
 const fill = (id: string) => `fill="url(#{u}${id})"`;
 /** 点阵：从 (x, y) 起 cols×rows 个小点，间距 gap */
@@ -35,7 +41,7 @@ function quarter(cls: string, cx: number, cy: number, r: number, q: number, gap:
   return `<path class="${cls}" d="M${x} ${y}V${y + sy * r}A${r} ${r} 0 0 ${sx * sy > 0 ? 0 : 1} ${x + sx * r} ${y}Z"/>`;
 }
 
-const ART: Record<Exclude<CatalogCategory, 'all'>, string> = {
+const ART: Partial<Record<CatalogCategory, string>> = {
   // 两个对话框：三个圆角、一个直角，直角指着各自说话的一方；叠在一起的地方颜色更深
   chat:
     `<path class="ln" d="M0 100H240"/>`
@@ -110,7 +116,7 @@ const ART: Record<Exclude<CatalogCategory, 'all'>, string> = {
 
 let seq = 0;
 
-export function categoryArt(doc: Document, id: Exclude<CatalogCategory, 'all'>) {
+export function categoryArt(doc: Document, id: CatalogCategory) {
   const uid = `sf-cat-${++seq}-`;
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 240 144'); svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
@@ -120,6 +126,6 @@ export function categoryArt(doc: Document, id: Exclude<CatalogCategory, 'all'>) 
     + '<linearGradient id="{u}g23" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="k2"/><stop offset="1" class="k3"/></linearGradient>'
     + '</defs>';
   // 内容是这个文件里写死的图，不含外来的东西
-  svg.innerHTML = (defs + ART[id]).replaceAll('{u}', uid);
+  svg.innerHTML = (defs + (ART[id] ?? ART.other!)).replaceAll('{u}', uid);
   return svg;
 }

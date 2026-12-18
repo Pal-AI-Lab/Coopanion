@@ -39,6 +39,14 @@ const HITS = {
     })),
   ],
 };
+/** The market's categories, as Core gives them from the index (a part of the real ones), in display order. */
+const CATEGORIES = [
+  { id: 'chat', label: '聊天与社交', hint: '在聊天软件里和 Coo 说话', tags: ['im', 'qq'] },
+  { id: 'game', label: '玩游戏', hint: '和 Coo 一起玩游戏', tags: ['game'] },
+  { id: 'companion', label: '伴你身边', hint: '陪伴、记忆与日常', tags: ['companion', 'memory'] },
+  { id: 'web', label: '上网冲浪', hint: '让 Coo 上网', tags: ['internet', 'browser'] },
+  { id: 'computer', label: '电脑与应用', hint: '让 Coo 操作电脑', tags: ['computer-use', 'apps', 'real-world'] },
+];
 const DETAIL = {
   name: 'found-mod',
   version: '3.1.0',
@@ -434,7 +442,7 @@ describe('installation feedback', () => {
     expect(cell.querySelector('.extension-fact-sub').textContent).toBe('累计 130');
   });
   it('names one category on the page, with the rest in a line under it, and none for a package in no category', async () => {
-    const tagged = tags => ({ hits: [{ ...HITS.hits[0], tags }, ...HITS.hits.slice(1)], index: { tags: {} } });
+    const tagged = tags => ({ hits: [{ ...HITS.hits[0], tags }, ...HITS.hits.slice(1)], index: { tags: {}, categories: CATEGORIES } });
     const category = page => [...page.querySelectorAll('.extension-fact')].find(cell => cell.querySelector('.extension-fact-label').textContent === '类别');
     stub({ hits: tagged(['apps', 'internet', 'companion']) });
     let { root } = mount(); await flush();
@@ -1372,8 +1380,8 @@ describe('World library and catalog', () => {
       expect(animations.some(a => a.element.classList.contains('world-library-entry') && a.frames[0].transform === 'translateY(90px)')).toBe(true);
     } finally { if (original) Element.prototype.animate = original; else delete Element.prototype.animate; }
   });
-  it('switches the storefront\'s sections and opens a category card as the catalog with that category chosen', async () => {
-    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' } } };
+  it('switches the storefront\'s sections, opens a category as its own page of shelves, and goes on to the catalog with that category chosen', async () => {
+    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' } }, categories: CATEGORIES };
     const hits = [{ ...HITS.hits[0], tags: ['im'] }, { ...HITS.hits[1], tags: ['game'] }];
     const { root, ctx } = await openWorlds({ hits: { hits, index } });
     const go = async query => { ctx.router.navigate(['world'], { view: 'market', ...query }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
@@ -1727,7 +1735,7 @@ describe('World library and catalog', () => {
       { id: 'game-new', type: 'packages', title: '新游戏', style: 'lockups', query: { category: 'game', sort: 'new' } },
     ] };
     const rated = hits.map((hit, i) => ({ ...hit, rating: { up: 10 - i * 3, down: 0, comments: 0 } }));
-    const { root, ctx } = await openWorlds({ hits: { hits: rated, index: { tags: { game: { label: '游戏' } } } }, feed: { ...FEED, pages } });
+    const { root, ctx } = await openWorlds({ hits: { hits: rated, index: { tags: { game: { label: '游戏' } }, categories: CATEGORIES } }, feed: { ...FEED, pages } });
     ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     const shelves = [...root.querySelectorAll('.sf-discover-content > .sf-shelf')];
     expect(shelves.map(box => box.querySelector('.sf-shelf-title').textContent)).toEqual(['游戏', '正在发生', '一对', 'Coo 认证', '开发者说']);
@@ -1762,7 +1770,7 @@ describe('World library and catalog', () => {
     expect(root.querySelectorAll('.world-catalog .extension-market-card')).toHaveLength(2);
   });
   it('groups the catalog by function tags and lists the remaining tags under their group', async () => {
-    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' }, experimental: { label: '实验性', style: 'notice' } } };
+    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' }, experimental: { label: '实验性', style: 'notice' } }, categories: CATEGORIES };
     const hits = [{ ...HITS.hits[0], tags: ['im', 'experimental'] }, { ...HITS.hits[1], tags: ['game'] }];
     const { root } = await openWorlds({ hits: { hits, index } });
     const category = id => root.querySelector(`.world-catalog-categories [data-category="${id}"]`);
@@ -1773,7 +1781,9 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.world-catalog-filters .world-catalog-categories')).toBe(null);
     expect(category('game').querySelector('svg')).not.toBe(null);
     expect(category('game').textContent).toBe('玩游戏');
-    expect(category('streaming').hidden).toBe(true);
+    // The categories and their names come from the index; one without packages is hidden.
+    expect([...root.querySelectorAll('.world-catalog-categories button')].map(button => button.dataset.category)).toEqual(['all', ...CATEGORIES.map(entry => entry.id), 'other']);
+    expect(category('web').hidden).toBe(true);
     const sidebarTags = [...root.querySelectorAll('.world-catalog-filters .extension-tagbar .extension-tag')].map(tag => tag.textContent);
     expect(sidebarTags.some(text => text.startsWith('游戏') || text.startsWith('即时通讯'))).toBe(false);
     expect([...root.querySelectorAll('.world-catalog-filters .extension-tagbar-label')].map(label => label.textContent)).toContain('注意事项');
@@ -1782,6 +1792,25 @@ describe('World library and catalog', () => {
     root.querySelector('.world-market [aria-label="清除筛选"]').click(); await flush();
     expect(root.querySelectorAll('.world-catalog .extension-market-card')).toHaveLength(2);
     expect(category('all').getAttribute('aria-pressed')).toBe('true');
+  });
+  it('takes a category the index adds later, with a plain icon and the catch-all picture, and drops a remembered one the index no longer has', async () => {
+    const index = { tags: { study: { label: '学习' } }, categories: [{ id: 'study', label: '学习', hint: '和 Coo 一起学', tags: ['study'] }] };
+    const hits = [{ ...HITS.hits[0], tags: ['study'] }, { ...HITS.hits[1], tags: [] }];
+    window.sessionStorage.setItem('cortico.extensions.v3:' + window.location.origin, JSON.stringify({ world: { catalogCategory: 'chat' } }));
+    const { root, ctx } = await openWorlds({ hits: { hits, index } });
+    expect(root.querySelector('.world-catalog-categories [aria-pressed="true"]').dataset.category).toBe('all');
+    expect([...root.querySelectorAll('.world-catalog-categories button:not([hidden])')].map(button => button.textContent)).toEqual(['全部', '学习', '其他']);
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    const card = root.querySelector('.sf-category[data-category="study"]');
+    expect(card.querySelector('.sf-category-name').textContent).toBe('学习');
+    expect(card.querySelector('.sf-category-hint').textContent).toBe('和 Coo 一起学');
+    expect(card.querySelector('.sf-category-art svg')).not.toBe(null);
+    expect(card.dataset.tone).toBe('green');
+    // An address naming a category the index does not have goes back to the grid.
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories', category: 'chat' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(ctx.router.route.query.category).toBeUndefined();
+    expect(root.querySelector('.sf-category-grid')).not.toBe(null);
   });
   it('filters by platform from 支持平台, the first group, and names the pick above the list', async () => {
     const hits = [{ ...HITS.hits[0], os: ['win32'] }, { ...HITS.hits[1], os: ['!win32'] }];

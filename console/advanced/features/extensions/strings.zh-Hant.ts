@@ -4,7 +4,7 @@ export const S: Partial<typeof en> = {
   addToLibrary: "加入我的 World",
   filterSidebar: "篩選",
   catalogCategory: "類別",
-  catalogCategories: {"all": "全部", "chat": "聊天與社群", "game": "玩遊戲", "streaming": "直播間", "companion": "伴你身邊", "media": "語音與影片", "creative": "藝術創作", "web": "上網衝浪", "computer": "電腦與應用程式", "diagnostics": "診斷與維護", "other": "其他"},
+  catalogCategories: {"all": "全部", "other": "其他"},
   tagGroups: {"platforms": "支援平台", "badges": "推薦", "series": "系列", "cautions": "注意事項"},
   thisPlatform: '這台電腦的平台',
   manual: '手動安裝',
