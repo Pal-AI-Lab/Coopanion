@@ -505,6 +505,8 @@ export interface MarketAccess {
   control(hit: ListedHit, anchor: Anchor): HTMLButtonElement;
   /** The package's icon, or the Cortico mark when it has none or it fails to load. */
   avatar(hit: SearchHitView): HTMLElement;
+  /** A small certified mark to sit after a name; hovering or focusing it explains what certified means. */
+  certifiedMark(): HTMLElement;
   /** Shows the catalog with `filter` applied and every other filter and the search cleared; `sort` changes the order too. */
   showCatalog(filter: { category?: CatalogCategory; certified?: boolean; newOnly?: boolean; sort?: HitSort }): void;
   /** Hands over the two-week download counts the charts use, so the catalog can sort as they do. */
@@ -941,6 +943,11 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     subscribe: listener => { redrawn.add(listener); return () => redrawn.delete(listener); },
     open: hit => openDetail(named(hit), kind),
     control: (hit, anchor) => installControl(hit, kind, { anchor, onInstalled: () => { if (workspace) workspace.reveal(hit.name); else details(hit.name); } }),
+    certifiedMark: () => {
+      const mark = ui.h('span', 'extension-certified-mark'); mark.tabIndex = 0; mark.setAttribute('aria-label', S.certified);
+      mark.append(icon(doc, 'shield-check')); attachHint(mark, S.certified, S.certifiedHint);
+      return mark;
+    },
     avatar: hit => { const local = installed.find(item => item.name === hit.name); return packageAvatar(hit.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)); },
     // As a category picked in the catalog does, it starts without exclusions.
     showCatalog: ({ category = 'all', certified = false, newOnly = false, sort }) => {

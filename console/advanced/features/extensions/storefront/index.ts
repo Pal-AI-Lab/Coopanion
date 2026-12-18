@@ -757,8 +757,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const card = ui.h('article', 'sf-rank-card'); card.dataset.rank = String(rank);
     const open = ui.h('button', 'sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', `${rank} · ${title(hit)}`);
     open.addEventListener('click', () => access!.open(hit), { signal });
-    card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit),
-      ui.h('span', 'sf-rank-name', title(hit)), ui.h('span', 'sf-rank-desc', hit.description), getSlot(hit));
+    // 名字后面跟认证标，悬停它看说明
+    const head = ui.h('span', 'sf-rank-head'); head.append(ui.h('span', 'sf-rank-name', title(hit)));
+    if (hit.certified) head.append(access!.certifiedMark());
+    card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit), head, ui.h('span', 'sf-rank-desc', hit.description), getSlot(hit));
     return card;
   }
   function rankBones() {
