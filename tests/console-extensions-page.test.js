@@ -802,6 +802,14 @@ describe('extension card and history controls', () => {
     expect(actions.length).toBeGreaterThan(0);
     expect(actions.every(action => action.disabled)).toBe(true);
   });
+  it('leaves the 0.0.0-stage placeholder out of the version history and its count', async () => {
+    stub({ detail: { ...DETAIL, versionCount: 5, history: [...DETAIL.history, { version: '0.0.0-stage', date: '2026-06-01T00:00:00.000Z' }] } });
+    const { root } = mount(); await flush();
+    filterMarket(root, 'found');
+    cardOf(root, 'found-mod').click(); await flush();
+    expect([...document.querySelectorAll('.extension-version-action')].map(action => action.dataset.version)).toEqual(['3.1.0', '3.0.0']);
+    expect(document.body.textContent).not.toContain('0.0.0-stage');
+  });
 });
 
 describe('provider connection cards', () => {

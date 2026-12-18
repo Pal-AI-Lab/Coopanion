@@ -17,6 +17,8 @@ import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, typ
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
 
+/** A placeholder version some packages publish before their first real release; never shown as one. */
+const STAGE_VERSION = '0.0.0-stage';
 /** 扩展类别。与 `ExtensionKind` 同形;这一页只用它分组与选关键字。 */
 export type ExtensionKindView = 'world' | 'provider' | 'bot';
 
@@ -685,12 +687,18 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const aliases = [documentNames.get(hit.name), local?.metadata?.displayName, local?.label].filter((name): name is string => !!name && name !== hit.displayName);
     return aliases.length ? { ...hit, aliases } : hit;
   };
+  /** The 0.0.0-stage placeholder some packages publish is no release: kept out of the history and its count. */
+  function withoutStage(data: PackageDetailView): PackageDetailView {
+    const history = data.history.filter(release => release.version !== STAGE_VERSION);
+    const dropped = data.history.length - history.length;
+    return dropped ? { ...data, history, versionCount: Math.max(0, data.versionCount - dropped) } : data;
+  }
   function fetchDetail(name: string, version?: string, retry = false) {
     const key = name + '@' + (version ?? 'latest');
     if (retry && failedDetails.delete(key)) detailsCache.delete(key);
     let request = detailsCache.get(key);
     if (!request) {
-      request = get<PackageDetailView>('/api/extensions/package?name=' + encodeURIComponent(name) + (version ? '&version=' + encodeURIComponent(version) : ''), { signal });
+      request = get<PackageDetailView>('/api/extensions/package?name=' + encodeURIComponent(name) + (version ? '&version=' + encodeURIComponent(version) : ''), { signal }).then(withoutStage);
       detailsCache.set(key, request);
       void request.then(data => { if (data.displayName) documentNames.set(name, data.displayName); }, () => { failedDetails.add(key); });
     }
