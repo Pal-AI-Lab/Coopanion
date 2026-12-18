@@ -2142,13 +2142,13 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 /* 类别条：搜索栏上方横着一排，放不下时左右翻(翻页竖条和两头渐隐在 storefront.css 的市场样式里) */
 .world-catalog-chipbar{position:relative;isolation:isolate;min-width:0;margin:2px 0 14px}
 .world-catalog-chipbar[hidden]{display:none}
-.world-catalog-categories{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:-6px -4px -10px;padding:6px 4px 10px}
+.world-catalog-categories{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:-6px -4px -10px;padding:6px 4px 10px}
 .world-catalog-categories::-webkit-scrollbar{display:none}
-.world-catalog-categories .btn{flex:none;display:inline-flex;align-items:center;gap:7px;height:32px;min-height:32px;padding:0 13px 0 10px;border:0;border-radius:10px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2),0 2px 6px -3px rgb(0 0 0/.2);color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap}
-.world-catalog-categories .btn:hover{background:var(--sheet-2)}
+.world-catalog-categories .btn{flex:none;display:inline-flex;align-items:center;gap:7px;height:32px;min-height:32px;padding:0 13px 0 10px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);box-shadow:none;color:var(--ink);font:400 12.5px/1 var(--sans);white-space:nowrap;transition:background-color var(--motion-fast),border-color var(--motion-fast)}
+.world-catalog-categories .btn:hover{background:var(--surface-hover);border-color:var(--border-strong)}
 .world-catalog-categories .btn[hidden]{display:none}
 .world-catalog-categories .btn .icon{flex:none;width:16px;height:16px;stroke-width:2.1;color:var(--chip-tone,var(--ink-soft))}
-.world-catalog-categories .btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--sheet));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
+.world-catalog-categories .btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent)}
 .world-catalog-categories .btn[aria-pressed=true] .icon{color:var(--accent)}
 /* 图标的颜色和分类页色块的色调对上(storefront/category-art.ts) */
 .world-catalog-categories :is([data-category=chat],[data-category=media],[data-category=diagnostics]){--chip-tone:#5f9a78}
