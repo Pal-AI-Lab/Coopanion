@@ -177,7 +177,6 @@ export const S: Partial<typeof en> = {
   githubLoginTitle: '登入 GitHub',
   githubRequesting: '正在向 GitHub 申請登入碼…',
   githubStep: '在 GitHub 頁面輸入這個碼並授權。',
-  githubOpen: '開啟 GitHub',
   githubWaiting: '等待授權…',
   githubExpired: '登入碼已過期，關閉後重新登入。',
   githubRetry: '重新讀取 GitHub 帳號',

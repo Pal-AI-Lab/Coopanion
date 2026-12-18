@@ -73,7 +73,8 @@ export type ConsoleIconName =
   | 'heart'
   | 'mic'
   | 'palette'
-  | 'cart';
+  | 'cart'
+  | 'external';
 
 type Shape = readonly [tag: 'path' | 'circle' | 'rect' | 'line', attrs: Readonly<Record<string, string>>];
 
@@ -317,6 +318,8 @@ const SHAPES: Readonly<Record<ConsoleIconName, readonly Shape[]>> = {
     ['path', { d: 'm11 6-6 6 6 6' }],
   ],
   'arrow-up': [['path', { d: 'm5 12 7-7 7 7M12 19V5' }]],
+  /** 外链：在新窗口打开 */
+  external: [['path', { d: 'M7 17 17 7M8 7h9v9' }]],
   'arrow-down': [['path', { d: 'M12 5v14M19 12l-7 7-7-7' }]],
   replace: [
     ['path', { d: 'M14 4a2 2 0 0 1 2-2M16 10a2 2 0 0 1-2-2M20 2a2 2 0 0 1 2 2M22 8a2 2 0 0 1-2 2' }],

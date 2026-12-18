@@ -177,7 +177,6 @@ export const S: Partial<typeof en> = {
   githubLoginTitle: 'Mit GitHub anmelden',
   githubRequesting: 'Anmeldecode wird bei GitHub angefordert…',
   githubStep: 'Gib diesen Code auf GitHub ein und erteile die Berechtigung.',
-  githubOpen: 'GitHub öffnen',
   githubWaiting: 'Warte auf die Berechtigung…',
   githubExpired: 'Der Code ist abgelaufen. Schließe dieses Fenster und melde dich erneut an.',
   githubRetry: 'GitHub-Konto neu laden',

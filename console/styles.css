@@ -1871,7 +1871,17 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-login-step { margin: 0; color: var(--ink-soft); }
 .extension-login-code { display: flex; align-items: center; gap: 12px; }
 .extension-login-code code { font-size: 22px; font-weight: 600; letter-spacing: .12em; }
-.extension-login > .msgline { margin: 0; font-size: 12.5px; }
+.extension-login-link { display: inline-flex; align-items: baseline; gap: 1px; margin: 0 .2em; font-weight: 600; color: var(--accent); text-decoration: none; }
+.extension-login-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.extension-login-link .icon { width: 12px; height: 12px; align-self: center; stroke-width: 2.2; }
+/* 底部状态行：细分隔线下一颗灯加一行小字；等待时灯慢慢呼吸 */
+.extension-login-status { justify-self: stretch; display: flex; align-items: center; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-dim); }
+.extension-login-status:not(.is-bad) .navdot { animation: extension-login-wait 1.6s ease-in-out infinite; }
+.extension-login-status.is-bad { color: var(--danger); }
+/* 只剩状态行(取码中、过期后)时不要分隔线，免得和标题下的线叠成两道 */
+.extension-login-status:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+@keyframes extension-login-wait { 50% { opacity: .3; } }
+:where(:root[data-motion="low"]) { .extension-login-status .navdot { animation: none; } }
 /* .u-tip (shown and hidden by base/ui/tip.ts) with links to click: it takes the pointer */
 .extension-hint { display: grid; gap: 4px; min-width: 200px; max-width: min(360px, calc(100vw - 16px)); padding: 10px 13px; line-height: 1.6; white-space: normal; pointer-events: auto; }
 .extension-hint.is-title-only { min-width: 0; }

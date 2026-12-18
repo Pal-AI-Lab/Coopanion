@@ -1289,7 +1289,11 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function signIn(anchor?: Element): Promise<boolean> {
     return signingIn ??= (async () => {
       const box = ui.h('div', 'extension-login');
-      const status = ui.msgline(S.githubRequesting); status.setAttribute('role', 'status');
+      // 底部的状态行：等待时一颗慢慢呼吸的黄灯，出错、过期时红灯红字
+      const status = ui.h('div', 'extension-login-status'); status.setAttribute('role', 'status');
+      const lamp = ui.h('span', 'navdot warn'), word = ui.h('span', '', S.githubRequesting);
+      status.append(lamp, word);
+      const say = (text: string, bad = false) => { word.textContent = text; lamp.className = bad ? 'navdot bad' : 'navdot warn'; status.classList.toggle('is-bad', bad); };
       box.append(status);
       const handle = ui.drawer(S.githubLoginTitle, box);
       const card = box.closest('.modalcard'); card?.classList.add('extension-login-card');
@@ -1297,11 +1301,15 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (close) { const label = (close.textContent ?? '').replace(/^✕\s*/, ''); close.replaceChildren(icon(doc, 'close')); close.classList.add('extension-icon-button'); close.setAttribute('aria-label', label); attachHint(close, label); }
       try {
         const code = await post<DeviceCodeView>('/api/extensions/github/login', undefined, { signal });
-        const open = ui.h('a', 'btn primary extension-login-open', S.githubOpen); open.href = code.verificationUri; open.target = '_blank'; open.rel = 'noopener noreferrer';
+        // 说明里的「GitHub」就是验证页的外链(各语言的说明都含这个词)
+        const link = ui.h('a', 'extension-login-link'); link.href = code.verificationUri; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.append('GitHub', icon(doc, 'external'));
+        const step = ui.h('p', 'extension-login-step'), at = S.githubStep.indexOf('GitHub');
+        step.append(...at < 0 ? [S.githubStep, ' ', link] : [S.githubStep.slice(0, at), link, S.githubStep.slice(at + 'GitHub'.length)]);
         const row = ui.h('div', 'extension-login-code');
         row.append(ui.h('code', '', code.userCode), copyIcon(code.userCode));
-        status.textContent = S.githubWaiting;
-        box.prepend(ui.h('p', 'extension-login-step', S.githubStep), row, open);
+        say(S.githubWaiting);
+        box.prepend(step, row);
         const deadline = Date.now() + code.expiresIn * 1000;
         while (box.isConnected && !signal.aborted && Date.now() < deadline) {
           await wait(Math.max(1, code.interval) * 1000);
@@ -1309,12 +1317,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
           const account = await get<GithubAccountView>('/api/extensions/github', { signal });
           if (account.login) { github = Promise.resolve(account); refreshAccounts(); handle.dispose(); return true; }
         }
-        if (box.isConnected) { status.textContent = S.githubExpired; status.classList.add('bad'); open.remove(); row.remove(); }
+        if (box.isConnected) { say(S.githubExpired, true); step.remove(); row.remove(); }
         return false;
       } catch (error) {
         if (box.isConnected) {
-          if (anchor && !box.querySelector('.extension-login-open')) { handle.dispose(); problems.show(anchor, errorText(error)); }
-          else { status.textContent = errorText(error); status.classList.add('bad'); }
+          if (anchor && !box.querySelector('.extension-login-code')) { handle.dispose(); problems.show(anchor, errorText(error)); }
+          else say(errorText(error), true);
         }
         return false;
       } finally { signingIn = null; }

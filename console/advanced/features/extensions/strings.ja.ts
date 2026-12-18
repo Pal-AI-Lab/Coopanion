@@ -177,7 +177,6 @@ export const S: Partial<typeof en> = {
   githubLoginTitle: 'GitHub でサインイン',
   githubRequesting: 'GitHub にサインインコードを要求しています…',
   githubStep: 'GitHub でこのコードを入力して承認してください。',
-  githubOpen: 'GitHub を開く',
   githubWaiting: '承認を待っています…',
   githubExpired: 'コードの有効期限が切れました。閉じてからもう一度サインインしてください。',
   githubRetry: 'GitHub アカウントを再読み込み',

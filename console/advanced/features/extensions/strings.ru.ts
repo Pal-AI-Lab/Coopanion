@@ -183,7 +183,6 @@ export const S: Partial<typeof en> = {
   githubLoginTitle: 'Войти через GitHub',
   githubRequesting: 'Запрос кода входа у GitHub…',
   githubStep: 'Введите этот код на GitHub и подтвердите доступ.',
-  githubOpen: 'Открыть GitHub',
   githubWaiting: 'Ожидание подтверждения…',
   githubExpired: 'Срок действия кода истёк. Закройте окно и войдите снова.',
   githubRetry: 'Загрузить аккаунт GitHub заново',

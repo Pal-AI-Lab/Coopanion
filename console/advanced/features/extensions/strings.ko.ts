@@ -177,7 +177,6 @@ export const S: Partial<typeof en> = {
   githubLoginTitle: 'GitHub로 로그인',
   githubRequesting: 'GitHub에 로그인 코드를 요청하는 중…',
   githubStep: 'GitHub에서 이 코드를 입력하고 승인하세요.',
-  githubOpen: 'GitHub 열기',
   githubWaiting: '승인을 기다리는 중…',
   githubExpired: '코드가 만료되었습니다. 닫은 뒤 다시 로그인하세요.',
   githubRetry: 'GitHub 계정 다시 불러오기',

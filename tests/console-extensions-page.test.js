@@ -2467,6 +2467,27 @@ describe('feedback across re-renders and background reads', () => {
     accountStatus = 200; retry.click(); await flush();
     expect(button(document.querySelector('.extension-detail'), extensionStrings.githubLogin)).toBeTruthy();
   });
+  it('links GitHub in the sign-in step and keeps the waiting line at the bottom', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 0 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', (url, init) => {
+      const path = String(url);
+      if (path === '/api/extensions/github') return Promise.resolve(new Response(JSON.stringify({})));
+      if (path === '/api/extensions/github/login') return Promise.resolve(new Response(JSON.stringify({ userCode: 'ABCD-1234', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 })));
+      if (path.startsWith('/api/extensions/comments')) return Promise.resolve(new Response(JSON.stringify({ comments: [] })));
+      return original(url, init);
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    button(document.querySelector('.extension-detail'), extensionStrings.githubLogin).click(); await flush();
+    const box = document.querySelector('.extension-login');
+    // No separate open button: the word GitHub in the step is the link, opening in a new window.
+    expect(box.querySelector('a.btn')).toBeNull();
+    const link = box.querySelector('.extension-login-step a');
+    expect([link.textContent, link.getAttribute('href'), link.target]).toEqual(['GitHub', 'https://github.com/login/device', '_blank']);
+    expect(box.querySelector('.extension-login-step').textContent).toBe(extensionStrings.githubStep);
+    expect([...box.children].at(-1).className).toBe('extension-login-status');
+    expect(box.querySelector('.extension-login-status').textContent).toBe(extensionStrings.githubWaiting);
+  });
 });
 
 describe('comment replies', () => {
