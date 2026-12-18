@@ -225,8 +225,11 @@ const zh = {
   inputNames: { text: '文本', image: '图片', audio: '音频', video: '视频' },
   toolTagNames: { read: '读取', write: '写入', speak: '发言', act: '行动', flow: '流程', snapshot: '快照' },
   labelSeparator: '：',
-  installWarningTitle: '安装带警示标签的扩展？',
-  installWarningBody: (name: string, lines: string[], note?: string) => [name, '', ...lines, ...(note ? ['', `官方说明：${note}`] : [])].join('\n'),
+  installWarningTitle: (world: boolean): string => world ? '这个 World 带有风险标签' : '这个扩展带有风险标签',
+  installWarningLead: (name: string) => `扩展索引给「${name}」标了下面的风险标签：`,
+  installWarningNote: '官方说明',
+  installWarningAdvice: (world: boolean) => `${world ? '添加' : '安装'}后它会和 Coo 一起在这台电脑上运行。请只在信任作者、清楚它会做什么时再${world ? '添加' : '安装'}；之后不想用了，随时可以删除。`,
+  installWarningOk: (world: boolean): string => world ? '仍要添加' : '仍要安装',
 };
 
 export const en: typeof zh = {
@@ -444,8 +447,11 @@ export const en: typeof zh = {
   inputNames: { text: 'Text', image: 'Image', audio: 'Audio', video: 'Video' },
   toolTagNames: { read: 'Read', write: 'Write', speak: 'Speak', act: 'Act', flow: 'Flow', snapshot: 'Snapshot' },
   labelSeparator: ': ',
-  installWarningTitle: 'Install an extension with warning tags?',
-  installWarningBody: (name: string, lines: string[], note?: string) => [name, '', ...lines, ...(note ? ['', `Official note: ${note}`] : [])].join('\n'),
+  installWarningTitle: (world: boolean): string => world ? 'This World carries risk tags' : 'This extension carries risk tags',
+  installWarningLead: (name: string) => `The extension index gives “${name}” these risk tags:`,
+  installWarningNote: 'Official note',
+  installWarningAdvice: (world: boolean) => `Once ${world ? 'added' : 'installed'}, it runs on this computer alongside Coo. ${world ? 'Add' : 'Install'} it only if you trust its author and know what it will do; you can delete it any time.`,
+  installWarningOk: (world: boolean): string => world ? 'Add anyway' : 'Install anyway',
 };
 
 export const S = pick({

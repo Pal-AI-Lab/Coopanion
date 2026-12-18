@@ -208,8 +208,13 @@ export const S: Partial<typeof en> = {
   inputNames: { text: 'Texto', image: 'Imagem', audio: 'Áudio', video: 'Vídeo' },
   toolTagNames: { read: 'Leitura', write: 'Escrita', speak: 'Fala', act: 'Ação', flow: 'Fluxo', snapshot: 'Instantâneo' },
   labelSeparator: ': ',
-  installWarningTitle: 'Instalar uma extensão com tags de aviso?',
-  installWarningBody: (name: string, lines: string[], note?: string) => [name, '', ...lines, ...(note ? ['', `Nota oficial: ${note}`] : [])].join('\n'),
+  installWarningTitle: (world: boolean) => world ? 'Este World tem tags de risco' : 'Esta extensão tem tags de risco',
+  installWarningLead: (name: string) => `O índice de extensões dá a “${name}” estas tags de risco:`,
+  installWarningNote: 'Nota oficial',
+  installWarningAdvice: (world: boolean) => world
+    ? 'Depois de adicionado, este World roda neste computador junto com o Coo. Adicione só se você confia no autor e sabe o que ele vai fazer; dá para excluir a qualquer momento.'
+    : 'Depois de instalada, esta extensão roda neste computador junto com o Coo. Instale só se você confia no autor e sabe o que ela vai fazer; dá para excluir a qualquer momento.',
+  installWarningOk: (world: boolean) => world ? 'Adicionar mesmo assim' : 'Instalar mesmo assim',
   excludeTag: (label: string) => `Excluir “${label}”`,
   stopExcluding: (label: string) => `Parar de excluir “${label}”`,
   removeFilter: (label: string) => `Remover “${label}”`,

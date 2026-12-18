@@ -1706,6 +1706,14 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-tag.is-badge.is-new { color: var(--extension-new); border-color: color-mix(in srgb, var(--extension-new) 50%, transparent); background: color-mix(in srgb, var(--extension-new) 8%, var(--background)); }
 .extension-tag.is-badge.is-new:hover { border-color: var(--extension-new); background: color-mix(in srgb, var(--extension-new) 16%, var(--background)); }
 /* 扩展详情里的工具与事件 */
+/* 添加带风险标签的扩展前的警告：开头一句，每个标签一块淡红底(标签名红色，下面是说明)，官方说明，最后一句提醒 */
+.extension-risk { display: grid; gap: 12px; max-width: 460px; margin-bottom: 4px; font-size: 13px; line-height: 1.6; color: var(--ink-soft); }
+.extension-risk p { margin: 0; }
+.extension-risk-lead { color: var(--ink); }
+.extension-risk-tags { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.extension-risk-tags li { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--extension-alert) 8%, var(--background)); }
+.extension-risk-tags b { color: var(--extension-alert); font-weight: 650; }
+.extension-risk-note { color: var(--ink); }
 .extension-describe { margin-top: 0; }
 /* 工具与事件：小标题带个数，下面各是一张圆角卡片，一行一项。工具：名字和标签一行，下面一句说明，右边箭头，点开看完整说明；
    事件：名字一行，说明另起一行 */

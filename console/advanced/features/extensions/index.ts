@@ -3,7 +3,7 @@
 import { get, post, pickPath } from '../../../base/api.ts';
 import { icon, brandMark, cooFigure, COO_FACE_NAMES, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { dialogEnvironment, notice } from '../../../base/ui/index.ts';
-import { drawer } from '../../../base/ui/overlay.ts';
+import { confirm as confirmDialog, drawer } from '../../../base/ui/overlay.ts';
 import { renderMarkdown } from './markdown.ts';
 import { gallery, takeImages } from './gallery.ts';
 import type { FeatureContext } from '../feature.ts';
@@ -1467,9 +1467,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     button.disabled = !!opts.blocked || !osSupported(hit.os ?? []);
     button.addEventListener('click', async event => {
       event.stopPropagation(); button.disabled = true;
-      const warnings = (hit.tags ?? []).filter(id => marketIndex.tags[id]?.style === 'warning');
-      if (warnings.length && !await ui.confirm({ title: S.installWarningTitle, body: S.installWarningBody(hit.name, warnings.map(id => `${marketIndex.tags[id].label}${S.labelSeparator}${plainHint(marketIndex.tags[id].hint)}`), hit.note), danger: true })) { button.disabled = false; return; }
-      if (!signal.aborted) await operate('install', { name: hit.name, version: hit.version }, owner, anchor);
+      // A package with risk tags asks first (operate); declined, the button comes back.
+      await operate('install', { name: hit.name, version: hit.version }, owner, anchor);
+      if (!busy.has(hit.name)) button.disabled = false;
     }, { signal });
     return button;
   }
@@ -1801,17 +1801,47 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * Installation checks the package kind before writing; install and delete take effect after restart.
    * Catalog operations show progress on the action button and errors beside `anchor`.
    */
+  /** The risk (warning-style) tags the index gives a package that the market lists. */
+  function riskOf(name: string, owner: Category) {
+    const hit = states[owner].hits.find(entry => entry.name === name);
+    const tags = (hit?.tags ?? []).filter(id => marketIndex.tags[id]?.style === 'warning');
+    return hit && tags.length ? { hit, tags } : undefined;
+  }
+  const isInstalled = (name: string) => installed.some(item => item.name === name && item.state !== 'removed');
+  /**
+   * Before adding a package the index gives risk tags, wherever the add starts (a card, a page, a release, the manual
+   * install): the default warning dialog lists each tag with what it means and the index's note. True when there is
+   * nothing to ask or the user goes ahead.
+   */
+  async function confirmRisk(name: string, owner: Category) {
+    const risk = riskOf(name, owner);
+    if (!risk) return true;
+    const world = owner === 'world';
+    const body = ui.h('div', 'extension-risk');
+    const list = ui.h('ul', 'extension-risk-tags');
+    for (const id of risk.tags) { const row = ui.h('li'); row.append(ui.h('b', '', marketIndex.tags[id].label), ui.h('span', '', plainHint(marketIndex.tags[id].hint))); list.append(row); }
+    body.append(ui.h('p', 'extension-risk-lead', S.installWarningLead(risk.hit.displayName ?? name)), list);
+    if (risk.hit.note) body.append(ui.h('p', 'extension-risk-note', `${S.installWarningNote}${S.labelSeparator}${risk.hit.note}`));
+    body.append(ui.h('p', 'extension-risk-advice', S.installWarningAdvice(world)));
+    // The console's own warning dialog, which takes the list as its body and names the button after the add.
+    return await confirmDialog(dialogEnvironment(ui), { title: S.installWarningTitle(world), body, danger: true, ok: S.installWarningOk(world) }) && !signal.aborted;
+  }
   async function operate(action: 'install' | 'delete', target: Target, owner: Category, anchor: Anchor, onFeedback?: (text: string) => void) {
     const identity = 'name' in target ? target.name : target.path; if (busy.has(identity)) return;
-    const actionLabel = action === 'delete' ? S.deletedAction : installed.some(item => item.name === identity && item.state !== 'removed') ? S.updatedAction : S.installedAction;
+    // Adding (not updating) a package by name: ask about its risk tags before anything starts.
+    if (action === 'install' && 'name' in target && !isInstalled(target.name) && !await confirmRisk(target.name, owner)) return;
+    if (busy.has(identity)) return;
+    const actionLabel = action === 'delete' ? S.deletedAction : isInstalled(identity) ? S.updatedAction : S.installedAction;
     pendingProblems.delete('operation:' + identity); problems.hide();
-    let problem: string | undefined;
+    let problem: string | undefined, declined = false;
     busy.add(identity); renderRestart(); renderMarket(); onFeedback?.(S.progress(actionLabel, identity));
     try {
       let name = identity, version: string | undefined, resultKind: string | undefined;
       if (action === 'install') {
         const checked = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target, kind: owner }, { signal });
         ({ name, version, kind: resultKind } = checked);
+        // From a folder the name is known only now.
+        if ('path' in target && !isInstalled(checked.name) && !await confirmRisk(checked.name, owner)) { declined = true; return; }
         await post('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal });
       } else {
         await post('/api/extensions/uninstall', { name: identity }, { signal });
@@ -1825,6 +1855,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (!await load()) listFeedback(S.completed(actionLabel, name) + ' ' + listErrorText);
     } catch (error) { if (!signal.aborted) problem = errorText(error); }
     finally { busy.delete(identity); if (!signal.aborted) { renderRestart(); renderMarket(); } }
+    if (declined) onFeedback?.('');
     if (problem === undefined || signal.aborted) return;
     onFeedback?.('');
     controlProblem('operation:' + identity, () => {
@@ -2126,7 +2157,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   /** 历史版本复用安装流程，保留评论草稿和展开的版本记录。 */
   async function installRelease(box: HTMLElement, data: PackageDetailView, version: string, owner: Category) {
     const current = installed.find(entry => entry.name === data.name && entry.state !== 'removed');
-    if (busy.has(data.name) || !await ui.confirm({ title: S.versionConfirmTitle, body: S.versionConfirmBody(data.name, current?.installedVersion ?? current?.version ?? null, version), danger: true })) return;
+    // Adding a package with risk tags this way asks once, with the risk warning (operate), rather than twice.
+    const asksRisk = !current && !!riskOf(data.name, owner);
+    if (busy.has(data.name) || (!asksRisk && !await ui.confirm({ title: S.versionConfirmTitle, body: S.versionConfirmBody(data.name, current?.installedVersion ?? current?.version ?? null, version), danger: true }))) return;
     if (signal.aborted || busy.has(data.name)) return;
     let result: string | undefined;
     const done = operate('install', { name: data.name, version }, owner, () => box.querySelector(`.extension-version-action[data-version="${CSS.escape(version)}"]`), note => { result = note; detailFeedback(box, note); });

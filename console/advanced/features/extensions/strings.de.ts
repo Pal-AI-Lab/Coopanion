@@ -208,8 +208,13 @@ export const S: Partial<typeof en> = {
   inputNames: { text: 'Text', image: 'Bild', audio: 'Audio', video: 'Video' },
   toolTagNames: { read: 'Lesen', write: 'Schreiben', speak: 'Sprechen', act: 'Handeln', flow: 'Ablauf', snapshot: 'Momentaufnahme' },
   labelSeparator: ': ',
-  installWarningTitle: 'Erweiterung mit Warn-Tags installieren?',
-  installWarningBody: (name: string, lines: string[], note?: string) => [name, '', ...lines, ...(note ? ['', `Offizieller Hinweis: ${note}`] : [])].join('\n'),
+  installWarningTitle: (world: boolean) => world ? 'Diese World hat Risiko-Tags' : 'Diese Erweiterung hat Risiko-Tags',
+  installWarningLead: (name: string) => `Der Erweiterungsindex gibt „${name}“ diese Risiko-Tags:`,
+  installWarningNote: 'Offizieller Hinweis',
+  installWarningAdvice: (world: boolean) => world
+    ? 'Nach dem Hinzufügen läuft sie zusammen mit Coo auf diesem Computer. Füge sie nur hinzu, wenn du der Autorin oder dem Autor vertraust und weißt, was sie tut; löschen kannst du sie jederzeit.'
+    : 'Nach der Installation läuft sie zusammen mit Coo auf diesem Computer. Installiere sie nur, wenn du der Autorin oder dem Autor vertraust und weißt, was sie tut; löschen kannst du sie jederzeit.',
+  installWarningOk: (world: boolean) => world ? 'Trotzdem hinzufügen' : 'Trotzdem installieren',
   excludeTag: (label: string) => `„${label}“ ausschließen`,
   stopExcluding: (label: string) => `„${label}“ nicht mehr ausschließen`,
   removeFilter: (label: string) => `„${label}“ entfernen`,

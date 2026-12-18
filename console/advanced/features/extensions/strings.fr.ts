@@ -208,8 +208,13 @@ export const S: Partial<typeof en> = {
   inputNames: { text: 'Texte', image: 'Image', audio: 'Audio', video: 'Vidéo' },
   toolTagNames: { read: 'Lecture', write: 'Écriture', speak: 'Parole', act: 'Action', flow: 'Flux', snapshot: 'Instantané' },
   labelSeparator: ' : ',
-  installWarningTitle: "Installer une extension avec des étiquettes d'avertissement ?",
-  installWarningBody: (name: string, lines: string[], note?: string) => [name, '', ...lines, ...(note ? ['', `Note officielle : ${note}`] : [])].join('\n'),
+  installWarningTitle: (world: boolean) => world ? 'Ce World porte des étiquettes de risque' : 'Cette extension porte des étiquettes de risque',
+  installWarningLead: (name: string) => `L’index des extensions donne à « ${name} » ces étiquettes de risque :`,
+  installWarningNote: 'Note officielle',
+  installWarningAdvice: (world: boolean) => world
+    ? 'Une fois ajouté, ce World s’exécute sur cet ordinateur avec Coo. Ajoutez-le seulement si vous faites confiance à son auteur et savez ce qu’il fera ; vous pourrez le supprimer à tout moment.'
+    : 'Une fois installée, cette extension s’exécute sur cet ordinateur avec Coo. Installez-la seulement si vous faites confiance à son auteur et savez ce qu’elle fera ; vous pourrez la supprimer à tout moment.',
+  installWarningOk: (world: boolean) => world ? 'Ajouter quand même' : 'Installer quand même',
   excludeTag: (label: string) => `Exclure « ${label} »`,
   stopExcluding: (label: string) => `Ne plus exclure « ${label} »`,
   removeFilter: (label: string) => `Retirer « ${label} »`,

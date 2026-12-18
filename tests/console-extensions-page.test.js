@@ -2147,3 +2147,56 @@ describe('feedback across re-renders and background reads', () => {
     expect(button(document.querySelector('.extension-detail'), extensionStrings.githubLogin)).toBeTruthy();
   });
 });
+
+describe('risk warning before adding', () => {
+  const index = { tags: { unsafe: { label: '不安全', style: 'warning', hint: '模型能借它执行任意命令。' }, game: { label: '游戏' } } };
+  const hits = { hits: [{ ...HITS.hits[0], tags: ['unsafe', 'game'], note: '能读写任意文件', displayName: '搜到的扩展' }, ...HITS.hits.slice(1)], index };
+  const dialog = () => [...document.querySelectorAll('.modal')].at(-1);
+  const press = text => buttons(dialog()).find(node => node.textContent.trim() === text).click();
+  const added = () => calls.filter(call => call.url === '/api/extensions/install');
+  it('asks with the risk tags and the note before adding from a card, and adds nothing when declined', async () => {
+    stub({ hits }); const { root } = mount(); await flush();
+    filterMarket(root, 'found');
+    const control = () => cardOf(root, '搜到的扩展').querySelector('.extension-get');
+    control().click(); await flush();
+    expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
+    expect(dialog().textContent).toContain('「搜到的扩展」');
+    // Only the warning-style tags, each with what it means; then the index's note.
+    expect([...dialog().querySelectorAll('.extension-risk-tags li')].map(row => row.textContent)).toEqual(['不安全模型能借它执行任意命令。']);
+    expect(dialog().textContent).toContain('官方说明：能读写任意文件');
+    press('取消'); await flush();
+    expect(calls.some(call => call.url === '/api/extensions/check')).toBe(false);
+    expect(added()).toHaveLength(0);
+    expect(control().disabled).toBe(false);
+    control().click(); await flush(); press('仍要添加'); await flush();
+    expect(added().map(call => call.body)).toEqual([{ name: 'found-mod', version: '3.1.0' }]);
+  });
+  it('asks the same before a manual install by name', async () => {
+    stub({ hits }); const { root } = mount(); await flush();
+    const fold = root.querySelector('.world-manual'); fold.open = true; fold.dispatchEvent(new Event('toggle'));
+    const input = root.querySelector('.world-manual input'); input.value = 'found-mod'; input.dispatchEvent(new Event('input'));
+    root.querySelector('.extension-manual-install').click(); await flush();
+    expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
+    press('取消'); await flush();
+    expect(calls.some(call => call.url === '/api/extensions/check')).toBe(false);
+    root.querySelector('.extension-manual-install').click(); await flush(); press('仍要添加'); await flush();
+    expect(added()).toHaveLength(1);
+  });
+  it('asks once, with the risk warning, when adding an earlier release of a package not yet installed', async () => {
+    stub({ hits }); const { root } = mount(); await flush();
+    filterMarket(root, 'found');
+    cardOf(root, '搜到的扩展').click(); await flush();
+    document.querySelector('.extension-version-action[data-version="3.0.0"]').click(); await flush();
+    expect(document.querySelectorAll('.modal')).toHaveLength(1);
+    expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
+    press('仍要添加'); await flush();
+    expect(added().map(call => call.body.version)).toEqual(['3.0.0']);
+  });
+  it('adds a package without risk tags without asking', async () => {
+    stub({ hits: { hits: HITS.hits, index } }); const { root } = mount(); await flush();
+    filterMarket(root, 'found');
+    cardOf(root, 'found-mod').querySelector('.extension-get').click(); await flush();
+    expect(document.querySelector('.modal')).toBeNull();
+    expect(added()).toHaveLength(1);
+  });
+});
