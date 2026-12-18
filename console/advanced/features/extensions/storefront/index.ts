@@ -21,6 +21,7 @@ import { pageSheet } from './sheet.ts';
 import { edgeArrow, edgeArrows } from './edges.ts';
 import { keepScroll } from '../../../../base/places.ts';
 import { get } from '../../../../base/api.ts';
+import { listProblem } from '../../../../base/ui/problem.ts';
 
 type Section = 'discover' | 'categories' | 'charts' | 'all';
 const SECTIONS: readonly { id: Section; icon: ConsoleIconName }[] = [
@@ -343,6 +344,15 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     return out;
   }
 
+  /**
+   * 搜索失败，或市场数据从没读到过(列表是 npm 的搜索结果)时的说明：和「全部」页一样是带「重试」的列表问题框
+   * (listProblem)，放在页面内容的固定位置，不另起样式
+   */
+  function marketProblem(): HTMLElement | undefined {
+    const text = access?.failure() || access?.unavailable();
+    return text ? listProblem(doc, text, E.refresh, () => access!.retry()) : undefined;
+  }
+
   // ---------- 发现 ----------
   function drawDiscover() {
     const page = pages.discover, list = hits();
@@ -350,7 +360,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const content = ui.h('div', 'sf-discover-content');
     page.replaceChildren(content); glow.replaceChildren(); heroBox = undefined;
     // 读不到市场时也先放兜底头图，离线时页面上起码有东西
-    if (!list && access?.failure()) { content.append(heroCarousel([fallbackHero()]), ui.h('p', 'sf-problem', access.failure())); return; }
+    const problem = marketProblem();
+    if (!list && problem) { content.append(heroCarousel([fallbackHero()]), problem); return; }
     if (!list) {
       const hero = ui.h('div', 'sf-hero is-bone'); hero.append(bone('sf-bone-fill'));
       const row = ui.h('div', 'sf-shelf-row'); row.append(...Array.from({ length: 3 }, () => { const card = ui.h('div', 'sf-story is-bone'); card.append(bone('sf-bone-fill')); return card; }));
@@ -361,9 +372,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const named = byName(), now = Date.now();
     // 头图固定在最上面;其余货架按布局排，没有布局时用默认顺序
     content.append(heroCarousel(liveHeroes(named)));
-    // 市场数据从没读到过：列表是 npm 的搜索结果，没有编辑内容、认证与下载统计，货架多半都是空的，在头图下说明原因
-    const unavailable = access!.unavailable();
-    if (unavailable) content.append(ui.h('p', 'sf-problem', unavailable));
+    // 刷新失败(还留着上次的列表)，或市场数据从没读到过(没有编辑内容、认证与下载统计，货架多半是空的)：在头图下说明
+    if (problem) content.append(problem);
     for (const spec of feed.pages?.discover ?? defaultShelves(feed, S.certified)) {
       const box = shelfFor(spec, list, named, now);
       if (box) content.append(box);
@@ -772,7 +782,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       card.addEventListener('click', () => { access!.showCatalog({ category: id }); go('all'); }, { signal });
       grid.append(card);
     }
-    page.replaceChildren(grid);
+    // 从没读到市场数据时没有标签，只分得出「其他」：和别的页一样说明原因
+    const problem = marketProblem();
+    page.replaceChildren(...problem ? [problem] : [], grid);
     page.scrollTop = keep;
   }
 
@@ -788,9 +800,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const keep = page.scrollTop;
     const content = ui.h('div', 'sf-charts-content');
     page.replaceChildren(content);
-    if (!list && access?.failure()) { content.append(ui.h('p', 'sf-problem', access.failure())); return; }
-    // 市场数据从没读到过时没有下载统计与评分，四个榜都排不出来：只说明原因
-    if (list && access?.unavailable()) { content.append(ui.h('p', 'sf-problem', access.unavailable())); return; }
+    // 没有列表，或市场数据从没读到过(没有下载统计与评分，四个榜都排不出来)：只说明原因；刷新失败时说明放在榜单上面
+    const problem = marketProblem();
+    if (problem) { content.append(problem); if (!list || access?.unavailable()) return; }
     for (const kind of CHART_KINDS) {
       const opts = { more: () => { access!.showCatalog(CHART_CATALOG[kind]); go('all'); }, link: true, cls: 'sf-rank-shelf' };
       let box: HTMLElement;

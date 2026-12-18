@@ -1498,11 +1498,19 @@ describe('World library and catalog', () => {
     ctx.router.navigate(['world'], { view: 'market' }); await hash();
     const discover = root.querySelector('.sf-discover-content');
     expect(discover.querySelector('.sf-hero')).not.toBeNull();
-    expect(discover.querySelector('.sf-problem').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    expect(discover.querySelector('.extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
     ctx.router.navigate(['world'], { view: 'market', section: 'charts' }); await hash();
     const charts = root.querySelector('.sf-charts-content');
-    expect(charts.querySelector('.sf-problem').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    expect(charts.querySelector('.extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
     expect(charts.querySelector('.sf-shelf')).toBeNull();
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories' }); await hash();
+    const categories = root.querySelector('.sf-categories');
+    expect(categories.querySelector('.extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    // Its retry searches again, as the 全部 page's does.
+    const original = globalThis.fetch; let searches = 0;
+    vi.stubGlobal('fetch', (url, init) => { if (String(url).startsWith('/api/extensions/search')) searches++; return original(url, init); });
+    categories.querySelector('.extension-list-problem button').click(); await flush();
+    expect(searches).toBe(1);
   });
   it('draws 「更多正在发生」 from the live posts again on each open, and keeps it when coming back from another page', async () => {
     const stories = Array.from({ length: 8 }, (_, i) => ({ ...FEED.stories[0], package: undefined, author: { name: '编辑部' }, id: `s-${i}`, title: `稿 ${i}` }));
@@ -2371,11 +2379,12 @@ describe('feedback across re-renders and background reads', () => {
     cardOf(root, 'gamma-prov').click(); await flush();
     expect(document.querySelector('.extension-detail')).not.toBeNull();
   });
-  it('shows incomplete results and a missing index as a catalog line that stays', async () => {
+  it('shows incomplete results as a catalog line that stays, and unread market data as a failed read with its retry', async () => {
     stub({ hits: { ...HITS, partial: true, index: { tags: {}, error: 'index unreachable' } } });
     const { root } = mount(); await flush();
     const line = root.querySelector('.world-catalog > .msgline:not(.bad):not(:empty)');
-    expect(line.textContent).toBe([extensionStrings.partial, extensionStrings.indexFailed('index unreachable')].join('\n'));
+    expect(line.textContent).toBe(extensionStrings.partial);
+    expect(root.querySelector('.extension-list-feedback .extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('index unreachable'));
     expect(visibleProblem()).toBeNull();
     document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     expect(line.isConnected && line.textContent).toContain(extensionStrings.partial);

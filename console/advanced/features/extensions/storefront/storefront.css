@@ -47,7 +47,6 @@
 .sf-page{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:0 calc(var(--world-inset) - 10px) 48px var(--world-inset)}
 .sf-all{display:flex;flex-direction:column;flex:1;min-height:0;padding-left:var(--world-inset)}
 .sf-page[hidden],.sf-all[hidden]{display:none}
-.sf-problem{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0;padding:12px 0;font-size:13px;color:var(--ink-soft)}
 .sf-empty{margin:24px 0;color:var(--ink-dim);font-size:13px}
 
 /* 图片和视频：加载完成前是占位底色，加载后淡入 */
@@ -303,7 +302,9 @@
 /* 简介固定占两行，一排卡片的安装按钮对齐 */
 .sf-rank-desc{max-width:100%;min-height:calc(2 * 1.5em);font-size:12.5px;line-height:1.5;color:var(--ink-soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .sf-rank-card>.sf-get{position:relative;z-index:2;margin-top:auto;padding-top:10px}
-.sf-rank-shelf>.sf-empty,.sf-rank-shelf>.sf-problem{margin:0}
+.sf-rank-shelf>.sf-empty{margin:0}
+/* 分类页的网格没有行距：读不到市场时的说明框(listProblem)和网格之间留出空 */
+.sf-categories>.extension-list-problem{margin-bottom:16px}
 
 /* ---------- 窄窗口 ---------- */
 /* 货架每屏的个数；发现页的热门榜一列三行带名次，最多 3 列；榜单页的卡片窄，最多 5 张 */
@@ -452,7 +453,7 @@ button.sf-article-by:hover .sf-article-app{color:var(--accent)}
 .extension-fact-value{max-width:100%;margin:0;font-size:15px;font-weight:650;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
 .extension-fact-sub{max-width:100%;margin:0;font-size:12px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .extension-fact-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.extension-fact-value.is-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.extension-fact-value.is-line{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 /* 平台：每个平台一个标志，悬停说出平台名 */
 .extension-fact-platforms{display:flex;justify-content:center;align-items:center;gap:12px;height:20px}
 .extension-fact-platform{display:grid;place-items:center;color:var(--ink)}

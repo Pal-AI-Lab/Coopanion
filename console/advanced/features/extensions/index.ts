@@ -560,6 +560,8 @@ export interface MarketAccess {
   failure(): string;
   /** Why the list is npm's search results (the market data has never been read); empty when it is the market's own list. */
   unavailable(): string;
+  /** Searches again: the retry beside `failure()` and `unavailable()`. */
+  retry(): Promise<unknown>;
   tags(): Readonly<Record<string, MarketTagView>>;
   /** `listener` runs after each redraw of the market: new results, install state, updates or an operation's progress. */
   subscribe(listener: () => void): () => void;
@@ -856,12 +858,13 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   }
   const marketControl = (name: string) => marketGrid?.querySelector(`.extension-market-card[data-name="${CSS.escape(name)}"] .extension-get`);
   const restartControl = () => restartRoot?.querySelector('.extension-restart');
-  /** Failed reads of the installed list and of the search, above the cards, each with its retry; the cards stay. */
+  /** Failed reads of the installed list, the search and the market data, above the cards, each with its retry; the cards stay. */
   function paintListProblems() {
     const node = messageNodes.list, failed = states[kind].messages.market;
     const lines: Array<[string, () => Promise<unknown>]> = [];
     if (listErrorText) lines.push([listErrorText, load]);
     if (failed?.bad) lines.push([failed.text, () => search(kind)]);
+    else if (marketIndex.error) lines.push([S.indexFailed(marketIndex.error), () => search(kind)]);
     const shown = JSON.stringify(lines.map(([text]) => text));
     if (!node || node.dataset.shown === shown) return;
     node.dataset.shown = shown;
@@ -1052,6 +1055,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     hits: () => states[kind].fetched || states[kind].hits.length ? listedHits() : undefined,
     failure: () => states[kind].messages.market?.bad ? states[kind].messages.market.text : '',
     unavailable: () => marketIndex.error ? S.indexFailed(marketIndex.error) : '',
+    retry: () => search(kind),
     tags: () => marketIndex.tags,
     subscribe: listener => { redrawn.add(listener); return () => redrawn.delete(listener); },
     open: hit => openDetail(named(hit), kind),
@@ -1944,7 +1948,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const data = await get<{ hits: SearchHitView[]; partial?: boolean; registry?: string; index?: MarketIndexView }>(`/api/extensions/search?kind=${owner}`, { signal });
       if (signal.aborted || state.generation !== generation) return;
       registry = data.registry ?? ''; marketIndex = data.index ?? { tags: {} }; state.hits = data.hits; state.fetched = true;
-      message(owner, 'index', [data.partial ? S.partial : '', data.index?.error ? S.indexFailed(data.index.error) : '', data.index?.stale ? S.indexStale(data.index.stale) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); }
+      message(owner, 'index', [data.partial ? S.partial : '', data.index?.stale ? S.indexStale(data.index.stale) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); }
     } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) renderMarket(); } }
   }
   async function loadRegistry() {
@@ -2282,7 +2286,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * small label over its value. A fact the package does not give is left out; with none, there is no row.
    */
   function factsRow(data: PackageDetailView, listed: SearchHitView | undefined, local: ExtensionView | undefined, item: ExtensionView | undefined, badgeList: HTMLElement[]) {
-    // Every fact is two lines at most: its value, then a line of small type.
+    // Every fact is its value, then a line of small type; a long author name may take two lines.
     const facts: Array<{ label: string; value: string | Node; sub?: string; title?: string; line?: boolean }> = [];
     // The first author large; under it the second, the second and third, or the second and how many more. Pointing at
     // it lists everyone with their roles. Without an author field, the npm account that published the package.
@@ -2291,7 +2295,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     if (first) {
       const sub = rest.length > 2 ? S.authorsMore(rest[0]!.name, rest.length - 1) : rest.map(person => person.name).join(S.listSeparator);
       const everyone = people.map(person => person.role ? `${person.role}${S.roleSeparator}${person.name}` : person.name).join(S.listSeparator);
-      facts.push({ label: S.authorLabel, value: first.name, line: true, ...sub ? { sub } : {}, ...people.length > 1 || first.role ? { title: everyone } : {} });
+      facts.push({ label: S.authorLabel, value: first.name, line: true, ...sub ? { sub } : {}, title: everyone || first.name });
     }
     // 下载量：大字是市场统计窗口(index.window)里的下载，小字是累计；从没读到市场数据时是 npm 的近 30 天
     if (listed) {
