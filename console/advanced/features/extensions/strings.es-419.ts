@@ -54,7 +54,7 @@ export const S: Partial<typeof en> = {
     certified: "Certificados primero",
     rating: 'Valoración',
     downloads: 'Descargas (30 días)',
-    hot: 'Descargas (2 semanas)',
+    hot: 'Descargas recientes',
     rising: 'En mayor ascenso',
     date: 'Publicadas recientemente',
     name: 'Nombre',

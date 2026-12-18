@@ -54,7 +54,7 @@ export const S: Partial<typeof en> = {
     certified: "인증 우선",
     rating: '평가순',
     downloads: '다운로드 수(최근 30일)',
-    hot: '최근 2주 다운로드순',
+    hot: '최근 다운로드순',
     rising: '급상승순',
     date: '최근 게시순',
     name: '이름순',

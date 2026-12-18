@@ -9,7 +9,8 @@ import { gallery, takeImages } from './gallery.ts';
 import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
 import { CATALOG_CATEGORY_IDS, inCatalogCategory, isFunctionTag, type CatalogCategory } from './catalog.ts';
-import { risingValue, wilsonLower } from './storefront/rank.ts';
+import { risingValue, wilsonLower, type Stats } from './storefront/rank.ts';
+import { isSvgUrl, statsOf } from './storefront/data.ts';
 import { CATEGORY_TONES } from './storefront/category-art.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
 import { fold, measureReflow, motionLevel, resize } from '../../../base/motion.ts';
@@ -23,11 +24,6 @@ import { extensionForWorld } from '../worlds/library.ts';
 
 /** Replies a comment shows before the rest wait behind a button. */
 const REPLY_PREVIEW = 2;
-/**
- * The placeholder npm itself publishes when a package first goes through staged publishing (two files, a `stub` field,
- * published with the package): no release, and never what `latest` points to.
- */
-const STAGE_VERSION = '0.0.0-stage';
 /** 扩展类别。与 `ExtensionKind` 同形;这一页只用它分组与选关键字。 */
 export type ExtensionKindView = 'world' | 'provider' | 'bot';
 
@@ -114,11 +110,11 @@ export interface DeviceCodeView {
   interval: number;
 }
 
-/** 写了更新说明的版本;没写的包缺席。正文在包详情的 `changelog` 里。 */
-export interface ChangelogView {
-  versions: string[];
-  /** 完整更新日志的地址 */
-  url?: string;
+/** 安装检查回的风险:警示标签(名称与说明已按界面语言取好)、官方说明与拉黑原因。 */
+export interface RiskView {
+  warnings: Array<{ id: string; label: string; hint: string }>;
+  note?: string;
+  blocked?: string;
 }
 
 /** 与 `ExtensionSummary` 同形。 */
@@ -184,6 +180,8 @@ export interface MarketIndexView {
   /** 「新品」算首次发布后多少天 */
   newDays?: number;
   error?: string;
+  /** 下载量 `recent` / `previous` 的统计窗口,UTC 日期,含两端 */
+  window?: { from: string; to: string; previousFrom: string; previousTo: string };
 }
 
 interface UpdateView {
@@ -214,7 +212,9 @@ export interface SearchHitView {
   publisher?: string;
   license?: string;
   keywords?: string[];
-  downloads: { total?: number; month?: number; week?: number };
+  downloads: { total?: number; month?: number; week?: number; recent?: number; previous?: number };
+  /** 首次发布时间 */
+  created?: string;
   dependents: number;
   links: { npm?: string; repository?: string; homepage?: string };
   installed: boolean;
@@ -244,8 +244,11 @@ export interface SearchHitView {
   /** 索引仓库里的图标与截图地址 */
   icon?: string;
   screenshots?: string[];
+  /** 截图下载完之前垫的底色(`#rrggbb`),与 `screenshots` 一一对应，空串是没有 */
+  screenshotColors?: string[];
   summary?: SummaryView;
-  changelog?: ChangelogView;
+  /** 当前版本写了更新说明 */
+  notes?: boolean;
 }
 
 /** 与 `ExtensionPackageDetail` 同形。 */
@@ -280,12 +283,14 @@ export interface PackageDetailView {
   describe?: ExtensionDescribeView;
   /** 版本号 → 这一版的说明(Markdown) */
   changelog?: Record<string, string>;
+  /** 完整更新日志的地址 */
+  changelogUrl?: string;
 }
 
 /**
  * 结果的排序口径。
  * `certified` 先排认证,其余按名字;`rating` 按赞占比的置信下界(和榜单的好评榜一样);
- * `hot`、`rising` 按两周下载统计(`trend`),和榜单的热门、上升最快一样，统计没到时 `hot` 按近 30 天下载量。
+ * `hot`、`rising` 按下载统计(`trend`),和榜单的热门、上升最快一样，统计没到时 `hot` 按近 30 天下载量。
  */
 export type HitSort = 'certified' | 'downloads' | 'hot' | 'rising' | 'date' | 'name' | 'rating';
 const HIT_SORTS: readonly HitSort[] = ['certified', 'name', 'date', 'downloads', 'hot', 'rising', 'rating'];
@@ -294,11 +299,9 @@ const CATEGORY_ICONS: Record<CatalogCategory, ConsoleIconName> = {
   all: 'list', chat: 'message', game: 'gamepad', streaming: 'play', companion: 'heart', media: 'mic',
   creative: 'palette', web: 'globe', computer: 'monitor', diagnostics: 'activity', other: 'boxes',
 };
-/** 只有 World 扩展市场有两周下载统计，别的类别不给按热门、上升最快排 */
+/** 只有 World 扩展市场有下载统计，别的类别不给按热门、上升最快排 */
 const TREND_SORTS: readonly HitSort[] = ['hot', 'rising'];
 
-/** 两周下载统计(榜单用的那一份):最近 14 天、再往前 14 天的下载量，首发时间，统计截止的时刻。 */
-export interface DownloadTrend { recent: ReadonlyMap<string, number>; previous: ReadonlyMap<string, number>; created: ReadonlyMap<string, string>; end: number }
 
 export interface ArrangeOptions {
   filter: string;
@@ -306,8 +309,8 @@ export interface ArrangeOptions {
   tagLabel?: (id: string) => string | undefined;
   hideInstalled: boolean;
   sort: HitSort;
-  /** `hot`、`rising` 排序用的两周下载统计 */
-  trend?: DownloadTrend;
+  /** `hot`、`rising` 排序用的下载统计 */
+  trend?: Stats;
   page: number;
   pageSize: number;
   /** 选中的标签,包要全部带上才算命中 */
@@ -564,12 +567,14 @@ export interface MarketAccess {
   control(hit: ListedHit, anchor: Anchor): HTMLButtonElement;
   /** The package's icon, or the Cortico mark when it has none or it fails to load. */
   avatar(hit: SearchHitView): HTMLElement;
+  /** An avatar from an image address (a post's author), with the same Cortico mark when it is missing or fails to load. */
+  avatarImage(src?: string): HTMLElement;
   /** A small certified mark to sit after a name; hovering or focusing it explains what certified means. */
   certifiedMark(): HTMLElement;
   /** Shows the catalog with `filter` applied and every other filter and the search cleared; `sort` changes the order too. */
-  showCatalog(filter: { category?: CatalogCategory; certified?: boolean; newOnly?: boolean; sort?: HitSort }): void;
-  /** Hands over the two-week download counts the charts use, so the catalog can sort as they do. */
-  setTrend(trend: DownloadTrend): void;
+  showCatalog(filter: { category?: CatalogCategory; certified?: boolean; official?: boolean; newOnly?: boolean; tags?: readonly string[]; sort?: HitSort }): void;
+  /** The two-week download counts the charts and the catalog's hot and rising sorts use; `undefined` without market data. */
+  trend(): Stats | undefined;
 }
 
 type ExtensionContext = Pick<FeatureContext, 'ui' | 'lifecycle' | 'capabilities'> & { doc: Document };
@@ -606,8 +611,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   /** 注意事项 the viewer excludes. They outlast the session and apply to both markets. */
   const exclusionsKey = 'cortico.extensions.exclusions.v1:' + win.location.origin;
   let exclusions: string[] = [];
-  /** 市场首页拿到的两周下载统计，按热门、上升最快排序时用 */
-  let trend: DownloadTrend | undefined;
+  /** 市场首页拿到的下载统计，按热门、上升最快排序时用 */
+  let trendCache: { hits: readonly SearchHitView[]; trend: Stats | undefined } | undefined;
+  /** 当前类别列表的下载统计，列表换了才重算 */
+  const currentTrend = () => {
+    const hits = states[kind].hits;
+    if (trendCache?.hits !== hits) {
+      trendCache = { hits, trend: statsOf(hits, marketIndex.window) };
+    }
+    return trendCache.trend;
+  };
   try { const saved: unknown = JSON.parse(win.localStorage.getItem(exclusionsKey) ?? '[]'); if (Array.isArray(saved)) exclusions = saved.filter((id): id is string => typeof id === 'string'); } catch { /* Storage can be disabled by the browser. */ }
   const saveExclusions = () => { try { win.localStorage.setItem(exclusionsKey, JSON.stringify(exclusions)); } catch { /* Optional browser state. */ } };
   let installed: ExtensionView[] = [];
@@ -740,18 +753,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const aliases = [documentNames.get(hit.name), local?.metadata?.displayName, local?.label].filter((name): name is string => !!name && name !== hit.displayName);
     return aliases.length ? { ...hit, aliases } : hit;
   };
-  /** npm's 0.0.0-stage placeholder (see STAGE_VERSION) is no release: kept out of the history and its count. */
-  function withoutStage(data: PackageDetailView): PackageDetailView {
-    const history = data.history.filter(release => release.version !== STAGE_VERSION);
-    const dropped = data.history.length - history.length;
-    return dropped ? { ...data, history, versionCount: Math.max(0, data.versionCount - dropped) } : data;
-  }
   function fetchDetail(name: string, version?: string, retry = false) {
     const key = name + '@' + (version ?? 'latest');
     if (retry && failedDetails.delete(key)) detailsCache.delete(key);
     let request = detailsCache.get(key);
     if (!request) {
-      request = get<PackageDetailView>('/api/extensions/package?name=' + encodeURIComponent(name) + (version ? '&version=' + encodeURIComponent(version) : ''), { signal }).then(withoutStage);
+      request = get<PackageDetailView>('/api/extensions/package?name=' + encodeURIComponent(name) + (version ? '&version=' + encodeURIComponent(version) : ''), { signal });
       detailsCache.set(key, request);
       void request.then(data => { if (data.displayName) documentNames.set(name, data.displayName); }, () => { failedDetails.add(key); });
     }
@@ -787,17 +794,23 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function downloadsText(hit: SearchHitView) {
     return S.downloads(ui.fmt.count(hit.downloads.total), ui.fmt.count(hit.downloads.month), ui.fmt.count(hit.downloads.week));
   }
-  /** 包声明了图标就显示图标;没有或取不到时显示 Cortico 标志。 */
+  /**
+   * 包声明了图标就显示图标;没有或取不到时显示 Cortico 标志。`data-state`:`loading` 时整块什么都不画(没有底和阴影,
+   * styles.css),但仍占位、能点;`loaded` 是图标，`mark` 是 Cortico 标志。SVG 图标带 `data-svg`(市场页等第一张位图，
+   * storefront.css)。头像不能拖出去。
+   */
   function packageAvatar(src?: string) {
     const avatar = ui.h('span', 'extension-avatar');
     const fallback = ui.h('span', 'extension-avatar-default');
     fallback.append(brandMark(doc));
     avatar.append(fallback);
-    if (src) {
-      const image = ui.h('img', 'extension-avatar-image'); image.alt = ''; image.src = src; fallback.hidden = true;
-      image.addEventListener('error', () => { image.remove(); fallback.hidden = false; }, { signal });
-      avatar.prepend(image);
-    }
+    if (!src) { avatar.dataset.state = 'mark'; return avatar; }
+    const image = ui.h('img', 'extension-avatar-image'); image.alt = ''; image.draggable = false; image.src = src; fallback.hidden = true;
+    if (isSvgUrl(src)) avatar.dataset.svg = '';
+    avatar.dataset.state = image.complete && image.naturalWidth ? 'loaded' : 'loading';
+    image.addEventListener('load', () => { avatar.dataset.state = 'loaded'; }, { signal, once: true });
+    image.addEventListener('error', () => { image.remove(); fallback.hidden = false; avatar.dataset.state = 'mark'; delete avatar.dataset.svg; }, { signal });
+    avatar.prepend(image);
     return avatar;
   }
   const warningTags = () => Object.keys(marketIndex.tags).filter(id => marketIndex.tags[id].style === 'warning');
@@ -1021,7 +1034,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   const redrawn = new Set<() => void>();
   /** A package's name as the market shows it everywhere: the index's display name, else an installed copy's, else its package name. */
   const hitTitle = (hit: SearchHitView) => { const local = installed.find(item => item.name === hit.name); return hit.displayName ?? local?.metadata?.displayName ?? local?.label ?? hit.name; };
-  const listedHits = (): ListedHit[] => states[kind].hits.map(hit => ({ ...named(hit), installed: installed.some(item => item.name === hit.name && item.state !== 'removed') }));
+  /** 列表、已装的与读到的别名都没变时给同一个数组：发现页按它是不是同一个判断要不要重画。 */
+  let listed: { from: readonly unknown[]; hits: ListedHit[] } | undefined;
+  const listedHits = (): ListedHit[] => {
+    const from = [states[kind].hits, installed, documentNames.size];
+    if (!listed || from.some((v, i) => v !== listed!.from[i])) {
+      const have = new Set(installed.filter(item => item.state !== 'removed').map(item => item.name));
+      listed = { from, hits: states[kind].hits.map(hit => ({ ...named(hit), installed: have.has(hit.name) })) };
+    }
+    return listed.hits;
+  };
   const access: MarketAccess = {
     hits: () => states[kind].fetched || states[kind].hits.length ? listedHits() : undefined,
     failure: () => states[kind].messages.market?.bad ? states[kind].messages.market.text : '',
@@ -1035,17 +1057,18 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       mark.append(icon(doc, 'shield-check')); attachHint(mark, S.certified, S.certifiedHint);
       return mark;
     },
+    avatarImage: src => packageAvatar(src),
     avatar: hit => { const local = installed.find(item => item.name === hit.name); return packageAvatar(hit.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)); },
     // As a category picked in the catalog does, it starts without exclusions.
-    showCatalog: ({ category = 'all', certified = false, newOnly = false, sort }) => {
+    showCatalog: ({ category = 'all', certified = false, official = false, newOnly = false, tags = [], sort }) => {
       if (exclusions.length) { exclusions = []; saveExclusions(); }
       if (sort) states[kind].sort = sort;
-      clearFilters(false, category, certified, newOnly);
+      clearFilters(false, category, certified, newOnly, { tags: tags.filter(id => marketIndex.tags[id]), officialOnly: official });
     },
-    setTrend: value => { trend = value; if (TREND_SORTS.includes(states[kind].sort)) renderMarket(); },
+    trend: currentTrend,
   };
-  function clearFilters(keepQuery = false, category: CatalogCategory = 'all', certified = false, newOnly = false) {
-    Object.assign(states[kind], { catalogCategory: category, installation: 'all', filter: keepQuery ? states[kind].filter : '', tags: [], officialOnly: false, certifiedOnly: certified, newOnly, platform: '', author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, page: 0 });
+  function clearFilters(keepQuery = false, category: CatalogCategory = 'all', certified = false, newOnly = false, chosen: { tags?: string[]; officialOnly?: boolean } = {}) {
+    Object.assign(states[kind], { catalogCategory: category, installation: 'all', filter: keepQuery ? states[kind].filter : '', tags: chosen.tags ?? [], officialOnly: chosen.officialOnly ?? false, certifiedOnly: certified, newOnly, platform: '', author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, page: 0 });
     save(); render();
   }
   const tagLabel = (id: string) => marketIndex.tags[id]?.label;
@@ -1700,7 +1723,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const back = leaving ? places.get(key) : undefined;
     if (back) state.page = Math.floor(back.index / pageSize());
     const terms = searchTerms(state.filter);
-    const arrange: ArrangeOptions = { filter: state.filter, tagLabel, sort: state.sort, trend, hideInstalled: state.installation === 'available', page: state.page, pageSize: pageSize(), tags: state.tags, officialOnly: state.officialOnly, certifiedOnly: state.certifiedOnly, newOnly: state.newOnly, platform: state.platform, ...advancedFilters(state) };
+    const arrange: ArrangeOptions = { filter: state.filter, tagLabel, sort: state.sort, trend: currentTrend(), hideInstalled: state.installation === 'available', page: state.page, pageSize: pageSize(), tags: state.tags, officialOnly: state.officialOnly, certifiedOnly: state.certifiedOnly, newOnly: state.newOnly, platform: state.platform, ...advancedFilters(state) };
     const result = arrangeHits(hits, arrange); if (state.fetched) state.page = result.page;
     if (result.matched) emptyFace = undefined;
     if (clearButton) clearButton.disabled = !filtersActive(state);
@@ -1949,27 +1972,28 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     void checkUpdates(); void search(owner);
   }
   /** The risk (warning-style) tags the index gives a package that the market lists. */
-  function riskOf(name: string, owner: Category) {
+  /** The listed package already shows a warning tag: adding it will open the risk warning (`confirmRisk`). */
+  function listedRisk(name: string, owner: Category) {
     const hit = states[owner].hits.find(entry => entry.name === name);
-    const tags = (hit?.tags ?? []).filter(id => marketIndex.tags[id]?.style === 'warning');
-    return hit && tags.length ? { hit, tags } : undefined;
+    return !!hit?.tags?.some(id => marketIndex.tags[id]?.style === 'warning');
   }
   const isInstalled = (name: string) => installed.some(item => item.name === name && item.state !== 'removed');
   /**
-   * Before adding a package the index gives risk tags, wherever in the market the add starts (a card, a page, an article,
-   * a release): the default warning dialog lists each tag with what it means and the index's note. True when there is
-   * nothing to ask or the user goes ahead.
+   * Before adding a package with warning tags, wherever the add starts (a card, a page, an article, a release, a name typed
+   * by hand): the default warning dialog lists each tag with what it means and the official note. The tags come from the
+   * server's check, which reads the market data even when the list has not loaded. True when there is nothing to ask or
+   * the user goes ahead.
    */
-  async function confirmRisk(name: string, owner: Category) {
-    const risk = riskOf(name, owner);
-    if (!risk) return true;
+  async function confirmRisk(name: string, risk: RiskView | undefined, owner: Category) {
+    if (!risk?.warnings.length) return true;
     const world = owner === 'world';
     const body = ui.h('div', 'extension-risk');
     const list = ui.h('ul', 'extension-risk-tags');
-    for (const id of risk.tags) { const row = ui.h('li'); row.append(ui.h('b', '', marketIndex.tags[id].label), ui.h('span', '', plainHint(marketIndex.tags[id].hint))); list.append(row); }
-    body.append(ui.h('p', 'extension-risk-lead', S.installWarningLead(risk.hit.displayName ?? name)), list);
-    // The index's note, in a block of its own under its heading.
-    if (risk.hit.note) { const note = ui.h('div', 'extension-risk-note'); note.append(ui.h('b', '', S.installWarningNote), ui.h('p', '', risk.hit.note)); body.append(note); }
+    for (const tag of risk.warnings) { const row = ui.h('li'); row.append(ui.h('b', '', tag.label), ui.h('span', '', plainHint(tag.hint))); list.append(row); }
+    const hit = states[owner].hits.find(entry => entry.name === name);
+    body.append(ui.h('p', 'extension-risk-lead', S.installWarningLead(hit?.displayName ?? name)), list);
+    // The official note, in a block of its own under its heading.
+    if (risk.note) { const note = ui.h('div', 'extension-risk-note'); note.append(ui.h('b', '', S.installWarningNote), ui.h('p', '', risk.note)); body.append(note); }
     body.append(ui.h('p', 'extension-risk-advice', S.installWarningAdvice(world)));
     // The console's own warning dialog, which takes the list as its body and names the button after the add.
     return await confirmDialog(dialogEnvironment(ui), { title: S.installWarningTitle(world), body, danger: true, ok: S.installWarningOk(world) }) && !signal.aborted;
@@ -1978,13 +2002,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * Installation checks the package kind before writing; install and delete take effect after restart.
    * Catalog operations show progress on the action button and errors beside `anchor`.
    */
-  async function operate(action: 'install' | 'delete', target: Target, owner: Category, anchor: Anchor, onFeedback?: (text: string) => void, opts: { manual?: boolean } = {}) {
+  async function operate(action: 'install' | 'delete', target: Target, owner: Category, anchor: Anchor, onFeedback?: (text: string) => void) {
     const identity = 'name' in target ? target.name : target.path; if (busy.has(identity)) return;
-    // Adding (not updating) a package from the market: ask about its risk tags before anything starts. The manual
-    // install (a name or a folder the user typed) asks nothing.
-    if (action === 'install' && !opts.manual && 'name' in target && !isInstalled(target.name)) {
-      if (!await confirmRisk(target.name, owner) || busy.has(identity)) return;
-    }
     const actionLabel = action === 'delete' ? S.deletedAction : isInstalled(identity) ? S.updatedAction : S.installedAction;
     pendingProblems.delete('operation:' + identity); problems.hide();
     let problem: string | undefined;
@@ -1992,8 +2011,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     try {
       let name = identity, version: string | undefined, resultKind: string | undefined;
       if (action === 'install') {
-        const checked = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target, kind: owner }, { signal });
+        const checked = await post<{ name: string; version: string; kind: string; risk?: RiskView }>('/api/extensions/check', { target, kind: owner }, { signal });
         ({ name, version, kind: resultKind } = checked);
+        // Adding (not updating) a package: the risk warning comes between the check and the install.
+        if (!isInstalled(checked.name) && !await confirmRisk(checked.name, checked.risk, owner)) { onFeedback?.(''); return; }
         await post('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal });
       } else {
         await post('/api/extensions/uninstall', { name: identity }, { signal });
@@ -2094,7 +2115,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const a = ui.h('a', 'btn secondary sm extension-detail-link'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.append(icon(doc, LINK_ICONS[name as keyof typeof LINK_ICONS] ?? 'download'), ui.h('span', '', label)); if (!page) attachHint(a, label, href); links.append(a);
       }
-      const changelogUrl = listed?.changelog?.url;
+      const changelogUrl = data.changelogUrl;
       if (changelogUrl && /^https?:\/\//i.test(changelogUrl)) {
         const a = ui.h('a', 'btn secondary sm extension-detail-link'); a.href = changelogUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.append(icon(doc, 'text'), ui.h('span', '', S.changelogLink)); if (!page) attachHint(a, S.changelogLink, changelogUrl); links.append(a);
@@ -2329,7 +2350,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   async function installRelease(box: HTMLElement, data: PackageDetailView, version: string, owner: Category) {
     const current = installed.find(entry => entry.name === data.name && entry.state !== 'removed');
     // Adding a package with risk tags this way asks once, with the risk warning (operate), rather than twice.
-    const asksRisk = !current && !!riskOf(data.name, owner);
+    const asksRisk = !current && listedRisk(data.name, owner);
     if (busy.has(data.name) || (!asksRisk && !await ui.confirm({ title: S.versionConfirmTitle, body: S.versionConfirmBody(data.name, current?.installedVersion ?? current?.version ?? null, version), danger: true }))) return;
     if (signal.aborted || busy.has(data.name)) return;
     let result: string | undefined;
@@ -2476,7 +2497,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', `${S.checkOk} · ${data.name}@${data.version} · ${data.kind}`); } catch (error) { if (revision === inputRevision && !signal.aborted) problems.show(check, errorText(error)); } finally { lock.dispose(); } } });
     const install = ui.button(S.install, { variant: 'primary', onClick: async () => {
       const lock = ui.disable(install, check, input, folder, ...source.el.querySelectorAll<HTMLButtonElement>('button'));
-      try { await operate('install', target(), owner, () => panel.querySelector('.extension-manual-install'), text => message(owner, 'manual', text), { manual: true }); }
+      try { await operate('install', target(), owner, () => panel.querySelector('.extension-manual-install'), text => message(owner, 'manual', text)); }
       catch (error) { if (!signal.aborted) problems.show(install, errorText(error)); }
       finally { lock.dispose(); }
     } });

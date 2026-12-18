@@ -2049,6 +2049,11 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 /* In dark mode the top light is a hint only, so the tiles stay flat against the dark surface. */
 :root[data-color-mode="dark"] :is(.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar)::after{background:linear-gradient(180deg,rgb(255 255 255/.05),rgb(255 255 255/0) 40%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.08)}
 :root[data-color-mode="dark"] :is(.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar){box-shadow:0 0 0 .5px var(--icon-edge),0 2px 6px -3px rgb(0 0 0/.5)}
+/* 图标还在加载的头像什么都不画(没有底、阴影和高光),只占位、能点;加载好再淡入。头像不能拖出去 */
+:is(.extension-avatar,.world-avatar)[data-state=loading]{background:none!important;box-shadow:none!important}
+:is(.extension-avatar,.world-avatar)[data-state=loading]::after{content:none}
+:is(.extension-avatar,.world-avatar)[data-state=loading] img{opacity:0}
+:is(.extension-avatar-image,.world-avatar img){transition:opacity var(--motion-slow) var(--motion-out);-webkit-user-drag:none;user-select:none}
 .world-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;color:var(--ink-soft);transition:transform var(--motion-fast) var(--motion-out),outline-color var(--motion-fast)}
 .world-avatar img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-fit:cover}
 /* Without its own icon a package shows the Cortico mark on the plain tile, framed like every other icon. */

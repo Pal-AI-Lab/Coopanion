@@ -2,7 +2,7 @@
  * 扩展市场的店面：切换条(发现、分类、榜单、全部，放在页签「扩展市场」右侧)与前三个页面。「全部」是原来的目录面板(搜索、筛选与卡片),
  * 挂在 `allRoot` 里，由调用方创建；店面经 `connect` 拿到它的 `MarketAccess`,读市场列表、开详情、装扩展。
  *
- * 这一版不做个性化：每个用户看到的货架相同，只由市场列表、两周下载统计与编辑内容(editorial.ts)决定。
+ * 这一版不做个性化：每个用户看到的货架相同，只由市场列表、下载统计与编辑内容(editorial.ts)决定。
  * 页面和榜单类型记在路由里(`section`、`chart`),返回与刷新都回到原处。
  */
 import { icon, type ConsoleIconName } from '../../../../base/ui/icons.ts';
@@ -12,9 +12,10 @@ import type { HitSort, ListedHit, MarketAccess } from '../index.ts';
 import { CATALOG_CATEGORY_IDS, inCatalogCategory, type CatalogCategory } from '../catalog.ts';
 import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
-import { loadStats } from './data.ts';
-import { CHART_KINDS, certified, chart, newPicks, recentUpdates, type ChartKind, type Stats } from './rank.ts';
-import { collections, heroStories, heroes, stories, type ArticleBlock } from './editorial.ts';
+import { CHART_KINDS, chart, ordered, recentUpdates, type ChartKind, type Stats } from './rank.ts';
+import { EMPTY_FEED, HERO_MAX, defaultShelves, dotSizes, heroStory, loadFeed, shuffled, type ArticleBlock, type Feed, type HeroEntry, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
+import { fallbackHero } from './fallback.ts';
+import { isSvgUrl } from './data.ts';
 import { CATEGORY_TONES, categoryArt } from './category-art.ts';
 import { pageSheet } from './sheet.ts';
 import { edgeArrow, edgeArrows } from './edges.ts';
@@ -39,12 +40,12 @@ const GLOW_BELOW = 220;
 const SHELF_SIZE = 12;
 /** 文章末尾「更多正在发生」列几篇。 */
 const MORE_STORIES = 4;
+/** 页面上一直没有位图加载出来时，SVG 头像最多等这么久就显示。 */
+const SVG_WAIT_MS = 1500;
 
 const isSection = (value: unknown): value is Section => SECTIONS.some(entry => entry.id === value);
 const isVideo = (src: string) => /\.(?:mp4|webm|m4v|mov)(?:[?#]|$)/i.test(src);
 const isChart = (value: unknown): value is ChartKind => CHART_KINDS.includes(value as ChartKind);
-/** 统计区间的结束时刻：新品与上升按它算，快照旧了也不会把新品算老。 */
-const windowEnd = (stats: Stats) => Date.parse(`${stats.to}T23:59:59Z`);
 /** 阅读时长：中日文按每分钟约 400 字，其他按每分钟约 220 个词。 */
 const readingMinutes = (text: string) => Math.max(1, Math.round(/[\u3040-\u30ff\u4e00-\u9fff]/.test(text) ? text.replace(/\s/g, '').length / 400 : text.split(/\s+/).filter(Boolean).length / 220));
 
@@ -85,6 +86,21 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     charts: keepScroll(pages.charts, 'market:charts', signal),
   };
   root.append(stage);
+  /**
+   * SVG 的头像(没有图标时的 Cortico 标志、SVG 图标)几乎马上就画出来，会比别的图片早露面。先藏着(storefront.css),
+   * 等页面上第一张位图或视频加载出来再一起显示；一直没有图片时(断网、没有图)SVG_WAIT_MS 后照常显示。只等一次。
+   */
+  root.dataset.sfMedia = 'wait';
+  let svgTimer = 0;
+  const mediaReady = () => {
+    if (root.dataset.sfMedia !== 'wait') return;
+    delete root.dataset.sfMedia;
+    win.clearTimeout(svgTimer);
+  };
+  const isRaster = (target: EventTarget | null) =>
+    target instanceof win.HTMLVideoElement || (target instanceof win.HTMLImageElement && !isSvgUrl(target.currentSrc || target.src));
+  for (const type of ['load', 'loadeddata']) root.addEventListener(type, event => { if (isRaster(event.target)) mediaReady(); }, { capture: true, signal });
+  lifecycle.add(() => win.clearTimeout(svgTimer));
   // 「正在发生」的文章：盖在页面区上面的整页(sheet.ts),路由里带 `story=` 时打开；返回和 Esc 退回上一篇
   const reader = pageSheet(doc, signal, root, 'sf-story-reader', { onToggle: open => { if (!open) playMedia(); }, onBack: () => leaveStory() });
   // 背景渗透：当前头图的模糊版从头图向四周铺到整页的边(标题、页签、切换条之下),在边上淡到透明。
@@ -92,24 +108,18 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const glow = ui.h('div', 'sf-glow'); glow.setAttribute('aria-hidden', 'true');
   page.prepend(glow); lifecycle.add(() => glow.remove());
   let heroBox: HTMLElement | undefined, glowFrame = 0;
-  /** 头图里当前那张的序号；头图的视频与背景渗透里的同一段视频只在它是当前张、发现页在显示时播放。 */
+  /** 头图里当前那张的序号；头图的视频只在它是当前张、发现页在显示时播放。 */
   let heroAt = 0;
   /**
-   * 只播当前头图的视频(和渗透层里同一段，对齐到同一时刻);别的张、离开发现页、窗口在后台或动效为「低」时暂停在当前帧。
+   * 只播当前头图的视频(背景渗透用封面图，不跟着播);别的张、离开发现页、窗口在后台或动效为「低」时暂停在当前帧。
    */
   function playMedia() {
     const live = !nav.hidden && !pages.discover.hidden && reader.el.hidden && doc.visibilityState === 'visible' && motionLevel(win) !== 'low';
-    const slides = pages.discover.querySelectorAll<HTMLElement>('.sf-hero');
-    const layers = glow.querySelectorAll<HTMLElement>('.sf-glow-img');
-    slides.forEach((slide, i) => {
-      const front = slide.querySelector<HTMLVideoElement>('.sf-hero-img video'), back = layers[i]?.querySelector('video');
-      for (const video of [front, back]) {
-        if (!video) continue;
-        if (live && i === heroAt) {
-          if (video === back && front) video.currentTime = front.currentTime;
-          if (video.paused) void video.play().catch(() => undefined);
-        } else if (!video.paused) video.pause();
-      }
+    pages.discover.querySelectorAll<HTMLElement>('.sf-hero').forEach((slide, i) => {
+      const video = slide.querySelector<HTMLVideoElement>('.sf-hero-img video');
+      if (!video) return;
+      if (live && i === heroAt) { if (video.paused) void video.play().catch(() => undefined); }
+      else if (!video.paused) video.pause();
     });
   }
   doc.addEventListener('visibilitychange', playMedia, { signal });
@@ -129,7 +139,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     glow.style.setProperty('--sf-seen', seen.toFixed(3));
   };
   const queueGlow = () => { if (!glowFrame) glowFrame = win.requestAnimationFrame(placeGlow); };
-  lifecycle.add(() => { for (const video of [...root.querySelectorAll('video'), ...glow.querySelectorAll('video')]) { video.pause(); video.removeAttribute('src'); video.load(); } });
+  lifecycle.add(() => { for (const video of root.querySelectorAll('video')) { video.pause(); video.removeAttribute('src'); video.load(); } });
   pages.discover.addEventListener('scroll', queueGlow, { passive: true, signal });
   win.addEventListener('resize', queueGlow, { signal });
   if (win.ResizeObserver) { const size = new win.ResizeObserver(queueGlow); size.observe(page); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
@@ -139,9 +149,16 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const title = (hit: ListedHit) => access!.title(hit);
   let section: Section | undefined;
   let chartKind: ChartKind = 'hot';
-  let stats: Stats | undefined, statsError = '', statsLoading = false, statsFor = '';
+  /** 画货架时的下载统计(`MarketAccess.trend`);市场数据读不到时没有，要统计的货架与榜单不出 */
+  let stats: Stats | undefined;
+  /** 编辑内容，接上市场后读一次 */
+  let feed: Feed = EMPTY_FEED;
   /** 上次画货架时的数据；变了才重画，只是安装状态变了时只换安装按钮。 */
-  let drawnKey = '';
+  /** 上次画的是哪一份：栏目、榜单、错误与列表(列表换了才是新的一份，统计跟着列表算)。编辑内容到了另外强制重画。 */
+  let drawn: readonly unknown[] = [];
+  /** 这次进发现页抽好的头图(打乱后最多 HERO_MAX 张);重画时沿用，离开市场或换到别的栏目再回来时重抽。`from` 是抽的时候在上的那些 */
+  let heroPick: { from: string; ids: string[] } | undefined;
+  let marketShown = false;
   /** 当前画着的安装按钮位，市场每次重画后换成新的按钮。 */
   let slots: { slot: HTMLElement; name: string }[] = [];
 
@@ -154,10 +171,15 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     glow.toggleAttribute('data-on', shown && !isSection(router.route.query.section) && !router.route.query.story);
     nav.hidden = !shown;
     queueGlow(); playMedia();
+    const entering = shown && !marketShown;
+    marketShown = shown;
     if (!shown) return;
     const { chart, ...rest } = router.route.query;
     const next: Section = isSection(rest.section) ? rest.section : 'discover';
     const changed = next !== section;
+    // 每次进发现页重新抽头图(读文章、退回来不算)
+    const reshuffle = next === 'discover' && (changed || entering) && !!heroPick;
+    if (reshuffle) heroPick = undefined;
     // `chart=` (from a 「查看榜单」 link) asks to show that chart once: the page scrolls there, and the address drops it, so
     // coming back later keeps the place the user scrolled to instead of jumping to the chart again.
     const toChart = next === 'charts' && isChart(chart);
@@ -165,7 +187,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     section = next;
     for (const [id, button] of navButtons) button.setAttribute('aria-current', id === next ? 'page' : 'false');
     for (const [id, page] of Object.entries(pages)) page.hidden = id !== next;
-    if (changed || toChart) draw(true);
+    if (changed || toChart || reshuffle) draw(true);
     syncReader();
   }
   lifecycle.own(router.onChange(sync));
@@ -173,26 +195,22 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   // ---------- 数据 ----------
   const hits = () => access?.hits()?.filter(hit => !hit.supersededBy);
   const byName = () => new Map((hits() ?? []).map(hit => [hit.name, hit]));
-  function requestStats() {
-    const list = hits();
-    if (!list?.length || statsLoading) return;
-    const key = list.map(hit => hit.name).join(',');
-    if (key === statsFor && (stats || statsError)) return;
-    statsLoading = true; statsError = ''; statsFor = key;
-    loadStats().then(
-      value => { stats = value; access?.setTrend({ ...value, end: windowEnd(value) }); },
-      (err: unknown) => { statsError = err instanceof Error ? err.message : String(err); },
-    ).finally(() => { statsLoading = false; if (!signal.aborted) draw(); });
-  }
-  const warned = (hit: ListedHit) => (hit.tags ?? []).some(id => access?.tags()[id]?.style === 'warning');
 
   // ---------- 小部件 ----------
   /**
    * 图片或视频(按扩展名),加载完成前是占位底色(高动态时带微光),加载后淡入；`fallback` 是主图加载不上时换用的图片。视频静音循环，由 `playMedia` 决定播不播。
    * `onShown(primary)` 在显示出来时调用，`primary` 表示显示的是 `src` 而不是 `fallback`。
    */
-  function picture(src: string | undefined, cls: string, fallback?: string, onShown?: (primary: boolean) => void) {
+  /**
+   * `lazyVideo`:视频先不下载，换到它(`preload` 改成 auto)或开始播时才取。`tint` 是加载前垫的底色(见 `tint`),
+   * `first` 是首屏最显眼的那张，马上、优先取。
+   */
+  interface PictureOptions { fallback?: string; onShown?: (primary: boolean) => void; lazyVideo?: boolean; tint?: string | readonly string[]; first?: boolean }
+  function picture(src: string | undefined, cls: string, { fallback, onShown, lazyVideo, tint: colors, first }: PictureOptions = {}) {
     const box = ui.h('span', `sf-img ${cls}`);
+    if (lazyVideo) box.dataset.lazy = '';
+    if (first) box.dataset.first = '';
+    tint(box, colors);
     fill(box, src, fallback, onShown);
     return box;
   }
@@ -202,22 +220,42 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     if (!src) { failed(); return; }
     if (isVideo(src)) {
       const video = ui.h('video');
-      video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'auto';
+      video.muted = true; video.loop = true; video.playsInline = true; video.preload = box.dataset.lazy === undefined ? 'auto' : 'none';
+      if (fallback && !isVideo(fallback)) video.poster = fallback;
       video.disablePictureInPicture = true; video.setAttribute('aria-hidden', 'true'); video.src = src;
       video.addEventListener('loadeddata', () => { shown(); playMedia(); }, { signal, once: true });
       video.addEventListener('error', failed, { signal, once: true });
       box.append(video);
     } else {
-      const img = ui.h('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = src;
+      // 首屏最显眼的那张(第一张头图)马上取、优先取;其余进视野再取
+      const img = ui.h('img'); img.alt = ''; img.decoding = 'async';
+      if (box.dataset.first !== undefined) { img.loading = 'eager'; img.fetchPriority = 'high'; } else img.loading = 'lazy';
+      img.src = src;
       img.addEventListener('load', shown, { signal, once: true });
       img.addEventListener('error', failed, { signal, once: true });
       box.append(img);
     }
   }
+  /**
+   * 图片下载完之前垫的底色:一个颜色是平铺,四个是 2×2(左上、右上、左下、右下)从四角晕开。
+   * 写在 `--sf-ph-color` / `--sf-ph` 上,微光(storefront.css)叠在它上面。
+   */
+  function tint(box: HTMLElement, colors: string | readonly string[] | undefined) {
+    // Core 已核对过格式;截图没算出颜色的是空串
+    const list = (typeof colors === 'string' ? [colors] : colors ?? []).filter(Boolean);
+    if (list.length === 1) box.style.setProperty('--sf-ph-color', list[0]!);
+    else if (list.length === 4) {
+      const corners = ['0 0', '100% 0', '0 100%', '100% 100%'];
+      box.style.setProperty('--sf-ph-color', `color-mix(in srgb, color-mix(in srgb, ${list[0]}, ${list[1]}), color-mix(in srgb, ${list[2]}, ${list[3]}))`);
+      box.style.setProperty('--sf-ph', list.map((c, i) => `radial-gradient(at ${corners[i]}, ${c}, transparent 70%)`).join(', '));
+    } else return;
+    box.dataset.tinted = '';
+  }
   /** 包的封面：有截图用截图，没有就用放大的图标叠在它自己的模糊底色上。 */
   function cover(hit: ListedHit, cls: string, shot = 0) {
-    const src = hit.screenshots?.[shot] ?? hit.screenshots?.[0];
-    if (src) return picture(src, cls);
+    const at = hit.screenshots?.[shot] ? shot : 0;
+    const src = hit.screenshots?.[at];
+    if (src) return picture(src, cls, { tint: hit.screenshotColors?.[at] || undefined });
     const box = ui.h('span', `sf-img sf-art ${cls}`); box.dataset.state = 'loaded';
     const glow = access!.avatar(hit); glow.classList.add('sf-art-glow');
     box.append(glow, access!.avatar(hit));
@@ -253,8 +291,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
    * 一条货架：标题、可选的「查看全部」,内容横向滚动；左右翻页和头图一样，是贴在两侧留白里的竖条。
    * `link` 时没有「查看全部」,标题本身带个箭头，点了做 `more`(榜单页)。
    */
-  function shelf(heading: string, items: HTMLElement[], opts: { sub?: string; more?: () => void; link?: boolean; cls?: string } = {}) {
+  function shelf(heading: string, items: HTMLElement[], opts: { sub?: string; more?: () => void; link?: boolean; cls?: string; tint?: string } = {}) {
     const box = ui.h('section', `sf-shelf ${opts.cls ?? ''}`);
+    // 有底色的货架放在一块淡淡的色底上，标题也带一点这个颜色
+    if (opts.tint) { box.classList.add('sf-panel'); box.style.setProperty('--sf-tint', opts.tint); }
     const head = ui.h('header', 'sf-shelf-head');
     const titles = ui.h('div', 'sf-shelf-titles');
     const h2 = ui.h('h2', 'sf-shelf-title');
@@ -292,11 +332,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     for (let i = 0; i < items.length; i += rows) { const col = ui.h('div', 'sf-column'); col.append(...items.slice(i, i + rows)); out.push(col); }
     return out;
   }
-  function problem(text: string, retry: () => void) {
-    const box = ui.h('div', 'sf-problem');
-    box.append(ui.h('span', '', text), ui.button(S.retry, { size: 'sm', onClick: retry }));
-    return box;
-  }
 
   // ---------- 发现 ----------
   function drawDiscover() {
@@ -304,7 +339,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const keep = page.scrollTop;
     const content = ui.h('div', 'sf-discover-content');
     page.replaceChildren(content); glow.replaceChildren(); heroBox = undefined;
-    if (!list && access?.failure()) { content.append(ui.h('p', 'sf-problem', access.failure())); return; }
+    // 读不到市场时也先放兜底头图，离线时页面上起码有东西
+    if (!list && access?.failure()) { content.append(heroCarousel([fallbackHero()]), ui.h('p', 'sf-problem', access.failure())); return; }
     if (!list) {
       const hero = ui.h('div', 'sf-hero is-bone'); hero.append(bone('sf-bone-fill'));
       const row = ui.h('div', 'sf-shelf-row'); row.append(...Array.from({ length: 3 }, () => { const card = ui.h('div', 'sf-story is-bone'); card.append(bone('sf-bone-fill')); return card; }));
@@ -313,41 +349,55 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       return;
     }
     const named = byName(), now = Date.now();
-    // 头图
-    const heroList = heroes().map(entry => ({ entry, hit: named.get(entry.package) })).filter((pair): pair is { entry: typeof pair.entry; hit: ListedHit } => !!pair.hit);
-    if (heroList.length) content.append(heroCarousel(heroList));
-    // 正在发生：编辑写的专题、作者的活动，加最近两周有更新说明的新版本；点开是文章
-    const storyCards = happenings(list, named, now).map(storyCard);
-    if (storyCards.length) content.append(shelf(S.stories, storyCards, { cls: 'sf-stories' }));
-    // 主题合集：前两个之后插 Coo 认证，再接剩下的
-    const themed = collections().map(collection => {
-      const members = collection.packages.map(name => named.get(name)).filter((hit): hit is ListedHit => !!hit);
-      return members.length ? shelf(collection.title, columns(members.map(hit => lockup(hit)), 2), { sub: collection.subtitle, cls: 'sf-lockups' }) : undefined;
-    }).filter((box): box is HTMLElement => !!box);
-    content.append(...themed.slice(0, 2));
-    const coo = certified(list, stats).slice(0, SHELF_SIZE);
-    if (coo.length) content.append(shelf(S.certified, coo.map(hit => featureTile(hit)), { more: () => { access!.showCatalog({ certified: true }); go('all'); }, cls: 'sf-tiles sf-certified' }));
-    content.append(...themed.slice(2));
-    // 热门榜、本周新品精选：要两周统计
-    if (stats) {
-      const end = windowEnd(stats);
-      const top = chart('hot', list, stats, end, SHELF_SIZE);
-      if (top.length) content.append(shelf(S.hot, columns(top.map((entry, i) => lockup(entry.hit, i + 1)), 3), { more: () => go('charts', { chart: 'hot' }), cls: 'sf-lockups sf-chart' }));
-      const picks = newPicks(list, stats, end, warned, 8);
-      if (picks.length) content.append(shelf(S.newPicks, picks.map(hit => featureTile(hit)), { cls: 'sf-tiles' }));
-    } else if (statsError) content.append(problem(S.statsFailed(statsError), retryStats));
-    else {
-      const lines = ui.h('div', 'sf-shelf-row'); lines.append(...columns(lockupBones(9), 3));
-      content.append(bone('sf-bone-title'), lines);
+    // 头图固定在最上面;其余货架按布局排，没有布局时用默认顺序
+    content.append(heroCarousel(liveHeroes(named)));
+    for (const spec of feed.pages?.discover ?? defaultShelves(feed, S.certified)) {
+      const box = shelfFor(spec, list, named, now);
+      if (box) content.append(box);
     }
     page.scrollTop = keep; queueGlow();
   }
-  function retryStats() { statsError = ''; statsFor = ''; draw(true); requestStats(); }
+
+  /** 布局里的一个货架；没有内容(或需要下载统计而还没有)时不画。认不出的类型不画。 */
+  function shelfFor(spec: Shelf, list: ListedHit[], named: Map<string, ListedHit>, now: number): HTMLElement | undefined {
+    const end = stats?.end ?? now;
+    const look = { sub: spec.subtitle, tint: spec.tint };
+    switch (spec.type) {
+      case 'happening': {
+        // 正在发生：开发者的稿子(头图里的除外)、作者的活动，加最近一段有更新说明的新版本；点开是文章
+        const kinds = spec.kinds;
+        const cards = happenings(list, named, now).filter(item => !kinds || kinds.includes(item.kind)).map(storyCard);
+        return cards.length ? shelf(spec.title ?? S.stories, cards, { ...look, cls: 'sf-stories' }) : undefined;
+      }
+      case 'collection': {
+        const members = spec.packages.map(name => named.get(name)).filter((hit): hit is ListedHit => !!hit);
+        return members.length ? row(spec.title, members, spec.style, look) : undefined;
+      }
+      case 'chart': {
+        const top = chart(spec.chart, list, stats, end, SHELF_SIZE).map(entry => entry.hit);
+        return top.length ? row(spec.title ?? (spec.chart === 'hot' ? S.hot : S.charts[spec.chart]), top, spec.style, { ...look, more: () => go('charts', { chart: spec.chart }) }) : undefined;
+      }
+      case 'packages': {
+        const q = spec.query, sort = q.sort ?? 'hot';
+        const pool = list.filter(hit => (!q.certified || hit.certified) && (!q.official || hit.official) && (q.tags ?? []).every(tag => hit.tags?.includes(tag)));
+        const picked = ordered(sort, pool, stats, end).slice(0, q.limit ?? 9);
+        const more = () => { access!.showCatalog({ certified: q.certified, official: q.official, tags: q.tags, ...CHART_CATALOG[sort] }); go('all'); };
+        return picked.length ? row(spec.title, picked, spec.style, { ...look, more }) : undefined;
+      }
+      default: return undefined;
+    }
+  }
+  /** 一排包，按样式画：两行小条、大卡片、带名次的三行小条。 */
+  function row(heading: string, hits: ListedHit[], style: ShelfStyle, opts: { sub?: string; tint?: string; more?: () => void }) {
+    if (style === 'tiles') return shelf(heading, hits.map(hit => featureTile(hit)), { ...opts, cls: 'sf-tiles' });
+    if (style === 'ranked') return shelf(heading, columns(hits.map((hit, i) => lockup(hit, i + 1)), 3), { ...opts, cls: 'sf-lockups sf-chart' });
+    return shelf(heading, columns(hits.map(hit => lockup(hit)), 2), { ...opts, cls: 'sf-lockups' });
+  }
 
   /**
    * 取头图上文字底下那一块的平均颜色：毛玻璃用它当底色(`--sf-hero-tint`),亮的话字换深色(is-light)。
    * 按图在头图里实际露出的样子(铺满、图片的焦点在 50% 30%)取文字块所在的那一块，缩成小图来算。
-   * 别的站的图不让读像素时，用允许跨站的副本再试；还是不行就当暗图，底色用黑。
+   * 媒体都经本机服务端(market-file)或随客户端打包，同源，读得到像素；读不到时(画布被禁用)留着封面底色算的那个。
    */
   function measureHero(slide: HTMLElement, copy: HTMLElement, media: HTMLImageElement | HTMLVideoElement | null) {
     if (!media) return;
@@ -376,42 +426,52 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       slide.style.setProperty('--sf-hero-tint', `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`);
       slide.classList.toggle('is-light', (.2126 * r + .7152 * g + .0722 * b) / 255 > .6);
     };
-    try { apply(read(media)); return; } catch { /* 跨站的图不让读，下面换副本 */ }
-    if (media instanceof HTMLVideoElement) return;
-    const probe = new win.Image(); probe.crossOrigin = 'anonymous';
-    probe.addEventListener('load', () => { try { apply(read(probe)); } catch { /* 当暗处理 */ } }, { signal, once: true });
-    probe.src = media.currentSrc || media.src;
+    try { apply(read(media)); } catch { /* 留着封面底色算的 */ }
   }
   /**
    * 头图轮播。头图上只写编辑的文字，左下角垫一块模糊；点头图打开它连着的那篇文章。背景渗透的各层放进页面上的 `glow`。
    */
-  function heroCarousel(list: { entry: ReturnType<typeof heroes>[number]; hit: ListedHit }[]) {
+  function heroCarousel(entries: HeroEntry[]) {
+    const named = byName();
+    const list = entries.map(entry => ({ entry, name: entry.package ? (named.get(entry.package) ? title(named.get(entry.package)!) : '') : entry.author?.name ?? '' }));
     const stage = ui.h('section', 'sf-hero-stage');
     const box = ui.h('div', 'sf-hero-box');
     const track = ui.h('div', 'sf-hero-track');
     const dots = ui.h('div', 'sf-hero-dots');
-    let at = 0;
-    const slides = list.map(({ entry, hit }, i) => {
+    let at = 0, dotStart = 0;
+    const slides = list.map(({ entry, name }, i) => {
       const slide = ui.h('article', 'sf-hero');
-      const open = ui.h('button', 'sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', `${entry.title} · ${title(hit)}`); open.dataset.story = entry.story;
-      open.addEventListener('click', () => openStory(entry.story, 'hero'), { signal });
+      // 封面到之前，毛玻璃先用封面左下角(文字所在)的底色
+      if (entry.posterColors?.[2]) slide.style.setProperty('--sf-hero-tint', entry.posterColors[2]);
+      const open = ui.h('button', 'sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', name ? `${entry.title} · ${name}` : entry.title); open.dataset.story = entry.id;
+      open.addEventListener('click', () => openStory(entry.id, 'hero'), { signal });
       const copy = ui.h('div', 'sf-hero-copy');
-      copy.append(ui.h('span', 'sf-hero-eyebrow', entry.eyebrow), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
-      const art = picture(entry.media ?? hit.screenshots?.[0], 'sf-hero-img', hit.screenshots?.[0], () => measureHero(slide, copy, art.querySelector('img, video')));
+      copy.append(...entry.eyebrow ? [ui.h('span', 'sf-hero-eyebrow', entry.eyebrow)] : [], ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
+      // 头图轮播一次只露一张：只有第一张的视频马上下载，别的换到时再取
+      const art = picture(entry.video ?? entry.poster, 'sf-hero-img', { fallback: entry.poster, onShown: () => measureHero(slide, copy, art.querySelector('img, video')), lazyVideo: i > 0, tint: entry.posterColors, first: i === 0 });
       slide.append(art, ui.h('span', 'sf-hero-veil'), open, copy);
       const dot = ui.h('button', 'sf-hero-dot'); dot.type = 'button'; dot.setAttribute('aria-label', entry.title);
       dot.addEventListener('click', () => show(i), { signal });
       dots.append(dot);
       return slide;
     });
-    const layers = list.map(({ entry, hit }) => { const layer = picture(entry.media ?? hit.screenshots?.[0], 'sf-glow-img', hit.screenshots?.[0]); glow.append(layer); return layer; });
+    // 背后的光晕先用封面的底色铺上,封面到了再换成封面
+    const layers = list.map(({ entry }, i) => { const layer = picture(entry.poster, 'sf-glow-img', { tint: entry.posterColors, first: i === 0 }); glow.append(layer); return layer; });
     function show(i: number) {
       at = (i + slides.length) % slides.length;
       track.style.setProperty('--sf-at', String(at));
       slides.forEach((slide, j) => { slide.inert = j !== at; });
+      const video = slides[at]!.querySelector('video');
+      if (video && video.preload === 'none') video.preload = 'auto';
       layers.forEach((layer, j) => layer.classList.toggle('is-current', j === at));
       heroAt = at; playMedia();
-      [...dots.children].forEach((dot, j) => dot.setAttribute('aria-current', j === at ? 'true' : 'false'));
+      // 最多 DOTS_SHOWN 个正常大小的点；还有更多的那一边用小点、更小的点提示
+      const sizes = dotSizes(slides.length, at, dotStart);
+      dotStart = sizes.start;
+      [...dots.children].forEach((dot, j) => {
+        dot.setAttribute('aria-current', j === at ? 'true' : 'false');
+        (dot as HTMLElement).dataset.size = String(sizes.sizes[j]);
+      });
     }
     track.append(...slides);
     box.append(track);
@@ -420,22 +480,58 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     show(0);
     return stage;
   }
+  /**
+   * 这次进发现页显示的头图：在上的开发者头图(挂的扩展要在市场列表里)打乱顺序、最多 HERO_MAX 张，同一次进来里重画不变；
+   * 一张都没有时是内置的兜底头图。
+   */
+  /**
+   * 稿子挂在谁名下：挂扩展的要在列表里(`hit`,署名与安装用它),不挂扩展的要有作者(`author`);都不成时不显示。
+   */
+  const attach = (story: { package?: string; author?: PostAuthor }, named: Map<string, ListedHit>): { hit: ListedHit } | { author: PostAuthor } | undefined => {
+    if (story.package) { const hit = named.get(story.package); return hit && { hit }; }
+    return story.author && { author: story.author };
+  };
+  function liveHeroes(named: Map<string, ListedHit>): HeroEntry[] {
+    const live = feed.heroes.filter(entry => attach(entry, named));
+    const from = live.map(entry => entry.id).sort().join(' ');
+    if (heroPick?.from !== from) heroPick = { from, ids: shuffled(live.map(entry => entry.id)).slice(0, HERO_MAX) };
+    const picked = heroPick.ids.map(id => live.find(entry => entry.id === id)).filter((entry): entry is HeroEntry => !!entry);
+    return picked.length ? picked : [fallbackHero()];
+  }
+  /** 稿子的署名：挂扩展的是扩展，不挂的是作者。 */
+  const byline = (item: { hit?: ListedHit; author?: PostAuthor }) => (item.hit ? title(item.hit) : item.author?.name ?? '');
+  const bylineAvatar = (item: { hit?: ListedHit; author?: PostAuthor }) => (item.hit ? access!.avatar(item.hit) : access!.avatarImage(item.author?.avatar));
   /** 「正在发生」的条目：卡片和文章共用。 */
-  interface Happening { id: string; hit: ListedHit; kind: 'story' | 'event' | 'update'; title: string; body: string; note?: string; article?: ArticleBlock[] }
+  /** 挂扩展的有 `hit`(署名与安装用它),不挂扩展的稿子有 `author`。 */
+  interface Happening { id: string; hit?: ListedHit; author?: PostAuthor; kind: 'story' | 'event' | 'update'; title: string; body: string; note?: string; cover?: string; coverColors?: string[]; article?: ArticleBlock[] }
+  /** 活动的截止时间按本机时区写到分钟；秒不是 0 时也写上秒。 */
+  const endsAt = (iso: string) => {
+    const at = new Date(iso);
+    return at.toLocaleString(doc.documentElement.lang || undefined, { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', ...at.getSeconds() ? { second: '2-digit' } : {} });
+  };
+  /** 一篇稿子(「正在发生」的或头图的)对应的条目;挂不上(见 `attach`)时 undefined。 */
+  function happening(story: StoryEntry, named: Map<string, ListedHit>): Happening | undefined {
+    const owner = attach(story, named);
+    return owner && {
+      id: story.id, ...owner, kind: story.kind, title: story.title, body: story.body,
+      ...story.kind === 'event' && story.ends ? { note: S.eventEnds(endsAt(story.ends)) } : {}, ...story.cover ? { cover: story.cover } : {}, ...story.coverColors ? { coverColors: story.coverColors } : {}, article: story.article,
+    };
+  }
   function happenings(list: ListedHit[], named: Map<string, ListedHit>, now: number): Happening[] {
-    // An event's last day is a date on the reader's calendar: it goes at their midnight, not UTC's.
-    const today = new Date(now - new Date(now).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
     const out: Happening[] = [];
-    for (const story of stories()) {
-      const hit = named.get(story.package);
-      if (!hit || (story.ends && story.ends < today)) continue;
-      out.push({ id: story.id, hit, kind: story.kind, title: story.title, body: story.body, ...story.ends ? { note: S.eventEnds(story.ends) } : {}, article: story.article });
+    for (const story of feed.stories) {
+      // 页面开着时跨过了上线或下架时间
+      if ((story.starts && Date.parse(story.starts) > now) || (story.ends && Date.parse(story.ends) <= now)) continue;
+      const item = happening(story, named);
+      if (item) out.push(item);
     }
     for (const hit of recentUpdates(list, stats, now, 4))
       out.push({ id: `update:${hit.name}`, hit, kind: 'update', title: title(hit), body: hit.description, note: `${S.updated(hit.version)} · ${hit.date!.slice(0, 10)}` });
     return out;
   }
   /** 卡片上不放安装按钮：点开先读文章，文章里再装。 */
+  /** 稿子用自己的封面；最近更新的条目用包的第一张截图。 */
+  const itemCover = (item: Happening, cls: string) => (item.cover || !item.hit ? picture(item.cover ?? '', cls, { tint: item.coverColors }) : cover(item.hit, cls));
   function storyCard(item: Happening) {
     const card = ui.h('article', 'sf-story');
     const open = ui.h('button', 'sf-story-open'); open.type = 'button'; open.setAttribute('aria-label', item.title); open.dataset.story = item.id;
@@ -443,8 +539,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const copy = ui.h('div', 'sf-story-copy');
     copy.append(ui.h('span', 'sf-story-kind', S.storyKind[item.kind]), ui.h('h3', 'sf-story-title', item.title), ui.h('p', 'sf-story-body', item.body), ...item.note ? [ui.h('span', 'sf-story-note', item.note)] : []);
     const app = ui.h('div', 'sf-story-app');
-    app.append(access!.avatar(item.hit), ui.h('span', 'sf-story-name', title(item.hit)));
-    card.append(cover(item.hit, 'sf-story-img', 1), open, copy, app);
+    app.append(bylineAvatar(item), ui.h('span', 'sf-story-name', byline(item)));
+    card.append(itemCover(item, 'sf-story-img'), open, copy, app);
     return card;
   }
 
@@ -469,7 +565,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /** 头图的文章和「正在发生」的条目合在一起找。 */
   function readable(list: ListedHit[], named: Map<string, ListedHit>, now: number) {
     const shelf = happenings(list, named, now);
-    const fixed = heroStories().flatMap((story): Happening[] => { const hit = named.get(story.package); return hit ? [{ id: story.id, hit, kind: story.kind, title: story.title, body: story.body, article: story.article }] : []; });
+    // 兜底头图的文章不管在不在显示都能打开(地址可能是从兜底头图点进来时留下的)
+    const fixed = [...feed.heroes, fallbackHero()].map(heroStory).flatMap(story => happening(story, named) ?? []);
     return { shelf, all: [...shelf, ...fixed] };
   }
   /** 按路由开关文章；市场列表还没到时先不开，到了再开；找不到这篇就回到发现页。 */
@@ -482,11 +579,12 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       return;
     }
     if (id === readerId && reader.isOpen) return;
+    // 列表还没到(连不上时要等到超时)也先按空列表找：不挂扩展的稿子(比如内置的兜底头图)用不着列表，马上打开；
+    // 挂扩展的找不到就等列表到了再找
     const list = hits();
-    if (!list) return;
-    const { shelf, all } = readable(list, byName(), Date.now());
+    const { shelf, all } = readable(list ?? [], byName(), Date.now());
     const item = all.find(entry => entry.id === id);
-    if (!item) { trail = []; router.replace(['world'], { view: 'market' }); return; }
+    if (!item) { if (list) { trail = []; router.replace(['world'], { view: 'market' }); } return; }
     const opening = !reader.isOpen;
     // 接着读下一篇、退回上一篇，或从发现页重新开始一串
     const at = trail.findIndex(entry => entry.id === id);
@@ -523,32 +621,37 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const head = ui.h('header', 'sf-article-cover');
     const copy = ui.h('div', 'sf-article-headline');
     copy.append(ui.h('span', 'sf-article-kind', S.storyKind[item.kind]), ui.h('h1', 'sf-article-title', item.title), ui.h('p', 'sf-article-dek', item.body));
-    head.append(cover(hit, 'sf-article-img', item.kind === 'update' ? 0 : 1), ui.h('span', 'sf-article-veil'), copy);
+    head.append(itemCover(item, 'sf-article-img'), ui.h('span', 'sf-article-veil'), copy);
 
-    const blocks = item.article ?? updateArticle(hit);
-    const words = blocks.map(block => 'text' in block ? block.text : block.kind === 'steps' ? block.items.join('') : block.kind === 'facts' ? block.items.map(f => f.value).join('') : '').join('') + item.body;
-    const byline = ui.h('div', 'sf-article-byline');
-    const by = ui.h('button', 'sf-article-by'); by.type = 'button';
+    const blocks = item.article ?? (hit ? updateArticle(hit) : []);
+    const words = blocks.map(block => 'text' in block ? block.text : block.kind === 'steps' || block.kind === 'list' ? block.items.join('') : block.kind === 'facts' ? block.items.map(f => f.value).join('') : '').join('') + item.body;
+    // 署名：挂扩展的点开扩展详情、右边是安装；不挂扩展的只写作者，没有安装
+    const line = ui.h('div', 'sf-article-byline');
+    const by = ui.h(hit ? 'button' : 'div', 'sf-article-by');
+    if (by instanceof win.HTMLButtonElement) by.type = 'button';
     const who = ui.h('span', 'sf-article-who');
-    who.append(ui.h('span', 'sf-article-app', title(hit)), ui.h('span', 'sf-article-meta', [hit.author, item.note, S.readingTime(readingMinutes(words))].filter(Boolean).join(' · ')));
-    by.append(access!.avatar(hit), who);
-    by.addEventListener('click', () => access!.open(hit), { signal });
-    byline.append(by, getSlot(hit));
+    who.append(ui.h('span', 'sf-article-app', byline(item)), ui.h('span', 'sf-article-meta', [hit?.author, item.note, S.readingTime(readingMinutes(words))].filter(Boolean).join(' · ')));
+    by.append(bylineAvatar(item), who);
+    if (hit) { by.addEventListener('click', () => access!.open(hit), { signal }); line.append(by, getSlot(hit)); }
+    else line.append(by);
 
     const body = ui.h('div', 'sf-article-body');
     for (const block of blocks) {
-      const node = blockNode(hit, block);
+      const node = blockNode(block);
       if (node) body.append(node);
     }
 
     const end = ui.h('aside', 'sf-article-end');
-    const card = ui.h('div', 'sf-article-card');
-    const open = ui.h('button', 'sf-article-card-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
-    open.addEventListener('click', () => access!.open(hit), { signal });
-    const text = ui.h('div', 'sf-article-card-text');
-    text.append(ui.h('span', 'sf-article-card-label', S.inThisStory), ui.h('strong', 'sf-article-card-name', title(hit)), ui.h('p', 'sf-article-card-desc', hit.description));
-    card.append(open, access!.avatar(hit), text, getSlot(hit));
-    end.append(card);
+    // 挂扩展的文章结尾放扩展卡
+    if (hit) {
+      const card = ui.h('div', 'sf-article-card');
+      const open = ui.h('button', 'sf-article-card-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
+      open.addEventListener('click', () => access!.open(hit), { signal });
+      const text = ui.h('div', 'sf-article-card-text');
+      text.append(ui.h('span', 'sf-article-card-label', S.inThisStory), ui.h('strong', 'sf-article-card-name', title(hit)), ui.h('p', 'sf-article-card-desc', hit.description));
+      card.append(open, access!.avatar(hit), text, getSlot(hit));
+      end.append(card);
+    }
     if (others.length) {
       const more = ui.h('nav', 'sf-article-more'); more.setAttribute('aria-label', S.moreStories);
       more.append(ui.h('h2', 'sf-article-more-title', S.moreStories));
@@ -556,39 +659,50 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
         const row = ui.h('button', 'sf-article-next'); row.type = 'button';
         const words = ui.h('span', 'sf-article-next-text');
         words.append(ui.h('span', 'sf-article-next-kind', S.storyKind[other.kind]), ui.h('span', 'sf-article-next-title', other.title));
-        row.append(cover(other.hit, 'sf-article-next-img', other.kind === 'update' ? 0 : 1), words, icon(doc, 'chevron-right'));
+        row.append(itemCover(other, 'sf-article-next-img'), words, icon(doc, 'chevron-right'));
         row.addEventListener('click', () => openStory(other.id, 'more'), { signal });
         more.append(row);
       }
       end.append(more);
     }
-    box.append(head, byline, body, end);
+    box.append(head, line, body, ...end.childElementCount ? [end] : []);
     return box;
   }
   /** 新版本的文章：说明在包详情的「更新说明」里，这里放一句话和截图，再领去详情。 */
   function updateArticle(hit: ListedHit): ArticleBlock[] {
     return [
       { kind: 'lede', text: hit.description },
-      ...(hit.screenshots ?? []).slice(0, 3).map((_, shot): ArticleBlock => ({ kind: 'figure', shot })),
+      ...(hit.screenshots ?? []).slice(0, 3).map((src): ArticleBlock => ({ kind: 'image', src })),
       { kind: 'p', text: S.updateNotes },
     ];
   }
-  function blockNode(hit: ListedHit, block: ArticleBlock): HTMLElement | undefined {
+  /** 一段文字：有 `runs` 时外部链接画成链接，在系统浏览器里打开(只认 https)。 */
+  function rich(el: HTMLElement, text: string, runs?: TextRun[]) {
+    if (!runs) { el.textContent = text; return el; }
+    for (const run of runs) {
+      if (run.href && /^https:\/\//.test(run.href)) {
+        const link = ui.h('a', 'sf-article-link', run.text); link.href = run.href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        el.append(link);
+      } else el.append(run.text);
+    }
+    return el;
+  }
+  function blockNode(block: ArticleBlock): HTMLElement | undefined {
     switch (block.kind) {
-      case 'lede': return ui.h('p', 'sf-article-lede', block.text);
+      case 'lede': return rich(ui.h('p', 'sf-article-lede'), block.text, block.runs);
       case 'h': return ui.h('h2', 'sf-article-h', block.text);
-      case 'p': return ui.h('p', 'sf-article-p', block.text);
-      case 'quote': { const quote = ui.h('blockquote', 'sf-article-quote'); quote.append(ui.h('p', '', block.text)); return quote; }
+      case 'p': return rich(ui.h('p', 'sf-article-p'), block.text, block.runs);
+      case 'quote': { const quote = ui.h('blockquote', 'sf-article-quote'); quote.append(rich(ui.h('p'), block.text, block.runs)); return quote; }
       case 'steps': {
         const list = ui.h('ol', 'sf-article-steps');
-        // 「写入：把……」这样的一步，冒号前的词加粗
-        for (const item of block.items) {
-          const li = ui.h('li'), split = /^([^：:]{1,16})[：:]\s*(.+)$/s.exec(item);
+        // 「写入：把……」这样的一步，冒号前的词加粗(带链接的一步不拆)
+        block.items.forEach((item, i) => {
+          const li = ui.h('li'), runs = block.itemRuns?.[i], split = runs?.some(run => run.href) ? null : /^([^：:]{1,16})[：:]\s*(.+)$/s.exec(item);
           const words = ui.h('span');
-          if (split) words.append(ui.h('strong', '', split[1]), split[2]); else words.textContent = item;
+          if (split) words.append(ui.h('strong', '', split[1]), split[2]); else rich(words, item, runs);
           li.append(words);
           list.append(li);
-        }
+        });
         return list;
       }
       case 'facts': {
@@ -596,14 +710,18 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
         for (const item of block.items) { const row = ui.h('div', 'sf-article-fact'); row.append(ui.h('dt', '', item.label), ui.h('dd', '', item.value)); facts.append(row); }
         return facts;
       }
-      case 'figure': {
-        const src = hit.screenshots?.[block.shot];
-        if (!src) return undefined;
+      case 'list': {
+        const list = ui.h('ul', 'sf-article-list');
+        block.items.forEach((item, i) => list.append(rich(ui.h('li'), item, block.itemRuns?.[i])));
+        return list;
+      }
+      case 'image': {
         const figure = ui.h('figure', 'sf-article-figure');
-        figure.append(picture(src, 'sf-article-shot'));
+        figure.append(picture(block.src, 'sf-article-shot', { tint: block.color }));
         if (block.caption) figure.append(ui.h('figcaption', '', block.caption));
         return figure;
       }
+      default: return undefined;
     }
   }
   function featureTile(hit: ListedHit) {
@@ -642,7 +760,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   let chartScroll = false;
   /**
    * 榜单页：四个榜单上下排，每个是一排横着翻的大卡片(名次、大图标、名字、一句话、指标、安装)。
-   * 下载榜要两周统计，统计没到时那几排先放灰块；好评榜只看投票，不等统计。
+   * 下载榜要下载统计，统计没到时那几排先放灰块；好评榜只看投票，不等统计。
    */
   function drawCharts() {
     const page = pages.charts, list = hits();
@@ -651,13 +769,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     page.replaceChildren(content);
     if (!list && access?.failure()) { content.append(ui.h('p', 'sf-problem', access.failure())); return; }
     for (const kind of CHART_KINDS) {
-      const needsStats = kind !== 'rated';
       const opts = { more: () => { access!.showCatalog(CHART_CATALOG[kind]); go('all'); }, link: true, cls: 'sf-rank-shelf' };
       let box: HTMLElement;
-      if (!list || (needsStats && !stats && !statsError)) box = shelf(S.charts[kind], rankBones(), opts);
-      else if (needsStats && !stats) { box = shelf(S.charts[kind], [], opts); box.append(problem(S.statsFailed(statsError), retryStats)); }
+      if (!list) box = shelf(S.charts[kind], rankBones(), opts);
       else {
-        const ranked = chart(kind, list, stats, stats ? windowEnd(stats) : Date.now(), CHART_SIZE);
+        const ranked = chart(kind, list, stats, stats?.end ?? Date.now(), CHART_SIZE);
         box = shelf(S.charts[kind], ranked.map(({ hit }, i) => rankCard(hit, i + 1)), opts);
         if (!ranked.length) box.append(ui.h('p', 'sf-empty', S.chartEmpty));
       }
@@ -696,11 +812,15 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
 
   // ---------- 重画 ----------
   function draw(force = false) {
-    if (!section || section === 'all') return;
     const list = hits();
-    const key = `${section}|${access?.failure() ?? ''}|${list ? list.length + (list[0]?.name ?? '') + (list.at(-1)?.name ?? '') : '-'}|${stats ? stats.to : statsError ? 'x' : '-'}`;
-    if (!force && key === drawnKey) { refreshSlots(); return; }
-    drawnKey = key;
+    // 有内容可画了才开始计时：在这之前是骨架，没有头像。「全部」页也算，它的头像同样等着
+    if ((list || access?.failure()) && !svgTimer && root.dataset.sfMedia === 'wait') svgTimer = win.setTimeout(mediaReady, SVG_WAIT_MS);
+    if (!section || section === 'all') return;
+    stats = access?.trend();
+    // 列表没变时 access.hits() 给的是同一个数组(统计跟着列表算)
+    const now = [section, access?.failure(), access?.hits()];
+    if (!force && now.every((v, i) => v === drawn[i])) { refreshSlots(); return; }
+    drawn = now;
     slots = slots.filter(({ slot }) => slot.isConnected && !pages[section!].contains(slot));
     if (section === 'discover') drawDiscover();
     else if (section === 'categories') drawCategories();
@@ -711,9 +831,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     nav, allRoot: pages.all, stage,
     connect(own) {
       access = own;
-      const stop = own.subscribe(() => { requestStats(); draw(); syncReader(); });
+      const stop = own.subscribe(() => { draw(); syncReader(); });
       lifecycle.add(() => { stop(); });
-      requestStats(); sync(); draw(true);
+      sync(); draw(true);
+      void loadFeed(signal).then(value => { if (signal.aborted) return; feed = value; draw(true); syncReader(); });
     },
   };
 }

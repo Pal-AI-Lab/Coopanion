@@ -1,3 +1,4 @@
+import type { ArticleBlock } from './editorial.ts';
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
@@ -11,7 +12,6 @@ export const S: Partial<typeof en> = {
   eventEnds: (date: string) => `Bis ${date}`,
   updated: (version: string) => `Auf v${version} aktualisiert`,
   hot: 'Beliebt',
-  newPicks: 'Neu diese Woche',
   certified: 'Coo-zertifiziert',
   categoryHints: {
     chat: 'Mit Coo in QQ, WeChat und anderen Chat-Apps sprechen',
@@ -27,11 +27,26 @@ export const S: Partial<typeof en> = {
   },
   charts: { hot: 'Beliebt', rising: 'Im Aufwind', new: 'Neu', rated: 'Top bewertet' },
   chartEmpty: 'Noch keine Erweiterungen in diesen Charts.',
-  statsFailed: (error: string) => `Download-Statistik nicht verfügbar: ${error}`,
   readingTime: (n: number) => `${n} Min. Lesezeit`,
   inThisStory: 'In diesem Artikel',
   moreStories: 'Mehr, was gerade los ist',
   back: 'Zurück',
   updateNotes: 'Was sich in dieser Version geändert hat, steht in den Versionshinweisen auf der Detailseite.',
-  retry: 'Erneut versuchen',
+  fallbackHero: {
+    author: 'Coopanion',
+    eyebrow: "Cortico-Erweiterungsmarkt",
+    title: "Bring Coo etwas Neues bei",
+    subtitle: "Hier findest du die Erweiterungen der Community – und deine kann auch ins Rampenlicht.",
+    article: [
+      { kind: 'lede', text: "Der Cortico-Erweiterungsmarkt listet die auf npm veröffentlichten Cortico-Erweiterungen: Worlds bringen Coo in Chat-Apps, Spiele und Livestreams, Anbieter lassen Coo andere Modelle nutzen. Der Markt wird jede halbe Stunde abgeglichen; installieren und loslegen." },
+      { kind: 'h', text: "Woher die Inhalte auf „Entdecken“ kommen" },
+      { kind: 'list', items: ["Titelbild und „Gerade los“: Vorstellungen und Aktionen von Erweiterungsautoren, nach redaktioneller Prüfung veröffentlicht und standardmäßig 30 Tage sichtbar.", "Sammlungen: von der Redaktion ausgewählte Erweiterungen.", "Ranglisten und Regale wie „Im Aufwind“: automatisch nach Downloads, Bewertungen und Updates sortiert."] },
+      { kind: 'image', src: 'coo-submit', caption: "Einreichen heißt: einen Ordner im Index-Repository anlegen und einen Pull Request öffnen" },
+      { kind: 'h', text: "So reichst du ein" },
+      { kind: 'steps', items: ["Vorbereiten: ein Titelbild in 1920×1080 (WebP, höchstens 250 KB) und den Text auf Chinesisch und Englisch als Markdown; optional ein stummes Loop-Video bis 8 Sekunden und ein paar Bilder.", "Einreichen: lege im Repository cortico-extensions unter editorial/posts/ einen Ordner an, nimm _template als Vorlage und öffne einen Pull Request.", "Prüfung: Format und Größen prüft ein automatischer Check, Inhalt und externe Links liest die Redaktion; nach dem Merge ist der Beitrag innerhalb einer halben Stunde online.", "Verlängern: Start und Ende kannst du selbst festlegen, sonst bleibt der Beitrag 30 Tage ab dem Merge. 7 Tage vor dem Ende erinnert dich ein Issue – antworte einfach mit dem neuen Enddatum."] },
+      { kind: 'h', text: "Tipps für einen guten Beitrag" },
+      { kind: 'list', items: ["Unten links liegt der Titel über dem Titelbild – setz das Motiv in die Mitte oder nach rechts.", "Sag im ersten Satz, was Coo mit der Erweiterung kann.", "Zeig die Erweiterung im echten Einsatz statt Bildschirme voller Text.", "Bei Aktionen: Termine, Teilnahme und Preise in eine Tabelle.", "Keine Preise, Werbung oder Links, die Leser woandershin locken, und kein Schlechtreden anderer Erweiterungen."] },
+      { kind: 'p', text: "Format, Größen und Prüfregeln stehen im Leitfaden für Einreichungen.", runs: [{ text: "Format, Größen und Prüfregeln stehen im " }, { text: "Leitfaden für Einreichungen", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "." }] },
+    ] as ArticleBlock[],
+  },
 };

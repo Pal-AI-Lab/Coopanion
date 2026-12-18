@@ -1,16 +1,23 @@
 /**
- * 榜单要的两周下载统计与首次发布时间。演示版读 scratch/market-redesign/storefront-feed.ts(不入库) 生成的快照(feed.ts);
- * 正式版由索引仓的 Action 定时生成同样的数据，经 GitHub Pages 与 npm 镜像下发，页面只读这一份文件。
- * 页面不直接连 npm 下载统计：带 scope 的包只能一个一个问，几十个请求就会被限流(429)。
+ * 榜单要的下载统计：市场列表里每个包的 `downloads.recent`(最近一段)、`downloads.previous`(再往前一段)与首次发布时间，
+ * 窗口在搜索回应的 `index.window`。索引仓的 Action 每次扫描时按 npm 的逐日下载量算好，页面不再自己问 npm;
+ * 一段几天也由它定，这里从窗口的日期读出来。
  */
-import { FEED } from './feed.ts';
+import type { MarketIndexView, SearchHitView } from '../index.ts';
 import type { Stats } from './rank.ts';
 
-export function loadStats(): Promise<Stats> {
+/** 地址指的是 SVG(`…/x.svg`,或市场文件 `market-file?path=a%2F….svg`):头像据此等页面上第一张位图到了再显示。 */
+export const isSvgUrl = (src: string) => /\.svg(\?|#|$)|%2[Ff][^&]*\.svg/.test(src);
+
+/** 没有窗口(市场数据读不到、列表退回 npm 搜索)时是 undefined:榜单与按热门、上升排序都不出。 */
+export function statsOf(hits: readonly Pick<SearchHitView, 'name' | 'downloads' | 'created'>[], window: MarketIndexView['window']): Stats | undefined {
+  if (!window) return undefined;
   const recent = new Map<string, number>(), previous = new Map<string, number>(), created = new Map<string, string>();
-  for (const [name, late, early, first] of FEED.packages) {
-    recent.set(name, late); previous.set(name, early);
-    if (first) created.set(name, first);
+  for (const hit of hits) {
+    recent.set(hit.name, hit.downloads.recent ?? 0);
+    previous.set(hit.name, hit.downloads.previous ?? 0);
+    if (hit.created) created.set(hit.name, hit.created);
   }
-  return Promise.resolve({ from: FEED.from, to: FEED.to, recent, previous, created });
+  const days = Math.round((Date.parse(window.to) - Date.parse(window.from)) / 86_400_000) + 1;
+  return { days, end: Date.parse(`${window.to}T23:59:59Z`), recent, previous, created };
 }

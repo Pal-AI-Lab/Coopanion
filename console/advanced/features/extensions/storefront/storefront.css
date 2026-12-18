@@ -49,7 +49,10 @@
 .sf-empty{margin:24px 0;color:var(--ink-dim);font-size:13px}
 
 /* 图片和视频：加载完成前是占位底色，加载后淡入 */
-.sf-img{display:block;overflow:hidden;background-color:var(--sheet-2)}
+/* SVG 头像(Cortico 标志、SVG 图标)等页面上第一张位图到了再淡入(index.ts 的 mediaReady);藏着时整块不画，仍能点 */
+:is(.sf-stage,.sf-story-reader) .extension-avatar{transition:opacity var(--motion-slow) var(--motion-out)}
+[data-sf-media=wait] :is(.sf-stage,.sf-story-reader) .extension-avatar:is([data-state=mark],[data-svg]){opacity:0}
+.sf-img{display:block;overflow:hidden;background-color:var(--sf-ph-color,var(--sheet-2));background-image:var(--sf-ph,none)}
 .sf-img :is(img,video){display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--motion-slow) var(--motion-out)}
 .sf-img[data-state=loaded] :is(img,video){opacity:1}
 .sf-img[data-state=failed] img{display:none}
@@ -65,8 +68,9 @@
 .sf-bone-avatar{flex:none;width:48px;height:48px;border-radius:28%}
 .sf-bone-line{width:72%;height:11px}
 .sf-bone-line.is-short{width:40%}
-@keyframes sf-shimmer{from{background-position:150% 0}to{background-position:-50% 0}}
-:root[data-motion="high"] :is(.sf-bone,.sf-img:not([data-state],.sf-glow-img)){background-image:linear-gradient(100deg,transparent 25%,color-mix(in srgb,var(--sheet) 75%,transparent) 50%,transparent 75%);background-size:200% 100%;animation:sf-shimmer 1.4s linear infinite}
+@keyframes sf-shimmer{from{background-position:150% 0,0 0}to{background-position:-50% 0,0 0}}
+/* 微光叠在底色(--sf-ph)上面 */
+:root[data-motion="high"] :is(.sf-bone,.sf-img:not([data-state],.sf-glow-img)){background-image:linear-gradient(100deg,transparent 25%,color-mix(in srgb,var(--sheet) 75%,transparent) 50%,transparent 75%),var(--sf-ph,linear-gradient(transparent,transparent));background-size:200% 100%,100% 100%;animation:sf-shimmer 1.4s linear infinite}
 
 /* ---------- 发现 ---------- */
 .sf-discover-content{display:flex;flex-direction:column;gap:52px;padding-top:8px;container:sf-discover/inline-size}
@@ -85,8 +89,9 @@
 /* 扩展详情页开着时渗透熄掉，和打开文章时一样 */
 .featureslot-world[data-detail]>.sf-glow[data-on][data-hero]{opacity:0}
 .sf-glow-img{position:absolute;inset:-80px;background:none;opacity:0;filter:blur(64px) saturate(1.5);transition:opacity 500ms var(--motion-out)}
-.sf-glow-img.is-current[data-state=loaded]{opacity:.55}
-:root[data-color-mode="dark"] .sf-glow-img.is-current[data-state=loaded]{opacity:.45}
+.sf-glow-img[data-tinted]{background-color:var(--sf-ph-color);background-image:var(--sf-ph)}
+.sf-glow-img.is-current:is([data-state=loaded],[data-tinted]){opacity:.55}
+:root[data-color-mode="dark"] .sf-glow-img.is-current:is([data-state=loaded],[data-tinted]){opacity:.45}
 .sf-hero-box{position:relative;overflow:clip;border-radius:18px;box-shadow:0 0 0 .5px rgb(0 0 0/.06)}
 .sf-hero-track{display:grid;grid-auto-flow:column;grid-auto-columns:100%;transform:translateX(calc(var(--sf-at,0) * -100%));transition:transform 420ms var(--motion-out)}
 /* 头图按自己的宽度定高(1120:620),页面区最宽(1120px)时 620px,窄时不低于 250px */
@@ -109,9 +114,13 @@
 .sf-hero-sub{margin:0;font-size:13.5px;line-height:1.5;opacity:.8}
 /* 第几张：底部正中的一排点；头图窄到和文字挤在一起时不显示 */
 .sf-hero-dots{position:absolute;z-index:3;left:50%;bottom:16px;display:flex;gap:7px;padding:6px 9px;border-radius:999px;transform:translateX(-50%);background:rgb(0 0 0/.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.sf-hero-dot{width:6px;height:6px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.45);cursor:pointer;transition:background-color var(--motion-fast)}
+.sf-hero-dot{width:6px;height:6px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.45);cursor:pointer;transition:background-color var(--motion-fast),width var(--motion-fast),height var(--motion-fast),margin var(--motion-fast)}
 .sf-hero-dot:hover{background:rgb(255 255 255/.75)}
 .sf-hero-dot[aria-current=true]{background:#fff}
+/* 超过 5 张时：窗口外挨着的一个点小一号、再往外一个更小，其余收起(index.ts 的 dotSizes) */
+.sf-hero-dot[data-size="1"]{width:4px;height:4px;margin:1px 0}
+.sf-hero-dot[data-size="2"]{width:2.5px;height:2.5px;margin:1.75px 0}
+.sf-hero-dot[data-size="3"]{display:none}
 @container (max-width:760px){
   .sf-hero-dots{display:none}
   .sf-hero-copy{right:32px;max-width:none}
@@ -212,10 +221,10 @@
 .sf-tile-foot .sf-lockup-name{display:block;white-space:nowrap;text-overflow:ellipsis}
 
 /* Coo 认证：带底色的一块，里面是和「本周新品精选」一样的应用卡片 */
-.sf-certified{padding:0 22px 24px;border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--extension-badge) 12%,transparent),color-mix(in srgb,var(--extension-badge) 3%,transparent))}
-.sf-certified .sf-shelf-head{padding-top:22px}
-.sf-certified .sf-edge-arrow{--sf-edge-out:22px}
-.sf-certified .sf-shelf-title{color:color-mix(in srgb,var(--extension-badge) 70%,var(--ink))}
+.sf-panel{padding:0 22px 24px;border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--sf-tint) 12%,transparent),color-mix(in srgb,var(--sf-tint) 3%,transparent))}
+.sf-panel .sf-shelf-head{padding-top:22px}
+.sf-panel .sf-edge-arrow{--sf-edge-out:22px}
+.sf-panel .sf-shelf-title{color:color-mix(in srgb,var(--sf-tint) 70%,var(--ink))}
 
 /* ---------- 分类(index.ts 的 drawCategories;图形在 category-art.ts) ----------
    一块一块的卡片：上面一块色块，里面是基本形的构成，会被色块边缘裁掉一部分；下面写名字和一句话。
@@ -331,10 +340,13 @@
 
 /* 署名：扩展、作者、截止或版本、阅读时长；右边装 */
 .sf-article-byline{display:flex;align-items:center;gap:12px;margin:22px 0 0;padding-bottom:20px;border-bottom:1px solid var(--line)}
-.sf-article-by{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sf-article-by{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+button.sf-article-by{cursor:pointer}
 .sf-article-by:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:10px}
 .sf-article-by>.extension-avatar{flex:none;width:40px;height:40px}
-.sf-article-by:hover .sf-article-app{color:var(--accent)}
+button.sf-article-by:hover .sf-article-app{color:var(--accent)}
+.sf-article-link{color:var(--accent);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.sf-article-link:hover{text-decoration-thickness:2px}
 .sf-article-who{display:grid;gap:2px;flex:1;min-width:0}
 .sf-article-app{font-size:14.5px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sf-article-meta{font-size:12.5px;color:var(--ink-dim)}
@@ -353,6 +365,8 @@
 .sf-article-quote{margin:14px 0 30px;padding:0 12px;text-align:center}
 .sf-article-quote::before{content:'“';display:block;height:34px;font:700 56px/1 Georgia,serif;color:var(--accent)}
 .sf-article-quote p{margin:0;font-size:21px;line-height:1.55;font-weight:650;color:var(--ink);text-wrap:balance}
+.sf-article-list{margin:0 0 22px;padding-left:1.4em;display:grid;gap:6px;font-size:16px;line-height:1.8;color:color-mix(in srgb,var(--ink) 86%,var(--ink-soft))}
+.sf-article-list li::marker{color:var(--accent)}
 .sf-article-steps{counter-reset:sf-step;display:grid;gap:10px;margin:6px 0 26px;padding:0;list-style:none}
 .sf-article-steps li{counter-increment:sf-step;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:14px;padding:12px 16px;border-radius:12px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2);font-size:14.5px;line-height:1.6;color:var(--ink)}
 .sf-article-steps li strong{font-weight:700;margin-right:.5em}

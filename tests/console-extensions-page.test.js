@@ -63,6 +63,25 @@ const DETAIL = {
   installed: false,
 };
 const LIFE = { deployment: 'this-deployment', bootId: 'boot-1', ready: true };
+/** `GET /api/extensions/feed`:Core 按界面语言取好的编辑内容。 */
+const FEED = {
+  heroes: [{
+    id: 'hero-parlor', package: 'cortico-world-parlor', eyebrow: '编辑推荐', title: '和 Coo 坐上同一张牌桌', subtitle: '鲸语茶室：斗地主、象棋、狼人杀。',
+    poster: '/api/extensions/market-file?path=a%2F1111111111111111.webp',
+    article: [{ kind: 'lede', text: '今晚，和 Coo 同桌来一局。' }, { kind: 'p', text: 'Coo 在牌桌上会聊天、出牌。' }],
+  }],
+  stories: [{
+    id: 'bottle', package: 'cortico-world-bottle', kind: 'story', title: '和 Coo 共用一个匿名信箱', body: '漂流瓶：你写信，Coo 回信。',
+    cover: '/api/extensions/market-file?path=a%2F2222222222222222.webp',
+    article: [
+      { kind: 'lede', text: '有些话不想当面说，写下来就好。' },
+      { kind: 'image', src: '/api/extensions/market-file?path=a%2F3333333333333333.webp', caption: '写一封信' },
+      { kind: 'list', items: ['匿名', '可撤回'] },
+      { kind: 'quote', text: '私人原信和回音，分别授权共读。' },
+    ],
+  }],
+  collections: [],
+};
 let calls = [];
 /** The layout the page sent last. */
 const lastLayout = () => calls.filter(call => call.url === '/api/worlds/layout' && call.method === 'POST').at(-1)?.body;
@@ -94,10 +113,12 @@ function stub(over = {}) {
     }
     else if (u.startsWith('/api/extensions/search'))
       body = over.hits ?? (u.includes('kind=provider') ? { hits: [] } : HITS);
+    else if (u === '/api/extensions/feed') body = over.feed ?? FEED;
     else if (u === '/api/extensions/check') {
       const payload = JSON.parse(init.body);
       status = over.checkStatus ?? 200;
-      body = status === 200 ? { name: payload.target.name ?? 'local-mod', version: payload.target.version ?? '1.0.0', kind: payload.kind } : { error: '扩展实际类型为 provider，请切换到对应分类。' };
+      const name = payload.target.name ?? 'local-mod', risk = over.risk?.[name];
+      body = status === 200 ? { name, version: payload.target.version ?? '1.0.0', kind: payload.kind, ...(risk ? { risk } : {}) } : { error: '扩展实际类型为 provider，请切换到对应分类。' };
     }
     else if (u === '/api/extensions/install') {
       status = over.installStatus ?? 200;
@@ -578,14 +599,14 @@ describe('arrangeHits', () => {
     expect(sorted).toEqual(['positive', 'z-zero', 'a-unknown', 'b-unknown']);
     expect(arrangeHits(hits, opts({ minDownloads: 1 })).shown.map(h => h.name)).toEqual(['positive']);
   });
-  it('sorts as the charts do: two-week downloads, rising only for packages a month old, and votes by their lower bound', () => {
+  it('sorts as the charts do: the window\'s downloads, rising only for packages a month old, and votes by their lower bound', () => {
     const day = 86_400_000, end = Date.parse('2026-12-16T23:59:59Z'), at = days => new Date(end - days * day).toISOString();
     const hits = [hit({ name: 'old-steady', rating: { up: 40, down: 4 } }), hit({ name: 'old-climbing', rating: { up: 2, down: 0 } }), hit({ name: 'fresh', rating: { up: 0, down: 0 } })];
     const trend = {
       recent: new Map([['old-steady', 900], ['old-climbing', 300], ['fresh', 2000]]),
       previous: new Map([['old-steady', 800], ['old-climbing', 30], ['fresh', 0]]),
       created: new Map([['old-steady', at(200)], ['old-climbing', at(90)], ['fresh', at(5)]]),
-      end,
+      days: 14, end,
     };
     const order = sort => arrangeHits(hits, opts({ sort, trend, pageSize: 10 })).shown.map(h => h.name);
     expect(order('hot')).toEqual(['fresh', 'old-steady', 'old-climbing']);
@@ -850,14 +871,6 @@ describe('extension card and history controls', () => {
     const actions = [...document.querySelectorAll('.extension-version-action')];
     expect(actions.length).toBeGreaterThan(0);
     expect(actions.every(action => action.disabled)).toBe(true);
-  });
-  it('leaves the 0.0.0-stage placeholder out of the version history and its count', async () => {
-    stub({ detail: { ...DETAIL, versionCount: 5, history: [...DETAIL.history, { version: '0.0.0-stage', date: '2026-06-01T00:00:00.000Z' }] } });
-    const { root } = mount(); await flush();
-    filterMarket(root, 'found');
-    cardOf(root, 'found-mod').click(); await flush();
-    expect([...document.querySelectorAll('.extension-version-action')].map(action => action.dataset.version)).toEqual(['3.1.0', '3.0.0']);
-    expect(document.body.textContent).not.toContain('0.0.0-stage');
   });
 });
 
@@ -1412,8 +1425,11 @@ describe('World library and catalog', () => {
     expect(reader.hidden).toBe(false);
     expect(reader.querySelector('.sf-article-title').textContent).toBe('和 Coo 共用一个匿名信箱');
     expect(reader.querySelector('.sf-article-body .sf-article-quote')).not.toBe(null);
-    // The screenshot the article refers to is missing, so that figure is left out.
-    expect(reader.querySelector('.sf-article-figure')).toBe(null);
+    // The post brings its own cover and pictures; nothing comes from the package's screenshots.
+    expect(shelf.querySelector('.sf-story-img img')?.getAttribute('src')).toBe(FEED.stories[0].cover);
+    expect(reader.querySelector('.sf-article-figure img')?.getAttribute('src')).toBe(FEED.stories[0].article[1].src);
+    expect(reader.querySelector('.sf-article-figure figcaption').textContent).toBe('写一封信');
+    expect([...reader.querySelectorAll('.sf-article-list li')].map(li => li.textContent)).toEqual(['匿名', '可撤回']);
     expect(reader.querySelectorAll('.sf-get').length).toBe(2);
     // Opened here, so Escape steps back in history (async in jsdom) to the market.
     const before = window.location.hash;
@@ -1466,6 +1482,188 @@ describe('World library and catalog', () => {
     await back();
     expect(window.location.hash).not.toContain('story=');
     expect(reader.hidden).toBe(true);
+  });
+  it('shows at most ten heroes in a random order picked again on each visit, with at most five full-size dots', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' }];
+    const heroes = Array.from({ length: 12 }, (_, i) => ({ ...FEED.heroes[0], id: `hero-${i}`, title: `头图 ${i}` }));
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, heroes } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const shown = () => [...root.querySelectorAll('.sf-hero-open')].map(button => button.dataset.story);
+    const first = shown();
+    expect(first).toHaveLength(10);
+    expect(new Set(first).size).toBe(10);
+    const dots = [...root.querySelectorAll('.sf-hero-dot')];
+    expect(dots).toHaveLength(10);
+    expect(dots.map(dot => dot.dataset.size)).toEqual(['0', '0', '0', '0', '0', '1', '2', '3', '3', '3']);
+    // a redraw on the same visit keeps the order
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories' }); await hash();
+    let changed = false;
+    for (let i = 0; i < 8 && !changed; i++) {
+      ctx.router.navigate(['world'], { view: 'market', section: 'charts' }); await hash();
+      ctx.router.navigate(['world'], { view: 'market' }); await hash();
+      changed = shown().join() !== first.join();
+    }
+    expect(changed).toBe(true);
+  });
+  it('shows the built-in fallback hero when no hero is up, and opens it as an article without an install button', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, heroes: [] } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    expect(root.querySelectorAll('.sf-hero')).toHaveLength(1);
+    expect(root.querySelector('.sf-hero-title').textContent).toBe('让 Coo 学会新本事');
+    expect(root.querySelector('.sf-hero-dots')).toBe(null);
+    root.querySelector('.sf-hero-open[data-story="_market-guide"]').click(); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.hidden).toBe(false);
+    expect(reader.querySelector('.sf-article-app').textContent).toBe('Coopanion');
+    expect(reader.querySelector('.sf-article-by').tagName).toBe('DIV');
+    expect(reader.querySelector('.sf-get')).toBe(null);
+    expect(reader.querySelector('.sf-article-card')).toBe(null);
+    const link = reader.querySelector('.sf-article-link');
+    expect(link.getAttribute('href')).toBe('https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.md');
+    expect(link.target).toBe('_blank');
+    expect(link.parentElement.textContent).toBe('格式、尺寸和审稿标准见投稿指南。');
+  });
+  it('opens the fallback hero article from the address at once while the market list is still on its way (offline, waiting for the timeout)', async () => {
+    stub(); const original = globalThis.fetch;
+    let answer;
+    const late = new Promise(resolve => { answer = resolve; });
+    vi.stubGlobal('fetch', (url, init) => String(url).startsWith('/api/extensions/search') ? late
+      : String(url) === '/api/extensions/feed' ? Promise.resolve(new Response(JSON.stringify({ error: 'offline' }), { status: 503 })) : original(url, init));
+    window.history.replaceState(null, '', '#/world?view=market');
+    const context = mkCtx({ worlds: true, extensions: true, worldActivation: true, restart: true, supervised: true }); lives.push(context.lifecycle);
+    mountWorlds(context.ctx); await flush();
+    const { root } = context;
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    // 地址里已经带着这篇(从历史记录退回来、重新打开页面),列表还在路上
+    context.ctx.router.navigate(['world'], { view: 'market', story: '_market-guide' }); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.hidden).toBe(false);
+    expect(reader.querySelector('.sf-article-app').textContent).toBe('Coopanion');
+    answer(new Response(JSON.stringify({ error: 'offline' }), { status: 503 })); await flush();
+    expect(reader.hidden).toBe(false);
+  });
+  it('shows SVG avatars after a moment when the page opens on All and no picture loads', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱', icon: undefined }];
+    const { root } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const gate = root.querySelector('[data-sf-media]');
+    expect(gate?.dataset.sfMedia).toBe('wait');
+    await new Promise(resolve => setTimeout(resolve, 1600));
+    expect(gate.dataset.sfMedia).toBeUndefined();
+  });
+  it('shows a post without a package under its author, and notes the end time only on events', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
+    const stories = [
+      { ...FEED.stories[0], id: 'guide', package: undefined, author: { name: '市场编辑部', avatar: '/api/extensions/market-file?path=a%2F6666666666666666.webp' }, ends: '2099-01-01T00:00Z',
+        article: [{ kind: 'p', text: '看文档。', runs: [{ text: '看' }, { text: '文档', href: 'https://example.com/docs' }, { text: '。' }] }, { kind: 'p', text: '坏链接', runs: [{ text: '坏链接', href: 'javascript:alert(1)' }] }] },
+      { ...FEED.stories[0], id: 'party', kind: 'event', ends: '2099-06-15T12:00:30Z' },
+      { ...FEED.stories[0], id: 'gone', ends: '2000-01-01T00:00Z' },
+    ];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, stories } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const shelf = root.querySelector('.sf-stories');
+    const cards = [...shelf.querySelectorAll('.sf-story')];
+    expect(cards.map(card => card.querySelector('.sf-story-open').dataset.story)).toEqual(['guide', 'party']);
+    expect(cards[0].querySelector('.sf-story-name').textContent).toBe('市场编辑部');
+    expect(cards[0].querySelector('.extension-avatar-image').getAttribute('src')).toBe(stories[0].author.avatar);
+    expect(cards[0].querySelector('.sf-story-note')).toBe(null);
+    expect(cards[1].querySelector('.sf-story-note').textContent).toMatch(/^截至 2099\D+6\D+15/);
+    // 截止时间精确到秒，秒不是 0 时写上秒
+    expect(cards[1].querySelector('.sf-story-note').textContent).toMatch(/:00:30/);
+    cards[0].querySelector('.sf-story-open').click(); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.querySelector('.sf-get')).toBe(null);
+    expect([...reader.querySelectorAll('.sf-article-link')].map(a => a.getAttribute('href'))).toEqual(['https://example.com/docs']);
+    expect([...reader.querySelectorAll('.sf-article-p')].map(p => p.textContent)).toEqual(['看文档。', '坏链接']);
+  });
+  it('puts each picture\'s color under it until it loads, keeps avatars empty until theirs loads, and fetches the first hero first', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱', icon: '/i/bottle.webp' },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' },
+    ];
+    const colors = ['#111111', '#222222', '#333333', '#444444'];
+    const feed = {
+      ...FEED,
+      heroes: [{ ...FEED.heroes[0], posterColors: colors }],
+      stories: [{ ...FEED.stories[0], coverColors: colors, article: [{ kind: 'image', src: '/i/figure.webp', color: '#abcdef' }] }],
+    };
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const hero = root.querySelector('.sf-hero-img');
+    expect(hero.style.getPropertyValue('--sf-ph')).toContain('radial-gradient(at 0 0, #111111');
+    expect(hero.querySelector('img').loading).toBe('eager');
+    expect(root.querySelector('.sf-glow-img').hasAttribute('data-tinted')).toBe(true);
+    const card = root.querySelector('.sf-story[data-story], .sf-story');
+    expect(root.querySelector('.sf-story-img').style.getPropertyValue('--sf-ph')).toContain('#444444');
+    // An avatar draws nothing until its icon loads (no frame, no color), and it cannot be dragged out.
+    const icon = card.querySelector('.extension-avatar-image');
+    expect(icon.closest('.extension-avatar').dataset.state).toBe('loading');
+    expect(icon.style.backgroundColor).toBe('');
+    expect(icon.draggable).toBe(false);
+    icon.dispatchEvent(new Event('load'));
+    expect(icon.closest('.extension-avatar').dataset.state).toBe('loaded');
+    icon.dispatchEvent(new Event('error'));
+    expect(card.querySelector('.extension-avatar').dataset.state).toBe('mark');
+    root.querySelector('.sf-story-open[data-story="bottle"]').click(); await hash();
+    const figure = root.querySelector('.sf-story-reader .sf-article-shot');
+    expect(figure.style.getPropertyValue('--sf-ph-color')).toBe('#abcdef');
+    expect(figure.querySelector('img').loading).toBe('lazy');
+  });
+  it('keeps SVG avatars hidden until the first picture loads, or for a moment when none does', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱', icon: '/api/extensions/market-file?path=a%2F0123456789abcdef.svg' },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' },
+    ];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const gate = root.querySelector('[data-sf-media]');
+    expect(gate?.dataset.sfMedia).toBe('wait');
+    expect(gate.querySelector('.sf-stage .extension-avatar-default')).not.toBe(null);
+    // An SVG icon loading does not count; the first raster picture does.
+    gate.querySelector('.extension-avatar-image[src*=".svg"]').dispatchEvent(new Event('load'));
+    expect(gate.dataset.sfMedia).toBe('wait');
+    root.querySelector('.sf-hero-img img').dispatchEvent(new Event('load'));
+    expect(gate.dataset.sfMedia).toBeUndefined();
+  });
+  it('orders the shelves after the hero as the layout says, repeats a type, tints a shelf, picks packages by a query, and skips shelves it does not know', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱', tags: ['game'] },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌', tags: ['game'], certified: true },
+      { ...HITS.hits[1], tags: [] },
+    ];
+    const pages = { discover: [
+      { type: 'packages', title: '游戏', subtitle: '都带游戏标签', style: 'tiles', query: { tags: ['game'], sort: 'rated' } },
+      { type: 'happening' },
+      { type: 'spotlight', package: 'cortico-world-parlor' },
+      { type: 'collection', id: 'pair', title: '一对', subtitle: '两个', packages: ['cortico-world-parlor', 'cortico-world-bottle'], style: 'ranked' },
+      { type: 'packages', title: 'Coo 认证', style: 'tiles', tint: '#3f7cff', query: { certified: true } },
+      // Only events: there are none, so the shelf is left out.
+      { type: 'happening', kinds: ['event'], title: '限时活动' },
+      { type: 'happening', kinds: ['story'], title: '开发者说' },
+    ] };
+    const rated = hits.map((hit, i) => ({ ...hit, rating: { up: 10 - i * 3, down: 0, comments: 0 } }));
+    const { root, ctx } = await openWorlds({ hits: { hits: rated, index: { tags: { game: { label: '游戏' } } } }, feed: { ...FEED, pages } });
+    ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    const shelves = [...root.querySelectorAll('.sf-discover-content > .sf-shelf')];
+    expect(shelves.map(box => box.querySelector('.sf-shelf-title').textContent)).toEqual(['游戏', '正在发生', '一对', 'Coo 认证', '开发者说']);
+    expect(shelves[3].classList.contains('sf-panel')).toBe(true);
+    expect(shelves[3].style.getPropertyValue('--sf-tint')).toBe('#3f7cff');
+    expect([...shelves[3].querySelectorAll('.sf-tile-open')].map(button => button.getAttribute('aria-label'))).toEqual(['鲸语茶室']);
+    expect(shelves[0].classList.contains('sf-panel')).toBe(false);
+    expect([...shelves[4].querySelectorAll('.sf-story-open')].map(button => button.dataset.story)).toEqual(['bottle']);
+    // Only packages with every tag in the query, in the chart's order, drawn as tiles.
+    expect(shelves[0].classList.contains('sf-tiles')).toBe(true);
+    expect([...shelves[0].querySelectorAll('.sf-tile-open')].map(button => button.getAttribute('aria-label'))).toEqual(['漂流瓶', '鲸语茶室']);
+    expect([...shelves[2].querySelectorAll('.sf-lockup')].map(row => row.dataset.rank)).toEqual(['1', '2']);
+    // 「查看全部」 opens the catalog with the same tags and order.
+    shelves[0].querySelector('.sf-more').click(); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(root.querySelector('.world-catalog-actions select').value).toBe('rating');
+    expect([...root.querySelectorAll('.world-catalog .extension-market-card')].map(card => card.dataset.name).sort()).toEqual(['cortico-world-bottle', 'cortico-world-parlor']);
   });
   it('filters the catalog by installation state and resets it with clear filters', async () => {
     const { root } = await openWorlds({ hits: { hits: HITS.hits.slice(0, 2) } });
@@ -2331,36 +2529,39 @@ describe('comment replies', () => {
 describe('risk warning before adding', () => {
   const index = { tags: { unsafe: { label: '不安全', style: 'warning', hint: '模型能借它执行任意命令。' }, game: { label: '游戏' } } };
   const hits = { hits: [{ ...HITS.hits[0], tags: ['unsafe', 'game'], note: '能读写任意文件', displayName: '搜到的扩展' }, ...HITS.hits.slice(1)], index };
+  // The check answers with the risk, read from the market data on the server, not from the listed card.
+  const risk = { 'found-mod': { warnings: [{ id: 'unsafe', label: '不安全', hint: '模型能借它执行任意命令。' }], note: '能读写任意文件' } };
   const dialog = () => [...document.querySelectorAll('.modal')].at(-1);
   const press = text => buttons(dialog()).find(node => node.textContent.trim() === text).click();
   const added = () => calls.filter(call => call.url === '/api/extensions/install');
   it('asks with the risk tags and the note before adding from a card, and adds nothing when declined', async () => {
-    stub({ hits }); const { root } = mount(); await flush();
+    stub({ hits, risk }); const { root } = mount(); await flush();
     filterMarket(root, 'found');
     const control = () => cardOf(root, '搜到的扩展').querySelector('.extension-get');
     control().click(); await flush();
+    expect(calls.filter(call => call.url === '/api/extensions/check')).toHaveLength(1);
     expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
     expect(dialog().textContent).toContain('「搜到的扩展」');
-    // Only the warning-style tags, each with what it means; then the index's note.
+    // Each warning tag with what it means; then the official note.
     expect([...dialog().querySelectorAll('.extension-risk-tags li')].map(row => row.textContent)).toEqual(['不安全模型能借它执行任意命令。']);
     expect([...dialog().querySelectorAll('.extension-risk-note > *')].map(node => node.textContent)).toEqual(['官方注释', '能读写任意文件']);
     press('取消'); await flush();
-    expect(calls.some(call => call.url === '/api/extensions/check')).toBe(false);
     expect(added()).toHaveLength(0);
     expect(control().disabled).toBe(false);
     control().click(); await flush(); press('仍要添加'); await flush();
     expect(added().map(call => call.body)).toEqual([{ name: 'found-mod', version: '3.1.0' }]);
   });
-  it('asks nothing before a manual install, even of a package with risk tags', async () => {
-    stub({ hits }); const { root } = mount(); await flush();
+  it('asks before a manual install by name too, since the check knows the package without the list', async () => {
+    stub({ hits: { hits: [], index: { tags: {} } }, risk }); const { root } = mount(); await flush();
     const fold = root.querySelector('.world-manual'); fold.open = true; fold.dispatchEvent(new Event('toggle'));
     const input = root.querySelector('.world-manual input'); input.value = 'found-mod'; input.dispatchEvent(new Event('input'));
     root.querySelector('.extension-manual-install').click(); await flush();
-    expect(document.querySelector('.modal')).toBe(null);
+    expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
+    press('仍要添加'); await flush();
     expect(added()).toHaveLength(1);
   });
   it('asks once, with the risk warning, when adding an earlier release of a package not yet installed', async () => {
-    stub({ hits }); const { root } = mount(); await flush();
+    stub({ hits, risk }); const { root } = mount(); await flush();
     filterMarket(root, 'found');
     cardOf(root, '搜到的扩展').click(); await flush();
     document.querySelector('.extension-version-action[data-version="3.0.0"]').click(); await flush();

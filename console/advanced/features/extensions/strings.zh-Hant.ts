@@ -54,7 +54,7 @@ export const S: Partial<typeof en> = {
     certified: "依認證",
     rating: '依評分',
     downloads: '依近 30 天下載量',
-    hot: '依近兩週下載量',
+    hot: '依近期下載量',
     rising: '依上升速度',
     date: '依最近發布',
     name: '依名稱',

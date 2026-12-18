@@ -307,12 +307,17 @@ export function mountWorlds(ctx: FeatureContext): void {
   }
 
 
-  /** Packages without an icon, or whose icon fails to load, show the Cortico mark. */
+  /**
+   * Packages without an icon, or whose icon fails to load, show the Cortico mark. While the icon loads the box draws nothing
+   * (`data-state="loading"`, styles.css) but keeps its place and stays clickable.
+   */
   function avatar(item: WorldLibraryItem): HTMLElement {
     const box = ui.h('span', 'world-avatar');
-    const fallback = () => { box.classList.add('is-default'); box.replaceChildren(brandMark(doc)); };
+    const fallback = () => { delete box.dataset.state; box.classList.add('is-default'); box.replaceChildren(brandMark(doc)); };
     if (item.extension?.icon) {
       const img = ui.h('img'); img.alt = ''; img.draggable = false; img.src = iconUrl(item.extension.name, item.extension.installedVersion ?? item.extension.version);
+      if (!(img.complete && img.naturalWidth)) box.dataset.state = 'loading';
+      img.addEventListener('load', () => { delete box.dataset.state; }, { once: true, signal });
       img.addEventListener('error', fallback, { once: true, signal }); box.append(img);
     } else fallback();
     return box;

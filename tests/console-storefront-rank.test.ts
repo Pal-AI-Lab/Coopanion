@@ -1,13 +1,14 @@
 /** The extension market storefront's charts and rule-made shelves (`console/advanced/features/extensions/storefront/rank.ts`). */
 import { describe, expect, it } from 'vitest';
-import { certified, chart, newPicks, recentUpdates, wilsonLower, type RankHit, type Stats } from '../console/advanced/features/extensions/storefront/rank.ts';
+import { chart, ordered, recentUpdates, wilsonLower, type RankHit, type Stats } from '../console/advanced/features/extensions/storefront/rank.ts';
+import { statsOf } from '../console/advanced/features/extensions/storefront/data.ts';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-12-16T23:59:59Z');
 const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
 const hit = (name: string, extra: Partial<RankHit> = {}): RankHit => ({ name, version: '1.0.0', ...extra });
 const stats = (rows: Record<string, [recent: number, previous: number, createdDaysAgo: number]>): Stats => ({
-  from: '2026-12-03', to: '2026-12-16',
+  days: 14, end: NOW,
   recent: new Map(Object.entries(rows).map(([name, [recent]]) => [name, recent])),
   previous: new Map(Object.entries(rows).map(([name, [, previous]]) => [name, previous])),
   created: new Map(Object.entries(rows).map(([name, [, , days]]) => [name, ago(days)])),
@@ -42,20 +43,33 @@ describe('storefront ranking', () => {
     expect(wilsonLower(0, 0)).toBe(0);
     expect(wilsonLower(10, 0)).toBeLessThan(1);
   });
-  it('picks this week\'s new packages without warnings, those with screenshots first', () => {
-    const hits = [hit('plain'), hit('shot', { screenshots: ['s.png'] }), hit('warned'), hit('lastweek', { screenshots: ['s.png'] })];
-    const picks = newPicks(hits, stats({ plain: [100, 0, 2], shot: [1, 0, 2], warned: [999, 0, 2], lastweek: [999, 0, 9] }), NOW, entry => entry.name === 'warned', 10);
-    expect(picks.map(entry => entry.name)).toEqual(['shot', 'plain']);
+  it('orders a query shelf by a chart\'s measure but keeps every package, those the chart would leave out last', () => {
+    const hits = [hit('quiet'), hit('busy'), hit('mid'), hit('voted', { rating: { up: 9, down: 0 } })];
+    const s = stats({ quiet: [0, 0, 90], busy: [90, 0, 90], mid: [10, 0, 3] });
+    expect(ordered('hot', hits, s, NOW).map(entry => entry.name)).toEqual(['busy', 'mid', 'quiet', 'voted']);
+    // Newest first; a package with no first-publish date goes last.
+    expect(ordered('new', hits, s, NOW).map(entry => entry.name)).toEqual(['mid', 'busy', 'quiet', 'voted']);
+    expect(ordered('rated', hits, s, NOW)[0]!.name).toBe('voted');
+    // Without the download counts the order is by name.
+    expect(ordered('hot', hits, undefined, NOW).map(entry => entry.name)).toEqual(['busy', 'mid', 'quiet', 'voted']);
   });
-  it('orders certified packages by recent downloads and update cards by their release', () => {
-    const hits = [hit('x', { certified: true }), hit('y', { certified: true }), hit('z')];
-    expect(certified(hits, stats({ x: [1, 0, 90], y: [9, 0, 90] })).map(entry => entry.name)).toEqual(['y', 'x']);
+  it('lists update cards for releases with notes from packages older than one window', () => {
     const updates = [
-      hit('noted', { version: '2.0.0', date: ago(1), changelog: { versions: ['2.0.0'] } }),
+      hit('noted', { version: '2.0.0', date: ago(1), notes: true }),
       hit('silent', { version: '2.0.0', date: ago(1) }),
-      hit('stale', { version: '2.0.0', date: ago(20), changelog: { versions: ['2.0.0'] } }),
-      hit('brandnew', { version: '1.0.0', date: ago(1), changelog: { versions: ['1.0.0'] } }),
+      hit('stale', { version: '2.0.0', date: ago(20), notes: true }),
+      hit('brandnew', { version: '1.0.0', date: ago(1), notes: true }),
     ];
     expect(recentUpdates(updates, stats({ noted: [0, 0, 90], brandnew: [0, 0, 2] }), NOW, 10).map(entry => entry.name)).toEqual(['noted']);
+  });
+  it('reads the window length from the index\'s dates, so only the index decides it', () => {
+    const hits = [{ name: 'a', downloads: { recent: 5, previous: 1 }, created: ago(10) }];
+    const week = statsOf(hits, { from: '2026-12-10', to: '2026-12-16', previousFrom: '2026-12-03', previousTo: '2026-12-09' })!;
+    expect(week.days).toBe(7);
+    expect(week.end).toBe(NOW);
+    // 首发 10 天:两周的窗口里算新品，一周的窗口里不算
+    expect(chart('new', [hit('a')], { ...week, days: 14 }, NOW, 10).map(entry => entry.hit.name)).toEqual(['a']);
+    expect(chart('new', [hit('a')], week, NOW, 10)).toEqual([]);
+    expect(recentUpdates([hit('a', { date: ago(1), notes: true })], undefined, NOW, 10)).toEqual([]);
   });
 });
