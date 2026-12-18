@@ -772,14 +772,21 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     }
   }
   /**
-   * 整张卡被点开用的按钮盖住，指针碰不到下面的文字，截断的文字也就没有悬停说明(见 hover-hint.ts)。
-   * 指针进卡片时看名字和简介有没有被截断，截断了就把全文作为按钮的悬停说明。
+   * 大卡片与榜单卡整张被点开用的按钮盖住，指针碰不到下面的文字，截断的文字也就没有悬停说明。指针在按钮上移动时按位置
+   * 把进出文字的事件转给 `texts`,和别处一样：指到被截断的那段文字才显示它的全文(hover-hint.ts),点击照旧是按钮的。
+   * 「正在发生」的稿子卡与文章末尾的扩展卡不要悬停说明，不用它。
    */
-  function hintCut(card: HTMLElement, open: HTMLElement, name: HTMLElement, desc: HTMLElement) {
-    const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
-    card.addEventListener('pointerover', () => {
-      open.title = cut(name) || cut(desc) ? [name.textContent, desc.textContent].filter(Boolean).join('\n') : '';
-    }, { signal });
+  function hintCut(open: HTMLElement, ...texts: HTMLElement[]) {
+    let inside: HTMLElement | null = null;
+    const move = (to: HTMLElement | null) => {
+      if (to === inside) return;
+      const from = inside; inside = to;
+      from?.dispatchEvent(new win.MouseEvent('pointerout', { bubbles: true, relatedTarget: to ?? open }));
+      to?.dispatchEvent(new win.MouseEvent('pointerover', { bubbles: true, relatedTarget: from ?? open }));
+    };
+    const at = (x: number, y: number) => texts.find(el => { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }) ?? null;
+    open.addEventListener('pointermove', event => move(at(event.clientX, event.clientY)), { signal });
+    open.addEventListener('pointerleave', () => move(null), { signal });
   }
   function featureTile(hit: ListedHit) {
     const tile = ui.h('article', 'sf-tile');
@@ -790,7 +797,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const text = ui.h('span', 'sf-lockup-text'); text.append(name, desc);
     foot.append(access!.avatar(hit), text, getSlot(hit));
     tile.append(cover(hit, 'sf-tile-img'), open, foot);
-    hintCut(tile, open, name, desc);
+    hintCut(open, name, desc);
     return tile;
   }
 
@@ -910,7 +917,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const head = ui.h('span', 'sf-rank-head'); head.append(name);
     if (hit.certified) head.append(access!.certifiedMark());
     card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit), head, desc, getSlot(hit));
-    hintCut(card, open, name, desc);
+    hintCut(open, name, desc);
     return card;
   }
   function rankBones() {

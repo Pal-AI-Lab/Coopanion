@@ -1749,15 +1749,17 @@ describe('World library and catalog', () => {
     // Only packages with every tag in the query, in the chart's order, drawn as tiles.
     expect(shelves[0].classList.contains('sf-tiles')).toBe(true);
     expect([...shelves[0].querySelectorAll('.sf-tile-open')].map(button => button.getAttribute('aria-label'))).toEqual(['漂流瓶', '鲸语茶室']);
-    // The open button covers the whole tile, so a description cut short gives it the full name and text as its hint.
-    const tile = shelves[0].querySelector('.sf-tile'), open = tile.querySelector('.sf-tile-open');
-    tile.dispatchEvent(new Event('pointerover', { bubbles: true }));
-    expect(open.title).toBe('');
-    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get() { return this.classList.contains('sf-lockup-sub') ? 9999 : 0; } });
-    try {
-      tile.dispatchEvent(new Event('pointerover', { bubbles: true }));
-      expect(open.title).toBe('漂流瓶\n匿名信箱');
-    } finally { delete HTMLElement.prototype.scrollWidth; }
+    // The open button covers the whole tile; moving over the description passes the pointer on to it, so its hint
+    // (the full text when cut short) shows there, as on a lockup, and leaving it takes the hint away.
+    const tile = shelves[0].querySelector('.sf-tile'), open = tile.querySelector('.sf-tile-open'), desc = tile.querySelector('.sf-lockup-sub');
+    const seen = [];
+    for (const type of ['pointerover', 'pointerout']) desc.addEventListener(type, () => seen.push(type));
+    desc.getBoundingClientRect = () => ({ left: 10, right: 100, top: 50, bottom: 60 });
+    tile.querySelector('.sf-lockup-name').getBoundingClientRect = () => ({ left: 10, right: 100, top: 30, bottom: 45 });
+    const move = (x, y) => open.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y, bubbles: true }));
+    move(5, 5); expect(seen).toEqual([]);
+    move(20, 55); move(30, 56); expect(seen).toEqual(['pointerover']);
+    move(5, 5); expect(seen).toEqual(['pointerover', 'pointerout']);
     expect([...shelves[2].querySelectorAll('.sf-lockup')].map(row => row.dataset.rank)).toEqual(['1', '2']);
     // 「查看全部」 opens the catalog with the same tags and order.
     shelves[0].querySelector('.sf-more').click(); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
