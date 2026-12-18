@@ -90,7 +90,10 @@ export interface CommentView {
 /** 一页评论,新的在前;`next` 是下一页的游标,没有就是到底了。 */
 export interface CommentPageView {
   comments: CommentView[];
+  /** 顶层评论数 */
   total: number;
+  /** 一页最多几条顶层评论,一共 `ceil(total / pageSize)` 页;比它旧的 Core 不给 */
+  pageSize?: number;
   next?: string;
   /** 讨论帖的网页地址;还没人评论、帖子没建时缺席 */
   discussion?: string;
@@ -1429,6 +1432,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         if (signal.aborted) return;
         // A new comment is the newest: it goes first on the first page, which shows.
         input.value = '';
+        if (count) count.total++;
         const first = pages[0]; if (first) { first.nodes = [thread(posted), ...first.nodes.filter(node => !node.classList.contains('extension-comment-empty'))]; show(0); }
         countOne();
       } catch (error) { if (!signal.aborted && !needsLogin(error)) problems.show(submit, S.commentFailed(errorText(error))); }
@@ -1482,8 +1486,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     }
     /**
      * The pages read so far, each kept as drawn (an open reply, a comment opened whole stay as they were) with the cursor
-     * to the one after it. The list reads on only from its last page, so how many pages there are is known once a page
-     * comes without a cursor; until then the pager shows only the page.
+     * to the one after it. How many pages there are comes from the count and the page size the list gives; from a Core
+     * that gives no page size, only once a page comes without a cursor, and until then the pager shows only the page.
      */
     const pages: Array<{ nodes: HTMLElement[]; next?: string }> = [];
     /**
@@ -1491,8 +1495,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
      * the pages shown, so a page that comes after the user turned to another one does not take its place.
      */
     let at = 0, shows = 0, reading: number | undefined, nextButton: HTMLButtonElement | undefined;
+    let count: { total: number; size: number } | undefined;
     function paintNav() {
-      const end = pages.findIndex(page => !page.next), last = end < 0 ? undefined : end;
+      const end = pages.findIndex(page => !page.next);
+      const last = end >= 0 ? end : count ? Math.max(0, Math.ceil(count.total / count.size) - 1) : undefined;
       nav.hidden = last === 0; nav.replaceChildren(ui.h('span', 'grow'));
       nextButton = pageButtons(nav, at, last, index => void turn(index));
       if (reading === at + 1) nextButton.disabled = true;
@@ -1522,6 +1528,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const nodes = data.comments.map(thread);
         if (!index && !nodes.length) nodes.push(ui.h('p', 'muted extension-comment-empty', S.noComments));
         pages[index] = { nodes, ...data.next ? { next: data.next } : {} };
+        if (data.pageSize && data.pageSize > 0) count = { total: data.total, size: data.pageSize };
         if (data.discussion && /^https:\/\//.test(data.discussion)) { link.href = data.discussion; link.hidden = false; }
         reading = undefined;
         // Turned to another page meanwhile: that page stays, and the pager now knows the one read.

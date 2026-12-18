@@ -2260,6 +2260,23 @@ describe('comment replies', () => {
     expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
     expect(asked).toEqual([null, 'p2']);
   });
+  it('counts the pages from the start when the list gives its page size', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 12 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch;
+    const comment = n => ({ id: 'c' + n, author: 'a' + n, body: 'body ' + n, createdAt: '2026-12-01T00:00:00Z' });
+    vi.stubGlobal('fetch', (url, init) => {
+      if (!String(url).startsWith('/api/extensions/comments')) return original(url, init);
+      const cursor = new URL(String(url), 'http://x').searchParams.get('cursor');
+      const page = cursor ? { comments: [6, 7, 8, 9, 10].map(comment), total: 12, pageSize: 5, next: 'p3' } : { comments: [1, 2, 3, 4, 5].map(comment), total: 12, pageSize: 5, next: 'p2' };
+      return Promise.resolve(new Response(JSON.stringify(page)));
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    const nav = document.querySelector('.extension-comment-pager');
+    expect(nav.textContent).toContain('1 / 3');
+    buttons(nav).find(node => node.textContent.trim() === '下一页 ›').click(); await flush();
+    expect(nav.textContent).toContain('2 / 3');
+    expect(buttons(nav).find(node => node.textContent.trim() === '下一页 ›').disabled).toBe(false);
+  });
   it('offers a retry when the first page fails to load, and shows the comments once it reads', async () => {
     stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 1 } }], index: { tags: { sample: { label: 'Sample' } } } } });
     const original = globalThis.fetch;
