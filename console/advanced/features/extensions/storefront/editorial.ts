@@ -9,10 +9,11 @@ const text = (value: Text) => pick(value);
 
 export interface HeroEntry {
   package: string;
-  /** 头图用的视频(mp4/webm,静音循环)、动图或图片地址；没有或加载失败时用包的第一张截图 */
+  /**
+   * 头图用的视频(mp4/webm,静音循环)、动图或图片地址；没有或加载失败时用包的第一张截图。
+   * 头图上总会叠编辑的文字，素材里别再自带标题，免得和它撞上
+   */
   media?: string;
-  /** `media` 自己带着标题文字：显示它时头图上不再叠编辑的文字 */
-  mediaHasText?: boolean;
   eyebrow: string;
   title: string;
   subtitle: string;
@@ -58,13 +59,12 @@ type Block =
   | { facts: { label: Text; value: Text }[] };
 
 /** 头图：每张固定连着一篇文章(专题),标题和导语就是头图上的标题和副标题；它不上「正在发生」的货架。 */
-const HEROES: readonly { package: string; story: string; media?: string; mediaHasText?: boolean; eyebrow: Text; title: Text; subtitle: Text; article: readonly Block[] }[] = [
+const HEROES: readonly { package: string; story: string; media?: string; eyebrow: Text; title: Text; subtitle: Text; article: readonly Block[] }[] = [
   {
     package: 'cortico-world-daily-tarot',
     story: 'hero-tarot',
     // 演示用的视频不入库：开发中的宣传视频前 4 秒，放在 build/console/demo/ 下才有，没有时用截图
     media: 'demo/daily-tarot.mp4',
-    mediaHasText: true,
     eyebrow: { zh: '抢先看', en: 'Sneak peek' },
     title: { zh: '和 Coo 一起读塔罗', en: 'Read tarot with Coo' },
     subtitle: { zh: '塔罗占卜：78 张韦特牌、16 种牌阵，和 Coo 共看、追问、复习。', en: 'Daily Tarot: 78 Rider–Waite cards and 16 spreads, read together with Coo.' },
@@ -250,7 +250,7 @@ const COLLECTIONS: readonly { id: string; title: Text; subtitle: Text; packages:
   },
 ];
 
-export const heroes = (): HeroEntry[] => HEROES.map(entry => ({ package: entry.package, ...entry.media ? { media: entry.media, mediaHasText: !!entry.mediaHasText } : {}, eyebrow: text(entry.eyebrow), title: text(entry.title), subtitle: text(entry.subtitle), story: entry.story }));
+export const heroes = (): HeroEntry[] => HEROES.map(entry => ({ package: entry.package, ...entry.media ? { media: entry.media } : {}, eyebrow: text(entry.eyebrow), title: text(entry.title), subtitle: text(entry.subtitle), story: entry.story }));
 const block = (entry: Block): ArticleBlock =>
   'lede' in entry ? { kind: 'lede', text: text(entry.lede) }
   : 'h' in entry ? { kind: 'h', text: text(entry.h) }

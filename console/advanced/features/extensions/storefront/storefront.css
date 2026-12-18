@@ -84,18 +84,16 @@
 .sf-hero.is-bone{flex:none;border-radius:18px;background:none}
 .sf-hero-img{position:absolute;inset:0}
 .sf-hero-img img{object-position:50% 30%}
-/* 文字底下的模糊：从左下角向上、向右渐隐，换哪张图字都看得清 */
-/* 文字底下垫一层中性的毛玻璃：主要靠模糊让字看得清，底色只压一点点；图亮(is-light)时字换深色、玻璃偏白。
-   它放在文字块里面，范围跟着文字走：往左、往下铺到头图边，往上多出 72px 淡掉；往右先多铺 24px
-   再用 160px 淡掉，文字本身始终在不透明的那一段上 */
-.sf-hero-veil{--sf-veil-up:72px;--sf-veil-right:160px;position:absolute;z-index:-1;left:-32px;bottom:-30px;top:calc(-1 * var(--sf-veil-up));right:calc(-24px - var(--sf-veil-right));pointer-events:none;background:rgb(0 0 0/.12);-webkit-backdrop-filter:blur(30px) saturate(1.4);backdrop-filter:blur(30px) saturate(1.4);-webkit-mask-image:linear-gradient(to top,#000 calc(100% - var(--sf-veil-up)),transparent),linear-gradient(to right,#000 calc(100% - var(--sf-veil-right)),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to top,#000 calc(100% - var(--sf-veil-up)),transparent),linear-gradient(to right,#000 calc(100% - var(--sf-veil-right)),transparent);mask-composite:intersect}
-.sf-hero.is-light{color:#1d1d1f}
-.sf-hero.is-light .sf-hero-veil{background:rgb(255 255 255/.3)}
-.sf-hero.is-light .sf-hero-copy{text-shadow:none}
-.sf-hero.has-own-text .sf-hero-copy{display:none}
+/* 左下角的毛玻璃，照 App Store 的头图做：整张头图一层模糊(40px,饱和度提一点、亮度压一点),只在左下角露出来——
+   一个从左下角发出的大椭圆(到 24% 全露，32% 剩三分之二，40% 没了)加一道 51° 的线性渐隐。底色不用黑白，
+   用文字底下那块图自己的颜色(--sf-hero-tint,index.ts 取的)压 25%,从左下往右上淡掉；所以它看着像图本身虚了，
+   不像盖了一块板。字不加阴影：暗图白字用 plus-lighter 叠，亮图(is-light)深色字 */
+.sf-hero-veil{position:absolute;inset:0;pointer-events:none;background:linear-gradient(55deg,color-mix(in srgb,var(--sf-hero-tint,#000) 25%,transparent),transparent 50%);filter:saturate(1.5) brightness(.9);-webkit-backdrop-filter:blur(40px);backdrop-filter:blur(40px);-webkit-mask-image:radial-gradient(127% 130% at 5% 100%,#000 24%,rgb(0 0 0/.66) 32%,transparent 40%),linear-gradient(51deg,#000,transparent 55%);mask-image:radial-gradient(127% 130% at 5% 100%,#000 24%,rgb(0 0 0/.66) 32%,transparent 40%),linear-gradient(51deg,#000,transparent 55%)}
+.sf-hero.is-light{color:rgb(0 0 0/.88)}
+.sf-hero:not(.is-light) .sf-hero-copy{color:rgb(255 255 255/.92);mix-blend-mode:plus-lighter}
 .sf-hero-open{position:absolute;inset:0;z-index:1;border:0;padding:0;background:none;cursor:pointer}
 .sf-hero-open:focus-visible{outline:3px solid #fff;outline-offset:-6px;border-radius:14px}
-.sf-hero-copy{position:absolute;z-index:2;left:32px;bottom:30px;max-width:min(40%,460px);display:grid;gap:6px;pointer-events:none;text-shadow:0 1px 8px rgb(0 0 0/.18)}
+.sf-hero-copy{position:absolute;z-index:2;left:36px;bottom:36px;max-width:min(40%,460px);display:grid;gap:6px;pointer-events:none}
 .sf-hero-eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
 .sf-hero-title{margin:0;font-size:clamp(22px,2.6vw,30px);line-height:1.2;font-weight:760;text-wrap:balance}
 .sf-hero-sub{margin:0;font-size:13.5px;line-height:1.5;opacity:.8}
