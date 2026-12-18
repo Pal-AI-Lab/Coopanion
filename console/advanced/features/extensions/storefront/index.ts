@@ -350,6 +350,37 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   function retryStats() { statsError = ''; statsFor = ''; draw(true); requestStats(); }
 
   /**
+   * 头图左下角写字的那一块亮不亮：亮就换深色字(is-light),毛玻璃也换成偏白的。按图在头图里实际露出的样子
+   * (铺满、图片的焦点在 50% 30%)取那一块，缩成小图算平均亮度。别的站的图不让读像素时，用允许跨站的副本再试；
+   * 还是不行就当暗处理，用白字。
+   */
+  function measureHero(slide: HTMLElement, media: HTMLImageElement | HTMLVideoElement | null) {
+    if (!media) return;
+    const read = (source: HTMLImageElement | HTMLVideoElement) => {
+      const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
+      const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
+      const w = slide.clientWidth || 1000, h = slide.clientHeight || 560;
+      if (!sw || !sh) return undefined;
+      const scale = Math.max(w / sw, h / sh), vw = w / scale, vh = h / scale;
+      const x0 = (sw - vw) * .5, y0 = (sh - vh) * (source instanceof HTMLVideoElement ? .5 : .3);
+      const canvas = doc.createElement('canvas'); canvas.width = 32; canvas.height = 20;
+      const pen = canvas.getContext('2d', { willReadFrequently: true });
+      if (!pen) return undefined;
+      // 文字所在的左下：横向前一半，纵向后 45%
+      pen.drawImage(source, x0, y0 + vh * .55, vw * .5, vh * .45, 0, 0, 32, 20);
+      const data = pen.getImageData(0, 0, 32, 20).data;
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += (.2126 * data[i]! + .7152 * data[i + 1]! + .0722 * data[i + 2]!) / 255;
+      return sum / (data.length / 4);
+    };
+    const apply = (light: number | undefined) => { if (light !== undefined) slide.classList.toggle('is-light', light > .6); };
+    try { apply(read(media)); return; } catch { /* 跨站的图不让读，下面换副本 */ }
+    if (media instanceof HTMLVideoElement) return;
+    const probe = new win.Image(); probe.crossOrigin = 'anonymous';
+    probe.addEventListener('load', () => { try { apply(read(probe)); } catch { /* 当暗处理 */ } }, { signal, once: true });
+    probe.src = media.currentSrc || media.src;
+  }
+  /**
    * 头图轮播。头图上只写编辑的文字，文字底下垫一块模糊；点头图打开它连着的那篇文章。背景渗透的各层放进页面上的 `glow`。
    */
   function heroCarousel(list: { entry: ReturnType<typeof heroes>[number]; hit: ListedHit }[]) {
@@ -365,8 +396,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const copy = ui.h('div', 'sf-hero-copy');
       copy.append(ui.h('span', 'sf-hero-eyebrow', entry.eyebrow), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
       // 视频或动图自带标题时不再叠编辑的文字；没加载上、换成截图时照常叠
-      const art = picture(entry.media ?? hit.screenshots?.[0], 'sf-hero-img', hit.screenshots?.[0],
-        primary => slide.classList.toggle('has-own-text', primary && !!entry.media && !!entry.mediaHasText));
+      const art = picture(entry.media ?? hit.screenshots?.[0], 'sf-hero-img', hit.screenshots?.[0], primary => {
+        slide.classList.toggle('has-own-text', primary && !!entry.media && !!entry.mediaHasText);
+        measureHero(slide, art.querySelector('img, video'));
+      });
       slide.append(art, ui.h('span', 'sf-hero-veil'), open, copy);
       const dot = ui.h('button', 'sf-hero-dot'); dot.type = 'button'; dot.setAttribute('aria-label', entry.title);
       dot.addEventListener('click', () => show(i), { signal });

@@ -24,22 +24,31 @@ function dots(x: number, y: number, cols: number, rows: number, gap = 9) {
   return `<g class="dot">${out}</g>`;
 }
 
+/** 圆角矩形，四个角各自的半径(左上、右上、右下、左下),0 是直角 */
+function rr(cls: string, x: number, y: number, w: number, h: number, [tl, tr, br, bl]: [number, number, number, number], extra = '') {
+  return `<path class="${cls}" ${extra} d="M${x + tl} ${y}H${x + w - tr}${tr ? `A${tr} ${tr} 0 0 1 ${x + w} ${y + tr}` : ''}V${y + h - br}${br ? `A${br} ${br} 0 0 1 ${x + w - br} ${y + h}` : ''}H${x + bl}${bl ? `A${bl} ${bl} 0 0 1 ${x} ${y + h - bl}` : ''}V${y + tl}${tl ? `A${tl} ${tl} 0 0 1 ${x + tl} ${y}` : ''}Z"/>`;
+}
+/** 圆心 (cx, cy)、半径 r 的四分之一扇形，`q` 是第几象限(0 右上，1 右下，2 左下，3 左上),往外让开 gap */
+function quarter(cls: string, cx: number, cy: number, r: number, q: number, gap: number) {
+  const sx = q === 0 || q === 1 ? 1 : -1, sy = q === 1 || q === 2 ? 1 : -1;
+  const x = cx + sx * gap, y = cy + sy * gap;
+  return `<path class="${cls}" d="M${x} ${y}V${y + sy * r}A${r} ${r} 0 0 ${sx * sy > 0 ? 0 : 1} ${x + sx * r} ${y}Z"/>`;
+}
+
 const ART: Record<Exclude<CatalogCategory, 'all'>, string> = {
-  // 一个大圆的气泡带一个楔形的尾巴，前面叠一条胶囊形的回复，里面三个点
+  // 两个对话框：三个圆角、一个直角，直角指着各自说话的一方；叠在一起的地方颜色更深
   chat:
-    `<circle class="ln" cx="146" cy="62" r="74"/>`
-    + `<circle cx="146" cy="62" r="56" ${fill('g12')}/>`
-    + `<path class="t3 x" d="M108 92L88 132L134 108Z"/>`
-    + `<rect class="x" x="138" y="80" width="112" height="44" rx="22" ${fill('g23')}/>`
-    + `<circle class="w" cx="166" cy="102" r="5"/><circle class="w" cx="184" cy="102" r="5"/><circle class="w" cx="202" cy="102" r="5"/>`
-    + dots(28, 24, 4, 3),
-  // 底下一个半圆，上面一个十字和四个圆排成菱形
+    `<path class="ln" d="M0 100H240"/>`
+    + rr('', 46, 18, 96, 78, [39, 39, 39, 0], `fill="url(#{u}g12)"`)
+    + rr('t3 x', 106, 54, 96, 78, [39, 39, 0, 39])
+    + `<circle class="w" cx="134" cy="93" r="4.5"/><circle class="w" cx="151" cy="93" r="4.5"/><circle class="w" cx="168" cy="93" r="4.5"/>`
+    + dots(206, 18, 3, 3),
+  // 手柄的轮廓只是一圈细线；左边一个十字(方向键),右边一个圆切成四瓣(四个按键)
   game:
-    `<path d="M48 144A76 76 0 0 1 200 144Z" ${fill('g12')}/>`
-    + `<path class="ln" d="M0 108H240"/>`
-    + `<rect class="t3 x" x="70" y="58" width="56" height="18"/><rect class="t3 x" x="89" y="39" width="18" height="56"/>`
-    + `<circle class="t3" cx="176" cy="38" r="10"/><circle class="w" cx="198" cy="60" r="10"/><circle class="t2 x" cx="176" cy="82" r="10"/><circle class="st" cx="154" cy="60" r="9"/>`
-    + dots(196, 104, 3, 3),
+    `<rect class="ln" x="22" y="28" width="196" height="88" rx="44"/>`
+    + `<rect x="54" y="62" width="58" height="20" ${fill('g12')}/><rect class="t2 x" x="73" y="43" width="20" height="58"/>`
+    + quarter('t3', 166, 72, 25, 0, 2.5) + quarter('t2 x', 166, 72, 25, 1, 2.5) + quarter('w', 166, 72, 25, 2, 2.5) + quarter('t1', 166, 72, 25, 3, 2.5)
+    + dots(18, 118, 3, 2),
   // 从左下角一圈圈往外传的环，右边一个大三角(播放)叠在环上，角上一个小圆点
   streaming:
     `<g class="rings"><circle cx="56" cy="124" r="30" opacity=".95"/><circle cx="56" cy="124" r="56" opacity=".7"/><circle cx="56" cy="124" r="82" opacity=".45"/><circle cx="56" cy="124" r="108" opacity=".25"/></g>`
@@ -66,12 +75,14 @@ const ART: Record<Exclude<CatalogCategory, 'all'>, string> = {
     + `<path class="t2 x" d="M168 20L222 120H130Z"/>`
     + `<circle class="w" cx="168" cy="64" r="7"/>`
     + `<path class="ln" d="M20 128A120 120 0 0 1 236 40"/>`,
-  // 一个地球：实心的圆，白色的经纬线，外面几个点连着线
+  // 一个大圆从右下角升起，横着切成一条条(纬线),一道竖的经线；一条细轨道上挂着一颗深色的小圆
   web:
-    `<path class="ln" d="M36 30L86 50M210 34L172 52M204 120L168 100"/>`
-    + `<circle class="t3" cx="36" cy="30" r="5"/><circle class="t3" cx="210" cy="34" r="5"/><circle class="t3" cx="204" cy="120" r="5"/>`
-    + `<circle cx="126" cy="74" r="52" ${fill('g12')}/>`
-    + `<g class="ws"><ellipse cx="126" cy="74" rx="22" ry="52"/><path d="M74 74H178"/><path d="M82 48Q126 60 170 48"/><path d="M82 100Q126 88 170 100"/></g>`,
+    `<defs><clipPath id="{u}c"><circle cx="160" cy="104" r="74"/></clipPath></defs>`
+    + `<circle cx="160" cy="104" r="74" ${fill('g12')}/>`
+    + `<g class="ws" clip-path="url(#{u}c)">${[48, 66, 84, 102, 120, 138].map(y => `<path d="M80 ${y}H240"/>`).join('')}<ellipse cx="160" cy="104" rx="30" ry="74"/></g>`
+    + `<ellipse class="ln" cx="132" cy="80" rx="112" ry="34" transform="rotate(-14 132 80)"/>`
+    + `<circle class="t3 x" cx="52" cy="60" r="14"/>`
+    + dots(24, 104, 4, 3),
   // 三块错开叠着的窗口，左上角三个点
   computer:
     `<rect x="46" y="24" width="108" height="72" rx="6" ${fill('g12')}/>`

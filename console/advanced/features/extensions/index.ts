@@ -2187,6 +2187,18 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         chipBar.classList.toggle('can-prev', !chipPrev.disabled); chipBar.classList.toggle('can-next', !chipNext.disabled);
       };
       const chipBar = ui.h('div', 'world-catalog-chipbar'); chipBar.append(categoryList, chipPrev, chipNext);
+      // 换了类别(比如从分类页点进来)时把它滚进类别条里看得见的地方，两头留出渐隐的宽度；
+      // 类别条还没排出来(页面刚切过来)时等到有宽度再滚。只在类别变了时滚，不打断手动拖动
+      let shownCategory: CatalogCategory | undefined;
+      const revealCategory = (value: CatalogCategory, tries: number) => {
+        const button = categoryButtons.find(item => item.dataset.category === value);
+        if (!button || button.hidden || signal.aborted) return;
+        if (!categoryList.clientWidth) { if (tries) win.requestAnimationFrame(() => revealCategory(value, tries - 1)); return; }
+        shownCategory = value;
+        const room = 36, list = categoryList.getBoundingClientRect(), chip = button.getBoundingClientRect();
+        const shift = chip.left < list.left + room ? chip.left - list.left - room : chip.right > list.right - room ? chip.right - list.right + room : 0;
+        if (shift) categoryList.scrollLeft += shift;
+      };
       categoryList.addEventListener('scroll', paintChipArrows, { passive: true, signal });
       if (win.ResizeObserver) { const size = new win.ResizeObserver(paintChipArrows); size.observe(categoryList); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
       paintCategories = () => {
@@ -2197,6 +2209,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         }
         chipBar.hidden = categoryButtons.every(button => button.dataset.category === 'all' || button.hidden);
         win.requestAnimationFrame(paintChipArrows);
+        if (shownCategory !== state.catalogCategory) revealCategory(state.catalogCategory, 60);
       };
       for (const [button, mark, label] of [[advancedToggle, 'sliders', S.advancedSearch], [registryToggle, 'globe', S.registryLabel]] as const) {
         button.classList.add('world-catalog-toggle'); button.replaceChildren(icon(doc, mark));
