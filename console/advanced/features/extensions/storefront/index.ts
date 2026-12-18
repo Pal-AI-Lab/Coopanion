@@ -16,6 +16,7 @@ import { loadStats } from './data.ts';
 import { CHART_KINDS, certified, chart, newPicks, recentUpdates, type ChartKind, type Stats } from './rank.ts';
 import { collections, heroStories, heroes, stories, type ArticleBlock } from './editorial.ts';
 import { CATEGORY_TONES, categoryArt } from './category-art.ts';
+import { backBar, fitBack as fitSheetBack, rise, sheetIn, sheetOut } from './sheet.ts';
 
 type Section = 'discover' | 'categories' | 'charts' | 'all';
 const SECTIONS: readonly { id: Section; icon: ConsoleIconName }[] = [
@@ -34,8 +35,6 @@ const CHART_CATALOG: Record<ChartKind, { newOnly?: boolean; sort: HitSort }> = {
 const GLOW_BELOW = 220;
 /** 发现页货架上的个数。 */
 const SHELF_SIZE = 12;
-/** 文章进场、退场时边缘羽化的宽度(px)。 */
-const FEATHER = 80;
 /** 文章末尾「更多正在发生」列几篇。 */
 const MORE_STORIES = 4;
 
@@ -495,13 +494,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
           playMedia();
           if (focused) pages.discover.querySelector<HTMLElement>(`[data-story="${CSS.escape(origin)}"]`)?.focus({ preventScroll: true });
         };
-        if (motionLevel(win) === 'low' || !reader.animate) done();
-        else {
-          // 落下时边缘一起羽化开(storefront.css 的 is-moving),看不到整块的硬边
-          reader.classList.add('is-moving');
-          leaving = reader.animate([{ opacity: 1, transform: 'none', '--sf-feather': '0px' }, { '--sf-feather': `${FEATHER}px`, offset: .3 }, { opacity: 0, transform: 'translateY(24px)', '--sf-feather': `${FEATHER}px` }], { duration: 170, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
-          void leaving.finished.then(() => { leaving?.cancel(); done(); }, () => undefined);
-        }
+        // 落下时边缘一起羽化开(sheet.ts),看不到整块的硬边
+        leaving = sheetOut(win, reader);
+        if (!leaving) done();
+        else void leaving.finished.then(() => { leaving?.cancel(); done(); }, () => undefined);
       }
       return;
     }
@@ -537,44 +533,12 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
    * 退回上一篇时内容从上面落回来。低动态不动；中动态只渐显。
    */
   function enter(how: 'open' | 'next' | 'back') {
-    const level = motionLevel(win);
-    if (level === 'low') return;
-    const rise = level === 'high';
-    const target = how === 'open' ? reader : reader.querySelector<HTMLElement>('.sf-article');
-    if (!target?.animate) return;
-    // 升起用长一点、收尾很缓的曲线；渐显短一些、匀一些，升到一半时已经看清
-    const play = (el: HTMLElement, from: number, duration: number, delay = 0) => {
-      if (rise) el.animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], { duration, delay, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
-      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.round(duration * .7), delay, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' });
-    };
-    if (how === 'open') {
-      play(reader, 40, 300);
-      // 升起时整块的上边和左右边是羽化的，快落定、已经不透明时才收成直边(storefront.css 的 is-moving)
-      reader.classList.add('is-moving');
-      void reader.animate([{ '--sf-feather': `${FEATHER}px` }, { '--sf-feather': `${FEATHER}px`, offset: .2 }, { '--sf-feather': '0px' }], { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)' })
-        .finished.then(() => { if (!leaving) reader.classList.remove('is-moving'); }, () => undefined);
-      // 正文比封面晚一点到
-      reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)').forEach(part => play(part, 16, 280, 40));
-    } else play(target, how === 'back' ? -16 : 24, 300);
+    // 正文比封面晚一点到
+    if (how === 'open') sheetIn(win, reader, reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)'), () => !!leaving);
+    else { const text = reader.querySelector<HTMLElement>('.sf-article'); if (text) rise(win, text, how === 'back' ? -16 : 24, 300); }
   }
-  /**
-   * 返回按钮放不放得下字：文章左边的留白(从内容左边到文章左边)装不下整个 pill 时收成圆形(storefront.css 的 is-compact)。
-   * 字宽按当前语言量，所以各语言在各自该收的时候收。
-   */
-  function fitBack(initial = false) {
-    const back = reader.querySelector<HTMLElement>('.sf-reader-back'), label = back?.querySelector<HTMLElement>('.sf-reader-back-label');
-    const text = reader.querySelector<HTMLElement>('.sf-article');
-    if (!back || !label || !text || reader.hidden) return;
-    const room = text.getBoundingClientRect().left - back.parentElement!.getBoundingClientRect().left;
-    // pill 的宽：左右内边距、箭头、字和字前的间距
-    const compact = label.scrollWidth + 40 + 12 > room;
-    if (compact === back.classList.contains('is-compact')) return;
-    // 刚打开的文章直接是该有的样子；窗口变宽变窄时才有收起、展开的过渡
-    const parts = [back, label];
-    if (initial) for (const part of parts) part.style.transition = 'none';
-    back.classList.toggle('is-compact', compact);
-    if (initial) { void back.offsetWidth; for (const part of parts) part.style.transition = ''; }
-  }
+  /** 返回按钮放不下字时收成圆形(sheet.ts)。 */
+  const fitBack = (initial = false) => fitSheetBack(reader, reader.querySelector('.sf-article'), initial);
   if (win.ResizeObserver) { const size = new win.ResizeObserver(() => fitBack()); size.observe(reader); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
   reader.addEventListener('keydown', event => {
     // 文章上开着弹窗(详情、确认)时 Esc 归弹窗关
@@ -590,11 +554,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   function article(item: Happening, others: Happening[]) {
     const { hit } = item;
     const box = ui.h('div', 'sf-article');
-    const bar = ui.h('div', 'sf-reader-bar');
-    const back = ui.h('button', 'sf-reader-back'); back.type = 'button'; back.setAttribute('aria-label', S.back);
-    back.append(icon(doc, 'chevron-left'), ui.h('span', 'sf-reader-back-label', S.back));
-    back.addEventListener('click', leaveStory, { signal });
-    bar.append(back);
+    const bar = backBar(doc, signal, leaveStory);
 
     const head = ui.h('header', 'sf-article-cover');
     const copy = ui.h('div', 'sf-article-headline');

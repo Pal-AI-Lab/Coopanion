@@ -22,6 +22,7 @@ import { measureReflow, motionLevel } from '../../../base/motion.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { foldText, searchTerms } from '../extensions/search.ts';
 import { mountStorefront } from '../extensions/storefront/index.ts';
+import { pageSheet } from '../extensions/storefront/sheet.ts';
 import { pendingCart, type PendingCart } from './cart.ts';
 
 const worldPageId = (id: string) => pageIdFor('world', id);
@@ -218,8 +219,13 @@ export function mountWorlds(ctx: FeatureContext): void {
   // The market is a storefront: its switch bar and pages, with the catalog (search, filters and cards) as its 「全部」 page.
   const store = canBrowse ? mountStorefront(ctx, catalog, root) : undefined;
   if (store) { store.stage.prepend(marketFeedback); tabs.el.append(store.nav); }
+  // A package's information opens as a page over the workspace (both views), as the market's articles do; the glow behind
+  // the discover page's hero goes out meanwhile (storefront.css), and any change of route closes it.
+  const detailSheet = pageSheet(doc, signal, workspace, 'world-detail-page', open => root.toggleAttribute('data-detail', open));
+  lifecycle.own(router.onChange(() => detailSheet.close()));
   if (store) market = mountExtensionContent({ ...ctx, root: store.allRoot }, 'world', {
     restartRoot, restartStatus,
+    detailPage: (box, opener) => { detailSheet.open(box, opener); return { dispose: () => detailSheet.close(box) }; },
     beforeReload: () => {
       try { win.sessionStorage.setItem(layoutKey, JSON.stringify({ positions: [...railNodes].filter(([, node]) => node.parentElement!.dataset.state === 'pending').map(([key, node]) => [key, node.parentElement!.getBoundingClientRect().top]), scroll: railList.scrollTop, at: Date.now() })); } catch { /* Storage may be unavailable. */ }
     },

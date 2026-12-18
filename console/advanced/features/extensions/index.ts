@@ -467,6 +467,11 @@ export interface ExtensionWorkspace {
   reveal(name: string): void;
   /** The installed packages that have an update, by name, each time that set changes. */
   onUpdates(updates: ReadonlyMap<string, { installedVersion: string; latestVersion: string }>): void;
+  /**
+   * Shows a package's information as a page over the workspace rather than in a drawer. `box` is the page's content
+   * until another call replaces it; the returned handle closes the page while `box` is still the one shown.
+   */
+  detailPage?(box: HTMLElement, opener?: HTMLElement): { dispose(): void };
 }
 /** Resolves the control an operation's error popover points at; the control may be re-rendered meanwhile. */
 export type Anchor = () => Element | null | undefined;
@@ -557,7 +562,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   /** 服务端的 `process.platform`;列表回来之前是空串,这时不按平台拦安装。 */
   let platform = '';
   /** 当前打开的包详情抽屉;从详情里点开另一个包时先关掉它。 */
-  let detailDrawer: { box: HTMLElement; handle: ReturnType<typeof ui.drawer> } | undefined;
+  let detailDrawer: { box: HTMLElement; handle: { dispose(): void } } | undefined;
   /** 最近一次搜索用的 registry;市场为空时提示里写出它。 */
   let registry = '';
   /** 最近一次搜索带回的官方索引;读不到时是空词表,标签、徽标与评论区都不显示。 */
@@ -690,8 +695,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     return request;
   }
   function packageDrawer(title: string, opener?: HTMLElement): HTMLElement {
-    const box = ui.h('div', 'extension-detail');
+    // With a page to show it on (the World workspace), the information is a page like an article; otherwise a drawer.
+    const box = ui.h('div', workspace?.detailPage ? 'extension-detail extension-detail-page' : 'extension-detail');
     box.append(ui.placeholder(S.loadingDetail));
+    if (workspace?.detailPage) { detailDrawer = { box, handle: workspace.detailPage(box, opener) }; return box; }
     detailDrawer?.handle.dispose();
     detailDrawer = { box, handle: drawer(dialogEnvironment(ui), title, box, opener) };
     return box;
@@ -811,8 +818,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     if (text) el.setAttribute('aria-description', plainHint(text));
     const show = () => {
       keepHint(); hintAnchor = el;
-      const heading = typeof title === 'string' ? title : title(); if (!heading) return;
-      hintBox.replaceChildren(ui.h('b', '', heading), ...(text ? [hintBody(text)] : [])); hintBox.classList.toggle('is-title-only', !text); showTip(hintBox);
+      // An empty title shows the text alone (the tags on a package's page, whose name is already on the chip).
+      const heading = typeof title === 'string' ? title : title(); if (!heading && !text) return;
+      hintBox.replaceChildren(...heading ? [ui.h('b', '', heading)] : [], ...(text ? [hintBody(text)] : [])); hintBox.classList.toggle('is-title-only', !text); showTip(hintBox);
       const target = el.getBoundingClientRect(), tip = hintBox.getBoundingClientRect(), view = doc.documentElement;
       const below = target.bottom + 8, above = target.top - tip.height - 8;
       hintBox.style.top = `${below + tip.height > view.clientHeight - 8 && above > 8 ? above : below}px`;
@@ -902,11 +910,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     return name;
   }
   /** 标签:悬停显示说明,侧栏里(`helpMark`)改由名字旁的问号显示。给了 `onToggle` 就是筛选按钮,点它不打开卡片。 */
-  function tagChip(id: string, opts?: { active?: boolean; count?: number; onToggle?: () => void; helpMark?: boolean }) {
+  function tagChip(id: string, opts?: { active?: boolean; count?: number; onToggle?: () => void; helpMark?: boolean; bareHint?: boolean }) {
     const tag = marketIndex.tags[id];
     const el = ui.h(opts?.onToggle ? 'button' : 'span', 'extension-tag' + (tag.style ? ' is-' + tag.style : '') + (opts?.active ? ' is-active' : ''));
     el.append(opts?.helpMark ? sidebarName(el, tag.label, tag.hint) : ui.h('span', 'extension-tag-name', tag.label));
-    if (!opts?.helpMark) attachHint(el, tag.label, tag.hint);
+    // `bareHint`: the hint is the explanation alone, without repeating the tag's name.
+    if (!opts?.helpMark) attachHint(el, opts?.bareHint ? '' : tag.label, opts?.bareHint ? tag.hint || undefined : tag.hint);
     if (opts?.count !== undefined) el.append(ui.h('span', 'extension-tag-count', String(opts.count)));
     const toggle = opts?.onToggle;
     if (toggle) {
@@ -1830,20 +1839,29 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   }
   /** The detail page's install control, repainted whenever the market's cards are. */
   const detailControls = new Map<HTMLElement, () => void>();
+  /**
+   * A package's information. In a drawer: the header with the install control, the links, then the description with its
+   * tags, pictures and details beside the comments. As a page (`.extension-detail-page`, see `ExtensionWorkspace.detailPage`),
+   * everything in one column: the header over a blur of the icon, the links, one scrolling row of tags, a row of facts,
+   * the pictures, the description (folded when long), the comments, then the technical details behind a switch.
+   */
   function renderDetail(box: HTMLElement, data: PackageDetailView, owner: Category, hit?: SearchHitView, item?: ExtensionView) {
+      const page = box.classList.contains('extension-detail-page');
       const title = box.closest('.modalcard')?.querySelector('.modaltitle');
       if (title) title.textContent = data.displayName ?? item?.metadata?.displayName ?? item?.label ?? data.name;
-      const historyOpen = box.querySelector('details')?.open ?? false;
+      const historyOpen = box.querySelector<HTMLDetailsElement>('details.extension-releases')?.open ?? false;
       const listed = hit ?? states[owner].hits.find(entry => entry.name === data.name);
       const tags = orderedTags(listed?.tags);
       const local = item ?? installed.find(entry => entry.name === data.name && entry.state !== 'removed');
+      const avatarSrc = listed?.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined);
       const header = ui.h('div', 'extension-detail-header');
-      header.append(packageAvatar(listed?.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)));
+      header.append(packageAvatar(avatarSrc));
       const heading = ui.h('div', 'extension-detail-heading');
       heading.append(ui.h('div', 'extension-detail-name', data.displayName ?? local?.metadata?.displayName ?? local?.label ?? data.name));
       heading.append(ui.h('div', 'extension-detail-sub', item?.builtin ? S.builtin : `${data.name}@${local?.installedVersion ?? data.version}`));
+      // On the page the badges go to the row of facts.
       const badgeList = listed ? badgesOf(listed) : [];
-      if (badgeList.length) { const badges = ui.h('div', 'extension-detail-badges'); badges.append(...badgeList); heading.append(badges); }
+      if (badgeList.length && !page) { const badges = ui.h('div', 'extension-detail-badges'); badges.append(...badgeList); heading.append(badges); }
       header.append(heading);
       // The control centres on the header; what goes under it (problems, removal, the version history)
       // hangs below it, outside the centring.
@@ -1886,53 +1904,52 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       for (const [name, href] of Object.entries(data.links)) if (href && /^https?:\/\//i.test(href)) {
         const label = S.linkNames[name as keyof typeof S.linkNames];
         const a = ui.h('a', 'btn secondary sm extension-detail-link'); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.append(icon(doc, LINK_ICONS[name as keyof typeof LINK_ICONS] ?? 'download'), ui.h('span', '', label)); attachHint(a, label, href); links.append(a);
+        a.append(icon(doc, LINK_ICONS[name as keyof typeof LINK_ICONS] ?? 'download'), ui.h('span', '', label)); if (!page) attachHint(a, label, href); links.append(a);
       }
       const changelogUrl = listed?.changelog?.url;
       if (changelogUrl && /^https?:\/\//i.test(changelogUrl)) {
         const a = ui.h('a', 'btn secondary sm extension-detail-link'); a.href = changelogUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.append(icon(doc, 'text'), ui.h('span', '', S.changelogLink)); attachHint(a, S.changelogLink, changelogUrl); links.append(a);
+        a.append(icon(doc, 'text'), ui.h('span', '', S.changelogLink)); if (!page) attachHint(a, S.changelogLink, changelogUrl); links.append(a);
       }
       const feedback = box.querySelector<HTMLElement>('.extension-operation-feedback') ?? ui.msgline();
       feedback.classList.add('extension-operation-feedback'); feedback.setAttribute('role', 'status');
       const comments = box.querySelector<HTMLElement>('.extension-detail-side');
       const activeComment = comments?.contains(doc.activeElement) ? doc.activeElement as HTMLElement : null;
-      // Side by side, each column scrolls on its own; a repaint keeps where both were.
-      const scrolled = [box.querySelector('.extension-detail-main')?.scrollTop ?? 0, comments?.scrollTop ?? 0];
-      const columns = ui.h('div', 'extension-detail-columns');
-      const main = ui.h('div', 'extension-detail-main'); columns.append(main);
-      box.replaceChildren(header, ...(links.hasChildNodes() ? [links] : []), feedback, columns);
+      // Side by side, each column scrolls on its own; a repaint keeps where both were. The page scrolls as a whole.
+      const pageScroller = page ? box.closest<HTMLElement>('.sf-reader') : null;
+      const scrolled = [box.querySelector('.extension-detail-main')?.scrollTop ?? pageScroller?.scrollTop ?? 0, comments?.scrollTop ?? 0];
+      const introOpen = box.querySelector('.extension-page-fold')?.classList.contains('is-open') ?? false;
+      // The technical panels: the details, then the package's tools and events and its prompts when it declares them.
       const info = ui.h('div', 'extension-detail-panel');
       const pages: Array<{ value: string; label: string; el: HTMLElement }> = [{ value: 'info', label: S.detailInfoTab, el: info }];
       const described = describeSection(data.describe);
       if (described) { const panel = ui.h('div', 'extension-detail-panel'); panel.append(described.el); pages.push({ value: 'describe', label: described.title, el: panel }); }
       const prompts = promptsSection(data.describe);
       if (prompts) { const panel = ui.h('div', 'extension-detail-panel'); panel.append(prompts.el); pages.push({ value: 'prompts', label: prompts.title, el: panel }); }
+      const switched: HTMLElement[] = [];
       if (pages.length > 1) {
         const tab = pages.some(page => page.value === box.dataset.tab) ? box.dataset.tab! : 'info';
         const show = (value: string) => { box.dataset.tab = value; for (const page of pages) page.el.hidden = page.value !== value; };
         const tabs = ui.segmented(pages.map(({ value, label }) => ({ value, label })), { value: tab, onSelect: show });
         tabs.el.classList.add('extension-detail-tabs');
-        main.append(tabs.el, ...pages.map(page => page.el)); show(tab);
-      } else main.append(info);
-      const intro = ui.h('div', 'extension-intro');
-      // Pictures in the description go to the gallery below; the text keeps the rest.
+        switched.push(tabs.el, ...pages.map(page => page.el)); show(tab);
+      } else switched.push(info);
+      // Pictures in the description go to the gallery; the text keeps the rest.
       const blurb = takeImages(item?.builtin ? [item.description, S.builtinNote].filter(Boolean).join(' ') : data.description ?? '—');
+      const intro = ui.h('div', 'extension-intro');
       intro.append(renderMarkdown(doc, blurb.text || '—'));
-      info.append(ui.h('h4', '', S.introduction), intro);
       // 内建条目要有对应的 npm 包才在索引里
       const indexed = (!item?.builtin || !!listed) && Object.keys(marketIndex.tags).length > 0;
       // The tag feedback link follows the last tag on its line.
+      let tagRow: HTMLElement | undefined;
       if (tags.length || indexed) {
-        const row = ui.h('div', 'extension-tag-row'); row.append(...tags.map(id => tagChip(id)));
-        if (indexed) { const report = ui.h('a', 'extension-tag-feedback', S.feedbackTags); report.href = tagIssueUrl(listed?.name ?? data.name); report.target = '_blank'; report.rel = 'noopener noreferrer'; row.append(report); }
-        info.append(row);
+        tagRow = ui.h('div', 'extension-tag-row'); tagRow.append(...tags.map(id => tagChip(id, { bareHint: page })));
+        if (indexed) { const report = ui.h('a', 'extension-tag-feedback', S.feedbackTags); report.href = tagIssueUrl(listed?.name ?? data.name); report.target = '_blank'; report.rel = 'noopener noreferrer'; tagRow.append(report); }
       }
-      // After the description, its pictures: the listing's screenshots, then those from the text. Only shown when there are any.
+      // The listing's screenshots, then those from the text. Only shown when there are any.
       const images = [...(listed?.screenshots ?? []).map(src => ({ src, alt: '' })), ...blurb.images];
-      if (images.length) info.append(gallery(doc, images, signal));
       const information = ui.h('section', 'extension-detail-information'); info.append(information);
-      information.append(ui.h('h4', '', S.information));
+      if (!page) information.append(ui.h('h4', '', S.information));
       if (item?.reason) information.append(ui.msgline(item.reason, true));
       if (item?.webUi === 'missing') information.append(ui.msgline(S.noteWebUiMissing, true));
       for (const text of [...item ? data.problems ?? [] : [], ...data.warnings]) information.append(ui.msgline(text, true));
@@ -1979,22 +1996,109 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         }
         releases.append(data.history.length ? history : ui.h('p', 'muted extension-history-empty', S.noHistory)); below.append(releases);
       }
+      const side = indexed ? comments ?? ui.h('aside', 'extension-detail-side') : undefined;
+      if (side && !comments) side.append(commentsSection(listed?.name ?? data.name, listed?.rating));
+      if (page) {
+        const hero = ui.h('div', 'extension-page-hero');
+        hero.append(header);
+        const parts: HTMLElement[] = [hero];
+        if (links.hasChildNodes()) parts.push(links);
+        parts.push(feedback);
+        if (tagRow) parts.push(scrollStrip(tagRow, 'extension-page-tags'));
+        const facts = factsRow(data, listed, local, item, badgeList);
+        if (facts) parts.push(facts);
+        if (images.length) parts.push(gallery(doc, images, signal));
+        const about = ui.h('section', 'extension-page-section extension-page-about');
+        const fold = ui.h('div', 'extension-page-fold'); fold.classList.toggle('is-open', introOpen); fold.append(intro);
+        const more = ui.h('button', 'extension-page-more') as HTMLButtonElement; more.type = 'button'; more.hidden = true;
+        const paintMore = () => { const open = fold.classList.contains('is-open'); more.textContent = open ? S.commentCollapse : S.commentExpand; more.setAttribute('aria-expanded', String(open)); };
+        more.addEventListener('click', () => { fold.classList.toggle('is-open'); paintMore(); }, { signal });
+        paintMore();
+        about.append(ui.h('h3', 'extension-page-heading', S.introduction), fold, more);
+        parts.push(about);
+        // Long descriptions fold at a fixed height; the switch only shows when there is more.
+        win.requestAnimationFrame(() => { if (!intro.isConnected) return; const long = intro.scrollHeight > intro.clientHeight + 4 || fold.classList.contains('is-open'); more.hidden = !long; fold.classList.toggle('is-long', long); });
+        if (side) { side.classList.add('extension-page-section'); parts.push(side); }
+        const technical = ui.h('section', 'extension-page-section extension-page-technical');
+        technical.append(ui.h('h3', 'extension-page-heading', S.technicalInfo), ...switched);
+        parts.push(technical);
+        box.replaceChildren(...parts);
+        activeComment?.focus({ preventScroll: true });
+        if (pageScroller) pageScroller.scrollTop = scrolled[0]!;
+        return;
+      }
+      const columns = ui.h('div', 'extension-detail-columns');
+      const main = ui.h('div', 'extension-detail-main'); columns.append(main);
+      box.replaceChildren(header, ...(links.hasChildNodes() ? [links] : []), feedback, columns);
+      main.append(...switched);
+      info.prepend(ui.h('h4', '', S.introduction), intro, ...tagRow ? [tagRow] : [], ...images.length ? [gallery(doc, images, signal)] : []);
       columns.classList.toggle('is-split', indexed); box.closest('.modalcard')?.classList.toggle('extension-detail-card', indexed);
-      if (indexed) {
-        const side = comments ?? ui.h('aside', 'extension-detail-side');
-        if (!comments) side.append(commentsSection(listed?.name ?? data.name, listed?.rating));
+      if (side) {
         columns.append(side);
         activeComment?.focus({ preventScroll: true });
         main.scrollTop = scrolled[0]!; side.scrollTop = scrolled[1]!;
       }
   }
+  /**
+   * The page's row of facts, as app stores have under the header: author, size, platforms, category and badges, each a
+   * small label over its value. A fact the package does not give is left out; with none, there is no row.
+   */
+  function factsRow(data: PackageDetailView, listed: SearchHitView | undefined, local: ExtensionView | undefined, item: ExtensionView | undefined, badgeList: HTMLElement[]) {
+    const facts: Array<{ label: string; value: string | Node; sub?: string }> = [];
+    const author = item?.author ?? data.author ?? listed?.author;
+    if (author) facts.push({ label: S.authorLabel, value: author });
+    if (data.unpackedSize !== undefined) facts.push({ label: S.fieldSize, value: ui.fmt.bytes(data.unpackedSize), ...data.fileCount ? { sub: S.fileCount(data.fileCount) } : {} });
+    const os = listed?.os ?? data.os;
+    if (os?.length) facts.push({ label: S.fieldPlatform, value: osText(os) });
+    // Only an indexed package has tags to pick its category by.
+    const kinds = listed?.tags ? CATALOG_CATEGORY_IDS.filter(id => id !== 'all' && inCatalogCategory(listed.tags, id)) : [];
+    if (kinds.length) {
+      const value = ui.h('span', 'extension-fact-kinds');
+      for (const id of kinds) { const one = ui.h('span', 'extension-fact-kind'); one.dataset.category = id; one.append(icon(doc, CATEGORY_ICONS[id]), ui.h('span', '', S.catalogCategories[id])); value.append(one); }
+      facts.push({ label: S.detailCategory, value });
+    }
+    if (badgeList.length) { const value = ui.h('span', 'extension-fact-badges'); value.append(...badgeList); facts.push({ label: S.detailBadges, value }); }
+    if (!facts.length) return undefined;
+    const row = ui.h('dl', 'extension-page-facts');
+    for (const fact of facts) {
+      const cell = ui.h('div', 'extension-fact');
+      const value = ui.h('dd', 'extension-fact-value'); value.append(fact.value);
+      cell.append(ui.h('dt', 'extension-fact-label', fact.label), value, ...fact.sub ? [ui.h('dd', 'extension-fact-sub', fact.sub)] : []);
+      row.append(cell);
+    }
+    return row;
+  }
+  /** A row that keeps to one line and scrolls sideways, with an arrow at each end while there is more that way (as the category chips do). */
+  function scrollStrip(list: HTMLElement, cls: string) {
+    const bar = ui.h('div', `extension-strip ${cls}`);
+    const arrow = (dir: -1 | 1) => {
+      const label = (dir < 0 ? S.prevPage : S.nextPage).replace(/[‹›]/g, '').trim();
+      const button = ui.h('button', `sf-edge-arrow ${dir < 0 ? 'is-prev' : 'is-next'}`) as HTMLButtonElement; button.type = 'button';
+      button.setAttribute('aria-label', label); button.title = label; button.append(icon(doc, dir < 0 ? 'chevron-left' : 'chevron-right'));
+      button.addEventListener('click', () => list.scrollBy({ left: dir * list.clientWidth * .8, behavior: motionLevel(win) === 'low' ? 'auto' : 'smooth' }), { signal });
+      return button;
+    };
+    const prev = arrow(-1), next = arrow(1);
+    const paint = () => {
+      prev.disabled = list.scrollLeft < 4;
+      next.disabled = list.scrollLeft + list.clientWidth > list.scrollWidth - 4;
+      bar.classList.toggle('can-prev', !prev.disabled); bar.classList.toggle('can-next', !next.disabled);
+    };
+    list.classList.add('extension-strip-list');
+    bar.append(list, prev, next);
+    list.addEventListener('scroll', paint, { passive: true, signal });
+    if (win.ResizeObserver) { const size = new win.ResizeObserver(paint); size.observe(list); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
+    win.requestAnimationFrame(paint);
+    return bar;
+  }
   function detailLoadError(box: HTMLElement, text: string, unavailable = false) {
     const info = box.querySelector('.extension-detail-information')!;
     const note = ui.msgline(text, true); note.setAttribute('role', 'status');
+    const heading = info.querySelector('h4');
     if (unavailable) {
-      info.replaceChildren(ui.h('h4', '', S.information), note);
+      info.replaceChildren(...heading ? [heading] : [], note);
       box.querySelector('.extension-releases')?.remove();
-    } else info.querySelector('h4')!.after(note);
+    } else if (heading) heading.after(note); else info.prepend(note);
   }
   function detailFeedback(box: HTMLElement, text: string) {
     const feedback = box.querySelector<HTMLElement>('.extension-operation-feedback');

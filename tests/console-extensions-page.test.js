@@ -299,7 +299,8 @@ describe('installation feedback', () => {
     filterMarket(root, 'found');
     marketCards(root).querySelector('[aria-label="found-mod"]').click();
     await flush();
-    return document.querySelector('.modal');
+    // On the World page a package's information is a page over the workspace, as the articles are.
+    return document.querySelector('.world-detail-page:not([hidden])');
   }
   /** The detail page's install control, the market card's own. */
   const detailControl = (box) => box.querySelector('.extension-detail-control .extension-get');
@@ -358,13 +359,14 @@ describe('installation feedback', () => {
     const box = await detail(root);
     expect(detailControl(box).classList.contains('is-update')).toBe(true);
     expect(detailControl(box).getAttribute('aria-label')).toContain('3.0.0 → 3.1.0');
-    box.querySelector('.modalhead .btn')?.click();
+    // Leaving for My World closes the page.
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(box.hidden).toBe(true);
     const row = [...root.querySelectorAll('.world-blade')].find(item => item.dataset.key === 'alpha-mod');
     const badge = row.querySelector('button.world-name + .world-name-update');
     expect(badge.getAttribute('aria-label')).toContain('1.0.0 → 1.2.0');
     badge.click(); await flush();
-    expect(document.querySelector('.modal .modaltitle')?.textContent).toBeTruthy();
+    expect(document.querySelector('.world-detail-page:not([hidden]) .extension-detail-name')?.textContent).toBeTruthy();
   });
   it('blocks incompatible detail installation and dangerous links', async () => {
     stub({ detail: { problems: ['incompatible'], links: { npm: 'javascript:alert(1)' } } });
@@ -374,12 +376,32 @@ describe('installation feedback', () => {
     expect(detailControl(box).disabled).toBe(true);
     expect(box.querySelector('a')).toBeNull();
   });
-  it('a market detail that fails to load shows the error in the drawer and leaves the list intact', async () => {
+  it('shows a package as a page in one column, giving only the facts it has, and the back button closes it', async () => {
+    stub();
+    const { root } = mount();
+    await flush();
+    const page = await detail(root);
+    expect(document.querySelector('.modal')).toBeNull();
+    const content = page.querySelector('.extension-detail-page');
+    const order = [...content.children].map(node => [...node.classList].find(cls => /^extension-(page|detail)-/.test(cls)));
+    // Header first; the description before the technical details.
+    expect(order[0]).toBe('extension-page-hero');
+    expect(order.indexOf('extension-detail-actions')).toBe(1);
+    expect(order.indexOf('extension-page-facts')).toBeLessThan(order.indexOf('extension-page-section'));
+    expect([...content.querySelectorAll('.extension-page-heading')].map(node => node.textContent)).toEqual(['简介', '技术信息']);
+    // The facts: author and size (with the files); no platform row, since the package names none.
+    const facts = [...content.querySelectorAll('.extension-fact')].map(cell => [cell.querySelector('.extension-fact-label').textContent, cell.querySelector('.extension-fact-value').textContent]);
+    expect(facts).toEqual([['作者', 'someone'], ['体积', expect.any(String)]]);
+    expect(content.querySelector('.extension-fact-sub').textContent).toBe('12 个文件');
+    page.querySelector('.sf-reader-back').click(); await flush();
+    expect(page.hidden).toBe(true);
+  });
+  it('a market detail that fails to load shows the error on its page and leaves the list intact', async () => {
     stub({ detailStatus: 502 });
     const { root } = mount();
     await flush();
     await detail(root);
-    expect(document.querySelector('.modal .msgline.bad')?.textContent).toContain('npm 没有这个包');
+    expect(document.querySelector('.world-detail-page .msgline.bad')?.textContent).toContain('npm 没有这个包');
     expect(marketCards(root).querySelectorAll('.extension-card').length).toBeGreaterThan(0);
   });
   it('failed package documents are not requested again while filtering', async () => {
@@ -696,7 +718,8 @@ describe('extension review interactions', () => {
     installedInfo(root, '甲扩展').click();
     await flush();
     const detail = document.querySelector('.extension-detail');
-    expect([...detail.querySelectorAll('h4')].map(node => node.textContent)).toEqual(['简介', '信息']);
+    // The page has the description, then the technical details (the information table among them).
+    expect([...detail.querySelectorAll('.extension-page-heading')].map(node => node.textContent)).toEqual(['简介', '技术信息']);
     expect(detail.textContent).toContain('MIT');
     expect(detail.textContent).toContain('example-dependency');
     expect(detail.querySelector('a')?.href).toBe('https://git.example/module');
@@ -731,11 +754,10 @@ describe('extension card and history controls', () => {
     return document.querySelector('.extension-detail');
   }
   const historyRow = (detail, version) => [...detail.querySelectorAll('.extension-history > div')].find(row => row.querySelector('code')?.textContent === version);
-  it('puts package problems below Information and disables the installed release', async () => {
+  it('puts package problems in the technical details and disables the installed release', async () => {
     const detail = await installedHistory({ detail: { problems: ['invalid manifest'] } });
-    const headings = detail.querySelectorAll('h4');
     const problem = [...detail.querySelectorAll('.msgline.bad')].find(node => node.textContent === 'invalid manifest');
-    expect(headings[1].compareDocumentPosition(problem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(detail.querySelector('.extension-page-technical .extension-detail-information').contains(problem)).toBe(true);
     expect(button(historyRow(detail, '1.0.0'), '当前版本').disabled).toBe(true);
     expect(button(historyRow(detail, '0.9.0'), '安装此版本').disabled).toBe(false);
   });
@@ -1350,10 +1372,13 @@ describe('World library and catalog', () => {
     expect(reader.querySelector('.sf-reader-back').textContent).toBe('返回');
     // The end card has no separate details button: the whole card opens details, and so does the byline.
     expect(reader.querySelector('.sf-article-details')).toBe(null);
+    // Details open as a page over the article; Esc closes it and the article is still there.
     reader.querySelector('.sf-article-card-open').click(); await flush();
-    expect(root.ownerDocument.querySelector('.modal')).not.toBe(null);
-    root.ownerDocument.querySelector('.modal').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await flush();
+    const page = root.querySelector('.world-detail-page');
+    expect(page.hidden).toBe(false);
     expect(root.ownerDocument.querySelector('.modal')).toBe(null);
+    page.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await flush();
+    expect(page.hidden).toBe(true);
     expect(reader.hidden).toBe(false);
     // The list at the end lists 「正在发生」 only; following it and going back returns to the hero article first.
     const next = [...reader.querySelectorAll('.sf-article-next')];
@@ -1839,7 +1864,7 @@ describe('extension feedback ownership', () => {
     state.listStatus = 200; feedback.querySelector('button').click(); await flush(100);
     expect(feedback.textContent).toBe('');
   });
-  it('returns a late detail install failure to its market card after the drawer closes', async () => {
+  it('returns a late detail install failure to its market card after the detail page closes', async () => {
     stub(); const original = globalThis.fetch; let fail;
     vi.stubGlobal('fetch', (url, init) => String(url) === '/api/extensions/install'
       ? new Promise(resolve => { fail = () => resolve(response({ error: 'download interrupted' }, 503)); })
@@ -1847,9 +1872,9 @@ describe('extension feedback ownership', () => {
     const { root } = mount(); await flush();
     cardOf(root, 'found-mod').click(); await flush();
     document.querySelector('.extension-detail .extension-get').click(); await flush();
-    document.querySelector('.modalhead .btn').click();
+    root.querySelector('.world-detail-page .sf-reader-back').click();
     fail(); await flush(100);
-    expect(document.querySelector('.modal')).toBeNull();
+    expect(root.querySelector('.world-detail-page').hidden).toBe(true);
     expect(document.querySelector('.extension-problem:not(.hidden)')?.textContent).toContain('download interrupted');
     expect(cardOf(root, 'found-mod').querySelector('.extension-get').disabled).toBe(false);
     expect(root.querySelector('.world-list-feedback').textContent).toBe('');
@@ -1894,7 +1919,7 @@ describe('extension feedback ownership', () => {
     expect(detail.querySelector('.extension-intro').textContent).toContain('搜到的');
     expect(detail.querySelector('.extension-detail-information').textContent).toContain('npm 没有这个包');
     expect(detail.querySelector('.extension-detail-information table')).toBeNull();
-    document.querySelector('.modalhead .btn').click(); state.detailStatus = 200;
+    root.querySelector('.world-detail-page .sf-reader-back').click(); state.detailStatus = 200;
     cardOf(root, 'found-mod').click(); await flush();
     expect(document.querySelector('.extension-detail-information').textContent).toContain('MIT');
     expect(document.querySelector('.extension-detail-information').textContent).not.toContain('npm 没有这个包');
