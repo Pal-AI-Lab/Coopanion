@@ -166,6 +166,7 @@ export const S: Partial<typeof en> = {
   commentsLoadFailed: (msg: string) => `댓글을 불러오지 못했습니다: ${msg}`,
   noComments: '아직 댓글이 없습니다.',
   loadMore: '더 불러오기',
+  moreReplies: (count: number) => `나머지 답글 ${count}개 보기`,
   commentExpand: '더 보기',
   commentCollapse: '접기',
   githubLogin: 'GitHub로 로그인',

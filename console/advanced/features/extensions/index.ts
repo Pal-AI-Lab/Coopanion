@@ -17,6 +17,8 @@ import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, typ
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
 
+/** Replies a comment shows before the rest wait behind a button. */
+const REPLY_PREVIEW = 2;
 /** A placeholder version some packages publish before their first real release; never shown as one. */
 const STAGE_VERSION = '0.0.0-stage';
 /** 扩展类别。与 `ExtensionKind` 同形;这一页只用它分组与选关键字。 */
@@ -1402,7 +1404,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         replies.after(box); field.focus();
       };
       const el = commentItem(top, open);
-      replies.append(...(top.replies ?? []).map(child => commentItem(child, open)));
+      // The first replies, oldest first; more than one beyond those wait behind a button that shows them in place.
+      const children = (top.replies ?? []).map(child => commentItem(child, open));
+      const shown = children.length > REPLY_PREVIEW + 1 ? children.slice(0, REPLY_PREVIEW) : children;
+      replies.append(...shown);
+      if (shown.length < children.length) {
+        const rest = children.slice(shown.length);
+        const expand = ui.h('button', 'extension-comment-more-replies', S.moreReplies(rest.length)) as HTMLButtonElement; expand.type = 'button';
+        expand.addEventListener('click', () => { expand.replaceWith(...rest); rest[0].querySelector<HTMLElement>('.extension-comment-reply')?.focus(); }, { signal });
+        replies.append(expand);
+      }
       el.append(replies);
       return el;
     }

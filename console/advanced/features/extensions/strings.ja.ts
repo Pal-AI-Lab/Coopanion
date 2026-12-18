@@ -166,6 +166,7 @@ export const S: Partial<typeof en> = {
   commentsLoadFailed: (msg: string) => `コメントを読み込めませんでした：${msg}`,
   noComments: 'まだコメントはありません。',
   loadMore: 'さらに読み込む',
+  moreReplies: (count: number) => `残りの返信 ${count} 件を表示`,
   commentExpand: 'もっと見る',
   commentCollapse: '折りたたむ',
   githubLogin: 'GitHub でサインイン',

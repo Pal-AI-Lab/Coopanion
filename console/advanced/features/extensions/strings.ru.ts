@@ -172,6 +172,7 @@ export const S: Partial<typeof en> = {
   commentsLoadFailed: (msg: string) => `Не удалось загрузить комментарии: ${msg}`,
   noComments: 'Комментариев пока нет.',
   loadMore: 'Загрузить ещё',
+  moreReplies: (count: number) => `Ещё ответов: ${count}`,
   commentExpand: 'Показать полностью',
   commentCollapse: 'Свернуть',
   githubLogin: 'Войти через GitHub',

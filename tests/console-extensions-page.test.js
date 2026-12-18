@@ -2182,6 +2182,34 @@ describe('feedback across re-renders and background reads', () => {
   });
 });
 
+describe('comment replies', () => {
+  const reply = (n, at) => ({ id: 'r' + n, author: 'u' + n, body: 'reply ' + n, createdAt: at });
+  async function openWith(comments) {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 9 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', (url, init) => String(url).startsWith('/api/extensions/comments') ? Promise.resolve(new Response(JSON.stringify({ comments }))) : original(url, init));
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    return document.querySelector('.extension-comments');
+  }
+  const texts = section => [...section.querySelectorAll('.extension-comment-replies > .extension-comment')].map(node => node.querySelector('.extension-comment-head b').textContent);
+  it('shows the first two replies of a long thread and the rest behind a button, in place', async () => {
+    const replies = Array.from({ length: 5 }, (_, i) => reply(i + 1, `2026-12-0${i + 1}T00:00:00Z`));
+    const section = await openWith([{ id: 'c1', author: 'top', body: 'hello', createdAt: '2026-12-01T00:00:00Z', replies }]);
+    expect(texts(section)).toEqual(['u1', 'u2']);
+    const expand = section.querySelector('.extension-comment-more-replies');
+    expect(expand.textContent).toBe('展开其余 3 条回复');
+    expand.click(); await flush();
+    expect(texts(section)).toEqual(['u1', 'u2', 'u3', 'u4', 'u5']);
+    expect(section.querySelector('.extension-comment-more-replies')).toBeNull();
+  });
+  it('shows three replies without folding one away', async () => {
+    const replies = Array.from({ length: 3 }, (_, i) => reply(i + 1, `2026-12-0${i + 1}T00:00:00Z`));
+    const section = await openWith([{ id: 'c1', author: 'top', body: 'hello', createdAt: '2026-12-01T00:00:00Z', replies }]);
+    expect(texts(section)).toEqual(['u1', 'u2', 'u3']);
+    expect(section.querySelector('.extension-comment-more-replies')).toBeNull();
+  });
+});
+
 describe('risk warning before adding', () => {
   const index = { tags: { unsafe: { label: '不安全', style: 'warning', hint: '模型能借它执行任意命令。' }, game: { label: '游戏' } } };
   const hits = { hits: [{ ...HITS.hits[0], tags: ['unsafe', 'game'], note: '能读写任意文件', displayName: '搜到的扩展' }, ...HITS.hits.slice(1)], index };
