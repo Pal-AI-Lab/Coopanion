@@ -42,6 +42,8 @@
 /* 页面区：每页自己滚动，切走再回来还在原处 */
 .sf-stage{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .sf-stage>.world-list-feedback{flex:none;padding:0 var(--world-inset)}
+/* 投稿与包里的文字可能有很长的不断行串(网址、包名)：只在一行放不下时才断开，免得把标题和「查看全部」撑出版面 */
+.sf-page,.sf-reader{overflow-wrap:anywhere}
 .sf-page{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:0 calc(var(--world-inset) - 10px) 48px var(--world-inset)}
 .sf-all{display:flex;flex-direction:column;flex:1;min-height:0;padding-left:var(--world-inset)}
 .sf-page[hidden],.sf-all[hidden]{display:none}
@@ -108,10 +110,11 @@
 .sf-hero:not(.is-light) .sf-hero-copy{color:rgb(255 255 255/.92);mix-blend-mode:plus-lighter}
 .sf-hero-open{position:absolute;inset:0;z-index:1;border:0;padding:0;background:none;cursor:pointer}
 .sf-hero-open:focus-visible{outline:3px solid #fff;outline-offset:-6px;border-radius:14px}
+/* 文字贴着底边往上长：标题和副标题限行，长了也不会顶出头图上沿 */
 .sf-hero-copy{position:absolute;z-index:2;left:36px;bottom:36px;max-width:min(40%,460px);display:grid;gap:6px;pointer-events:none}
 .sf-hero-eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
-.sf-hero-title{margin:0;font-size:clamp(22px,2.6vw,30px);line-height:1.2;font-weight:760;text-wrap:balance}
-.sf-hero-sub{margin:0;font-size:13.5px;line-height:1.5;opacity:.8}
+.sf-hero-title{margin:0;font-size:clamp(22px,2.6vw,30px);line-height:1.2;font-weight:760;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.sf-hero-sub{margin:0;font-size:13.5px;line-height:1.5;opacity:.8;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 /* 第几张：底部正中的一排点；头图窄到和文字挤在一起时不显示 */
 .sf-hero-dots{position:absolute;z-index:3;left:50%;bottom:16px;display:flex;gap:7px;padding:6px 9px;border-radius:999px;transform:translateX(-50%);background:rgb(0 0 0/.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .sf-hero-dot{width:6px;height:6px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.45);cursor:pointer;transition:background-color var(--motion-fast),width var(--motion-fast),height var(--motion-fast),margin var(--motion-fast)}

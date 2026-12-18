@@ -174,12 +174,14 @@ export interface PromptDescribeView {
   content: string;
 }
 
-/** 搜索回应里的官方索引部分;读不到索引时只有 `error`。 */
+/** 搜索回应里的市场数据部分;从没读到过时只有 `error`(列表是 npm 的搜索结果)。 */
 export interface MarketIndexView {
   tags: Record<string, MarketTagView>;
   /** 「新品」算首次发布后多少天 */
   newDays?: number;
   error?: string;
+  /** 这次没读到、用的是上次读到的那一代时，没读到的原因 */
+  stale?: string;
   /** 下载量 `recent` / `previous` 的统计窗口,UTC 日期,含两端 */
   window?: { from: string; to: string; previousFrom: string; previousTo: string };
 }
@@ -556,6 +558,8 @@ export interface MarketAccess {
   hits(): readonly ListedHit[] | undefined;
   /** The failed search's message; empty when the last search answered. */
   failure(): string;
+  /** Why the list is npm's search results (the market data has never been read); empty when it is the market's own list. */
+  unavailable(): string;
   tags(): Readonly<Record<string, MarketTagView>>;
   /** `listener` runs after each redraw of the market: new results, install state, updates or an operation's progress. */
   subscribe(listener: () => void): () => void;
@@ -1047,6 +1051,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   const access: MarketAccess = {
     hits: () => states[kind].fetched || states[kind].hits.length ? listedHits() : undefined,
     failure: () => states[kind].messages.market?.bad ? states[kind].messages.market.text : '',
+    unavailable: () => marketIndex.error ? S.indexFailed(marketIndex.error) : '',
     tags: () => marketIndex.tags,
     subscribe: listener => { redrawn.add(listener); return () => redrawn.delete(listener); },
     open: hit => openDetail(named(hit), kind),
@@ -1939,7 +1944,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const data = await get<{ hits: SearchHitView[]; partial?: boolean; registry?: string; index?: MarketIndexView }>(`/api/extensions/search?kind=${owner}`, { signal });
       if (signal.aborted || state.generation !== generation) return;
       registry = data.registry ?? ''; marketIndex = data.index ?? { tags: {} }; state.hits = data.hits; state.fetched = true;
-      message(owner, 'index', [data.partial ? S.partial : '', data.index?.error ? S.indexFailed(data.index.error) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); }
+      message(owner, 'index', [data.partial ? S.partial : '', data.index?.error ? S.indexFailed(data.index.error) : '', data.index?.stale ? S.indexStale(data.index.stale) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); }
     } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) renderMarket(); } }
   }
   async function loadRegistry() {
@@ -2287,6 +2292,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const sub = rest.length > 2 ? S.authorsMore(rest[0]!.name, rest.length - 1) : rest.map(person => person.name).join(S.listSeparator);
       const everyone = people.map(person => person.role ? `${person.role}${S.roleSeparator}${person.name}` : person.name).join(S.listSeparator);
       facts.push({ label: S.authorLabel, value: first.name, line: true, ...sub ? { sub } : {}, ...people.length > 1 || first.role ? { title: everyone } : {} });
+    }
+    // 下载量：大字是市场统计窗口(index.window)里的下载，小字是累计；从没读到市场数据时是 npm 的近 30 天
+    if (listed) {
+      const window = marketIndex.window, days = window ? Math.round((Date.parse(window.to) - Date.parse(window.from)) / 86_400_000) + 1 : 30;
+      const recent = window ? listed.downloads.recent : listed.downloads.month;
+      if (recent !== undefined) facts.push({ label: S.recentDownloads(days), value: ui.fmt.count(recent), ...listed.downloads.total !== undefined ? { sub: S.totalDownloads(ui.fmt.count(listed.downloads.total)) } : {} });
     }
     if (data.unpackedSize !== undefined) facts.push({ label: S.fieldSize, value: ui.fmt.bytes(data.unpackedSize), ...data.fileCount ? { sub: S.fileCount(data.fileCount) } : {} });
     const os = listed?.os ?? data.os;

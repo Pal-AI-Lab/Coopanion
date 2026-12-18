@@ -420,10 +420,19 @@ describe('installation feedback', () => {
     expect([...content.querySelectorAll('.extension-page-heading')].map(node => node.textContent)).toEqual(['简介', '技术信息']);
     // The facts: author and size (with the files); no platform row, since the package names none.
     const facts = [...content.querySelectorAll('.extension-fact')].map(cell => [cell.querySelector('.extension-fact-label').textContent, cell.querySelector('.extension-fact-value').textContent]);
-    expect(facts).toEqual([['作者', 'someone'], ['体积', expect.any(String)]]);
-    expect(content.querySelector('.extension-fact-sub').textContent).toBe('12 个文件');
+    // Without the market's statistics window the downloads are npm's last 30 days, with the total under them.
+    expect(facts).toEqual([['作者', 'someone'], ['近 30 天下载', '42'], ['体积', expect.any(String)]]);
+    expect([...content.querySelectorAll('.extension-fact-sub')].map(node => node.textContent)).toEqual(['累计 130', '12 个文件']);
     page.querySelector('.sf-reader-back').click(); await flush();
     expect(page.hidden).toBe(true);
+  });
+  it('shows the downloads in the market statistics window, with the total in small type', async () => {
+    const [found, ...rest] = HITS.hits;
+    stub({ hits: { ...HITS, hits: [{ ...found, downloads: { ...found.downloads, recent: 1234 } }, ...rest], index: { tags: {}, window: { from: '2026-12-01', to: '2026-12-14', previousFrom: '2026-11-17', previousTo: '2026-11-30' } } } });
+    const { root } = mount(); await flush();
+    const cell = [...(await detail(root)).querySelectorAll('.extension-fact')].find(node => node.querySelector('.extension-fact-label').textContent === '近 14 天下载');
+    expect(cell.querySelector('.extension-fact-value').textContent).toBe('1234');
+    expect(cell.querySelector('.extension-fact-sub').textContent).toBe('累计 130');
   });
   it('names one category on the page, with the rest in a line under it, and none for a package in no category', async () => {
     const tagged = tags => ({ hits: [{ ...HITS.hits[0], tags }, ...HITS.hits.slice(1)], index: { tags: {} } });
@@ -1483,6 +1492,18 @@ describe('World library and catalog', () => {
     expect(window.location.hash).not.toContain('story=');
     expect(reader.hidden).toBe(true);
   });
+  it('explains under the hero and on the charts page why they are empty when the market data has never been read', async () => {
+    const { root, ctx } = await openWorlds({ hits: { ...HITS, index: { tags: {}, error: 'pages unreachable' } }, feed: { heroes: [], stories: [], collections: [] } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const discover = root.querySelector('.sf-discover-content');
+    expect(discover.querySelector('.sf-hero')).not.toBeNull();
+    expect(discover.querySelector('.sf-problem').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    ctx.router.navigate(['world'], { view: 'market', section: 'charts' }); await hash();
+    const charts = root.querySelector('.sf-charts-content');
+    expect(charts.querySelector('.sf-problem').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    expect(charts.querySelector('.sf-shelf')).toBeNull();
+  });
   it('draws 「更多正在发生」 from the live posts again on each open, and keeps it when coming back from another page', async () => {
     const stories = Array.from({ length: 8 }, (_, i) => ({ ...FEED.stories[0], package: undefined, author: { name: '编辑部' }, id: `s-${i}`, title: `稿 ${i}` }));
     const { root, ctx } = await openWorlds({ hits: { hits: [HITS.hits[0]], index: { tags: {} } }, feed: { ...FEED, heroes: [], stories } });
@@ -2358,6 +2379,12 @@ describe('feedback across re-renders and background reads', () => {
     expect(visibleProblem()).toBeNull();
     document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     expect(line.isConnected && line.textContent).toContain(extensionStrings.partial);
+  });
+  it('says the shown market data is from last time when the market cannot be reached now', async () => {
+    stub({ hits: { ...HITS, index: { tags: {}, stale: 'pages unreachable' } } });
+    const { root } = mount(); await flush();
+    const line = root.querySelector('.world-catalog > .msgline:not(.bad):not(:empty)');
+    expect(line.textContent).toBe(extensionStrings.indexStale('pages unreachable'));
   });
   it('shows a failed update check as a catalog line and clears it when a check succeeds', async () => {
     const over = { updateStatus: 503 }; stub(over);

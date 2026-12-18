@@ -361,6 +361,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const named = byName(), now = Date.now();
     // 头图固定在最上面;其余货架按布局排，没有布局时用默认顺序
     content.append(heroCarousel(liveHeroes(named)));
+    // 市场数据从没读到过：列表是 npm 的搜索结果，没有编辑内容、认证与下载统计，货架多半都是空的，在头图下说明原因
+    const unavailable = access!.unavailable();
+    if (unavailable) content.append(ui.h('p', 'sf-problem', unavailable));
     for (const spec of feed.pages?.discover ?? defaultShelves(feed, S.certified)) {
       const box = shelfFor(spec, list, named, now);
       if (box) content.append(box);
@@ -786,6 +789,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const content = ui.h('div', 'sf-charts-content');
     page.replaceChildren(content);
     if (!list && access?.failure()) { content.append(ui.h('p', 'sf-problem', access.failure())); return; }
+    // 市场数据从没读到过时没有下载统计与评分，四个榜都排不出来：只说明原因
+    if (list && access?.unavailable()) { content.append(ui.h('p', 'sf-problem', access.unavailable())); return; }
     for (const kind of CHART_KINDS) {
       const opts = { more: () => { access!.showCatalog(CHART_CATALOG[kind]); go('all'); }, link: true, cls: 'sf-rank-shelf' };
       let box: HTMLElement;
