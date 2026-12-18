@@ -2144,7 +2144,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-catalog-chipbar[hidden]{display:none}
 .world-catalog-categories{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:-6px -4px -10px;padding:6px 4px 10px}
 .world-catalog-categories::-webkit-scrollbar{display:none}
-.world-catalog-categories .btn{flex:none;display:inline-flex;align-items:center;gap:7px;height:32px;min-height:32px;padding:0 13px 0 10px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);box-shadow:none;color:var(--ink);font:400 12.5px/1 var(--sans);white-space:nowrap;transition:background-color var(--motion-fast),border-color var(--motion-fast)}
+.world-catalog-categories .btn{flex:none;display:inline-flex;align-items:center;gap:7px;height:32px;min-height:32px;padding:0 13px 0 10px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);box-shadow:none;color:var(--ink);font:600 12.5px/1 var(--sans);white-space:nowrap;transition:background-color var(--motion-fast),border-color var(--motion-fast)}
 .world-catalog-categories .btn:hover{background:var(--surface-hover);border-color:var(--border-strong)}
 .world-catalog-categories .btn[hidden]{display:none}
 .world-catalog-categories .btn .icon{flex:none;width:16px;height:16px;stroke-width:2.1;color:var(--chip-tone,var(--ink-soft))}
