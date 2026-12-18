@@ -31,6 +31,9 @@ export const S: Partial<typeof en> = {
   inThisStory: 'In questo articolo',
   moreStories: 'Altro che sta succedendo',
   back: 'Indietro',
+  backToCategories: 'Torna alle categorie',
+  categoryEmpty: 'Ancora nessuna estensione in questa categoria.',
+  categoryAll: (n: number) => `Vedi tutte le ${n} estensioni di questa categoria`,
   updateNotes: 'Le novità di questa versione sono nelle note di rilascio, nella pagina dei dettagli.',
   fallbackHero: {
     eyebrow: "Mercato delle estensioni Cortico",

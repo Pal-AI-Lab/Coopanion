@@ -13,7 +13,7 @@ import { CATALOG_CATEGORY_IDS, inCatalogCategory, type CatalogCategory } from '.
 import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
 import { CHART_KINDS, chart, ordered, recentUpdates, type ChartKind, type Stats } from './rank.ts';
-import { EMPTY_FEED, HERO_MAX, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HeroEntry, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
+import { EMPTY_FEED, HERO_MAX, defaultCategoryShelves, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HeroEntry, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
 import { fallbackHero } from './fallback.ts';
 import { isSvgUrl } from './data.ts';
 import { CATEGORY_TONES, categoryArt } from './category-art.ts';
@@ -51,6 +51,9 @@ const morePicks = new Map<string, { from: string; ids: string[] }>();
 const SVG_WAIT_MS = 1500;
 
 const isSection = (value: unknown): value is Section => SECTIONS.some(entry => entry.id === value);
+/** 分类页里能点开的类别(「全部」不算) */
+type PageCategory = Exclude<CatalogCategory, 'all'>;
+const isCategory = (value: unknown): value is PageCategory => value !== 'all' && (CATALOG_CATEGORY_IDS as readonly unknown[]).includes(value);
 const isVideo = (src: string) => /\.(?:mp4|webm|m4v|mov)(?:[?#]|$)/i.test(src);
 const isChart = (value: unknown): value is ChartKind => CHART_KINDS.includes(value as ChartKind);
 /** 阅读时长：中日文按每分钟约 400 字，其他按每分钟约 220 个词。 */
@@ -155,6 +158,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   let access: MarketAccess | undefined;
   const title = (hit: ListedHit) => access!.title(hit);
   let section: Section | undefined;
+  /** 分类页里点开的类别(地址里的 `category=`);没有时分类页是类别网格 */
+  let category: PageCategory | undefined;
+  /** 点开类别前网格滚到的位置，返回时回到那里 */
+  let gridScroll = 0, backToGrid = false;
   let chartKind: ChartKind = 'hot';
   /** 画货架时的下载统计(`MarketAccess.trend`);市场数据读不到时没有，要统计的货架与榜单不出 */
   let stats: Stats | undefined;
@@ -185,7 +192,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     if (!shown) return;
     const { chart, ...rest } = router.route.query;
     const next: Section = isSection(rest.section) ? rest.section : 'discover';
-    const changed = next !== section;
+    const nextCategory = next === 'categories' && isCategory(rest.category) ? rest.category : undefined;
+    const changed = next !== section || nextCategory !== category;
+    backToGrid = next === 'categories' && !!category && !nextCategory;
     // 每次进发现页重新抽头图(读文章、退回来不算)
     const reshuffle = next === 'discover' && (changed || entering) && !!heroPick;
     if (reshuffle) heroPick = undefined;
@@ -193,7 +202,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     // coming back later keeps the place the user scrolled to instead of jumping to the chart again.
     const toChart = next === 'charts' && isChart(chart);
     if (toChart) { chartKind = chart; chartScroll = true; router.replace(['world'], rest); }
-    section = next;
+    section = next; category = nextCategory;
     for (const [id, button] of navButtons) button.setAttribute('aria-current', id === next ? 'page' : 'false');
     for (const [id, page] of Object.entries(pages)) page.hidden = id !== next;
     if (changed || toChart || reshuffle) draw(true);
@@ -374,7 +383,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     content.append(heroCarousel(liveHeroes(named)));
     // 刷新失败(还留着上次的列表)，或市场数据从没读到过(没有编辑内容、认证与下载统计，货架多半是空的)：在头图下说明
     if (problem) content.append(problem);
-    for (const spec of feed.pages?.discover ?? defaultShelves(feed, S.certified)) {
+    for (const spec of feed.pages?.discover ?? defaultShelves(S.certified)) {
       const box = shelfFor(spec, list, named, now);
       if (box) content.append(box);
     }
@@ -402,9 +411,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       }
       case 'packages': {
         const q = spec.query, sort = q.sort ?? 'hot';
-        const pool = list.filter(hit => (!q.certified || hit.certified) && (!q.official || hit.official) && (q.tags ?? []).every(tag => hit.tags?.includes(tag)));
+        // 这个版本还不认识的类别：不知道哪些包算，整排不显示
+        if (q.category !== undefined && !isCategory(q.category)) return undefined;
+        const pool = list.filter(hit => (!q.category || inCatalogCategory(hit.tags, q.category)) && (!q.certified || hit.certified) && (!q.official || hit.official) && (q.tags ?? []).every(tag => hit.tags?.includes(tag)));
         const picked = ordered(sort, pool, stats, end).slice(0, q.limit ?? 9);
-        const more = () => { access!.showCatalog({ certified: q.certified, official: q.official, tags: q.tags, ...CHART_CATALOG[sort] }); go('all'); };
+        const more = () => { access!.showCatalog({ category: q.category, certified: q.certified, official: q.official, tags: q.tags, ...CHART_CATALOG[sort] }); go('all'); };
         return picked.length ? row(spec.title, picked, spec.style, { ...look, more }) : undefined;
       }
       default: return undefined;
@@ -770,7 +781,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /** 分类页：每个类别一张卡片，上面是这一类的色块构成(category-art.ts),下面写名字和一句话；没有扩展的类别不显示。 */
   function drawCategories() {
     const page = pages.categories, list = hits();
-    const keep = page.scrollTop;
+    const keep = backToGrid ? gridScroll : page.scrollTop;
+    backToGrid = false;
     const grid = ui.h('div', 'sf-category-grid');
     const shown = CATALOG_CATEGORY_IDS.filter((id): id is Exclude<CatalogCategory, 'all'> => id !== 'all' && (!list || list.some(hit => inCatalogCategory(hit.tags, id))));
     for (const id of shown) {
@@ -779,12 +791,48 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const text = ui.h('span', 'sf-category-text');
       text.append(ui.h('span', 'sf-category-name', E.catalogCategories[id]), ui.h('span', 'sf-category-hint', S.categoryHints[id] ?? ''));
       card.append(art, text);
-      card.addEventListener('click', () => { access!.showCatalog({ category: id }); go('all'); }, { signal });
+      card.addEventListener('click', () => { gridScroll = page.scrollTop; page.scrollTop = 0; go('categories', { category: id }); }, { signal });
       grid.append(card);
     }
     // 从没读到市场数据时没有标签，只分得出「其他」：和别的页一样说明原因
     const problem = marketProblem();
     page.replaceChildren(...problem ? [problem] : [], grid);
+    page.scrollTop = keep;
+  }
+
+  /**
+   * 一个类别自己的页：左上角返回箭头(和从「我的 World」点进 World 页的一样)加类别名，下面按布局(`category:<id>`)堆货架，
+   * 没写时是这个类别的热门、上升最快、新品；最后一个按钮进「全部」页看这个类别的全部扩展。
+   */
+  function drawCategory(id: PageCategory) {
+    const page = pages.categories, list = hits();
+    const keep = page.scrollTop;
+    const content = ui.h('div', 'sf-category-page');
+    const head = ui.h('div', 'sf-page-head');
+    const back = ui.h('button', 'pagetitle-back') as HTMLButtonElement; back.type = 'button';
+    back.title = S.backToCategories; back.setAttribute('aria-label', S.backToCategories); back.append(icon(doc, 'arrow-left'));
+    back.addEventListener('click', () => go('categories'), { signal });
+    head.append(back, ui.h('h2', 'sf-page-title', E.catalogCategories[id]));
+    content.append(head);
+    page.replaceChildren(content);
+    const problem = marketProblem();
+    if (problem) content.append(problem);
+    if (!list) {
+      if (!problem) { const row = ui.h('div', 'sf-shelf-row'); row.append(...columns(lockupBones(9), 3)); content.append(bone('sf-bone-title'), row); }
+      return;
+    }
+    const named = byName(), now = Date.now();
+    let shown = 0;
+    for (const spec of feed.pages?.[`category:${id}`] ?? defaultCategoryShelves(id, S.charts)) {
+      const box = shelfFor(spec, list, named, now);
+      if (box) { content.append(box); shown++; }
+    }
+    const members = list.filter(hit => inCatalogCategory(hit.tags, id)).length;
+    if (!shown && !problem) content.append(ui.h('p', 'sf-empty', S.categoryEmpty));
+    if (members) {
+      const all = ui.button(S.categoryAll(members), { onClick: () => { access!.showCatalog({ category: id }); go('all'); } });
+      all.classList.add('sf-category-all'); content.append(all);
+    }
     page.scrollTop = keep;
   }
 
@@ -853,12 +901,12 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     if (!section || section === 'all') return;
     stats = access?.trend();
     // 列表没变时 access.hits() 给的是同一个数组(统计跟着列表算)
-    const now = [section, access?.failure(), access?.hits()];
+    const now = [section, category, access?.failure(), access?.hits()];
     if (!force && now.every((v, i) => v === drawn[i])) { refreshSlots(); return; }
     drawn = now;
     slots = slots.filter(({ slot }) => slot.isConnected && !pages[section!].contains(slot));
     if (section === 'discover') drawDiscover();
-    else if (section === 'categories') drawCategories();
+    else if (section === 'categories') { if (category) drawCategory(category); else drawCategories(); }
     else drawCharts();
   }
 

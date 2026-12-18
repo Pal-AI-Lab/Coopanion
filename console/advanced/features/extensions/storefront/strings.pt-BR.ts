@@ -31,6 +31,9 @@ export const S: Partial<typeof en> = {
   inThisStory: 'Nesta matéria',
   moreStories: 'Mais acontecendo agora',
   back: 'Voltar',
+  backToCategories: 'Voltar às categorias',
+  categoryEmpty: 'Ainda não há extensões nesta categoria.',
+  categoryAll: (n: number) => `Ver todas as ${n} extensões desta categoria`,
   updateNotes: 'O que mudou nesta versão está nas notas da versão, na página de detalhes.',
   fallbackHero: {
     eyebrow: "Mercado de extensões do Cortico",

@@ -80,7 +80,6 @@ const FEED = {
       { kind: 'quote', text: '私人原信和回音，分别授权共读。' },
     ],
   }],
-  collections: [],
 };
 let calls = [];
 /** The layout the page sent last. */
@@ -1398,7 +1397,28 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.sf-category[data-category="game"] .sf-category-name').textContent).toBe('玩游戏');
     // The card says nothing about how many packages it holds.
     expect(root.querySelector('.sf-category').textContent).not.toMatch(/\d/);
+    // A category opens its own page: a back arrow and the name, then its shelves (no layout: hot, rising, new).
     root.querySelector('.sf-category[data-category="game"]').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(current()).toBe(1); expect(shown()).toEqual(['sf-page sf-categories']);
+    expect(ctx.router.route.query.category).toBe('game');
+    const head = root.querySelector('.sf-category-page > .sf-page-head');
+    expect(head.querySelector('.pagetitle-back').getAttribute('aria-label')).toBe('返回分类');
+    expect(head.querySelector('.sf-page-title').textContent).toBe('玩游戏');
+    expect(root.querySelector('.sf-category-page .sf-hero')).toBe(null);
+    expect([...root.querySelectorAll('.sf-category-page .sf-shelf-title')].map(title => title.textContent)).toEqual(['热门', '上升最快', '新品']);
+    // Only the category's packages.
+    expect(new Set([...root.querySelectorAll('.sf-category-page :is(.sf-lockup-name, .sf-tile-open)')].map(el => el.getAttribute('aria-label') ?? el.textContent))).toEqual(new Set(['甲扩展']));
+    head.querySelector('.pagetitle-back').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(ctx.router.route.query.category).toBeUndefined();
+    expect(root.querySelector('.sf-category-page')).toBe(null);
+    expect(root.querySelector('.sf-category-grid')).not.toBe(null);
+    // The button under the shelves opens the catalog on that category.
+    root.querySelector('.sf-category[data-category="game"]').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(root.querySelector('.sf-category-all').textContent).toBe('查看这个类别的全部 1 个扩展');
+    root.querySelector('.sf-category-all').click();
     window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect(current()).toBe(3); expect(shown()).toEqual(['sf-all']);
     expect(root.querySelector('.world-catalog-categories [data-category="game"]').getAttribute('aria-pressed')).toBe('true');
@@ -1493,7 +1513,7 @@ describe('World library and catalog', () => {
     expect(reader.hidden).toBe(true);
   });
   it('explains under the hero and on the charts page why they are empty when the market data has never been read', async () => {
-    const { root, ctx } = await openWorlds({ hits: { ...HITS, index: { tags: {}, error: 'pages unreachable' } }, feed: { heroes: [], stories: [], collections: [] } });
+    const { root, ctx } = await openWorlds({ hits: { ...HITS, index: { tags: {}, error: 'pages unreachable' } }, feed: { heroes: [], stories: [] } });
     const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
     ctx.router.navigate(['world'], { view: 'market' }); await hash();
     const discover = root.querySelector('.sf-discover-content');
@@ -1690,14 +1710,21 @@ describe('World library and catalog', () => {
       { ...HITS.hits[1], tags: [] },
     ];
     const pages = { discover: [
-      { type: 'packages', title: '游戏', subtitle: '都带游戏标签', style: 'tiles', query: { tags: ['game'], sort: 'rated' } },
-      { type: 'happening' },
-      { type: 'spotlight', package: 'cortico-world-parlor' },
-      { type: 'collection', id: 'pair', title: '一对', subtitle: '两个', packages: ['cortico-world-parlor', 'cortico-world-bottle'], style: 'ranked' },
-      { type: 'packages', title: 'Coo 认证', style: 'tiles', tint: '#3f7cff', color: '#2457d6', query: { certified: true } },
+      { id: 'games', type: 'packages', title: '游戏', subtitle: '都带游戏标签', style: 'tiles', query: { tags: ['game'], sort: 'rated' } },
+      { id: 'happening', type: 'happening' },
+      { id: 'spot', type: 'spotlight', package: 'cortico-world-parlor' },
+      { id: 'pair', type: 'collection', title: '一对', subtitle: '两个', packages: ['cortico-world-parlor', 'cortico-world-bottle'], style: 'ranked' },
+      { id: 'certified', type: 'packages', title: 'Coo 认证', style: 'tiles', tint: '#3f7cff', color: '#2457d6', query: { certified: true } },
       // Only events: there are none, so the shelf is left out.
-      { type: 'happening', kinds: ['event'], title: '限时活动' },
-      { type: 'happening', kinds: ['story'], title: '开发者说' },
+      { id: 'events', type: 'happening', kinds: ['event'], title: '限时活动' },
+      { id: 'stories', type: 'happening', kinds: ['story'], title: '开发者说' },
+      // A category this version does not know: nobody can tell which packages belong, so the shelf is left out.
+      { id: 'future', type: 'packages', title: '未来', style: 'lockups', query: { category: 'space' } },
+    ],
+    // The same shelf can sit on a category page too; a category shelf keeps to that category.
+    'category:game': [
+      { id: 'pair', type: 'collection', title: '一对', subtitle: '两个', packages: ['cortico-world-parlor', 'cortico-world-bottle'], style: 'ranked' },
+      { id: 'game-new', type: 'packages', title: '新游戏', style: 'lockups', query: { category: 'game', sort: 'new' } },
     ] };
     const rated = hits.map((hit, i) => ({ ...hit, rating: { up: 10 - i * 3, down: 0, comments: 0 } }));
     const { root, ctx } = await openWorlds({ hits: { hits: rated, index: { tags: { game: { label: '游戏' } } } }, feed: { ...FEED, pages } });
@@ -1719,6 +1746,10 @@ describe('World library and catalog', () => {
     shelves[0].querySelector('.sf-more').click(); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect(root.querySelector('.world-catalog-actions select').value).toBe('rating');
     expect([...root.querySelectorAll('.world-catalog .extension-market-card')].map(card => card.dataset.name).sort()).toEqual(['cortico-world-bottle', 'cortico-world-parlor']);
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories', category: 'game' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    const page = [...root.querySelectorAll('.sf-category-page > .sf-shelf')];
+    expect(page.map(box => box.querySelector('.sf-shelf-title').textContent)).toEqual(['一对', '新游戏']);
+    expect([...page[1].querySelectorAll('.sf-lockup')].map(row => row.querySelector('.sf-lockup-name').textContent).sort()).toEqual(['漂流瓶', '鲸语茶室']);
   });
   it('filters the catalog by installation state and resets it with clear filters', async () => {
     const { root } = await openWorlds({ hits: { hits: HITS.hits.slice(0, 2) } });

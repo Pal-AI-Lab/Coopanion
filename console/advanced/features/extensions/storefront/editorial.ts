@@ -1,9 +1,10 @@
 /**
- * 发现页的编辑内容：头图、「正在发生」里的稿子，以及各页的货架顺序。写在索引仓的 editorial/ 里(稿子由开发者走 PR 投稿，
- * 合集与布局由官方维护),Action 校验后随市场数据发布;Core 按界面语言取好文字、把媒体换成本机地址，
+ * 扩展市场的编辑内容：头图、「正在发生」里的稿子，以及发现页与各类别页的货架。写在索引仓的 editorial/ 里(稿子由开发者走 PR 投稿，
+ * 货架与布局由官方维护),Action 校验后随市场数据发布;Core 按界面语言取好文字、把媒体换成本机地址，
  * 经 `GET /api/extensions/feed` 给出(形状同 `MarketFeed`)。引用的包不在市场列表里时，那一项不显示。
  */
 import type { ChartKind } from './rank.ts';
+import type { CatalogCategory } from '../catalog.ts';
 
 /** 一截文字;`href` 是外部链接(https,编辑合并前审过),在系统浏览器里打开。 */
 export interface TextRun { text: string; href?: string }
@@ -61,13 +62,6 @@ export interface StoryEntry {
   article: ArticleBlock[];
 }
 
-export interface CollectionEntry {
-  id: string;
-  title: string;
-  subtitle: string;
-  packages: readonly string[];
-}
-
 /** 一排包的样式：两行小条、大卡片、带名次的三行小条。 */
 export type ShelfStyle = 'lockups' | 'tiles' | 'ranked';
 
@@ -75,33 +69,39 @@ export type ShelfStyle = 'lockups' | 'tiles' | 'ranked';
 interface ShelfLook { title?: string; subtitle?: string; tint?: string; color?: string }
 export type HappeningKind = 'story' | 'event' | 'update';
 /**
- * 头图之后的一个货架，同一种可以出现多次。内容从哪来：`happening` 是开发者的稿子加自动的版本更新；`collection` 是编辑挑的包；
- * `packages` 按条件现挑；`chart` 是榜单。认不出的类型不显示(Core 已经换成了它的 fallback)。
+ * 页面上的一个货架。货架在索引里定义一次(`id`),发现页与各类别页都可以放同一个。内容从哪来：`happening` 是开发者的稿子加
+ * 自动的版本更新；`collection` 是编辑挑的包；`packages` 按条件现挑(`category` 是「全部」页的类别)；`chart` 是榜单。
+ * 认不出的类型不显示(Core 已经换成了它的 fallback)。
  */
-export type Shelf =
+export type Shelf = { id: string } & (
   | ({ type: 'happening'; kinds?: HappeningKind[] } & ShelfLook)
-  | ({ type: 'collection'; style: ShelfStyle } & CollectionEntry & ShelfLook)
+  | ({ type: 'collection'; title: string; packages: readonly string[]; style: ShelfStyle } & ShelfLook)
   | ({ type: 'chart'; chart: ChartKind; style: ShelfStyle } & ShelfLook)
-  | ({ type: 'packages'; title: string; style: ShelfStyle; query: { tags?: string[]; certified?: boolean; official?: boolean; sort?: ChartKind; limit?: number } } & ShelfLook);
+  | ({ type: 'packages'; title: string; style: ShelfStyle; query: { category?: CatalogCategory; tags?: string[]; certified?: boolean; official?: boolean; sort?: ChartKind; limit?: number } } & ShelfLook));
 
 export interface Feed {
   heroes: HeroEntry[];
   stories: StoryEntry[];
-  collections: CollectionEntry[];
-  /** 页面(`discover`、以后的 `category:<id>`)→ 货架;没有时用默认顺序 */
+  /** 页面(`discover`、`category:<类别 id>`)→ 货架;某页没有时用它的默认货架 */
   pages?: Record<string, Shelf[]>;
 }
 
-export const EMPTY_FEED: Feed = { heroes: [], stories: [], collections: [] };
+export const EMPTY_FEED: Feed = { heroes: [], stories: [] };
 
-/** 没有布局时发现页的货架：正在发生、前两个合集、Coo 认证(认证徽标色的底)、其余合集、热门榜。`certified` 是 Coo 认证那一排的标题。 */
-export function defaultShelves(feed: Feed, certified: string): Shelf[] {
-  const collections = feed.collections.map((c): Shelf => ({ type: 'collection', style: 'lockups', ...c }));
+/** 没有布局时发现页的货架：正在发生、Coo 认证(认证徽标色的底)、热门榜。`certified` 是 Coo 认证那一排的标题。 */
+export function defaultShelves(certified: string): Shelf[] {
   return [
-    { type: 'happening' }, ...collections.slice(0, 2),
-    { type: 'packages', title: certified, style: 'tiles', tint: 'var(--extension-badge)', query: { certified: true, limit: 12 } },
-    ...collections.slice(2), { type: 'chart', chart: 'hot', style: 'ranked' },
+    { id: 'happening', type: 'happening' },
+    { id: 'certified', type: 'packages', title: certified, style: 'tiles', tint: 'var(--extension-badge)', query: { certified: true, limit: 12 } },
+    { id: 'hot', type: 'chart', chart: 'hot', style: 'ranked' },
   ];
+}
+
+/** 布局里没写的类别页：这个类别的热门、上升最快(大卡片)、新品。`titles` 是这三排的标题(榜单的名字)。 */
+export function defaultCategoryShelves(category: CatalogCategory, titles: Record<'hot' | 'rising' | 'new', string>): Shelf[] {
+  return (['hot', 'rising', 'new'] as const).map(sort => ({
+    id: `${category}-${sort}`, type: 'packages', title: titles[sort], style: sort === 'rising' ? 'tiles' : 'lockups', query: { category, sort, limit: sort === 'rising' ? 6 : 12 },
+  }));
 }
 
 /** 头图最多同时几张；在上的更多时每次进发现页随机挑。 */

@@ -31,6 +31,9 @@ export const S: Partial<typeof en> = {
   inThisStory: '文中的擴充',
   moreStories: '更多正在發生',
   back: '返回',
+  backToCategories: '返回分類',
+  categoryEmpty: '這個類別暫時沒有擴充。',
+  categoryAll: (n: number) => `查看這個類別的全部 ${n} 個擴充`,
   updateNotes: '這一版具體改了什麼，寫在詳情頁的「更新說明」裡。',
   fallbackHero: {
     eyebrow: "Cortico 擴充市場",

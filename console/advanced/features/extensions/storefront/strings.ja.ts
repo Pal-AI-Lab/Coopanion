@@ -31,6 +31,9 @@ export const S: Partial<typeof en> = {
   inThisStory: 'この記事の拡張',
   moreStories: 'ほかの話題',
   back: '戻る',
+  backToCategories: 'カテゴリに戻る',
+  categoryEmpty: 'このカテゴリにはまだ拡張がありません。',
+  categoryAll: (n: number) => `このカテゴリの拡張をすべて見る（${n} 件）`,
   updateNotes: 'このバージョンの変更点は、詳細ページの更新履歴に書かれています。',
   fallbackHero: {
     eyebrow: "Cortico 拡張マーケット",

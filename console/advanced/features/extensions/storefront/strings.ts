@@ -40,6 +40,9 @@ const zh = {
   inThisStory: '文中的扩展',
   moreStories: '更多正在发生',
   back: '返回',
+  backToCategories: '返回分类',
+  categoryEmpty: '这个类别暂时没有扩展。',
+  categoryAll: (n: number) => `查看这个类别的全部 ${n} 个扩展`,
   updateNotes: '这一版具体改了什么，写在详情页的「更新说明」里。',
   /** 没有开发者头图在上时(包括断网)发现页顶上的那张，随客户端内置；配图的 `src` 由 fallback.ts 换成内置图片 */
   fallbackHero: {
@@ -101,6 +104,9 @@ export const en: typeof zh = {
   inThisStory: 'In this story',
   moreStories: 'More happening now',
   back: 'Back',
+  backToCategories: 'Back to categories',
+  categoryEmpty: 'No extensions in this category yet.',
+  categoryAll: (n: number) => `See all ${n} extensions in this category`,
   updateNotes: 'What changed in this version is in the release notes on the details page.',
   fallbackHero: {
     eyebrow: 'Cortico extension market',
