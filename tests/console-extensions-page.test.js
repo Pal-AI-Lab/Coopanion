@@ -1665,7 +1665,7 @@ describe('World library and catalog', () => {
       { type: 'happening' },
       { type: 'spotlight', package: 'cortico-world-parlor' },
       { type: 'collection', id: 'pair', title: '一对', subtitle: '两个', packages: ['cortico-world-parlor', 'cortico-world-bottle'], style: 'ranked' },
-      { type: 'packages', title: 'Coo 认证', style: 'tiles', tint: '#3f7cff', query: { certified: true } },
+      { type: 'packages', title: 'Coo 认证', style: 'tiles', tint: '#3f7cff', color: '#2457d6', query: { certified: true } },
       // Only events: there are none, so the shelf is left out.
       { type: 'happening', kinds: ['event'], title: '限时活动' },
       { type: 'happening', kinds: ['story'], title: '开发者说' },
@@ -1677,6 +1677,8 @@ describe('World library and catalog', () => {
     expect(shelves.map(box => box.querySelector('.sf-shelf-title').textContent)).toEqual(['游戏', '正在发生', '一对', 'Coo 认证', '开发者说']);
     expect(shelves[3].classList.contains('sf-panel')).toBe(true);
     expect(shelves[3].style.getPropertyValue('--sf-tint')).toBe('#3f7cff');
+    expect(shelves[3].style.getPropertyValue('--sf-color')).toBe('#2457d6');
+    expect(shelves[3].hasAttribute('data-color')).toBe(true);
     expect([...shelves[3].querySelectorAll('.sf-tile-open')].map(button => button.getAttribute('aria-label'))).toEqual(['鲸语茶室']);
     expect(shelves[0].classList.contains('sf-panel')).toBe(false);
     expect([...shelves[4].querySelectorAll('.sf-story-open')].map(button => button.dataset.story)).toEqual(['bottle']);

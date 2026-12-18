@@ -73,7 +73,7 @@ export interface CollectionEntry {
 export type ShelfStyle = 'lockups' | 'tiles' | 'ranked';
 
 /** 所有货架都可以有的：换掉默认的标题、副标题，底色(`#rrggbb`;页面内置的默认货架也可以给 CSS 颜色)。 */
-interface ShelfLook { title?: string; subtitle?: string; tint?: string }
+interface ShelfLook { title?: string; subtitle?: string; tint?: string; color?: string }
 export type HappeningKind = 'story' | 'event' | 'update';
 /**
  * 头图之后的一个货架，同一种可以出现多次。内容从哪来：`happening` 是开发者的稿子加自动的版本更新；`collection` 是编辑挑的包；

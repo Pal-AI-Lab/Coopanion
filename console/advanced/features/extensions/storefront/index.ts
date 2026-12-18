@@ -298,10 +298,12 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
    * 一条货架：标题、可选的「查看全部」,内容横向滚动；左右翻页和头图一样，是贴在两侧留白里的竖条。
    * `link` 时没有「查看全部」,标题本身带个箭头，点了做 `more`(榜单页)。
    */
-  function shelf(heading: string, items: HTMLElement[], opts: { sub?: string; more?: () => void; link?: boolean; cls?: string; tint?: string } = {}) {
+  function shelf(heading: string, items: HTMLElement[], opts: { sub?: string; more?: () => void; link?: boolean; cls?: string; tint?: string; color?: string } = {}) {
     const box = ui.h('section', `sf-shelf ${opts.cls ?? ''}`);
     // 有底色的货架放在一块淡淡的色底上，标题也带一点这个颜色
     if (opts.tint) { box.classList.add('sf-panel'); box.style.setProperty('--sf-tint', opts.tint); }
+    // 布局给了文字颜色时，标题和「查看全部」都用它，盖过上面带的底色
+    if (opts.color) { box.dataset.color = ''; box.style.setProperty('--sf-color', opts.color); }
     const head = ui.h('header', 'sf-shelf-head');
     const titles = ui.h('div', 'sf-shelf-titles');
     const h2 = ui.h('h2', 'sf-shelf-title');
@@ -368,7 +370,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /** 布局里的一个货架；没有内容(或需要下载统计而还没有)时不画。认不出的类型不画。 */
   function shelfFor(spec: Shelf, list: ListedHit[], named: Map<string, ListedHit>, now: number): HTMLElement | undefined {
     const end = stats?.end ?? now;
-    const look = { sub: spec.subtitle, tint: spec.tint };
+    const look = { sub: spec.subtitle, tint: spec.tint, color: spec.color };
     switch (spec.type) {
       case 'happening': {
         // 正在发生：开发者的稿子(头图里的除外)、作者的活动，加最近一段有更新说明的新版本；点开是文章
@@ -395,7 +397,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     }
   }
   /** 一排包，按样式画：两行小条、大卡片、带名次的三行小条。 */
-  function row(heading: string, hits: ListedHit[], style: ShelfStyle, opts: { sub?: string; tint?: string; more?: () => void }) {
+  function row(heading: string, hits: ListedHit[], style: ShelfStyle, opts: { sub?: string; tint?: string; color?: string; more?: () => void }) {
     if (style === 'tiles') return shelf(heading, hits.map(hit => featureTile(hit)), { ...opts, cls: 'sf-tiles' });
     if (style === 'ranked') return shelf(heading, columns(hits.map((hit, i) => lockup(hit, i + 1)), 3), { ...opts, cls: 'sf-lockups sf-chart' });
     return shelf(heading, columns(hits.map(hit => lockup(hit)), 2), { ...opts, cls: 'sf-lockups' });

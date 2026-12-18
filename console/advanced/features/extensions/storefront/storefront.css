@@ -225,6 +225,9 @@
 .sf-panel .sf-shelf-head{padding-top:22px}
 .sf-panel .sf-edge-arrow{--sf-edge-out:22px}
 .sf-panel .sf-shelf-title{color:color-mix(in srgb,var(--sf-tint) 70%,var(--ink))}
+.sf-shelf[data-color] .sf-shelf-title,.sf-shelf[data-color] .sf-shelf-link:hover,.sf-shelf[data-color] .sf-more{color:var(--sf-color)}
+.sf-shelf[data-color] .sf-shelf-link:hover .icon{color:var(--sf-color)}
+.sf-shelf[data-color] .sf-more:hover{background:color-mix(in srgb,var(--sf-color) 10%,transparent)}
 
 /* ---------- 分类(index.ts 的 drawCategories;图形在 category-art.ts) ----------
    一块一块的卡片：上面一块色块，里面是基本形的构成，会被色块边缘裁掉一部分；下面写名字和一句话。
