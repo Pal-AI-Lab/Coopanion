@@ -209,7 +209,7 @@ export const S: Partial<typeof en> = {
   toolTagNames: { read: 'Lettura', write: 'Scrittura', speak: 'Parola', act: 'Azione', flow: 'Flusso', snapshot: 'Istantanea' },
   labelSeparator: ': ',
   installWarningTitle: (world: boolean) => world ? 'Questo World ha tag di rischio' : 'Questa estensione ha tag di rischio',
-  installWarningLead: (name: string) => `L’indice delle estensioni assegna a “${name}” questi tag di rischio:`,
+  installWarningLead: (name: string) => `“${name}” ha questi tag di rischio:`,
   installWarningNote: 'Nota ufficiale',
   installWarningAdvice: (world: boolean) => world
     ? 'Una volta aggiunto, questo World viene eseguito su questo computer insieme a Coo. Aggiungilo solo se ti fidi dell’autore e sai cosa farà.'

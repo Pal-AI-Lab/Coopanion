@@ -209,7 +209,7 @@ export const S: Partial<typeof en> = {
   toolTagNames: { read: '読み取り', write: '書き込み', speak: '発言', act: '行動', flow: 'フロー', snapshot: 'スナップショット' },
   labelSeparator: '：',
   installWarningTitle: (world: boolean) => world ? 'この World にはリスクタグがあります' : 'この拡張機能にはリスクタグがあります',
-  installWarningLead: (name: string) => `拡張機能インデックスは「${name}」に次のリスクタグを付けています：`,
+  installWarningLead: (name: string) => `「${name}」には次のリスクタグがあります：`,
   installWarningNote: '公式の注記',
   installWarningAdvice: (world: boolean) => `${world ? '追加' : 'インストール'}すると、Coo と一緒にこのコンピューターで動きます。作者を信頼でき、何をするか分かっているときだけ${world ? '追加' : 'インストール'}してください。`,
   installWarningOk: (world: boolean) => world ? 'それでも追加' : 'それでもインストール',

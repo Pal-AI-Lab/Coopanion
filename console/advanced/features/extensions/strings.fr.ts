@@ -209,7 +209,7 @@ export const S: Partial<typeof en> = {
   toolTagNames: { read: 'Lecture', write: 'Écriture', speak: 'Parole', act: 'Action', flow: 'Flux', snapshot: 'Instantané' },
   labelSeparator: ' : ',
   installWarningTitle: (world: boolean) => world ? 'Ce World porte des étiquettes de risque' : 'Cette extension porte des étiquettes de risque',
-  installWarningLead: (name: string) => `L’index des extensions donne à « ${name} » ces étiquettes de risque :`,
+  installWarningLead: (name: string) => `« ${name} » porte ces étiquettes de risque :`,
   installWarningNote: 'Note officielle',
   installWarningAdvice: (world: boolean) => world
     ? 'Une fois ajouté, ce World s’exécute sur cet ordinateur avec Coo. Ajoutez-le seulement si vous faites confiance à son auteur et savez ce qu’il fera.'
