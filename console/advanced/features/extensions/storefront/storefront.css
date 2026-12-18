@@ -315,7 +315,8 @@
    一行要点、截图、简介(长了折起)、评论，最后是技术信息(切换着看) */
 .sf-sheet-column{max-width:min(880px,calc(100% - 2 * var(--sf-back-room)));margin:0 auto}
 .world-detail-page{z-index:6}
-.extension-detail-page{display:grid;gap:22px;min-width:0}
+/* 抽屉里的内边距不要：页头顶端和返回按钮齐平，左右和文章一样贴齐这一栏 */
+.extension-detail.extension-detail-page{display:grid;gap:22px;min-width:0;padding:0 0 8px}
 .extension-detail-page>*{min-width:0}
 .extension-detail-page>.extension-operation-feedback:empty{display:none}
 .extension-detail-page>.extension-detail-actions{padding:0;margin-top:-6px}
