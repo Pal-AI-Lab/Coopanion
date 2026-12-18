@@ -396,6 +396,21 @@ describe('installation feedback', () => {
     page.querySelector('.sf-reader-back').click(); await flush();
     expect(page.hidden).toBe(true);
   });
+  it('names one category on the page, with the rest in a line under it, and none for a package in no category', async () => {
+    const tagged = tags => ({ hits: [{ ...HITS.hits[0], tags }, ...HITS.hits.slice(1)], index: { tags: {} } });
+    const category = page => [...page.querySelectorAll('.extension-fact')].find(cell => cell.querySelector('.extension-fact-label').textContent === '类别');
+    stub({ hits: tagged(['apps', 'internet', 'companion']) });
+    let { root } = mount(); await flush();
+    // The catalog's order picks the first, whatever order the tags come in: 伴你身边 before 上网冲浪 and 电脑与应用.
+    let cell = category(await detail(root));
+    expect(cell.querySelector('.extension-fact-value').textContent).toBe('伴你身边');
+    expect(cell.querySelector('.extension-fact-sub').textContent).toBe('上网冲浪、电脑与应用');
+    expect(cell.querySelectorAll('.extension-fact-kind')).toHaveLength(1);
+    root.remove(); document.body.replaceChildren();
+    stub({ hits: tagged(['experimental']) });
+    ({ root } = mount()); await flush();
+    expect(category(await detail(root))).toBeUndefined();
+  });
   it('a market detail that fails to load shows the error on its page and leaves the list intact', async () => {
     stub({ detailStatus: 502 });
     const { root } = mount();

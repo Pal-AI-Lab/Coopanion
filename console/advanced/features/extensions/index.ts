@@ -2107,18 +2107,22 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * small label over its value. A fact the package does not give is left out; with none, there is no row.
    */
   function factsRow(data: PackageDetailView, listed: SearchHitView | undefined, local: ExtensionView | undefined, item: ExtensionView | undefined, badgeList: HTMLElement[]) {
-    const facts: Array<{ label: string; value: string | Node; sub?: string }> = [];
+    const facts: Array<{ label: string; value: string | Node; sub?: string; title?: string }> = [];
     const author = item?.author ?? data.author ?? listed?.author;
     if (author) facts.push({ label: S.authorLabel, value: author });
     if (data.unpackedSize !== undefined) facts.push({ label: S.fieldSize, value: ui.fmt.bytes(data.unpackedSize), ...data.fileCount ? { sub: S.fileCount(data.fileCount) } : {} });
     const os = listed?.os ?? data.os;
     if (os?.length) facts.push({ label: S.fieldPlatform, value: osText(os) });
-    // Only an indexed package has tags to pick its category by.
-    const kinds = listed?.tags ? CATALOG_CATEGORY_IDS.filter(id => id !== 'all' && inCatalogCategory(listed.tags, id)) : [];
+    // Only an indexed package has tags to pick its category by. Like the other facts, two lines at most: the first
+    // in the catalog's order (the specific ones before 电脑与应用 and 诊断), then the rest in small type. A package in
+    // none of the categories (其他) shows no category.
+    const kinds = listed?.tags ? CATALOG_CATEGORY_IDS.filter(id => id !== 'all' && id !== 'other' && inCatalogCategory(listed.tags, id)) : [];
     if (kinds.length) {
-      const value = ui.h('span', 'extension-fact-kinds');
-      for (const id of kinds) { const one = ui.h('span', 'extension-fact-kind'); one.dataset.category = id; one.append(icon(doc, CATEGORY_ICONS[id]), ui.h('span', '', S.catalogCategories[id])); value.append(one); }
-      facts.push({ label: S.detailCategory, value });
+      const [first, ...rest] = kinds;
+      const value = ui.h('span', 'extension-fact-kind'); value.dataset.category = first;
+      value.append(icon(doc, CATEGORY_ICONS[first]), ui.h('span', '', S.catalogCategories[first]));
+      const names = kinds.map(id => S.catalogCategories[id]);
+      facts.push({ label: S.detailCategory, value, ...rest.length ? { sub: rest.map(id => S.catalogCategories[id]).join(S.listSeparator), title: names.join(S.listSeparator) } : {} });
     }
     if (badgeList.length) { const value = ui.h('span', 'extension-fact-badges'); value.append(...badgeList); facts.push({ label: S.detailBadges, value }); }
     if (!facts.length) return undefined;
@@ -2127,6 +2131,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const cell = ui.h('div', 'extension-fact');
       const value = ui.h('dd', 'extension-fact-value'); value.append(fact.value);
       cell.append(ui.h('dt', 'extension-fact-label', fact.label), value, ...fact.sub ? [ui.h('dd', 'extension-fact-sub', fact.sub)] : []);
+      if (fact.title) cell.title = fact.title;
       row.append(cell);
     }
     return row;
