@@ -1992,6 +1992,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-cart-empty{margin:0;padding:2px 14px 10px 8px;font-size:12.5px;line-height:1.55;color:var(--ink-dim)}
 :where(:root[data-motion="low"]) {.world-cart-pop{transition:none}}
 .featureslot-world>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + 10px));margin-bottom:16px}
+/* 模型供应商页也放着扩展市场，标题栏底下和 World 页一样留 16px，两个市场的「全部」页对得齐 */
+.featureslot-providers>.featureintro{margin-bottom:16px}
 /* The compact field of the World pages' toolbars, filter row, panels and group names: 32px; its focus is
    every other page's. */
 :is(.world-catalog,.world-library-tools,.world-group-head) :is(input:not([type=checkbox]):not([type=radio]),select){height:32px;min-height:32px;padding-block:0;font-size:12.5px}
