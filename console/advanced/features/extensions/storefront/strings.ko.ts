@@ -1,0 +1,43 @@
+import type { ArticleBlock } from './editorial.ts';
+import type { en } from './strings.ts';
+
+export const S: Partial<typeof en> = {
+  sections: { discover: '둘러보기', categories: '카테고리', charts: '차트', all: '전체' },
+  sectionsLabel: '확장 마켓 섹션',
+  prev: '이전',
+  next: '다음',
+  seeAll: '모두 보기',
+  stories: '지금 일어나는 일',
+  storyKind: { story: '특집', event: '이벤트', update: '업데이트' },
+  eventEnds: (date: string) => `${date}까지`,
+  updated: (version: string) => `v${version}(으)로 업데이트`,
+  hot: '인기 차트',
+  certified: 'Coo 인증',
+  otherHint: '아직 분류되지 않은 확장',
+  charts: { hot: '인기', rising: '급상승', new: '신규', rated: '높은 평가' },
+  chartEmpty: '이 차트에는 아직 확장이 없습니다.',
+  readingTime: (n: number) => `약 ${n}분 분량`,
+  inThisStory: '이 글의 확장',
+  moreStories: '더 보기',
+  back: '뒤로',
+  backToCategories: '카테고리로 돌아가기',
+  categoryEmpty: '이 카테고리에는 아직 확장이 없습니다.',
+  categoryAll: '이 카테고리의 확장 모두 보기',
+  updateNotes: '이번 버전에서 바뀐 내용은 상세 페이지의 업데이트 내역에 있습니다.',
+  fallbackHero: {
+    eyebrow: "Cortico 확장 마켓",
+    title: "Coo에게 새로운 재주를 가르쳐 보세요",
+    subtitle: "커뮤니티가 만든 확장이 모두 여기 있어요. 내 확장도 헤드라인과 글에 실릴 수 있어요.",
+    article: [
+      { kind: 'lede', text: "Cortico 확장 마켓에는 npm에 게시된 Cortico 확장이 모여 있습니다. World는 Coo를 채팅 앱, 게임, 라이브 방송으로 데려가고, 공급자는 Coo가 쓰는 모델을 바꿔 줍니다. 마켓은 30분마다 동기화되며 설치만 하면 바로 쓸 수 있습니다." },
+      { kind: 'h', text: "「둘러보기」 페이지의 내용은 어디서 오나요" },
+      { kind: 'list', items: ["헤드라인과 「지금 일어나는 일」: 확장 작성자가 보낸 소개와 이벤트로, 편집자 검토 후 게시되며 기본 30일 동안 걸립니다.", "컬렉션: 편집자가 고른 확장 묶음.", "차트와 「급상승」 같은 선반: 다운로드·평가·업데이트로 자동 정렬됩니다."] },
+      { kind: 'image', src: 'coo-submit', caption: "투고는 인덱스 저장소에 폴더 하나를 추가하고 pull request를 여는 것입니다" },
+      { kind: 'h', text: "투고 방법" },
+      { kind: 'steps', items: ["준비: 1920×1080 커버(WebP, 250 KB 이하)와 중국어·영어 Markdown 본문 각 하나. 8초 이하의 무음 반복 영상과 이미지 몇 장을 더해도 됩니다.", "제출: cortico-extensions 저장소의 editorial/posts/ 아래에 폴더를 만들고 _template를 참고해 작성한 뒤 pull request를 엽니다.", "검토: 형식과 크기는 검사가 자동으로 확인하고, 내용과 외부 링크는 편집자가 봅니다. 병합 후 다음 동기화 때 게시됩니다(보통 30분 안팎).", "연장: 게시 시작·종료 시각은 직접 정할 수 있고, 정하지 않으면 병합 시점부터 30일입니다. 종료 7일 전에 issue로 알려 드리니 연장할 시각을 답글로 남겨 주세요."] },
+      { kind: 'h', text: "보기 좋은 글을 위한 팁" },
+      { kind: 'list', items: ["커버 왼쪽 아래에는 제목이 겹치니 주인공은 가운데나 오른쪽에 두세요.", "첫 문장에서 이 확장으로 Coo가 무엇을 할 수 있는지 말해 주세요.", "글자만 가득한 화면보다 실제로 쓰는 모습을 보여 주세요.", "이벤트는 일정, 참여 방법, 보상을 표로 정리해 주세요.", "가격, 광고, 외부 유도는 쓰지 말고 다른 확장을 깎아내리지 마세요."] },
+      { kind: 'p', text: "형식, 크기, 검토 기준은 투고 안내를 참고하세요.", runs: [{ text: "형식, 크기, 검토 기준은 " }, { text: "투고 안내", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "를 참고하세요." }] },
+    ] as ArticleBlock[],
+  },
+};

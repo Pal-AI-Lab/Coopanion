@@ -52,6 +52,7 @@ function mount() {
 beforeEach(() => {
   saved = new Map();
   disposals = [];
+  sessionStorage.clear();
   document.body.replaceChildren();
   const content = document.createElement('main');
   content.id = 'kernel-root';
@@ -199,6 +200,17 @@ describe('settings window rail', () => {
     expect(rail.el.querySelector('a[href="#/home"]').getAttribute('aria-current')).toBeNull();
   });
 
+  it('takes each entry back to the sub-tab its page was left on, and points its link there', async () => {
+    const { rail } = mount();
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    location.hash = '#/chat/history?session=a'; await tick();
+    location.hash = '#/home'; await tick();
+    const chat = rail.el.querySelector('a[aria-label="Chat"]');
+    expect(chat.getAttribute('href')).toBe('#/chat/history?session=a');
+    chat.click(); await tick();
+    expect(location.hash).toBe('#/chat/history?session=a');
+    expect(chat.getAttribute('aria-current')).toBe('page');
+  });
   it('lists only the basic entries in the normal mode and every entry in the advanced mode', () => {
     const { rail } = mount();
     const core = rail.el.querySelector('a[href="#/core"]');

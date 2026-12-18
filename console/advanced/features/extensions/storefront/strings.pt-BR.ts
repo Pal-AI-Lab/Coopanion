@@ -1,0 +1,43 @@
+import type { ArticleBlock } from './editorial.ts';
+import type { en } from './strings.ts';
+
+export const S: Partial<typeof en> = {
+  sections: { discover: 'Descobrir', categories: 'Categorias', charts: 'Rankings', all: 'Tudo' },
+  sectionsLabel: 'Seções do mercado de extensões',
+  prev: 'Anterior',
+  next: 'Próximo',
+  seeAll: 'Ver tudo',
+  stories: 'Acontecendo agora',
+  storyKind: { story: 'Matéria', event: 'Evento', update: 'Atualização' },
+  eventEnds: (date: string) => `Até ${date}`,
+  updated: (version: string) => `Atualizada para v${version}`,
+  hot: 'Mais populares',
+  certified: 'Certificadas pelo Coo',
+  otherHint: 'Extensões ainda sem categoria',
+  charts: { hot: 'Populares', rising: 'Em alta', new: 'Novas', rated: 'Mais bem avaliadas' },
+  chartEmpty: 'Ainda não há extensões neste ranking.',
+  readingTime: (n: number) => `${n} min de leitura`,
+  inThisStory: 'Nesta matéria',
+  moreStories: 'Mais acontecendo agora',
+  back: 'Voltar',
+  backToCategories: 'Voltar às categorias',
+  categoryEmpty: 'Ainda não há extensões nesta categoria.',
+  categoryAll: 'Ver todas as extensões desta categoria',
+  updateNotes: 'O que mudou nesta versão está nas notas da versão, na página de detalhes.',
+  fallbackHero: {
+    eyebrow: "Mercado de extensões do Cortico",
+    title: "Ensine algo novo ao Coo",
+    subtitle: "As extensões da comunidade estão aqui, e a sua também pode ganhar destaque.",
+    article: [
+      { kind: 'lede', text: "O mercado de extensões do Cortico reúne as extensões do Cortico publicadas no npm: os Worlds levam o Coo para apps de conversa, jogos e transmissões ao vivo, e os provedores deixam o Coo usar outros modelos. O mercado sincroniza a cada meia hora; é só instalar." },
+      { kind: 'h', text: "De onde vem o conteúdo da página Descobrir" },
+      { kind: 'list', items: ["O destaque e «Acontecendo agora»: apresentações e eventos enviados pelos autores das extensões, publicados após revisão editorial e exibidos por 30 dias por padrão.", "Coleções: conjuntos de extensões escolhidos pela equipe editorial.", "Rankings e prateleiras como «Em alta»: ordenados automaticamente por downloads, avaliações e atualizações."] },
+      { kind: 'image', src: 'coo-submit', caption: "Enviar uma publicação é adicionar uma pasta ao repositório do índice e abrir um pull request" },
+      { kind: 'h', text: "Como enviar uma publicação" },
+      { kind: 'steps', items: ["Prepare: uma capa de 1920×1080 (WebP, até 250 KB) e o texto em chinês e em inglês em Markdown; se quiser, um vídeo em loop sem som de até 8 segundos e algumas imagens.", "Envie: crie uma pasta em editorial/posts/ no repositório cortico-extensions, use o _template como base e abra um pull request.", "Revisão: uma verificação automática confere formato e tamanhos, e a equipe editorial lê o conteúdo e os links externos; após o merge, a publicação entra no ar na sincronização seguinte, em geral em cerca de meia hora.", "Renovação: você pode definir o início e o fim; se não definir, fica 30 dias a partir do merge. 7 dias antes do fim, uma issue te avisa: responda com a nova data."] },
+      { kind: 'h', text: "Dicas para uma boa publicação" },
+      { kind: 'list', items: ["O título fica sobre o canto inferior esquerdo da capa: deixe o assunto no centro ou à direita.", "Diga na primeira frase o que a extensão permite o Coo fazer.", "Mostre a extensão em uso real, não telas cheias de texto.", "Para um evento, coloque datas, como participar e prêmios numa tabela.", "Nada de preços, anúncios ou links para levar a outros lugares, e não fale mal de outras extensões."] },
+      { kind: 'p', text: "Formato, tamanhos e regras de revisão estão no guia de envio.", runs: [{ text: "Formato, tamanhos e regras de revisão estão no " }, { text: "guia de envio", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "." }] },
+    ] as ArticleBlock[],
+  },
+};

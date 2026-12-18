@@ -1,0 +1,43 @@
+import type { ArticleBlock } from './editorial.ts';
+import type { en } from './strings.ts';
+
+export const S: Partial<typeof en> = {
+  sections: { discover: 'Scopri', categories: 'Categorie', charts: 'Classifiche', all: 'Tutto' },
+  sectionsLabel: 'Sezioni del mercato delle estensioni',
+  prev: 'Precedente',
+  next: 'Successivo',
+  seeAll: 'Vedi tutto',
+  stories: 'Sta succedendo',
+  storyKind: { story: 'Storia', event: 'Evento', update: 'Aggiornamento' },
+  eventEnds: (date: string) => `Fino al ${date}`,
+  updated: (version: string) => `Aggiornata alla v${version}`,
+  hot: 'Più popolari',
+  certified: 'Certificate Coo',
+  otherHint: 'Estensioni non ancora classificate',
+  charts: { hot: 'Popolari', rising: 'In crescita', new: 'Nuove', rated: 'Più votate' },
+  chartEmpty: 'Ancora nessuna estensione in questa classifica.',
+  readingTime: (n: number) => `${n} min di lettura`,
+  inThisStory: 'In questo articolo',
+  moreStories: 'Altro che sta succedendo',
+  back: 'Indietro',
+  backToCategories: 'Torna alle categorie',
+  categoryEmpty: 'Ancora nessuna estensione in questa categoria.',
+  categoryAll: 'Vedi tutte le estensioni di questa categoria',
+  updateNotes: 'Le novità di questa versione sono nelle note di rilascio, nella pagina dei dettagli.',
+  fallbackHero: {
+    eyebrow: "Mercato delle estensioni Cortico",
+    title: "Insegna a Coo qualcosa di nuovo",
+    subtitle: "Qui trovi le estensioni della community, e anche la tua può finire in vetrina.",
+    article: [
+      { kind: 'lede', text: "Il mercato delle estensioni Cortico raccoglie le estensioni Cortico pubblicate su npm: i World portano Coo nelle app di chat, nei giochi e nelle dirette, e i fornitori permettono a Coo di usare altri modelli. Il mercato si sincronizza ogni mezz’ora; basta installare." },
+      { kind: 'h', text: "Da dove arrivano i contenuti di Scopri" },
+      { kind: 'list', items: ["La vetrina e «Sta succedendo»: presentazioni ed eventi inviati dagli autori delle estensioni, pubblicati dopo la revisione editoriale e visibili per 30 giorni come impostazione predefinita.", "Raccolte: gruppi di estensioni scelti dalla redazione.", "Classifiche e scaffali come «In crescita»: ordinati automaticamente per download, valutazioni e aggiornamenti."] },
+      { kind: 'image', src: 'coo-submit', caption: "Proporre un articolo significa aggiungere una cartella al repository dell’indice e aprire una pull request" },
+      { kind: 'h', text: "Come proporre un articolo" },
+      { kind: 'steps', items: ["Prepara: una copertina 1920×1080 (WebP, al massimo 250 KB) e il testo in cinese e in inglese in Markdown; puoi aggiungere un video muto in loop di massimo 8 secondi e qualche immagine.", "Invia: crea una cartella in editorial/posts/ nel repository cortico-extensions, parti da _template e apri una pull request.", "Revisione: un controllo automatico verifica formato e dimensioni, la redazione legge il contenuto e i link esterni; dopo il merge l’articolo va online alla sincronizzazione successiva, di solito entro mezz’ora.", "Rinnovo: puoi decidere tu inizio e fine; altrimenti resta 30 giorni dal merge. 7 giorni prima della fine un’issue ti avvisa: rispondi con la nuova data."] },
+      { kind: 'h', text: "Consigli per un bell’articolo" },
+      { kind: 'list', items: ["Il titolo copre l’angolo in basso a sinistra della copertina: metti il soggetto al centro o a destra.", "Spiega nella prima frase cosa permette di fare a Coo l’estensione.", "Mostra l’estensione in uso reale invece di schermate piene di testo.", "Per un evento, metti date, modalità di partecipazione e premi in una tabella.", "Niente prezzi, pubblicità o link per portare altrove, e niente critiche ad altre estensioni."] },
+      { kind: 'p', text: "Formato, dimensioni e regole di revisione sono nella guida all’invio.", runs: [{ text: "Formato, dimensioni e regole di revisione sono nella " }, { text: "guida all’invio", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "." }] },
+    ] as ArticleBlock[],
+  },
+};
