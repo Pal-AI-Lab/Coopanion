@@ -3,12 +3,37 @@
  * `data-tip` the first time the pointer reaches it and shows a moment later in the console's box
  * (`.u-tip`): under the element, or above it when there is no room below, its line breaks kept. A title set again later
  * replaces the hint the next time. Text an ellipsis or a line clamp cuts short, with no title of its own,
- * has its full text as the hint. In the rail, only an item's name cut short has one, in the open rail: folded, the
+ * has its full text as the hint. A long hint (a whole description an ellipsis cut short) is a glance, not a reader:
+ * it stops at `MAX_LINES` lines, cut where a line ends with an ellipsis, never through the middle of a line. In the rail, only an item's name cut short has one, in the open rail: folded, the
  * rail's own tooltip names its items, and a title there, such as a World status dot's, is only taken away.
  */
 import { hideTip, showTip } from './tip.ts';
 const DELAY_MS = 450;
 const EDGE = 8;
+const MAX_LINES = 10;
+
+/**
+ * Puts `text` in the shown box; when it runs past `MAX_LINES` lines, as much of it as fits with an ellipsis after it.
+ * Measured rather than clamped in CSS: a line clamp lets the next line show through the box's padding.
+ */
+function fill(box: HTMLElement, text: string): void {
+  box.textContent = text;
+  const style = box.ownerDocument.defaultView!.getComputedStyle(box);
+  const line = parseFloat(style.lineHeight);
+  if (!line) return;
+  const frame = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((sum, key) => sum + (parseFloat(style[key as 'paddingTop']) || 0), 0);
+  const max = line * MAX_LINES + frame + 1;
+  if (box.offsetHeight <= max) return;
+  const chars = Array.from(text);
+  const cut = (n: number) => `${chars.slice(0, n).join('').trimEnd()}…`;
+  let fits = 0, over = chars.length;
+  while (over - fits > 1) {
+    const mid = (fits + over) >> 1;
+    box.textContent = cut(mid);
+    if (box.offsetHeight <= max) fits = mid; else over = mid;
+  }
+  box.textContent = cut(fits);
+}
 
 /** Moves the element's title into `data-tip`, keeping what it told a screen reader; returns the hint. */
 function takeTitle(el: HTMLElement): string {
@@ -39,8 +64,8 @@ export function mountHoverHints(doc: Document, signal: AbortSignal): void {
   const show = (el: HTMLElement, text: string): void => {
     if (!el.isConnected) return;
     hideTip(box, true);
-    box.textContent = text;
     showTip(box);
+    fill(box, text);
     const rect = el.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = box;
     const below = rect.bottom + 6;

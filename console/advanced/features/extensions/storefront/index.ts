@@ -771,14 +771,26 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       default: return undefined;
     }
   }
+  /**
+   * 整张卡被点开用的按钮盖住，指针碰不到下面的文字，截断的文字也就没有悬停说明(见 hover-hint.ts)。
+   * 指针进卡片时看名字和简介有没有被截断，截断了就把全文作为按钮的悬停说明。
+   */
+  function hintCut(card: HTMLElement, open: HTMLElement, name: HTMLElement, desc: HTMLElement) {
+    const cut = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+    card.addEventListener('pointerover', () => {
+      open.title = cut(name) || cut(desc) ? [name.textContent, desc.textContent].filter(Boolean).join('\n') : '';
+    }, { signal });
+  }
   function featureTile(hit: ListedHit) {
     const tile = ui.h('article', 'sf-tile');
     const open = ui.h('button', 'sf-tile-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
     open.addEventListener('click', () => access!.open(hit), { signal });
     const foot = ui.h('div', 'sf-tile-foot');
-    const text = ui.h('span', 'sf-lockup-text'); text.append(ui.h('span', 'sf-lockup-name', title(hit)), ui.h('span', 'sf-lockup-sub', hit.description));
+    const name = ui.h('span', 'sf-lockup-name', title(hit)), desc = ui.h('span', 'sf-lockup-sub', hit.description);
+    const text = ui.h('span', 'sf-lockup-text'); text.append(name, desc);
     foot.append(access!.avatar(hit), text, getSlot(hit));
     tile.append(cover(hit, 'sf-tile-img'), open, foot);
+    hintCut(tile, open, name, desc);
     return tile;
   }
 
@@ -894,9 +906,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const open = ui.h('button', 'sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', `${rank} · ${title(hit)}`);
     open.addEventListener('click', () => access!.open(hit), { signal });
     // 名字后面跟认证标，悬停它看说明
-    const head = ui.h('span', 'sf-rank-head'); head.append(ui.h('span', 'sf-rank-name', title(hit)));
+    const name = ui.h('span', 'sf-rank-name', title(hit)), desc = ui.h('span', 'sf-rank-desc', hit.description);
+    const head = ui.h('span', 'sf-rank-head'); head.append(name);
     if (hit.certified) head.append(access!.certifiedMark());
-    card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit), head, ui.h('span', 'sf-rank-desc', hit.description), getSlot(hit));
+    card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit), head, desc, getSlot(hit));
+    hintCut(card, open, name, desc);
     return card;
   }
   function rankBones() {
