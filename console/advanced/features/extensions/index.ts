@@ -797,6 +797,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     span.append(text.slice(last));
     return span;
   }
+  /** 说明框横向能占的范围：`el` 所在页面内容栏(去掉左右内边距)的两边；没有这一栏或它太窄时用窗口两边各留 8px。 */
+  function hintRange(el: HTMLElement, viewWidth: number): [number, number] {
+    const area = el.closest<HTMLElement>('.sf-page, .sf-all, .world-workspace, .featureslot');
+    if (area) {
+      const box = area.getBoundingClientRect(), style = win.getComputedStyle(area);
+      const from = Math.max(8, box.left + parseFloat(style.paddingLeft)), to = Math.min(viewWidth - 8, box.right - parseFloat(style.paddingRight));
+      if (to - from >= hintBox.offsetWidth) return [from, to];
+    }
+    return [8, viewWidth - 8];
+  }
   function attachHint(el: HTMLElement, title: string | (() => string), text?: string) {
     if (text) el.setAttribute('aria-description', plainHint(text));
     const show = () => {
@@ -806,7 +816,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const target = el.getBoundingClientRect(), tip = hintBox.getBoundingClientRect(), view = doc.documentElement;
       const below = target.bottom + 8, above = target.top - tip.height - 8;
       hintBox.style.top = `${below + tip.height > view.clientHeight - 8 && above > 8 ? above : below}px`;
-      hintBox.style.left = `${Math.max(8, Math.min(target.left, view.clientWidth - tip.width - 8))}px`;
+      // 左右不出内容区(去掉内边距的那一栏),内容区比说明还窄时才退到窗口边
+      const [from, to] = hintRange(el, view.clientWidth);
+      hintBox.style.left = `${Math.max(from, Math.min(target.left, to - tip.width))}px`;
     };
     el.addEventListener('pointerenter', show, { signal }); el.addEventListener('focus', show, { signal });
     el.addEventListener('pointerleave', hideSoon, { signal }); el.addEventListener('blur', hideHint, { signal });
