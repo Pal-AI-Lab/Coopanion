@@ -639,8 +639,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   const narrowFilters = root && win.matchMedia?.('(max-width: 760px)');
   let narrowFiltersOpen = false;
   let syncFilterLayout: (() => void) | undefined;
-  // 历史版本下拉:在同一个抽屉里点别处就收起;确认框等别的浮层里的点击不算
-  doc.addEventListener('click', event => { for (const open of doc.querySelectorAll<HTMLDetailsElement>('.extension-releases[open]')) if (!open.contains(event.target as Node) && open.closest('.modalcard')?.contains(event.target as Node)) open.open = false; }, { signal });
+  // 历史版本下拉:在同一个抽屉或同一页详情里点别处就收起;确认框等别的浮层里的点击不算
+  doc.addEventListener('click', event => { for (const open of doc.querySelectorAll<HTMLDetailsElement>('.extension-releases[open]')) if (!open.contains(event.target as Node) && open.closest('.modalcard, .sf-reader')?.contains(event.target as Node)) open.open = false; }, { signal });
   let marketGrid: HTMLElement, marketPager: HTMLElement;
   let tagBar: HTMLElement | undefined, activeBar: HTMLElement | undefined, warningControl: HTMLElement | undefined, clearButton: HTMLButtonElement | undefined, licenseList: HTMLElement | undefined;
   let messageNodes: Record<string, HTMLElement> = {};
@@ -2036,7 +2036,11 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
             toggle.addEventListener('click', () => { body!.hidden = !body!.hidden; toggle.setAttribute('aria-expanded', String(!body!.hidden)); }, { signal });
             label = toggle;
           }
-          row.append(label, ui.h('time', 'muted', release.date.slice(0, 10) || '—'), button);
+          // Left the version over its date; right what can be done with it (or its state: current, incompatible).
+          const main = ui.h('div', 'extension-history-main');
+          main.append(label, ui.h('time', 'extension-history-date', release.date.slice(0, 10) || '—'));
+          if (same) button.classList.add('is-current'); else if (incompatible) button.classList.add('is-incompatible');
+          row.append(main, button);
           if (incompatible) row.append(ui.h('p', 'extension-history-problem', release.problems!.join(' ')));
           if (body) row.append(body);
           history.append(row);
@@ -2048,10 +2052,11 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (page) {
         const hero = ui.h('div', 'extension-page-hero');
         hero.append(header);
+        // Under the header: the tags, then the links.
         const parts: HTMLElement[] = [hero];
+        if (tagRow) parts.push(scrollStrip(tagRow, 'extension-page-tags'));
         if (links.hasChildNodes()) parts.push(links);
         parts.push(feedback);
-        if (tagRow) parts.push(scrollStrip(tagRow, 'extension-page-tags'));
         const facts = factsRow(data, listed, local, item, badgeList);
         if (facts) parts.push(facts);
         if (images.length) parts.push(gallery(doc, images, signal));

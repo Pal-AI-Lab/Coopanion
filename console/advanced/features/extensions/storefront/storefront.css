@@ -321,9 +321,10 @@
 .extension-detail.extension-detail-page{display:grid;gap:22px;min-width:0;padding:0 0 8px}
 .extension-detail-page>*{min-width:0}
 .extension-detail-page>.extension-operation-feedback:empty{display:none}
-.extension-detail-page>.extension-detail-actions{padding:0;margin-top:-6px}
-/* 链接和标签挨得近一些 */
-.extension-detail-page>.extension-detail-actions+.extension-operation-feedback:empty+.extension-page-tags{margin-top:-20px}
+.extension-detail-page>.extension-detail-actions{padding:0}
+/* 页头下面先是一行标签，再是链接；三者挨得近一些 */
+.extension-detail-page>.extension-page-hero+:is(.extension-page-tags,.extension-detail-actions){margin-top:-6px}
+.extension-detail-page>.extension-page-tags+.extension-detail-actions{margin-top:-10px}
 /* 页头直接放在页面上：大图标、名字、包名，右边安装按钮和历史版本(向下弹出的浮层，压在后面的内容上) */
 .extension-page-hero{position:relative;z-index:2}
 .extension-page-hero .extension-detail-header{gap:22px;padding-bottom:0}
