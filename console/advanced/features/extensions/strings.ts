@@ -226,7 +226,7 @@ const zh = {
   toolTagNames: { read: '读取', write: '写入', speak: '发言', act: '行动', flow: '流程', snapshot: '快照' },
   labelSeparator: '：',
   installWarningTitle: (world: boolean): string => world ? '这个 World 带有风险标签' : '这个扩展带有风险标签',
-  installWarningLead: (name: string) => `「${name}」拥有以下风险标签：`,
+  installWarningLead: (name: string) => `「${name}」涉及以下风险标签：`,
   installWarningNote: '官方注释',
   installWarningAdvice: (world: boolean) => `${world ? '添加' : '安装'}后它会和 Coo 一起在这台电脑上运行。请只在信任作者、清楚它会做什么时再${world ? '添加' : '安装'}。`,
   installWarningOk: (world: boolean): string => world ? '仍要添加' : '仍要安装',

@@ -209,7 +209,7 @@ export const S: Partial<typeof en> = {
   toolTagNames: { read: '讀取', write: '寫入', speak: '發言', act: '行動', flow: '流程', snapshot: '快照' },
   labelSeparator: '：',
   installWarningTitle: (world: boolean) => world ? '這個 World 帶有風險標籤' : '這個擴充功能帶有風險標籤',
-  installWarningLead: (name: string) => `「${name}」擁有以下風險標籤：`,
+  installWarningLead: (name: string) => `「${name}」涉及以下風險標籤：`,
   installWarningNote: '官方註釋',
   installWarningAdvice: (world: boolean) => `${world ? '加入' : '安裝'}後它會和 Coo 一起在這台電腦上執行。請只在信任作者、清楚它會做什麼時再${world ? '加入' : '安裝'}。`,
   installWarningOk: (world: boolean) => world ? '仍要加入' : '仍要安裝',
