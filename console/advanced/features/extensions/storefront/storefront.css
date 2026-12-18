@@ -307,8 +307,8 @@
 .sf-categories>.extension-list-problem{margin-bottom:16px}
 /* 类别页：左上角返回箭头(pagetitle-back,和 World 页的一样)加类别名，下面和发现页一样一排排货架(同一个容器名，列数跟着变) */
 .sf-category-page{display:flex;flex-direction:column;gap:52px;padding-top:8px;container:sf-discover/inline-size}
+/* 标题和第一排货架之间比货架之间近(52px 的间距收回 28px) */
 .sf-page-head{display:flex;align-items:center;min-width:0;margin-bottom:-28px}
-.sf-page-head .pagetitle-back{margin-left:-8px}
 .sf-page-title{min-width:0;margin:0;font-size:28px;line-height:1.2;font-weight:760;letter-spacing:-.015em;color:var(--ink)}
 .sf-category-page>.extension-list-problem,.sf-category-page>.sf-empty{margin:0}
 .sf-category-all.btn{align-self:center;height:38px;padding:0 20px;border:0;border-radius:999px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);font-size:13.5px;font-weight:650}

@@ -1408,7 +1408,7 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.sf-category-page .sf-hero')).toBe(null);
     expect([...root.querySelectorAll('.sf-category-page .sf-shelf-title')].map(title => title.textContent)).toEqual(['热门', '上升最快', '新品']);
     // Only the category's packages.
-    expect(new Set([...root.querySelectorAll('.sf-category-page :is(.sf-lockup-name, .sf-tile-open)')].map(el => el.getAttribute('aria-label') ?? el.textContent))).toEqual(new Set(['甲扩展']));
+    expect(new Set([...root.querySelectorAll('.sf-category-page .sf-lockup-name')].map(name => name.textContent))).toEqual(new Set(['甲扩展']));
     head.querySelector('.pagetitle-back').click();
     window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect(ctx.router.route.query.category).toBeUndefined();
@@ -1417,7 +1417,7 @@ describe('World library and catalog', () => {
     // The button under the shelves opens the catalog on that category.
     root.querySelector('.sf-category[data-category="game"]').click();
     window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
-    expect(root.querySelector('.sf-category-all').textContent).toBe('查看这个类别的全部 1 个扩展');
+    expect(root.querySelector('.sf-category-all').textContent).toBe('查看这个类别的全部扩展');
     root.querySelector('.sf-category-all').click();
     window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect(current()).toBe(3); expect(shown()).toEqual(['sf-all']);

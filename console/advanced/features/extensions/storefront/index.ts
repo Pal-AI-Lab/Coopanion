@@ -803,6 +803,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /**
    * 一个类别自己的页：左上角返回箭头(和从「我的 World」点进 World 页的一样)加类别名，下面按布局(`category:<id>`)堆货架，
    * 没写时是这个类别的热门、上升最快、新品；最后一个按钮进「全部」页看这个类别的全部扩展。
+   * 编辑内容还没读到时先是骨架，免得先画默认货架、读到布局后又整页换掉。
    */
   function drawCategory(id: PageCategory) {
     const page = pages.categories, list = hits();
@@ -817,7 +818,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     page.replaceChildren(content);
     const problem = marketProblem();
     if (problem) content.append(problem);
-    if (!list) {
+    if (!list || !feedRead) {
       if (!problem) { const row = ui.h('div', 'sf-shelf-row'); row.append(...columns(lockupBones(9), 3)); content.append(bone('sf-bone-title'), row); }
       return;
     }
@@ -827,10 +828,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const box = shelfFor(spec, list, named, now);
       if (box) { content.append(box); shown++; }
     }
-    const members = list.filter(hit => inCatalogCategory(hit.tags, id)).length;
     if (!shown && !problem) content.append(ui.h('p', 'sf-empty', S.categoryEmpty));
-    if (members) {
-      const all = ui.button(S.categoryAll(members), { onClick: () => { access!.showCatalog({ category: id }); go('all'); } });
+    if (list.some(hit => inCatalogCategory(hit.tags, id))) {
+      const all = ui.button(S.categoryAll, { onClick: () => { access!.showCatalog({ category: id }); go('all'); } });
       all.classList.add('sf-category-all'); content.append(all);
     }
     page.scrollTop = keep;

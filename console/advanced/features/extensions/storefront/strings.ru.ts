@@ -33,7 +33,7 @@ export const S: Partial<typeof en> = {
   back: 'Назад',
   backToCategories: 'Назад к категориям',
   categoryEmpty: 'В этой категории пока нет расширений.',
-  categoryAll: (n: number) => `Все расширения этой категории: ${n}`,
+  categoryAll: 'Все расширения этой категории',
   updateNotes: 'Что изменилось в этой версии, написано в примечаниях к выпуску на странице расширения.',
   fallbackHero: {
     eyebrow: "Магазин расширений Cortico",

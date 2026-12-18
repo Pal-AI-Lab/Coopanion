@@ -33,7 +33,7 @@ export const S: Partial<typeof en> = {
   back: '뒤로',
   backToCategories: '카테고리로 돌아가기',
   categoryEmpty: '이 카테고리에는 아직 확장이 없습니다.',
-  categoryAll: (n: number) => `이 카테고리의 확장 ${n}개 모두 보기`,
+  categoryAll: '이 카테고리의 확장 모두 보기',
   updateNotes: '이번 버전에서 바뀐 내용은 상세 페이지의 업데이트 내역에 있습니다.',
   fallbackHero: {
     eyebrow: "Cortico 확장 마켓",

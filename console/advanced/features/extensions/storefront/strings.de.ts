@@ -33,7 +33,7 @@ export const S: Partial<typeof en> = {
   back: 'Zurück',
   backToCategories: 'Zurück zu den Kategorien',
   categoryEmpty: 'Noch keine Erweiterungen in dieser Kategorie.',
-  categoryAll: (n: number) => `Alle ${n} Erweiterungen dieser Kategorie ansehen`,
+  categoryAll: 'Alle Erweiterungen dieser Kategorie ansehen',
   updateNotes: 'Was sich in dieser Version geändert hat, steht in den Versionshinweisen auf der Detailseite.',
   fallbackHero: {
     eyebrow: "Cortico-Erweiterungsmarkt",
