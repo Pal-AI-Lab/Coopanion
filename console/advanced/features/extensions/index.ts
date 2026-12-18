@@ -1843,7 +1843,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const list = ui.h('ul', 'extension-risk-tags');
     for (const id of risk.tags) { const row = ui.h('li'); row.append(ui.h('b', '', marketIndex.tags[id].label), ui.h('span', '', plainHint(marketIndex.tags[id].hint))); list.append(row); }
     body.append(ui.h('p', 'extension-risk-lead', S.installWarningLead(risk.hit.displayName ?? name)), list);
-    if (risk.hit.note) body.append(ui.h('p', 'extension-risk-note', `${S.installWarningNote}${S.labelSeparator}${risk.hit.note}`));
+    // The index's note, in a block of its own under its heading.
+    if (risk.hit.note) { const note = ui.h('div', 'extension-risk-note'); note.append(ui.h('b', '', S.installWarningNote), ui.h('p', '', risk.hit.note)); body.append(note); }
     body.append(ui.h('p', 'extension-risk-advice', S.installWarningAdvice(world)));
     // The console's own warning dialog, which takes the list as its body and names the button after the add.
     return await confirmDialog(dialogEnvironment(ui), { title: S.installWarningTitle(world), body, danger: true, ok: S.installWarningOk(world) }) && !signal.aborted;

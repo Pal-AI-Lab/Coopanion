@@ -2197,7 +2197,7 @@ describe('risk warning before adding', () => {
     expect(dialog().textContent).toContain('「搜到的扩展」');
     // Only the warning-style tags, each with what it means; then the index's note.
     expect([...dialog().querySelectorAll('.extension-risk-tags li')].map(row => row.textContent)).toEqual(['不安全模型能借它执行任意命令。']);
-    expect(dialog().textContent).toContain('官方说明：能读写任意文件');
+    expect([...dialog().querySelectorAll('.extension-risk-note > *')].map(node => node.textContent)).toEqual(['官方注释', '能读写任意文件']);
     press('取消'); await flush();
     expect(calls.some(call => call.url === '/api/extensions/check')).toBe(false);
     expect(added()).toHaveLength(0);

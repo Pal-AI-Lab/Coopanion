@@ -1723,7 +1723,8 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-risk-tags { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .extension-risk-tags li { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--extension-alert) 8%, var(--background)); }
 .extension-risk-tags b { color: var(--extension-alert); font-weight: 650; }
-.extension-risk-note { color: var(--ink); }
+.extension-risk-note { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; background: var(--sheet-2); color: var(--ink); }
+.extension-risk-note b { color: var(--ink-soft); font-weight: 650; }
 .extension-describe { margin-top: 0; }
 /* 工具与事件：小标题带个数，下面各是一张圆角卡片，一行一项。工具：名字和标签一行，下面一句说明，右边箭头，点开看完整说明；
    事件：名字一行，说明另起一行 */

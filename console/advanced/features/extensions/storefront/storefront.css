@@ -361,7 +361,7 @@
 /* 平台：每个平台一个标志，悬停说出平台名 */
 .extension-fact-platforms{display:flex;justify-content:center;align-items:center;gap:12px;height:20px}
 .extension-fact-platform{display:grid;place-items:center;color:var(--ink)}
-.extension-fact-platform .icon{width:18px;height:18px}
+.extension-fact-platform .icon{width:20px;height:20px}
 .extension-fact-kind{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:nowrap}
 .extension-fact-kind>span{overflow:hidden;text-overflow:ellipsis}
 .extension-fact-kind .icon{flex:none;width:16px;height:16px;stroke-width:2.1;color:var(--accent)}
