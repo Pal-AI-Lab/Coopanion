@@ -489,12 +489,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
         const focused = reader.contains(doc.activeElement) || doc.activeElement === doc.body;
         const done = () => {
           leaving = undefined;
-          reader.classList.remove('is-moving');
           reader.hidden = true; reader.replaceChildren();
           playMedia();
           if (focused) pages.discover.querySelector<HTMLElement>(`[data-story="${CSS.escape(origin)}"]`)?.focus({ preventScroll: true });
         };
-        // 落下时边缘一起羽化开(sheet.ts),看不到整块的硬边
+        // 底色淡出、内容往下落(sheet.ts)
         leaving = sheetOut(win, reader);
         if (!leaving) done();
         else void leaving.finished.then(() => { leaving?.cancel(); done(); }, () => undefined);
@@ -534,7 +533,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
    */
   function enter(how: 'open' | 'next' | 'back') {
     // 正文比封面晚一点到
-    if (how === 'open') sheetIn(win, reader, reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)'), () => !!leaving);
+    if (how === 'open') sheetIn(win, reader, reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)'));
     else { const text = reader.querySelector<HTMLElement>('.sf-article'); if (text) rise(win, text, how === 'back' ? -16 : 24, 300); }
   }
   /** 返回按钮放不下字时收成圆形(sheet.ts)。 */

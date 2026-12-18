@@ -1,13 +1,10 @@
 /**
  * 盖在页面区上面的整页(文章和扩展详情共用):白底的一层，左上角一个返回按钮，内容在中间一栏。
- * 进场时整层从下面升上来、渐显，边缘先羽化再收成直边；退场时往下落、淡出。样式在 storefront.css 的 `.sf-reader`。
+ * 进场时底色原地渐显、内容从下面升上来；退场时底色淡出、内容往下落。样式在 storefront.css 的 `.sf-reader`。
  */
 import { icon } from '../../../../base/ui/icons.ts';
 import { motionLevel } from '../../../../base/motion.ts';
 import { S } from './strings.ts';
-
-/** 进场、退场时边缘羽化的宽度(px)。 */
-export const FEATHER = 80;
 
 /**
  * 一块从下面升上来(`from` px)、渐显；动效为「中」时只渐显，「低」时不动。
@@ -21,25 +18,26 @@ export function rise(win: Window, el: HTMLElement, from: number, duration: numbe
 }
 
 /**
- * 整层进场：升起时整块的上边和左右边是羽化的，快落定、已经不透明时才收成直边(storefront.css 的 is-moving);
- * `parts` 是比整层晚一点到的内容。`moving()` 为假时(又在退场)不去掉 is-moving。
+ * 整层进场：底色原地很快变成不透明，一下子把底下的页面整块盖住(底色要是跟着升，顶上那一条会最后才被盖住，
+ * 底下紧贴页签栏的标题看着像压在这一页上面);上面的东西(返回按钮、内容)从下面升上来、渐显，
+ * `parts` 是比它们再晚一点到的内容。
  */
-export function sheetIn(win: Window, sheet: HTMLElement, parts: Iterable<HTMLElement>, moving: () => boolean = () => false) {
+export function sheetIn(win: Window, sheet: HTMLElement, parts: Iterable<HTMLElement>) {
   if (motionLevel(win) === 'low' || !sheet.animate) return;
-  // 整层的底色很快就不透明，先把底下的页面挡住；不然前一两百毫秒里底下的标题、卡片比这一页自己的内容还清楚，
-  // 看着像压在它上面。内容(`parts`)照常晚一点升上来。
-  rise(win, sheet, 40, 300, 0, 90);
-  sheet.classList.add('is-moving');
-  void sheet.animate([{ '--sf-feather': `${FEATHER}px` }, { '--sf-feather': `${FEATHER}px`, offset: .2 }, { '--sf-feather': '0px' }], { duration: 240, easing: 'cubic-bezier(.4,0,.2,1)' })
-    .finished.then(() => { if (!moving()) sheet.classList.remove('is-moving'); }, () => undefined);
+  const layers = [...sheet.children] as HTMLElement[];
+  // 退场到一半又打开：先停掉还在往下落的
+  for (const layer of layers) for (const running of layer.getAnimations()) running.cancel();
+  sheet.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, easing: 'cubic-bezier(.4,0,.2,1)' });
+  for (const layer of layers) rise(win, layer, 40, 300);
   for (const part of parts) rise(win, part, 16, 280, 40);
 }
 
-/** 整层退场：往下落、淡出，边缘一起羽化开，看不到整块的硬边。动效为「低」时返回 `undefined`,调用方直接收起。 */
+/** 整层退场：底色原地淡出，上面的东西往下落一点。动效为「低」时返回 `undefined`,调用方直接收起。 */
 export function sheetOut(win: Window, sheet: HTMLElement): Animation | undefined {
   if (motionLevel(win) === 'low' || !sheet.animate) return undefined;
-  sheet.classList.add('is-moving');
-  return sheet.animate([{ opacity: 1, transform: 'none', '--sf-feather': '0px' }, { '--sf-feather': `${FEATHER}px`, offset: .3 }, { opacity: 0, transform: 'translateY(24px)', '--sf-feather': `${FEATHER}px` }], { duration: 170, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+  const timing = { duration: 170, easing: 'cubic-bezier(.4,0,1,1)' };
+  if (motionLevel(win) === 'high') for (const layer of sheet.children) (layer as HTMLElement).animate([{ transform: 'none' }, { transform: 'translateY(24px)' }], timing);
+  return sheet.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: 'forwards' });
 }
 
 /** 停在左上角的返回按钮那一行(`.sf-reader-bar`)。 */
@@ -98,7 +96,7 @@ export function pageSheet(doc: Document, signal: AbortSignal, host: HTMLElement,
     column.replaceChildren(content);
     el.hidden = false; el.scrollTop = 0;
     fitBack(el, column, true);
-    if (opening) { onToggle?.(true); sheetIn(win, el, [column], () => !!leaving); }
+    if (opening) { onToggle?.(true); sheetIn(win, el, [column]); }
     else rise(win, column, 24, 300);
     el.querySelector<HTMLElement>('.sf-reader-back')?.focus({ preventScroll: true });
   }
@@ -107,7 +105,6 @@ export function pageSheet(doc: Document, signal: AbortSignal, host: HTMLElement,
     const focused = el.contains(doc.activeElement) || doc.activeElement === doc.body;
     const done = () => {
       leaving = undefined; current = undefined;
-      el.classList.remove('is-moving');
       el.hidden = true; column.replaceChildren();
       onToggle?.(false);
       if (focused && opener?.isConnected) opener.focus({ preventScroll: true });
