@@ -293,7 +293,7 @@
 /* ---------- 「正在发生」的文章(storefront/index.ts 的 article) ----------
    盖在页面区上面。所有块同一宽度(880px,一行五十来个汉字),左右边齐：封面压标题；署名一行；正文里穿插配图、
    活动要点卡、引言和步骤；结尾是扩展卡和别的文章。返回按钮是文章左边留白里一行主题色的字，和标题左对齐，滚动时停在那里；留白放不下时放到封面上方 */
-.sf-reader{--sf-back-room:42px;position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:40px calc(var(--world-inset) - 10px) 72px var(--world-inset);background:var(--background);container-type:inline-size}
+.sf-reader{--sf-back-room:42px;position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:24px calc(var(--world-inset) - 10px) 72px var(--world-inset);background:var(--background);container-type:inline-size}
 .sf-reader[hidden]{display:none}
 /* 进场、退场时(index.ts 加 is-moving,同时把 --sf-feather 在 0 和 80px 之间动画)上边和左右边羽化，
    整块文章层在页头和渗透上面移动、渐显时看不到硬边；落定时羽化收到 0,再去掉 */
