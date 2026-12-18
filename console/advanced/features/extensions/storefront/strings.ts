@@ -56,7 +56,7 @@ const zh = {
       { kind: 'steps', items: [
         '准备：一张 1920×1080 的封面(WebP,250 KB 以内)和中英文各一份 Markdown 正文；可以再加一段 8 秒以内的静音循环视频和几张配图。',
         '提交：在 cortico-extensions 仓库的 editorial/posts/ 下新建一个目录，照着 _template 改好后发 PR。',
-        '审核：格式和尺寸由检查自动核对，编辑看内容和外部链接；合并后半小时内上线。',
+        '审核：格式和尺寸由检查自动核对，编辑看内容和外部链接；合并后下一次同步时上线，通常半小时左右。',
         '续期：上线和下架时间可以自己写，不写就从合并起挂 30 天；到期前 7 天会有 issue 提醒你，回复想延到什么时候即可。',
       ] },
       { kind: 'h', text: '写得好看的几条建议' },
@@ -117,7 +117,7 @@ export const en: typeof zh = {
       { kind: 'steps', items: [
         'Prepare: a 1920×1080 cover (WebP, up to 250 KB) and the text in Chinese and English as Markdown; add a silent looping video of up to 8 seconds and a few images if you like.',
         'Submit: add a folder under editorial/posts/ in the cortico-extensions repository, start from _template, and open a pull request.',
-        'Review: a check verifies the format and sizes, and editors read the content and any external links; it goes live within half an hour of merging.',
+        'Review: a check verifies the format and sizes, and editors read the content and any external links; after merging it goes live at the next sync, usually within about half an hour.',
         'Renew: set your own start and end times, or it stays up for 30 days from the merge; 7 days before it ends an issue reminds you, and you reply with the new end time.',
       ] },
       { kind: 'h', text: 'Tips for a good post' },
