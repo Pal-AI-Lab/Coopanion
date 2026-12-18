@@ -1419,7 +1419,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const heading = ui.h('h4', '', S.comments); if (rating) { const counts = ui.h('span', 'extension-rating'); counts.append(votes(name, rating), commentCount(name, rating)); heading.append(counts); }
     const input = ui.textarea({ placeholder: S.commentPlaceholder, rows: 3 }); input.setAttribute('aria-label', S.commentPlaceholder);
     const list = ui.h('div', 'extension-comment-list');
-    const listStatus = ui.msgline(); listStatus.setAttribute('role', 'status');
+    /** Where the first page's failed read shows, with a retry: the list has nothing else to show meanwhile. */
+    const listStatus = ui.h('div', 'extension-comment-status');
     const submit = ui.button(S.commentSubmit, { variant: 'primary', size: 'sm', onClick: async () => {
       const body = input.value.trim(); if (!body) return;
       const lock = ui.disable(submit, input);
@@ -1513,7 +1514,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (pages[index]) { show(index); return; }
       const cursor = index ? pages[index - 1]?.next : undefined;
       if ((index && !cursor) || reading !== undefined) return;
-      reading = index; if (nextButton) nextButton.disabled = true; listStatus.textContent = '';
+      reading = index; if (nextButton) nextButton.disabled = true; listStatus.replaceChildren();
       const from = shows;
       try {
         const data = await get<CommentPageView>('/api/extensions/comments?name=' + encodeURIComponent(name) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), { signal });
@@ -1528,7 +1529,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       } catch (error) {
         if (signal.aborted) return;
         reading = undefined;
-        if (!index) { listStatus.textContent = S.commentsLoadFailed(errorText(error)); listStatus.classList.add('bad'); return; }
+        if (!index) { listStatus.replaceChildren(listProblem(doc, S.commentsLoadFailed(errorText(error)), undefined, () => turn(0))); return; }
         paintNav();
         if (shows === from && nextButton) problems.show(nextButton, S.commentsLoadFailed(errorText(error)));
       }

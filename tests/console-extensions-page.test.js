@@ -2031,7 +2031,7 @@ describe('social feedback and popover boundaries', () => {
     button(detail, extensionStrings.commentSubmit).click(); await flush();
     expect(input.value).toBe('A draft to keep');
     expect(document.querySelector('.extension-problem:not(.hidden)')?.textContent).toContain('comment unavailable');
-    expect(detail.querySelector('.extension-comments .msgline.bad')).toBeNull();
+    expect(detail.querySelector('.extension-comment-status').hasChildNodes()).toBe(false);
     expect(root.querySelector('.world-list-feedback').textContent).toBe('');
   });
   it('keeps popovers within the content column and removes them when their control disappears', async () => {
@@ -2259,6 +2259,24 @@ describe('comment replies', () => {
     press('‹ 上一页'); await flush();
     expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
     expect(asked).toEqual([null, 'p2']);
+  });
+  it('offers a retry when the first page fails to load, and shows the comments once it reads', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 1 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch;
+    let down = true;
+    vi.stubGlobal('fetch', (url, init) => {
+      if (!String(url).startsWith('/api/extensions/comments')) return original(url, init);
+      return Promise.resolve(down
+        ? new Response(JSON.stringify({ error: 'offline' }), { status: 503 })
+        : new Response(JSON.stringify({ comments: [{ id: 'c1', author: 'a1', body: 'hello', createdAt: '2026-12-01T00:00:00Z' }], total: 1 })));
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    const section = document.querySelector('.extension-comments'), status = section.querySelector('.extension-comment-status');
+    expect(status.textContent).toContain('评论读取失败');
+    down = false;
+    buttons(status).find(node => node.textContent.trim() === '重试').click(); await flush();
+    expect(status.hasChildNodes()).toBe(false);
+    expect(section.querySelector('.extension-comment-list .extension-comment-head b').textContent).toBe('a1');
   });
   it('stays on the page gone back to while the next one was still reading, and reads it once', async () => {
     stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 12 } }], index: { tags: { sample: { label: 'Sample' } } } } });

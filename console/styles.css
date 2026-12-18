@@ -1830,8 +1830,7 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-github-login { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .extension-github-avatar { position: relative; flex: 0 0 auto; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; background: var(--line); color: var(--ink-dim); font-size: 11px; font-weight: 600; }
 .extension-github-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.extension-comments > .msgline:empty { display: none; }
-.extension-comments > .msgline { margin: 8px 0 0; font-size: 12px; }
+.extension-comment-status > .extension-list-problem { margin-top: 8px; }
 .extension-comment-list { display: grid; gap: 0; margin-top: 14px; }
 .extension-comment { padding: 12px 0; border-top: 1px solid var(--line); }
 .extension-comment-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
