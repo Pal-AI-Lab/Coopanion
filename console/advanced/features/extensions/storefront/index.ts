@@ -350,11 +350,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   function retryStats() { statsError = ''; statsFor = ''; draw(true); requestStats(); }
 
   /**
-   * 头图左下角写字的那一块亮不亮：亮就换深色字(is-light),毛玻璃也换成偏白的。按图在头图里实际露出的样子
-   * (铺满、图片的焦点在 50% 30%)取那一块，缩成小图算平均亮度。别的站的图不让读像素时，用允许跨站的副本再试；
+   * 头图上文字底下那一块亮不亮：亮就换深色字(is-light),毛玻璃也换成偏白的。按图在头图里实际露出的样子
+   * (铺满、图片的焦点在 50% 30%)取文字块所在的那一块，缩成小图算平均亮度。别的站的图不让读像素时，用允许跨站的副本再试；
    * 还是不行就当暗处理，用白字。
    */
-  function measureHero(slide: HTMLElement, media: HTMLImageElement | HTMLVideoElement | null) {
+  function measureHero(slide: HTMLElement, copy: HTMLElement, media: HTMLImageElement | HTMLVideoElement | null) {
     if (!media) return;
     const read = (source: HTMLImageElement | HTMLVideoElement) => {
       const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
@@ -366,8 +366,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const canvas = doc.createElement('canvas'); canvas.width = 32; canvas.height = 20;
       const pen = canvas.getContext('2d', { willReadFrequently: true });
       if (!pen) return undefined;
-      // 文字所在的左下：横向前一半，纵向后 45%
-      pen.drawImage(source, x0, y0 + vh * .55, vw * .5, vh * .45, 0, 0, 32, 20);
+      // 文字块在头图里的位置；还没排出来时按左下角(横向前一半，纵向后 40%)
+      const [rx, ry, rw, rh] = copy.offsetWidth ? [copy.offsetLeft, copy.offsetTop, copy.offsetWidth, copy.offsetHeight] : [0, h * .6, w * .5, h * .4];
+      pen.drawImage(source, x0 + rx / scale, y0 + ry / scale, rw / scale, rh / scale, 0, 0, 32, 20);
       const data = pen.getImageData(0, 0, 32, 20).data;
       let sum = 0;
       for (let i = 0; i < data.length; i += 4) sum += (.2126 * data[i]! + .7152 * data[i + 1]! + .0722 * data[i + 2]!) / 255;
@@ -398,9 +399,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       // 视频或动图自带标题时不再叠编辑的文字；没加载上、换成截图时照常叠
       const art = picture(entry.media ?? hit.screenshots?.[0], 'sf-hero-img', hit.screenshots?.[0], primary => {
         slide.classList.toggle('has-own-text', primary && !!entry.media && !!entry.mediaHasText);
-        measureHero(slide, art.querySelector('img, video'));
+        measureHero(slide, copy, art.querySelector('img, video'));
       });
-      slide.append(art, ui.h('span', 'sf-hero-veil'), open, copy);
+      // 毛玻璃垫在文字块里面、文字底下，范围跟着文字的多少走(storefront.css)
+      copy.prepend(ui.h('span', 'sf-hero-veil'));
+      slide.append(art, open, copy);
       const dot = ui.h('button', 'sf-hero-dot'); dot.type = 'button'; dot.setAttribute('aria-label', entry.title);
       dot.addEventListener('click', () => show(i), { signal });
       dots.append(dot);
