@@ -11,10 +11,10 @@ import { S } from './strings.ts';
 import { CATALOG_CATEGORY_IDS, inCatalogCategory, isFunctionTag, type CatalogCategory } from './catalog.ts';
 import { risingValue, wilsonLower } from './storefront/rank.ts';
 import { CATEGORY_TONES } from './storefront/category-art.ts';
-import { S as STORE } from './storefront/strings.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
 import { fold, measureReflow, motionLevel, resize } from '../../../base/motion.ts';
 import { rise } from './storefront/sheet.ts';
+import { edgeArrows } from './storefront/edges.ts';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { keepScroll, type ScrollKeeper } from '../../../base/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
@@ -1128,16 +1128,21 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     }, { signal });
     more.addEventListener('keydown', event => event.stopPropagation(), { signal });
   }
-  /** A `<details>` that opens and closes by folding `body` (its content) instead of jumping; Enter and Space on the summary too. */
+  /**
+   * A `<details>` that opens and closes by folding `body` (its content) instead of jumping; Enter and Space on the summary
+   * too. While it folds shut it is still `open`, marked `is-closing` (an arrow turns back at once).
+   */
   function foldDetails(details: HTMLDetailsElement, body: HTMLElement) {
     let leaving: Animation | undefined;
+    const settle = (open: boolean) => { leaving = undefined; details.classList.remove('is-closing'); details.open = open; };
     details.querySelector('summary')!.addEventListener('click', event => {
       event.preventDefault();
       const duration = cssMs(body, '--motion-base', 200);
-      if (!details.open || leaving) { leaving = undefined; details.open = true; fold(body, true, { duration, hide: false }); return; }
+      if (!details.open || leaving) { settle(true); fold(body, true, { duration, hide: false }); return; }
       const motion = leaving = fold(body, false, { duration, hide: false });
-      if (!motion) { leaving = undefined; details.open = false; return; }
-      void motion.finished.then(() => { if (leaving !== motion) return; leaving = undefined; details.open = false; motion.cancel(); }, () => undefined);
+      if (!motion) { settle(false); return; }
+      details.classList.add('is-closing');
+      void motion.finished.then(() => { if (leaving !== motion) return; settle(false); motion.cancel(); }, () => undefined);
     }, { signal });
   }
   function describeSection(describe?: ExtensionDescribeView): { title: string; el: HTMLElement } | null {
@@ -1480,15 +1485,20 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
      * comes without a cursor; until then the pager shows only the page.
      */
     const pages: Array<{ nodes: HTMLElement[]; next?: string }> = [];
-    let at = 0, nextButton: HTMLButtonElement | undefined;
+    /**
+     * The page being read, if any: its 下一页 stays off meanwhile, however often the pager is drawn again. `shows` counts
+     * the pages shown, so a page that comes after the user turned to another one does not take its place.
+     */
+    let at = 0, shows = 0, reading: number | undefined, nextButton: HTMLButtonElement | undefined;
     function paintNav() {
       const end = pages.findIndex(page => !page.next), last = end < 0 ? undefined : end;
       nav.hidden = last === 0; nav.replaceChildren(ui.h('span', 'grow'));
       nextButton = pageButtons(nav, at, last, index => void turn(index));
+      if (reading === at + 1) nextButton.disabled = true;
     }
     function show(index: number) {
       const shown = list.hasChildNodes(), nodes = pages[index]!.nodes;
-      at = index;
+      at = index; shows++;
       if (shown) resize(list, () => list.replaceChildren(...nodes), { duration: cssMs(list, '--motion-slow', 280), arriving: nodes });
       else list.replaceChildren(...nodes);
       paintNav();
@@ -1502,8 +1512,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     async function turn(index: number) {
       if (pages[index]) { show(index); return; }
       const cursor = index ? pages[index - 1]?.next : undefined;
-      if (index && !cursor) return;
-      const lock = nextButton ? ui.disable(nextButton) : undefined; listStatus.textContent = '';
+      if ((index && !cursor) || reading !== undefined) return;
+      reading = index; if (nextButton) nextButton.disabled = true; listStatus.textContent = '';
+      const from = shows;
       try {
         const data = await get<CommentPageView>('/api/extensions/comments?name=' + encodeURIComponent(name) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), { signal });
         if (signal.aborted) return;
@@ -1511,12 +1522,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         if (!index && !nodes.length) nodes.push(ui.h('p', 'muted extension-comment-empty', S.noComments));
         pages[index] = { nodes, ...data.next ? { next: data.next } : {} };
         if (data.discussion && /^https:\/\//.test(data.discussion)) { link.href = data.discussion; link.hidden = false; }
-        show(index);
+        reading = undefined;
+        // Turned to another page meanwhile: that page stays, and the pager now knows the one read.
+        if (shows === from) show(index); else paintNav();
       } catch (error) {
         if (signal.aborted) return;
-        if (index && nextButton) problems.show(nextButton, S.commentsLoadFailed(errorText(error)));
-        else { listStatus.textContent = S.commentsLoadFailed(errorText(error)); listStatus.classList.add('bad'); }
-      } finally { lock?.dispose(); }
+        reading = undefined;
+        if (!index) { listStatus.textContent = S.commentsLoadFailed(errorText(error)); listStatus.classList.add('bad'); return; }
+        paintNav();
+        if (shows === from && nextButton) problems.show(nextButton, S.commentsLoadFailed(errorText(error)));
+      }
     }
     void turn(0);
     return section;
@@ -2284,24 +2299,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    */
   function scrollStrip(list: HTMLElement, cls: string) {
     const bar = ui.h('div', `extension-strip ${cls}`);
-    const arrow = (dir: -1 | 1) => {
-      const label = dir < 0 ? STORE.prev : STORE.next;
-      const button = ui.h('button', `sf-edge-arrow ${dir < 0 ? 'is-prev' : 'is-next'}`) as HTMLButtonElement; button.type = 'button';
-      button.setAttribute('aria-label', label); button.title = label; button.append(icon(doc, dir < 0 ? 'chevron-left' : 'chevron-right'));
-      button.addEventListener('click', () => list.scrollBy({ left: dir * list.clientWidth * .8, behavior: motionLevel(win) === 'low' ? 'auto' : 'smooth' }), { signal });
-      return button;
-    };
-    const prev = arrow(-1), next = arrow(1);
-    const paint = () => {
-      prev.disabled = list.scrollLeft < 4;
-      next.disabled = list.scrollLeft + list.clientWidth > list.scrollWidth - 4;
-      bar.classList.toggle('can-prev', !prev.disabled); bar.classList.toggle('can-next', !next.disabled);
-    };
-    list.classList.add('extension-strip-list');
-    bar.append(list, prev, next);
-    list.addEventListener('scroll', paint, { passive: true, signal });
-    if (win.ResizeObserver) { const size = new win.ResizeObserver(paint); size.observe(list); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
-    win.requestAnimationFrame(paint);
+    list.classList.add('extension-strip-list'); bar.append(list);
+    // Chips are of every width: a step of four fifths keeps the last one partly seen on the next view.
+    const { paint } = edgeArrows(list, bar, signal, () => list.clientWidth * .8);
     return { el: bar, paint: () => win.requestAnimationFrame(paint) };
   }
   function detailLoadError(box: HTMLElement, text: string, unavailable = false) {

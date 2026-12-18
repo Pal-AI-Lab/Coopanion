@@ -9,7 +9,7 @@
  */
 import type { CatalogCategory } from '../catalog.ts';
 
-export type CategoryTone = 'green' | 'lilac' | 'peach' | 'yellow';
+type CategoryTone = 'green' | 'lilac' | 'peach' | 'yellow';
 
 export const CATEGORY_TONES: Record<Exclude<CatalogCategory, 'all'>, CategoryTone> = {
   chat: 'green', game: 'lilac', streaming: 'peach', companion: 'yellow', media: 'green',

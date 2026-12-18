@@ -108,11 +108,11 @@ export function pageSheet(doc: Document, signal: AbortSignal, host: HTMLElement,
   const el = doc.createElement('section'); el.className = `sf-reader ${cls}`; el.hidden = true;
   const column = doc.createElement('div'); column.className = 'sf-sheet-column';
   el.append(backBar(doc, signal, back), column);
-  host.append(el);
+  host.append(el); host.classList.add('sf-sheet-host');
   let current: HTMLElement | undefined, opener: SheetOpen['opener'], leaving: Animation | undefined;
   function open(content: HTMLElement, opts: SheetOpen = {}) {
     const opening = el.hidden || !!leaving;
-    if (leaving) { leaving.cancel(); leaving = undefined; }
+    if (leaving) { leaving.cancel(); leaving = undefined; el.classList.remove('is-leaving'); }
     if (opening) opener = opts.opener ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
     current = content;
     column.replaceChildren(content);
@@ -127,13 +127,15 @@ export function pageSheet(doc: Document, signal: AbortSignal, host: HTMLElement,
     const focused = el.contains(doc.activeElement) || doc.activeElement === doc.body;
     const done = () => {
       leaving = undefined; current = undefined;
-      el.hidden = true; column.replaceChildren();
+      el.hidden = true; el.classList.remove('is-leaving'); column.replaceChildren();
       hooks.onToggle?.(false);
       const target = typeof opener === 'function' ? opener() : opener;
       if (focused && target?.isConnected) target.focus({ preventScroll: true });
       opener = undefined;
     };
     leaving = sheetOut(win, el);
+    // What it covered shows again from the start of the fade (storefront.css)
+    el.classList.add('is-leaving');
     if (!leaving) done();
     else void leaving.finished.then(() => { leaving?.cancel(); done(); }, () => undefined);
   }
@@ -142,7 +144,7 @@ export function pageSheet(doc: Document, signal: AbortSignal, host: HTMLElement,
     // 页上开着弹窗(详情、确认框)时 Esc 归弹窗关
     if (event.key === 'Escape' && !event.defaultPrevented && !doc.querySelector('.modal[aria-modal="true"]')) { event.preventDefault(); back(); }
   }, { signal });
-  signal.addEventListener('abort', () => el.remove(), { once: true });
+  signal.addEventListener('abort', () => { el.remove(); if (!host.querySelector(':scope>.sf-reader')) host.classList.remove('sf-sheet-host'); }, { once: true });
   return {
     el, open, close,
     page: (box, from) => { open(box, { opener: from }); return { dispose: () => close(box) }; },

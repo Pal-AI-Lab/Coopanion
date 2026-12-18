@@ -1743,7 +1743,7 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-tool-tag[data-tag=speak] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .extension-tool-brief { grid-column: 1; font-size: 13px; color: var(--ink-soft); line-height: 1.55; }
 .extension-tool-chevron { grid-column: 2; grid-row: 1 / span 2; width: 14px; height: 14px; color: var(--ink-dim); transition: transform .18s ease; }
-.extension-tool[open] .extension-tool-chevron { transform: rotate(90deg); }
+.extension-tool[open]:not(.is-closing) .extension-tool-chevron { transform: rotate(90deg); }
 .extension-tool[open] .extension-tool-brief { display: none; }
 .extension-tool-full { padding: 0 16px 14px; font-size: 13px; line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
 .extension-tool-full p { margin: 0; white-space: pre-wrap; }
@@ -2161,11 +2161,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-catalog-categories .btn .icon{flex:none;width:16px;height:16px;stroke-width:2.1;color:var(--chip-tone,var(--ink-soft))}
 .world-catalog-categories .btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 10%,var(--surface));border-color:color-mix(in srgb,var(--accent) 55%,transparent);color:var(--accent)}
 .world-catalog-categories .btn[aria-pressed=true] .icon{color:var(--accent)}
-/* 图标的颜色是这一类在分类页上色块的色调(data-tone,storefront/category-art.ts 的 CATEGORY_TONES) */
-.world-catalog-categories [data-tone=green]{--chip-tone:#5f9a78}
-.world-catalog-categories [data-tone=lilac]{--chip-tone:#8a72c8}
-.world-catalog-categories [data-tone=peach]{--chip-tone:#d9774b}
-.world-catalog-categories [data-tone=yellow]{--chip-tone:#c49a22}
+/* 图标的颜色是这一类在分类页上色块的色调(data-tone 的中、深两色之间，色板在 storefront.css) */
+.world-catalog-categories .btn[data-tone]{--chip-tone:color-mix(in srgb,var(--sf-tone-2),var(--sf-tone-3))}
 .world-catalog-filters .extension-tagbar .extension-tag-row{margin-bottom:14px}
 .world-catalog-filters .extension-tagbar-label{display:block;padding:0 10px;line-height:18px;font-size:11px}
 .world-catalog-filters .extension-tagbar{display:block;margin:0 0 20px;padding:0;border:0}

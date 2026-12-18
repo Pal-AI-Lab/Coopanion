@@ -2260,6 +2260,37 @@ describe('comment replies', () => {
     expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
     expect(asked).toEqual([null, 'p2']);
   });
+  it('stays on the page gone back to while the next one was still reading, and reads it once', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 12 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch, asked = [];
+    const comment = n => ({ id: 'c' + n, author: 'a' + n, body: 'body ' + n, createdAt: '2026-12-01T00:00:00Z' });
+    let release;
+    vi.stubGlobal('fetch', (url, init) => {
+      if (!String(url).startsWith('/api/extensions/comments')) return original(url, init);
+      const cursor = new URL(String(url), 'http://x').searchParams.get('cursor'); asked.push(cursor);
+      const reply = page => Promise.resolve(new Response(JSON.stringify(page)));
+      if (!cursor) return reply({ comments: [1, 2, 3, 4, 5].map(comment), total: 12, next: 'p2' });
+      if (cursor === 'p2') return reply({ comments: [6, 7, 8, 9, 10].map(comment), total: 12, next: 'p3' });
+      return new Promise(resolve => { release = () => resolve(new Response(JSON.stringify({ comments: [comment(11), comment(12)], total: 12 }))); });
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    const section = document.querySelector('.extension-comments'), nav = section.querySelector('.extension-comment-pager');
+    const authors = () => [...section.querySelectorAll('.extension-comment-list > .extension-comment .extension-comment-head b')].map(node => node.textContent);
+    const button = label => buttons(nav).find(node => node.textContent.trim() === label);
+    button('下一页 ›').click(); await flush();
+    expect(authors()[0]).toBe('a6');
+    button('下一页 ›').click(); await flush();
+    // Page 3 is reading: 下一页 stays off on page 2, and having turned meanwhile, page 3 coming does not take over.
+    button('‹ 上一页').click(); await flush();
+    expect(authors()[0]).toBe('a1');
+    button('下一页 ›').click(); await flush();
+    expect(authors()[0]).toBe('a6');
+    expect(button('下一页 ›').disabled).toBe(true);
+    release(); await flush();
+    expect(authors()[0]).toBe('a6');
+    expect(nav.textContent).toContain('2 / 3');
+    expect(asked).toEqual([null, 'p2', 'p3']);
+  });
 });
 
 describe('risk warning before adding', () => {

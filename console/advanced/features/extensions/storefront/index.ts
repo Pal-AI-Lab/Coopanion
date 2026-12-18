@@ -17,6 +17,7 @@ import { CHART_KINDS, certified, chart, newPicks, recentUpdates, type ChartKind,
 import { collections, heroStories, heroes, stories, type ArticleBlock } from './editorial.ts';
 import { CATEGORY_TONES, categoryArt } from './category-art.ts';
 import { pageSheet } from './sheet.ts';
+import { edgeArrow, edgeArrows } from './edges.ts';
 import { keepScroll } from '../../../../base/places.ts';
 
 type Section = 'discover' | 'categories' | 'charts' | 'all';
@@ -60,7 +61,6 @@ export interface Storefront {
 /** `root` 放切换条与页面；`page` 是整页(标题与页签所在),发现页头图的背景渗透铺在它里面。 */
 export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, root: HTMLElement, page: HTMLElement): Storefront {
   const doc = root.ownerDocument, win = doc.defaultView!;
-  const smooth = (): ScrollBehavior => motionLevel(win) === 'low' ? 'instant' : 'smooth';
 
   const nav = ui.h('nav', 'sf-nav'); nav.setAttribute('aria-label', S.sectionsLabel); nav.hidden = true;
   const stage = ui.h('div', 'sf-stage');
@@ -267,27 +267,14 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     head.append(titles);
     const row = ui.h('div', 'sf-shelf-row'); row.append(...items);
     if (opts.more && !opts.link) { const more = ui.h('button', 'sf-more', S.seeAll); more.type = 'button'; more.addEventListener('click', opts.more, { signal }); head.append(more); }
-    // 翻一屏：可见宽度(去掉内边距)加一道间距，下一屏正好从第一张完整的开始
-    const page = (dir: number) => {
+    const body = ui.h('div', 'sf-shelf-body'); body.append(row);
+    // 翻一屏：可见宽度(去掉内边距)加一道间距，下一屏正好从第一张完整的开始。竖条在两侧留白里，指针进了这一块才露出来
+    edgeArrows(row, body, signal, () => {
       const css = win.getComputedStyle(row);
-      const span = row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + (parseFloat(css.columnGap) || 0);
-      row.scrollBy({ left: dir * span, behavior: smooth() });
-    };
-    const prev = edgeArrow(-1, () => page(-1)), next = edgeArrow(1, () => page(1));
-    const paint = () => { prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; };
-    row.addEventListener('scroll', paint, { passive: true, signal });
-    win.requestAnimationFrame(paint);
-    if (win.ResizeObserver) { const size = new win.ResizeObserver(paint); size.observe(row); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
-    const body = ui.h('div', 'sf-shelf-body'); body.append(row, prev, next);
+      return row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + (parseFloat(css.columnGap) || 0);
+    });
     box.append(head, body);
     return box;
-  }
-  /** 翻页的竖条：放在内容两侧的留白里，指针进了那一块(头图或货架连同两边留白)才露出来；翻不动时不显示。 */
-  function edgeArrow(dir: -1 | 1, run: () => void) {
-    const label = dir < 0 ? S.prev : S.next;
-    const button = ui.h('button', `sf-edge-arrow ${dir < 0 ? 'is-prev' : 'is-next'}`); button.type = 'button'; button.setAttribute('aria-label', label); button.title = label;
-    button.append(icon(doc, dir < 0 ? 'chevron-left' : 'chevron-right')); button.addEventListener('click', run, { signal });
-    return button;
   }
   /** 加载中的灰块。 */
   const bone = (cls: string) => ui.h('span', `sf-bone ${cls}`);
@@ -429,14 +416,15 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     track.append(...slides);
     box.append(track);
     stage.append(box); heroBox = box;
-    if (slides.length > 1) { box.append(dots); stage.append(edgeArrow(-1, () => show(at - 1)), edgeArrow(1, () => show(at + 1))); }
+    if (slides.length > 1) { box.append(dots); stage.append(edgeArrow(doc, signal, -1, () => show(at - 1)), edgeArrow(doc, signal, 1, () => show(at + 1))); }
     show(0);
     return stage;
   }
   /** 「正在发生」的条目：卡片和文章共用。 */
   interface Happening { id: string; hit: ListedHit; kind: 'story' | 'event' | 'update'; title: string; body: string; note?: string; article?: ArticleBlock[] }
   function happenings(list: ListedHit[], named: Map<string, ListedHit>, now: number): Happening[] {
-    const today = new Date(now).toISOString().slice(0, 10);
+    // An event's last day is a date on the reader's calendar: it goes at their midnight, not UTC's.
+    const today = new Date(now - new Date(now).getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
     const out: Happening[] = [];
     for (const story of stories()) {
       const hit = named.get(story.package);
