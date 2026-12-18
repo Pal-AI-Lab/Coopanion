@@ -3,7 +3,6 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   sections: { discover: '見つける', categories: 'カテゴリ', charts: 'ランキング', all: 'すべて' },
   sectionsLabel: '拡張マーケットのセクション',
-  loading: '読み込み中',
   prev: '前へ',
   next: '次へ',
   seeAll: 'すべて表示',

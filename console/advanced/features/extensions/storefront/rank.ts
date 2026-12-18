@@ -66,25 +66,18 @@ export function risingValue(stats: Pick<Stats, 'recent' | 'previous' | 'created'
 }
 const byName = (a: Ranked, b: Ranked) => a.hit.name.localeCompare(b.hit.name);
 
-/** 一个榜单的前 `limit` 名。 */
-export function chart<H extends RankHit>(kind: ChartKind, hits: readonly H[], stats: Stats, now: number, limit: number): Ranked<H>[] {
-  const recent = (hit: H) => stats.recent.get(hit.name) ?? 0;
+/** 一个榜单的前 `limit` 名。下载榜要两周统计，没有时是空的；好评榜只看投票。 */
+export function chart<H extends RankHit>(kind: ChartKind, hits: readonly H[], stats: Stats | undefined, now: number, limit: number): Ranked<H>[] {
   let ranked: Ranked<H>[];
-  switch (kind) {
-    case 'hot':
-      ranked = hits.filter(hit => recent(hit) > 0).map(hit => ({ hit, value: recent(hit) }));
-      break;
-    case 'rising':
-      ranked = hits.map(hit => ({ hit, value: risingValue(stats, hit.name, now) }))
-        .filter(entry => entry.value > 1);
-      break;
-    case 'new':
-      ranked = hits.filter(hit => age(stats, hit.name, now) < WINDOW_DAYS * DAY_MS).map(hit => ({ hit, value: recent(hit) }));
-      break;
-    case 'rated':
-      ranked = hits.filter(hit => (hit.rating?.up ?? 0) + (hit.rating?.down ?? 0) >= RATED_MIN_VOTES)
-        .map(hit => ({ hit, value: wilsonLower(hit.rating!.up, hit.rating!.down) }));
-      break;
+  if (kind === 'rated') {
+    ranked = hits.filter(hit => (hit.rating?.up ?? 0) + (hit.rating?.down ?? 0) >= RATED_MIN_VOTES)
+      .map(hit => ({ hit, value: wilsonLower(hit.rating!.up, hit.rating!.down) }));
+  } else if (!stats) return [];
+  else {
+    const recent = (hit: H) => stats.recent.get(hit.name) ?? 0;
+    ranked = kind === 'hot' ? hits.filter(hit => recent(hit) > 0).map(hit => ({ hit, value: recent(hit) }))
+      : kind === 'rising' ? hits.map(hit => ({ hit, value: risingValue(stats, hit.name, now) })).filter(entry => entry.value > 1)
+      : hits.filter(hit => age(stats, hit.name, now) < WINDOW_DAYS * DAY_MS).map(hit => ({ hit, value: recent(hit) }));
   }
   return ranked.sort((a, b) => b.value - a.value || byName(a, b)).slice(0, limit);
 }

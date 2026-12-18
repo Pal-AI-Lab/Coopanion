@@ -12,7 +12,6 @@ import { S as ru } from './strings.ru.ts';
 const zh = {
   sections: { discover: '发现', categories: '分类', charts: '榜单', all: '全部' },
   sectionsLabel: '扩展市场栏目',
-  loading: '正在加载',
   prev: '上一页',
   next: '下一页',
   seeAll: '查看全部',
@@ -49,7 +48,6 @@ const zh = {
 export const en: typeof zh = {
   sections: { discover: 'Discover', categories: 'Categories', charts: 'Charts', all: 'All' },
   sectionsLabel: 'Extension market sections',
-  loading: 'Loading',
   prev: 'Previous',
   next: 'Next',
   seeAll: 'See all',

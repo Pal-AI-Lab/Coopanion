@@ -115,8 +115,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   const readyHeading = ui.h('h2', 'world-library-heading', S.extensionList);
   readyGroup.append(readyHeading, readyList);
   railList.append(pendingGroup, readyGroup);
-  // My World's filter row and groups. Filtering, collapsing and dragging apply to the rows view;
-  // the market view's rail shows every avatar in the user's order.
+  // My World's filter row and groups: filtering, collapsing and dragging.
   let layout: WorldLayout | undefined;
   /** The serialized layout that needs no save: the one the deployment last stored, or the default order while it has none. `undefined` while saving is off. */
   let savedText: string | undefined;
@@ -177,7 +176,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   const groupNodes = new Map<string, { el: HTMLElement; head: HTMLElement; name: HTMLElement; count: HTMLElement; list: HTMLElement }>();
   const catalog = ui.h('div', 'world-pane world-market');
   const feedback = ui.h('div', 'world-list-feedback');
-  /** The market view's rail shows avatars alone, so the World list's own failure shows above the catalog. */
+  /** The market hides the rail, so the World list's own failure shows above the market's pages too. */
   const marketFeedback = ui.h('div', 'world-list-feedback');
   const listErrors = new Map<'worlds' | 'extensions', string>();
   tools.after(feedback); catalog.append(marketFeedback);
@@ -201,18 +200,14 @@ export function mountWorlds(ctx: FeatureContext): void {
     const next = canBrowse && router.route.query.view === 'market' ? 'market' : 'mine';
     if (next === current) return;
     current = next;
-    // The market (storefront) hides the rail; the rows keep My World's layout behind it, so going back shows them as they were.
-    workspace.dataset.view = next === 'market' ? 'store' : next;
+    // The market (storefront) hides the rail and puts it out of reach; the rows keep My World's layout behind it, so
+    // going back shows them as they were.
+    workspace.dataset.view = next;
     tabs.setValue(next);
-    catalog.inert = next !== 'market';
-    for (const row of railList.querySelectorAll<HTMLElement>('.world-blade')) row.inert = next === 'market';
-    restartRow.inert = next === 'market';
-    tools.inert = next === 'market'; syncDraggable();
-    for (const id of groupNodes.keys()) { const group = layout?.groups[id]; if (group) paintGroup(group); }
+    rail.inert = next === 'market'; syncDraggable();
     if (next === 'mine' && catalog.contains(doc.activeElement)) tabs.el.querySelector<HTMLButtonElement>('[aria-current=page]')?.focus();
     if (next === 'mine' && focusRequested) focusSelected();
     catalog.hidden = next !== 'market';
-    rail.inert = next === 'market';
     market?.activate();
   };
   lifecycle.own(router.onChange(show)); show();
@@ -221,7 +216,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   if (store) { store.stage.prepend(marketFeedback); tabs.el.append(store.nav); }
   // A package's information opens as a page over the workspace (both views), as the market's articles do; the glow behind
   // the discover page's hero goes out meanwhile (storefront.css), and any change of route closes it.
-  const detailSheet = pageSheet(doc, signal, workspace, 'world-detail-page', open => root.toggleAttribute('data-detail', open));
+  const detailSheet = pageSheet(doc, signal, workspace, 'world-detail-page', { onToggle: open => root.toggleAttribute('data-detail', open) });
   lifecycle.own(router.onChange(() => detailSheet.close()));
   if (store) market = mountExtensionContent({ ...ctx, root: store.allRoot }, 'world', {
     restartRoot, restartStatus,
@@ -234,7 +229,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     reveal: name => { const item = worldLibrary(worlds, extensions, recent).find(entry => entry.key === name); if (item) reveal(item); },
     onRemoved: name => { const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1); if (layout) { forgetItem(layout, name); void saveLayout(); } },
     onAdded: name => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name }; railList.scrollTop = 0; },
-  }, (box, opener) => { detailSheet.open(box, opener); return { dispose: () => detailSheet.close(box) }; });
+  }, detailSheet.page);
   if (store && market) store.connect(market.access);
   // The cart at the tabs' right end: the Worlds downloaded since the process started, waiting for its restart.
   let cart: PendingCart | undefined;
@@ -377,7 +372,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   function paintGroup(group: WorldGroup) {
     const node = groupNode(group);
     node.name.textContent = group.name; node.count.textContent = String(node.list.childElementCount);
-    node.el.classList.toggle('is-collapsed', group.collapsed); node.list.inert = group.collapsed && current === 'mine';
+    node.el.classList.toggle('is-collapsed', group.collapsed); node.list.inert = group.collapsed;
     node.head.querySelector('.world-group-toggle')!.setAttribute('aria-expanded', String(!group.collapsed));
   }
   /** Places the ready rows and the groups by the saved layout, recording every row it places. */
@@ -446,7 +441,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   const railKey = (el: HTMLElement) => el.closest('.world-drag-copy') ? undefined : el.classList.contains('world-library-entry') ? `row:${el.dataset.key}`
     : el.classList.contains('world-group-head') ? `group:${el.closest<HTMLElement>('.world-group')?.dataset.group}`
     : el.classList.contains('world-restart-row') ? 'restart' : `heading:${el.closest('.world-pending-group') ? 'pending' : 'ready'}`;
-  /** The market view's dock has its own motion; only the rows view reflows. */
+  /** Only the rows view reflows: in the market the rail is hidden. */
   const measureRail = () => current === 'mine' ? measureReflow(railList, RAIL_ITEMS, railKey) : undefined;
   function applyFilter(animate = false) {
     const reflow = animate ? measureRail() : undefined;
@@ -582,14 +577,13 @@ export function mountWorlds(ctx: FeatureContext): void {
       let node = railNodes.get(item.key);
       if (!node) {
         node = ui.h('button', 'world-library-item'); node.type = 'button';
-        node.append(avatar(item), ui.h('span', 'world-library-label'));
+        node.append(avatar(item));
         const own = node;
         node.addEventListener('click', () => { const current = worldLibrary(worlds, extensions, recent).find(entry => entry.key === own.dataset.key); if (current) select(current); }, { signal });
         node.dataset.key = item.key; railNodes.set(item.key, node);
       }
-      node.querySelector('.world-library-label')!.textContent = item.label.replace(/^cortico-world-/, '');
       node.setAttribute('aria-label', item.label); node.title = item.label; node.setAttribute('aria-current', item.key === selected ? 'true' : 'false');
-      const row = worldRow(item); row.inert = current === 'market';
+      const row = worldRow(item);
       let entry = node.parentElement;
       if (!entry) { entry = ui.h('div', 'world-library-entry'); entry.append(node, row); }
       else entry.querySelector('.world-blade')!.replaceWith(row);

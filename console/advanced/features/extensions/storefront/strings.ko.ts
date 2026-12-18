@@ -3,7 +3,6 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   sections: { discover: '둘러보기', categories: '카테고리', charts: '차트', all: '전체' },
   sectionsLabel: '확장 마켓 섹션',
-  loading: '불러오는 중',
   prev: '이전',
   next: '다음',
   seeAll: '모두 보기',

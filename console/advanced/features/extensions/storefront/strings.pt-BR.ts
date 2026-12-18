@@ -3,7 +3,6 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   sections: { discover: 'Descobrir', categories: 'Categorias', charts: 'Rankings', all: 'Tudo' },
   sectionsLabel: 'Seções do mercado de extensões',
-  loading: 'Carregando',
   prev: 'Anterior',
   next: 'Próximo',
   seeAll: 'Ver tudo',

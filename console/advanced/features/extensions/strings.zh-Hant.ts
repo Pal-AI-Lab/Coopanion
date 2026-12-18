@@ -208,7 +208,6 @@ export const S: Partial<typeof en> = {
   authNames: { 'api-key': 'API Key', oauth: 'OAuth 登入', 'device-code': '裝置碼登入', 'web-session': '網頁登入狀態' },
   inputNames: { text: '文字', image: '圖片', audio: '音訊', video: '影片' },
   toolTagNames: { read: '讀取', write: '寫入', speak: '發言', act: '行動', flow: '流程', snapshot: '快照' },
-  labelSeparator: '：',
   installWarningTitle: (world: boolean) => world ? '這個 World 帶有風險標籤' : '這個擴充功能帶有風險標籤',
   installWarningLead: (name: string) => `「${name}」涉及以下風險標籤：`,
   installWarningNote: '官方註釋',

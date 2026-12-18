@@ -208,7 +208,6 @@ export const S: Partial<typeof en> = {
   authNames: { 'api-key': 'API キー', oauth: 'OAuth', 'device-code': 'デバイスコード', 'web-session': 'Web サインインセッション' },
   inputNames: { text: 'テキスト', image: '画像', audio: '音声', video: '動画' },
   toolTagNames: { read: '読み取り', write: '書き込み', speak: '発言', act: '行動', flow: 'フロー', snapshot: 'スナップショット' },
-  labelSeparator: '：',
   installWarningTitle: (world: boolean) => world ? 'この World にはリスクタグがあります' : 'この拡張機能にはリスクタグがあります',
   installWarningLead: (name: string) => `「${name}」には次のリスクタグがあります：`,
   installWarningNote: '公式の注記',

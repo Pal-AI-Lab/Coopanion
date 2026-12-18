@@ -73,7 +73,6 @@ export type ConsoleIconName =
   | 'heart'
   | 'mic'
   | 'palette'
-  | 'trending'
   | 'cart';
 
 type Shape = readonly [tag: 'path' | 'circle' | 'rect' | 'line', attrs: Readonly<Record<string, string>>];
@@ -272,10 +271,6 @@ const SHAPES: Readonly<Record<ConsoleIconName, readonly Shape[]>> = {
     ['circle', { cx: '8', cy: '21', r: '1' }],
     ['circle', { cx: '19', cy: '21', r: '1' }],
     ['path', { d: 'M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12' }],
-  ],
-  trending: [
-    ['path', { d: 'm3 17 6-6 4 4 8-8' }],
-    ['path', { d: 'M15 7h6v6' }],
   ],
   sparkles: [
     ['path', { d: 'M11 3.5 12.7 8.3 17.5 10 12.7 11.7 11 16.5 9.3 11.7 4.5 10 9.3 8.3Z', fill: 'currentColor' }],

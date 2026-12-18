@@ -49,7 +49,7 @@ export function mountProviders(ctx: FeatureContext): void {
     if (started.has(next)) return;
     started.add(next);
     const child = { ...ctx, root: panes[next], route: router.route };
-    if (next === 'market') catalog = mountExtensionContent(child, 'provider', undefined, detailSheet && ((box, opener) => { detailSheet.open(box, opener); return { dispose: () => detailSheet.close(box) }; }));
+    if (next === 'market') catalog = mountExtensionContent(child, 'provider', undefined, detailSheet?.page);
     else {
       const load = async (): Promise<void> => {
         settings.replaceChildren();

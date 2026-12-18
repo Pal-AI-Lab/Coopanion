@@ -36,7 +36,9 @@ describe('storefront ranking', () => {
   });
   it('ranks rated by the Wilson lower bound, so a few votes do not beat many', () => {
     const hits = [hit('one', { rating: { up: 3, down: 0 } }), hit('many', { rating: { up: 70, down: 5 } }), hit('two', { rating: { up: 2, down: 0 } })];
-    expect(chart('rated', hits, stats({}), NOW, 10).map(entry => entry.hit.name)).toEqual(['many', 'one']);
+    // Votes only: it ranks before the download counts arrive, which the download charts wait for.
+    expect(chart('rated', hits, undefined, NOW, 10).map(entry => entry.hit.name)).toEqual(['many', 'one']);
+    expect(chart('hot', hits, undefined, NOW, 10)).toEqual([]);
     expect(wilsonLower(0, 0)).toBe(0);
     expect(wilsonLower(10, 0)).toBeLessThan(1);
   });

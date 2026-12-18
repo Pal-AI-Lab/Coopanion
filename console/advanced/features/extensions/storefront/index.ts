@@ -16,7 +16,7 @@ import { loadStats } from './data.ts';
 import { CHART_KINDS, certified, chart, newPicks, recentUpdates, type ChartKind, type Stats } from './rank.ts';
 import { collections, heroStories, heroes, stories, type ArticleBlock } from './editorial.ts';
 import { CATEGORY_TONES, categoryArt } from './category-art.ts';
-import { backBar, fitBack as fitSheetBack, rise, sheetIn, sheetOut } from './sheet.ts';
+import { pageSheet } from './sheet.ts';
 
 type Section = 'discover' | 'categories' | 'charts' | 'all';
 const SECTIONS: readonly { id: Section; icon: ConsoleIconName }[] = [
@@ -78,9 +78,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     navButtons.set(id, button); nav.append(button);
   }
   stage.append(...Object.values(pages));
-  // 「正在发生」的文章：盖在页面区上面，路由里带 `story=` 时打开
-  const reader = ui.h('section', 'sf-reader'); reader.hidden = true;
-  root.append(stage, reader);
+  root.append(stage);
+  // 「正在发生」的文章：盖在页面区上面的整页(sheet.ts),路由里带 `story=` 时打开；返回和 Esc 退回上一篇
+  const reader = pageSheet(doc, signal, root, 'sf-story-reader', { onToggle: open => { if (!open) playMedia(); }, onBack: () => leaveStory() });
   // 背景渗透：当前头图的模糊版从头图向四周铺到整页的边(标题、页签、切换条之下),在边上淡到透明。
   // 它在页面区外面，跟着头图的位置走；头图滚出页面区时一起淡出。
   const glow = ui.h('div', 'sf-glow'); glow.setAttribute('aria-hidden', 'true');
@@ -92,7 +92,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
    * 只播当前头图的视频(和渗透层里同一段，对齐到同一时刻);别的张、离开发现页、窗口在后台或动效为「低」时暂停在当前帧。
    */
   function playMedia() {
-    const live = !nav.hidden && !pages.discover.hidden && reader.hidden && doc.visibilityState === 'visible' && motionLevel(win) !== 'low';
+    const live = !nav.hidden && !pages.discover.hidden && reader.el.hidden && doc.visibilityState === 'visible' && motionLevel(win) !== 'low';
     const slides = pages.discover.querySelectorAll<HTMLElement>('.sf-hero');
     const layers = glow.querySelectorAll<HTMLElement>('.sf-glow-img');
     slides.forEach((slide, i) => {
@@ -177,9 +177,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const warned = (hit: ListedHit) => (hit.tags ?? []).some(id => access?.tags()[id]?.style === 'warning');
 
   // ---------- 小部件 ----------
-  /** 图片：加载完成前是占位底色(高动态时带微光),加载后淡入；加载失败留占位底色。 */
   /**
-   * 图片或视频(按扩展名);`fallback` 是主图加载不上时换用的图片。视频静音循环，由 `playMedia` 决定播不播。
+   * 图片或视频(按扩展名),加载完成前是占位底色(高动态时带微光),加载后淡入；`fallback` 是主图加载不上时换用的图片。视频静音循环，由 `playMedia` 决定播不播。
    * `onShown(primary)` 在显示出来时调用，`primary` 表示显示的是 `src` 而不是 `fallback`。
    */
   function picture(src: string | undefined, cls: string, fallback?: string, onShown?: (primary: boolean) => void) {
@@ -460,8 +459,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   let trail: { id: string; pushed: boolean; scroll: number }[] = [];
   let pending: { id: string; next: boolean } | undefined;
   let readerId = '';
-  /** 关闭文章的动画；动画中又打开文章时取消它。 */
-  let leaving: Animation | undefined;
   function openStory(id: string, from: 'hero' | 'shelf' | 'more') {
     pending = { id, next: from === 'more' };
     go('discover', { story: id });
@@ -483,77 +480,47 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const id = router.route.segments[0] === 'world' && route.view === 'market' && !isSection(route.section) && route.story ? route.story : '';
     if (!id) {
       pending = undefined;
-      if (!reader.hidden && !leaving) {
-        const origin = trail[0]?.id ?? readerId;
-        trail = []; readerId = '';
-        const focused = reader.contains(doc.activeElement) || doc.activeElement === doc.body;
-        const done = () => {
-          leaving = undefined;
-          reader.hidden = true; reader.replaceChildren();
-          playMedia();
-          if (focused) pages.discover.querySelector<HTMLElement>(`[data-story="${CSS.escape(origin)}"]`)?.focus({ preventScroll: true });
-        };
-        // 底色淡出、内容往下落(sheet.ts)
-        leaving = sheetOut(win, reader);
-        if (!leaving) done();
-        else void leaving.finished.then(() => { leaving?.cancel(); done(); }, () => undefined);
-      }
+      if (reader.isOpen) { trail = []; readerId = ''; reader.close(); }
       return;
     }
-    if (id === readerId && !leaving) return;
+    if (id === readerId && reader.isOpen) return;
     const list = hits();
     if (!list) return;
     const { shelf, all } = readable(list, byName(), Date.now());
     const item = all.find(entry => entry.id === id);
     if (!item) { trail = []; router.replace(['world'], { view: 'market' }); return; }
-    const opening = reader.hidden || !!leaving;
-    if (leaving) { leaving.cancel(); leaving = undefined; }
+    const opening = !reader.isOpen;
     // 接着读下一篇、退回上一篇，或从发现页重新开始一串
     const at = trail.findIndex(entry => entry.id === id);
     let back = false;
     if (pending?.id === id && pending.next && trail.length) {
-      trail.at(-1)!.scroll = reader.scrollTop;
+      trail.at(-1)!.scroll = reader.el.scrollTop;
       trail.push({ id, pushed: true, scroll: 0 });
     } else if (at >= 0 && at < trail.length - 1) {
       trail.length = at + 1; back = true;
     } else if (at < 0 || opening) trail = [{ id, pushed: pending?.id === id, scroll: 0 }];
     pending = undefined;
     readerId = id;
-    reader.replaceChildren(...article(item, shelf.filter(entry => entry.id !== id)));
-    reader.hidden = false;
-    reader.scrollTop = back ? trail.at(-1)!.scroll : 0;
-    fitBack(true);
+    // 从发现页打开时整页升上来，正文比封面晚一点到；往下一篇时内容升上来，退回上一篇时从上面落回来。
+    // 关上后焦点回到这一串第一篇在发现页上的卡片(发现页可能已经重画过)
+    const origin = trail[0]!.id;
+    const box = article(item, shelf.filter(entry => entry.id !== id));
+    reader.open(box, {
+      opener: () => pages.discover.querySelector<HTMLElement>(`[data-story="${CSS.escape(origin)}"]`),
+      from: back ? -16 : 24,
+      parts: box.querySelectorAll<HTMLElement>(':scope>:not(.sf-article-cover)'),
+    });
+    if (back) reader.el.scrollTop = trail.at(-1)!.scroll;
     playMedia();
-    enter(opening ? 'open' : back ? 'back' : 'next');
-    reader.querySelector<HTMLElement>('.sf-reader-back')?.focus({ preventScroll: true });
   }
-  /**
-   * 进场：从发现页打开时整页从下面升上来、渐显(底下的发现页透出来又被盖住);文章里往下一篇时内容升上来，
-   * 退回上一篇时内容从上面落回来。低动态不动；中动态只渐显。
-   */
-  function enter(how: 'open' | 'next' | 'back') {
-    // 正文比封面晚一点到
-    if (how === 'open') sheetIn(win, reader, reader.querySelectorAll<HTMLElement>('.sf-article>:not(.sf-article-cover)'));
-    else { const text = reader.querySelector<HTMLElement>('.sf-article'); if (text) rise(win, text, how === 'back' ? -16 : 24, 300); }
-  }
-  /** 返回按钮放不下字时收成圆形(sheet.ts)。 */
-  const fitBack = (initial = false) => fitSheetBack(reader, reader.querySelector('.sf-article'), initial);
-  if (win.ResizeObserver) { const size = new win.ResizeObserver(() => fitBack()); size.observe(reader); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
-  reader.addEventListener('keydown', event => {
-    // 文章上开着弹窗(详情、确认)时 Esc 归弹窗关
-    if (event.key === 'Escape' && !event.defaultPrevented && !doc.querySelector('.modal[aria-modal="true"]')) { event.preventDefault(); leaveStory(); }
-  }, { signal });
-
   /**
    * 文章版式：所有块同一宽度，左右边齐。上面是封面(分类、标题、导语压在模糊垫子上),下面一行署名(扩展、作者、
    * 阅读时长、安装，点扩展开详情);正文里穿插配图、活动要点卡、引言和步骤；结尾是扩展卡(整张点开详情)和别的文章。
-   * 返回按钮在文章左边的留白里，和封面上沿对齐，滚动时停在那里；留白放不下字时收成圆形按钮，贴在文章左边。
-   * 文章两边始终给圆形按钮留着位置，按钮不出内容区。
+   * 返回按钮是整页自带的(sheet.ts)。
    */
   function article(item: Happening, others: Happening[]) {
     const { hit } = item;
     const box = ui.h('div', 'sf-article');
-    const bar = backBar(doc, signal, leaveStory);
 
     const head = ui.h('header', 'sf-article-cover');
     const copy = ui.h('div', 'sf-article-headline');
@@ -598,7 +565,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       end.append(more);
     }
     box.append(head, byline, body, end);
-    return [bar, box];
+    return box;
   }
   /** 新版本的文章：说明在包详情的「更新说明」里，这里放一句话和截图，再领去详情。 */
   function updateArticle(hit: ListedHit): ArticleBlock[] {
@@ -653,8 +620,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
 
   // ---------- 分类 ----------
-  /** 每个类别一块色块插画(category-art.ts),下面写名字、一句话和个数；没有扩展的类别不显示。 */
-  /** 分类页：一块一块的卡片，上面是这一类的色块图形，下面写名字和一句话。 */
+  /** 分类页：每个类别一张卡片，上面是这一类的色块构成(category-art.ts),下面写名字和一句话；没有扩展的类别不显示。 */
   function drawCategories() {
     const page = pages.categories, list = hits();
     const keep = page.scrollTop;
@@ -693,7 +659,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       if (!list || (needsStats && !stats && !statsError)) box = shelf(S.charts[kind], rankBones(), opts);
       else if (needsStats && !stats) { box = shelf(S.charts[kind], [], opts); box.append(problem(S.statsFailed(statsError), retryStats)); }
       else {
-        const ranked = chart(kind, list, stats ?? { from: '', to: '', recent: new Map(), previous: new Map(), created: new Map() }, stats ? windowEnd(stats) : Date.now(), CHART_SIZE);
+        const ranked = chart(kind, list, stats, stats ? windowEnd(stats) : Date.now(), CHART_SIZE);
         box = shelf(S.charts[kind], ranked.map(({ hit }, i) => rankCard(hit, i + 1)), opts);
         if (!ranked.length) box.append(ui.h('p', 'sf-empty', S.chartEmpty));
       }

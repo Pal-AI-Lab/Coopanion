@@ -1,5 +1,5 @@
 /* ---------- 扩展市场店面：页签栏里的切换条与发现、分类、榜单三页(storefront/index.ts) ---------- */
-.world-workspace[data-view=store] .world-library{visibility:hidden}
+.world-workspace[data-view=market] .world-library{visibility:hidden}
 /* 市场占满左右：页面区从整页左边开始，内容按 --world-inset 缩进和标题对齐；两边的留白里放头图的翻页按钮 */
 .world-market:not([hidden]){display:flex;flex-direction:column;left:0;padding-left:0;border-left:0}
 
@@ -44,16 +44,14 @@
 .sf-stage>.world-list-feedback{flex:none;padding:0 var(--world-inset)}
 .sf-page{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:0 calc(var(--world-inset) - 10px) 48px var(--world-inset)}
 .sf-all{display:flex;flex-direction:column;flex:1;min-height:0;padding-left:var(--world-inset)}
-.sf-img video{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--motion-slow) var(--motion-out)}
-.sf-img[data-state=loaded] video{opacity:1}
 .sf-page[hidden],.sf-all[hidden]{display:none}
 .sf-problem{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0;padding:12px 0;font-size:13px;color:var(--ink-soft)}
 .sf-empty{margin:24px 0;color:var(--ink-dim);font-size:13px}
 
-/* 图片：加载完成前是占位底色，加载后淡入 */
+/* 图片和视频：加载完成前是占位底色，加载后淡入 */
 .sf-img{display:block;overflow:hidden;background-color:var(--sheet-2)}
-.sf-img img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--motion-slow) var(--motion-out)}
-.sf-img[data-state=loaded] img{opacity:1}
+.sf-img :is(img,video){display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity var(--motion-slow) var(--motion-out)}
+.sf-img[data-state=loaded] :is(img,video){opacity:1}
 .sf-img[data-state=failed] img{display:none}
 .sf-art{position:relative;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 10%,var(--sheet-2))}
 .sf-art>.extension-avatar{position:relative;width:72px;height:72px}
@@ -77,10 +75,10 @@
 /* 头图 */
 .sf-hero-stage{position:relative;flex:none;isolation:isolate;container-type:inline-size}
 /* 背景渗透(照 App Store):当前头图放大、模糊后铺满页面上部，左右和顶上都铺到整页边，不淡；只在头图下沿起
-   往下约 220px 里按 smootherstep 曲线淡回页面底色。标题与页签栏另垫半透明模糊底，字压得住。
+   往下约 220px 里按 smootherstep 曲线淡回页面底色。标题与页签栏的底色画在 ::after 里。
    位置由 storefront/index.ts 按头图写进 --sf-hy/--sf-hh;头图滚出页面区时按 --sf-seen 淡出 */
 .featureslot-world{position:relative;isolation:isolate}
-.featureslot-world>.sf-glow{--sf-fade-y:linear-gradient(180deg,#000 0,#000 calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0),rgb(0 0 0/0.995) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.08333),rgb(0 0 0/0.965) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.1667),rgb(0 0 0/0.896) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.25),rgb(0 0 0/0.79) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.3333),rgb(0 0 0/0.653) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.4167),rgb(0 0 0/0.5) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.5),rgb(0 0 0/0.347) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.5833),rgb(0 0 0/0.21) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.6667),rgb(0 0 0/0.104) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.75),rgb(0 0 0/0.035) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.8333),rgb(0 0 0/0.005) calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 0.9167),transparent calc(calc(var(--sf-hy) + var(--sf-hh) - 40px) + (100% - calc(var(--sf-hy) + var(--sf-hh) - 40px)) * 1));position:absolute;z-index:-1;left:0;right:0;top:0;width:auto;max-width:none;margin:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity var(--sf-glow-fade) cubic-bezier(.4,0,.2,1);-webkit-mask-image:var(--sf-fade-y);mask-image:var(--sf-fade-y)}
+.featureslot-world>.sf-glow{--sf-fy:calc(var(--sf-hy) + var(--sf-hh) - 40px);--sf-fade-y:linear-gradient(180deg,#000 0,#000 calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0),rgb(0 0 0/0.995) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.08333),rgb(0 0 0/0.965) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.1667),rgb(0 0 0/0.896) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.25),rgb(0 0 0/0.79) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.3333),rgb(0 0 0/0.653) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.4167),rgb(0 0 0/0.5) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.5),rgb(0 0 0/0.347) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.5833),rgb(0 0 0/0.21) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.6667),rgb(0 0 0/0.104) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.75),rgb(0 0 0/0.035) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.8333),rgb(0 0 0/0.005) calc(var(--sf-fy) + (100% - var(--sf-fy)) * 0.9167),transparent calc(var(--sf-fy) + (100% - var(--sf-fy)) * 1));position:absolute;z-index:-1;left:0;right:0;top:0;width:auto;max-width:none;margin:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity var(--sf-glow-fade) cubic-bezier(.4,0,.2,1);-webkit-mask-image:var(--sf-fade-y);mask-image:var(--sf-fade-y)}
 /* 标题与页签栏的底色：从顶上到头图上沿上方 40px 是 58% 的页面底色，再按 smoothstep 曲线在 340px 里淡掉(短了在留白里看得出一道线);
    淡掉的一段大多在头图后面，只在两边留白里看得到，所以拉得再长也不会压住页签的字 */
 .featureslot-world>.sf-glow::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--background) 58%,transparent) 0,color-mix(in srgb,var(--background) 58%,transparent) calc(var(--sf-hy) + -40px),color-mix(in srgb,var(--background) 57.35%,transparent) calc(var(--sf-hy) + -18.75px),color-mix(in srgb,var(--background) 55.51%,transparent) calc(var(--sf-hy) + 2.5px),color-mix(in srgb,var(--background) 52.65%,transparent) calc(var(--sf-hy) + 23.75px),color-mix(in srgb,var(--background) 48.94%,transparent) calc(var(--sf-hy) + 45px),color-mix(in srgb,var(--background) 44.55%,transparent) calc(var(--sf-hy) + 66.25px),color-mix(in srgb,var(--background) 39.65%,transparent) calc(var(--sf-hy) + 87.5px),color-mix(in srgb,var(--background) 34.41%,transparent) calc(var(--sf-hy) + 108.8px),color-mix(in srgb,var(--background) 29%,transparent) calc(var(--sf-hy) + 130px),color-mix(in srgb,var(--background) 23.59%,transparent) calc(var(--sf-hy) + 151.2px),color-mix(in srgb,var(--background) 18.35%,transparent) calc(var(--sf-hy) + 172.5px),color-mix(in srgb,var(--background) 13.45%,transparent) calc(var(--sf-hy) + 193.8px),color-mix(in srgb,var(--background) 9.062%,transparent) calc(var(--sf-hy) + 215px),color-mix(in srgb,var(--background) 5.353%,transparent) calc(var(--sf-hy) + 236.2px),color-mix(in srgb,var(--background) 2.492%,transparent) calc(var(--sf-hy) + 257.5px),color-mix(in srgb,var(--background) 0.6514%,transparent) calc(var(--sf-hy) + 278.8px),color-mix(in srgb,var(--background) 0%,transparent) calc(var(--sf-hy) + 300px))}
@@ -128,13 +126,17 @@
 .sf-edge-arrow:disabled{visibility:hidden}
 /* 指针进了头图或货架(连同两边的留白)只露箭头；指到按钮上才有底 */
 :is(.sf-hero-stage,.sf-shelf-body,.world-catalog-chipbar)::before{content:'';position:absolute;z-index:-1;inset:0 calc(10px - var(--world-inset)) 0 calc(-1 * var(--world-inset))}
-:is(.sf-hero-stage,.sf-shelf-body,.world-catalog-chipbar):is(:hover,:focus-within)>.sf-edge-arrow{opacity:1}
-/* 「全部」页的类别条：竖条和类别一样高；滚到一半时两头渐隐 */
-.sf-all .world-catalog-chipbar{margin-right:var(--world-inset)}
+:is(.sf-hero-stage,.sf-shelf-body,.extension-strip):is(:hover,:focus-within)>.sf-edge-arrow{opacity:1}
+/* 横着滚的一行(extensions/index.ts 的 scrollStrip:详情页的标签、「全部」页的类别):竖条和行一样高，有更多的那头渐隐 */
+.extension-strip{position:relative}
+.extension-strip-list::-webkit-scrollbar{display:none}
+.extension-strip-list>*{flex:none}
+.extension-strip.can-prev>.extension-strip-list{mask-image:linear-gradient(90deg,transparent,#000 32px)}
+.extension-strip.can-next>.extension-strip-list{mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
+.extension-strip.can-prev.can-next>.extension-strip-list{mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
+.extension-page-tags>.sf-edge-arrow{height:32px;margin-top:-16px;--sf-edge-out:4px}
 .world-catalog-chipbar>.sf-edge-arrow{height:34px;margin-top:-17px}
-.world-catalog-chipbar.can-prev>.world-catalog-categories{mask-image:linear-gradient(90deg,transparent,#000 32px)}
-.world-catalog-chipbar.can-next>.world-catalog-categories{mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
-.world-catalog-chipbar.can-prev.can-next>.world-catalog-categories{mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
+.sf-all .world-catalog-chipbar{margin-right:var(--world-inset)}
 .sf-edge-arrow:hover{color:var(--ink);background:color-mix(in srgb,var(--sheet) 80%,transparent);box-shadow:0 0 0 .5px var(--line-2),0 4px 14px -6px rgb(0 0 0/.3)}
 .sf-edge-arrow:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -217,8 +219,8 @@
 .sf-certified .sf-shelf-title{color:color-mix(in srgb,var(--extension-badge) 70%,var(--ink))}
 
 /* ---------- 分类(index.ts 的 drawCategories;图形在 category-art.ts) ----------
-   一块一块的卡片：上面一块色块，右下角一组单色调的渐变图形，会被色块边缘裁掉一部分；下面写名字和一句话。
-   只有四个色调(data-tone),每个色调一个底色和图形的浅、深两色 */
+   一块一块的卡片：上面一块色块，里面是基本形的构成，会被色块边缘裁掉一部分；下面写名字和一句话。
+   只有四个色调(data-tone),每个色调一个底色和图形的浅、中、深三色 */
 .sf-category-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:28px 20px;padding-top:8px}
 .sf-category{display:grid;align-content:start;gap:14px;min-width:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .sf-category:focus-visible{outline:none}
@@ -231,9 +233,8 @@
 :root[data-color-mode="dark"] .sf-category[data-tone]{--sf-tone-bg:color-mix(in srgb,var(--sf-tone-2) 15%,var(--sheet))}
 .sf-category-art{position:relative;display:block;aspect-ratio:5/3;overflow:hidden;border-radius:16px;background:var(--sf-tone-bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),inset 0 0 0 .5px color-mix(in srgb,var(--sf-tone-3) 12%,transparent);transition:transform var(--motion-base) var(--motion-out),box-shadow var(--motion-base) var(--motion-out)}
 :root[data-color-mode="dark"] .sf-category-art{box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--sf-tone-2) 22%,transparent)}
-.sf-category-art svg{position:absolute;inset:0;display:block;width:100%;height:100%;transform-origin:50% 50%;transition:transform var(--motion-slow) var(--motion-out)}
+.sf-category-art svg{position:absolute;inset:0;display:block;width:100%;height:100%;isolation:isolate;transform-origin:50% 50%;transition:transform var(--motion-slow) var(--motion-out)}
 /* 构成的颜色：浅、中、深三色和白；叠印(x)用正片叠底，交叠处自然变深；细线和点阵是辅助的构成线 */
-.sf-category-art svg{isolation:isolate}
 .sf-category-art .k1{stop-color:var(--sf-tone-1)}
 .sf-category-art .k2{stop-color:var(--sf-tone-2)}
 .sf-category-art .k3{stop-color:var(--sf-tone-3)}
@@ -298,13 +299,13 @@
 @container sf-discover (max-width:479px){ .sf-rank-shelf .sf-shelf-row{--cols:2} }
 
 /* ---------- 「正在发生」的文章(storefront/index.ts 的 article) ----------
-   盖在页面区上面。所有块同一宽度(880px,一行五十来个汉字),左右边齐：封面压标题；署名一行；正文里穿插配图、
-   活动要点卡、引言和步骤；结尾是扩展卡和别的文章。返回按钮是文章左边留白里一行主题色的字，和标题左对齐，滚动时停在那里；留白放不下时放到封面上方 */
+   和扩展详情页是同一种整页(sheet.ts):盖在页面区上面，内容一栏 880px(一行五十来个汉字),所有块同一宽度、左右边齐。
+   封面压标题；署名一行；正文里穿插配图、活动要点卡、引言和步骤；结尾是扩展卡和别的文章 */
 .sf-reader{--sf-back-room:42px;position:absolute;inset:0;z-index:5;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:24px calc(var(--world-inset) - 10px) 72px var(--world-inset);background:var(--background);container-type:inline-size}
 .sf-reader[hidden]{display:none}
-.sf-article{max-width:min(880px,calc(100% - 2 * var(--sf-back-room)));margin:0 auto}
+.sf-sheet-column{max-width:min(880px,calc(100% - 2 * var(--sf-back-room)));margin:0 auto}
 .sf-reader-bar{position:sticky;top:0;z-index:4;display:flex;align-items:flex-start;height:0}
-/* 返回：白底灰描边、主题色字的 pill,文章左边的留白放得下时在内容左边(和页面标题对齐)。放不下(index.ts 量了字宽，加 is-compact)
+/* 返回：白底灰描边、主题色字的 pill,文章左边的留白放得下时在内容左边(和页面标题对齐)。放不下(sheet.ts 量了字宽，加 is-compact)
    时收成圆形按钮、箭头居中，在文章左边隔 12px。文章两边始终各留 --sf-back-room(圆形按钮 30px 加间距 12px),
    所以按钮最远退到内容左边，不出内容区。收起和展开有过渡 */
 .sf-reader-back{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:auto;height:30px;margin-left:0;padding:0 13px 0 7px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--accent);font:inherit;font-size:13.5px;font-weight:650;cursor:pointer;box-shadow:0 4px 12px -8px rgb(0 0 0/.25);interpolate-size:allow-keywords;transition:width var(--motion-slow) var(--motion-out),padding var(--motion-slow) var(--motion-out),margin-left var(--motion-slow) var(--motion-out),background-color var(--motion-fast),border-color var(--motion-fast)}
@@ -315,87 +316,6 @@
 .sf-reader-back.is-compact{width:30px;padding:0;margin-left:max(0px,calc((100cqw - 880px) / 2 - var(--sf-back-room)))}
 .sf-reader-back.is-compact .sf-reader-back-label{max-width:0;margin-left:0;opacity:0}
 :where(:root[data-motion="low"]) :is(.sf-reader-back,.sf-reader-back-label){transition:none}
-
-/* ---------- 扩展详情页(sheet.ts 的整页，extensions/index.ts 的 renderDetail 画内容) ----------
-   盖在 World 的整个工作区上(「我的 World」和扩展市场都是),比文章层高一层，文章里点扩展也开在文章上面。
-   内容一栏，和文章一样宽：页头(图标、名字、包名，右边安装按钮和历史版本)、链接、一行标签、
-   一行要点、截图、简介(长了折起)、评论，最后是技术信息(切换着看) */
-.sf-sheet-column{max-width:min(880px,calc(100% - 2 * var(--sf-back-room)));margin:0 auto}
-.world-detail-page{z-index:6}
-/* 抽屉里的内边距不要：页头顶端和返回按钮齐平，左右和文章一样贴齐这一栏 */
-.extension-detail.extension-detail-page{display:grid;gap:22px;min-width:0;padding:0 0 8px}
-.extension-detail-page>*{min-width:0}
-.extension-detail-page>.extension-operation-feedback:empty{display:none}
-.extension-detail-page>.extension-detail-actions{padding:0}
-/* 页头下面先是一行标签，再是链接；三者挨得近一些 */
-.extension-detail-page>.extension-page-hero+:is(.extension-page-tags,.extension-detail-actions){margin-top:-6px}
-.extension-detail-page>.extension-page-tags+.extension-detail-actions{margin-top:-10px}
-/* 链接行到作者那行上面的分割线收近一些 */
-.extension-detail-page>.extension-page-facts{margin-top:-10px}
-/* 页头直接放在页面上：大图标、名字、包名，右边安装按钮和历史版本(向下弹出的浮层，压在后面的内容上) */
-.extension-page-hero{position:relative;z-index:2}
-.extension-page-hero .extension-detail-header{gap:22px;padding-bottom:0}
-.extension-page-hero .extension-detail-header:has(.extension-detail-cta-below:not(:empty)){padding-bottom:22px}
-.extension-page-hero .extension-detail-header .extension-avatar{width:96px;height:96px;flex-basis:96px;border-radius:24px;box-shadow:0 10px 24px -14px rgb(0 0 0/.55)}
-.extension-page-hero .extension-detail-header .extension-avatar .brandmark{width:58px;height:58px}
-.extension-page-hero .extension-detail-heading{gap:6px}
-.extension-page-hero .extension-detail-name{font-size:26px;font-weight:720;line-height:1.2;letter-spacing:-.01em}
-.extension-page-hero .extension-detail-sub{color:var(--ink-soft)}
-/* 一行标签：不换行，横着滚，两头有更多时出箭头并渐隐(和「全部」页的类别条一样) */
-.extension-strip{position:relative}
-.extension-strip-list.extension-tag-row{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:-4px 0;padding:4px 0}
-.extension-strip-list::-webkit-scrollbar{display:none}
-.extension-strip-list>*{flex:none}
-.extension-strip>.sf-edge-arrow{height:32px;margin-top:-16px;--sf-edge-out:4px}
-/* 标签和「全部」页的类别一样大 */
-.extension-page-tags .extension-tag{height:32px;padding:0 13px;font-size:12.5px;font-weight:600}
-.extension-page-tags .extension-tag-feedback{font-size:12.5px}
-.extension-strip:is(:hover,:focus-within)>.sf-edge-arrow{opacity:1}
-.extension-strip.can-prev>.extension-strip-list{mask-image:linear-gradient(90deg,transparent,#000 32px)}
-.extension-strip.can-next>.extension-strip-list{mask-image:linear-gradient(90deg,#000 calc(100% - 32px),transparent)}
-.extension-strip.can-prev.can-next>.extension-strip-list{mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent)}
-/* 一行要点：上面小字标签，下面值；放不下时换行 */
-/* 格子之间不画线，整行上下各一条线：上面和标签隔开，下面和截图(没有截图时是简介)隔开 */
-.extension-page-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));margin:0;padding:16px 0 18px;border-block:1px solid var(--line)}
-.extension-fact{display:grid;align-content:start;justify-items:center;gap:6px;min-width:0;padding:2px 14px;text-align:center}
-.extension-fact-label{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-dim)}
-.extension-fact-value{max-width:100%;margin:0;font-size:15px;font-weight:650;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
-.extension-fact-sub{max-width:100%;margin:0;font-size:12px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.extension-fact-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.extension-fact-value.is-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* 平台：每个平台一个标志，悬停说出平台名 */
-.extension-fact-platforms{display:flex;justify-content:center;align-items:center;gap:12px;height:20px}
-.extension-fact-platform{display:grid;place-items:center;color:var(--ink)}
-.extension-fact-platform .icon{width:20px;height:20px}
-.extension-fact-kind{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:nowrap}
-.extension-fact-kind>span{overflow:hidden;text-overflow:ellipsis}
-.extension-fact-kind .icon{flex:none;width:16px;height:16px;stroke-width:2.1;color:var(--accent)}
-.extension-fact-badges>*{font-size:11.5px}
-/* 截图不带标题，紧接要点 */
-.extension-detail-page>.extension-gallery-section>h4{display:none}
-.extension-detail-page>.extension-gallery-section>.extension-gallery{margin:0}
-.extension-detail-page .extension-gallery-shot img{height:220px}
-/* 各段：简介、评论、技术信息，各有一个小标题 */
-.extension-page-heading{margin:0 0 10px;font-size:19px;font-weight:700;color:var(--ink)}
-.extension-page-section{min-width:0}
-/* 简介固定一个最高高度，长了折起，底部渐隐，下面一个「展开」 */
-.extension-page-fold .extension-intro{max-height:240px;overflow:hidden;font-size:14px}
-.extension-page-fold.is-long:not(.is-open) .extension-intro{mask-image:linear-gradient(to bottom,#000 calc(100% - 64px),transparent)}
-.extension-page-fold.is-open .extension-intro{max-height:none}
-.extension-page-more{margin-top:6px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.extension-page-more:hover{text-decoration:underline}
-.extension-page-more[hidden]{display:none}
-/* 评论在一栏里，不再是侧栏 */
-.extension-detail-page>.extension-detail-side{position:static;padding-top:18px;border-top:1px solid var(--line)}
-.extension-detail-page .extension-comments>h4{margin-top:0;font-size:19px;font-weight:700;color:var(--ink)}
-.extension-page-technical{padding-top:18px;border-top:1px solid var(--line)}
-.extension-page-technical>.extension-detail-panel{min-width:0}
-/* 技术信息：标题右边是切换；窄了换到标题下面 */
-.extension-page-heading-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:14px}
-.extension-page-heading-row>.extension-page-heading{margin:0}
-.extension-page-heading-row>.extension-detail-tabs{margin:0}
-/* 信息表最上面和最下面不画线，只留行间的线 */
-.extension-detail-page .extension-page-technical .kvtable{margin-top:0;border-block:0}
 
 /* 封面：截图铺满，左下角压分类、标题、导语，底下垫一块渐隐的模糊 */
 .sf-article-cover{position:relative;height:clamp(260px,30vw,440px);margin-top:0;overflow:hidden;border-radius:22px;color:#fff;background:var(--sheet-3);box-shadow:0 0 0 .5px rgb(0 0 0/.06),0 24px 48px -32px rgb(0 0 0/.5)}
@@ -418,7 +338,7 @@
 .sf-article-meta{font-size:12.5px;color:var(--ink-dim)}
 .sf-article-byline>.sf-get{flex:none}
 
-/* 正文：窄栏；配图、要点、引言占宽栏 */
+/* 正文 */
 .sf-article-body{margin-top:28px}
 .sf-article-lede{margin:0 0 26px;font-size:19px;line-height:1.75;font-weight:520;color:var(--ink);text-wrap:pretty}
 .sf-article-h{margin:30px 0 10px;font-size:21px;line-height:1.35;font-weight:740;color:var(--ink)}
@@ -472,6 +392,78 @@
   .sf-article-lede{font-size:17px}
   .sf-article-quote p{font-size:19px}
 }
+
+/* ---------- 扩展详情页(sheet.ts 的整页，extensions/index.ts 的 renderDetail 画内容) ----------
+   盖在 World 的整个工作区上(「我的 World」和扩展市场都是),比文章层高一层，文章里点扩展也开在文章上面。
+   内容一栏，和文章一样宽：页头(图标、名字、包名，右边安装按钮和历史版本)、链接、一行标签、
+   一行要点、截图、简介(长了折起)、评论，最后是技术信息(切换着看) */
+.world-detail-page{z-index:6}
+/* 抽屉里的内边距不要：页头顶端和返回按钮齐平，左右和文章一样贴齐这一栏 */
+.extension-detail.extension-detail-page{display:grid;gap:22px;min-width:0;padding:0 0 8px}
+.extension-detail-page>*{min-width:0}
+.extension-detail-page>.extension-operation-feedback:empty{display:none}
+.extension-detail-page>.extension-detail-actions{padding:0}
+/* 页头下面先是一行标签，再是链接；三者挨得近一些 */
+.extension-detail-page>.extension-page-hero+:is(.extension-page-tags,.extension-detail-actions){margin-top:-6px}
+.extension-detail-page>.extension-page-tags+.extension-detail-actions{margin-top:-10px}
+/* 链接行到作者那行上面的分割线收近一些 */
+.extension-detail-page>.extension-page-facts{margin-top:-10px}
+/* 页头直接放在页面上：大图标、名字、包名，右边安装按钮和历史版本(向下弹出的浮层，压在后面的内容上) */
+.extension-page-hero{position:relative;z-index:2}
+.extension-page-hero .extension-detail-header{gap:22px;padding-bottom:0}
+.extension-page-hero .extension-detail-header:has(.extension-detail-cta-below:not(:empty)){padding-bottom:22px}
+.extension-page-hero .extension-detail-header .extension-avatar{width:96px;height:96px;flex-basis:96px;border-radius:24px;box-shadow:0 10px 24px -14px rgb(0 0 0/.55)}
+.extension-page-hero .extension-detail-header .extension-avatar .brandmark{width:58px;height:58px}
+.extension-page-hero .extension-detail-heading{gap:6px}
+.extension-page-hero .extension-detail-name{font-size:26px;font-weight:720;line-height:1.2;letter-spacing:-.01em}
+.extension-page-hero .extension-detail-sub{color:var(--ink-soft)}
+/* 一行标签：不换行，横着滚(翻页竖条和渐隐见上面的 .extension-strip) */
+.extension-strip-list.extension-tag-row{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:-4px 0;padding:4px 0}
+/* 标签和「全部」页的类别一样大 */
+.extension-page-tags .extension-tag{height:32px;padding:0 13px;font-size:12.5px;font-weight:600}
+.extension-page-tags .extension-tag-feedback{font-size:12.5px}
+/* 一行要点：上面小字标签，下面值；放不下时换行 */
+/* 格子之间不画线，整行上下各一条线：上面和标签隔开，下面和截图(没有截图时是简介)隔开 */
+.extension-page-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));margin:0;padding:16px 0 18px;border-block:1px solid var(--line)}
+.extension-fact{display:grid;align-content:start;justify-items:center;gap:6px;min-width:0;padding:2px 14px;text-align:center}
+.extension-fact-label{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-dim)}
+.extension-fact-value{max-width:100%;margin:0;font-size:15px;font-weight:650;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+.extension-fact-sub{max-width:100%;margin:0;font-size:12px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.extension-fact-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.extension-fact-value.is-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 平台：每个平台一个标志，悬停说出平台名 */
+.extension-fact-platforms{display:flex;justify-content:center;align-items:center;gap:12px;height:20px}
+.extension-fact-platform{display:grid;place-items:center;color:var(--ink)}
+.extension-fact-platform .icon{width:20px;height:20px}
+.extension-fact-kind{display:inline-flex;align-items:center;gap:5px;max-width:100%;white-space:nowrap}
+.extension-fact-kind>span{overflow:hidden;text-overflow:ellipsis}
+.extension-fact-kind .icon{flex:none;width:16px;height:16px;stroke-width:2.1;color:var(--accent)}
+.extension-fact-badges>*{font-size:11.5px}
+/* 截图不带标题，紧接要点 */
+.extension-detail-page>.extension-gallery-section>h4{display:none}
+.extension-detail-page>.extension-gallery-section>.extension-gallery{margin:0}
+.extension-detail-page .extension-gallery-shot img{height:220px}
+/* 各段：简介、评论、技术信息，各有一个小标题 */
+.extension-page-heading{margin:0 0 10px;font-size:19px;font-weight:700;color:var(--ink)}
+.extension-page-section{min-width:0}
+/* 简介固定一个最高高度，长了折起，底部渐隐，下面一个「展开」 */
+.extension-page-fold .extension-intro{max-height:240px;overflow:hidden;font-size:14px}
+.extension-page-fold.is-long:not(.is-open) .extension-intro{mask-image:linear-gradient(to bottom,#000 calc(100% - 64px),transparent)}
+.extension-page-fold.is-open .extension-intro{max-height:none}
+.extension-page-more{margin-top:6px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.extension-page-more:hover{text-decoration:underline}
+.extension-page-more[hidden]{display:none}
+/* 评论在一栏里，不再是侧栏 */
+.extension-detail-page>.extension-detail-side{position:static;padding-top:18px;border-top:1px solid var(--line)}
+.extension-detail-page .extension-comments>h4{margin-top:0;font-size:19px;font-weight:700;color:var(--ink)}
+.extension-page-technical{padding-top:18px;border-top:1px solid var(--line)}
+.extension-page-technical>.extension-detail-panel{min-width:0}
+/* 技术信息：标题右边是切换；窄了换到标题下面 */
+.extension-page-heading-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:14px}
+.extension-page-heading-row>.extension-page-heading{margin:0}
+.extension-page-heading-row>.extension-detail-tabs{margin:0}
+/* 信息表最上面和最下面不画线，只留行间的线 */
+.extension-detail-page .extension-page-technical .kvtable{margin-top:0;border-block:0}
 
 /* 中低动态：不上浮、不倾斜 */
 :where(:root:not([data-motion="high"])) {

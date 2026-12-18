@@ -214,7 +214,6 @@ export const S: Partial<typeof en> = {
   authNames: { 'api-key': 'API-ключ', oauth: 'OAuth', 'device-code': 'Код устройства', 'web-session': 'Веб-сессия' },
   inputNames: { text: 'Текст', image: 'Изображение', audio: 'Аудио', video: 'Видео' },
   toolTagNames: { read: 'Чтение', write: 'Запись', speak: 'Речь', act: 'Действие', flow: 'Ход', snapshot: 'Снимок' },
-  labelSeparator: ': ',
   installWarningTitle: (world: boolean) => world ? 'У этого World есть метки риска' : 'У этого расширения есть метки риска',
   installWarningLead: (name: string) => `У «${name}» есть такие метки риска:`,
   installWarningNote: 'Официальное примечание',

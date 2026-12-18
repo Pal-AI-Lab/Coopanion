@@ -208,7 +208,6 @@ export const S: Partial<typeof en> = {
   authNames: { 'api-key': 'API 키', oauth: 'OAuth', 'device-code': '기기 코드', 'web-session': '웹 로그인 세션' },
   inputNames: { text: '텍스트', image: '이미지', audio: '오디오', video: '동영상' },
   toolTagNames: { read: '읽기', write: '쓰기', speak: '발언', act: '행동', flow: '흐름', snapshot: '스냅샷' },
-  labelSeparator: ': ',
   installWarningTitle: (world: boolean) => world ? '이 World에는 위험 태그가 있습니다' : '이 확장에는 위험 태그가 있습니다',
   installWarningLead: (name: string) => `“${name}”에는 다음 위험 태그가 있습니다:`,
   installWarningNote: '공식 안내',

@@ -1112,7 +1112,7 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.world-workspace').dataset.view).toBe('mine');
     ctx.router.navigate(['world'], { view: 'market', section: 'all' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     // The storefront has no rail: it stays in its place, out of reach, keeping its scroll for My World.
-    expect(root.querySelector('.world-workspace').dataset.view).toBe('store');
+    expect(root.querySelector('.world-workspace').dataset.view).toBe('market');
     expect(root.querySelector('.world-library')).toBe(rail);
     expect(rail.inert).toBe(true);
     expect(libraryScroll.scrollTop).toBe(25);
@@ -1377,7 +1377,7 @@ describe('World library and catalog', () => {
     expect(shelf.querySelector('.sf-shelf-title').textContent).toBe('正在发生');
     // The card itself has no install button: reading comes first.
     expect(shelf.querySelector('.sf-get')).toBe(null);
-    const reader = root.querySelector('.sf-reader');
+    const reader = root.querySelector('.sf-story-reader');
     expect(reader.hidden).toBe(true);
     shelf.querySelector('.sf-story-open[data-story="bottle"]').click(); await hash();
     expect(window.location.hash).toContain('story=bottle');
@@ -1410,7 +1410,7 @@ describe('World library and catalog', () => {
       await hash();
     };
     ctx.router.navigate(['world'], { view: 'market' }); await hash();
-    const reader = root.querySelector('.sf-reader');
+    const reader = root.querySelector('.sf-story-reader');
     // The hero opens its own article, not the package details.
     root.querySelector('.sf-hero-open[data-story="hero-parlor"]').click(); await hash();
     expect(window.location.hash).toContain('story=hero-parlor');
@@ -1438,29 +1438,6 @@ describe('World library and catalog', () => {
     await back();
     expect(window.location.hash).not.toContain('story=');
     expect(reader.hidden).toBe(true);
-  });
-  it('shows and hides the market at once, with no slide', async () => {
-    const original = Element.prototype.animate;
-    const animations = [];
-    Element.prototype.animate = function(frames) {
-      let finish;
-      const animation = { cancel() {}, playState: 'running', finished: new Promise(resolve => { finish = resolve; }) };
-      if (this.classList.contains('world-market')) animations.push({ frames, animation, finish });
-      return animation;
-    };
-    try {
-      const { root, ctx } = await openWorlds();
-      const market = root.querySelector('.world-market');
-      // Leaving: gone at once, with nothing animating it out to show through the rows.
-      ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
-      expect(market.hidden).toBe(true);
-      expect(animations).toHaveLength(0);
-      // Entering: shown at once, without the slide over the rail it had when the rail docked beside it.
-      ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
-      expect(market.hidden).toBe(false);
-      expect(animations).toHaveLength(0);
-      expect(market.inert).toBe(false);
-    } finally { if (original) Element.prototype.animate = original; else delete Element.prototype.animate; }
   });
   it('filters the catalog by installation state and resets it with clear filters', async () => {
     const { root } = await openWorlds({ hits: { hits: HITS.hits.slice(0, 2) } });

@@ -208,7 +208,6 @@ export const S: Partial<typeof en> = {
   authNames: { 'api-key': 'Clé API', oauth: 'OAuth', 'device-code': "Code d'appareil", 'web-session': 'Session de connexion web' },
   inputNames: { text: 'Texte', image: 'Image', audio: 'Audio', video: 'Vidéo' },
   toolTagNames: { read: 'Lecture', write: 'Écriture', speak: 'Parole', act: 'Action', flow: 'Flux', snapshot: 'Instantané' },
-  labelSeparator: ' : ',
   installWarningTitle: (world: boolean) => world ? 'Ce World porte des étiquettes de risque' : 'Cette extension porte des étiquettes de risque',
   installWarningLead: (name: string) => `« ${name} » porte ces étiquettes de risque :`,
   installWarningNote: 'Note officielle',

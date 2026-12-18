@@ -10,6 +10,8 @@ import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
 import { CATALOG_CATEGORY_IDS, inCatalogCategory, isFunctionTag, type CatalogCategory } from './catalog.ts';
 import { risingValue, wilsonLower } from './storefront/rank.ts';
+import { CATEGORY_TONES } from './storefront/category-art.ts';
+import { S as STORE } from './storefront/strings.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
 import { fold, measureReflow, motionLevel } from '../../../base/motion.ts';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
@@ -524,7 +526,7 @@ export interface MarketAccess {
   tags(): Readonly<Record<string, MarketTagView>>;
   /** `listener` runs after each redraw of the market: new results, install state, updates or an operation's progress. */
   subscribe(listener: () => void): () => void;
-  /** Opens the package's information drawer. */
+  /** Opens the package's information: a page where the market has one (`DetailPage`), otherwise a drawer. */
   open(hit: SearchHitView): void;
   /** The install control the catalog cards use; errors open beside what `anchor` finds. */
   control(hit: ListedHit, anchor: Anchor): HTMLButtonElement;
@@ -1831,10 +1833,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     if (registrySetting.registryError) controlProblem('registry', () => panel.querySelector('.extension-registry .btn'), registrySetting.registryError);
     void checkUpdates(); void search(owner);
   }
-  /**
-   * Installation checks the package kind before writing; install and delete take effect after restart.
-   * Catalog operations show progress on the action button and errors beside `anchor`.
-   */
   /** The risk (warning-style) tags the index gives a package that the market lists. */
   function riskOf(name: string, owner: Category) {
     const hit = states[owner].hits.find(entry => entry.name === name);
@@ -1861,6 +1859,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     // The console's own warning dialog, which takes the list as its body and names the button after the add.
     return await confirmDialog(dialogEnvironment(ui), { title: S.installWarningTitle(world), body, danger: true, ok: S.installWarningOk(world) }) && !signal.aborted;
   }
+  /**
+   * Installation checks the package kind before writing; install and delete take effect after restart.
+   * Catalog operations show progress on the action button and errors beside `anchor`.
+   */
   async function operate(action: 'install' | 'delete', target: Target, owner: Category, anchor: Anchor, onFeedback?: (text: string) => void) {
     const identity = 'name' in target ? target.name : target.path; if (busy.has(identity)) return;
     // Adding (not updating) a package by name: ask about its risk tags before anything starts.
@@ -1911,7 +1913,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   const detailControls = new Map<HTMLElement, () => void>();
   /**
    * A package's information. In a drawer: the header with the install control, the links, then the description with its
-   * tags, pictures and details beside the comments. As a page (`.extension-detail-page`, see `ExtensionWorkspace.detailPage`),
+   * tags, pictures and details beside the comments. As a page (`.extension-detail-page`, see `DetailPage`),
    * everything in one column: the header over a blur of the icon, the links, one scrolling row of tags, a row of facts,
    * the pictures, the description (folded when long), the comments, then the technical details behind a switch.
    */
@@ -2089,7 +2091,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         hero.append(header);
         // Under the header: the tags, then the links.
         const parts: HTMLElement[] = [hero];
-        if (tagRow) parts.push(scrollStrip(tagRow, 'extension-page-tags'));
+        if (tagRow) parts.push(scrollStrip(tagRow, 'extension-page-tags').el);
         if (links.hasChildNodes()) parts.push(links);
         parts.push(feedback);
         const facts = factsRow(data, listed, local, item, badgeList);
@@ -2176,11 +2178,14 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     }
     return row;
   }
-  /** A row that keeps to one line and scrolls sideways, with an arrow at each end while there is more that way (as the category chips do). */
+  /**
+   * A row that keeps to one line and scrolls sideways, with the market shelves' arrow at each end while there is more that
+   * way and the ends fading (`can-prev`, `can-next`): a package page's tags and the catalog's categories.
+   */
   function scrollStrip(list: HTMLElement, cls: string) {
     const bar = ui.h('div', `extension-strip ${cls}`);
     const arrow = (dir: -1 | 1) => {
-      const label = (dir < 0 ? S.prevPage : S.nextPage).replace(/[‹›]/g, '').trim();
+      const label = dir < 0 ? STORE.prev : STORE.next;
       const button = ui.h('button', `sf-edge-arrow ${dir < 0 ? 'is-prev' : 'is-next'}`) as HTMLButtonElement; button.type = 'button';
       button.setAttribute('aria-label', label); button.title = label; button.append(icon(doc, dir < 0 ? 'chevron-left' : 'chevron-right'));
       button.addEventListener('click', () => list.scrollBy({ left: dir * list.clientWidth * .8, behavior: motionLevel(win) === 'low' ? 'auto' : 'smooth' }), { signal });
@@ -2197,7 +2202,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     list.addEventListener('scroll', paint, { passive: true, signal });
     if (win.ResizeObserver) { const size = new win.ResizeObserver(paint); size.observe(list); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
     win.requestAnimationFrame(paint);
-    return bar;
+    return { el: bar, paint: () => win.requestAnimationFrame(paint) };
   }
   function detailLoadError(box: HTMLElement, text: string, unavailable = false) {
     const info = box.querySelector('.extension-detail-information')!;
@@ -2403,23 +2408,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const categoryButtons = CATALOG_CATEGORY_IDS.map(value => {
         const button = ui.button('', { onClick: () => selectCategory(value) });
         button.dataset.category = value; button.replaceChildren(icon(doc, CATEGORY_ICONS[value]), ui.h('span', '', S.catalogCategories[value]));
+        // The icon takes the colour of the category's card on the categories page.
+        if (value !== 'all') button.dataset.tone = CATEGORY_TONES[value];
         categoryList.append(button);
         return button;
       });
-      const chipArrow = (dir: -1 | 1) => {
-        const label = (dir < 0 ? S.prevPage : S.nextPage).replace(/[‹›]/g, '').trim();
-        const button = ui.h('button', `sf-edge-arrow ${dir < 0 ? 'is-prev' : 'is-next'}`) as HTMLButtonElement; button.type = 'button';
-        button.setAttribute('aria-label', label); button.title = label; button.append(icon(doc, dir < 0 ? 'chevron-left' : 'chevron-right'));
-        button.addEventListener('click', () => categoryList.scrollBy({ left: dir * categoryList.clientWidth * .8, behavior: motionLevel(win) === 'low' ? 'auto' : 'smooth' }), { signal });
-        return button;
-      };
-      const chipPrev = chipArrow(-1), chipNext = chipArrow(1);
-      const paintChipArrows = () => {
-        chipPrev.disabled = categoryList.scrollLeft < 4;
-        chipNext.disabled = categoryList.scrollLeft + categoryList.clientWidth > categoryList.scrollWidth - 4;
-        chipBar.classList.toggle('can-prev', !chipPrev.disabled); chipBar.classList.toggle('can-next', !chipNext.disabled);
-      };
-      const chipBar = ui.h('div', 'world-catalog-chipbar'); chipBar.append(categoryList, chipPrev, chipNext);
+      const chips = scrollStrip(categoryList, 'world-catalog-chipbar'), chipBar = chips.el;
       // 换了类别(比如从分类页点进来)时把它滚进类别条里看得见的地方，两头留出渐隐的宽度；
       // 类别条还没排出来(页面刚切过来)时等到有宽度再滚。只在类别变了时滚，不打断手动拖动
       let shownCategory: CatalogCategory | undefined;
@@ -2432,8 +2426,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const shift = chip.left < list.left + room ? chip.left - list.left - room : chip.right > list.right - room ? chip.right - list.right + room : 0;
         if (shift) categoryList.scrollLeft += shift;
       };
-      categoryList.addEventListener('scroll', paintChipArrows, { passive: true, signal });
-      if (win.ResizeObserver) { const size = new win.ResizeObserver(paintChipArrows); size.observe(categoryList); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
       paintCategories = () => {
         for (const button of categoryButtons) {
           const value = button.dataset.category as CatalogCategory, count = catalogHits(state).filter(hit => inCatalogCategory(hit.tags, value)).length;
@@ -2441,7 +2433,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
           button.hidden = state.fetched && !count && value !== 'all' && state.catalogCategory !== value;
         }
         chipBar.hidden = categoryButtons.every(button => button.dataset.category === 'all' || button.hidden);
-        win.requestAnimationFrame(paintChipArrows);
+        chips.paint();
         if (shownCategory !== state.catalogCategory) revealCategory(state.catalogCategory, 60);
       };
       for (const [button, mark, label] of [[advancedToggle, 'sliders', S.advancedSearch], [registryToggle, 'globe', S.registryLabel]] as const) {

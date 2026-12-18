@@ -68,36 +68,49 @@ export function fitBack(sheet: HTMLElement, column: Element | null, initial = fa
   if (initial) { void back.offsetWidth; for (const part of parts) part.style.transition = ''; }
 }
 
+/** How `PageSheet.open` shows a page. */
+export interface SheetOpen {
+  /** The control that gets focus back once the page closes; a function finds it then (it may have been redrawn). */
+  opener?: HTMLElement | null | (() => HTMLElement | null | undefined);
+  /** When it replaces an open page, how far the new one rises (px); negative comes down from above. */
+  from?: number;
+  /** When it opens, parts that arrive a little after the rest. */
+  parts?: Iterable<HTMLElement>;
+}
+
 export interface PageSheet {
   el: HTMLElement;
-  /** 打开一页放 `content`(中间一栏)。已经开着时换内容，内容升上来；`opener` 是关上后拿回焦点的控件。 */
-  open(content: HTMLElement, opener?: HTMLElement | null): void;
-  /** 关上；`content` 给了时只在它还是当前这页时关。 */
+  /** Opens a page holding `content` (the middle column). Already open, it swaps the content, which rises into place. */
+  open(content: HTMLElement, opts?: SheetOpen): void;
+  /** Closes it; given `content`, only while that is still the page shown. */
   close(content?: HTMLElement): void;
+  /** A package's information on this sheet (extensions/index.ts's `DetailPage`): the handle closes it while still shown. */
+  page(box: HTMLElement, opener?: HTMLElement): { dispose(): void };
   readonly isOpen: boolean;
 }
 
 /**
- * 一层可开可关的整页，放进 `host`(它要是定位容器)。返回、Esc 都关上它；`onToggle` 在开、关时通知调用方
- * (比如把背景渗透熄掉)。
+ * 一层可开可关的整页，放进 `host`(它要是定位容器)。返回按钮和 Esc 做 `onBack`(默认关上它);`onToggle` 在开、关时
+ * 通知调用方(比如把背景渗透熄掉)。
  */
-export function pageSheet(doc: Document, signal: AbortSignal, host: HTMLElement, cls: string, onToggle?: (open: boolean) => void): PageSheet {
+export function pageSheet(doc: Document, signal: AbortSignal, host: HTMLElement, cls: string, hooks: { onToggle?: (open: boolean) => void; onBack?: () => void } = {}): PageSheet {
   const win = doc.defaultView!;
+  const back = () => (hooks.onBack ?? close)();
   const el = doc.createElement('section'); el.className = `sf-reader ${cls}`; el.hidden = true;
   const column = doc.createElement('div'); column.className = 'sf-sheet-column';
-  el.append(backBar(doc, signal, () => close()), column);
+  el.append(backBar(doc, signal, back), column);
   host.append(el);
-  let current: HTMLElement | undefined, opener: HTMLElement | null | undefined, leaving: Animation | undefined;
-  function open(content: HTMLElement, from?: HTMLElement | null) {
+  let current: HTMLElement | undefined, opener: SheetOpen['opener'], leaving: Animation | undefined;
+  function open(content: HTMLElement, opts: SheetOpen = {}) {
     const opening = el.hidden || !!leaving;
     if (leaving) { leaving.cancel(); leaving = undefined; }
-    if (opening) opener = from ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
+    if (opening) opener = opts.opener ?? (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
     current = content;
     column.replaceChildren(content);
     el.hidden = false; el.scrollTop = 0;
     fitBack(el, column, true);
-    if (opening) { onToggle?.(true); sheetIn(win, el, [column]); }
-    else rise(win, column, 24, 300);
+    if (opening) { hooks.onToggle?.(true); sheetIn(win, el, opts.parts ?? [column]); }
+    else rise(win, column, opts.from ?? 24, 300);
     el.querySelector<HTMLElement>('.sf-reader-back')?.focus({ preventScroll: true });
   }
   function close(content?: HTMLElement) {
@@ -106,8 +119,9 @@ export function pageSheet(doc: Document, signal: AbortSignal, host: HTMLElement,
     const done = () => {
       leaving = undefined; current = undefined;
       el.hidden = true; column.replaceChildren();
-      onToggle?.(false);
-      if (focused && opener?.isConnected) opener.focus({ preventScroll: true });
+      hooks.onToggle?.(false);
+      const target = typeof opener === 'function' ? opener() : opener;
+      if (focused && target?.isConnected) target.focus({ preventScroll: true });
       opener = undefined;
     };
     leaving = sheetOut(win, el);
@@ -116,9 +130,13 @@ export function pageSheet(doc: Document, signal: AbortSignal, host: HTMLElement,
   }
   if (win.ResizeObserver) { const size = new win.ResizeObserver(() => fitBack(el, column)); size.observe(el); signal.addEventListener('abort', () => size.disconnect(), { once: true }); }
   el.addEventListener('keydown', event => {
-    // 页上开着弹窗(确认框)时 Esc 归弹窗关
-    if (event.key === 'Escape' && !event.defaultPrevented && !doc.querySelector('.modal[aria-modal="true"]')) { event.preventDefault(); close(); }
+    // 页上开着弹窗(详情、确认框)时 Esc 归弹窗关
+    if (event.key === 'Escape' && !event.defaultPrevented && !doc.querySelector('.modal[aria-modal="true"]')) { event.preventDefault(); back(); }
   }, { signal });
   signal.addEventListener('abort', () => el.remove(), { once: true });
-  return { el, open, close, get isOpen() { return !el.hidden && !leaving; } };
+  return {
+    el, open, close,
+    page: (box, from) => { open(box, { opener: from }); return { dispose: () => close(box) }; },
+    get isOpen() { return !el.hidden && !leaving; },
+  };
 }

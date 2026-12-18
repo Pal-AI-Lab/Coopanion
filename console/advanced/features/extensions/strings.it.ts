@@ -208,7 +208,6 @@ export const S: Partial<typeof en> = {
   authNames: { 'api-key': 'Chiave API', oauth: 'OAuth', 'device-code': 'Codice dispositivo', 'web-session': 'Sessione di accesso web' },
   inputNames: { text: 'Testo', image: 'Immagine', audio: 'Audio', video: 'Video' },
   toolTagNames: { read: 'Lettura', write: 'Scrittura', speak: 'Parola', act: 'Azione', flow: 'Flusso', snapshot: 'Istantanea' },
-  labelSeparator: ': ',
   installWarningTitle: (world: boolean) => world ? 'Questo World ha tag di rischio' : 'Questa estensione ha tag di rischio',
   installWarningLead: (name: string) => `“${name}” ha questi tag di rischio:`,
   installWarningNote: 'Nota ufficiale',
