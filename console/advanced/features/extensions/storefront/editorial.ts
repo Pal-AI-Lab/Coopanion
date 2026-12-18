@@ -3,7 +3,6 @@
  * 合集与布局由官方维护),Action 校验后随市场数据发布;Core 按界面语言取好文字、把媒体换成本机地址，
  * 经 `GET /api/extensions/feed` 给出(形状同 `MarketFeed`)。引用的包不在市场列表里时，那一项不显示。
  */
-import { get } from '../../../../base/api.ts';
 import type { ChartKind } from './rank.ts';
 
 /** 一截文字;`href` 是外部链接(https,编辑合并前审过),在系统浏览器里打开。 */
@@ -133,8 +132,6 @@ export function dotSizes(count: number, at: number, start: number): { start: num
   return { start: from, sizes };
 }
 
-/** 读不到时(市场数据从没读到过)是空的编辑内容：发现页只剩自动的货架。 */
-export const loadFeed = (signal: AbortSignal): Promise<Feed> => get<Feed>('/api/extensions/feed', { signal }).catch(() => EMPTY_FEED);
 
 /** 头图连着的那篇稿子，按「正在发生」的文章打开。 */
 export const heroStory = (hero: HeroEntry): StoryEntry => ({ id: hero.id, ...hero.package ? { package: hero.package } : {}, ...hero.author ? { author: hero.author } : {}, kind: 'story', title: hero.title, body: hero.subtitle, cover: hero.poster, ...hero.posterColors ? { coverColors: hero.posterColors } : {}, article: hero.article });

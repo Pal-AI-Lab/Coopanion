@@ -64,7 +64,7 @@ describe('storefront ranking', () => {
   });
   it('reads the window length from the index\'s dates, so only the index decides it', () => {
     const hits = [{ name: 'a', downloads: { recent: 5, previous: 1 }, created: ago(10) }];
-    const week = statsOf(hits, { from: '2026-12-10', to: '2026-12-16', previousFrom: '2026-12-03', previousTo: '2026-12-09' })!;
+    const week = statsOf(hits, { from: '2026-12-10', to: '2026-12-16' })!;
     expect(week.days).toBe(7);
     expect(week.end).toBe(NOW);
     // 首发 10 天:两周的窗口里算新品，一周的窗口里不算

@@ -13,13 +13,14 @@ import { CATALOG_CATEGORY_IDS, inCatalogCategory, type CatalogCategory } from '.
 import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
 import { CHART_KINDS, chart, ordered, recentUpdates, type ChartKind, type Stats } from './rank.ts';
-import { EMPTY_FEED, HERO_MAX, defaultShelves, dotSizes, heroStory, loadFeed, shuffled, type ArticleBlock, type Feed, type HeroEntry, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
+import { EMPTY_FEED, HERO_MAX, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HeroEntry, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
 import { fallbackHero } from './fallback.ts';
 import { isSvgUrl } from './data.ts';
 import { CATEGORY_TONES, categoryArt } from './category-art.ts';
 import { pageSheet } from './sheet.ts';
 import { edgeArrow, edgeArrows } from './edges.ts';
 import { keepScroll } from '../../../../base/places.ts';
+import { get } from '../../../../base/api.ts';
 
 type Section = 'discover' | 'categories' | 'charts' | 'all';
 const SECTIONS: readonly { id: Section; icon: ConsoleIconName }[] = [
@@ -851,7 +852,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const stop = own.subscribe(() => { draw(); syncReader(); });
       lifecycle.add(() => { stop(); });
       sync(); draw(true);
-      void loadFeed(signal).then(value => { if (signal.aborted) return; feed = value; feedRead = true; draw(true); syncReader(); });
+      // 读不到时(市场数据从没读到过)是空的编辑内容：发现页只剩自动的货架
+      void get<Feed>('/api/extensions/feed', { signal }).catch(() => EMPTY_FEED).then(value => { if (signal.aborted) return; feed = value; feedRead = true; draw(true); syncReader(); });
     },
   };
 }
