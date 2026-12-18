@@ -790,7 +790,13 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     backToGrid = false;
     const grid = ui.h('div', 'sf-category-grid');
     // 色调按类别在索引里的位置轮着取(已知的类别有自己的色调)，所以先编号再挑有扩展的
-    const shown = categoryList().map((entry, at) => ({ ...entry, at })).filter(({ id }) => !list || list.some(hit => inCategory(hit.tags, id)));
+    // 类别跟着市场列表一起到(索引里定义);到之前是几张骨架卡片
+    const shown = list ? categoryList().map((entry, at) => ({ ...entry, at })).filter(({ id }) => list.some(hit => inCategory(hit.tags, id))) : [];
+    if (!list && !access?.failure()) for (let i = 0; i < 6; i++) {
+      const card = ui.h('div', 'sf-category is-bone'), text = ui.h('span', 'sf-category-text');
+      text.append(bone('sf-bone-line is-short'), bone('sf-bone-line'));
+      card.append(bone('sf-category-art'), text); grid.append(card);
+    }
     for (const { id, label, hint, at } of shown) {
       const card = ui.h('button', 'sf-category'); card.type = 'button'; card.dataset.category = id; card.dataset.tone = categoryTone(id, at);
       const art = ui.h('span', 'sf-category-art'); art.append(categoryArt(doc, id));

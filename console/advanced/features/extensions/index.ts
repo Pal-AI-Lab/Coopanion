@@ -1966,7 +1966,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (signal.aborted || state.generation !== generation) return;
       registry = data.registry ?? ''; marketIndex = data.index ?? { tags: {} }; state.hits = data.hits; state.fetched = true;
       // 记着的类别(上次会话的，或从分类页点进来的)索引里没有了时回到全部
-      for (const owner of categories) if (!catalogCategoryIds(marketIndex.categories).includes(states[owner].catalogCategory)) states[owner].catalogCategory = 'all';
+      if (!catalogCategoryIds(marketIndex.categories).includes(state.catalogCategory)) state.catalogCategory = 'all';
       message(owner, 'index', [data.partial ? S.partial : '', data.index?.stale ? S.indexStale(data.index.stale) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); }
     } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) renderMarket(); } }
   }
