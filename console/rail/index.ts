@@ -14,6 +14,7 @@ import { actionProblem } from '../base/ui/problem.ts';
 import { get, post, setConfig } from '../base/api.ts';
 import type { WebUiLamp } from 'cortico/web/shared/webui-protocol.ts';
 import { buildHash, type Route, type Router } from '../base/router.ts';
+import { placeHash, recalledRoute, rememberRoute } from '../base/places.ts';
 import { icon, type ConsoleIconName } from '../base/ui/icons.ts';
 import { notice } from '../base/ui/index.ts';
 import { countLamps, lampRow, paintLamps } from '../base/ui/lamp.ts';
@@ -122,11 +123,12 @@ export function createRail(deps: RailDeps): Rail {
       item.append(entry.lamps);
       countLamps(entry.lamps);
     }
-    // a modified or middle click keeps the browser's own behaviour
+    // a modified or middle click keeps the browser's own behaviour; a plain one goes back to where this page was left
     item.addEventListener('click', (ev) => {
       if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
       ev.preventDefault();
-      router.navigate(it.segments);
+      const place = recalledRoute(win, placeScope(it.segments), it.segments);
+      if (place) router.navigate(place.segments, place.query); else router.navigate(it.segments);
     }, { signal: itemSignal });
     parent.append(item);
     entries.push(entry);
@@ -228,12 +230,21 @@ export function createRail(deps: RailDeps): Rail {
     });
   };
 
+  /**
+   * Each entry remembers the last route inside its page (its sub-tab, a market section, an open article, …): coming back
+   * from another page returns there, and the link points there too.
+   */
+  const placeScope = (segments: readonly string[]): string => `rail:${segments.join('/')}`;
   const applyRoute = (): void => {
     for (const { item, segments } of entries) {
       const on = !!route && segments.every((s, i) => route!.segments[i] === s);
       item.classList.toggle('active', on);
-      if (on) item.setAttribute('aria-current', 'page');
-      else item.removeAttribute('aria-current');
+      if (on) {
+        item.setAttribute('aria-current', 'page');
+        rememberRoute(win, placeScope(segments), route!);
+      } else item.removeAttribute('aria-current');
+      const place = recalledRoute(win, placeScope(segments), segments);
+      item.href = place ? placeHash(place) : buildHash(segments);
     }
   };
 

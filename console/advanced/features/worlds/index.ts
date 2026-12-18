@@ -18,12 +18,17 @@ import { addGroup, arrangeLayout, forgetItem, groupToken, moveGroup, moveItem, r
 import { downloadJson } from '../../../base/download.ts';
 import { S } from './strings.ts';
 import { S as UI } from '../../../base/ui/strings.ts';
-import { measureReflow, motionLevel } from '../../../base/motion.ts';
+import { fold, measureReflow, motionLevel } from '../../../base/motion.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { foldText, searchTerms } from '../extensions/search.ts';
 import { mountStorefront } from '../extensions/storefront/index.ts';
 import { pageSheet } from '../extensions/storefront/sheet.ts';
 import { pendingCart, type PendingCart } from './cart.ts';
+import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { recalledRoute, rememberRoute } from '../../../base/places.ts';
+
+/** Where the 扩展市场 tab was left (base/places.ts). */
+const MARKET_PLACE = 'world:market';
 
 const worldPageId = (id: string) => pageIdFor('world', id);
 /** Row controls, left to right. */
@@ -99,7 +104,14 @@ export function mountWorlds(ctx: FeatureContext): void {
   const tabs = pageTabs(doc, signal, [
     { value: 'mine', label: S.myWorlds },
     ...(canBrowse ? [{ value: 'market', label: S.marketTab }] : []),
-  ], { onSelect: value => router.navigate(['world'], value === 'market' ? { view: 'market' } : undefined) });
+  ], {
+    onSelect: value => {
+      // 扩展市场 opens where it was left (its section, chart, article); My World is one page.
+      const place = value === 'market' ? recalledRoute(win, MARKET_PLACE, ['world']) : undefined;
+      router.navigate(['world'], value === 'market' ? place?.query.view === 'market' ? place.query : { view: 'market' } : undefined);
+    },
+  });
+  lifecycle.own(router.onChange(route => { if (route.segments[0] === 'world' && route.query.view === 'market') rememberRoute(win, MARKET_PLACE, route); }));
   intro.append(tabs.el);
   const workspace = ui.h('div', 'world-workspace');
   const rail = ui.h('section', 'world-library'); rail.setAttribute('aria-label', S.extensionList);
@@ -183,18 +195,8 @@ export function mountWorlds(ctx: FeatureContext): void {
   rail.append(railList);
   workspace.append(rail, catalog); root.append(intro, workspace);
   const reduceMotion = () => motionLevel(win) === 'low';
-  // While the window is being resized (`data-resizing`, until 150ms after the last size change) the rows
-  // take each size at once: a row still easing to its old width is cut off by the new layout.
-  if (typeof win.ResizeObserver === 'function') {
-    let resizeTimer = 0, measured = false;
-    const resizing = new win.ResizeObserver(() => {
-      if (!measured) { measured = true; return; }
-      workspace.dataset.resizing = ''; win.clearTimeout(resizeTimer);
-      resizeTimer = win.setTimeout(() => { delete workspace.dataset.resizing; }, 150);
-    });
-    resizing.observe(workspace);
-    lifecycle.add(() => { resizing.disconnect(); win.clearTimeout(resizeTimer); });
-  }
+  /** The market's cart at the tabs' right end (made below, once the market is). */
+  let cart: PendingCart | undefined;
   const show = () => {
     if (signal.aborted || router.route.segments[0] !== 'world') return;
     const next = canBrowse && router.route.query.view === 'market' ? 'market' : 'mine';
@@ -208,6 +210,8 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (next === 'mine' && catalog.contains(doc.activeElement)) tabs.el.querySelector<HTMLButtonElement>('[aria-current=page]')?.focus();
     if (next === 'mine' && focusRequested) focusSelected();
     catalog.hidden = next !== 'market';
+    // The cart belongs to the market: My World lists the downloads waiting for a restart itself.
+    if (cart) cart.el.hidden = next !== 'market';
     market?.activate();
   };
   lifecycle.own(router.onChange(show)); show();
@@ -232,10 +236,10 @@ export function mountWorlds(ctx: FeatureContext): void {
   }, detailSheet.page);
   if (store && market) store.connect(market.access);
   // The cart at the tabs' right end: the Worlds downloaded since the process started, waiting for its restart.
-  let cart: PendingCart | undefined;
   if (market) {
     const owner = market;
     cart = pendingCart(ctx, doc, { remove: (name, anchor) => owner.remove(name, anchor, { ask: false }), details: name => owner.details(name) });
+    cart.el.hidden = current !== 'market';
     tabs.el.append(cart.el);
   }
   function listError(source: 'worlds' | 'extensions', text: string): void {
@@ -358,7 +362,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       const toggle = ui.h('button', 'world-group-toggle') as HTMLButtonElement; toggle.type = 'button';
       const name = ui.h('span', 'world-group-name'), count = ui.h('span', 'world-group-count');
       toggle.append(ui.h('span', 'world-group-chevron'), name, count);
-      toggle.addEventListener('click', () => { const own = layout?.groups[group.id]; if (!own || !layout) return; own.collapsed = !own.collapsed; void saveLayout(); paintGroup(own); syncDraggable(); }, { signal });
+      toggle.addEventListener('click', () => { const own = layout?.groups[group.id]; if (!own || !layout) return; own.collapsed = !own.collapsed; void saveLayout(); paintGroup(own, true); syncDraggable(); }, { signal });
       head.append(toggle,
         iconButton('pencil', S.renameGroup, 'world-group-action', () => renameGroup(group.id)),
         iconButton('trash', S.deleteGroup, 'world-group-action', () => { if (!layout) return; removeGroup(layout, group.id); void saveLayout(); groupNodes.get(group.id)?.el.remove(); groupNodes.delete(group.id); reorder(); }));
@@ -369,10 +373,15 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
     return node;
   }
-  function paintGroup(group: WorldGroup) {
+  /** Paints a group's head; its rows fold away or open when `animate` (the user's own toggle), else they are just set. */
+  function paintGroup(group: WorldGroup, animate = false) {
     const node = groupNode(group);
     node.name.textContent = group.name; node.count.textContent = String(node.list.childElementCount);
     node.el.classList.toggle('is-collapsed', group.collapsed); node.list.inert = group.collapsed;
+    if (node.list.hidden !== group.collapsed) {
+      if (animate) fold(node.list, !group.collapsed, { duration: cssMs(node.list, '--motion-slow', 280) });
+      else node.list.hidden = group.collapsed;
+    }
     node.head.querySelector('.world-group-toggle')!.setAttribute('aria-expanded', String(!group.collapsed));
   }
   /** Places the ready rows and the groups by the saved layout, recording every row it places. */

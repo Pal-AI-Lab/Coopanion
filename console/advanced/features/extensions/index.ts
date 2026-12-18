@@ -13,15 +13,17 @@ import { risingValue, wilsonLower } from './storefront/rank.ts';
 import { CATEGORY_TONES } from './storefront/category-art.ts';
 import { S as STORE } from './storefront/strings.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
-import { fold, measureReflow, motionLevel } from '../../../base/motion.ts';
+import { fold, measureReflow, motionLevel, resize } from '../../../base/motion.ts';
+import { rise } from './storefront/sheet.ts';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { keepScroll, type ScrollKeeper } from '../../../base/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
 
 /** Replies a comment shows before the rest wait behind a button. */
 const REPLY_PREVIEW = 2;
-/** A placeholder version some packages publish before their first real release; never shown as one. */
+/** A placeholder version some packages publish before their first real release; shown only while it is their latest. */
 const STAGE_VERSION = '0.0.0-stage';
 /** 扩展类别。与 `ExtensionKind` 同形;这一页只用它分组与选关键字。 */
 export type ExtensionKindView = 'world' | 'provider' | 'bot';
@@ -312,6 +314,8 @@ export interface ArrangeOptions {
   certifiedOnly?: boolean;
   /** 只留新品 */
   newOnly?: boolean;
+  /** 只留能在这个平台(`win32`、`darwin`、`linux`)上用的包，按包的 `os` 字段 */
+  platform?: string;
   /** 高级搜索:作者(author、发布者、维护者任一包含即可)、关键字、许可证、发布时间不早于、近 30 天下载量下限 */
   author?: string;
   keyword?: string;
@@ -360,6 +364,7 @@ export function arrangeHits(
     if (opts.officialOnly && !h.official) return false;
     if (opts.certifiedOnly && !h.certified) return false;
     if (opts.newOnly && !h.isNew) return false;
+    if (opts.platform && !osAllowed(h.os, opts.platform)) return false;
     const author = opts.author?.trim().toLowerCase();
     if (author && ![h.author, h.publisher, ...h.maintainers ?? []].some(v => v?.toLowerCase().includes(author))) return false;
     const keyword = opts.keyword?.trim().toLowerCase();
@@ -412,12 +417,29 @@ function osPlatforms(os: readonly string[]): string[] | undefined {
   const listed = os.filter(value => !value.startsWith('!'));
   return listed.length ? listed : Object.keys(PLATFORM_ICONS).filter(platform => !os.includes('!' + platform));
 }
+/** What follows a comma inside one name ("Studio, Inc."), rather than a second person after it. */
+const NAME_SUFFIX = /^(?:inc|ltd|llc|llp|lp|co|corp|corporation|company|gmbh|ag|plc|pty|limited|s\.?a|s\.?l|b\.?v|oy|ab|k\.?k)\.?$/i;
+/** One person of an author field, with the role written before the name ("原版：b") when there is one. */
+export interface AuthorName { name: string; role?: string }
 /**
  * An author field as people write it, split into its people: package.json's `author` is meant for one person, but
- * packages put several there ("a & b", "a、b", "a；原版：b").
+ * packages put several there ("a & b", "a、b", "a；原版：b", "a and b", "a / b"). Only marks that cannot be part of a
+ * name split it; a comma does, unless what follows is a company suffix. The same person twice counts once.
  */
-export function authorNames(author: string): string[] {
-  return author.split(/\s*(?:&|＆|、|，|,|；|;|\band\b)\s*/).map(name => name.trim()).filter(Boolean);
+export function authorNames(author: string): AuthorName[] {
+  const pieces = author.split(/\s*(?:&|＆|、|，|；|;|\s\/\s|\sand\s)\s*/i).flatMap(piece => {
+    const parts = piece.split(/\s*,\s*/);
+    // A comma before a company suffix stays inside the name.
+    return parts.reduce<string[]>((out, part) => { if (out.length && NAME_SUFFIX.test(part)) out[out.length - 1] += `, ${part}`; else out.push(part); return out; }, []);
+  });
+  const seen = new Set<string>();
+  return pieces.map(piece => piece.trim()).filter(Boolean).flatMap((piece): AuthorName[] => {
+    const roled = /^([^：:]{1,12})[：:]\s*(.+)$/.exec(piece);
+    const person: AuthorName = roled ? { name: roled[2]!.trim(), role: roled[1]!.trim() } : { name: piece };
+    const key = person.name.toLowerCase();
+    if (seen.has(key)) return [];
+    seen.add(key); return [person];
+  });
 }
 /** `os` 的读法:正向列表写「仅 X」,只有排除项写「不支持 X」。 */
 function osText(os: readonly string[]): string {
@@ -437,9 +459,11 @@ export function restartOutcome(before: Life, next: Life): 'waiting' | 'ready' | 
 /** 每个类别页签各自记住的筛选、分页与滚动位置。操作结果不跨刷新保存。 */
 interface CategoryState {
   marketSize: number;
-  filter: string; sort: HitSort; page: number; scroll: number;
+  filter: string; sort: HitSort; page: number;
   /** `tags` must all be on a package. 推荐 is one of certified and official. */
   tags: string[]; officialOnly: boolean; certifiedOnly: boolean; newOnly: boolean;
+  /** The platform the list keeps packages for (`win32`, `darwin`, `linux`), or '' for all. */
+  platform: string;
   advanced: boolean; author: string; keyword: string; license: string; sinceDays: number; minDownloads: number;
   hits: SearchHitView[]; fetched: boolean; generation: number; messages: Record<string, { text: string; bad: boolean }>;
   source: 'npm' | 'local'; input: string;
@@ -562,7 +586,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   const storageKey = 'cortico.extensions.v3:' + win.location.origin;
   const states = Object.fromEntries(categories.map(kind => [kind, {
     marketSize: 0,
-    filter: '', sort: 'certified', page: 0, scroll: 0, tags: [], officialOnly: false, certifiedOnly: false, newOnly: false, advanced: false, author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, hits: [], fetched: false, generation: 0,
+    filter: '', sort: 'certified', page: 0, tags: [], officialOnly: false, certifiedOnly: false, newOnly: false, platform: '', advanced: false, author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, hits: [], fetched: false, generation: 0,
     messages: {}, source: 'npm', input: '', catalogCategory: 'all', filtersFolded: false, installation: 'all',
   } satisfies CategoryState])) as unknown as Record<Category, CategoryState>;
   if (root) try {
@@ -647,13 +671,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     grid.classList.remove('is-reloading');
     grid.querySelectorAll<HTMLElement>(':scope > .extension-market-card').forEach((card, index) => card.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, delay: Math.min(index, 10) * 20, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' }));
   }
-  let installedFetched = false;
-  let restoringScroll = true;
-  const restoreScroll = () => {
-    if (!root || root.hidden || !restoringScroll || !installedFetched || !states[kind].fetched) return;
-    scrollRoot.scrollTop = states[kind].scroll;
-    restoringScroll = false;
-  };
+  /** The list's scroll, kept for this window session (base/places.ts); made with the list. */
+  let scrollKeeper: ScrollKeeper | undefined;
   /** 正在安装或删除的包;同一个包的第二次操作等前一次回来。 */
   const busy = new Set<string>();
   let scrollRoot: HTMLElement, panel: HTMLElement;
@@ -667,7 +686,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   let messageNodes: Record<string, HTMLElement> = {};
   let listErrorText = '';
   const save = () => {
-    if (!root?.hidden && !restoringScroll) states[kind].scroll = scrollRoot.scrollTop;
     try {
       const { hits: _hits, fetched: _fetched, generation: _gen, messages: _messages, ...saved } = states[kind];
       win.sessionStorage.setItem(storageKey, JSON.stringify({ ...JSON.parse(win.sessionStorage.getItem(storageKey) ?? '{}'), [kind]: saved }));
@@ -706,8 +724,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const aliases = [documentNames.get(hit.name), local?.metadata?.displayName, local?.label].filter((name): name is string => !!name && name !== hit.displayName);
     return aliases.length ? { ...hit, aliases } : hit;
   };
-  /** The 0.0.0-stage placeholder some packages publish is no release: kept out of the history and its count. */
+  /**
+   * The 0.0.0-stage placeholder some packages publish before their first release: while it is all they have it shows as
+   * their version; once there is a real release it leaves the history and its count.
+   */
   function withoutStage(data: PackageDetailView): PackageDetailView {
+    if (data.version === STAGE_VERSION) return data;
     const history = data.history.filter(release => release.version !== STAGE_VERSION);
     const dropped = data.history.length - history.length;
     return dropped ? { ...data, history, versionCount: Math.max(0, data.versionCount - dropped) } : data;
@@ -726,7 +748,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function packageDrawer(title: string, opener?: HTMLElement): HTMLElement {
     // With a page to show it on (World's and the providers' markets), the information is a page like an article; otherwise a drawer.
     const box = ui.h('div', detailPage ? 'extension-detail extension-detail-page' : 'extension-detail');
-    box.append(ui.placeholder(S.loadingDetail));
+    box.append(ui.placeholder(S.loadingDetail)); loadingSince.set(box, win.performance.now());
     if (detailPage) { detailDrawer = { box, handle: detailPage(box, opener) }; return box; }
     detailDrawer?.handle.dispose();
     detailDrawer = { box, handle: drawer(dialogEnvironment(ui), title, box, opener) };
@@ -982,7 +1004,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     };
   }
   /** 「清除筛选」清搜索词、标签、徽标筛选与高级搜索,保留注意事项的排除。 */
-  const filtersActive = (state: CategoryState) => !!((state.catalogCategory !== 'all' || state.installation !== 'all') || state.filter.trim() || state.tags.length || state.officialOnly || state.certifiedOnly || state.newOnly || state.author.trim() || state.keyword.trim() || state.license.trim() || state.sinceDays || state.minDownloads);
+  const filtersActive = (state: CategoryState) => !!((state.catalogCategory !== 'all' || state.installation !== 'all') || state.filter.trim() || state.tags.length || state.officialOnly || state.certifiedOnly || state.newOnly || state.platform || state.author.trim() || state.keyword.trim() || state.license.trim() || state.sinceDays || state.minDownloads);
   /** 「清除其他筛选」只留下搜索词。 */
   const redrawn = new Set<() => void>();
   const listedHits = (): ListedHit[] => states[kind].hits.map(hit => ({ ...named(hit), installed: installed.some(item => item.name === hit.name && item.state !== 'removed') }));
@@ -1008,7 +1030,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     setTrend: value => { trend = value; if (TREND_SORTS.includes(states[kind].sort)) renderMarket(); },
   };
   function clearFilters(keepQuery = false, category: CatalogCategory = 'all', certified = false, newOnly = false) {
-    Object.assign(states[kind], { catalogCategory: category, installation: 'all', filter: keepQuery ? states[kind].filter : '', tags: [], officialOnly: false, certifiedOnly: certified, newOnly, author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, page: 0 });
+    Object.assign(states[kind], { catalogCategory: category, installation: 'all', filter: keepQuery ? states[kind].filter : '', tags: [], officialOnly: false, certifiedOnly: certified, newOnly, platform: '', author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, page: 0 });
     save(); render();
   }
   const tagLabel = (id: string) => marketIndex.tags[id]?.label;
@@ -1094,6 +1116,18 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     }, { signal });
     more.addEventListener('keydown', event => event.stopPropagation(), { signal });
   }
+  /** A `<details>` that opens and closes by folding `body` (its content) instead of jumping; Enter and Space on the summary too. */
+  function foldDetails(details: HTMLDetailsElement, body: HTMLElement) {
+    let leaving: Animation | undefined;
+    details.querySelector('summary')!.addEventListener('click', event => {
+      event.preventDefault();
+      const duration = cssMs(body, '--motion-base', 200);
+      if (!details.open || leaving) { leaving = undefined; details.open = true; fold(body, true, { duration, hide: false }); return; }
+      const motion = leaving = fold(body, false, { duration, hide: false });
+      if (!motion) { leaving = undefined; details.open = false; return; }
+      void motion.finished.then(() => { if (leaving !== motion) return; leaving = undefined; details.open = false; motion.cancel(); }, () => undefined);
+    }, { signal });
+  }
   function describeSection(describe?: ExtensionDescribeView): { title: string; el: HTMLElement } | null {
     if (!describe) return null;
     const section = ui.h('section', 'extension-describe');
@@ -1110,7 +1144,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const full = ui.h('div', 'extension-tool-full');
         if (tool.summary) full.append(ui.h('p', 'extension-tool-summary', tool.summary));
         full.append(ui.h('span', 'extension-tool-label', S.modelDescription), ui.h('p', '', tool.description));
-        row.append(summary, full); list.append(row);
+        row.append(summary, full); foldDetails(row, full); list.append(row);
       }
       return list;
     };
@@ -1135,7 +1169,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         list.append(...events.slice(0, shown).map(row));
         section.append(heading(S.eventsHeading, events.length), list);
         if (events.length > shown) {
-          const more = ui.button(S.showAll(events.length), { size: 'sm', onClick: () => { list.replaceChildren(...events.map(row)); more.remove(); } });
+          const more = ui.button(S.showAll(events.length), { size: 'sm', onClick: () => {
+            const added = events.slice(shown).map(row);
+            resize(section, () => { list.append(...added); more.remove(); }, { duration: cssMs(section, '--motion-slow', 280), arriving: added });
+          } });
           more.classList.add('extension-describe-more'); section.append(more);
         }
       }
@@ -1335,7 +1372,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       toggle.hidden = !long; toggle.textContent = open ? S.commentCollapse : S.commentExpand; toggle.setAttribute('aria-expanded', String(open));
     };
     toggle.addEventListener('click', () => {
-      open = !open; paint();
+      resize(body, () => { open = !open; paint(); }, { duration: cssMs(body, '--motion-slow', 280) });
       if (open) return;
       let view = el.parentElement;
       while (view && !/auto|scroll/.test(win.getComputedStyle(view).overflowY)) view = view.parentElement;
@@ -1414,7 +1451,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (shown.length < children.length) {
         const rest = children.slice(shown.length);
         const expand = ui.h('button', 'extension-comment-more-replies', S.moreReplies(rest.length)) as HTMLButtonElement; expand.type = 'button';
-        expand.addEventListener('click', () => { expand.replaceWith(...rest); rest[0].querySelector<HTMLElement>('.extension-comment-reply')?.focus(); }, { signal });
+        expand.addEventListener('click', () => {
+          resize(replies, () => expand.replaceWith(...rest), { duration: cssMs(replies, '--motion-slow', 280), arriving: rest });
+          rest[0].querySelector<HTMLElement>('.extension-comment-reply')?.focus({ preventScroll: true });
+        }, { signal });
         replies.append(expand);
       }
       el.append(replies);
@@ -1545,7 +1585,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   const places = new Map<string, { index: number; name: string; offset: number }>();
   let shown: { key: string; page: number; size: number } | undefined;
   const placeKey = (state: CategoryState) => JSON.stringify([kind, state.catalogCategory, state.installation, state.filter.trim(), state.sort, [...state.tags].sort(),
-    state.officialOnly, state.certifiedOnly, state.newOnly, state.author.trim(), state.keyword.trim(), state.license.trim(), state.sinceDays, state.minDownloads, [...exclusions].sort()]);
+    state.officialOnly, state.certifiedOnly, state.newOnly, state.platform, state.author.trim(), state.keyword.trim(), state.license.trim(), state.sinceDays, state.minDownloads, [...exclusions].sort()]);
   /** Notes where the list shows now, under the combination it shows. */
   function rememberPlace() {
     if (!shown) return;
@@ -1592,7 +1632,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const back = leaving ? places.get(key) : undefined;
     if (back) state.page = Math.floor(back.index / pageSize());
     const terms = searchTerms(state.filter);
-    const arrange: ArrangeOptions = { filter: state.filter, tagLabel, sort: state.sort, trend, hideInstalled: state.installation === 'available', page: state.page, pageSize: pageSize(), tags: state.tags, officialOnly: state.officialOnly, certifiedOnly: state.certifiedOnly, newOnly: state.newOnly, ...advancedFilters(state) };
+    const arrange: ArrangeOptions = { filter: state.filter, tagLabel, sort: state.sort, trend, hideInstalled: state.installation === 'available', page: state.page, pageSize: pageSize(), tags: state.tags, officialOnly: state.officialOnly, certifiedOnly: state.certifiedOnly, newOnly: state.newOnly, platform: state.platform, ...advancedFilters(state) };
     const result = arrangeHits(hits, arrange); if (state.fetched) state.page = result.page;
     if (result.matched) emptyFace = undefined;
     if (clearButton) clearButton.disabled = !filtersActive(state);
@@ -1682,7 +1722,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     return leaving;
   }
   /**
-   * The sidebar below the categories. 推荐 picks one of certified and official, with 新品 beside them on its own; 系列
+   * The sidebar below the categories. 支持平台 keeps the packages one platform can run (its row counts them; this
+   * computer's platform says so on hover); 推荐 picks one of certified and official, with 新品 beside them on its own; 系列
    * select and must all be on a package; 注意事项 only exclude, the plain ones (本地模型 and the like) last. Counts
    * are what the category and installation leave; an excluded row counts what it hides.
    */
@@ -1707,6 +1748,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       ...officialCount || state.officialOnly ? [badgeRow(state.officialOnly, 'cortico', S.officialRelease, S.officialHint, officialCount, pick('officialOnly'))] : [],
       ...newCount || state.newOnly ? [badgeRow(state.newOnly, 'sparkles', S.newLabel, S.newHint(marketIndex.newDays ?? 14), newCount, () => { state.newOnly = !state.newOnly; }, ' is-new')] : [],
     ];
+    const platforms = Object.keys(PLATFORM_ICONS).map(id => badgeRow(state.platform === id, PLATFORM_ICONS[id]!, platformName(id), id === platform ? S.thisPlatform : '',
+      hits.filter(hit => osAllowed(hit.os, id)).length, () => { state.platform = state.platform === id ? '' : id; }, ' is-platform'));
+    // Platforms are plain rows, grey until picked, not in the badges' colour.
+    for (const row of platforms) row.classList.remove('is-badge');
     const select = (id: string) => tagChip(id, { active: state.tags.includes(id), count: counts.get(id) ?? 0, onToggle: () => toggleTag(id), helpMark: true });
     // 注意事项: the row itself excludes; the eye at its end shows it.
     const exclude = (id: string) => {
@@ -1718,6 +1763,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     };
     const cautions = orderedTags([...new Set([...present.keys(), ...exclusions])]).filter(isExclusion);
     const groups: Array<[string, HTMLElement[]]> = [
+      [S.tagGroups.platforms, hits.length || state.platform ? platforms : []],
       [S.tagGroups.badges, recommended],
       [S.tagGroups.series, ids.filter(id => style(id) === 'official' && (counts.has(id) || state.tags.includes(id))).map(select)],
       [S.tagGroups.cautions, [...cautions.filter(id => style(id)), ...cautions.filter(id => !style(id))].map(exclude)],
@@ -1752,6 +1798,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       ...state.certifiedOnly ? [item(S.certified, drop(() => { state.certifiedOnly = false; }))] : [],
       ...state.officialOnly ? [item(S.officialRelease, drop(() => { state.officialOnly = false; }))] : [],
       ...state.newOnly ? [item(S.newLabel, drop(() => { state.newOnly = false; }))] : [],
+      ...state.platform ? [item(platformName(state.platform), drop(() => { state.platform = ''; }))] : [],
       ...state.tags.map(id => item(tagLabel(id) ?? id, drop(() => { state.tags = state.tags.filter(t => t !== id); }))),
       ...state.author.trim() ? [item(`${S.advancedAuthor}: ${state.author.trim()}`, drop(() => { state.author = ''; }))] : [],
       ...state.keyword.trim() ? [item(`${S.advancedKeyword}: ${state.keyword.trim()}`, drop(() => { state.keyword = ''; }))] : [],
@@ -1783,9 +1830,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     try {
       const data = await get<{ dir: string; platform?: string; extensions: ExtensionView[] }>('/api/extensions', { signal });
       if (signal.aborted || generation !== loadGeneration) return !signal.aborted;
-      installed = data.extensions; installedFetched = true; directory = data.dir; platform = data.platform ?? ''; listFeedback('');
-      renderRestart(); renderMarket(); restoreScroll(); workspace?.onChange(installed.filter(item => item.kind === kind || !item.kind)); return true;
-    } catch (error) { if (!signal.aborted && generation === loadGeneration) { installedFetched = true; listFeedback(S.listLoadFailed(errorText(error))); restoreScroll(); } return false; }
+      installed = data.extensions; directory = data.dir; platform = data.platform ?? ''; listFeedback('');
+      renderRestart(); renderMarket(); workspace?.onChange(installed.filter(item => item.kind === kind || !item.kind)); return true;
+    } catch (error) { if (!signal.aborted && generation === loadGeneration) listFeedback(S.listLoadFailed(errorText(error))); return false; }
   }
   async function checkUpdates() {
     if (signal.aborted) return;
@@ -1801,8 +1848,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const data = await get<{ hits: SearchHitView[]; partial?: boolean; registry?: string; index?: MarketIndexView }>(`/api/extensions/search?kind=${owner}`, { signal });
       if (signal.aborted || state.generation !== generation) return;
       registry = data.registry ?? ''; marketIndex = data.index ?? { tags: {} }; state.hits = data.hits; state.fetched = true;
-      message(owner, 'index', [data.partial ? S.partial : '', data.index?.error ? S.indexFailed(data.index.error) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); restoreScroll(); }
-    } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) { renderMarket(); restoreScroll(); } } }
+      message(owner, 'index', [data.partial ? S.partial : '', data.index?.error ? S.indexFailed(data.index.error) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); }
+    } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) renderMarket(); } }
   }
   async function loadRegistry() {
     try { registrySetting = await get<RegistryView>('/api/extensions/registry', { signal }); }
@@ -1841,8 +1888,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   }
   const isInstalled = (name: string) => installed.some(item => item.name === name && item.state !== 'removed');
   /**
-   * Before adding a package the index gives risk tags, wherever the add starts (a card, a page, a release, the manual
-   * install): the default warning dialog lists each tag with what it means and the index's note. True when there is
+   * Before adding a package the index gives risk tags, wherever in the market the add starts (a card, a page, an article,
+   * a release): the default warning dialog lists each tag with what it means and the index's note. True when there is
    * nothing to ask or the user goes ahead.
    */
   async function confirmRisk(name: string, owner: Category) {
@@ -1863,22 +1910,22 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * Installation checks the package kind before writing; install and delete take effect after restart.
    * Catalog operations show progress on the action button and errors beside `anchor`.
    */
-  async function operate(action: 'install' | 'delete', target: Target, owner: Category, anchor: Anchor, onFeedback?: (text: string) => void) {
+  async function operate(action: 'install' | 'delete', target: Target, owner: Category, anchor: Anchor, onFeedback?: (text: string) => void, opts: { manual?: boolean } = {}) {
     const identity = 'name' in target ? target.name : target.path; if (busy.has(identity)) return;
-    // Adding (not updating) a package by name: ask about its risk tags before anything starts.
-    if (action === 'install' && 'name' in target && !isInstalled(target.name) && !await confirmRisk(target.name, owner)) return;
-    if (busy.has(identity)) return;
+    // Adding (not updating) a package from the market: ask about its risk tags before anything starts. The manual
+    // install (a name or a folder the user typed) asks nothing.
+    if (action === 'install' && !opts.manual && 'name' in target && !isInstalled(target.name)) {
+      if (!await confirmRisk(target.name, owner) || busy.has(identity)) return;
+    }
     const actionLabel = action === 'delete' ? S.deletedAction : isInstalled(identity) ? S.updatedAction : S.installedAction;
     pendingProblems.delete('operation:' + identity); problems.hide();
-    let problem: string | undefined, declined = false;
+    let problem: string | undefined;
     busy.add(identity); renderRestart(); renderMarket(); onFeedback?.(S.progress(actionLabel, identity));
     try {
       let name = identity, version: string | undefined, resultKind: string | undefined;
       if (action === 'install') {
         const checked = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target, kind: owner }, { signal });
         ({ name, version, kind: resultKind } = checked);
-        // From a folder the name is known only now.
-        if ('path' in target && !isInstalled(checked.name) && !await confirmRisk(checked.name, owner)) { declined = true; return; }
         await post('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal });
       } else {
         await post('/api/extensions/uninstall', { name: identity }, { signal });
@@ -1892,7 +1939,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (!await load()) listFeedback(S.completed(actionLabel, name) + ' ' + listErrorText);
     } catch (error) { if (!signal.aborted) problem = errorText(error); }
     finally { busy.delete(identity); if (!signal.aborted) { renderRestart(); renderMarket(); } }
-    if (declined) onFeedback?.('');
     if (problem === undefined || signal.aborted) return;
     onFeedback?.('');
     controlProblem('operation:' + identity, () => {
@@ -1909,6 +1955,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     if (reason) { controlProblem('operation:' + name, anchor, reason); return; }
     await operate('delete', { name }, kind, anchor);
   }
+  /** When each detail box began to wait for its package; its first paint after a wait fades in (see renderDetail). */
+  const loadingSince = new WeakMap<HTMLElement, number>();
   /** The detail page's install control, repainted whenever the market's cards are. */
   const detailControls = new Map<HTMLElement, () => void>();
   /**
@@ -2002,16 +2050,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       let techTabs: HTMLElement | undefined;
       if (pages.length > 1) {
         const tab = pages.some(page => page.value === box.dataset.tab) ? box.dataset.tab! : 'info';
-        // On the page a switch folds the old panel shut and the new one open together, as the console's folds do,
-        // so the height moves smoothly instead of jumping.
+        // On the page a switch swaps the panels and eases the section from the old panel's height to the new one's: the
+        // page below moves once, one way. (Folding one shut while the other opens dips and comes back, which at the bottom
+        // of the page shakes it.)
         const show = (value: string, animate = false) => {
           if (animate && value === box.dataset.tab) return;
           box.dataset.tab = value;
-          for (const page of pages) {
-            const open = page.value === value;
-            if (animate) { if (open || !page.el.hidden) fold(page.el, open, { duration: cssMs(page.el, '--motion-base', 200), easing: 'ease' }); }
-            else page.el.hidden = !open;
-          }
+          const swap = () => { for (const page of pages) page.el.hidden = page.value !== value; };
+          const holder = pages[0]!.el.parentElement;
+          if (animate && holder) resize(holder, swap, { duration: cssMs(holder, '--motion-slow', 280), arriving: pages.filter(page => page.value === value).map(page => page.el) });
+          else swap();
         };
         const tabs = ui.segmented(pages.map(({ value, label }) => ({ value, label })), { value: tab, onSelect: value => show(value, page) });
         tabs.el.classList.add('extension-detail-tabs');
@@ -2070,7 +2118,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
             body = ui.h('div', 'extension-history-notes'); body.hidden = true; body.append(renderMarkdown(doc, notes));
             const toggle = ui.h('button', 'extension-history-version') as HTMLButtonElement; toggle.type = 'button'; toggle.setAttribute('aria-expanded', 'false');
             toggle.append(ui.h('code', '', release.version));
-            toggle.addEventListener('click', () => { body!.hidden = !body!.hidden; toggle.setAttribute('aria-expanded', String(!body!.hidden)); }, { signal });
+            toggle.addEventListener('click', () => { const open = toggle.getAttribute('aria-expanded') !== 'true'; fold(body!, open, { duration: cssMs(body!, '--motion-base', 200) }); toggle.setAttribute('aria-expanded', String(open)); }, { signal });
             label = toggle;
           }
           // Left the version over its date; right what can be done with it (or its state: current, incompatible).
@@ -2101,7 +2149,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const fold = ui.h('div', 'extension-page-fold'); fold.classList.toggle('is-open', introOpen); fold.append(intro);
         const more = ui.h('button', 'extension-page-more') as HTMLButtonElement; more.type = 'button'; more.hidden = true;
         const paintMore = () => { const open = fold.classList.contains('is-open'); more.textContent = open ? S.commentCollapse : S.commentExpand; more.setAttribute('aria-expanded', String(open)); };
-        more.addEventListener('click', () => { fold.classList.toggle('is-open'); paintMore(); }, { signal });
+        more.addEventListener('click', () => { resize(intro, () => fold.classList.toggle('is-open'), { duration: cssMs(intro, '--motion-slow', 280) }); paintMore(); }, { signal });
         paintMore();
         about.append(ui.h('h3', 'extension-page-heading', S.introduction), fold, more);
         parts.push(about);
@@ -2114,7 +2162,11 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         technicalHead.append(ui.h('h3', 'extension-page-heading', S.technicalInfo), ...techTabs ? [techTabs] : []);
         technical.append(technicalHead, ...switched.filter(node => node !== techTabs));
         parts.push(technical);
+        // The first paint after a wait the reader saw (past the page's own entrance) rises into place where the loading line
+        // was, instead of appearing at once.
+        const since = loadingSince.get(box); loadingSince.delete(box);
         box.replaceChildren(...parts);
+        if (since !== undefined && win.performance.now() - since > 150) for (const part of parts) rise(win, part, 12, 280);
         activeComment?.focus({ preventScroll: true });
         if (pageScroller) pageScroller.scrollTop = scrolled[0]!;
         return;
@@ -2138,11 +2190,14 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function factsRow(data: PackageDetailView, listed: SearchHitView | undefined, local: ExtensionView | undefined, item: ExtensionView | undefined, badgeList: HTMLElement[]) {
     // Every fact is two lines at most: its value, then a line of small type.
     const facts: Array<{ label: string; value: string | Node; sub?: string; title?: string; line?: boolean }> = [];
-    const author = item?.author ?? data.author ?? listed?.author;
-    if (author) {
-      // The first author large, the others under it.
-      const [first = author, ...rest] = authorNames(author);
-      facts.push({ label: S.authorLabel, value: first, line: true, ...rest.length ? { sub: rest.join(S.listSeparator), title: author } : {} });
+    // The first author large; under it the second, the second and third, or the second and how many more. Pointing at
+    // it lists everyone with their roles. Without an author field, the npm account that published the package.
+    const people = authorNames(item?.author ?? data.author ?? listed?.author ?? '');
+    const [first, ...rest] = people.length ? people : data.publisher ? [{ name: data.publisher }] : [];
+    if (first) {
+      const sub = rest.length > 2 ? S.authorsMore(rest[0]!.name, rest.length - 1) : rest.map(person => person.name).join(S.listSeparator);
+      const everyone = people.map(person => person.role ? `${person.role}${S.roleSeparator}${person.name}` : person.name).join(S.listSeparator);
+      facts.push({ label: S.authorLabel, value: first.name, line: true, ...sub ? { sub } : {}, ...people.length > 1 || first.role ? { title: everyone } : {} });
     }
     if (data.unpackedSize !== undefined) facts.push({ label: S.fieldSize, value: ui.fmt.bytes(data.unpackedSize), ...data.fileCount ? { sub: S.fileCount(data.fileCount) } : {} });
     const os = listed?.os ?? data.os;
@@ -2368,7 +2423,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', `${S.checkOk} · ${data.name}@${data.version} · ${data.kind}`); } catch (error) { if (revision === inputRevision && !signal.aborted) problems.show(check, errorText(error)); } finally { lock.dispose(); } } });
     const install = ui.button(S.install, { variant: 'primary', onClick: async () => {
       const lock = ui.disable(install, check, input, folder, ...source.el.querySelectorAll<HTMLButtonElement>('button'));
-      try { await operate('install', target(), owner, () => panel.querySelector('.extension-manual-install'), text => message(owner, 'manual', text)); }
+      try { await operate('install', target(), owner, () => panel.querySelector('.extension-manual-install'), text => message(owner, 'manual', text), { manual: true }); }
       catch (error) { if (!signal.aborted) problems.show(install, errorText(error)); }
       finally { lock.dispose(); }
     } });
@@ -2464,7 +2519,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       });
       installation.el.classList.add('world-catalog-installation');
       side.append(installation.el, tagBar);
-      const manualFold = ui.h('details', 'world-manual') as HTMLDetailsElement; manualFold.addEventListener('toggle', showProblems, { signal }); manualFold.append(ui.h('summary', '', S.manual), manual.body);
+      const manualFold = ui.h('details', 'world-manual') as HTMLDetailsElement; manualFold.addEventListener('toggle', showProblems, { signal }); manualFold.append(ui.h('summary', '', S.manual), manual.body); foldDetails(manualFold, manual.body);
       manualFold.open = manualOpen;
       scrollRoot.replaceChildren(messageNodes.list, activeBar, marketGrid, marketPager, manualFold);
       body.append(side, scrollRoot);
@@ -2488,8 +2543,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       wheelInto(scrollRoot, event);
     }, { passive: false, signal });
     narrowFilters?.addEventListener('change', () => syncFilterLayout?.(), { signal });
-    scrollRoot.addEventListener('scroll', save, { signal, passive: true }); lifecycle.add(save);
-    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) root.addEventListener(event, () => { restoringScroll = false; }, { signal, passive: true });
+    lifecycle.add(save);
+    // Kept by the card at the top (the results draw in stages); a filter or the search, outside the list, also ends the wait.
+    scrollKeeper = keepScroll(scrollRoot, `catalog:${kind}`, signal, { within: root, anchor: { selector: ':scope .extension-market-card[data-name]', key: card => card.dataset.name } });
     // 只看宽度变化
     let panelWidth = panel.clientWidth;
     if (typeof win.ResizeObserver === 'function') { const observer = new win.ResizeObserver(() => {
@@ -2505,7 +2561,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const own = revealEnd = until;
     const over = () => { if (revealEnd === own) revealEnd = undefined; };
     if (own) void own.then(over, over);
-    restoreScroll(); renderInView(until); showProblems();
+    scrollKeeper?.restore(); renderInView(until); showProblems();
     // Whether a provider is in use depends on the connections under Settings, which may have changed.
     if (kind === 'provider') void load();
   };

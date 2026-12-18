@@ -430,6 +430,21 @@ describe('installation feedback', () => {
     expect([...fact('平台').querySelectorAll('.extension-fact-platform')].map(mark => mark.getAttribute('aria-label'))).toEqual(['Windows', 'macOS']);
     expect(fact('平台').querySelector('.extension-fact-value').textContent).toBe('');
   });
+  it('splits an author field only where it surely separates people, and sums up a long list', async () => {
+    stub({ detail: { ...DETAIL, author: 'Acme Studio, Inc. & 甲、原版：乙；丙 / 丁、甲' } });
+    const { root } = mount(); await flush();
+    const cell = [...(await detail(root)).querySelectorAll('.extension-fact')].find(node => node.querySelector('.extension-fact-label').textContent === '作者');
+    // The company suffix stays in the name, the role leaves it, and 甲 counts once.
+    expect(cell.querySelector('.extension-fact-value').textContent).toBe('Acme Studio, Inc.');
+    expect(cell.querySelector('.extension-fact-sub').textContent).toBe('甲 和另外 3 位');
+    expect(cell.title).toBe('Acme Studio, Inc.、甲、原版：乙、丙、丁');
+  });
+  it('names the npm publisher when the package gives no author', async () => {
+    stub({ detail: { ...DETAIL, author: undefined, publisher: 'npm-person' } });
+    const { root } = mount(); await flush();
+    const cell = [...(await detail(root)).querySelectorAll('.extension-fact')].find(node => node.querySelector('.extension-fact-label').textContent === '作者');
+    expect(cell.querySelector('.extension-fact-value').textContent).toBe('npm-person');
+  });
   it('a market detail that fails to load shows the error on its page and leaves the list intact', async () => {
     stub({ detailStatus: 502 });
     const { root } = mount();
@@ -844,6 +859,13 @@ describe('extension card and history controls', () => {
     expect([...document.querySelectorAll('.extension-version-action')].map(action => action.dataset.version)).toEqual(['3.1.0', '3.0.0']);
     expect(document.body.textContent).not.toContain('0.0.0-stage');
   });
+  it('shows 0.0.0-stage while it is the latest version', async () => {
+    stub({ detail: { ...DETAIL, version: '0.0.0-stage', versionCount: 1, history: [{ version: '0.0.0-stage', date: '2026-06-01T00:00:00.000Z' }] } });
+    const { root } = mount(); await flush();
+    filterMarket(root, 'found');
+    cardOf(root, 'found-mod').click(); await flush();
+    expect([...document.querySelectorAll('.extension-version-action')].map(action => action.dataset.version)).toEqual(['0.0.0-stage']);
+  });
 });
 
 describe('provider connection cards', () => {
@@ -995,15 +1017,17 @@ describe('provider page tabs', () => {
     expect(market.querySelector('.extension-get').getAttribute('aria-label')).toBe('已安装');
     expect(market.querySelector('.extension-restart').hidden).toBe(false);
   });
-  it('restores the catalog scroll when search finishes while Settings is visible', async () => {
+  it('restores the catalog scroll kept this session when the market shows again', async () => {
     stub(); const fetch = globalThis.fetch; let finish;
     vi.stubGlobal('fetch', (url, init) => String(url).startsWith('/api/extensions/search') ? new Promise(resolve => { finish = resolve; }) : fetch(url, init));
-    sessionStorage.setItem('cortico.extensions.v3:' + location.origin, JSON.stringify({ provider: { scroll: 240 } }));
+    sessionStorage.setItem('coopanion.places.scroll.v1', JSON.stringify({ 'catalog:provider': { top: 240 } }));
     const { ctx, root } = await openProviders(); await navigate(ctx, 'market'); await navigate(ctx);
     finish(new Response(JSON.stringify({ hits: [] }), { status: 200 })); await flush();
     const scroller = root.querySelector('.world-catalog-scroll');
-    expect(scroller.scrollTop).toBe(0);
     await navigate(ctx, 'market'); expect(scroller.scrollTop).toBe(240);
+    // Scrolling records the new place for the next visit.
+    scroller.dispatchEvent(new Event('wheel', { bubbles: true })); scroller.scrollTop = 90; scroller.dispatchEvent(new Event('scroll'));
+    expect(JSON.parse(sessionStorage.getItem('coopanion.places.scroll.v1'))['catalog:provider'].top).toBe(90);
   });
   it('hides the market without the extensions capability, including a direct URL', async () => {
     stub();
@@ -1022,6 +1046,17 @@ describe('World library and catalog', () => {
     const context = mkCtx(caps); lives.push(context.lifecycle);
     mountWorlds(context.ctx); await flush(); return context;
   }
+  it('returns the 扩展市场 tab to the section it was left on after a trip to My World', async () => {
+    const { root, ctx } = await openWorlds();
+    ctx.router.navigate(['world'], { view: 'market', section: 'charts' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    // My World has no cart: it lists the downloads waiting for the restart itself.
+    expect(root.querySelector('.world-cart').hidden).toBe(true);
+    [...root.querySelectorAll('.pagetabs button')].find(node => node.textContent.trim() === '扩展市场').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(ctx.router.route.query).toEqual({ view: 'market', section: 'charts' });
+    expect(root.querySelector('.world-cart').hidden).toBe(false);
+  });
   it('keeps an updated World that still runs in its place, with an icon that names the versions and offers the restart', async () => {
     const updated = { ...LIST.extensions[0], installedVersion: '1.1.0', state: 'pending-restart' };
     const { root, ctx } = await openWorlds({ list: { ...LIST, extensions: [updated] } });
@@ -1470,6 +1505,20 @@ describe('World library and catalog', () => {
     root.querySelector('.world-market [aria-label="清除筛选"]').click(); await flush();
     expect(root.querySelectorAll('.world-catalog .extension-market-card')).toHaveLength(2);
     expect(category('all').getAttribute('aria-pressed')).toBe('true');
+  });
+  it('filters by platform from 支持平台, the first group, and names the pick above the list', async () => {
+    const hits = [{ ...HITS.hits[0], os: ['win32'] }, { ...HITS.hits[1], os: ['!win32'] }];
+    const { root } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const labels = [...root.querySelectorAll('.world-catalog-filters .extension-tagbar-label')].map(label => label.textContent);
+    expect(labels[0]).toBe('支持平台');
+    const row = name => [...root.querySelectorAll('.world-catalog-filters .extension-tag.is-platform')].find(node => node.textContent.startsWith(name));
+    expect(['Windows', 'macOS', 'Linux'].map(name => row(name).querySelector('.extension-tag-count').textContent)).toEqual(['1', '1', '1']);
+    row('macOS').click(); await flush();
+    expect([...root.querySelectorAll('.world-catalog .extension-market-card')].map(card => card.dataset.name)).toEqual([HITS.hits[1].name]);
+    expect(row('macOS').getAttribute('aria-pressed')).toBe('true');
+    expect([...root.querySelectorAll('.extension-active-item')].map(node => node.textContent)).toContain('macOS');
+    row('macOS').click(); await flush();
+    expect(root.querySelectorAll('.world-catalog .extension-market-card')).toHaveLength(2);
   });
   it('shows a sidebar tag without a hint in full on hover only while a word of it is cut', async () => {
     const index = { tags: { lengthy: { label: 'Lengthy caution', style: 'notice' } } };
@@ -2218,15 +2267,12 @@ describe('risk warning before adding', () => {
     control().click(); await flush(); press('仍要添加'); await flush();
     expect(added().map(call => call.body)).toEqual([{ name: 'found-mod', version: '3.1.0' }]);
   });
-  it('asks the same before a manual install by name', async () => {
+  it('asks nothing before a manual install, even of a package with risk tags', async () => {
     stub({ hits }); const { root } = mount(); await flush();
     const fold = root.querySelector('.world-manual'); fold.open = true; fold.dispatchEvent(new Event('toggle'));
     const input = root.querySelector('.world-manual input'); input.value = 'found-mod'; input.dispatchEvent(new Event('input'));
     root.querySelector('.extension-manual-install').click(); await flush();
-    expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
-    press('取消'); await flush();
-    expect(calls.some(call => call.url === '/api/extensions/check')).toBe(false);
-    root.querySelector('.extension-manual-install').click(); await flush(); press('仍要添加'); await flush();
+    expect(document.querySelector('.modal')).toBe(null);
     expect(added()).toHaveLength(1);
   });
   it('asks once, with the risk warning, when adding an earlier release of a package not yet installed', async () => {

@@ -4,6 +4,7 @@
  */
 import { icon } from '../../../../base/ui/icons.ts';
 import { motionLevel } from '../../../../base/motion.ts';
+import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { S } from './strings.ts';
 
 /**
@@ -18,24 +19,32 @@ export function rise(win: Window, el: HTMLElement, from: number, duration: numbe
 }
 
 /**
- * 整层进场：底色原地很快变成不透明，一下子把底下的页面整块盖住(底色要是跟着升，顶上那一条会最后才被盖住，
- * 底下紧贴页签栏的标题看着像压在这一页上面);上面的东西(返回按钮、内容)从下面升上来、渐显，
- * `parts` 是比它们再晚一点到的内容。
+ * 底色渐显渐隐的时长和曲线：storefront.css 的 `--sf-sheet-fade`、`--sf-sheet-ease`,和发现页背景渗透的亮灭同一套，
+ * 底色盖住页签栏下面多少，页签栏上面的渗透就淡掉多少。
+ */
+function sheetFade(sheet: HTMLElement): KeyframeAnimationOptions {
+  const style = sheet.ownerDocument.defaultView!.getComputedStyle(sheet);
+  return { duration: cssMs(sheet, '--sf-sheet-fade', 240), easing: style.getPropertyValue('--sf-sheet-ease').trim() || 'cubic-bezier(.2,0,0,1)' };
+}
+
+/**
+ * 整层进场：底色原地渐显(底色要是跟着升，顶上那一条会最后才被盖住，底下紧贴页签栏的标题看着像压在这一页上面),
+ * 起步快，很快把底下的页面盖住；上面的东西(返回按钮、内容)从下面升上来、渐显，`parts` 是比它们再晚一点到的内容。
  */
 export function sheetIn(win: Window, sheet: HTMLElement, parts: Iterable<HTMLElement>) {
   if (motionLevel(win) === 'low' || !sheet.animate) return;
   const layers = [...sheet.children] as HTMLElement[];
   // 退场到一半又打开：先停掉还在往下落的
   for (const layer of layers) for (const running of layer.getAnimations()) running.cancel();
-  sheet.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, easing: 'cubic-bezier(.4,0,.2,1)' });
+  sheet.animate([{ opacity: 0 }, { opacity: 1 }], sheetFade(sheet));
   for (const layer of layers) rise(win, layer, 40, 300);
   for (const part of parts) rise(win, part, 16, 280, 40);
 }
 
-/** 整层退场：底色原地淡出，上面的东西往下落一点。动效为「低」时返回 `undefined`,调用方直接收起。 */
+/** 整层退场：底色原地淡出(和渗透亮回来同一套时长、曲线),上面的东西往下落一点。动效为「低」时返回 `undefined`,调用方直接收起。 */
 export function sheetOut(win: Window, sheet: HTMLElement): Animation | undefined {
   if (motionLevel(win) === 'low' || !sheet.animate) return undefined;
-  const timing = { duration: 170, easing: 'cubic-bezier(.4,0,1,1)' };
+  const timing = sheetFade(sheet);
   if (motionLevel(win) === 'high') for (const layer of sheet.children) (layer as HTMLElement).animate([{ transform: 'none' }, { transform: 'translateY(24px)' }], timing);
   return sheet.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: 'forwards' });
 }

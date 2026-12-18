@@ -17,6 +17,7 @@ import { CHART_KINDS, certified, chart, newPicks, recentUpdates, type ChartKind,
 import { collections, heroStories, heroes, stories, type ArticleBlock } from './editorial.ts';
 import { CATEGORY_TONES, categoryArt } from './category-art.ts';
 import { pageSheet } from './sheet.ts';
+import { keepScroll } from '../../../../base/places.ts';
 
 type Section = 'discover' | 'categories' | 'charts' | 'all';
 const SECTIONS: readonly { id: Section; icon: ConsoleIconName }[] = [
@@ -78,6 +79,12 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     navButtons.set(id, button); nav.append(button);
   }
   stage.append(...Object.values(pages));
+  // 每页的滚动位置在本次窗口会话里记着：切到别的页签、别的页面再回来，回到原处(base/places.ts)
+  const scrolls = {
+    discover: keepScroll(pages.discover, 'market:discover', signal),
+    categories: keepScroll(pages.categories, 'market:categories', signal),
+    charts: keepScroll(pages.charts, 'market:charts', signal),
+  };
   root.append(stage);
   // 「正在发生」的文章：盖在页面区上面的整页(sheet.ts),路由里带 `story=` 时打开；返回和 Esc 退回上一篇
   const reader = pageSheet(doc, signal, root, 'sf-story-reader', { onToggle: open => { if (!open) playMedia(); }, onBack: () => leaveStory() });
@@ -148,14 +155,17 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     nav.hidden = !shown;
     queueGlow(); playMedia();
     if (!shown) return;
-    const next: Section = isSection(router.route.query.section) ? router.route.query.section : 'discover';
-    const kind: ChartKind = isChart(router.route.query.chart) ? router.route.query.chart : 'hot';
-    const changed = next !== section || kind !== chartKind;
-    if (changed && next === 'charts' && isChart(router.route.query.chart)) chartScroll = true;
-    section = next; chartKind = kind;
+    const { chart, ...rest } = router.route.query;
+    const next: Section = isSection(rest.section) ? rest.section : 'discover';
+    const changed = next !== section;
+    // `chart=` (from a 「查看榜单」 link) asks to show that chart once: the page scrolls there, and the address drops it, so
+    // coming back later keeps the place the user scrolled to instead of jumping to the chart again.
+    const toChart = next === 'charts' && isChart(chart);
+    if (toChart) { chartKind = chart; chartScroll = true; router.replace(['world'], rest); }
+    section = next;
     for (const [id, button] of navButtons) button.setAttribute('aria-current', id === next ? 'page' : 'false');
     for (const [id, page] of Object.entries(pages)) page.hidden = id !== next;
-    if (changed) draw(true);
+    if (changed || toChart) draw(true);
     syncReader();
   }
   lifecycle.own(router.onChange(sync));
@@ -671,7 +681,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const target = content.querySelector<HTMLElement>(`[data-chart="${chartKind}"]`);
       const scroll = (tries: number) => {
         if (!target?.isConnected || !chartScroll) return;
-        if (page.clientHeight) { chartScroll = false; target.scrollIntoView({ block: 'start' }); }
+        if (page.clientHeight) { chartScroll = false; target.scrollIntoView({ block: 'start' }); scrolls.charts.hold(); }
         else if (tries) win.requestAnimationFrame(() => scroll(tries - 1));
       };
       scroll(60);

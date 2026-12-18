@@ -36,11 +36,11 @@ export interface FoldOptions {
  * a pixel as a whole one), and the far margin gives their width back instead. With low motion it
  * only toggles `hidden`.
  */
-export function fold(el: HTMLElement, open: boolean, opts: FoldOptions = {}): void {
+export function fold(el: HTMLElement, open: boolean, opts: FoldOptions = {}): Animation | undefined {
   const { axis = 'y', duration = 170, easing = 'cubic-bezier(.32,.72,0,1)', shift = 0, hide = true, clip = true, fade = true } = opts;
   const win = el.ownerDocument.defaultView;
   for (const running of el.getAnimations?.() ?? []) running.cancel();
-  if (motionLevel(win) === 'low' || !el.animate) { if (hide) el.hidden = !open; return; }
+  if (motionLevel(win) === 'low' || !el.animate) { if (hide) el.hidden = !open; return undefined; }
   el.hidden = false;
   const style = win!.getComputedStyle(el);
   const [size, min, sides] = axis === 'y' ? ['height', 'min-height', ['top', 'bottom']] as const : ['width', 'min-width', ['left', 'right']] as const;
@@ -59,6 +59,46 @@ export function fold(el: HTMLElement, open: boolean, opts: FoldOptions = {}): vo
   const motion = el.animate(open ? [none, full] : [full, none], { duration, easing, fill: !open && !hide ? 'forwards' : 'none' });
   const restore = () => { if (clip) el.style.overflow = overflow; };
   void motion.finished.then(() => { restore(); if (!open && hide) el.hidden = true; }, restore);
+  return motion;
+}
+
+const resizeOverflow = new WeakMap<HTMLElement, string>();
+
+export interface ResizeOptions {
+  duration?: number;
+  easing?: string;
+  /** What `change` brought in: it fades in as the box grows or shrinks to it. */
+  arriving?: Iterable<HTMLElement>;
+}
+
+/**
+ * Makes `change` (new content, a panel swapped, a clamp lifted or put back) ease `el`'s height from what it was to
+ * what it becomes, so what follows moves once and in one direction: nothing jumps, and a swap of two panels does not
+ * dip and come back (which, at the bottom of a scrolled page, shakes the whole page). A clamp (`max-height`) is lifted
+ * while it runs, so a box folding back to its clamp shrinks to it too. Interrupted, it carries on from the height it had
+ * reached. With low motion only `change` runs.
+ */
+export function resize(el: HTMLElement, change: () => void, opts: ResizeOptions = {}): void {
+  const { duration = 200, easing = 'cubic-bezier(.32,.72,0,1)', arriving = [] } = opts;
+  const win = el.ownerDocument.defaultView;
+  const from = el.getBoundingClientRect().height;
+  for (const running of el.getAnimations?.() ?? []) if (running.id === 'resize') running.cancel();
+  change();
+  if (motionLevel(win) === 'low' || !el.animate) return;
+  const to = el.getBoundingClientRect().height;
+  if (Math.abs(to - from) >= .5) {
+    // The box's own overflow, kept from before the first of resizes that interrupt one another.
+    if (!resizeOverflow.has(el)) resizeOverflow.set(el, el.style.overflow);
+    el.style.overflow = 'hidden';
+    const box = (height: number): Keyframe => ({ height: `${height}px`, minHeight: '0px', maxHeight: 'none' });
+    const motion = el.animate([box(from), box(to)], { id: 'resize', duration, easing });
+    const restore = () => {
+      if (el.getAnimations().some(running => running.id === 'resize' && running !== motion) || !resizeOverflow.has(el)) return;
+      el.style.overflow = resizeOverflow.get(el)!; resizeOverflow.delete(el);
+    };
+    void motion.finished.then(restore, restore);
+  }
+  for (const part of arriving) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(.4,0,.2,1)' });
 }
 
 export interface SlideOptions extends KeyframeAnimationOptions {

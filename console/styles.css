@@ -2033,15 +2033,15 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 /* The rail keeps one avatar node per World.
    --world-inset is the distance from the slot edge to the page content box, resolved once on the workspace. */
 @property --world-inset{syntax:'<length>';inherits:true;initial-value:0px}
-.featureslot-world>.world-workspace{--world-rail-width:72px;--world-gap:20px;--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));--world-entry-width:100cqw;--world-duration:290ms;--world-easing:var(--motion-out);interpolate-size:allow-keywords;position:relative;container-type:inline-size;display:block;flex:1;min-height:0;max-width:none;padding:0 var(--world-inset)}
+.featureslot-world>.world-workspace{--world-rail-width:72px;--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));--world-entry-width:100cqw;position:relative;container-type:inline-size;display:block;flex:1;min-height:0;max-width:none;padding:0 var(--world-inset)}
 .world-library{display:flex;flex-direction:column;min-height:0;height:100%;width:100%}
 /* 4px of room on the left (given back by the margin) so a focused field there shows its whole ring. */
-.world-library-list{overflow-anchor:none;flex:1;min-height:0;width:calc(100% + var(--world-inset) + 4px);margin-left:-4px;padding-left:4px;margin-right:calc(-1 * var(--world-inset));padding-right:calc(var(--world-inset) - 10px);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding-bottom:24px;transition:width var(--world-duration) var(--world-easing),padding var(--world-duration) var(--world-easing)}
-.world-library-heading{height:auto;margin:2px 0 12px;font:600 15px/1.4 var(--sans);letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:height var(--world-duration) var(--world-easing),margin var(--world-duration) var(--world-easing),opacity var(--motion-fast)}
+.world-library-list{overflow-anchor:none;flex:1;min-height:0;width:calc(100% + var(--world-inset) + 4px);margin-left:-4px;padding-left:4px;margin-right:calc(-1 * var(--world-inset));padding-right:calc(var(--world-inset) - 10px);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding-bottom:24px}
+.world-library-heading{height:auto;margin:2px 0 12px;font:600 15px/1.4 var(--sans);letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .world-pending-list,.world-ready-list{display:flow-root}
-.world-pending-group{width:var(--world-entry-width);padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--line);transition:width var(--world-duration) var(--world-easing),padding var(--world-duration) var(--world-easing),margin var(--world-duration) var(--world-easing)}
+.world-pending-group{width:var(--world-entry-width);padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--line)}
 .world-pending-group[hidden],.world-ready-group[hidden]{display:none}
-.world-library-entry{position:relative;display:grid;grid-template-columns:var(--world-rail-width) calc(var(--world-entry-width) - var(--world-rail-width) - 2px);grid-template-rows:minmax(0,1fr);width:var(--world-entry-width);height:auto;min-height:64px;margin-bottom:8px;border:1px solid var(--border);border-radius:12px;background:var(--sheet);overflow:clip;overflow-clip-margin:6px;transition:width var(--world-duration) var(--world-easing),height var(--world-duration) var(--world-easing),min-height var(--world-duration) var(--world-easing),margin var(--world-duration) var(--world-easing),background-color 80ms,border-color 80ms}
+.world-library-entry{position:relative;display:grid;grid-template-columns:var(--world-rail-width) calc(var(--world-entry-width) - var(--world-rail-width) - 2px);grid-template-rows:minmax(0,1fr);width:var(--world-entry-width);height:auto;min-height:64px;margin-bottom:8px;border:1px solid var(--border);border-radius:12px;background:var(--sheet);overflow:clip;overflow-clip-margin:6px;transition:background-color 80ms,border-color 80ms}
 /* The avatar centres on its row, however tall: the row's one grid track follows the row's height rather than its content's. */
 .world-library-item{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0;padding:0 4px;border:0;border-radius:12px;background:transparent;color:var(--ink-soft);cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* App icons: one rounded tile with a hairline edge, a soft drop shadow and a faint top light. */
@@ -2050,7 +2050,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 /* In dark mode the top light is a hint only, so the tiles stay flat against the dark surface. */
 :root[data-color-mode="dark"] :is(.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar)::after{background:linear-gradient(180deg,rgb(255 255 255/.05),rgb(255 255 255/0) 40%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.08)}
 :root[data-color-mode="dark"] :is(.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar){box-shadow:0 0 0 .5px var(--icon-edge),0 2px 6px -3px rgb(0 0 0/.5)}
-.world-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;color:var(--ink-soft);transition:transform var(--motion-fast) var(--world-easing),outline-color var(--motion-fast)}
+.world-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;color:var(--ink-soft);transition:transform var(--motion-fast) var(--motion-out),outline-color var(--motion-fast)}
 .world-avatar img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-fit:cover}
 /* Without its own icon a package shows the Cortico mark on the plain tile, framed like every other icon. */
 :is(.world-catalog,.sf-stage) .extension-avatar-default{background:none}
@@ -2074,7 +2074,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-library-item:focus-visible{outline:none}
 .world-library-item:focus-visible .world-avatar{outline:2px solid var(--accent);outline-offset:3px}
 .world-blade:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:0 11px 11px 0}
-.world-restart-row{display:flex;align-items:center;gap:12px;width:var(--world-entry-width);height:auto;margin-top:8px;transition:width var(--world-duration) var(--world-easing),height var(--world-duration) var(--world-easing),margin var(--world-duration) var(--world-easing),opacity var(--motion-fast)}
+.world-restart-row{display:flex;align-items:center;gap:12px;width:var(--world-entry-width);height:auto;margin-top:8px}
 .world-restart-row:has(.extension-restart[hidden]){display:none}
 .world-restart-note{font-size:12px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity var(--motion-fast)}
 .world-restart-footer{flex:none;position:relative;min-width:var(--world-rail-width);padding:0}
@@ -2089,8 +2089,9 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-restart-footer .extension-restart[hidden]{display:none}
 .world-pane{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0}
 .world-pane[hidden]{display:none}
-/* Clipped, but with room for a focused field's ring (2px outline, 2px off) at the edges: the toolbar sits at its top. */
-.world-market{z-index:2;position:absolute;left:calc(var(--world-inset) + var(--world-rail-width) + var(--world-gap));right:0;top:0;bottom:0;overflow:clip;overflow-clip-margin:4px;padding-left:24px;border-left:1px solid var(--line)}
+/* The market fills the workspace; its content insets by --world-inset, and the hero's page buttons sit in the margins.
+   Clipped, but with room for a focused field's ring (2px outline, 2px off) at the edges: the toolbar sits at its top. */
+.world-market{z-index:2;position:absolute;inset:0;overflow:clip;overflow-clip-margin:4px}
 .world-blade.is-configurable{cursor:pointer}
 .world-library-entry:has(.world-blade.is-configurable:hover){border-color:var(--line-strong)}
 /* Fixed column widths keep state, lamps and actions aligned from row to row. */
@@ -2190,6 +2191,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 /* 新品 in the sidebar is a plain row like 认证 and 官方: its card badge's tint must not carry over. */
 .world-catalog-filters .extension-tag.is-badge.is-new:not(.is-active){background:transparent}
 .world-catalog-filters .extension-tag.is-badge.is-new:not(.is-active):hover{background:var(--hover)}
+/* 支持平台: the platform's mark before its name, the size of the badges' marks. */
+.world-catalog-filters .extension-tag.is-platform>.icon{width:13px;height:13px}
 /* 注意事项 keep their count where every other row has it. Hovering one shows a grey eye in the count's place; an
    excluded row shows the crossed-out eye there and no count, its name struck through. */
 .world-catalog-filters .extension-tag.is-exclusion{position:relative}
@@ -2304,8 +2307,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
   .extension-get{right:14px}
 }
 @media(max-width:760px){
-  .featureslot-world>.world-workspace{--world-rail-width:64px;--world-gap:12px}
-  .world-market{padding-left:16px}
+  .featureslot-world>.world-workspace{--world-rail-width:64px}
   .world-catalog-body{flex-direction:column}
   .world-catalog-filters{width:auto;max-height:170px;margin-bottom:10px;padding-right:var(--world-inset);flex:0 0 auto}
   .world-catalog-categories{flex-direction:row;flex-wrap:wrap;gap:4px;margin-bottom:8px;padding-bottom:8px}
@@ -2319,10 +2321,9 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
   .world-blade-actions>button{grid-column:auto}
 }
 /* While the window is resized the rows take each size at once. */
-.world-workspace[data-resizing] :is(.world-library-list,.world-library-entry,.world-pending-group,.world-restart-row,.world-library-tools,.world-group-head,.world-group-list){transition:none}
-:where(:root[data-motion="low"]) {.world-library-entry,.world-library-list,.world-library-heading,.world-pending-group,.world-avatar{transition:none}.world-library-item:is(:hover,:focus-visible,:active) .world-avatar{transform:none}}
+:where(:root[data-motion="low"]) {.world-library-entry,.world-group,.world-avatar{transition:none}.world-library-item:is(:hover,:focus-visible,:active) .world-avatar{transform:none}}
 /* Its fields fill it edge to edge; the clip leaves room for their focus ring. */
-.world-library-tools{flex:none;display:flex;align-items:center;gap:8px;width:var(--world-entry-width);height:auto;margin:0 0 12px;overflow:clip;overflow-clip-margin:4px;transition:height var(--world-duration) var(--world-easing),margin var(--world-duration) var(--world-easing),opacity var(--motion-fast)}
+.world-library-tools{flex:none;display:flex;align-items:center;gap:8px;width:var(--world-entry-width);height:auto;margin:0 0 12px;overflow:clip;overflow-clip-margin:4px}
 .world-library-tools input[type=search]{flex:0 1 240px;min-width:120px}
 .world-library-tools select{width:auto}
 .world-library-tools>.btn{margin-left:auto;min-height:32px;font-size:12px}
@@ -2337,7 +2338,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-workspace[data-view=mine] .is-filtered-out{display:none}
 /* Groups: a header row, then its rows. */
 .world-ready-group{position:relative}
-.world-group-head{display:flex;align-items:center;gap:2px;width:var(--world-entry-width);height:36px;margin:4px 0 6px;padding:0 4px 0 0;border-radius:8px;transition:height var(--world-duration) var(--world-easing),margin var(--world-duration) var(--world-easing),opacity var(--motion-fast),background-color var(--motion-fast)}
+.world-group-head{display:flex;align-items:center;gap:2px;width:var(--world-entry-width);height:36px;margin:4px 0 6px;padding:0 4px 0 0;border-radius:8px;transition:background-color var(--motion-fast)}
 .world-group-head.is-movable{cursor:grab}
 .world-group-head.is-drop-target{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .world-group-toggle{display:flex;align-items:center;gap:8px;min-width:0;height:100%;padding:0 8px 0 6px;border:0;border-radius:8px;background:transparent;font:600 13px/1 var(--sans);color:var(--ink-soft);cursor:pointer}
@@ -2351,8 +2352,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-group-head:is(:hover,:focus-within) .world-group-action{opacity:1}
 .world-group-head input.world-group-rename{width:240px}
 /* flow-root keeps the last row's margin inside the list, so the animated height ends where height:auto lands. */
-.world-group-list{display:flow-root;height:auto;overflow:clip;overflow-clip-margin:8px;transition:height var(--world-duration) var(--world-easing),opacity var(--motion-base)}
-.world-workspace[data-view=mine] .world-group.is-collapsed .world-group-list{height:0;opacity:0}
+.world-group-list{display:flow-root;overflow:clip;overflow-clip-margin:8px}
+.world-group-list[hidden]{display:none}
 /* The dragged element's place, wherever it would land: an empty outline the size of the element. */
 .world-library-entry.is-dragging,.world-group.is-dragging{border:1px dashed var(--line-strong);border-radius:12px;background:transparent}
 :is(.world-library-entry,.world-group).is-dragging>*{visibility:hidden}
@@ -2360,8 +2361,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 html.is-list-dragging,html.is-list-dragging *{cursor:none!important;user-select:none}
 .world-drag-copy{position:absolute;left:0;z-index:20;margin:0;border-radius:10px;background:var(--sheet);box-shadow:0 0 0 1px var(--line),0 14px 30px -14px var(--shadow-strong);pointer-events:none;transition:none;opacity:1}
 /* Ungrouped rows after a group start below a divider, so an expanded group's end stays visible. */
-.world-group{transition:padding var(--world-duration) var(--world-easing),margin var(--world-duration) var(--world-easing),border-color var(--motion-fast);border-bottom:1px solid transparent}
-.world-workspace[data-view=mine] .world-group:has(+ .world-library-entry:not(.motion-ghost)){width:var(--world-entry-width);padding-bottom:6px;margin-bottom:14px;border-bottom-color:var(--line)}
+.world-group{transition:border-color var(--motion-fast);border-bottom:1px solid transparent}
+.world-group:has(+ .world-library-entry:not(.motion-ghost)){width:var(--world-entry-width);padding-bottom:6px;margin-bottom:14px;border-bottom-color:var(--line)}
 /* Cards past the first screen skip rendering until scrolled to, so showing the market lays out only
    the cards in view. Cards are marked is-in-view to render at once: right after a re-render, and while
    the market slides in. A re-rendered card's placeholder takes its predecessor's height (inline). */
