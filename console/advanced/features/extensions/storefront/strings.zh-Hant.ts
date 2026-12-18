@@ -33,7 +33,6 @@ export const S: Partial<typeof en> = {
   back: '返回',
   updateNotes: '這一版具體改了什麼，寫在詳情頁的「更新說明」裡。',
   fallbackHero: {
-    author: 'Coopanion',
     eyebrow: "Cortico 擴充市場",
     title: "讓 Coo 學會新本事",
     subtitle: "社群寫的擴充都在這裡。你的擴充也可以上頭圖和文章。",

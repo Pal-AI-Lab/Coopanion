@@ -33,7 +33,6 @@ export const S: Partial<typeof en> = {
   back: '戻る',
   updateNotes: 'このバージョンの変更点は、詳細ページの更新履歴に書かれています。',
   fallbackHero: {
-    author: 'Coopanion',
     eyebrow: "Cortico 拡張マーケット",
     title: "Coo に新しいことを教えよう",
     subtitle: "コミュニティが作った拡張はここに集まっています。あなたの拡張もトップや記事に載せられます。",

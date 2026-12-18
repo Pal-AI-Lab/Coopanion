@@ -33,7 +33,6 @@ export const S: Partial<typeof en> = {
   back: 'Voltar',
   updateNotes: 'O que mudou nesta versão está nas notas da versão, na página de detalhes.',
   fallbackHero: {
-    author: 'Coopanion',
     eyebrow: "Mercado de extensões do Cortico",
     title: "Ensine algo novo ao Coo",
     subtitle: "As extensões da comunidade estão aqui, e a sua também pode ganhar destaque.",

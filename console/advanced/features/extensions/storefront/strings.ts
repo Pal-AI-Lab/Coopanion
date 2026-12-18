@@ -43,7 +43,6 @@ const zh = {
   updateNotes: '这一版具体改了什么，写在详情页的「更新说明」里。',
   /** 没有开发者头图在上时(包括断网)发现页顶上的那张，随客户端内置；配图的 `src` 由 fallback.ts 换成内置图片 */
   fallbackHero: {
-    author: 'Coopanion',
     eyebrow: 'Cortico 扩展市场',
     title: '让 Coo 学会新本事',
     subtitle: '社区写的扩展都在这里。你的扩展也可以上头图和文章。',
@@ -104,7 +103,6 @@ export const en: typeof zh = {
   back: 'Back',
   updateNotes: 'What changed in this version is in the release notes on the details page.',
   fallbackHero: {
-    author: 'Coopanion',
     eyebrow: 'Cortico extension market',
     title: 'Teach Coo something new',
     subtitle: 'Extensions from the community live here, and yours can take the spotlight too.',

@@ -33,7 +33,6 @@ export const S: Partial<typeof en> = {
   back: '뒤로',
   updateNotes: '이번 버전에서 바뀐 내용은 상세 페이지의 업데이트 내역에 있습니다.',
   fallbackHero: {
-    author: 'Coopanion',
     eyebrow: "Cortico 확장 마켓",
     title: "Coo에게 새로운 재주를 가르쳐 보세요",
     subtitle: "커뮤니티가 만든 확장이 모두 여기 있어요. 내 확장도 헤드라인과 글에 실릴 수 있어요.",

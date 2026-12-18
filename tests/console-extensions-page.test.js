@@ -1517,8 +1517,9 @@ describe('World library and catalog', () => {
     root.querySelector('.sf-hero-open[data-story="_market-guide"]').click(); await hash();
     const reader = root.querySelector('.sf-story-reader');
     expect(reader.hidden).toBe(false);
-    expect(reader.querySelector('.sf-article-app').textContent).toBe('Coopanion');
+    expect(reader.querySelector('.sf-article-app').textContent).toBe('Pal AI Lab');
     expect(reader.querySelector('.sf-article-by').tagName).toBe('DIV');
+    expect(reader.querySelector('.sf-article-by img')?.getAttribute('src')).toMatch(/pal-ai-lab/);
     expect(reader.querySelector('.sf-get')).toBe(null);
     expect(reader.querySelector('.sf-article-card')).toBe(null);
     const link = reader.querySelector('.sf-article-link');
@@ -1541,7 +1542,7 @@ describe('World library and catalog', () => {
     context.ctx.router.navigate(['world'], { view: 'market', story: '_market-guide' }); await hash();
     const reader = root.querySelector('.sf-story-reader');
     expect(reader.hidden).toBe(false);
-    expect(reader.querySelector('.sf-article-app').textContent).toBe('Coopanion');
+    expect(reader.querySelector('.sf-article-app').textContent).toBe('Pal AI Lab');
     answer(new Response(JSON.stringify({ error: 'offline' }), { status: 503 })); await flush();
     expect(reader.hidden).toBe(false);
   });
