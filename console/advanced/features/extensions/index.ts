@@ -468,12 +468,13 @@ export interface ExtensionWorkspace {
   reveal(name: string): void;
   /** The installed packages that have an update, by name, each time that set changes. */
   onUpdates(updates: ReadonlyMap<string, { installedVersion: string; latestVersion: string }>): void;
-  /**
-   * Shows a package's information as a page over the workspace rather than in a drawer. `box` is the page's content
-   * until another call replaces it; the returned handle closes the page while `box` is still the one shown.
-   */
-  detailPage?(box: HTMLElement, opener?: HTMLElement): { dispose(): void };
 }
+/**
+ * Shows a package's information as a page over the page's content (as the market's articles are) rather than in a drawer.
+ * `box` is the page's content until another call replaces it; the returned handle closes the page while `box` is still
+ * the one shown.
+ */
+export type DetailPage = (box: HTMLElement, opener?: HTMLElement) => { dispose(): void };
 /** Resolves the control an operation's error popover points at; the control may be re-rendered meanwhile. */
 export type Anchor = () => Element | null | undefined;
 export interface ExtensionController {
@@ -521,8 +522,8 @@ export interface MarketAccess {
 
 type ExtensionContext = Pick<FeatureContext, 'ui' | 'lifecycle' | 'capabilities'> & { doc: Document };
 
-export function mountExtensionContent(ctx: FeatureContext, kind: Category, workspace?: ExtensionWorkspace): ExtensionController {
-  return createExtensionContent({ ...ctx, doc: ctx.root.ownerDocument }, kind, ctx.root, workspace);
+export function mountExtensionContent(ctx: FeatureContext, kind: Category, workspace?: ExtensionWorkspace, detailPage?: DetailPage): ExtensionController {
+  return createExtensionContent({ ...ctx, doc: ctx.root.ownerDocument }, kind, ctx.root, workspace, detailPage);
 }
 
 export function mountWorldExtensionDetails(ctx: ExtensionContext) {
@@ -531,7 +532,7 @@ export function mountWorldExtensionDetails(ctx: ExtensionContext) {
 
 /** A folded comment's height, about eleven lines, and how much longer than that a comment must be to fold. */
 const COMMENT_CLAMP_PX = 240, COMMENT_SLACK_PX = 64;
-function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionContext, kind: Category, root?: HTMLElement, workspace?: ExtensionWorkspace) {
+function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionContext, kind: Category, root?: HTMLElement, workspace?: ExtensionWorkspace, detailPage?: DetailPage) {
   const { signal } = lifecycle;
   const win = doc.defaultView!;
   let restartRoot: HTMLElement;
@@ -696,10 +697,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     return request;
   }
   function packageDrawer(title: string, opener?: HTMLElement): HTMLElement {
-    // With a page to show it on (the World workspace), the information is a page like an article; otherwise a drawer.
-    const box = ui.h('div', workspace?.detailPage ? 'extension-detail extension-detail-page' : 'extension-detail');
+    // With a page to show it on (World's and the providers' markets), the information is a page like an article; otherwise a drawer.
+    const box = ui.h('div', detailPage ? 'extension-detail extension-detail-page' : 'extension-detail');
     box.append(ui.placeholder(S.loadingDetail));
-    if (workspace?.detailPage) { detailDrawer = { box, handle: workspace.detailPage(box, opener) }; return box; }
+    if (detailPage) { detailDrawer = { box, handle: detailPage(box, opener) }; return box; }
     detailDrawer?.handle.dispose();
     detailDrawer = { box, handle: drawer(dialogEnvironment(ui), title, box, opener) };
     return box;

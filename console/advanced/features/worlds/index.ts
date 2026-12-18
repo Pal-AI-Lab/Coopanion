@@ -225,7 +225,6 @@ export function mountWorlds(ctx: FeatureContext): void {
   lifecycle.own(router.onChange(() => detailSheet.close()));
   if (store) market = mountExtensionContent({ ...ctx, root: store.allRoot }, 'world', {
     restartRoot, restartStatus,
-    detailPage: (box, opener) => { detailSheet.open(box, opener); return { dispose: () => detailSheet.close(box) }; },
     beforeReload: () => {
       try { win.sessionStorage.setItem(layoutKey, JSON.stringify({ positions: [...railNodes].filter(([, node]) => node.parentElement!.dataset.state === 'pending').map(([key, node]) => [key, node.parentElement!.getBoundingClientRect().top]), scroll: railList.scrollTop, at: Date.now() })); } catch { /* Storage may be unavailable. */ }
     },
@@ -235,7 +234,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     reveal: name => { const item = worldLibrary(worlds, extensions, recent).find(entry => entry.key === name); if (item) reveal(item); },
     onRemoved: name => { const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1); if (layout) { forgetItem(layout, name); void saveLayout(); } },
     onAdded: name => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name }; railList.scrollTop = 0; },
-  });
+  }, (box, opener) => { detailSheet.open(box, opener); return { dispose: () => detailSheet.close(box) }; });
   if (store && market) store.connect(market.access);
   // The cart at the tabs' right end: the Worlds downloaded since the process started, waiting for its restart.
   let cart: PendingCart | undefined;

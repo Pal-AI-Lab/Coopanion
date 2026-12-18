@@ -912,6 +912,9 @@ describe('provider page tabs', () => {
     const { ctx, root } = await openProviders({ extensions: true });
     await navigate(ctx, 'market');
     root.querySelector('.extension-market-card .extension-get').click(); await flush();
+    // As in World, the information is a page over the market, not a drawer.
+    expect(document.querySelector('.modal')).toBeNull();
+    expect(root.querySelector('.provider-market > .provider-detail-page:not([hidden]) .extension-detail-page')).not.toBeNull();
     const remove = button(document.querySelector('.extension-detail'), extensionStrings.remove);
     expect(remove.disabled).toBe(true);
     expect(remove.title).toBe(extensionStrings.removeInUseProvider);
@@ -926,7 +929,9 @@ describe('provider page tabs', () => {
     root.querySelector('.extension-market-card .extension-get').click(); await flush();
     expect(button(document.querySelector('.extension-detail'), extensionStrings.remove).disabled).toBe(true);
     list.extensions[0].enabled = false;
+    // Leaving for the settings tab closes the page.
     await navigate(ctx);
+    expect(root.querySelector('.provider-detail-page').hidden).toBe(true);
     await navigate(ctx, 'market');
     root.querySelector('.extension-market-card .extension-get').click(); await flush();
     const remove = button(document.querySelector('.extension-detail'), extensionStrings.remove);
