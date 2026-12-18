@@ -26,6 +26,7 @@ import { ConsolePageLoader } from './loader.ts';
 import { S } from './strings.ts';
 import { S as WORLD } from '../features/worlds/strings.ts';
 import { mountWorldExtensionDetails } from '../features/extensions/index.ts';
+import { pageSheet, type PageSheet } from '../features/extensions/storefront/sheet.ts';
 import { S as EXTENSIONS } from '../features/extensions/strings.ts';
 import { takeReturn } from '../../base/world-nav.ts';
 import { icon } from '../../base/ui/icons.ts';
@@ -648,11 +649,20 @@ export class ConsolePageHost {
       button.type = 'button';
       button.title = EXTENSIONS.detailInfoTab;
       button.setAttribute('aria-label', EXTENSIONS.detailInfoTab);
-      button.setAttribute('aria-haspopup', 'dialog');
       button.append(icon(this.deps.doc, 'info'));
       let showDetails: ReturnType<typeof mountWorldExtensionDetails> | undefined;
+      let sheet: PageSheet | undefined;
       button.addEventListener('click', () => {
-        showDetails ??= mountWorldExtensionDetails({ ui, doc: this.deps.doc, lifecycle, capabilities });
+        // The details open as a page, as in the market: it takes the panels' place under the title and the tabs, and
+        // its back button (or any route change, a tab included) brings the panels back.
+        if (!sheet) {
+          const root = this.deps.root;
+          const opened = sheet = pageSheet(this.deps.doc, signal, root, 'world-page-detail', open => root.toggleAttribute('data-extension-detail', open));
+          signal.addEventListener('abort', () => root.removeAttribute('data-extension-detail'), { once: true });
+          lifecycle.own(this.deps.router.onChange(() => opened.close()));
+        }
+        const detailSheet = sheet;
+        showDetails ??= mountWorldExtensionDetails({ ui, doc: this.deps.doc, lifecycle, capabilities }, (box, opener) => { detailSheet.open(box, opener); return { dispose: () => detailSheet.close(box) }; });
         void showDetails(pageId.slice('world:'.length), page.label, button).catch(this.deps.onError);
       }, { signal });
       identity.append(title, button);

@@ -184,7 +184,7 @@ const switchTo = async (ctx, kind) => {
 };
 const filterMarket = (root, value) => { const input = root.querySelector('.world-catalog input[type=search]'); input.value = value; input.dispatchEvent(new Event('input')); };
 
-it('cancels a loading World details drawer and preserves settings when reopened', async () => {
+it('opens a World page\'s details as a page in its panels\' place, cancels one still loading, and keeps unsaved settings', async () => {
   stub({ detail: { name: 'alpha-mod', description: 'Fixture package details' } });
   const fetch = globalThis.fetch;
   const { promise: listReady, resolve: finishList } = Promise.withResolvers();
@@ -208,12 +208,19 @@ it('cancels a loading World details drawer and preserves settings when reopened'
   const input = root.querySelector('.panelslot input');
   input.value = 'Unsubmitted settings';
   const info = root.querySelector('.pagetitle-identity button');
-  const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  // Esc goes where the keyboard is: the page's back button, or the confirm box over it.
+  const escape = () => (document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const sheet = () => root.querySelector(':scope > .world-page-detail');
   info.click();
   info.click();
+  // One page, under the title and the tabs where the panels were; no dialog.
   expect(document.querySelectorAll('.extension-detail')).toHaveLength(1);
-  expect(document.activeElement.closest('[role=dialog]')).toBeTruthy();
+  expect(document.querySelector('.modal')).toBeNull();
+  expect(sheet().hidden).toBe(false);
+  expect(root.hasAttribute('data-extension-detail')).toBe(true);
+  expect(document.activeElement.classList.contains('sf-reader-back')).toBe(true);
   escape(); finishList(); await flush();
+  expect(sheet().hidden).toBe(true);
   expect(document.querySelector('.extension-detail')).toBeNull();
   expect(document.activeElement).toBe(info);
 
@@ -222,9 +229,10 @@ it('cancels a loading World details drawer and preserves settings when reopened'
   const confirmation = ctx.ui.confirm({ title: 'Confirm update' });
   escape();
   expect(await confirmation).toBe(false);
-  expect(document.querySelector('.extension-detail')).toBeTruthy();
-  escape();
-  expect(document.querySelector('.extension-detail')).toBeNull();
+  expect(sheet().hidden).toBe(false);
+  sheet().querySelector('.sf-reader-back').click(); await flush();
+  expect(sheet().hidden).toBe(true);
+  expect(root.hasAttribute('data-extension-detail')).toBe(false);
   expect(root.querySelector('.panelslot input').value).toBe('Unsubmitted settings');
 });
 

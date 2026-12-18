@@ -32,6 +32,11 @@
 .featureslot:is(.featureslot-world,.featureslot-providers) .sf-reader{top:calc(-1 * var(--sf-intro-gap))}
 /* 模型供应商的详情页盖在市场区上面 */
 .featureslot-providers>.provider-market{position:relative}
+/* World 自己页面里的扩展详情：接替面板槽的位置、自己滚动，页头和页签留在上面；左右留白和面板内容一样。
+   外层在打开时成为容器，返回按钮和留白按它的宽度算(市场里由 featureslot 提供) */
+[data-extension-detail]{container-type:inline-size}
+[data-extension-detail]>.panelslot{display:none}
+.sf-reader.world-page-detail{--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));position:relative;inset:auto;flex:1;min-height:0}
 .featureslot.featureslot-world:has(>.sf-glow[data-discover][data-hero]) .sf-discover-content{padding-top:0}
 
 /* 页面区：每页自己滚动，切走再回来还在原处 */

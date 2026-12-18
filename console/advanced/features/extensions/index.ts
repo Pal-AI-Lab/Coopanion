@@ -544,8 +544,9 @@ export function mountExtensionContent(ctx: FeatureContext, kind: Category, works
   return createExtensionContent({ ...ctx, doc: ctx.root.ownerDocument }, kind, ctx.root, workspace, detailPage);
 }
 
-export function mountWorldExtensionDetails(ctx: ExtensionContext) {
-  return createExtensionContent(ctx, 'world').worldDetails;
+/** A World page's own details, opened from the info button by its title; on `detailPage` when given, as in the market. */
+export function mountWorldExtensionDetails(ctx: ExtensionContext, detailPage?: DetailPage) {
+  return createExtensionContent(ctx, 'world', undefined, undefined, detailPage).worldDetails;
 }
 
 /** A folded comment's height, about eleven lines, and how much longer than that a comment must be to fold. */
