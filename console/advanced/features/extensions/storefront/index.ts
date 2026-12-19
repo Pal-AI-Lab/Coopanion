@@ -542,7 +542,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const bylineAvatar = (item: { hit?: ListedHit; author?: PostAuthor }) => (item.hit ? access!.avatar(item.hit) : access!.avatarImage(item.author?.avatar));
   /** 「正在发生」的条目：卡片和文章共用。 */
   /** 挂扩展的有 `hit`(署名与安装用它),不挂扩展的稿子有 `author`。 */
-  interface Happening { id: string; hit?: ListedHit; author?: PostAuthor; kind: HappeningKind; title: string; body: string; note?: string; cover?: string; coverColors?: string[]; article?: ArticleBlock[] }
+  interface Happening { id: string; hit?: ListedHit; author?: PostAuthor; kind: HappeningKind; title: string; body: string; note?: string; cover?: string; coverColors?: string[]; article: ArticleBlock[] }
   /** 活动的截止时间按本机时区写到分钟；秒不是 0 时也写上秒。 */
   const endsAt = (iso: string) => {
     const at = new Date(iso);
@@ -669,7 +669,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     copy.append(ui.h('span', 'sf-article-kind', S.storyKind[item.kind]), ui.h('h1', 'sf-article-title', item.title), ui.h('p', 'sf-article-dek', item.body));
     head.append(itemCover(item, 'sf-article-img'), ui.h('span', 'sf-article-veil'), copy);
 
-    const blocks = item.article ?? (hit ? updateArticle(hit) : []);
+    const blocks = item.article;
     const words = blocks.map(block => 'text' in block ? block.text : block.kind === 'steps' || block.kind === 'list' ? block.items.join('') : block.kind === 'facts' ? block.items.map(f => f.value).join('') : '').join('') + item.body;
     // 署名：挂扩展的点开扩展详情、右边是安装；不挂扩展的只写作者，没有安装
     const line = ui.h('div', 'sf-article-byline');
@@ -713,14 +713,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     }
     box.append(head, line, body, ...end.childElementCount ? [end] : []);
     return box;
-  }
-  /** 新版本的文章：说明在包详情的「更新说明」里，这里放一句话和截图，再领去详情。 */
-  function updateArticle(hit: ListedHit): ArticleBlock[] {
-    return [
-      { kind: 'lede', text: hit.description },
-      ...(hit.screenshots ?? []).slice(0, 3).map((src): ArticleBlock => ({ kind: 'image', src })),
-      { kind: 'p', text: S.updateNotes },
-    ];
   }
   /** 一段文字：有 `runs` 时外部链接画成链接，在系统浏览器里打开(只认 https)。 */
   function rich(el: HTMLElement, text: string, runs?: TextRun[]) {

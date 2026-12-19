@@ -22,7 +22,6 @@ export const S: Partial<typeof en> = {
   backToCategories: 'カテゴリに戻る',
   categoryEmpty: 'このカテゴリにはまだ拡張がありません。',
   categoryAll: 'このカテゴリの拡張をすべて見る',
-  updateNotes: 'このバージョンの変更点は、詳細ページの更新履歴に書かれています。',
   fallbackHero: {
     eyebrow: "Cortico 拡張マーケット",
     title: "Coo に新しいことを教えよう",

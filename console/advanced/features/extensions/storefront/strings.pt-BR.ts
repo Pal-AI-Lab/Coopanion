@@ -22,7 +22,6 @@ export const S: Partial<typeof en> = {
   backToCategories: 'Voltar às categorias',
   categoryEmpty: 'Ainda não há extensões nesta categoria.',
   categoryAll: 'Ver todas as extensões desta categoria',
-  updateNotes: 'O que mudou nesta versão está nas notas da versão, na página de detalhes.',
   fallbackHero: {
     eyebrow: "Extensões",
     title: "Ensine algo novo ao Coo",
