@@ -80,8 +80,10 @@ ChatGPT 套餐。表里的 `CHATGPT`(`vendors.ts`)给界面列出它,模型、�
   `client_id=dynamic_agent_client`、`agent_name_hint=Coopanion` 和端点自己的 `ext_agent_host_id` 注册,回调带回签发的 client id,
   之后的登录和刷新都用它。ID token 按签发方公布的密钥验签,并核对 issuer、audience、过期时间和 nonce;授予的 scope 里要有
   `chatgpt.tokens.use.direct`。
-- **存放**:都在端点目录的 `.env`,和别家的 API Key 同处,每项一行 `CHATGPT_*`(host id、client id、账号、邮箱、access token、过期时间、
-  refresh token、scope),整份写临时文件再替换。access token 剩不到 5 分钟或接口回 401/403 时刷新,同一目录的刷新排队共用一次;
+- **存放**:都在端点目录的 `account.env`,每项一行 `CHATGPT_*`(host id、client id、账号、邮箱、access token、过期时间、
+  refresh token、scope),整份写临时文件再替换。不放 `.env`:Cortico 给端点算的版本号包含 `.env`,登录、退出和每次刷新都改令牌,
+  会让设置页下一次保存被当成冲突。旧版本写在 `.env` 里的 `CHATGPT_*` 行在应用启动时(没赶上的话第一次读账号时)搬到 `account.env`;
+  装回旧版本又登录过的,搬过来的覆盖原来的。access token 剩不到 5 分钟或接口回 401/403 时刷新,同一目录的刷新排队共用一次;
   每次刷新换新的 refresh token,写盘后才交出新的 access token。refresh token 不再被接受时删掉令牌,client id 与 host id 保留。
 - **请求**(`client.ts`):令牌只发往 `https://api.openai.com/v1`,端点配置里的地址也被固定成它。`POST <该地址>/responses`,始终 `stream: true`、`store: false`、整段上下文重放;system 文本进 `instructions`;
   去掉该路由不收的参数(`max_output_tokens`、`temperature`、`top_p`、`service_tier`、`metadata`、`truncation`、`user` 等);
