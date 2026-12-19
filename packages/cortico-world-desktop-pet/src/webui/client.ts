@@ -11,7 +11,7 @@ import { petText } from '../i18n/index.ts';
 import { describeHostReason, type HostReason } from '../host-reason.ts';
 import { captureKey, PRESSES, splitTaps, withTaps } from './key-capture.ts';
 import { apiRows, type ApiState } from './api-rows.ts';
-import { settingRow, sideNote, stateTag, switchInput } from './rows.ts';
+import { dotClass, settingRow, sideNote, stateTag, switchInput, type Tone } from './rows.ts';
 import { hostFrameDressDialogs } from './dress-dialog.ts';
 import './style.css';
 
@@ -74,12 +74,12 @@ function statusRow(ctx: WebUiPanelContext, name: string) {
   row.append(dot, ui.h('span', 'mname', name), state, detail, acts);
   return {
     row, acts,
-    set(text: string, tone: 'on' | 'off' | 'busy' | 'bad', more = '') {
+    set(text: string, tone: Tone, more = '') {
       state.textContent = text;
       detail.textContent = more;
       // cut with an ellipsis where the row is short of room: the whole line on hover
       detail.title = more;
-      dot.className = `navdot ${tone === 'on' ? 'ok' : tone === 'bad' ? 'bad' : tone === 'busy' ? 'warn' : ''}`;
+      dot.className = dotClass(tone);
     },
   };
 }
@@ -293,6 +293,7 @@ const voicePanel: WebUiPanel = {
 
     const log = ui.log({ max: 100, empty: t.noResults });
     const logNote = ui.h('p', 'pet-note', t.resultsHint);
+    results.body.classList.add('pet-results');
     results.body.append(log.el, logNote);
 
     let st: VoiceState | null = null;
@@ -338,8 +339,12 @@ const voicePanel: WebUiPanel = {
       else serverState.set(t.stopped, 'off');
       serverSide.set(sv?.phase === 'error' ? { text: sv.detail ?? '', tone: 'bad' } : '');
       const up = next.serviceEnabled && (sv?.phase === 'running' || sv?.phase === 'starting');
+      const focused = document.activeElement;
       btnStart.hidden = up;
       btnStop.hidden = !up;
+      // the button shown in place of the one pressed keeps the keyboard's focus
+      if (focused === btnStart && up) btnStop.focus();
+      else if (focused === btnStop && !up) btnStart.focus();
       btnStart.disabled = btnStop.disabled = !next.enabled;
 
       const m = next.model;

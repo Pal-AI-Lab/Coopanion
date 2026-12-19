@@ -51,6 +51,9 @@ export function settingRow(ui: Ui, name: string): SettingRow {
   };
 }
 
+/** The console's `.navdot` color for a state. */
+export const dotClass = (tone: Tone) => `navdot ${tone === 'on' ? 'ok' : tone === 'bad' ? 'bad' : tone === 'busy' ? 'warn' : ''}`;
+
 /** A state in words with its colored dot. */
 export function stateTag(ui: Ui) {
   const el = ui.h('span', 'pet-state');
@@ -62,7 +65,7 @@ export function stateTag(ui: Ui) {
     set(words: string, tone: Tone) {
       text.textContent = words;
       el.hidden = !words;
-      dot.className = `navdot ${tone === 'on' ? 'ok' : tone === 'bad' ? 'bad' : tone === 'busy' ? 'warn' : ''}`;
+      dot.className = dotClass(tone);
     },
   };
 }
