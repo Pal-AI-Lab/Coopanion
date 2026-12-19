@@ -12,8 +12,8 @@ import type { HitSort, ListedHit, MarketAccess } from '../index.ts';
 import { inCatalogCategory, type CatalogCategory } from '../catalog.ts';
 import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
-import { CHART_KINDS, chart, ordered, recentUpdates, type ChartKind, type Stats } from './rank.ts';
-import { EMPTY_FEED, HERO_MAX, defaultCategoryShelves, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HeroEntry, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
+import { CHART_KINDS, chart, ordered, type ChartKind, type Stats } from './rank.ts';
+import { EMPTY_FEED, HERO_MAX, defaultCategoryShelves, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HappeningKind, type HeroEntry, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
 import { fallbackHero } from './fallback.ts';
 import { isSvgUrl } from './data.ts';
 import { categoryArt, categoryTone } from './category-art.ts';
@@ -43,7 +43,7 @@ const SHELF_SIZE = 12;
 /** 文章末尾「更多正在发生」列几篇。 */
 const MORE_STORIES = 4;
 /**
- * 每篇文章结尾「更多正在发生」抽到的稿子(只抽开发者的投稿，不含自动的版本更新)。点开一篇时重新随机抽；
+ * 每篇文章结尾「更多正在发生」抽到的稿子。点开一篇时重新随机抽；
  * 在文章之间退回、去别的设置页再回来照旧(离开 World 页时市场整个拆掉，所以记在模块里);在上的稿子变了才重抽。
  */
 const morePicks = new Map<string, { from: string; ids: string[] }>();
@@ -403,7 +403,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       case 'happening': {
         // 正在发生：开发者的稿子(头图里的除外)、作者的活动，加最近一段有更新说明的新版本；点开是文章
         const kinds = spec.kinds;
-        const cards = happenings(list, named, now).filter(item => !kinds || kinds.includes(item.kind)).map(storyCard);
+        const cards = happenings(named, now).filter(item => !kinds || kinds.includes(item.kind)).map(storyCard);
         return cards.length ? shelf(spec.title ?? S.stories, cards, { ...look, cls: 'sf-stories' }) : undefined;
       }
       case 'collection': {
@@ -542,7 +542,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const bylineAvatar = (item: { hit?: ListedHit; author?: PostAuthor }) => (item.hit ? access!.avatar(item.hit) : access!.avatarImage(item.author?.avatar));
   /** 「正在发生」的条目：卡片和文章共用。 */
   /** 挂扩展的有 `hit`(署名与安装用它),不挂扩展的稿子有 `author`。 */
-  interface Happening { id: string; hit?: ListedHit; author?: PostAuthor; kind: 'story' | 'event' | 'update'; title: string; body: string; note?: string; cover?: string; coverColors?: string[]; article?: ArticleBlock[] }
+  interface Happening { id: string; hit?: ListedHit; author?: PostAuthor; kind: HappeningKind; title: string; body: string; note?: string; cover?: string; coverColors?: string[]; article?: ArticleBlock[] }
   /** 活动的截止时间按本机时区写到分钟；秒不是 0 时也写上秒。 */
   const endsAt = (iso: string) => {
     const at = new Date(iso);
@@ -556,7 +556,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       ...story.kind === 'event' && story.ends ? { note: S.eventEnds(endsAt(story.ends)) } : {}, ...story.cover ? { cover: story.cover } : {}, ...story.coverColors ? { coverColors: story.coverColors } : {}, article: story.article,
     };
   }
-  function happenings(list: ListedHit[], named: Map<string, ListedHit>, now: number): Happening[] {
+  /** 「正在发生」:只有开发者走 PR 投的稿子(头图上的除外),不自动生成；一篇都没有时这一排不显示。 */
+  function happenings(named: Map<string, ListedHit>, now: number): Happening[] {
     const out: Happening[] = [];
     for (const story of feed.stories) {
       // 页面开着时跨过了上线或下架时间
@@ -564,8 +565,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const item = happening(story, named);
       if (item) out.push(item);
     }
-    for (const hit of recentUpdates(list, stats, now, 4))
-      out.push({ id: `update:${hit.name}`, hit, kind: 'update', title: title(hit), body: hit.description, note: `${S.updated(hit.version)} · ${hit.date!.slice(0, 10)}` });
     return out;
   }
   /** 卡片上不放安装按钮：点开先读文章，文章里再装。 */
@@ -593,7 +592,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   let pending: { id: string; next: boolean } | undefined;
   let readerId = '';
   function moreStories(id: string, shelf: Happening[], fresh: boolean): Happening[] {
-    const posts = shelf.filter(entry => entry.kind !== 'update' && entry.id !== id);
+    const posts = shelf.filter(entry => entry.id !== id);
     const from = posts.map(entry => entry.id).sort().join(' ');
     let pick = morePicks.get(id);
     if (fresh || pick?.from !== from) morePicks.set(id, pick = { from, ids: shuffled(posts.map(entry => entry.id)).slice(0, MORE_STORIES) });
@@ -610,7 +609,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
   /** 头图的文章和「正在发生」的条目合在一起找。 */
   function readable(list: ListedHit[], named: Map<string, ListedHit>, now: number) {
-    const shelf = happenings(list, named, now);
+    const shelf = happenings(named, now);
     // 兜底头图的文章不管在不在显示都能打开(地址可能是从兜底头图点进来时留下的)
     const fixed = [...feed.heroes, fallbackHero()].map(heroStory).flatMap(story => happening(story, named) ?? []);
     return { shelf, all: [...shelf, ...fixed] };

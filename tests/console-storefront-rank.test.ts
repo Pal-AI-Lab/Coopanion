@@ -1,6 +1,6 @@
 /** The extension market storefront's charts and rule-made shelves (`console/advanced/features/extensions/storefront/rank.ts`). */
 import { describe, expect, it } from 'vitest';
-import { chart, ordered, recentUpdates, wilsonLower, type RankHit, type Stats } from '../console/advanced/features/extensions/storefront/rank.ts';
+import { chart, ordered, wilsonLower, type RankHit, type Stats } from '../console/advanced/features/extensions/storefront/rank.ts';
 import { statsOf } from '../console/advanced/features/extensions/storefront/data.ts';
 
 const DAY = 86_400_000;
@@ -53,15 +53,6 @@ describe('storefront ranking', () => {
     // Without the download counts the order is by name.
     expect(ordered('hot', hits, undefined, NOW).map(entry => entry.name)).toEqual(['busy', 'mid', 'quiet', 'voted']);
   });
-  it('lists update cards for releases with notes from packages older than one window', () => {
-    const updates = [
-      hit('noted', { version: '2.0.0', date: ago(1), notes: true }),
-      hit('silent', { version: '2.0.0', date: ago(1) }),
-      hit('stale', { version: '2.0.0', date: ago(20), notes: true }),
-      hit('brandnew', { version: '1.0.0', date: ago(1), notes: true }),
-    ];
-    expect(recentUpdates(updates, stats({ noted: [0, 0, 90], brandnew: [0, 0, 2] }), NOW, 10).map(entry => entry.name)).toEqual(['noted']);
-  });
   it('reads the window length from the index\'s dates, so only the index decides it', () => {
     const hits = [{ name: 'a', downloads: { recent: 5, previous: 1 }, created: ago(10) }];
     const week = statsOf(hits, { from: '2026-12-10', to: '2026-12-16' })!;
@@ -70,6 +61,5 @@ describe('storefront ranking', () => {
     // 首发 10 天:两周的窗口里算新品，一周的窗口里不算
     expect(chart('new', [hit('a')], { ...week, days: 14 }, NOW, 10).map(entry => entry.hit.name)).toEqual(['a']);
     expect(chart('new', [hit('a')], week, NOW, 10)).toEqual([]);
-    expect(recentUpdates([hit('a', { date: ago(1), notes: true })], undefined, NOW, 10)).toEqual([]);
   });
 });

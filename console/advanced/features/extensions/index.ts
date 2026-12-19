@@ -251,8 +251,6 @@ export interface SearchHitView {
   /** 截图下载完之前垫的底色(`#rrggbb`),与 `screenshots` 一一对应，空串是没有 */
   screenshotColors?: string[];
   summary?: SummaryView;
-  /** 当前版本写了更新说明 */
-  notes?: boolean;
 }
 
 /** 与 `ExtensionPackageDetail` 同形。 */

@@ -1540,6 +1540,19 @@ describe('World library and catalog', () => {
     categories.querySelector('.extension-list-problem button').click(); await flush();
     expect(searches).toBe(1);
   });
+  it('leaves 「正在发生」 out when no developer post is live, even with fresh releases that have release notes', async () => {
+    // Nothing on the shelf is made up from the market data: a new version is not a post.
+    const day = iso => iso.toISOString().slice(0, 10), now = Date.now(), DAY = 86_400_000;
+    const span = { from: day(new Date(now - 13 * DAY)), to: day(new Date(now)), previousFrom: day(new Date(now - 27 * DAY)), previousTo: day(new Date(now - 14 * DAY)) };
+    const fresh = HITS.hits.map(hit => ({ ...hit, date: new Date(now - DAY).toISOString(), created: new Date(now - 60 * DAY).toISOString(), notes: true, downloads: { ...hit.downloads, recent: 50, previous: 10 } }));
+    const pages = { discover: [{ id: 'happening', type: 'happening' }, { id: 'hot', type: 'chart', chart: 'hot', style: 'ranked' }] };
+    const { root, ctx } = await openWorlds({ hits: { hits: fresh, index: { tags: {}, window: span } }, feed: { heroes: [], stories: [], pages } });
+    ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    const titles = [...root.querySelectorAll('.sf-discover-content > .sf-shelf .sf-shelf-title')].map(el => el.textContent);
+    expect(titles).not.toContain('正在发生');
+    expect(root.querySelectorAll('.sf-story').length).toBe(0);
+  });
+
   it('draws 「更多正在发生」 from the live posts again on each open, and keeps it when coming back from another page', async () => {
     const stories = Array.from({ length: 8 }, (_, i) => ({ ...FEED.stories[0], package: undefined, author: { name: '编辑部' }, id: `s-${i}`, title: `稿 ${i}` }));
     const { root, ctx } = await openWorlds({ hits: { hits: [HITS.hits[0]], index: { tags: {} } }, feed: { ...FEED, heroes: [], stories } });

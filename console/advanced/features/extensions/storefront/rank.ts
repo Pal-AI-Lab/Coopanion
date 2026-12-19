@@ -37,8 +37,6 @@ export interface RankHit {
   screenshots?: string[];
   certified?: boolean;
   rating?: { up: number; down: number };
-  /** 当前版本写了更新说明 */
-  notes?: boolean;
 }
 
 export interface Ranked<H extends RankHit = RankHit> { hit: H; value: number }
@@ -96,16 +94,4 @@ export function ordered<H extends RankHit>(kind: ChartKind, hits: readonly H[], 
   return hits.map(hit => ({ hit, value: value(hit) }))
     .sort((a, b) => b.value - a.value || byName(a, b))
     .map(entry => entry.hit);
-}
-
-/**
- * 最近一段里发了带更新说明的新版本、首发早于这一段的包，新发的在前。它们是活动货架里的「更新」卡。
- * 没有统计(市场数据读不到，列表来自 npm,也没有更新说明)时没有。
- */
-export function recentUpdates<H extends RankHit>(hits: readonly H[], stats: Stats | undefined, now: number, limit: number): H[] {
-  if (!stats) return [];
-  const span = stats.days * DAY_MS;
-  return hits.filter(hit => hit.date && now - Date.parse(hit.date) < span && hit.notes && age(stats, hit.name, now) >= span)
-    .sort((a, b) => b.date!.localeCompare(a.date!))
-    .slice(0, limit);
 }

@@ -17,9 +17,8 @@ const zh = {
   next: '下一页',
   seeAll: '查看全部',
   stories: '正在发生',
-  storyKind: { story: '专题', event: '活动', update: '更新' },
+  storyKind: { story: '专题', event: '活动' },
   eventEnds: (date: string) => `截至 ${date}`,
-  updated: (version: string) => `更新到 v${version}`,
   hot: '热门榜',
   certified: 'Coo 认证',
   otherHint: '暂未归类的扩展',
@@ -41,7 +40,7 @@ const zh = {
     article: [
       { kind: 'lede', text: 'Cortico 扩展市场收录发布在 npm 上的 Cortico 扩展：World 把 Coo 带进聊天软件、游戏和直播间，供应商让 Coo 换用不同的模型。市场每半小时同步一次，点安装就能用。' },
       { kind: 'h', text: '发现页上的内容从哪来' },
-      { kind: 'list', items: ['头图与「正在发生」：扩展作者投的介绍和活动，编辑审过后上线，默认挂 30 天。', '合集：编辑挑的一组扩展。', '榜单与「最近在涨」这类货架：按下载、评分和更新自动排。'] },
+      { kind: 'list', items: ['头图与「正在发生」：扩展作者投的介绍和活动，编辑审过后上线，默认挂 30 天。', '合集：编辑挑的一组扩展。', '榜单与「上升最快」这类货架：按下载、评分和上架时间自动排。'] },
       { kind: 'image', src: 'coo-submit', caption: '投稿就是在索引仓库里加一个目录，发一个 PR' },
       { kind: 'h', text: '怎么投稿' },
       { kind: 'steps', items: [
@@ -70,9 +69,8 @@ export const en: typeof zh = {
   next: 'Next',
   seeAll: 'See all',
   stories: 'Happening now',
-  storyKind: { story: 'Story', event: 'Event', update: 'Update' },
+  storyKind: { story: 'Story', event: 'Event' },
   eventEnds: (date: string) => `Until ${date}`,
-  updated: (version: string) => `Updated to v${version}`,
   hot: 'Top charts',
   certified: 'Coo Certified',
   otherHint: 'Extensions not yet sorted',
@@ -87,13 +85,13 @@ export const en: typeof zh = {
   categoryAll: 'See all extensions in this category',
   updateNotes: 'What changed in this version is in the release notes on the details page.',
   fallbackHero: {
-    eyebrow: 'Cortico extension market',
+    eyebrow: 'Extension market',
     title: 'Teach Coo something new',
     subtitle: 'Extensions from the community live here, and yours can take the spotlight too.',
     article: [
       { kind: 'lede', text: 'The Cortico extension market lists the Cortico extensions published on npm: Worlds bring Coo into chat apps, games and live streams, and providers let Coo use different models. The market syncs every half hour; install and go.' },
       { kind: 'h', text: 'Where the Discover page comes from' },
-      { kind: 'list', items: ['The hero and Happening now: stories and events from extension authors, reviewed by editors and up for 30 days by default.', 'Collections: sets of extensions picked by editors.', 'Charts and shelves like Rising: ranked automatically from downloads, ratings and updates.'] },
+      { kind: 'list', items: ['The hero and Happening now: stories and events from extension authors, reviewed by editors and up for 30 days by default.', 'Collections: sets of extensions picked by editors.', 'Charts and shelves like Rising: ranked automatically from downloads, ratings and release dates.'] },
       { kind: 'image', src: 'coo-submit', caption: 'Submitting a post means adding a folder to the index repository and opening a pull request' },
       { kind: 'h', text: 'How to submit' },
       { kind: 'steps', items: [
