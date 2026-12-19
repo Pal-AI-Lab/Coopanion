@@ -1,5 +1,5 @@
 /**
- * The app's Core process: Cormini as the Persona, the console, desktop-pet and coopanion Worlds, Coo Pet
+ * The app's Core process: Cormini as the Persona, the console and desktop-pet Worlds, Coo Pet
  * Provider (DeepSeek and the other model services Coo offers) and its `chatgpt` module (a ChatGPT plan,
  * signed in) next to Cortico's built-in providers, and Worlds or providers installed from npm through
  * the console's extension page.
@@ -7,8 +7,8 @@
  * The desktop-pet World is wired to the app: the header of the pet's right-click menu pauses and
  * resumes the run, opens the settings window and quits the app, as the console's rail foot does.
  *
- * The `coopanion` World (`notice.ts`) tells Coo what the app has to say: the release notes after
- * an update, and the settings the person changes.
+ * The desktop-pet World is also lent what it needs to tell Coo what the app has to say (`app`, the World's
+ * `notice.ts`): the release notes after an update, and the settings the person changes.
  *
  * The app language (`config.language`, `language.ts`) picks the text people read and the language of
  * what Coo reads: the bundled Worlds' events, receipts and environment prompts, and the seeded persona
@@ -30,7 +30,7 @@
  * runs the introduction (`guide.ts`) in the pet's bubble, the key box included; after it, the pet
  * asks for a missing key in its bubble now and then, for as long as no key is set; with a key, a
  * run of failed model requests is told in the bubble with the upstream's reason. However the
- * introduction ends, the `coopanion` World hands Coo its record; walked through to the end, also
+ * introduction ends, the desktop-pet World hands Coo its record; walked through to the end, also
  * that the persona, the names and the rest are now its to settle with the person, and the prompt
  * page is where both of them edit it.
  *
@@ -67,15 +67,14 @@ import { InstanceLockedError } from 'cortico/core/instance-lock.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialogHandle } from 'cortico-world-desktop-pet';
 import COO, { CHATGPT, CHATGPT_PROVIDER, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
-import { appWebUiAsset, bundledWebUiAssets } from './bundled-panels.ts';
+import { bundledWebUiAssets } from './bundled-panels.ts';
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
-import { NOTICE_ID, noticeDefinition, type NoticeWorld } from './notice.ts';
 import { coreText } from './i18n/index.ts';
 import { petToolDescriber } from './pet-status.ts';
 import { appLanguage, modelLanguage, replyLanguage } from './language.ts';
 import COO_BOT, { DISPLAY_NAME, followLanguage as followPersonaLanguage, personaOf, type CooConfig, type CoopanionPersona } from 'cortico-bot-coo';
-import { DEPLOYMENT, seed } from './seed.ts';
+import { DEPLOYMENT, MERGED_WORLD, seed } from './seed.ts';
 import { crashFields, describeEndpoint, publicExtensionName, Telemetry, type Counter } from './telemetry.ts';
 import { AUTO_UPDATE_DEFAULT, autoUpdateProperties, watchAutoUpdate, type UpdateConfig } from './update-settings.ts';
 
@@ -100,7 +99,7 @@ const TALK_EVENTS = new Set(['desktop-pet.message', 'desktop-pet.speech']);
 const ASK_AFTER_GUIDE_MS = 20 * 60_000;
 /** Written in the deployment directory once the introduction has run. */
 const GUIDE_FILE = 'guide.json';
-/** The last version the `coopanion` World told Coo about, in the deployment directory. */
+/** The last version the desktop-pet World told Coo about, in the deployment directory. */
 const NOTICE_FILE = 'notice.json';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -423,7 +422,6 @@ export async function main(): Promise<void> {
   /** Set once the deployment is loaded. */
   let telemetry: Telemetry | null = null;
   let config: CoreConfig | null = null;
-  let notice: NoticeWorld | null = null;
   /** The introduction is running: the settings it makes are not told as changes. */
   let guiding = false;
   const guideRun = async (deps: GuideDeps) => {
@@ -434,6 +432,8 @@ export async function main(): Promise<void> {
   const language = () => appLanguage(config?.language);
   /** Figure pack directories besides the data directory's `figures/`, from the main process (the Steam Workshop's, app/steam.cjs). */
   const packRoots = (process.env.COOPANION_PACK_ROOTS ?? '').split(delimiter).filter(Boolean);
+  const home = deploymentRoot();
+  const deployDir = join(home, DEPLOYMENT);
   const DESKTOP_PET = desktopPetDefinition({
     // `displayName` of the live config: a rename reaches the menu header, the chat page and computer use's question without a restart
     botName: () => config?.displayName ?? DISPLAY_NAME,
@@ -466,27 +466,22 @@ export async function main(): Promise<void> {
       telemetry?.count('cuaAsked');
       if (answer === 'yes') telemetry?.count('cuaGranted');
     },
-    onBotChange: () => (notice as NoticeWorld | null)?.acceptCurrent(),
     onSkin: (skin) => followPetLook(join(deploymentRoot(), DEPLOYMENT), skin, (pet as DesktopPetWorld | null)?.packs() ?? [], language()),
+    // `read` reads the whole live config and `refreshTools` has Core rebuild the system prefix: both go past the World contract
+    app: {
+      version: APP_VERSION,
+      notesDir: join(APP_ROOT, 'docs', 'releases'),
+      stateFile: join(deployDir, NOTICE_FILE),
+      alarmsFile: join(deployDir, 'alarms.json'),
+      newInstall: () => !guideDone(join(deployDir, GUIDE_FILE)) && (config === null || !hasKey(config)),
+      read: (path) => (config ? getByPath(config as unknown as Record<string, unknown>, path) : undefined),
+      guiding: () => guiding,
+      refreshTools: async () => { if (core?.loop.modulePrefixDrift().length) await core.loop.reloadSystemPrefix(); },
+    },
   });
-  const home = deploymentRoot();
   // the system's language, as the Electron main process read it; Chinese when the Core runs without it
   const system = process.env.COOPANION_SYSTEM_LANGUAGE;
   seed(home, isLanguage(system) ? system : 'zh');
-  const deployDir = join(home, DEPLOYMENT);
-  const NOTICE = noticeDefinition({
-    version: APP_VERSION,
-    notesDir: join(APP_ROOT, 'docs', 'releases'),
-    stateFile: join(deployDir, NOTICE_FILE),
-    alarmsFile: join(deployDir, 'alarms.json'),
-    newInstall: () => !guideDone(join(deployDir, GUIDE_FILE)) && (config === null || !hasKey(config)),
-    read: (path) => (config ? getByPath(config as unknown as Record<string, unknown>, path) : undefined),
-    petConnected: () => (pet as DesktopPetWorld | null)?.petState().connected === true,
-    guiding: () => guiding,
-    refreshTools: async () => { if (core?.loop.modulePrefixDrift().length) await core.loop.reloadSystemPrefix(); },
-    onCreate: (world) => { notice = world; },
-    label: () => coreText(language()).noticeLabel,
-  });
   /** Coopanion's config group; the console reads this object, retitled in place when the app language changes. */
   const settingsGroup = companionGroup('zh');
   /** Coo's Persona, once the bot is built. */
@@ -513,17 +508,17 @@ export async function main(): Promise<void> {
       };
     },
   };
-  const bundled = [CONSOLE, DESKTOP_PET, NOTICE] as WorldDefinition<WorldSection>[];
+  const bundled = [CONSOLE, DESKTOP_PET] as WorldDefinition<WorldSection>[];
 
   // extension providers must be registered before endpoints are resolved
   const extensions = await loadExtensions(repoRoot(), {
-    reserved: bundled.map((w) => w.id),
+    reserved: [...bundled.map((w) => w.id), MERGED_WORLD],
     reservedProviders: [...providerModules.map((m) => m.id), COO.id, CHATGPT_PROVIDER.id],
   });
   registerProviderModules([COO, CHATGPT_PROVIDER, ...extensions.providers]);
   extensions.webUiAssets.push(...bundledWebUiAssets([
     { id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
-  ]), ...appWebUiAsset(NOTICE_ID, join(APP_ROOT, 'build', 'panels', 'coopanion'), APP_VERSION));
+  ]));
   const definition = withWorlds(definitionBase, [...bundled, ...extensions.worlds]);
 
   const loaded = loadDeployment(definition, deployDir, repoRoot(), join(repoRoot(), 'bots', 'cormini'), providersRoot());
@@ -587,7 +582,7 @@ export async function main(): Promise<void> {
     workspace: loaded.memoryDir,
     whale: process.env.COOPANION_CHANNEL !== 'steam',
     openDress: () => process.send?.({ type: 'companion:open', path: '#/dress' }),
-    onEnd: (end) => (notice as NoticeWorld | null)?.guideEnded(end),
+    onEnd: (end) => (pet as DesktopPetWorld | null)?.guideEnded(end),
     track: (type, fields) => stats.event(type, fields),
     language,
     modelLanguage: () => modelLanguage(loaded.config.language),
