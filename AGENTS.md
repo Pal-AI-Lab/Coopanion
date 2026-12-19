@@ -25,9 +25,9 @@ given memory or handed context:
 | Unit | Directory | Commit scope |
 |---|---|---|
 | Electron main process: tray, settings window, Core child process, updater | `app/` | `app` |
-| Core child process entry: assembly, seed files, the `coopanion` World, telemetry | `core/` | `core` |
+| Core child process entry: assembly, seed files, telemetry | `core/` | `core` |
 | Settings window: Coopanion's own front end over the WebUI HTTP API | `console/` | `console` |
-| Desktop pet World, computer use included (`src/cua/`) | `packages/cortico-world-desktop-pet/` | `desktop-pet` |
+| Desktop pet World, with computer use (`src/cua/`), the app's notices to Coo (`src/notice.ts`) and Coo's alarms (`src/alarms.ts`) | `packages/cortico-world-desktop-pet/` | `desktop-pet` |
 | Model provider | `packages/cortico-provider-coo/` | `provider-coo` |
 | Build, staging and packing | `scripts/`, `installer/`, `electron-builder.yml` | `scripts`, `installer` |
 | Telemetry service | `telemetry-server/` | `telemetry-server` |
