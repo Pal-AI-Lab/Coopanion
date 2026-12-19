@@ -1,9 +1,9 @@
 /**
  * SHA-256 (LF line endings) of every self-description an earlier version shipped, by persona. A workspace
- * self-description still exactly as one of them is treated as unedited (`personaOf` in seed.ts), so the
+ * self-description still exactly as one of them is treated as unedited (`personaOf` in personas.ts), so the
  * next start replaces it with the current text of that persona.
  */
-import type { PersonaId } from './seed.ts';
+import type { PersonaId } from './personas.ts';
 
 export const EARLIER_PERSONAS: Readonly<Record<string, PersonaId>> = {
   // 0.2.0 to 0.2.4
