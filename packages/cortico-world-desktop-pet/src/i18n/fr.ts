@@ -211,6 +211,7 @@ const fr: Translation<PetText> = {
     panels: {
       pet: { title: 'Compagnon de bureau', description: "La fenêtre, la tenue et l'environnement d'exécution de la fenêtre." },
       voice: { title: 'Saisie vocale', description: "Moteur de reconnaissance, niveau d'entrée et ce qui a été entendu." },
+      alarms: { title: 'Alarmes', description: "Les alarmes que Coo a fixées. Coo est prévenu quand vous en supprimez une ici." },
     },
     envPrompt: { title: 'Environnement du compagnon de bureau', description: "Décrit le corps du compagnon, les outils et les événements d'entrée." },
     vars: {
@@ -395,6 +396,23 @@ const fr: Translation<PetText> = {
     level: "Niveau d'entrée",
     thresholdHint: "Seul un son plus fort que ce trait compte comme parole ; quelqu'un d'autre qui parle aussi fort que vous est entendu aussi",
     noResults: 'Rien de reconnu pour le moment',
+  },
+
+  alarms: {
+    setAt: 'Créée le',
+    daily: 'Tous les jours',
+    empty: "Coo n'a aucune alarme.",
+    remove: 'Supprimer',
+    confirmTitle: (when) => `Supprimer l'alarme de ${when} ?`,
+    failed: (msg) => `Suppression impossible : ${msg}`,
+    loadFailed: (msg) => `Chargement impossible : ${msg}`,
+    search: 'Rechercher une note ou une heure',
+    noMatch: 'Aucune alarme ne correspond.',
+    perPage: 'Par page',
+    shown: (from: number, to: number, total: number) => `${from}–${to} sur ${total}`,
+    prevPage: '‹ Précédente',
+    nextPage: 'Suivante ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {
