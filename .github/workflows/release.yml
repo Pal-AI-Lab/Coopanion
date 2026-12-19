@@ -5,7 +5,10 @@ name: release
 # and attaches them to that tag's release. The Windows on Arm build is started once on an Arm runner before anything
 # is published. The portable zips are updated by hand, so they stay out of latest.yml and latest-arm64.yml.
 # Once the repository has the Steam variable and secrets (docs/STEAM.md), the same tag also builds the Steam
-# version for Windows and uploads it to the Steam branch `staging`; it goes to everyone when set live in Steamworks.
+# version for Windows, Linux and macOS (one universal app) and uploads the three to the Steam branch `staging`;
+# it goes to everyone when set live in Steamworks.
+# The macOS builds are signed ad hoc until the repository has the Apple secrets (docs/STEAM.md); with them they are
+# signed with the Developer ID certificate and notarized.
 on:
   push:
     tags: ['v*']
@@ -58,8 +61,13 @@ jobs:
         env:
           PACK_ARCH: ${{ matrix.arch }}
           COOPANION_CHANNEL: ${{ matrix.channel }}
-          # no Developer ID: the macOS build is signed ad hoc (electron-builder.yml)
+          # scripts/pack.ts names the identity the macOS build is signed with
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          MAC_CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
+          MAC_CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
       - name: Collect installers
         shell: bash
         run: |
@@ -143,7 +151,20 @@ jobs:
 
   steam-build:
     if: vars.STEAM_APP_ID != ''
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            depot: win64
+            path: dist/win-unpacked
+          - os: ubuntu-latest
+            depot: linux64
+            path: dist/linux-unpacked
+          # holds Coopanion.app, a universal app
+          - os: macos-latest
+            depot: macos
+            path: dist/mac-universal
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -159,20 +180,40 @@ jobs:
         env:
           COOPANION_CHANNEL: steam
           STEAM_APP_ID: ${{ vars.STEAM_APP_ID }}
+          MAC_CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
+          MAC_CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+      # An artifact keeps neither the executable bits nor the symbolic links inside the Mac app; a tar does. The
+      # Mac's tar would add a ._ file beside every file with extended attributes, which the upload runner's tar
+      # unpacks as files of the app.
+      - name: Archive the build
+        shell: bash
+        run: COPYFILE_DISABLE=1 tar --no-xattrs -cf steam-${{ matrix.depot }}.tar -C ${{ matrix.path }} .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: steam-win64
-          path: dist/win-unpacked
+          name: steam-${{ matrix.depot }}
+          path: steam-${{ matrix.depot }}.tar
           if-no-files-found: error
 
+  # One Steam build of three depots, numbered from the app id: +1 Windows, +2 Linux, +3 macOS (docs/STEAM.md).
   steam-upload:
     needs: steam-build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: steam-win64
-          path: steam/win64
+          pattern: steam-*
+          path: archives
+          merge-multiple: true
+      - name: Unpack the builds
+        run: |
+          set -euo pipefail
+          for depot in win64 linux64 macos; do
+            mkdir -p "steam/$depot"
+            tar -xf "archives/steam-$depot.tar" -C "steam/$depot"
+          done
       - uses: game-ci/steam-deploy@50f6b29fc64922e19a16d202a88fe199d394b536 # v3.2.1
         with:
           username: ${{ secrets.STEAM_USERNAME }}
@@ -181,5 +222,7 @@ jobs:
           buildDescription: ${{ github.ref_name }}
           rootPath: steam
           depot1Path: win64
+          depot2Path: linux64
+          depot3Path: macos
           releaseBranch: staging
           cliVersion: v0.1.72
