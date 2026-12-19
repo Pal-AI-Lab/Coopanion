@@ -12,7 +12,9 @@
     "local": false,
     "input": [
       "text",
-      "image"
+      "image",
+      "audio",
+      "video"
     ],
     "title": "Coo Pet Provider",
     "description": "DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, OpenAI, Anthropic, Gemini and xAI.",
