@@ -257,12 +257,14 @@ const voicePanel: WebUiPanel = {
     // one of the two, as the service stands
     const btnStart = ui.button(t.start, { size: 'sm' });
     const btnStop = ui.button(t.stop, { size: 'sm' });
+    for (const b of [btnStart, btnStop]) b.classList.add('pet-action');
     const serverSide = sideNote(ui);
     serverRow.add(serverState.el, btnStart, btnStop, serverSide.el);
 
     const modelRow = settingRow(ui, t.model);
     const modelState = stateTag(ui);
     const btnInstall = ui.button(t.download, { size: 'sm' });
+    btnInstall.classList.add('pet-action');
     const modelSide = sideNote(ui);
     modelRow.add(modelState.el, btnInstall, modelSide.el);
     const api = apiRows(ctx, t, (patch, anchor) => void call('setApi', anchor, [patch])());

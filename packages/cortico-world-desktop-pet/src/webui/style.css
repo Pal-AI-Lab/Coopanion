@@ -11,8 +11,8 @@
 /* a switch or the meter has no text baseline: the row's line is as tall as the name's and centers it */
 .pet-row:has(.pet-meterwrap, .pet-line > .pet-check:first-child){align-items:start}
 .pet-row:has(.pet-meterwrap, .pet-line > .pet-check:first-child) .pet-line{min-height:22.4px}
-/* the talk key, written as a key */
-.pet-key{display:inline-flex; align-items:center; min-height:28px; padding:0 10px; border:1px solid var(--border, #e2dfe8); border-radius:8px; font-size:13px; color:var(--foreground, #1b1a1e); white-space:nowrap}
+/* the talk key, written as a key: the box of the select beside it (40px, its border, radius and background) */
+.pet-key{display:inline-flex; align-items:center; box-sizing:border-box; height:40px; padding:0 12px; border:1px solid var(--border, #e3e4e3); border-radius:10px; background:var(--surface, #fbfbfb); font-size:13px; color:var(--foreground, #1b1a1e); white-space:nowrap}
 .pet-key.bad{border-color:var(--danger, #d14343); color:var(--danger, #d14343)}
 .pet-line > select{width:auto; max-width:100%}
 .pet-line > input.pet-field{flex:1; width:auto; min-width:0; max-width:320px}
@@ -32,7 +32,10 @@
 /* inline blocks, so the row's baseline is the words' and not the dot's */
 .pet-state{display:inline-block; font-size:13px; color:var(--ink-soft, #5c5c60); white-space:nowrap}
 .pet-state[hidden]{display:none}
-.pet-state > .navdot{display:inline-block; margin:0 6px 0 0; vertical-align:middle}
+/* middle is the Latin x-height's; the dot rises to the middle of the words, CJK included */
+.pet-state > .navdot{display:inline-block; position:relative; top:-.15em; margin:0 6px 0 0; vertical-align:middle}
+/* the recognition service's and the model's text buttons, in the accent color */
+.pet-line > .btn.pet-action{color:var(--accent, #00a870)}
 .pet-check{display:inline-flex; align-items:center; gap:10px; font-size:14px; cursor:pointer}
 /* while voice input is off, what it governs stays editable and dims */
 .pet-dim{transition:opacity var(--motion-fast, .15s)}
