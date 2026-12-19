@@ -10,7 +10,7 @@ export default defineConfig({
   define: { COOPANION_VERSION: JSON.stringify('0.0.0'), COOPANION_CHANNEL: JSON.stringify('github') },
   test: {
     setupFiles: ['tests/setup/jsdom-storage.ts'],
-    include: ['tests/**/*.test.{ts,js}', 'packages/cortico-provider-coo/tests/**/*.test.ts'],
+    include: ['tests/**/*.test.{ts,js}', 'packages/cortico-provider-coo/tests/**/*.test.ts', 'packages/cortico-bot-coo/tests/**/*.test.ts'],
     env: { CORTICO_LANGUAGE: 'zh' },
     testTimeout: 20000,
     // a busy Windows runner takes longer than the 1 s default to reach what a poll waits for
