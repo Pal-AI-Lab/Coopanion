@@ -428,6 +428,8 @@ const en: PetText = {
     level: 'Input level',
     thresholdHint: 'Only sound louder than this line counts as speech; someone else talking as loudly as you is heard too',
     noResults: 'Nothing heard yet',
+    voiceLabel: 'Voice input',
+    sections: { listen: 'Listening', recognize: 'Recognition', recording: 'Recording' },
   },
 
   /** Why the chat page's message was turned back, and its notices. */

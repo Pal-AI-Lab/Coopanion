@@ -395,6 +395,8 @@ const ja: Translation<PetText> = {
     level: '入力音量',
     thresholdHint: 'この線より大きい音だけを発話として扱います。ほかの人があなたと同じくらいの声で話すと、それも認識されます',
     noResults: 'まだ認識結果はありません',
+    voiceLabel: '音声入力',
+    sections: { listen: 'マイク', recognize: '認識', recording: '録音' },
   },
 
   chat: {

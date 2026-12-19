@@ -395,6 +395,8 @@ const es419: Translation<PetText> = {
     level: 'Nivel de entrada',
     thresholdHint: 'Solo el sonido más fuerte que esta línea cuenta como voz; si otra persona habla tan fuerte como tú, también se reconoce',
     noResults: 'Todavía no hay resultados',
+    voiceLabel: 'Entrada de voz',
+    sections: { listen: 'Escucha', recognize: 'Reconocimiento', recording: 'Grabación' },
   },
 
   chat: {

@@ -395,6 +395,8 @@ const zhHant: Translation<PetText> = {
     level: '輸入音量',
     thresholdHint: '比這條線響的聲音才算說話；別人說話和你一樣響時也會被辨識',
     noResults: '尚無辨識結果',
+    voiceLabel: '語音輸入',
+    sections: { listen: '收音', recognize: '辨識', recording: '錄音' },
   },
 
   chat: {

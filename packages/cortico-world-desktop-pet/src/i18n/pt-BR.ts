@@ -395,6 +395,8 @@ const ptBR: Translation<PetText> = {
     level: 'Nível de entrada',
     thresholdHint: 'Só o som mais alto que esta linha conta como fala; se outra pessoa falar tão alto quanto você, também é reconhecida',
     noResults: 'Nenhum resultado ainda',
+    voiceLabel: 'Entrada de voz',
+    sections: { listen: 'Escuta', recognize: 'Reconhecimento', recording: 'Gravação' },
   },
 
   chat: {
