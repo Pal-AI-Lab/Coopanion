@@ -12,7 +12,7 @@ const PET_PAGE = 'world:desktop-pet';
 async function mount(ctx: PageContext): Promise<void> {
   const { ui, root } = ctx;
   root.classList.add('home');
-  const box = ui.h('div');
+  const box = ui.h('div', 'companion-voicebox');
   root.append(intro(ui, S.nav), box);
   ctx.lifecycle.own(await ctx.mountPanel(PET_PAGE, 'voice', box));
 }
