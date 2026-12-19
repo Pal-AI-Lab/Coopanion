@@ -340,7 +340,6 @@ const ja: Translation<PetText> = {
     funasrHint: 'このコンピューター上の SenseVoiceSmall。中国語、英語、日本語、韓国語、広東語に対応',
     whisperHint: 'このコンピューター上の Whisper small。フランス語、ドイツ語、スペイン語、ポルトガル語、イタリア語、ロシア語などに対応。文を言い終えてから文字が出ます',
     api: '文字起こし API（OpenAI 互換）',
-    apiName: '文字起こし API',
     apiHint: '文ごとの録音を下で入力した API に送って認識します。文を言い終えてから文字が出ます',
     apiUrl: 'アドレス',
     apiModel: 'モデル',
@@ -377,8 +376,6 @@ const ja: Translation<PetText> = {
     recordingMax: '録音の上限',
     recordingMaxHint: 'まとまりの録音がこの長さを超えると文字だけを送ります',
     minutes: '分',
-    switchOn: 'オン',
-    switchOff: 'オフ',
     presses: {
       2: { hold: '2 回押してから長押し', toggle: '2 回押して開始、もう一度 2 回押して停止' },
       1: { hold: 'そのまま長押し', toggle: '押して開始、もう一度押して停止' },

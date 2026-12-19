@@ -372,7 +372,6 @@ const en: PetText = {
     funasrHint: 'SenseVoiceSmall on this computer, for Chinese, English, Japanese, Korean and Cantonese',
     whisperHint: 'Whisper small on this computer, for French, German, Spanish, Portuguese, Italian, Russian and more; the text appears once a sentence ends',
     api: 'Transcription service (OpenAI-compatible)',
-    apiName: 'Transcription service',
     apiHint: 'Each sentence is sent to the service set below; the text appears once a sentence ends',
     apiUrl: 'Address',
     apiModel: 'Model',
@@ -409,8 +408,6 @@ const en: PetText = {
     recordingMax: 'Recording limit',
     recordingMaxHint: 'A batch of speech with a longer recording is sent as text only',
     minutes: 'min',
-    switchOn: 'On',
-    switchOff: 'Off',
     /** How the talk key is pressed, for holding and for switching, by the number of presses. */
     presses: {
       2: { hold: 'Double-press and hold', toggle: 'Double-press to start and again to stop' },

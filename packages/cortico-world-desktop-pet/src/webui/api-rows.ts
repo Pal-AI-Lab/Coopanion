@@ -14,7 +14,7 @@ export function apiRows(ctx: WebUiPanelContext, t: PetText['panel'], save: (patc
   const { ui } = ctx;
   const field = (row: SettingRow, opts: Pick<WebUiInputOptions, 'type' | 'placeholder'>, change: (value: string) => void) => {
     const input = ui.input({ ...opts, cls: 'pet-field', onChange: change });
-    row.line.append(input);
+    row.add(input);
     return input;
   };
   const url = settingRow(ui, t.apiUrl);
@@ -29,7 +29,7 @@ export function apiRows(ctx: WebUiPanelContext, t: PetText['panel'], save: (patc
   });
   keyInput.autocomplete = 'off';
   const keyState = stateTag(ui);
-  key.line.append(keyState.el);
+  key.add(keyState.el);
   const rows = [url.row, model.row, key.row];
   return {
     rows,

@@ -370,7 +370,6 @@ export default {
     funasrHint: 'SenseVoiceSmall，在本机识别，支持中文、英文、日文、韩文和粤语',
     whisperHint: 'Whisper small，在本机识别，支持法语、德语、西班牙语、葡萄牙语、意大利语、俄语等；一句说完才出字',
     api: '转写接口（OpenAI 兼容）',
-    apiName: '转写接口',
     apiHint: '每句录音发送给下面填写的接口识别，一句说完才出字',
     apiUrl: '接口地址',
     apiModel: '模型',
@@ -407,8 +406,6 @@ export default {
     recordingMax: '录音上限',
     recordingMaxHint: '一批语音的录音超过这个时长时只发送文字',
     minutes: '分钟',
-    switchOn: '已开启',
-    switchOff: '已关闭',
     /** 说话键怎么按:按住说话、开关收音两种模式下的说法,按连按次数 */
     presses: {
       2: { hold: '双击再按住', toggle: '双击开始，再双击停止' },

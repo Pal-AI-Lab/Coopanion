@@ -162,9 +162,6 @@ const petPanel: WebUiPanel = {
   },
 };
 
-/** The engines with a name of their own; the system recognizer's is in the text table. */
-const ENGINE_NAMES: Partial<Record<Engine, string>> = { funasr: 'FunASR', whisper: 'Whisper' };
-
 const FLOOR_DB = -60;
 const meterPct = (db: number) => Math.max(0, Math.min(100, ((db - FLOOR_DB) / -FLOOR_DB) * 100));
 /** The threshold the mark can be set to: the meter's span, whole dB. */
@@ -202,29 +199,29 @@ const voicePanel: WebUiPanel = {
     // the switch: everything else on the page only works while it is on
     const voiceRow = settingRow(ui, t.voiceLabel);
     const enabled = switchInput(ui, (on) => void call('setEnabled', enabled.input, [on])(), t.enable);
-    voiceRow.line.append(enabled.el);
+    voiceRow.add(enabled.el);
 
     const micRow = settingRow(ui, t.mic);
     const deviceSel = ui.select();
     const micState = stateTag(ui);
-    micRow.line.append(deviceSel, micState.el);
+    micRow.add(deviceSel, micState.el);
 
     const modeRow = settingRow(ui, t.mode);
     const modeSel = ui.select();
     modeSel.replaceChildren(...(Object.keys(t.modes) as MicMode[]).map((m) => { const o = ui.h('option', null, t.modes[m]); o.value = m; return o; }));
     const pressSel = ui.select();
     const listenState = stateTag(ui);
-    modeRow.line.append(modeSel, pressSel, listenState.el);
+    modeRow.add(modeSel, pressSel, listenState.el);
     // hold mode only: the microphone opens with the talk key
     const onPressRow = settingRow(ui, '');
     const onPress = switchInput(ui, (on) => void call('setMic', onPress.input, [{ openOnPress: on }])(), t.openOnPress);
-    onPressRow.line.append(onPress.el);
+    onPressRow.add(onPress.el);
     onPressRow.note(t.openOnPressHint);
 
     const keyRow = settingRow(ui, t.talkKeyName);
     const keyText = ui.h('span', 'pet-key');
     const keyBtn = ui.button(t.changeKey, { size: 'sm' });
-    keyRow.line.append(keyText, keyBtn);
+    keyRow.add(keyText, keyBtn);
 
     const meterRow = settingRow(ui, t.level);
     const meterWrap = ui.h('div', 'pet-meterwrap');
@@ -240,7 +237,7 @@ const voicePanel: WebUiPanel = {
     mark.setAttribute('aria-valuemin', String(FLOOR_DB));
     mark.setAttribute('aria-valuemax', '0');
     meterWrap.append(meter, mark);
-    meterRow.line.append(meterWrap);
+    meterRow.add(meterWrap);
     const listenRest = ui.h('div', 'pet-dim');
     listenRest.append(micRow.row, keyRow.row, modeRow.row, onPressRow.row, meterRow.row);
     listen.body.append(voiceRow.row, listenRest);
@@ -248,18 +245,18 @@ const voicePanel: WebUiPanel = {
     /* ---------- 识别 ---------- */
     const engineRow = settingRow(ui, t.engine);
     const engineSel = ui.select();
-    engineRow.line.append(engineSel);
+    engineRow.add(engineSel);
 
     const serverRow = settingRow(ui, t.server);
     const serverState = stateTag(ui);
     const btnStart = ui.button(t.start, { size: 'sm', variant: 'primary' });
     const btnStop = ui.button(t.stop, { size: 'sm' });
-    serverRow.line.append(serverState.el, btnStart, btnStop);
+    serverRow.add(serverState.el, btnStart, btnStop);
 
     const modelRow = settingRow(ui, t.model);
     const modelState = stateTag(ui);
     const btnInstall = ui.button(t.download, { size: 'sm', variant: 'primary' });
-    modelRow.line.append(modelState.el, btnInstall);
+    modelRow.add(modelState.el, btnInstall);
     const api = apiRows(ctx, t, (patch, anchor) => void call('setApi', anchor, [patch])());
     recognize.body.classList.add('pet-dim');
     recognize.body.append(engineRow.row, serverRow.row, modelRow.row, ...api.rows);
@@ -267,11 +264,11 @@ const voicePanel: WebUiPanel = {
     /* ---------- 录音 ---------- */
     const recRow = settingRow(ui, t.recording);
     const rec = switchInput(ui, (on) => void call('setRecording', rec.input, [{ enabled: on }])());
-    recRow.line.append(rec.el);
+    recRow.add(rec.el);
     // the transcript and the limit only matter while a recording goes along
     const transcriptRow = settingRow(ui, t.transcript);
     const transcript = switchInput(ui, (on) => void call('setRecording', transcript.input, [{ transcript: on }])());
-    transcriptRow.line.append(transcript.el);
+    transcriptRow.add(transcript.el);
     transcriptRow.note(t.transcriptHint);
     const maxRow = settingRow(ui, t.recordingMax);
     const maxInput = ui.input({
@@ -279,7 +276,7 @@ const voicePanel: WebUiPanel = {
       onChange: (value) => void call('setRecording', maxInput, [{ maxMinutes: Number(value) }])(),
     });
     maxInput.step = '1';
-    maxRow.line.append(maxInput, ui.h('span', 'pet-unit', t.minutes));
+    maxRow.add(maxInput, ui.h('span', 'pet-unit', t.minutes));
     maxRow.note(t.recordingMaxHint);
     recording.body.classList.add('pet-dim');
     recording.body.append(recRow.row, transcriptRow.row, maxRow.row);

@@ -10,8 +10,8 @@ export type Tone = 'on' | 'off' | 'busy' | 'bad';
 
 export interface SettingRow {
   row: HTMLElement;
-  /** The controls, in one line that wraps on a narrow page */
-  line: HTMLElement;
+  /** Puts controls on the row's one line, which wraps on a narrow page; a field or a switch without words of its own is named after the row. */
+  add(...els: HTMLElement[]): void;
   /** The text under the controls; empty hides it */
   note(text: string, bad?: boolean): void;
 }
@@ -25,7 +25,14 @@ export function settingRow(ui: Ui, name: string): SettingRow {
   control.append(line, note);
   row.append(ui.h('div', 'pet-label', name), control);
   return {
-    row, line,
+    row,
+    add(...els) {
+      line.append(...els);
+      for (const el of els) {
+        const field = el.matches('input, select') ? el : el.matches('label') && !el.textContent ? el.querySelector('input') : null;
+        if (name && field) field.setAttribute('aria-label', name);
+      }
+    },
     note(text, bad = false) {
       note.textContent = text;
       note.hidden = !text;

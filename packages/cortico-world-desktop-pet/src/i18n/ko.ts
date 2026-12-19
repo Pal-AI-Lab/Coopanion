@@ -340,7 +340,6 @@ const ko: Translation<PetText> = {
     funasrHint: '이 컴퓨터에서 실행하는 SenseVoiceSmall로 중국어, 영어, 일본어, 한국어, 광둥어를 인식합니다',
     whisperHint: '이 컴퓨터에서 실행하는 Whisper small로 프랑스어, 독일어, 스페인어, 포르투갈어, 이탈리아어, 러시아어 등을 인식합니다. 한 문장을 마쳐야 글자가 나옵니다',
     api: '전사 API(OpenAI 호환)',
-    apiName: '전사 API',
     apiHint: '문장마다 녹음을 아래에 입력한 API로 보내 인식합니다. 한 문장을 마쳐야 글자가 나옵니다',
     apiUrl: '주소',
     apiModel: '모델',
@@ -377,8 +376,6 @@ const ko: Translation<PetText> = {
     recordingMax: '녹음 한도',
     recordingMaxHint: '한 묶음의 녹음이 이 길이를 넘으면 텍스트만 보냅니다',
     minutes: '분',
-    switchOn: '켜짐',
-    switchOff: '꺼짐',
     presses: {
       2: { hold: '두 번 누른 뒤 누르고 있기', toggle: '두 번 눌러 시작, 다시 두 번 눌러 멈춤' },
       1: { hold: '그냥 누르고 있기', toggle: '눌러서 시작, 다시 눌러 멈춤' },

@@ -340,7 +340,6 @@ const it: Translation<PetText> = {
     funasrHint: 'SenseVoiceSmall su questo computer, per cinese, inglese, giapponese, coreano e cantonese',
     whisperHint: 'Whisper small su questo computer, per francese, tedesco, spagnolo, portoghese, italiano, russo e altre; il testo appare a frase finita',
     api: 'Servizio di trascrizione (compatibile con OpenAI)',
-    apiName: 'Servizio di trascrizione',
     apiHint: 'Ogni frase va al servizio impostato qui sotto; il testo compare a frase finita',
     apiUrl: 'Indirizzo',
     apiModel: 'Modello',
@@ -377,8 +376,6 @@ const it: Translation<PetText> = {
     recordingMax: 'Limite di registrazione',
     recordingMaxHint: 'Un blocco di parlato con una registrazione più lunga viene inviato solo come testo',
     minutes: 'min',
-    switchOn: 'Attivo',
-    switchOff: 'Disattivo',
     presses: {
       2: { hold: 'Doppia pressione e tieni premuto', toggle: 'Doppia pressione per iniziare, di nuovo per smettere' },
       1: { hold: 'Tieni premuto', toggle: 'Premi per iniziare, premi di nuovo per smettere' },
