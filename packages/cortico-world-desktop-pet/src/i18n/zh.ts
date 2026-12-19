@@ -359,8 +359,6 @@ export default {
     electronSize: 'Electron 44.4.4，约 150 MB',
 
     enable: '开启语音输入',
-    enabledHint: '麦克风保持开启，按收音方式发送给 Coo',
-    enabledHintOnPress: '按住说话键时打开麦克风，松开后关闭',
     disabledHint: '已关闭：不打开麦克风，下面的设置暂不生效',
     engine: '识别引擎',
     funasr: 'FunASR（本机识别）',

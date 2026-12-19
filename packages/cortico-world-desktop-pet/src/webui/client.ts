@@ -170,8 +170,9 @@ const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLe
 
 /**
  * Sections as on the settings window's 习惯 page: 收音 (the switch, microphone, how it listens, the talk
- * key, the level meter), 识别 (the engine and its service, model or transcription service), 录音 (what
- * goes to the model with the text) and the recognized lines.
+ * key and how it is pressed, the level meter with what is heard now), 识别 (the engine and its service,
+ * model or transcription service), 录音 (what goes to the model with the text) and the recognized lines.
+ * Notes follow rows.ts: what a setting does, then a warning when it cannot take effect, or the failure.
  */
 const voicePanel: WebUiPanel = {
   mount(ctx) {
@@ -190,7 +191,7 @@ const voicePanel: WebUiPanel = {
     const listen = card('listen');
     const recognize = card('recognize');
     const recording = card('recording');
-    const results = card('results', t.resultsHint);
+    const results = card('results');
     const call = (method: string, anchor: HTMLElement, args: unknown[] = []) => async () => {
       try { render(await ctx.invoke<VoiceState>(method, args)); } catch (err) { if (!ctx.signal.aborted) problem(anchor, errText(err)); }
     };
@@ -203,25 +204,24 @@ const voicePanel: WebUiPanel = {
 
     const micRow = settingRow(ui, t.mic);
     const deviceSel = ui.select();
-    const micState = stateTag(ui);
-    micRow.add(deviceSel, micState.el);
+    micRow.add(deviceSel);
 
     const modeRow = settingRow(ui, t.mode);
     const modeSel = ui.select();
     modeSel.replaceChildren(...(Object.keys(t.modes) as MicMode[]).map((m) => { const o = ui.h('option', null, t.modes[m]); o.value = m; return o; }));
+    modeRow.add(modeSel);
+
+    // the key, how it is pressed, and how to talk with it as a note
+    const keyRow = settingRow(ui, t.talkKeyName);
+    const keyText = ui.h('span', 'pet-key');
     const pressSel = ui.select();
-    const listenState = stateTag(ui);
-    modeRow.add(modeSel, pressSel, listenState.el);
+    const keyBtn = ui.button(t.changeKey, { size: 'sm' });
+    keyRow.add(keyText, pressSel, keyBtn);
     // hold mode only: the microphone opens with the talk key
     const onPressRow = settingRow(ui, '');
     const onPress = switchInput(ui, (on) => void call('setMic', onPress.input, [{ openOnPress: on }])(), t.openOnPress);
     onPressRow.add(onPress.el);
     onPressRow.note(t.openOnPressHint);
-
-    const keyRow = settingRow(ui, t.talkKeyName);
-    const keyText = ui.h('span', 'pet-key');
-    const keyBtn = ui.button(t.changeKey, { size: 'sm' });
-    keyRow.add(keyText, keyBtn);
 
     const meterRow = settingRow(ui, t.level);
     const meterWrap = ui.h('div', 'pet-meterwrap');
@@ -237,9 +237,11 @@ const voicePanel: WebUiPanel = {
     mark.setAttribute('aria-valuemin', String(FLOOR_DB));
     mark.setAttribute('aria-valuemax', '0');
     meterWrap.append(meter, mark);
-    meterRow.add(meterWrap);
+    // what the microphone is doing now: the page's one live state
+    const listenState = stateTag(ui);
+    meterRow.add(meterWrap, listenState.el);
     const listenRest = ui.h('div', 'pet-dim');
-    listenRest.append(micRow.row, keyRow.row, modeRow.row, onPressRow.row, meterRow.row);
+    listenRest.append(micRow.row, modeRow.row, keyRow.row, onPressRow.row, meterRow.row);
     listen.body.append(voiceRow.row, listenRest);
 
     /* ---------- 识别 ---------- */
@@ -249,6 +251,7 @@ const voicePanel: WebUiPanel = {
 
     const serverRow = settingRow(ui, t.server);
     const serverState = stateTag(ui);
+    // one of the two, as the service stands
     const btnStart = ui.button(t.start, { size: 'sm', variant: 'primary' });
     const btnStop = ui.button(t.stop, { size: 'sm' });
     serverRow.add(serverState.el, btnStart, btnStop);
@@ -282,7 +285,8 @@ const voicePanel: WebUiPanel = {
     recording.body.append(recRow.row, transcriptRow.row, maxRow.row);
 
     const log = ui.log({ max: 100, empty: t.noResults });
-    results.body.append(log.el);
+    const logNote = ui.h('p', 'pet-note', t.resultsHint);
+    results.body.append(log.el, logNote);
 
     let st: VoiceState | null = null;
     let seen = 0;
@@ -305,11 +309,9 @@ const voicePanel: WebUiPanel = {
       for (const c of [listen, recognize, recording, results]) c.el.hidden = false;
       msg.replaceChildren();
       enabled.input.checked = next.enabled;
-      const onPressOn = next.input.mode === 'hold' && next.input.openOnPress;
       const audioOnly = next.recording.enabled && next.recording.endpointTakesAudio && !next.recording.transcript;
       voiceRow.note(!next.enabled ? t.disabledHint
-        : !next.serviceEnabled && !audioOnly ? text.voice.serviceStopped
-          : onPressOn ? t.enabledHintOnPress : t.enabledHint);
+        : !next.serviceEnabled && !audioOnly ? { text: text.voice.serviceStopped, tone: 'warn' } : '');
       for (const el of [listenRest, recognize.body, recording.body]) el.classList.toggle('off', !next.enabled);
 
       /* 识别 */
@@ -327,13 +329,15 @@ const voicePanel: WebUiPanel = {
       else if (sv.phase === 'starting') serverState.set(t.starting, 'busy');
       else if (sv.phase === 'error') serverState.set(t.error, 'bad');
       else serverState.set(t.stopped, 'off');
-      serverRow.note(sv?.phase === 'error' ? sv.detail ?? '' : next.serviceEnabled ? sv?.url ?? '' : '', sv?.phase === 'error');
-      btnStart.disabled = !next.enabled || (next.serviceEnabled && (sv?.phase === 'running' || sv?.phase === 'starting'));
-      btnStop.disabled = !next.enabled || !next.serviceEnabled;
+      serverRow.note(sv?.phase === 'error' ? { text: sv.detail ?? '', tone: 'bad' } : '');
+      const up = next.serviceEnabled && (sv?.phase === 'running' || sv?.phase === 'starting');
+      btnStart.hidden = up;
+      btnStop.hidden = !up;
+      btnStart.disabled = btnStop.disabled = !next.enabled;
 
       const m = next.model;
       if (m.phase === 'working') { modelState.set(t.downloading(progress(m)), 'busy'); modelRow.note(m.detail ?? ''); }
-      else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad'); modelRow.note(m.detail ?? '', true); }
+      else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad'); modelRow.note({ text: m.detail ?? '', tone: 'bad' }); }
       else if (m.phase === 'ready') { modelState.set(t.downloaded, 'on'); modelRow.note(m.path); }
       else { modelState.set(t.notDownloaded, 'off'); modelRow.note(t.modelSource(MB(m.bytes))); }
       btnInstall.disabled = m.phase === 'working';
@@ -345,8 +349,8 @@ const voicePanel: WebUiPanel = {
 
       /* 收音 */
       const mic = next.mic;
-      micState.set(t.micStates[mic.state] ?? mic.state, mic.state === 'on' ? 'on' : mic.state === 'off' ? 'off' : 'bad');
-      micRow.note(mic.detail ?? '', mic.state !== 'on' && mic.state !== 'off');
+      const micFailed = mic.state !== 'on' && mic.state !== 'off';
+      micRow.note(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join('：'), tone: 'bad' } : '');
       const input = next.input;
       const devices: Array<[string, string]> = [['', t.defaultDevice], ...input.devices.map((d, i): [string, string] => [d.id, d.label || t.micN(i + 1)])];
       if (input.deviceId && !devices.some(([id]) => id === input.deviceId)) devices.push([input.deviceId, t.missingDevice]);
@@ -358,9 +362,8 @@ const voicePanel: WebUiPanel = {
       const press = input.mode === 'toggle' ? 'toggle' : 'hold';
       fillSelect(pressSel, PRESSES.filter((n) => n < 3 || n === taps).map((n) => [String(n), t.presses[n]![press]] as const));
       if (document.activeElement !== pressSel) pressSel.value = String(taps);
-      pressSel.hidden = input.mode === 'always';
-      listenState.set(input.open ? t.listening : t.waitingKey, input.open ? 'on' : 'off');
-      modeRow.note(input.hint);
+      if (mic.state !== 'on') listenState.set(t.micStates[mic.state] ?? mic.state, micFailed ? 'bad' : 'off');
+      else listenState.set(input.open ? t.listening : t.waitingKey, input.open ? 'on' : 'off');
       onPressRow.row.hidden = input.mode !== 'hold';
       onPress.input.checked = input.openOnPress;
       // 「持续收音」 hides the key's row, its 「取消」 with it: a capture still listening there ends
@@ -368,7 +371,7 @@ const voicePanel: WebUiPanel = {
       if (!capture) {
         keyText.textContent = input.keyLabel;
         keyText.classList.toggle('bad', !!input.hotkeyProblem);
-        keyRow.note(input.hotkeyProblem ?? '', true);
+        keyRow.note(input.hotkeyProblem ? { text: input.hotkeyProblem, tone: 'bad' } : input.hint);
       }
       keyRow.row.hidden = input.mode === 'always';
       // the loudness threshold only decides where speech starts when the key is not held down
@@ -379,7 +382,7 @@ const voicePanel: WebUiPanel = {
       /* 录音 */
       const r = next.recording;
       rec.input.checked = r.enabled;
-      recRow.note(r.endpointTakesAudio ? t.recordingHint : t.recordingNoAudio);
+      recRow.note(t.recordingHint, r.endpointTakesAudio ? '' : { text: t.recordingNoAudio, tone: 'warn' });
       transcriptRow.row.hidden = maxRow.row.hidden = !(r.enabled && r.endpointTakesAudio);
       transcript.input.checked = r.transcript;
       [maxInput.min, maxInput.max] = r.range.map(String) as [string, string];

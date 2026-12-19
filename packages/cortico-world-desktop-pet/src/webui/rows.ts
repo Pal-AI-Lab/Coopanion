@@ -1,28 +1,29 @@
 /**
  * The voice panel's rows, laid out as the settings window's 习惯 page: the setting's name in the left
- * column, the controls on one line to its right, what it means or why it fails in small text under
- * them. A row without a name only refines the row above it. Styles in style.css (`.pet-row`).
+ * column, the controls on one line to its right, notes in small text under them. A row without a name
+ * only refines the row above it. A note is plain when it says what the setting does, `warn` when the
+ * setting cannot take effect now, `bad` when something failed. Styles in style.css (`.pet-row`).
  */
 import type { WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 
 type Ui = WebUiPanelContext['ui'];
 export type Tone = 'on' | 'off' | 'busy' | 'bad';
+export type Note = string | { text: string; tone: 'warn' | 'bad' };
 
 export interface SettingRow {
   row: HTMLElement;
   /** Puts controls on the row's one line, which wraps on a narrow page; a field or a switch without words of its own is named after the row. */
   add(...els: HTMLElement[]): void;
-  /** The text under the controls; empty hides it */
-  note(text: string, bad?: boolean): void;
+  /** The notes under the controls, in order; empty ones are left out */
+  note(...notes: Note[]): void;
 }
 
 export function settingRow(ui: Ui, name: string): SettingRow {
   const row = ui.h('div', 'pet-row');
   const control = ui.h('div', 'pet-control');
   const line = ui.h('div', 'pet-line');
-  const note = ui.h('p', 'pet-note');
-  note.hidden = true;
-  control.append(line, note);
+  const notes = ui.h('div', 'pet-notes');
+  control.append(line, notes);
   row.append(ui.h('div', 'pet-label', name), control);
   return {
     row,
@@ -33,10 +34,12 @@ export function settingRow(ui: Ui, name: string): SettingRow {
         if (name && field) field.setAttribute('aria-label', name);
       }
     },
-    note(text, bad = false) {
-      note.textContent = text;
-      note.hidden = !text;
-      note.classList.toggle('bad', bad);
+    note(...list) {
+      const shown = list.map((n) => (typeof n === 'string' ? { text: n, tone: '' } : n)).filter((n) => n.text);
+      const key = JSON.stringify(shown);
+      if (notes.dataset.shown === key) return;
+      notes.dataset.shown = key;
+      notes.replaceChildren(...shown.map((n) => ui.h('p', n.tone ? `pet-note ${n.tone}` : 'pet-note', n.text)));
     },
   };
 }
