@@ -81,7 +81,6 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `テンプレートを読み込めませんでした：${msg}`,
 
   // editor.ts
-  saveHintDirty: 'Ctrl+S で保存',
   findPlaceholder: '検索',
   replacePlaceholder: '置換後',
   findToggleReplace: '置換',
