@@ -329,8 +329,6 @@ const ja: Translation<PetText> = {
     electronSize: 'Electron 44.4.4、約 150 MB',
 
     enable: '音声入力をオンにする',
-    enabledHint: 'マイクは開いたままで、話した内容は聞き取り方の設定どおり Coo に届きます',
-    enabledHintOnPress: '発話キーを押している間だけマイクを開き、離すと閉じます',
     disabledHint: 'オフ：マイクは閉じたままで、下の設定は使われません',
     engine: '認識エンジン',
     funasr: 'FunASR（このコンピューター上）',
@@ -340,7 +338,6 @@ const ja: Translation<PetText> = {
     funasrHint: 'このコンピューター上の SenseVoiceSmall。中国語、英語、日本語、韓国語、広東語に対応',
     whisperHint: 'このコンピューター上の Whisper small。フランス語、ドイツ語、スペイン語、ポルトガル語、イタリア語、ロシア語などに対応。文を言い終えてから文字が出ます',
     api: '文字起こし API（OpenAI 互換）',
-    apiName: '文字起こし API',
     apiHint: '文ごとの録音を下で入力した API に送って認識します。文を言い終えてから文字が出ます',
     apiUrl: 'アドレス',
     apiModel: 'モデル',
@@ -377,8 +374,6 @@ const ja: Translation<PetText> = {
     recordingMax: '録音の上限',
     recordingMaxHint: 'まとまりの録音がこの長さを超えると文字だけを送ります',
     minutes: '分',
-    switchOn: 'オン',
-    switchOff: 'オフ',
     presses: {
       2: { hold: '2 回押してから長押し', toggle: '2 回押して開始、もう一度 2 回押して停止' },
       1: { hold: 'そのまま長押し', toggle: '押して開始、もう一度押して停止' },
@@ -395,6 +390,8 @@ const ja: Translation<PetText> = {
     level: '入力音量',
     thresholdHint: 'この線より大きい音だけを発話として扱います。ほかの人があなたと同じくらいの声で話すと、それも認識されます',
     noResults: 'まだ認識結果はありません',
+    voiceLabel: '音声入力',
+    sections: { listen: 'マイク', recognize: '認識', recording: '録音' },
   },
 
   chat: {

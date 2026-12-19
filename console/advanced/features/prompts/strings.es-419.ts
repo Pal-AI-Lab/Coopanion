@@ -81,7 +81,6 @@ export const S: Partial<typeof en> = {
   templatesLoadFailed: (msg: string) => `No se pudieron cargar las plantillas: ${msg}`,
 
   // editor.ts
-  saveHintDirty: 'Ctrl+S para guardar',
   findPlaceholder: 'Buscar',
   replacePlaceholder: 'Reemplazar por',
   findToggleReplace: 'Reemplazar',

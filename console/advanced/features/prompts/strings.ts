@@ -90,7 +90,6 @@ const zh = {
   templatesLoadFailed: (msg: string) => `模板加载失败：${msg}`,
 
   // editor.ts
-  saveHintDirty: '按 Ctrl+S 保存',
   findPlaceholder: '查找',
   replacePlaceholder: '替换为',
   findToggleReplace: '替换',
@@ -189,7 +188,6 @@ export const en: typeof zh = {
   templatesLoadFailed: (msg: string) => `Failed to load templates: ${msg}`,
 
   // editor.ts
-  saveHintDirty: 'Ctrl+S to save',
   findPlaceholder: 'Find',
   replacePlaceholder: 'Replace with',
   findToggleReplace: 'Replace',
