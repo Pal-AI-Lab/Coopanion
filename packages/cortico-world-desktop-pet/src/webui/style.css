@@ -16,7 +16,7 @@
 .pet-key.bad{border-color:var(--danger, #d14343); color:var(--danger, #d14343)}
 .pet-line > select{width:auto; max-width:100%}
 .pet-line > input.pet-field{flex:1; width:auto; min-width:0; max-width:320px}
-.pet-note{margin:6px 0 0; font-size:12.5px; line-height:1.55; color:var(--muted-foreground, #6a6577); overflow-wrap:anywhere; -webkit-user-select:text; user-select:text}
+.pet-note{margin:6px 0 0; font-size:12.5px; line-height:1.55; color:var(--muted-foreground, #6a6577); overflow-wrap:anywhere}
 .pet-note[hidden]{display:none}
 .pet-note.bad{color:var(--danger, #d14343)}
 /* inline blocks, so the row's baseline is the words' and not the dot's */

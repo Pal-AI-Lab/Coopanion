@@ -174,8 +174,7 @@ const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLe
 /**
  * Sections as on the settings window's 习惯 page: 收音 (the switch, microphone, how it listens, the talk
  * key, the level meter), 识别 (the engine and its service, model or transcription service), 录音 (what
- * goes to the model with the text) and the recognized lines. Each card carries `data-section`, so a page
- * around the panel can put tabs to them under its title.
+ * goes to the model with the text) and the recognized lines.
  */
 const voicePanel: WebUiPanel = {
   mount(ctx) {
@@ -187,7 +186,6 @@ const voicePanel: WebUiPanel = {
     root.append(msg);
     const card = (section: keyof typeof t.sections | 'results', desc?: string) => {
       const c = ui.sheet({ title: section === 'results' ? t.results : t.sections[section], desc });
-      c.el.dataset.section = section;
       c.el.hidden = true;
       root.append(c.el);
       return c;
