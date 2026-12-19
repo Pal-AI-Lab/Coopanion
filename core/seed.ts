@@ -1,9 +1,9 @@
 /** First-run files of the app's deployment. */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defaultRegion, endpointName, firstVendor, vendorEntry } from 'cortico-provider-coo/src/vendors.ts';
+import { chatgptEntry, defaultRegion, endpointName, firstVendor, vendorEntry } from 'cortico-provider-coo/src/vendors.ts';
 import { LANGUAGES, type Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 import { appLanguage } from './language.ts';
@@ -35,7 +35,8 @@ export const personaFile = (id: PersonaId, language: Language) => join(SEED_DIR,
  * (`followLanguage`), a config of computer use as its own World (`worlds.cua`), whose section, whether
  * it was on included, moves to `worlds.desktop-pet.cua`, a config without a computer-use `permission`, which
  * keeps the `ask-each-turn` it had before new installs got `ask-once`, the keys Cortico 0.2.0 renamed
- * (`moveTerminalToConsole`), and the cat girl's pack id from 0.2.26 and 0.2.27 (`renameKitten`).
+ * (`moveTerminalToConsole`), the cat girl's pack id from 0.2.26 and 0.2.27 (`renameKitten`), and the
+ * endpoints of the `chatgpt` provider module (`chatgptIntoCoo`).
  */
 export function seed(home: string, language: Language): void {
   const deploy = join(home, DEPLOYMENT);
@@ -69,6 +70,25 @@ export function seed(home: string, language: Language): void {
     keepCuaAsking(config);
     moveTerminalToConsole(deploy, config);
     renameKitten(config);
+  }
+  chatgptIntoCoo(join(home, 'providers'));
+}
+
+/** The `kind` of a ChatGPT plan's endpoint up to 0.2.28, when Coo Pet Provider had a second module for it. */
+const OLD_CHATGPT_KIND = 'chatgpt';
+
+/**
+ * A ChatGPT plan's endpoint of the `chatgpt` module becomes one of Coo Pet Provider's own module at
+ * the plan's base URL; model, thinking level and the rest of its config stay. The account's tokens
+ * are in the endpoint's `.env`, which is not written.
+ */
+function chatgptIntoCoo(providers: string): void {
+  const { kind, baseUrl } = chatgptEntry();
+  for (const dir of readdirSync(providers, { withFileTypes: true })) {
+    const file = join(providers, dir.name, 'config.json');
+    if (!dir.isDirectory() || !existsSync(file)) continue;
+    const entry = JSON.parse(readTextFile(file)) as Section;
+    if (entry.kind === OLD_CHATGPT_KIND) writeFileSync(file, JSON.stringify({ ...entry, kind, baseUrl }, null, 2) + '\n');
   }
 }
 

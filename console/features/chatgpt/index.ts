@@ -1,8 +1,8 @@
 /**
  * A ChatGPT plan's sign-in in the settings window: on the Start page's ChatGPT pick and in the advanced
- * editor of a `chatgpt` endpoint. The authorization page opens in the system browser (the main
+ * editor of a ChatGPT plan's endpoint. The authorization page opens in the system browser (the main
  * process sends every page off the console there); the sign-in runs in the Core, in Coo Pet
- * Provider's `chatgpt` module, through its console methods (`connect.ts`).
+ * Provider, through its console methods (`connect.ts`).
  */
 
 import { actionProblem } from '../../base/ui/problem.ts';
@@ -18,10 +18,10 @@ export { S as CHATGPT_TEXT };
 /** Opens the authorization page, which the main process takes to the system browser. */
 export const openInBrowser = (url: string): void => { window.open(url, '_blank'); };
 
-/** Signs the `chatgpt` endpoint `name` out (its refresh token revoked) before it is deleted; a failure does not stop the deletion. */
+/** Signs the ChatGPT endpoint `name` out (its refresh token revoked) before it is deleted; a failure does not stop the deletion. */
 export const signOutBeforeDelete = (name: string, signal?: AbortSignal): Promise<unknown> => signOutChatGPT(consoleCall(signal), name).catch(() => {});
 
-/** The account line of the saved `chatgpt` endpoint `name` with its sign-in and sign-out buttons, and the quota note. */
+/** The account line of the saved ChatGPT endpoint `name` with its sign-in and sign-out buttons, and the quota note. */
 export function accountRow(ui: WebUi, name: string, signal: AbortSignal): HTMLElement {
   const call = consoleCall(signal);
   let current: SignInState | undefined;
