@@ -35,8 +35,6 @@ const zhHant: Translation<CoreText> = {
 
   quit: '結束應用程式',
 
-  noticeLabel: '應用程式通知',
-
   status: {
     read: '在查看', browse: '在翻閱', memory: '記憶', find: '在尋找', search: '在搜尋', write: '在寫入', edit: '在修改', append: '在附加',
     delete: '在刪除', moveFile: '在移動', save: '在儲存', screen: '在查看螢幕', windows: '在查看開啟的視窗', rightClick: '在按右鍵', doubleClick: '在點兩下', click: '在點選',

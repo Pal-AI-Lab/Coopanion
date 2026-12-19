@@ -15,6 +15,8 @@ export const DISPLAY_NAME = 'Coo';
 /** When computer use asks first (`worlds.desktop-pet.cua.permission`): new installs get it written out, so a config without it is from before and keeps the default it had. */
 const CUA_ASK = 'ask-once';
 const OLD_CUA_ASK = 'ask-each-turn';
+/** The id of the World that told Coo the app's news and kept its alarms, up to 0.2.28: both are the desktop-pet World's now. No extension takes the id, since `seed` removes its section. */
+export const MERGED_WORLD = 'coopanion';
 const SEED_DIR = fileURLToPath(new URL('./seed/', import.meta.url));
 /**
  * The self-descriptions Coo can start from, in the order the introduction offers them: Coo as it ships, four
@@ -35,7 +37,8 @@ export const personaFile = (id: PersonaId, language: Language) => join(SEED_DIR,
  * (`followLanguage`), a config of computer use as its own World (`worlds.cua`), whose section, whether
  * it was on included, moves to `worlds.desktop-pet.cua`, a config without a computer-use `permission`, which
  * keeps the `ask-each-turn` it had before new installs got `ask-once`, the keys Cortico 0.2.0 renamed
- * (`moveTerminalToConsole`), and the cat girl's pack id from 0.2.26 and 0.2.27 (`renameKitten`).
+ * (`moveTerminalToConsole`), the cat girl's pack id from 0.2.26 and 0.2.27 (`renameKitten`), and the section of
+ * the `coopanion` World (`dropMergedWorld`).
  */
 export function seed(home: string, language: Language): void {
   const deploy = join(home, DEPLOYMENT);
@@ -69,6 +72,7 @@ export function seed(home: string, language: Language): void {
     keepCuaAsking(config);
     moveTerminalToConsole(deploy, config);
     renameKitten(config);
+    dropMergedWorld(config);
   }
 }
 
@@ -111,6 +115,17 @@ function renameKitten(file: string): void {
   const scales = pet.figureScales as Section | undefined;
   if (scales && typeof scales === 'object' && 'little-gemini' in scales) { scales.kitten ??= scales['little-gemini']; delete scales['little-gemini']; changed = true; }
   if (changed) writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
+}
+
+/**
+ * `worlds.coopanion` is removed. It held only whether that World was on; what the World did now runs with the
+ * desktop-pet World, and its files (`notice.json`, `alarms.json`) stay where they are.
+ */
+function dropMergedWorld(file: string): void {
+  const config = JSON.parse(readTextFile(file)) as WorldSections;
+  if (!config.worlds || !(MERGED_WORLD in config.worlds)) return;
+  delete config.worlds[MERGED_WORLD];
+  writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
 }
 
 /** `worlds.cua` becomes `worlds.desktop-pet.cua`; a key already there stays as it is. */
