@@ -11,7 +11,7 @@ import { petText } from '../i18n/index.ts';
 import { describeHostReason, type HostReason } from '../host-reason.ts';
 import { captureKey, PRESSES, splitTaps, withTaps } from './key-capture.ts';
 import { apiRows, type ApiState } from './api-rows.ts';
-import { settingRow, stateTag, switchInput } from './rows.ts';
+import { settingRow, sideNote, stateTag, switchInput } from './rows.ts';
 import { hostFrameDressDialogs } from './dress-dialog.ts';
 import './style.css';
 
@@ -172,7 +172,8 @@ const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLe
  * Sections as on the settings window's 习惯 page: 收音 (the switch, microphone, how it listens, the talk
  * key and how it is pressed, the level meter with what is heard now), 识别 (the engine and its service,
  * model or transcription service), 录音 (what goes to the model with the text) and the recognized lines.
- * Notes follow rows.ts: what a setting does, then a warning when it cannot take effect, or the failure.
+ * Notes follow rows.ts: what a setting does under it; what a click brings (the switch's consequence, a
+ * failure) beside the controls, so the page keeps its height.
  */
 const voicePanel: WebUiPanel = {
   mount(ctx) {
@@ -200,11 +201,13 @@ const voicePanel: WebUiPanel = {
     // the switch: everything else on the page only works while it is on
     const voiceRow = settingRow(ui, t.voiceLabel);
     const enabled = switchInput(ui, (on) => void call('setEnabled', enabled.input, [on])(), t.enable);
-    voiceRow.add(enabled.el);
+    const voiceSide = sideNote(ui);
+    voiceRow.add(enabled.el, voiceSide.el);
 
     const micRow = settingRow(ui, t.mic);
     const deviceSel = ui.select();
-    micRow.add(deviceSel);
+    const micSide = sideNote(ui);
+    micRow.add(deviceSel, micSide.el);
 
     const modeRow = settingRow(ui, t.mode);
     const modeSel = ui.select();
@@ -252,14 +255,16 @@ const voicePanel: WebUiPanel = {
     const serverRow = settingRow(ui, t.server);
     const serverState = stateTag(ui);
     // one of the two, as the service stands
-    const btnStart = ui.button(t.start, { size: 'sm', variant: 'primary' });
+    const btnStart = ui.button(t.start, { size: 'sm' });
     const btnStop = ui.button(t.stop, { size: 'sm' });
-    serverRow.add(serverState.el, btnStart, btnStop);
+    const serverSide = sideNote(ui);
+    serverRow.add(serverState.el, btnStart, btnStop, serverSide.el);
 
     const modelRow = settingRow(ui, t.model);
     const modelState = stateTag(ui);
-    const btnInstall = ui.button(t.download, { size: 'sm', variant: 'primary' });
-    modelRow.add(modelState.el, btnInstall);
+    const btnInstall = ui.button(t.download, { size: 'sm' });
+    const modelSide = sideNote(ui);
+    modelRow.add(modelState.el, btnInstall, modelSide.el);
     const api = apiRows(ctx, t, (patch, anchor) => void call('setApi', anchor, [patch])());
     recognize.body.classList.add('pet-dim');
     recognize.body.append(engineRow.row, serverRow.row, modelRow.row, ...api.rows);
@@ -310,7 +315,7 @@ const voicePanel: WebUiPanel = {
       msg.replaceChildren();
       enabled.input.checked = next.enabled;
       const audioOnly = next.recording.enabled && next.recording.endpointTakesAudio && !next.recording.transcript;
-      voiceRow.note(!next.enabled ? t.disabledHint
+      voiceSide.set(!next.enabled ? t.disabledHint
         : !next.serviceEnabled && !audioOnly ? { text: text.voice.serviceStopped, tone: 'warn' } : '');
       for (const el of [listenRest, recognize.body, recording.body]) el.classList.toggle('off', !next.enabled);
 
@@ -329,17 +334,18 @@ const voicePanel: WebUiPanel = {
       else if (sv.phase === 'starting') serverState.set(t.starting, 'busy');
       else if (sv.phase === 'error') serverState.set(t.error, 'bad');
       else serverState.set(t.stopped, 'off');
-      serverRow.note(sv?.phase === 'error' ? { text: sv.detail ?? '', tone: 'bad' } : '');
+      serverSide.set(sv?.phase === 'error' ? { text: sv.detail ?? '', tone: 'bad' } : '');
       const up = next.serviceEnabled && (sv?.phase === 'running' || sv?.phase === 'starting');
       btnStart.hidden = up;
       btnStop.hidden = !up;
       btnStart.disabled = btnStop.disabled = !next.enabled;
 
       const m = next.model;
-      if (m.phase === 'working') { modelState.set(t.downloading(progress(m)), 'busy'); modelRow.note(m.detail ?? ''); }
-      else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad'); modelRow.note({ text: m.detail ?? '', tone: 'bad' }); }
-      else if (m.phase === 'ready') { modelState.set(t.downloaded, 'on'); modelRow.note(m.path); }
-      else { modelState.set(t.notDownloaded, 'off'); modelRow.note(t.modelSource(MB(m.bytes))); }
+      // under the row where the model comes from, or once it is here where it is
+      modelRow.note(m.phase === 'ready' ? { text: m.path, clip: true } : t.modelSource(MB(m.bytes)));
+      if (m.phase === 'working') { modelState.set(t.downloading(progress(m)), 'busy'); modelSide.set(m.detail ?? ''); }
+      else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad'); modelSide.set({ text: m.detail ?? '', tone: 'bad' }); }
+      else { modelState.set(m.phase === 'ready' ? t.downloaded : t.notDownloaded, m.phase === 'ready' ? 'on' : 'off'); modelSide.set(''); }
       btnInstall.disabled = m.phase === 'working';
       btnInstall.hidden = m.phase === 'ready';
       btnInstall.textContent = m.phase === 'error' ? t.retry : t.download;
@@ -350,7 +356,7 @@ const voicePanel: WebUiPanel = {
       /* 收音 */
       const mic = next.mic;
       const micFailed = mic.state !== 'on' && mic.state !== 'off';
-      micRow.note(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join('：'), tone: 'bad' } : '');
+      micSide.set(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join('：'), tone: 'bad' } : '');
       const input = next.input;
       const devices: Array<[string, string]> = [['', t.defaultDevice], ...input.devices.map((d, i): [string, string] => [d.id, d.label || t.micN(i + 1)])];
       if (input.deviceId && !devices.some(([id]) => id === input.deviceId)) devices.push([input.deviceId, t.missingDevice]);
