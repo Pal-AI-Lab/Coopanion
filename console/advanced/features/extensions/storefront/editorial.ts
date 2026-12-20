@@ -6,10 +6,6 @@
 import type { ChartKind } from './rank.ts';
 import type { CatalogCategory } from '../catalog.ts';
 
-/**
- * 一截文字:`href` 是外部链接(https,编辑合并前审过),在系统浏览器里打开;`strong`、`em`、`del`、`code` 是加粗、斜体、
- * 删除线、行内代码;文字里的 "\n" 是作者写的换行。
- */
 /** 公式的 MathML 树(索引仓用 Temml 从 TeX 转好，Core 按白名单读过):`t` 元素名,`a` 属性,`c` 子节点或文字。 */
 export interface MathNode { t: string; a?: Record<string, string>; c?: Array<MathNode | string> }
 
@@ -26,7 +22,11 @@ export const MATH_ATTRIBUTES: ReadonlySet<string> = new Set([
   'rowspacing', 'columnlines', 'rowlines', 'frame', 'framespacing', 'rowspan', 'columnspan', 'upstrike', 'class', 'style',
 ]);
 
-/** 一截文字;`note` 是脚注标注的序号,对应文末 `notes` 的第几条;`math` 是行内公式(文字是 TeX 源码)。 */
+/**
+ * 一截文字:`href` 是外部链接(https,编辑合并前审过),在系统浏览器里打开;`strong`、`em`、`del`、`code` 是加粗、斜体、
+ * 删除线、行内代码;`note` 是脚注标注的序号,对应文末 `notes` 的第几条;`math` 是行内公式(文字是 TeX 源码)。
+ * 文字里的 "\n" 是作者写的换行。
+ */
 export interface TextRun { text: string; href?: string; strong?: true; em?: true; del?: true; code?: true; note?: number; math?: MathNode }
 
 /** 列表的一项:`runs` 是第一段,`blocks` 是后面的段落与嵌套的列表;`checked` 是任务列表的勾。 */
