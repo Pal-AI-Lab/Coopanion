@@ -1673,7 +1673,7 @@ describe('World library and catalog', () => {
     expect([...reader.querySelectorAll('.sf-article-link')].map(a => a.getAttribute('href'))).toEqual(['https://example.com/docs']);
     expect([...reader.querySelectorAll('.sf-article-p')].map(p => p.textContent)).toEqual(['看文档。', '坏链接']);
   });
-  it('draws what the author wrote: emphasis, line breaks, heading levels, nested lists, numbering, tasks, tables, rules and nested quotes', async () => {
+  it('draws what the author wrote: emphasis, line breaks, heading levels, nested lists, numbering, tasks, tables, rules, nested quotes and footnotes', async () => {
     const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
     const t = (text, marks = {}) => ({ text, ...marks });
     const stories = [{ ...FEED.stories[0], article: [
@@ -1684,6 +1684,8 @@ describe('World library and catalog', () => {
       { kind: 'table', head: [[t('名')], [t('值')], [t('备注')]], align: [null, 'right', null], rows: [[[t('a')], [t('1')], [t('x')]]] },
       { kind: 'rule' },
       { kind: 'quote', blocks: [{ kind: 'quote', blocks: [{ kind: 'p', runs: [t('深')] }] }] },
+      { kind: 'p', runs: [t('见注'), t('1', { note: 1 }), t('与'), t('2', { note: 2 })] },
+      { kind: 'notes', items: [{ runs: [t('第一条')] }, { runs: [t('第二条'), t('链', { href: 'https://example.com' })] }] },
     ] }];
     const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, heroes: [], stories } });
     const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
@@ -1702,6 +1704,15 @@ describe('World library and catalog', () => {
     expect(body.querySelector('.sf-article-table td:nth-child(2)').style.textAlign).toBe('right');
     expect(body.querySelector('hr.sf-article-rule')).not.toBe(null);
     expect(body.querySelector('.sf-article-quote .sf-article-quote').textContent).toBe('深');
+    // 脚注:上标的序号是按钮，点了滚到文末那一条
+    const marks = [...body.querySelectorAll('sup > button.sf-article-fn')];
+    expect(marks.map(b => [b.textContent, b.getAttribute('aria-label')])).toEqual([['1', '脚注 1'], ['2', '脚注 2']]);
+    const notes = [...body.querySelectorAll(':scope > .sf-article-notes > li')];
+    expect(notes.map(li => li.textContent)).toEqual(['第一条', '第二条链']);
+    notes[1].scrollIntoView = vi.fn();
+    marks[1].click();
+    expect(notes[1].scrollIntoView).toHaveBeenCalled();
+    expect(notes[1].classList.contains('is-flash')).toBe(true);
   });
   it('shows the editors\' eyebrow the same on the hero, the card and the article, and lets 「更多正在发生」 draw live hero articles', async () => {
     const hits = [

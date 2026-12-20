@@ -10,14 +10,15 @@ import type { CatalogCategory } from '../catalog.ts';
  * 一截文字:`href` 是外部链接(https,编辑合并前审过),在系统浏览器里打开;`strong`、`em`、`del`、`code` 是加粗、斜体、
  * 删除线、行内代码;文字里的 "\n" 是作者写的换行。
  */
-export interface TextRun { text: string; href?: string; strong?: true; em?: true; del?: true; code?: true }
+/** 一截文字;`note` 是脚注标注的序号,对应文末 `notes` 的第几条。 */
+export interface TextRun { text: string; href?: string; strong?: true; em?: true; del?: true; code?: true; note?: number }
 
 /** 列表的一项:`runs` 是第一段,`blocks` 是后面的段落与嵌套的列表;`checked` 是任务列表的勾。 */
 export interface ListItem { runs: TextRun[]; checked?: boolean; blocks?: ArticleBlock[] }
 
 /**
  * 文章的一块,索引仓从作者的 Markdown 解析出来(scripts/markdown.mjs),Core 读过一遍。`lede` 是导语;`h` 的 `level` 是 2、3、4;
- * `steps` 是有序列表(`start` 是第一项的序号)、`list` 是无序列表;`table` 的 `head` 是表头;`quote` 里面还是块。
+ * `steps` 是有序列表(`start` 是第一项的序号)、`list` 是无序列表;`table` 的 `head` 是表头;`notes` 是文末的脚注;`quote` 里面还是块。
  */
 export type ArticleBlock =
   | { kind: 'lede' | 'p'; runs: TextRun[] }
@@ -27,7 +28,8 @@ export type ArticleBlock =
   | { kind: 'steps'; start?: number; items: ListItem[] }
   | { kind: 'table'; head?: TextRun[][]; align?: Array<'left' | 'center' | 'right' | null>; rows: TextRun[][][] }
   | { kind: 'image'; src: string; caption?: string; color?: string }
-  | { kind: 'rule' };
+  | { kind: 'rule' }
+  | { kind: 'notes'; items: Array<{ runs: TextRun[] }> };
 
 /**
  * 内置文章(兜底头图)在各语言文字里的写法:纯文字,换成 `ArticleBlock` 见 `fromSimple`。
@@ -45,7 +47,7 @@ export function fromSimple(block: SimpleBlock): ArticleBlock {
     case 'list': return { kind: 'list', items: block.items.map(text => ({ runs: [{ text }] })) };
     case 'steps': return {
       kind: 'steps',
-      items: block.items.map(text => { const m = /^([^：:]{1,16})[：:]\s*(.+)$/s.exec(text); return { runs: m ? [{ text: m[1]!, strong: true as const }, { text: m[2]! }] : [{ text }] }; }),
+      items: block.items.map(text => { const m = /^([^：:]{1,16})([：:]\s*.+)$/s.exec(text); return { runs: m ? [{ text: m[1]!, strong: true as const }, { text: m[2]! }] : [{ text }] }; }),
     };
   }
 }
@@ -59,6 +61,7 @@ export function articleText(blocks: readonly ArticleBlock[]): string {
       case 'quote': return articleText(block.blocks);
       case 'list': case 'steps': return block.items.map(item => runs(item.runs) + articleText(item.blocks ?? [])).join('');
       case 'table': return [...block.head ?? [], ...block.rows.flat()].map(runs).join('');
+      case 'notes': return block.items.map(item => runs(item.runs)).join('');
       default: return '';
     }
   }).join('');

@@ -17,6 +17,7 @@ export const S: Partial<typeof en> = {
   charts: { hot: '熱門', rising: '上升最快', new: '新品', rated: '好評' },
   chartEmpty: '這個榜單暫時沒有擴充。',
   readingTime: (n: number) => `約 ${n} 分鐘讀完`,
+  footnote: (n: number) => `註腳 ${n}`,
   inThisStory: '文中的擴充',
   moreStories: '更多正在發生',
   back: '返回',

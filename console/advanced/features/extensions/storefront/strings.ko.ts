@@ -17,6 +17,7 @@ export const S: Partial<typeof en> = {
   charts: { hot: '인기', rising: '급상승', new: '신규', rated: '높은 평가' },
   chartEmpty: '이 차트에는 아직 확장이 없습니다.',
   readingTime: (n: number) => `약 ${n}분 분량`,
+  footnote: (n: number) => `각주 ${n}`,
   inThisStory: '이 글의 확장',
   moreStories: '더 보기',
   back: '뒤로',

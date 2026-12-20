@@ -113,7 +113,7 @@
 .sf-hero-copy{position:absolute;z-index:2;left:36px;bottom:36px;max-width:min(40%,460px);display:grid;gap:6px;pointer-events:none}
 /* 标题与介绍在索引里按两行限长(editorial.mjs 的 POST_LIMITS.text);再放不下时省略号，长单词折开不硬切 */
 .sf-hero-eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sf-hero-title{margin:0;font-size:clamp(22px,2.6vw,30px);line-height:1.2;font-weight:760;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sf-hero-title{margin:0;font-size:clamp(22px,2.6vw,30px);line-height:1.28;font-weight:760;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .sf-hero-sub{margin:0;font-size:13.5px;line-height:1.5;opacity:.8;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 /* 第几张：底部正中的一排点；头图窄到和文字挤在一起时不显示 */
 .sf-hero-dots{position:absolute;z-index:3;left:50%;bottom:16px;display:flex;gap:7px;padding:6px 9px;border-radius:999px;transform:translateX(-50%);background:rgb(0 0 0/.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
@@ -205,9 +205,12 @@
 .sf-story-open:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:16px}
 .sf-story-copy{display:grid;align-content:start;gap:6px;flex:1;min-height:0;padding:18px 18px 0}
 .sf-story-kind{font-size:11px;font-weight:720;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sf-story-title{margin:0;font-size:17px;line-height:1.3;font-weight:720;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.sf-story-title{margin:0;font-size:17px;line-height:1.3;font-weight:720;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .sf-story-body{margin:0;font-size:12.5px;line-height:1.55;color:var(--ink-soft);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.sf-story-note{font-size:11.5px;color:var(--ink-dim)}
+/* 卡片高度固定：眉题与截止时间一行，标题、介绍各最多两行，按上限写的稿子在最窄的窗口里也放得下 */
+.sf-story-meta{display:flex;align-items:baseline;gap:10px;min-width:0}
+.sf-story-meta .sf-story-kind{min-width:0}
+.sf-story-note{flex:none;margin-left:auto;font-size:11.5px;color:var(--ink-dim)}
 .sf-story-app{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:12px 16px 16px 18px;pointer-events:none}
 .sf-story-app .extension-avatar{flex:none;width:32px;height:32px}
 .sf-story-name{flex:1;min-width:0;font-size:13px;font-weight:620;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -353,7 +356,7 @@
 .sf-article-veil{position:absolute;inset:auto 0 0 0;height:72%;pointer-events:none;background:linear-gradient(to top,rgb(0 0 0/.55),rgb(0 0 0/.18) 60%,rgb(0 0 0/0));-webkit-backdrop-filter:blur(20px) saturate(1.2);backdrop-filter:blur(20px) saturate(1.2);-webkit-mask-image:linear-gradient(to top,#000 40%,transparent);mask-image:linear-gradient(to top,#000 40%,transparent)}
 .sf-article-headline{position:absolute;left:28px;right:28px;bottom:26px;display:grid;gap:8px;text-shadow:0 1px 12px rgb(0 0 0/.25)}
 .sf-article-kind{font-size:12px;font-weight:720;letter-spacing:.08em;text-transform:uppercase;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sf-article-title{margin:0;font-size:clamp(24px,2.8vw,32px);line-height:1.15;font-weight:780;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.sf-article-title{margin:0;font-size:clamp(24px,2.8vw,32px);line-height:1.25;font-weight:780;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .sf-article-dek{margin:0;font-size:15.5px;line-height:1.55;opacity:.88;text-wrap:pretty;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 
 /* 署名：扩展、作者、截止或版本、阅读时长；右边装 */
@@ -380,6 +383,16 @@ button.sf-article-by:hover .sf-article-app{color:var(--accent)}
 .sf-article-code{padding:.1em .35em;border-radius:5px;background:var(--sheet-2);box-shadow:0 0 0 .5px var(--line-2);font:.9em/1 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap}
 .sf-article-body strong{font-weight:700;color:var(--ink)}
 .sf-article-rule{margin:30px auto;width:96px;height:0;border:0;border-top:1px solid var(--line-2)}
+/* 脚注:正文里是上标的序号(点了滚到文末那条并闪一下),文末是一条细线隔开的小字编号列表 */
+.sf-article-body sup{line-height:0;vertical-align:super;font-size:.72em}
+.sf-article-fn{all:unset;cursor:pointer;padding:0 .12em 0 .04em;color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+.sf-article-fn:hover{text-decoration:underline}
+.sf-article-fn:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}
+.sf-article-notes{margin:36px 0 0;padding:16px 0 0 1.6em;list-style:decimal;border-top:1px solid var(--line-2);display:grid;gap:6px;font-size:13px;line-height:1.7;color:var(--ink-soft)}
+.sf-article-notes li::marker{color:var(--ink-dim);font-variant-numeric:tabular-nums}
+.sf-article-notes li{border-radius:6px;transition:background-color .6s}
+.sf-article-notes li.is-flash{animation:sf-note-flash 1.4s ease-out}
+@keyframes sf-note-flash{0%,30%{background:color-mix(in srgb,var(--accent) 16%,transparent)}100%{background:transparent}}
 .sf-article-p{margin:0 0 18px;font-size:16px;line-height:1.9;color:color-mix(in srgb,var(--ink) 86%,var(--ink-soft));text-wrap:pretty}
 .sf-article-figure{margin:22px 0 28px}
 .sf-article-shot{display:block;overflow:hidden;border-radius:16px;background-color:var(--sheet-2);box-shadow:0 0 0 .5px var(--line-2),0 18px 40px -28px rgb(0 0 0/.45)}
@@ -404,13 +417,12 @@ button.sf-article-by:hover .sf-article-app{color:var(--accent)}
 .sf-article-check.is-checked{background:var(--accent);box-shadow:none;color:#fff}
 .sf-article-check .icon{width:.8em;height:.8em}
 .sf-article-steps{counter-reset:sf-step;display:grid;gap:10px;margin:6px 0 26px;padding:0;list-style:none}
-.sf-article-steps li{counter-increment:sf-step;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:4px 14px;padding:12px 16px;border-radius:12px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2);font-size:14.5px;line-height:1.6;color:var(--ink)}
-.sf-article-steps li>:not(.sf-article-item){grid-column:2}
-.sf-article-steps li>.sf-article-item>strong:first-child{margin-right:.5em}
-.sf-article-steps li::before{content:counter(sf-step);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:13.5px;font-weight:750}
-.sf-article-steps li>.sf-article-list,.sf-article-steps li>.sf-article-steps,.sf-article-steps li>.sf-article-p{margin:4px 0 0}
+.sf-article-steps>li{counter-increment:sf-step;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:4px 14px;padding:12px 16px;border-radius:12px;background:var(--sheet);box-shadow:0 0 0 .5px var(--line-2);font-size:14.5px;line-height:1.6;color:var(--ink)}
+.sf-article-steps>li>:not(.sf-article-item){grid-column:2}
+.sf-article-steps>li::before{content:counter(sf-step);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:13.5px;font-weight:750}
+.sf-article-steps>li>.sf-article-list,.sf-article-steps>li>.sf-article-steps,.sf-article-steps>li>.sf-article-p{margin:4px 0 0}
 /* 嵌套在列表、引用里的步骤不再画卡片，只留序号 */
-:is(.sf-article-list,.sf-article-steps,.sf-article-quote) .sf-article-steps li{padding:0;background:none;box-shadow:none}
+:is(.sf-article-list,.sf-article-steps,.sf-article-quote) .sf-article-steps>li{padding:0;background:none;box-shadow:none}
 /* 表格:列多时在自己的框里横着滚 */
 .sf-article-table{margin:0 0 28px;overflow-x:auto;border-radius:14px;box-shadow:0 0 0 .5px var(--line-2)}
 .sf-article-table table{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.55;color:var(--ink);white-space:pre-line}

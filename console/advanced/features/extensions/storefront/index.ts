@@ -579,7 +579,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const open = ui.h('button', 'sf-story-open'); open.type = 'button'; open.setAttribute('aria-label', item.title); open.dataset.story = item.id;
     open.addEventListener('click', () => openStory(item.id, 'shelf'), { signal });
     const copy = ui.h('div', 'sf-story-copy');
-    copy.append(ui.h('span', 'sf-story-kind', item.label), ui.h('h3', 'sf-story-title', item.title), ui.h('p', 'sf-story-body', item.body), ...item.note ? [ui.h('span', 'sf-story-note', item.note)] : []);
+    // 活动的截止时间和眉题同一行，靠右：标题和介绍各留足两行
+    const meta = ui.h('div', 'sf-story-meta');
+    meta.append(ui.h('span', 'sf-story-kind', item.label), ...item.note ? [ui.h('span', 'sf-story-note', item.note)] : []);
+    copy.append(meta, ui.h('h3', 'sf-story-title', item.title), ui.h('p', 'sf-story-body', item.body));
     const app = ui.h('div', 'sf-story-app');
     app.append(bylineAvatar(item), ui.h('span', 'sf-story-name', byline(item)));
     card.append(itemCover(item, 'sf-story-img'), open, copy, app);
@@ -726,6 +729,19 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
    */
   function rich(el: HTMLElement, runs: readonly TextRun[]) {
     for (const run of runs) {
+      // 脚注标注:上标的序号，点了滚到文末那一条
+      if (run.note) {
+        const mark = ui.h('button', 'sf-article-fn', String(run.note)); mark.type = 'button';
+        mark.setAttribute('aria-label', S.footnote(run.note));
+        mark.addEventListener('click', () => {
+          const note = mark.closest('.sf-article-body')?.querySelector<HTMLElement>(`.sf-article-notes > li:nth-child(${run.note})`);
+          if (!note) return;
+          note.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          note.classList.remove('is-flash'); void note.offsetWidth; note.classList.add('is-flash');
+        });
+        const sup = ui.h('sup'); sup.append(mark); el.append(sup);
+        continue;
+      }
       let node: Node = doc.createTextNode(run.text);
       const wrap = (tag: 'code' | 'del' | 'em' | 'strong', cls = '') => { const outer = ui.h(tag, cls); outer.append(node); node = outer; };
       if (run.code) wrap('code', 'sf-article-code');
@@ -805,6 +821,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
         return figure;
       }
       case 'rule': return ui.h('hr', 'sf-article-rule');
+      case 'notes': {
+        const list = ui.h('ol', 'sf-article-notes');
+        for (const item of block.items) list.append(rich(ui.h('li'), item.runs));
+        return list;
+      }
       default: return undefined;
     }
   }

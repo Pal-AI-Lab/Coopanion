@@ -17,6 +17,7 @@ export const S: Partial<typeof en> = {
   charts: { hot: 'Populaires', rising: 'En hausse', new: 'Nouvelles', rated: 'Mieux notées' },
   chartEmpty: 'Aucune extension dans ce classement pour l’instant.',
   readingTime: (n: number) => `${n} min de lecture`,
+  footnote: (n: number) => `Note ${n}`,
   inThisStory: 'Dans cet article',
   moreStories: 'Encore en ce moment',
   back: 'Retour',

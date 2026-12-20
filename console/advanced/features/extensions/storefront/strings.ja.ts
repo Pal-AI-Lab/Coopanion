@@ -17,6 +17,7 @@ export const S: Partial<typeof en> = {
   charts: { hot: '人気', rising: '急上昇', new: '新着', rated: '高評価' },
   chartEmpty: 'このランキングにはまだ拡張がありません。',
   readingTime: (n: number) => `約 ${n} 分で読めます`,
+  footnote: (n: number) => `脚注 ${n}`,
   inThisStory: 'この記事の拡張',
   moreStories: 'ほかの話題',
   back: '戻る',
