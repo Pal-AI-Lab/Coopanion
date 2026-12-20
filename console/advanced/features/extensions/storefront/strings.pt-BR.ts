@@ -1,4 +1,4 @@
-import type { ArticleBlock } from './editorial.ts';
+import type { SimpleBlock } from './editorial.ts';
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
@@ -9,6 +9,7 @@ export const S: Partial<typeof en> = {
   seeAll: 'Ver tudo',
   stories: 'Acontecendo agora',
   storyKind: { story: 'Matéria', event: 'Evento' },
+  eyebrows: { new: 'Novidade', update: 'Grande atualização', guide: 'Guia', interview: 'Entrevista', behind: 'Bastidores', picks: 'Escolha da redação', collab: 'Parceria' },
   eventEnds: (date: string) => `Até ${date}`,
   hot: 'Mais populares',
   certified: 'Certificadas pelo Coo',
@@ -36,6 +37,6 @@ export const S: Partial<typeof en> = {
       { kind: 'h', text: "Dicas para uma boa publicação" },
       { kind: 'list', items: ["O título fica sobre o canto inferior esquerdo da capa: deixe o assunto no centro ou à direita.", "Diga na primeira frase o que a extensão permite o Coo fazer.", "Mostre a extensão em uso real, não telas cheias de texto.", "Para um evento, coloque datas, como participar e prêmios numa tabela.", "Nada de preços, anúncios ou links para levar a outros lugares, e não fale mal de outras extensões."] },
       { kind: 'p', text: "Formato, tamanhos e regras de revisão estão no guia de envio.", runs: [{ text: "Formato, tamanhos e regras de revisão estão no " }, { text: "guia de envio", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "." }] },
-    ] as ArticleBlock[],
+    ] as SimpleBlock[],
   },
 };

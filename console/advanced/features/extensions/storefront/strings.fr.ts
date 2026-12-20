@@ -1,4 +1,4 @@
-import type { ArticleBlock } from './editorial.ts';
+import type { SimpleBlock } from './editorial.ts';
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
@@ -9,6 +9,7 @@ export const S: Partial<typeof en> = {
   seeAll: 'Tout voir',
   stories: 'En ce moment',
   storyKind: { story: 'Dossier', event: 'Événement' },
+  eyebrows: { new: 'Nouveauté', update: 'Grande mise à jour', guide: 'Guide', interview: 'Interview', behind: 'Coulisses', picks: 'Choix de la rédaction', collab: 'Collaboration' },
   eventEnds: (date: string) => `Jusqu’au ${date}`,
   hot: 'Les plus populaires',
   certified: 'Certifiées Coo',
@@ -36,6 +37,6 @@ export const S: Partial<typeof en> = {
       { kind: 'h', text: "Conseils pour un bel article" },
       { kind: 'list', items: ["Le titre recouvre le bas gauche de la couverture : placez le sujet au centre ou à droite.", "Dites dès la première phrase ce que l’extension permet à Coo de faire.", "Montrez l’extension en situation plutôt que des écrans pleins de texte.", "Pour un événement, mettez les dates, la façon de participer et les récompenses dans un tableau.", "Pas de prix, de publicité ni de liens pour attirer ailleurs, et pas de dénigrement d’autres extensions."] },
       { kind: 'p', text: "Le format, les tailles et les règles de relecture sont dans le guide de soumission.", runs: [{ text: "Le format, les tailles et les règles de relecture sont dans le " }, { text: "guide de soumission", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "." }] },
-    ] as ArticleBlock[],
+    ] as SimpleBlock[],
   },
 };

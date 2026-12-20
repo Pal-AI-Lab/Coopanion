@@ -13,7 +13,7 @@ import { inCatalogCategory, type CatalogCategory } from '../catalog.ts';
 import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
 import { CHART_KINDS, chart, ordered, type ChartKind, type Stats } from './rank.ts';
-import { EMPTY_FEED, HERO_MAX, defaultCategoryShelves, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HappeningKind, type HeroEntry, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
+import { EMPTY_FEED, HERO_MAX, articleText, defaultCategoryShelves, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HappeningKind, type HeroEntry, type ListItem, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
 import { fallbackHero } from './fallback.ts';
 import { isSvgUrl } from './data.ts';
 import { categoryArt, categoryTone } from './category-art.ts';
@@ -485,7 +485,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const open = ui.h('button', 'sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', name ? `${entry.title} · ${name}` : entry.title); open.dataset.story = entry.id;
       open.addEventListener('click', () => openStory(entry.id, 'hero'), { signal });
       const copy = ui.h('div', 'sf-hero-copy');
-      copy.append(...entry.eyebrow ? [ui.h('span', 'sf-hero-eyebrow', entry.eyebrow)] : [], ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
+      copy.append(ui.h('span', 'sf-hero-eyebrow', labelOf(entry)), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
       // 头图轮播一次只露一张：只有第一张的视频马上下载，别的换到时再取
       const art = picture(entry.video ?? entry.poster, 'sf-hero-img', { fallback: entry.poster, onShown: () => measureHero(slide, copy, art.querySelector('img, video')), lazyVideo: i > 0, tint: entry.posterColors, first: i === 0 });
       slide.append(art, ui.h('span', 'sf-hero-veil'), open, copy);
@@ -542,7 +542,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const bylineAvatar = (item: { hit?: ListedHit; author?: PostAuthor }) => (item.hit ? access!.avatar(item.hit) : access!.avatarImage(item.author?.avatar));
   /** 「正在发生」的条目：卡片和文章共用。 */
   /** 挂扩展的有 `hit`(署名与安装用它),不挂扩展的稿子有 `author`。 */
-  interface Happening { id: string; hit?: ListedHit; author?: PostAuthor; kind: HappeningKind; title: string; body: string; note?: string; cover?: string; coverColors?: string[]; article: ArticleBlock[] }
+  /** `label` 是眉题(编辑挂的类型,没有时是介绍、活动),卡片、头图与文章里都显示它。 */
+  interface Happening { id: string; hit?: ListedHit; author?: PostAuthor; kind: HappeningKind; label: string; title: string; body: string; note?: string; cover?: string; coverColors?: string[]; article: ArticleBlock[] }
+  /** 眉题的文字:兜底头图自带的，编辑挂的类型，认不出或没挂时是稿子的种类。 */
+  const labelOf = (entry: { kind: HappeningKind; eyebrow?: string; label?: string }) =>
+    entry.label ?? (entry.eyebrow && Object.hasOwn(S.eyebrows, entry.eyebrow) ? S.eyebrows[entry.eyebrow as keyof typeof S.eyebrows] : S.storyKind[entry.kind]);
   /** 活动的截止时间按本机时区写到分钟；秒不是 0 时也写上秒。 */
   const endsAt = (iso: string) => {
     const at = new Date(iso);
@@ -552,7 +556,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   function happening(story: StoryEntry, named: Map<string, ListedHit>): Happening | undefined {
     const owner = attach(story, named);
     return owner && {
-      id: story.id, ...owner, kind: story.kind, title: story.title, body: story.body,
+      id: story.id, ...owner, kind: story.kind, label: labelOf(story), title: story.title, body: story.body,
       ...story.kind === 'event' && story.ends ? { note: S.eventEnds(endsAt(story.ends)) } : {}, ...story.cover ? { cover: story.cover } : {}, ...story.coverColors ? { coverColors: story.coverColors } : {}, article: story.article,
     };
   }
@@ -575,7 +579,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const open = ui.h('button', 'sf-story-open'); open.type = 'button'; open.setAttribute('aria-label', item.title); open.dataset.story = item.id;
     open.addEventListener('click', () => openStory(item.id, 'shelf'), { signal });
     const copy = ui.h('div', 'sf-story-copy');
-    copy.append(ui.h('span', 'sf-story-kind', S.storyKind[item.kind]), ui.h('h3', 'sf-story-title', item.title), ui.h('p', 'sf-story-body', item.body), ...item.note ? [ui.h('span', 'sf-story-note', item.note)] : []);
+    copy.append(ui.h('span', 'sf-story-kind', item.label), ui.h('h3', 'sf-story-title', item.title), ui.h('p', 'sf-story-body', item.body), ...item.note ? [ui.h('span', 'sf-story-note', item.note)] : []);
     const app = ui.h('div', 'sf-story-app');
     app.append(bylineAvatar(item), ui.h('span', 'sf-story-name', byline(item)));
     card.append(itemCover(item, 'sf-story-img'), open, copy, app);
@@ -591,8 +595,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   let trail: { id: string; pushed: boolean; scroll: number }[] = [];
   let pending: { id: string; next: boolean } | undefined;
   let readerId = '';
-  function moreStories(id: string, shelf: Happening[], fresh: boolean): Happening[] {
-    const posts = shelf.filter(entry => entry.id !== id);
+  function moreStories(id: string, pool: Happening[], fresh: boolean): Happening[] {
+    const posts = pool.filter(entry => entry.id !== id);
     const from = posts.map(entry => entry.id).sort().join(' ');
     let pick = morePicks.get(id);
     if (fresh || pick?.from !== from) morePicks.set(id, pick = { from, ids: shuffled(posts.map(entry => entry.id)).slice(0, MORE_STORIES) });
@@ -607,12 +611,17 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     if (top?.pushed) win.history.back();
     else router.replace(['world'], { view: 'market', ...prev ? { story: prev.id } : {} });
   }
-  /** 头图的文章和「正在发生」的条目合在一起找。 */
+  /**
+   * 头图的文章和「正在发生」的条目合在一起找。`more` 是文章末尾「更多正在发生」从里面随机抽的:「正在发生」的稿子和在上的头图
+   * (挂稿子时头图和「正在发生」分开，读完一篇往下翻时不分),兜底头图不算。
+   */
   function readable(list: ListedHit[], named: Map<string, ListedHit>, now: number) {
     const shelf = happenings(named, now);
-    // 兜底头图的文章不管在不在显示都能打开(地址可能是从兜底头图点进来时留下的)
-    const fixed = [...feed.heroes, fallbackHero()].map(heroStory).flatMap(story => happening(story, named) ?? []);
-    return { shelf, all: [...shelf, ...fixed] };
+    const live = (story: StoryEntry) => !(story.starts && Date.parse(story.starts) > now) && !(story.ends && Date.parse(story.ends) <= now);
+    const heroes = feed.heroes.map(heroStory).flatMap(story => { const item = happening(story, named); return item ? [{ item, live: live(story) }] : []; });
+    // 头图的文章与兜底头图的文章不管在不在显示都能打开(地址可能是点进来时留下的)
+    const fallback = happening(heroStory(fallbackHero()), named);
+    return { more: [...shelf, ...heroes.filter(h => h.live).map(h => h.item)], all: [...shelf, ...heroes.map(h => h.item), ...fallback ? [fallback] : []] };
   }
   /** 按路由开关文章；市场列表还没到时先不开，到了再开；找不到这篇就回到发现页。 */
   function syncReader() {
@@ -627,7 +636,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     // 列表还没到(连不上时要等到超时)也先按空列表找：不挂扩展的稿子(比如内置的兜底头图)用不着列表，马上打开；
     // 挂扩展的找不到就等列表到了再找。编辑内容还没读到时同样先等(从别的设置页回来时市场重新挂上，列表有缓存、编辑内容要重读)
     const list = hits();
-    const { shelf, all } = readable(list ?? [], byName(), Date.now());
+    const { more, all } = readable(list ?? [], byName(), Date.now());
     const item = all.find(entry => entry.id === id);
     if (!item) { if (list && feedRead) { trail = []; router.replace(['world'], { view: 'market' }); } return; }
     const opening = !reader.isOpen;
@@ -646,7 +655,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     // 从发现页打开时整页升上来，正文比封面晚一点到；往下一篇时内容升上来，退回上一篇时从上面落回来。
     // 关上后焦点回到这一串第一篇在发现页上的卡片(发现页可能已经重画过)
     const origin = trail[0]!.id;
-    const box = article(item, moreStories(id, shelf, clicked));
+    const box = article(item, moreStories(id, more, clicked));
     reader.open(box, {
       opener: () => pages.discover.querySelector<HTMLElement>(`[data-story="${CSS.escape(origin)}"]`),
       from: back ? -16 : 24,
@@ -666,11 +675,11 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
 
     const head = ui.h('header', 'sf-article-cover');
     const copy = ui.h('div', 'sf-article-headline');
-    copy.append(ui.h('span', 'sf-article-kind', S.storyKind[item.kind]), ui.h('h1', 'sf-article-title', item.title), ui.h('p', 'sf-article-dek', item.body));
+    copy.append(ui.h('span', 'sf-article-kind', item.label), ui.h('h1', 'sf-article-title', item.title), ui.h('p', 'sf-article-dek', item.body));
     head.append(itemCover(item, 'sf-article-img'), ui.h('span', 'sf-article-veil'), copy);
 
     const blocks = item.article;
-    const words = blocks.map(block => 'text' in block ? block.text : block.kind === 'steps' || block.kind === 'list' ? block.items.join('') : block.kind === 'facts' ? block.items.map(f => f.value).join('') : '').join('') + item.body;
+    const words = articleText(blocks) + item.body;
     // 署名：挂扩展的点开扩展详情、右边是安装；不挂扩展的只写作者，没有安装
     const line = ui.h('div', 'sf-article-byline');
     const by = ui.h(hit ? 'button' : 'div', 'sf-article-by');
@@ -682,10 +691,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     else line.append(by);
 
     const body = ui.h('div', 'sf-article-body');
-    for (const block of blocks) {
-      const node = blockNode(block);
-      if (node) body.append(node);
-    }
+    appendBlocks(body, blocks);
 
     const end = ui.h('aside', 'sf-article-end');
     // 挂扩展的文章结尾放扩展卡
@@ -704,7 +710,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       for (const other of others) {
         const row = ui.h('button', 'sf-article-next'); row.type = 'button';
         const words = ui.h('span', 'sf-article-next-text');
-        words.append(ui.h('span', 'sf-article-next-kind', S.storyKind[other.kind]), ui.h('span', 'sf-article-next-title', other.title));
+        words.append(ui.h('span', 'sf-article-next-kind', other.label), ui.h('span', 'sf-article-next-title', other.title));
         row.append(itemCover(other, 'sf-article-next-img'), words, icon(doc, 'chevron-right'));
         row.addEventListener('click', () => openStory(other.id, 'more'), { signal });
         more.append(row);
@@ -714,44 +720,83 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     box.append(head, line, body, ...end.childElementCount ? [end] : []);
     return box;
   }
-  /** 一段文字：有 `runs` 时外部链接画成链接，在系统浏览器里打开(只认 https)。 */
-  function rich(el: HTMLElement, text: string, runs?: TextRun[]) {
-    if (!runs) { el.textContent = text; return el; }
+  /**
+   * 一段文字：加粗、斜体、删除线、行内代码照作者写的画；外部链接(只认 https)在系统浏览器里打开。文字里的 "\n" 是作者写的换行
+   * (正文按 pre-line 显示)。
+   */
+  function rich(el: HTMLElement, runs: readonly TextRun[]) {
     for (const run of runs) {
+      let node: Node = doc.createTextNode(run.text);
+      const wrap = (tag: 'code' | 'del' | 'em' | 'strong', cls = '') => { const outer = ui.h(tag, cls); outer.append(node); node = outer; };
+      if (run.code) wrap('code', 'sf-article-code');
+      if (run.del) wrap('del');
+      if (run.em) wrap('em');
+      if (run.strong) wrap('strong');
       if (run.href && /^https:\/\//.test(run.href)) {
-        const link = ui.h('a', 'sf-article-link', run.text); link.href = run.href; link.target = '_blank'; link.rel = 'noopener noreferrer';
-        el.append(link);
-      } else el.append(run.text);
+        const link = ui.h('a', 'sf-article-link'); link.href = run.href; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.append(node); node = link;
+      }
+      el.append(node);
     }
     return el;
   }
-  function blockNode(block: ArticleBlock): HTMLElement | undefined {
+  function appendBlocks(parent: HTMLElement, blocks: readonly ArticleBlock[], nested = false) {
+    for (const block of blocks) { const node = blockNode(block, nested); if (node) parent.append(node); }
+  }
+  /** 列表的一项：第一段、任务列表的勾，后面的段落与嵌套的列表。 */
+  function listItem(item: ListItem) {
+    const li = ui.h('li');
+    if (item.checked !== undefined) {
+      li.className = 'sf-article-task';
+      const box = ui.h('span', `sf-article-check${item.checked ? ' is-checked' : ''}`); box.setAttribute('aria-hidden', 'true');
+      if (item.checked) box.append(icon(doc, 'check'));
+      li.append(box);
+    }
+    const first = rich(ui.h('span', 'sf-article-item'), item.runs);
+    if (item.checked !== undefined) first.setAttribute('aria-label', `${item.checked ? '☑' : '☐'} ${first.textContent ?? ''}`);
+    li.append(first);
+    if (item.blocks) appendBlocks(li, item.blocks, true);
+    return li;
+  }
+  function blockNode(block: ArticleBlock, nested: boolean): HTMLElement | undefined {
     switch (block.kind) {
-      case 'lede': return rich(ui.h('p', 'sf-article-lede'), block.text, block.runs);
-      case 'h': return ui.h('h2', 'sf-article-h', block.text);
-      case 'p': return rich(ui.h('p', 'sf-article-p'), block.text, block.runs);
-      case 'quote': { const quote = ui.h('blockquote', 'sf-article-quote'); quote.append(rich(ui.h('p'), block.text, block.runs)); return quote; }
+      case 'lede': return rich(ui.h('p', 'sf-article-lede'), block.runs);
+      case 'p': return rich(ui.h('p', 'sf-article-p'), block.runs);
+      case 'h': return rich(ui.h(`h${block.level}`, `sf-article-h sf-article-h${block.level}`), block.runs);
+      case 'quote': {
+        // 只有一段、不在别的块里的引用画成居中的大号引言
+        const pull = block.blocks.length === 1 && block.blocks[0]!.kind === 'p' && !nested;
+        const quote = ui.h('blockquote', `sf-article-quote${pull ? ' is-pull' : ''}`);
+        appendBlocks(quote, block.blocks, true);
+        return quote;
+      }
       case 'steps': {
         const list = ui.h('ol', 'sf-article-steps');
-        // 「写入：把……」这样的一步，冒号前的词加粗(带链接的一步不拆)
-        block.items.forEach((item, i) => {
-          const li = ui.h('li'), runs = block.itemRuns?.[i], split = runs?.some(run => run.href) ? null : /^([^：:]{1,16})[：:]\s*(.+)$/s.exec(item);
-          const words = ui.h('span');
-          if (split) words.append(ui.h('strong', '', split[1]), split[2]); else rich(words, item, runs);
-          li.append(words);
-          list.append(li);
-        });
+        // 序号是 CSS 计数器画的，从 start 开始
+        if (block.start !== undefined) { list.start = block.start; list.style.counterReset = `sf-step ${block.start - 1}`; }
+        for (const item of block.items) list.append(listItem(item));
         return list;
-      }
-      case 'facts': {
-        const facts = ui.h('dl', 'sf-article-facts');
-        for (const item of block.items) { const row = ui.h('div', 'sf-article-fact'); row.append(ui.h('dt', '', item.label), ui.h('dd', '', item.value)); facts.append(row); }
-        return facts;
       }
       case 'list': {
         const list = ui.h('ul', 'sf-article-list');
-        block.items.forEach((item, i) => list.append(rich(ui.h('li'), item, block.itemRuns?.[i])));
+        for (const item of block.items) list.append(listItem(item));
         return list;
+      }
+      case 'table': {
+        // 列多时表格可以横着滚，不撑宽正文
+        const wrap = ui.h('div', 'sf-article-table');
+        const table = ui.h('table');
+        const row = (cells: readonly TextRun[][], tag: 'th' | 'td') => {
+          const tr = ui.h('tr');
+          cells.forEach((cell, i) => { const td = rich(ui.h(tag), cell); const align = block.align?.[i]; if (align) td.style.textAlign = align; tr.append(td); });
+          return tr;
+        };
+        if (block.head) { const head = ui.h('thead'); head.append(row(block.head, 'th')); table.append(head); }
+        const body = ui.h('tbody');
+        for (const cells of block.rows) body.append(row(cells, 'td'));
+        table.append(body);
+        wrap.append(table);
+        return wrap;
       }
       case 'image': {
         const figure = ui.h('figure', 'sf-article-figure');
@@ -759,6 +804,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
         if (block.caption) figure.append(ui.h('figcaption', '', block.caption));
         return figure;
       }
+      case 'rule': return ui.h('hr', 'sf-article-rule');
       default: return undefined;
     }
   }

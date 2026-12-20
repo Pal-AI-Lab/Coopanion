@@ -6,18 +6,63 @@
 import type { ChartKind } from './rank.ts';
 import type { CatalogCategory } from '../catalog.ts';
 
-/** 一截文字;`href` 是外部链接(https,编辑合并前审过),在系统浏览器里打开。 */
-export interface TextRun { text: string; href?: string }
+/**
+ * 一截文字:`href` 是外部链接(https,编辑合并前审过),在系统浏览器里打开;`strong`、`em`、`del`、`code` 是加粗、斜体、
+ * 删除线、行内代码;文字里的 "\n" 是作者写的换行。
+ */
+export interface TextRun { text: string; href?: string; strong?: true; em?: true; del?: true; code?: true }
+
+/** 列表的一项:`runs` 是第一段,`blocks` 是后面的段落与嵌套的列表;`checked` 是任务列表的勾。 */
+export interface ListItem { runs: TextRun[]; checked?: boolean; blocks?: ArticleBlock[] }
 
 /**
- * 文章的一块。`image` 是稿子自带的配图;`steps` 带序号、`list` 不带;`facts` 是活动的要点(时间、参与方式、奖励)。
- * 带链接的文字另有 `runs`(连起来就是 `text`),带链接的列表项有 `itemRuns`。
+ * 文章的一块,索引仓从作者的 Markdown 解析出来(scripts/markdown.mjs),Core 读过一遍。`lede` 是导语;`h` 的 `level` 是 2、3、4;
+ * `steps` 是有序列表(`start` 是第一项的序号)、`list` 是无序列表;`table` 的 `head` 是表头;`quote` 里面还是块。
  */
 export type ArticleBlock =
-  | { kind: 'lede' | 'h' | 'p' | 'quote'; text: string; runs?: TextRun[] }
+  | { kind: 'lede' | 'p'; runs: TextRun[] }
+  | { kind: 'h'; level: 2 | 3 | 4; runs: TextRun[] }
+  | { kind: 'quote'; blocks: ArticleBlock[] }
+  | { kind: 'list'; items: ListItem[] }
+  | { kind: 'steps'; start?: number; items: ListItem[] }
+  | { kind: 'table'; head?: TextRun[][]; align?: Array<'left' | 'center' | 'right' | null>; rows: TextRun[][][] }
   | { kind: 'image'; src: string; caption?: string; color?: string }
-  | { kind: 'steps' | 'list'; items: string[]; itemRuns?: TextRun[][] }
-  | { kind: 'facts'; items: { label: string; value: string }[] };
+  | { kind: 'rule' };
+
+/**
+ * 内置文章(兜底头图)在各语言文字里的写法:纯文字,换成 `ArticleBlock` 见 `fromSimple`。
+ * 步骤里「写入：把……」这样的一步，冒号前的词加粗。
+ */
+export type SimpleBlock =
+  | { kind: 'lede' | 'h' | 'p'; text: string; runs?: { text: string; href?: string }[] }
+  | { kind: 'image'; src: string; caption?: string; color?: string }
+  | { kind: 'steps' | 'list'; items: string[] };
+export function fromSimple(block: SimpleBlock): ArticleBlock {
+  switch (block.kind) {
+    case 'lede': case 'p': return { kind: block.kind, runs: block.runs ?? [{ text: block.text }] };
+    case 'h': return { kind: 'h', level: 2, runs: [{ text: block.text }] };
+    case 'image': return block;
+    case 'list': return { kind: 'list', items: block.items.map(text => ({ runs: [{ text }] })) };
+    case 'steps': return {
+      kind: 'steps',
+      items: block.items.map(text => { const m = /^([^：:]{1,16})[：:]\s*(.+)$/s.exec(text); return { runs: m ? [{ text: m[1]!, strong: true as const }, { text: m[2]! }] : [{ text }] }; }),
+    };
+  }
+}
+
+/** 一串块里的所有文字(算阅读时长用)。 */
+export function articleText(blocks: readonly ArticleBlock[]): string {
+  const runs = (list: readonly TextRun[] | undefined) => (list ?? []).map(run => run.text).join('');
+  return blocks.map((block): string => {
+    switch (block.kind) {
+      case 'lede': case 'p': case 'h': return runs(block.runs);
+      case 'quote': return articleText(block.blocks);
+      case 'list': case 'steps': return block.items.map(item => runs(item.runs) + articleText(item.blocks ?? [])).join('');
+      case 'table': return [...block.head ?? [], ...block.rows.flat()].map(runs).join('');
+      default: return '';
+    }
+  }).join('');
+}
 
 /** 不挂扩展的稿子的署名：名字和头像。 */
 export interface PostAuthor { name: string; avatar?: string }
@@ -31,9 +76,16 @@ export interface HeroEntry {
   id: string;
   package?: string;
   author?: PostAuthor;
+  /** 介绍或活动;认不出眉题时显示它 */
+  kind: HappeningKind;
+  /** 编辑挂的眉题类型(`S.eyebrows` 的键);文章里也显示同一个 */
   eyebrow?: string;
+  /** 内置兜底头图自带的眉题文字,不走类型 */
+  label?: string;
   title: string;
   subtitle: string;
+  starts?: string;
+  ends?: string;
   /** 封面图(WebP),背后的渗透层也用它 */
   poster: string;
   /** 封面下载完之前垫的 2×2 底色(左上、右上、左下、右下) */
@@ -50,6 +102,10 @@ export interface StoryEntry {
   package?: string;
   author?: PostAuthor;
   kind: 'story' | 'event';
+  /** 编辑挂的眉题类型,同 `HeroEntry.eyebrow` */
+  eyebrow?: string;
+  /** 内置兜底头图的眉题文字 */
+  label?: string;
   title: string;
   body: string;
   /** 上线与下架时间(UTC,`YYYY-MM-DDTHH:MM:SSZ`);活动的卡片上按本地时间写到什么时候 */
@@ -134,4 +190,8 @@ export function dotSizes(count: number, at: number, start: number): { start: num
 
 
 /** 头图连着的那篇稿子，按「正在发生」的文章打开。 */
-export const heroStory = (hero: HeroEntry): StoryEntry => ({ id: hero.id, ...hero.package ? { package: hero.package } : {}, ...hero.author ? { author: hero.author } : {}, kind: 'story', title: hero.title, body: hero.subtitle, cover: hero.poster, ...hero.posterColors ? { coverColors: hero.posterColors } : {}, article: hero.article });
+export const heroStory = (hero: HeroEntry): StoryEntry => ({
+  id: hero.id, ...hero.package ? { package: hero.package } : {}, ...hero.author ? { author: hero.author } : {}, kind: hero.kind,
+  ...hero.eyebrow ? { eyebrow: hero.eyebrow } : {}, ...hero.label ? { label: hero.label } : {}, title: hero.title, body: hero.subtitle,
+  ...hero.starts ? { starts: hero.starts } : {}, ...hero.ends ? { ends: hero.ends } : {}, cover: hero.poster, ...hero.posterColors ? { coverColors: hero.posterColors } : {}, article: hero.article,
+});

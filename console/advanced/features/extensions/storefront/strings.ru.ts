@@ -1,4 +1,4 @@
-import type { ArticleBlock } from './editorial.ts';
+import type { SimpleBlock } from './editorial.ts';
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
@@ -9,6 +9,7 @@ export const S: Partial<typeof en> = {
   seeAll: 'Показать все',
   stories: 'Сейчас происходит',
   storyKind: { story: 'Статья', event: 'Событие' },
+  eyebrows: { new: 'Новинка', update: 'Большое обновление', guide: 'Гайд', interview: 'Интервью', behind: 'За кадром', picks: 'Выбор редакции', collab: 'Коллаборация' },
   eventEnds: (date: string) => `До ${date}`,
   hot: 'Популярное',
   certified: 'Сертифицировано Coo',
@@ -36,6 +37,6 @@ export const S: Partial<typeof en> = {
       { kind: 'h', text: "Советы для хорошего материала" },
       { kind: 'list', items: ["Заголовок ложится на левый нижний угол обложки — держите главное в центре или справа.", "В первом же предложении скажите, что расширение позволяет делать Coo.", "Показывайте расширение в реальной работе, а не экраны, полные текста.", "Для события сведите даты, условия участия и награды в таблицу.", "Никаких цен, рекламы и ссылок, уводящих на другие сайты, и никакой критики других расширений."] },
       { kind: 'p', text: "Формат, размеры и правила проверки описаны в руководстве для авторов.", runs: [{ text: "Формат, размеры и правила проверки описаны в " }, { text: "руководстве для авторов", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "." }] },
-    ] as ArticleBlock[],
+    ] as SimpleBlock[],
   },
 };

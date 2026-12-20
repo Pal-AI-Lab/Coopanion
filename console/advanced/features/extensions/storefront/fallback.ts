@@ -5,7 +5,7 @@
 import avatar from './assets/pal-ai-lab.webp';
 import cover from './assets/coo-market.webp';
 import submit from './assets/coo-submit.webp';
-import type { HeroEntry } from './editorial.ts';
+import { fromSimple, type HeroEntry } from './editorial.ts';
 import { S } from './strings.ts';
 
 /** 兜底头图的稿子 id;路由里的 `story=` 用它。索引仓里 `_` 开头的目录不发布，不会和投稿撞名。 */
@@ -21,7 +21,7 @@ const AUTHOR = { name: 'Pal AI Lab', avatar };
 export function fallbackHero(): HeroEntry {
   const text = S.fallbackHero;
   return {
-    id: FALLBACK_HERO_ID, author: AUTHOR, eyebrow: text.eyebrow, title: text.title, subtitle: text.subtitle, poster: cover, posterColors: COVER_COLORS,
-    article: text.article.map(block => (block.kind === 'image' && IMAGES[block.src] ? { ...block, ...IMAGES[block.src] } : block)),
+    id: FALLBACK_HERO_ID, author: AUTHOR, kind: 'story', label: text.eyebrow, title: text.title, subtitle: text.subtitle, poster: cover, posterColors: COVER_COLORS,
+    article: text.article.map(block => fromSimple(block.kind === 'image' && IMAGES[block.src] ? { ...block, ...IMAGES[block.src] } : block)),
   };
 }

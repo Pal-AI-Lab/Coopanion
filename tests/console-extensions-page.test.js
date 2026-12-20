@@ -74,18 +74,18 @@ const LIFE = { deployment: 'this-deployment', bootId: 'boot-1', ready: true };
 /** `GET /api/extensions/feed`:Core 按界面语言取好的编辑内容。 */
 const FEED = {
   heroes: [{
-    id: 'hero-parlor', package: 'cortico-world-parlor', eyebrow: '编辑推荐', title: '和 Coo 坐上同一张牌桌', subtitle: '鲸语茶室：斗地主、象棋、狼人杀。',
+    id: 'hero-parlor', package: 'cortico-world-parlor', kind: 'story', eyebrow: 'picks', title: '和 Coo 坐上同一张牌桌', subtitle: '鲸语茶室：斗地主、象棋、狼人杀。',
     poster: '/api/extensions/market-file?path=a%2F1111111111111111.webp',
-    article: [{ kind: 'lede', text: '今晚，和 Coo 同桌来一局。' }, { kind: 'p', text: 'Coo 在牌桌上会聊天、出牌。' }],
+    article: [{ kind: 'lede', runs: [{ text: '今晚，和 Coo 同桌来一局。' }] }, { kind: 'p', runs: [{ text: 'Coo 在牌桌上会聊天、出牌。' }] }],
   }],
   stories: [{
     id: 'bottle', package: 'cortico-world-bottle', kind: 'story', title: '和 Coo 共用一个匿名信箱', body: '漂流瓶：你写信，Coo 回信。',
     cover: '/api/extensions/market-file?path=a%2F2222222222222222.webp',
     article: [
-      { kind: 'lede', text: '有些话不想当面说，写下来就好。' },
+      { kind: 'lede', runs: [{ text: '有些话不想当面说，写下来就好。' }] },
       { kind: 'image', src: '/api/extensions/market-file?path=a%2F3333333333333333.webp', caption: '写一封信' },
-      { kind: 'list', items: ['匿名', '可撤回'] },
-      { kind: 'quote', text: '私人原信和回音，分别授权共读。' },
+      { kind: 'list', items: [{ runs: [{ text: '匿名' }] }, { runs: [{ text: '可撤回' }] }] },
+      { kind: 'quote', blocks: [{ kind: 'p', runs: [{ text: '私人原信和回音，分别授权共读。' }] }] },
     ],
   }],
 };
@@ -1651,7 +1651,7 @@ describe('World library and catalog', () => {
     const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
     const stories = [
       { ...FEED.stories[0], id: 'guide', package: undefined, author: { name: '市场编辑部', avatar: '/api/extensions/market-file?path=a%2F6666666666666666.webp' }, ends: '2099-01-01T00:00Z',
-        article: [{ kind: 'p', text: '看文档。', runs: [{ text: '看' }, { text: '文档', href: 'https://example.com/docs' }, { text: '。' }] }, { kind: 'p', text: '坏链接', runs: [{ text: '坏链接', href: 'javascript:alert(1)' }] }] },
+        article: [{ kind: 'p', runs: [{ text: '看' }, { text: '文档', href: 'https://example.com/docs' }, { text: '。' }] }, { kind: 'p', runs: [{ text: '坏链接', href: 'javascript:alert(1)' }] }] },
       { ...FEED.stories[0], id: 'party', kind: 'event', ends: '2099-06-15T12:00:30Z' },
       { ...FEED.stories[0], id: 'gone', ends: '2000-01-01T00:00Z' },
     ];
@@ -1672,6 +1672,55 @@ describe('World library and catalog', () => {
     expect(reader.querySelector('.sf-get')).toBe(null);
     expect([...reader.querySelectorAll('.sf-article-link')].map(a => a.getAttribute('href'))).toEqual(['https://example.com/docs']);
     expect([...reader.querySelectorAll('.sf-article-p')].map(p => p.textContent)).toEqual(['看文档。', '坏链接']);
+  });
+  it('draws what the author wrote: emphasis, line breaks, heading levels, nested lists, numbering, tasks, tables, rules and nested quotes', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
+    const t = (text, marks = {}) => ({ text, ...marks });
+    const stories = [{ ...FEED.stories[0], article: [
+      { kind: 'lede', runs: [t('粗', { strong: true }), t('斜', { em: true }), t('删', { del: true }), t('码', { code: true }), t('链', { href: 'https://example.com', strong: true }), t('一行\n两行')] },
+      { kind: 'h', level: 3, runs: [t('小节')] },
+      { kind: 'list', items: [{ runs: [t('父')], blocks: [{ kind: 'list', items: [{ runs: [t('子')] }] }, { kind: 'p', runs: [t('第二段')] }] }, { runs: [t('已办')], checked: true }, { runs: [t('待办')], checked: false }] },
+      { kind: 'steps', start: 3, items: [{ runs: [t('三')] }] },
+      { kind: 'table', head: [[t('名')], [t('值')], [t('备注')]], align: [null, 'right', null], rows: [[[t('a')], [t('1')], [t('x')]]] },
+      { kind: 'rule' },
+      { kind: 'quote', blocks: [{ kind: 'quote', blocks: [{ kind: 'p', runs: [t('深')] }] }] },
+    ] }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, heroes: [], stories } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    root.querySelector('.sf-story-open').click(); await hash();
+    const body = root.querySelector('.sf-story-reader .sf-article-body');
+    const lede = body.querySelector('.sf-article-lede');
+    expect(lede.innerHTML).toBe('<strong>粗</strong><em>斜</em><del>删</del><code class="sf-article-code">码</code><a class="sf-article-link" href="https://example.com" target="_blank" rel="noopener noreferrer"><strong>链</strong></a>一行\n两行');
+    expect(body.querySelector('h3.sf-article-h3').textContent).toBe('小节');
+    const top = body.querySelector(':scope > .sf-article-list');
+    expect(top.querySelector(':scope > li > .sf-article-list li').textContent).toBe('子');
+    expect(top.querySelector(':scope > li > .sf-article-p').textContent).toBe('第二段');
+    expect([...top.querySelectorAll(':scope > .sf-article-task')].map(li => li.querySelector('.sf-article-check').classList.contains('is-checked'))).toEqual([true, false]);
+    expect(body.querySelector('.sf-article-steps').start).toBe(3);
+    expect([...body.querySelectorAll('.sf-article-table th')].map(th => th.textContent)).toEqual(['名', '值', '备注']);
+    expect(body.querySelector('.sf-article-table td:nth-child(2)').style.textAlign).toBe('right');
+    expect(body.querySelector('hr.sf-article-rule')).not.toBe(null);
+    expect(body.querySelector('.sf-article-quote .sf-article-quote').textContent).toBe('深');
+  });
+  it('shows the editors\' eyebrow the same on the hero, the card and the article, and lets 「更多正在发生」 draw live hero articles', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' },
+    ];
+    const stories = [{ ...FEED.stories[0], eyebrow: 'interview' }, { ...FEED.stories[0], id: 'odd', eyebrow: 'from-the-future' }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, stories } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    expect(root.querySelector('.sf-hero-eyebrow').textContent).toBe('编辑精选');
+    // 认不出的类型显示稿子的种类
+    expect([...root.querySelectorAll('.sf-story-kind')].map(n => n.textContent)).toEqual(['专访', '专题']);
+    root.querySelector('.sf-hero-open').click(); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.querySelector('.sf-article-kind').textContent).toBe('编辑精选');
+    ctx.router.navigate(['world'], { view: 'market', story: 'bottle' }); await hash();
+    expect(reader.querySelector('.sf-article-kind').textContent).toBe('专访');
+    expect([...reader.querySelectorAll('.sf-article-next-title')].map(n => n.textContent).sort()).toEqual(['和 Coo 共用一个匿名信箱', '和 Coo 坐上同一张牌桌'].sort());
   });
   it('puts each picture\'s color under it until it loads, keeps avatars empty until theirs loads, and fetches the first hero first', async () => {
     const hits = [

@@ -1,4 +1,4 @@
-import type { ArticleBlock } from './editorial.ts';
+import type { SimpleBlock } from './editorial.ts';
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
@@ -9,6 +9,7 @@ export const S: Partial<typeof en> = {
   seeAll: '查看全部',
   stories: '正在發生',
   storyKind: { story: '專題', event: '活動' },
+  eyebrows: { new: '新上架', update: '大更新', guide: '指南', interview: '專訪', behind: '幕後', picks: '編輯精選', collab: '聯動' },
   eventEnds: (date: string) => `截至 ${date}`,
   hot: '熱門榜',
   certified: 'Coo 認證',
@@ -36,6 +37,6 @@ export const S: Partial<typeof en> = {
       { kind: 'h', text: "寫得好看的幾條建議" },
       { kind: 'list', items: ["封面左下角會壓標題，主體放在中間或右側。", "第一段一句話講清楚這個擴充能讓 Coo 做什麼。", "配圖用真實的使用畫面，少放整屏文字。", "活動用表格寫清時間、參與方式和獎勵。", "不寫價格、廣告和站外引流，也不貶低別的擴充。"] },
       { kind: 'p', text: "格式、尺寸和審稿標準見投稿指南。", runs: [{ text: "格式、尺寸和審稿標準見" }, { text: "投稿指南", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.md" }, { text: "。" }] },
-    ] as ArticleBlock[],
+    ] as SimpleBlock[],
   },
 };

@@ -1,4 +1,4 @@
-import type { ArticleBlock } from './editorial.ts';
+import type { SimpleBlock } from './editorial.ts';
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
@@ -9,6 +9,7 @@ export const S: Partial<typeof en> = {
   seeAll: 'すべて表示',
   stories: 'いま起きていること',
   storyKind: { story: '特集', event: 'イベント' },
+  eyebrows: { new: '新着', update: '大型アップデート', guide: 'ガイド', interview: 'インタビュー', behind: 'メイキング', picks: '編集部のおすすめ', collab: 'コラボ' },
   eventEnds: (date: string) => `${date} まで`,
   hot: '人気ランキング',
   certified: 'Coo 認証',
@@ -36,6 +37,6 @@ export const S: Partial<typeof en> = {
       { kind: 'h', text: "見栄えのよい投稿のコツ" },
       { kind: 'list', items: ["カバーの左下にはタイトルが重なるので、主役は中央か右側に置きましょう。", "最初の一文で、その拡張で Coo が何をできるようになるかを伝えましょう。", "文字だらけの画面より、実際に使っている様子を見せましょう。", "イベントは日程・参加方法・特典を表にまとめましょう。", "価格や広告、外部への誘導は書かず、ほかの拡張をけなさないでください。"] },
       { kind: 'p', text: "形式・サイズ・審査基準は投稿ガイドをご覧ください。", runs: [{ text: "形式・サイズ・審査基準は" }, { text: "投稿ガイド", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "をご覧ください。" }] },
-    ] as ArticleBlock[],
+    ] as SimpleBlock[],
   },
 };

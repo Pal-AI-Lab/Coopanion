@@ -1,5 +1,5 @@
 import { pick } from '../../../../base/language.ts';
-import type { ArticleBlock } from './editorial.ts';
+import type { SimpleBlock } from './editorial.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
 import { S as ko } from './strings.ko.ts';
@@ -18,6 +18,8 @@ const zh = {
   seeAll: '查看全部',
   stories: '正在发生',
   storyKind: { story: '专题', event: '活动' },
+  /** 编辑挂的眉题类型(索引仓 editorial.mjs 的 EYEBROWS);头图、卡片与文章里都显示它,认不出的类型显示 `storyKind`。 */
+  eyebrows: { new: '新上架', update: '大更新', guide: '指南', interview: '专访', behind: '幕后', picks: '编辑精选', collab: '联动' },
   eventEnds: (date: string) => `截至 ${date}`,
   hot: '热门榜',
   certified: 'Coo 认证',
@@ -57,7 +59,7 @@ const zh = {
         '不写价格、广告和站外引流，也不拉踩别的扩展。',
       ] },
       { kind: 'p', text: '格式、尺寸和审稿标准见投稿指南。', runs: [{ text: '格式、尺寸和审稿标准见' }, { text: '投稿指南', href: 'https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.md' }, { text: '。' }] },
-    ] as ArticleBlock[],
+    ] as SimpleBlock[],
   },
 };
 
@@ -69,6 +71,7 @@ export const en: typeof zh = {
   seeAll: 'See all',
   stories: 'Happening now',
   storyKind: { story: 'Story', event: 'Event' },
+  eyebrows: { new: 'New', update: 'Big update', guide: 'Guide', interview: 'Interview', behind: 'Making of', picks: "Editors' pick", collab: 'Collab' },
   eventEnds: (date: string) => `Until ${date}`,
   hot: 'Top charts',
   certified: 'Coo Certified',
@@ -107,7 +110,7 @@ export const en: typeof zh = {
         'No prices, ads or links that pull readers elsewhere, and no knocking other extensions.',
       ] },
       { kind: 'p', text: 'The format, sizes and review rules are in the submission guide.', runs: [{ text: 'The format, sizes and review rules are in the ' }, { text: 'submission guide', href: 'https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md' }, { text: '.' }] },
-    ] as ArticleBlock[],
+    ] as SimpleBlock[],
   },
 };
 
