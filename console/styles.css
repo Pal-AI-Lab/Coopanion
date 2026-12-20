@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./advanced/features/prompts/prompts.css";
 @import "./advanced/features/extensions/storefront/storefront.css";
+@import "./advanced/features/extensions/storefront/math.css";
 @import "./features/cost/cost.css";
 @import "../shared/ui/problem.css";
 @import "../shared/ui/modal.css";

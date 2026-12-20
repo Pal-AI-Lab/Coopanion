@@ -1673,7 +1673,7 @@ describe('World library and catalog', () => {
     expect([...reader.querySelectorAll('.sf-article-link')].map(a => a.getAttribute('href'))).toEqual(['https://example.com/docs']);
     expect([...reader.querySelectorAll('.sf-article-p')].map(p => p.textContent)).toEqual(['看文档。', '坏链接']);
   });
-  it('draws what the author wrote: emphasis, line breaks, heading levels, nested lists, numbering, tasks, tables, rules, nested quotes and footnotes', async () => {
+  it('draws what the author wrote: emphasis, line breaks, heading levels, nested lists, numbering, tasks, tables, rules, nested quotes, footnotes and formulas', async () => {
     const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
     const t = (text, marks = {}) => ({ text, ...marks });
     const stories = [{ ...FEED.stories[0], article: [
@@ -1685,6 +1685,8 @@ describe('World library and catalog', () => {
       { kind: 'rule' },
       { kind: 'quote', blocks: [{ kind: 'quote', blocks: [{ kind: 'p', runs: [t('深')] }] }] },
       { kind: 'p', runs: [t('见注'), t('1', { note: 1 }), t('与'), t('2', { note: 2 })] },
+      { kind: 'p', runs: [t('质能'), t('E=mc^2', { math: { t: 'math', c: [{ t: 'mi', c: ['E'] }, { t: 'msup', a: { class: 'tml-x' }, c: [{ t: 'mi', c: ['c'] }, { t: 'mn', c: ['2'] }] }] } }), t('与'), t('bad', { math: { t: 'math', c: [{ t: 'foreignObject', c: ['x'] }] } })] },
+      { kind: 'math', tex: 'a', math: { t: 'math', c: [{ t: 'mi', a: { onclick: 'x', mathvariant: 'normal' }, c: ['a'] }] } },
       { kind: 'notes', items: [{ runs: [t('第一条')] }, { runs: [t('第二条'), t('链', { href: 'https://example.com' })] }] },
     ] }];
     const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, heroes: [], stories } });
@@ -1704,6 +1706,14 @@ describe('World library and catalog', () => {
     expect(body.querySelector('.sf-article-table td:nth-child(2)').style.textAlign).toBe('right');
     expect(body.querySelector('hr.sf-article-rule')).not.toBe(null);
     expect(body.querySelector('.sf-article-quote .sf-article-quote').textContent).toBe('深');
+    // 公式:照着树建 MathML 元素;元素不在白名单上的显示 TeX 源码，不认的属性不放
+    const inlineMath = body.querySelector('.sf-article-p math');
+    expect(inlineMath.namespaceURI).toBe('http://www.w3.org/1998/Math/MathML');
+    expect(inlineMath.outerHTML).toBe('<math><mi>E</mi><msup class="tml-x"><mi>c</mi><mn>2</mn></msup></math>');
+    expect(inlineMath.parentElement.textContent).toBe('质能Ec2与bad');
+    const block = body.querySelector(':scope > .sf-article-math > math');
+    expect(block.getAttribute('display')).toBe('block');
+    expect(block.innerHTML).toBe('<mi mathvariant="normal">a</mi>');
     // 脚注:上标的序号是按钮，点了滚到文末那一条
     const marks = [...body.querySelectorAll('sup > button.sf-article-fn')];
     expect(marks.map(b => [b.textContent, b.getAttribute('aria-label')])).toEqual([['1', '脚注 1'], ['2', '脚注 2']]);

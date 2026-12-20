@@ -13,7 +13,7 @@ import { inCatalogCategory, type CatalogCategory } from '../catalog.ts';
 import { S as E } from '../strings.ts';
 import { S } from './strings.ts';
 import { CHART_KINDS, chart, ordered, type ChartKind, type Stats } from './rank.ts';
-import { EMPTY_FEED, HERO_MAX, articleText, defaultCategoryShelves, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HappeningKind, type HeroEntry, type ListItem, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
+import { EMPTY_FEED, HERO_MAX, MATH_ATTRIBUTES, MATH_ELEMENTS, articleText, defaultCategoryShelves, defaultShelves, dotSizes, heroStory, shuffled, type ArticleBlock, type Feed, type HappeningKind, type HeroEntry, type ListItem, type MathNode, type PostAuthor, type Shelf, type ShelfStyle, type StoryEntry, type TextRun } from './editorial.ts';
 import { fallbackHero } from './fallback.ts';
 import { isSvgUrl } from './data.ts';
 import { categoryArt, categoryTone } from './category-art.ts';
@@ -742,7 +742,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
         const sup = ui.h('sup'); sup.append(mark); el.append(sup);
         continue;
       }
-      let node: Node = doc.createTextNode(run.text);
+      let node: Node = run.math ? mathNode(run.math, false) ?? doc.createTextNode(run.text) : doc.createTextNode(run.text);
       const wrap = (tag: 'code' | 'del' | 'em' | 'strong', cls = '') => { const outer = ui.h(tag, cls); outer.append(node); node = outer; };
       if (run.code) wrap('code', 'sf-article-code');
       if (run.del) wrap('del');
@@ -755,6 +755,25 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       el.append(node);
     }
     return el;
+  }
+  /** 照着 MathML 树建元素，浏览器自己画;元素与属性只认白名单上的(Core 已经滤过，这里再守一道)。 */
+  function mathNode(tree: MathNode, display: boolean): Element | undefined {
+    const build = (node: MathNode): Element | undefined => {
+      if (!MATH_ELEMENTS.has(node.t)) return undefined;
+      const el = doc.createElementNS('http://www.w3.org/1998/Math/MathML', node.t);
+      for (const [k, v] of Object.entries(node.a ?? {})) if (MATH_ATTRIBUTES.has(k)) el.setAttribute(k, v);
+      for (const child of node.c ?? []) {
+        if (typeof child === 'string') { el.append(child); continue; }
+        const kid = build(child);
+        if (!kid) return undefined;
+        el.append(kid);
+      }
+      return el;
+    };
+    const root = tree.t === 'math' ? build(tree) : undefined;
+    if (!root) return undefined;
+    if (display) root.setAttribute('display', 'block'); else root.removeAttribute('display');
+    return root;
   }
   function appendBlocks(parent: HTMLElement, blocks: readonly ArticleBlock[], nested = false) {
     for (const block of blocks) { const node = blockNode(block, nested); if (node) parent.append(node); }
@@ -821,6 +840,13 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
         return figure;
       }
       case 'rule': return ui.h('hr', 'sf-article-rule');
+      case 'math': {
+        // 独占一段的公式：太宽时在自己的框里横着滚
+        const math = mathNode(block.math, true);
+        if (!math) return undefined;
+        const box = ui.h('div', 'sf-article-math'); box.append(math);
+        return box;
+      }
       case 'notes': {
         const list = ui.h('ol', 'sf-article-notes');
         for (const item of block.items) list.append(rich(ui.h('li'), item.runs));
