@@ -98,7 +98,7 @@ export interface Vendor {
    * `reasoning_content` only where this is true (`roundReasoning`).
    */
   syntheticReasoning?: boolean;
-  /** Connected by signing in instead of with a key (`chatgptEntry`); `keyHint`, `secret` and the site's `keyUrl` are not used. */
+  /** Connected by signing in instead of with a key (`chatgptEntry`); `keyHint`, `secret` and the site's `keyUrl` are empty. */
   signIn?: true;
 }
 
@@ -277,13 +277,14 @@ export const COO_MODULE = 'coo';
 
 /**
  * A ChatGPT plan, signed in with the account (Sign in with ChatGPT): OpenAI's models, billed to the
- * plan. The base URL names the plan and nothing is sent to it: the requests go to OpenAI's API with
- * the account's tokens (`CHATGPT_SERVICE` in chatgpt/auth.ts), whose address is the `openai` service's.
+ * plan. The base URL only names the plan: `.invalid` is reserved, so no service can have it (RFC 2606),
+ * and nothing is sent to it. The requests go to OpenAI's API with the account's tokens
+ * (`CHATGPT_SERVICE` in chatgpt/auth.ts), whose address is the `openai` service's.
  * It is listed for people (`vendorsFor`) and kept out of `VENDORS`, the services that take a key.
  */
 export const CHATGPT: Vendor = {
   ...OPENAI, id: 'chatgpt', names: brand('ChatGPT'), keyHint: brand(''), secret: '', signIn: true,
-  sites: { global: { baseUrl: 'https://chatgpt.com', protocol: 'responses', keyUrl: 'https://chatgpt.com/' } },
+  sites: { global: { baseUrl: 'https://chatgpt-plan.invalid', protocol: 'responses', keyUrl: '' } },
 };
 
 const vendorById = (id: string): Vendor | null => (id === CHATGPT.id ? CHATGPT : VENDORS.find((v) => v.id === id) ?? null);
