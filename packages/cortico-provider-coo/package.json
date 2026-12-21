@@ -32,6 +32,8 @@
     "kind": "provider",
     "api": 6,
     "icon": "icon.svg",
+    "webUiClient": "dist/webui.js",
+    "webUiStyle": "dist/webui.css",
     "describe": "describe.json"
   },
   "files": [

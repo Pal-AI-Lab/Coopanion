@@ -10,7 +10,6 @@ export const cooText: Partial<typeof en> = {
   layout: { connection: '接続', model: 'モデル', pricing: '料金', advanced: '詳細設定', generation: '生成', requests: 'リクエスト', key: 'キー' },
   chatgpt: {
     panel: 'ChatGPT アカウント',
-    description: 'ChatGPT アカウントでサインインし、リクエストはそのアカウントの ChatGPT プランの利用量に含まれます。',
     signedOut: 'ChatGPT にサインインしていません',
     returnToApp: 'サインインの結果はアプリに表示されます。このタブは閉じてかまいません。',
     go: 'ChatGPT で続ける',

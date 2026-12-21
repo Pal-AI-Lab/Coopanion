@@ -12,6 +12,9 @@ import type { PriceDefinition } from 'cortico/providers/pricebook.ts';
 import type { ConnectionField } from 'cortico/providers/webui/types.ts';
 import { layoutOf, type Group } from './layout.ts';
 import { S } from './strings.ts';
+import { CHATGPT, COO_MODULE, chatgptEntry, isChatGPT, vendorName } from 'cortico-provider-coo/src/vendors.ts';
+import { inEditor } from 'cortico-provider-coo/src/connect.ts';
+import { LANGUAGE } from '../../../base/language.ts';
 
 type Property = NonNullable<ConfigGroup['schema']['properties']>[string];
 type Schema = ReadonlyMap<string, Property>;
@@ -32,7 +35,10 @@ const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringi
 const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
 /** Numbers the model inputs' suggestion lists, whose ids must be unique in the document. */
 let modelLists = 0;
-
+/** The type field's value for a ChatGPT plan, which is Coo Pet Provider's module at the plan's base URL. */
+const CHATGPT_TYPE = `${COO_MODULE}:${CHATGPT.id}`;
+/** The type a connection is listed and edited as: ChatGPT for a ChatGPT plan's, the module's title for any other. */
+export const typeName = (kind: string, baseUrl: string | undefined, moduleTitle: string): string => (isChatGPT(kind, baseUrl) ? vendorName(CHATGPT, LANGUAGE) : moduleTitle);
 /**
  * One connection's editor, drawn from the module's layout: its groups in order, each with the
  * framework fields, the module's own fields and its panels it places. Panels are mounted with their
@@ -109,6 +115,9 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   const prefix = `providers.${identity}.`;
   /** The probe and the model list run on what the form holds, key included, before anything is saved. */
   const draftBody = () => ({ entry: editing.entry, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
+  /** The module's groups with the entries this connection has: a ChatGPT plan is signed in where the others take an address and a key. */
+  const groupsOf = (module: Module, schema: Parameters<typeof layoutOf>[1]) => layoutOf(module, schema)
+    .map(group => ({ ...group, items: group.items.filter(item => inEditor(editing.entry, item)) })).filter(group => group.items.length);
   const disposePanels = () => { for (const handle of panelHandles.splice(0)) handle.dispose(); };
   /** Marks a control by its message; the popover opens when the person leaves the control. */
   function checked(key: string, el: HTMLElement, validate: () => string | null) {
@@ -337,7 +346,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const [groups, prices] = selectedModule ? await Promise.all([
       post<ConfigGroup[]>('/api/provider-modules/config', { name: identity, entry: editing.entry }, opts),
       // a module whose editor has no cost field has no prices to show
-      layoutOf(selectedModule, new Map()).some(group => group.items.some(item => 'field' in item && item.field === 'pricing')) ? loadPrices() : [],
+      groupsOf(selectedModule, new Map()).some(group => group.items.some(item => 'field' in item && item.field === 'pricing')) ? loadPrices() : [],
     ]) : [[], []];
     if (gen !== rendering || lifecycle.disposed) return;
     defaultPrices = prices;
@@ -349,7 +358,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     field(basic, 'name', S.name, editing.name, value => { editing.name = value; }, value => value === saved?.name ? null : validateProviderName(value) ? S.nameHint : null)
       .placeholder = S.newName;
     if (saved) {
-      const module = ui.input({ value: selectedModule?.title ?? editing.entry.kind });
+      const module = ui.input({ value: typeName(editing.entry.kind, saved.entry.baseUrl, selectedModule?.title ?? editing.entry.kind) });
       module.readOnly = true;
       module.setAttribute('aria-label', S.module); module.classList.add('connection-module-readonly');
       const moduleField = ui.field(S.module, module);
@@ -357,11 +366,13 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       basic.append(moduleField);
     }
     else {
-      const select = ui.select({ value: editing.entry.kind, options: [{ value: '', label: S.chooseModule }, ...modules.map(module => ({ value: module.id, label: module.title }))],
-        onChange: kind => {
+      const select = ui.select({ value: isChatGPT(editing.entry.kind, editing.entry.baseUrl) ? CHATGPT_TYPE : editing.entry.kind,
+        options: [{ value: '', label: S.chooseModule }, ...modules.flatMap(module => [{ value: module.id, label: module.title }, ...(module.id === COO_MODULE ? [{ value: CHATGPT_TYPE, label: vendorName(CHATGPT, LANGUAGE) }] : [])])],
+        onChange: type => {
+          const kind = type === CHATGPT_TYPE ? COO_MODULE : type;
           const module = modules.find(module => module.id === kind);
           // a new connection takes images unless the person says otherwise
-          editing.entry = { kind, baseUrl: module?.defaultBaseUrl ?? '', multimodal: true, spec: { model: '', thinking: module?.reasoningTiers[0]?.thinking ?? true, ...(module?.reasoningTiers[0]?.effort ? { reasoningEffort: module.reasoningTiers[0].effort } : {}) } };
+          editing.entry = { kind, baseUrl: type === CHATGPT_TYPE ? chatgptEntry().baseUrl : module?.defaultBaseUrl ?? '', multimodal: true, spec: { model: '', thinking: module?.reasoningTiers[0]?.thinking ?? true, ...(module?.reasoningTiers[0]?.effort ? { reasoningEffort: module.reasoningTiers[0].effort } : {}) } };
           editing.raw = {}; change(); run(() => render(true));
         } });
       // the empty choice is a placeholder: once a type is chosen it cannot be chosen again
@@ -376,7 +387,9 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const actions = ui.h('div', 'connection-actions');
     cancel = ui.button(S.cancel, { onClick: () => run(() => options.cancelled()) });
     cancel.hidden = !!saved && !dirty();
-    actions.append(ui.h('span', 'grow'), cancel);
+    // why the saved connection is not usable, in the server's words
+    const reason = ui.h('span', 'grow connection-reason', saved?.readiness.reason);
+    actions.append(reason, cancel);
     if (selectedModule) { const probe = ui.button(S.test, { onClick: () => run(() => test(probe), probe) }); actions.append(probe); }
     saveButton = ui.button(S.save, { variant: 'primary', onClick: ev => run(() => save(ev.currentTarget as HTMLElement), ev.currentTarget as HTMLElement) });
     actions.append(saveButton);
@@ -391,7 +404,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const schema = under(prefix + 'options.', groups.filter(group => !framework.includes(group)));
     const own = under(prefix, framework);
     const pending: Array<{ panel: string; host: HTMLElement }> = [];
-    for (const group of layoutOf(selectedModule, schema)) {
+    for (const group of groupsOf(selectedModule, schema)) {
       const box = ui.h('div', 'connection-step'); box.dataset.step = `${editing.entry.kind}:${group.id}`; flow.append(box);
       const body = sheet(box, group);
       for (const item of group.items) {

@@ -32,7 +32,7 @@ async function mount(options) {
   const changed = vi.fn();
   await mountDetail({
     ctx: { ui, signal: life.signal, onError: (error) => { throw error; } }, root, modules: [MODULE], draft: null, changed, onSaved: async () => {}, cancelled: async () => {},
-    saved: { name: 'a', entry: { kind: 'coo', baseUrl: 'https://api.example.com', spec: { model: 'm', thinking: false }, ...options }, revision: 'r', references: [], secretConfigured: 'none' },
+    saved: { name: 'a', entry: { kind: 'coo', baseUrl: 'https://api.example.com', spec: { model: 'm', thinking: false }, ...options }, revision: 'r', references: [], secretConfigured: 'none', readiness: { state: 'ready' } },
   });
   const select = root.querySelector('select[aria-label="Protocol"]');
   const address = root.querySelector(`input[aria-label="${S.url}"]`);

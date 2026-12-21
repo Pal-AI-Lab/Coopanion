@@ -42,6 +42,8 @@ export const S: Partial<typeof en> = {
   computer: 'Работа с компьютером',
   steps: (n: number) => `${n} ${plural(n, 'шаг', 'шага', 'шагов')}`,
   things: (n: number) => `${plural(n, 'Выполнен', 'Выполнено', 'Выполнено')} ${n} ${plural(n, 'шаг', 'шага', 'шагов')}`,
+  runs: (n: number) => `${n} ${plural(n, 'действие', 'действия', 'действий')} подряд`,
+  runsMine: (n: number) => `Вы сделали ${n} ${plural(n, 'действие', 'действия', 'действий')} подряд`,
   seconds: (s: number) => `${s} с`,
   imagesUnseen: (bot: string) => `Текущая модель не видит изображения; ${bot} узнает только, сколько вы их отправили.`,
   touch: (t: Touch, b: string): string => {

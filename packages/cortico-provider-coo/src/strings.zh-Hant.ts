@@ -10,7 +10,6 @@ export const cooText: Partial<typeof en> = {
   layout: { connection: '連線', model: '模型', pricing: '成本與計價', advanced: '進階設定', generation: '生成參數', requests: '請求', key: '金鑰' },
   chatgpt: {
     panel: 'ChatGPT 帳號',
-    description: '以 ChatGPT 帳號登入，請求計入該帳號的 ChatGPT 方案用量。',
     signedOut: '未登入 ChatGPT',
     returnToApp: '登入結果會在應用程式裡顯示，可以關閉這個頁面。',
     go: '使用 ChatGPT 繼續',

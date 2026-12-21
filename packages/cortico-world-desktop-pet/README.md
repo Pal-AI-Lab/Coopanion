@@ -1,4 +1,4 @@
-<!-- Owner: src/definition.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
+<!-- Owner: src/definition.ts, src/notice.ts, src/alarms.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
 
 <p align="center">
   <picture>
@@ -27,6 +27,7 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `pet_set(…)` | 改自己的外观和习惯,见「自己调整」 | 自己能改的立即返回;要问的等对方回答 |
 | `pet_quiet(minutes, sound, roam)` | 临时安静:默认关音效、站着不动,到点恢复,设置不变 | 立即返回 |
 | `pet_see_self()` | 取一张调用那一刻桌宠身体在屏幕上的图:当前形象、打扮、姿态和表情,灰色底,不含气泡和桌面 | 图和一行形象与打扮的名字;桌宠窗口隐藏、没连接,或桌宠页开在浏览器里时失败并写明原因,见「身体图片」 |
+| `alarm_set(note, at?, in_minutes?, daily?)` `alarm_list()` `alarm_cancel(id)` | 给自己定唤醒、列出、取消;只在内嵌应用借出 `app` 时有,见「给内嵌应用」 | 立即返回;到点以 `desktop-pet.alarm` 事件送达 |
 
 表情和动作的词表是当前形象包的 `vocab`(解析在 `src/script.ts`),词的 id 与各语言的名字都认;环境提示词 `src/ENV_PROMPT.md`(英文版 `src/ENV_PROMPT.en.md`)把它渲染成表格,前缀重建时更新。
 运行中换了形象,`[figure]` 事件或 `pet_set` 的回执写明词表相对 bot 上次得知的变化:用不了的词,以及新增或样子变了的词的表格行。
@@ -46,6 +47,14 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `desktop-pet.talk-key` | `[talk-key] 说话键读不到,伙伴按说话键说的话收不到:原因`(语音输入开着时，每次运行每种原因一条) | flush |
 | `desktop-pet.figure` | `[figure] 你现在的样子:…`(对方换了形象或打扮;bot 用 `pet_set` 自己换的不报) / `[figure] …没能显示出来(原因),你现在是 Coo 的样子` / `[figure] 词表变了。…`;词表或形象自己的目标有变化时都附上 | 换装 debounce,显示失败 flush |
 | `desktop-pet.holiday` | `[holiday] 今天是圣诞节。` / 2027 年元旦那条另写烟花和动作词 `fireworks_2027` | debounce |
+| `desktop-pet.alarm` | `[唤醒器] 你在 … 设的唤醒到了(a3):备注`;应用关着时错过的,下次启动送达并写明原定时间 | flush |
+| `desktop-pet.alarm-cancelled` | `[唤醒器] 使用者在设置窗口取消了你设的唤醒 a3(…):备注` | debounce |
+| `desktop-pet.updated` | `[应用更新] …`,附上次运行的版本之后各版的更新说明,有开发者的信时附最新一封 | flush |
+| `desktop-pet.menu-changed` | `[右键菜单] …`(右键菜单改成只放悬停按钮;只对悬停按钮还是默认的旧安装说一次) | flush |
+| `desktop-pet.settings-changed` | `[设置变化] 对方刚改了这些设置,已经生效:…`(连着改的并成一条;bot 用 `pet_set` 自己改的不报) | debounce |
+| `desktop-pet.guide` | `[启动引导] …`,附引导里的对话 | flush |
+
+表里最后六种只在内嵌应用借出 `app` 时有(`src/notice.ts`),是 `origin: 'internal'` 的事件,正文前不带时间。
 
 每条事件的正文前是对方那边的本地时间 `[HH:MM]`;一次运行的第一条、换了日期后的第一条带日期和星期 `[MM-DD 周X HH:MM]`。
 表里是中文版;模型文本是英文时,标签是 `[voice]` `[typed]` `[answer]` `[touch]` `[figure]`,星期写 `Sun` 这样的英文缩写。
@@ -88,6 +97,8 @@ macOS 上 App Store 是当前应用时,窗口降到普通层级、排在所有�
 透明度只作用在身体(连同柔光和特效)上,不作用在任何气泡(Coo 的台词、提问、打字框、状态气泡、人说的话)以及悬停按钮、右键菜单、表盘、滑条和说明上;气泡只有设计里固定的 94% 不透明(pet.css `--bubble-alpha`)。切换时 0.2 秒渐变,动态效果为低时直接换(pet.css `--pet-opacity`)。说话、提问、打字框或确认打开时,以及按住身体时,身体都保持这个透明度;浏览器标签页里不变淡。变淡后仍按原样接收点击。`pet_see_self` 的图按不透明截取。OBS 画面和屏幕上一样变淡。
 Windows 上 `window.fadeWhenFullscreen` 开着时,前台窗口全屏铺满桌宠所在的那块屏期间窗口进程告诉桌宠页,改用 `window.fullscreenFade`,退出全屏后回到 `window.fade`;最大化的窗口不算。和全屏时自动隐藏同时开着时隐藏。
 电脑操作按钮显示电脑操作开着还是关着,点一下切换(`prefs` 的 `cua`)。页面只有在 `cua.risksConfirmed` 为真时才能开启:设置窗口在打开电脑操作、或把这个按钮加进悬停按钮之前请对方看过风险说明并确认,确认后写入这一项。没确认过时,关着的按钮点一下经 `controls.openCuaSettings` 打开设置窗口的电脑操作开关,先看风险说明。这个系统不支持电脑操作,或既没确认过也没借出 `openCuaSettings` 时不显示。
+桌宠窗口在桌面上时(`prefs` 的 `onDesktop`),导入的形象在装扮页的预览里先显示清单 `thumb` 那张图和「动态预览」按钮，点按钮或选装扮后才加载身体，免得同一个包加载两份;选了别的形象再选回来，重新判断。
+内置形象、没有 `thumb` 或图加载失败的、有一维没选第一个选项的，以及桌宠窗口隐藏或没连上时，直接加载身体。动态预览加载失败时和别的时候一样，预览里换成 Coo。
 装扮页预览右上角的星形按钮收藏当前形象(配置里的 `looks`,`GET`/`POST /api/looks` 整份读写);收藏的形象排成一行列在装扮页最上方,放不下时用两端的箭头翻动;按住一个拖到别的位置可以调整顺序,拖到一行的两端时自动滚动,
 点一下换上并选中它;选中的形象改动后,星形按钮旁多出一个保存按钮,把改动存回这一项,星形按钮仍然存为新形象;悬停时可以重命名或删除。
 收藏时连同当时的大小一起存(`looks[].scale`),换上时 `POST /api/skin` 带上 `scale`;没有 `scale` 的收藏按它的形象自己记下的大小换上,形象没有记录时大小不变。装扮页形象下面的大小一行经 `POST /api/prefs` 的 `scale` 写 `window.scale`。每个形象分别记住大小(配置里的 `figureScales`):形象换掉时,原来的形象记下它当时的大小;换上的形象取回自己记下的大小,和大小一起换上(带 `scale` 的收藏、同时改大小的 `pet_set`)时用给的大小。
@@ -332,13 +343,17 @@ Windows 上桌宠窗口从前台窗口拿走键盘，打字框关掉后还回去
 | `can` | `{ walk: false }` 表示不会走,`pet_move_to` 拒绝默认目标 |
 | `moves` | 这个包给 `pet_move_to` 加的目标,见下文;可省 |
 | `needs` | 包要桌宠页额外交给身体的桌面数据,这一版只有 `windows`,见下文;不认识的值跳过并记一条问题;可省 |
-| `thumb` | 这个包的图:装扮页「形象」一行和导入列表都显示它,不随各维的选择变化 |
+| `thumb` | 这个包的图:装扮页「形象」一行和导入列表都显示它,不随各维的选择变化;桌宠在桌面上时装扮页的预览也先显示它(默认装扮时，最宽 240 像素) |
 | `author`、`license`、`credits`、`version` | 署名与展示 |
 
 `skin.scheme` 是一个预设的 id,或者各维的选项 id 按维度顺序用 `-` 连起来(所以选项 id 里不能有 `-`)。词的名字不能带
 `【】<>`、逗号、顿号或空白,也不能长过行内标记能装下的长度,不然脚本里写不出来。
 
 工厂按 `factory(base, { model, scheme, kit, loadImage, asset, host })` 调用,返回一个身体;契约写在 `web/figure-frame.js` 开头。
+页面等到工厂返回、`loadImage` 发起的图片都有了结果(加载完或失败)、身体又画过一帧，才换掉原来的形象;在这之前新身体不可见。工厂返回之后才用 `loadImage` 加载贴图的包也这样等。
+从开始加载算起满 20 秒，工厂已经返回的，不再等图片，直接换上;还没返回的，按没准备好处理。
+包自己用 `fetch` 或 `new Image()` 加载的东西页面不知道，不等:第一帧要用的，在工厂里等它加载完再返回;第一帧用不上的，用它们加载可以早些换上。
+连续选择几个形象时，被后一个顶掉的加载取消，沙箱移除，不算这个包坏了。
 用 kit 的包只要 `kit.createBody(host, { figure, words })`:`figure` 每画一帧调一次,`words` 是 kit 本身没有的词怎么做。
 `figure.extent` 是身体在当前装扮和这一类姿势下占的框，决定身体离屏幕边缘多近，页面按它算出的每侧距离(`layout` 的 `side.reachLeft`、`side.reachRight`,`side.reach` 是较大的那个)摆放悬停按钮、菜单和滑条(规则见「桌宠窗口」),所以它只随装扮或姿势类别变，不逐帧变。
 逐帧变化的画面范围另给 `figure.outline`,kit 在画完这一帧后把超出舞台的画面移回来，身体的位置不变。
@@ -639,6 +654,10 @@ macOS 的辅助功能查询每次最多等待 200ms,超时后仍报告前台程�
 文本框(可以是密钥框,带一个外链和一个「以后再说」)、进度条(调用方用 `update({ progress })` 推进,`close()` 收起)。
 `step` 在气泡顶上画步骤点,`closable` 画一个关闭钮,`back` 在步骤点前画一个以它为文字的按钮，点了结果是 `{ back: true }`;页面不在时结果是 `{ unavailable: true }`,页面回来后调用方重发即可。
 `controls.guide` 借出后,控制台的 `pet.guide` 面板方法会调它,应用借此重放引导。
+`app`(`PetAppAssembly`)借出后,World 替应用把事情告诉 bot,并给 bot 闹钟(`src/notice.ts`、`src/alarms.ts`):`version` 和 `notesDir` 用来在更新后转告更新说明,`stateFile` 记上次转告到哪一版,
+`alarmsFile` 存闹钟,`newInstall` 和 `guiding` 说明现在是不是新安装、引导是不是正在跑;引导结束时应用调 `world.guideEnded(记录)` 把引导里的对话交给 bot。闹钟在控制台的 `alarms` 面板里列出、可删除。
+其中两项越过了 World 契约,等 Cortico 给 World 开出「让 Core 重建前缀」的入口后改掉:`read` 按路径读整份运行中的配置(用来发现对方改了设置),`refreshTools` 让 Core 重建系统前缀(设置变化改了工具表时,先重建再转告)。
+没借出 `app` 时没有这些事件、闹钟工具和 `alarms` 面板。
 `/api/config` 写不了列表和对象,所以「习惯」页的两个自定义弹窗经 `pet` 面板方法保存:`setWakeKinds(种类数组)` 把 `touch.wakeOn` 设成 `custom` 并写 `touch.wakeKinds`,
 `setSelfAdjustCustom({ 项: true/false })` 把 `selfAdjust` 设成 `custom` 并写 `selfAdjustCustom`;`pet.state` 的 `wake`、`selfAdjust` 给出当前值(旧的布尔值已按新含义读出)。
 

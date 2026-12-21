@@ -10,7 +10,6 @@ export const cooText: Partial<typeof en> = {
   layout: { connection: '연결', model: '모델', pricing: '가격', advanced: '고급 설정', generation: '생성', requests: '요청', key: '키' },
   chatgpt: {
     panel: 'ChatGPT 계정',
-    description: 'ChatGPT 계정으로 로그인하며, 요청은 해당 계정의 ChatGPT 요금제 사용량에 포함됩니다.',
     signedOut: 'ChatGPT에 로그인하지 않았습니다',
     returnToApp: '로그인 결과는 앱에 표시됩니다. 이 탭은 닫아도 됩니다.',
     go: 'ChatGPT로 계속하기',

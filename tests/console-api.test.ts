@@ -5,8 +5,8 @@
  * desktop-pet World's panel and stream, and an empty extensions directory; delivery stays paused, so no
  * model is called. Routes that reach the npm registry (extension search, updates, package details,
  * install, uninstall) or GitHub (the market's sign-in, comments, votes once signed in) and the native path
- * picker's dialog are not called. Coo Pet Provider's two modules are registered as the app does, for
- * the layouts the endpoint editor draws.
+ * picker's dialog are not called. Coo Pet Provider is registered as the app does, for
+ * the layout the endpoint editor draws.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ import { withWorlds, type WorldDefinition } from 'cortico/world.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { registerProviderModules } from 'cortico/providers/registry.ts';
 import { CONNECTION_FIELDS } from 'cortico/providers/webui/types.ts';
-import COO, { CHATGPT_PROVIDER } from 'cortico-provider-coo';
+import COO from 'cortico-provider-coo';
 
 const CORTICO = resolve(import.meta.dirname, '../vendor/cortico');
 const PROBE_PAGE = 'world:probe';
@@ -76,7 +76,7 @@ beforeAll(async () => {
   // a closed local port: the endpoint test fails without leaving the machine
   writeFileSync(join(dir, 'providers', 'fixture', 'config.json'), JSON.stringify({ kind: 'openai-responses-compat', baseUrl: 'http://127.0.0.1:9/v1', spec: { model: 'test-model', thinking: false } }));
   writeFileSync(join(dir, 'config.json'), JSON.stringify({ activeProvider: 'fixture' }));
-  registerProviderModules([COO, CHATGPT_PROVIDER]);
+  registerProviderModules([COO]);
   const cormini = (await import(join(CORTICO, 'bots', 'cormini', 'index.ts'))).default as BotDefinition<CoreConfig>;
   const definition = withWorlds({ ...cormini, declares: [...(cormini.declares ?? []), PROBE.id] }, [CONSOLE, PROBE] as WorldDefinition[]);
   const loaded = loadDeployment(definition, dir, CORTICO);
@@ -185,10 +185,8 @@ describe('routes the advanced mode uses beyond the public table', () => {
     const modules = (await json(await get('/api/provider-modules'))).body as unknown as Array<{ id: string; layout?: unknown }>;
     const layout = modules.find((m) => m.id === COO.id)?.layout as Array<{ id: string; title: string; defaultOpen?: boolean; items: unknown[] }>;
     expect(layout.map((group) => group.id)).toEqual(['connection', 'model', 'pricing', 'advanced']);
-    expect(layout[0]).toEqual({ id: 'connection', title: expect.any(String), items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }] });
+    expect(layout[0]).toEqual({ id: 'connection', title: expect.any(String), items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }, { panel: 'chatgpt' }] });
     expect(layout[3]!.items).toEqual(expect.arrayContaining([{ caption: expect.any(String) }, { field: 'temperature' }, { field: 'maxRetryAfterMs' }]));
-    const chatgpt = modules.find((m) => m.id === CHATGPT_PROVIDER.id)?.layout as Array<{ items: unknown[] }>;
-    expect(chatgpt[0]!.items).toEqual([{ panel: 'chatgpt' }]);
   });
 
   it('extensions: the installed list, the npm registry, an icon that is not there, a check that finds nothing', async () => {

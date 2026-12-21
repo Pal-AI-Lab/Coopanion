@@ -1,14 +1,13 @@
-import { actionProblem } from '../../shared/ui/problem.ts';
+import { actionProblem } from '../../../../shared/ui/problem.ts';
 /**
- * Console panel of the coopanion World: `alarms`, the alarms Coo has set for itself, soonest first,
- * each with a button that deletes it (the World tells Coo). Times are shown in the deployment's
- * time zone, as Coo set them. Built by scripts/stage.ts into build/panels/coopanion/.
+ * The `alarms` console panel: the alarms Coo has set for itself, soonest first, each with a button that
+ * deletes it (the World tells Coo). Times are shown in the deployment's time zone, as Coo set them.
  */
-import type { WebUiClientBundle, WebUiPanel } from 'cortico/web/shared/client-panel.ts';
+import type { WebUiPanel } from 'cortico/web/shared/client-panel.ts';
 import type { Alarm } from '../alarms.ts';
 import type { AlarmsState } from '../notice.ts';
-import { panelText } from './strings.ts';
-import './style.css';
+import { petText } from '../i18n/index.ts';
+import './alarms.css';
 
 /** `MM-DD HH:MM` in `timezone`, as Coo reads its alarms (`localLabel` in alarms.ts). */
 function clock(timezone: string): { format(ms: number): string } {
@@ -34,12 +33,13 @@ function relative(format: Intl.RelativeTimeFormat, ms: number): string {
   return format.format(Math.round(hours / 24), 'day');
 }
 
-const alarmsPanel: WebUiPanel = {
+export const alarmsPanel: WebUiPanel = {
   mount(ctx) {
     const { ui, root } = ctx;
     const problem = actionProblem(ui, root.ownerDocument, ctx.signal, ctx.language);
-    const t = panelText(ctx.language);
-    const card = ui.sheet({ title: t.title, desc: t.desc });
+    const text = petText(ctx.language);
+    const t = text.alarms;
+    const card = ui.sheet({ title: text.console.panels.alarms.title, desc: text.console.panels.alarms.description });
     root.appendChild(card.el);
     const msg = ui.msgline('');
     let query = '';
@@ -131,6 +131,3 @@ const alarmsPanel: WebUiPanel = {
     ctx.interval(() => void refresh(), 5000);
   },
 };
-
-const bundle: WebUiClientBundle = { panels: { alarms: alarmsPanel } };
-export default bundle;

@@ -1,8 +1,6 @@
 /**
- * The ChatGPT account panel: `src/webui/client.ts` → `dist/webui.js`. The app serves it for page
- * `llm:chatgpt` (Coopanion's core/companion.ts). It is not `cortico.webUiClient` in package.json:
- * Cortico serves that bundle for the package's default module (`coo`), and the panel belongs to the
- * second module, `chatgpt`.
+ * The ChatGPT account panel: `src/webui/client.ts` → `dist/webui.js` and `dist/webui.css`, which
+ * package.json names as `cortico.webUiClient` and `webUiStyle`.
  *
  * `cortico/*` is neither aliased nor external: the browser side only takes types from the framework,
  * and those imports are erased at build time. "Could not resolve cortico/…" means a runtime import

@@ -10,7 +10,6 @@ export const cooText: Partial<typeof en> = {
   layout: { connection: 'Подключение', model: 'Модель', pricing: 'Цены', advanced: 'Дополнительные настройки', generation: 'Генерация', requests: 'Запросы', key: 'Ключ' },
   chatgpt: {
     panel: 'Аккаунт ChatGPT',
-    description: 'Вход через аккаунт ChatGPT; запросы учитываются в тарифе ChatGPT этого аккаунта.',
     signedOut: 'Вход в ChatGPT не выполнен',
     returnToApp: 'Результат входа показан в приложении. Эту вкладку можно закрыть.',
     go: 'Продолжить с ChatGPT',

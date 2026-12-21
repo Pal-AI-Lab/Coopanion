@@ -211,6 +211,7 @@ const zhHant: Translation<PetText> = {
     panels: {
       pet: { title: '桌寵', description: '視窗、裝扮與視窗執行環境。' },
       voice: { title: '語音輸入', description: '辨識引擎、音量與辨識結果。' },
+      alarms: { title: '鬧鐘', description: 'Coo 設的鬧鐘。在這裡刪除後，Coo 會收到通知。' },
     },
     envPrompt: { title: '桌寵環境', description: '描述桌寵的身體、工具與輸入事件。' },
     vars: {
@@ -395,6 +396,23 @@ const zhHant: Translation<PetText> = {
     level: '輸入音量',
     thresholdHint: '比這條線響的聲音才算說話；別人說話和你一樣響時也會被辨識',
     noResults: '尚無辨識結果',
+  },
+
+  alarms: {
+    setAt: '設定於',
+    daily: '每天',
+    empty: 'Coo 現在沒有設鬧鐘。',
+    remove: '刪除',
+    confirmTitle: (when) => `刪除 ${when} 的鬧鐘？`,
+    failed: (msg) => `刪除失敗：${msg}`,
+    loadFailed: (msg) => `讀取失敗：${msg}`,
+    search: '搜尋內容或時間',
+    noMatch: '沒有符合的鬧鐘。',
+    perPage: '每頁顯示',
+    shown: (from: number, to: number, total: number) => `顯示 ${from}–${to}，共 ${total} 筆`,
+    prevPage: '‹ 上一頁',
+    nextPage: '下一頁 ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

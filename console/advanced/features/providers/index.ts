@@ -11,7 +11,7 @@ import { get, post } from '../../../base/api.ts';
 import { validateProviderName } from '../../lib/providers/name.ts';
 import { S } from './strings.ts';
 import { connectionPath, type HubState, type Connection, type Module, type Detail, type Editing } from './types.ts';
-import { mountDetail, type DetailController } from './detail.ts';
+import { mountDetail, typeName, type DetailController } from './detail.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { measureReflow, slideFrom } from '../../../base/motion.ts';
 
@@ -32,14 +32,15 @@ export function mountProviders(ctx: FeatureContext): void {
   intro.append(tabs.el);
   root.append(intro, settings, market);
   // Installs and removals take effect after a restart: the restart control sits in every provider's
-  // editor, under its type, while one waits; the market is mounted at once so that it is known.
+  // editor, under its type, while one waits. The market is mounted at once to know that, and reads its
+  // catalog when first shown.
   const restartRow = ui.h('div', 'connection-restart');
   const restartRoot = ui.h('div', 'connection-restart-control'), restartStatus = ui.h('span', 'connection-restart-status');
   restartRow.append(restartRoot, ui.h('span', 'connection-restart-note', S.restartPending), restartStatus);
   if (ctx.capabilities.extensions) {
     started.add('market');
     catalog = mountExtensionContent({ ...ctx, root: market, route: router.route }, 'provider', {
-      restartRoot, restartStatus,
+      restartRoot, restartStatus, deferCatalog: true,
       beforeReload: () => {}, onLoadError: () => {}, onChange: () => {}, onAdded: () => {}, onRemoved: () => {}, onUpdates: () => {},
       reveal: name => catalog?.details(name),
     });
@@ -133,8 +134,8 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   }
   function paintCards() {
     report.textContent = state.active && !state.providers.some(item => item.name === state.active) ? S.missing + state.active : '';
-    const all: Array<Connection | { name: string; moduleTitle: string; model: string | null; readiness: { state: string } }> = [...state.providers];
-    if (newDraft) all.unshift({ name: NEW_DRAFT_ID, moduleTitle: moduleName(newDraft.entry.kind), model: newDraft.entry.spec?.model ?? null, readiness: { state: 'draft' } });
+    const all: Array<Connection | { name: string; module: string; moduleTitle: string; baseUrl: string; model: string | null; readiness: { state: string; reason?: string } }> = [...state.providers];
+    if (newDraft) all.unshift({ name: NEW_DRAFT_ID, module: newDraft.entry.kind, moduleTitle: moduleName(newDraft.entry.kind), baseUrl: newDraft.entry.baseUrl, model: newDraft.entry.spec?.model ?? null, readiness: { state: 'draft' } });
     for (const [name, node] of nodes) if (!all.some(item => item.name === name)) { node.el.remove(); nodes.delete(name); }
     for (const item of all) {
       const identity = item.name;
@@ -178,13 +179,13 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       node.title.textContent = identity === NEW_DRAFT_ID ? newDraft?.name || S.newName : identity;
       const draft = identity === NEW_DRAFT_ID ? null : drafts.get(identity);
       const model = draft?.entry.spec?.model || item.model || '—';
-      node.kind.textContent = item.moduleTitle;
+      node.kind.textContent = typeName(item.module, item.baseUrl, item.moduleTitle);
       node.model.textContent = model;
       const readiness = invalid.has(identity) && identity !== NEW_DRAFT_ID ? 'invalid' : item.readiness.state;
       // one mark: a problem first, then unsaved edits, then current (a tick) or the way to make a ready connection current
       const drafted = identity === NEW_DRAFT_ID || drafts.has(identity);
       const mode = readiness !== 'ready' && readiness !== 'draft' ? 'problem' : drafted ? 'draft' : active ? 'current' : 'connect';
-      const label = mode === 'problem' ? S.readiness[readiness] ?? readiness : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
+      const label = mode === 'problem' ? [S.readiness[readiness] ?? readiness, ...item.readiness.reason ? [item.readiness.reason] : []].join(' · ') : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
       if (node.state.dataset.mode !== mode) {
         node.state.dataset.mode = mode;
         node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : ['⇄']);

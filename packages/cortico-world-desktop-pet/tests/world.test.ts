@@ -656,6 +656,21 @@ describe('with a pet page', () => {
     await expect.poll(() => told).toEqual([true, false, true, false]);
   });
 
+  it('the dressing page is told whether the pet window is on the desktop', async () => {
+    const { world } = await mounted();
+    const dress = await FakePage.open(origin(world), 'role=dress');
+    cleanup.push(() => dress.close());
+    expect(dress.init.onDesktop).toBe(false);
+    const win = await windowPage(world);
+    await dress.next((m) => m.t === 'prefs' && m.onDesktop === true);
+    win.send({ t: 'visibility', hidden: true });
+    await dress.next((m) => m.t === 'prefs' && m.onDesktop === false);
+    win.send({ t: 'visibility', hidden: false });
+    await dress.next((m) => m.t === 'prefs' && m.onDesktop === true);
+    await win.close();
+    await dress.next((m) => m.t === 'prefs' && m.onDesktop === false);
+  });
+
   it("onClickThroughChange: the pet's own button and the tray both turn click-through on and off, each change told once", async () => {
     const told: boolean[] = [];
     const { world } = await mounted(undefined, { onClickThroughChange: (on) => { told.push(on); } });

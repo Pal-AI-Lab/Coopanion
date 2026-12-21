@@ -22,7 +22,6 @@ const zh = {
   chatgpt: {
     /** The sign-in section's title in the endpoint editor. */
     panel: 'ChatGPT 账号',
-    description: '用 ChatGPT 账号登录，请求计入该账号的 ChatGPT 套餐用量。',
     /** Why the endpoint is not ready. */
     signedOut: '未登录 ChatGPT',
     /** The browser's page after the sign-in comes back. */
@@ -49,7 +48,6 @@ export const en: typeof zh = {
   layout: { connection: 'Connection', model: 'Model', pricing: 'Pricing', advanced: 'Advanced settings', generation: 'Generation', requests: 'Requests', key: 'Key' },
   chatgpt: {
     panel: 'ChatGPT account',
-    description: "Signs in with a ChatGPT account; requests count toward that account's ChatGPT plan.",
     signedOut: 'Not signed in to ChatGPT',
     returnToApp: 'The app shows how the sign-in went. You can close this tab.',
     go: 'Continue with ChatGPT',

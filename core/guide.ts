@@ -7,7 +7,7 @@
  *    language in force is picked (the system's on a first start); the rest speaks the one picked;
  * 1. hello, what to call the person (the desktop-pet World's `user`), and where they heard of
  *    Coopanion (for the usage statistics; one of the buttons skips it);
- * 2. who Coo is, while its self-description is still one the app ships (`seed.ts` PERSONAS, the whale's on the
+ * 2. who Coo is, while its self-description is still one the app ships (the bot package's PERSONAS, the whale's on the
  *    GitHub build only): each card dresses Coo in its colours while it is picked and has Coo say a line in that
  *    voice; the pick becomes the self-description (the prefix is reloaded) and the look, which the dressing page changes later;
  * 3. how lively to be (`roam`): while the cards are up Coo shows each one, standing still,
@@ -36,6 +36,7 @@
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { LANGUAGES, LANGUAGE_NAMES, type Language } from 'cortico/core/language.ts';
+import { PERSONAS, applyPersona, personaOf, type PersonaId } from 'cortico-bot-coo';
 import type { DesktopPetWorld, PetDialog, PetDialogAnswer, PetDialogHandle, PetDialogInput } from 'cortico-world-desktop-pet';
 import { MAX_HOVER_BUTTONS, PET_ACTIONS, USER_MAX, capFor, hoverButtonList, petText, type PetAction } from 'cortico-world-desktop-pet';
 import { VENDOR_ICONS, defaultRegion, localized, siteOf, vendorName, vendorsFor, type Vendor } from 'cortico-provider-coo';
@@ -43,7 +44,6 @@ import { connectChatGPT, connectVendor, currentConnection, type Connection, type
 import { signInReason } from 'cortico-provider-coo/src/strings.ts';
 import { coreText } from './i18n/index.ts';
 import type { ModelLanguage } from './language.ts';
-import { PERSONAS, applyPersona, personaOf, type PersonaId } from './seed.ts';
 
 const PET_GROUP = 'world:desktop-pet';
 /** The app's own settings group, where the app language is (`language`), as the 「习惯」 page saves it. */

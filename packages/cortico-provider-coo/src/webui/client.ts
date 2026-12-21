@@ -1,7 +1,7 @@
 /**
- * The browser side of panel `chatgpt` on page `llm:chatgpt`: the endpoint's ChatGPT account, signed in
+ * The browser side of panel `chatgpt` on page `llm:coo`: a ChatGPT plan endpoint's account, signed in
  * and out through the module's panel methods (`chatgpt/index.ts`). The authorization page opens in a
- * new window, which the app sends to the system browser.
+ * new window, which the app sends to the system browser. An endpoint with a key has no account and gets nothing.
  *
  * A connection never saved has no account yet: its sign-in button saves it first, and the sign-in
  * starts in the panel the saved editor mounts. A sign-in that gives the connection the plan's model
@@ -113,7 +113,8 @@ function mount(ctx: WebUiPanelContext): void {
     try { show(await ctx.invoke<State>('signOut', [name])); } catch (error) { failed(error); } finally { signOut.disabled = false; }
   })(), { signal: ctx.signal });
 
-  void ctx.invoke<State>('state', [name]).then((state) => {
+  void ctx.invoke<State | null>('state', [name]).then((state) => {
+    if (!state) { account.remove(); return; }
     show(state);
     const pending = ctx.memo.get<number>('pending', 0);
     if (saved && Date.now() - pending < PENDING_MS) { ctx.memo.set('pending', 0); void start(); }

@@ -10,7 +10,6 @@ export const cooText: Partial<typeof en> = {
   layout: { connection: 'Verbindung', model: 'Modell', pricing: 'Preise', advanced: 'Erweiterte Einstellungen', generation: 'Generierung', requests: 'Anfragen', key: 'Schlüssel' },
   chatgpt: {
     panel: 'ChatGPT-Konto',
-    description: 'Anmeldung mit einem ChatGPT-Konto; Anfragen zählen zum ChatGPT-Tarif dieses Kontos.',
     signedOut: 'Nicht bei ChatGPT angemeldet',
     returnToApp: 'Das Ergebnis der Anmeldung steht in der App. Dieser Tab kann geschlossen werden.',
     go: 'Weiter mit ChatGPT',

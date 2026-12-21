@@ -211,6 +211,7 @@ const ja: Translation<PetText> = {
     panels: {
       pet: { title: 'デスクトップペット', description: 'ウィンドウ、着せ替え、ウィンドウのランタイム。' },
       voice: { title: '音声入力', description: '認識エンジン、入力レベル、聞き取った内容。' },
+      alarms: { title: 'アラーム', description: 'Coo が設定したアラームです。ここで削除すると Coo に通知されます。' },
     },
     envPrompt: { title: 'デスクトップペットの環境', description: 'ペットの体、ツール、入力イベントの説明。' },
     vars: {
@@ -395,6 +396,23 @@ const ja: Translation<PetText> = {
     level: '入力音量',
     thresholdHint: 'この線より大きい音だけを発話として扱います。ほかの人があなたと同じくらいの声で話すと、それも認識されます',
     noResults: 'まだ認識結果はありません',
+  },
+
+  alarms: {
+    setAt: '設定日時',
+    daily: '毎日',
+    empty: 'Coo が設定しているアラームはありません。',
+    remove: '削除',
+    confirmTitle: (when) => `${when} のアラームを削除しますか？`,
+    failed: (msg) => `削除できませんでした：${msg}`,
+    loadFailed: (msg) => `読み込めませんでした：${msg}`,
+    search: '内容や時刻で検索',
+    noMatch: '一致するアラームはありません。',
+    perPage: '1 ページの件数',
+    shown: (from: number, to: number, total: number) => `${total} 件中 ${from}–${to} 件`,
+    prevPage: '‹ 前へ',
+    nextPage: '次へ ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {
