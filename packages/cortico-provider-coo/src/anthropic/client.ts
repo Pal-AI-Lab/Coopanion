@@ -1,7 +1,7 @@
 /**
  * Anthropic Messages API client on the official SDK. The SDK carries the HTTP and SSE; this class
  * keeps the framework's attempt contract: up to three retries with backoff (`Retry-After` when the
- * API sends one) on connection errors, 408, 409, 429, 5xx and 529, never after an irreversible
+ * API sends one, held to `maxRetryAfterMs`) on connection errors, 408, 409, 429, 5xx and 529, never after an irreversible
  * delta, and one `ProviderAttempt` with meters and charges for every request sent. The SDK's own
  * retries are off so each attempt is recorded.
  */
@@ -77,14 +77,15 @@ export class ClaudeProvider extends BaseProvider {
     let partial: Response | null = null;
     let lastError: unknown;
     let retryAfterMs: number | null = null;
+    const waitSignal = AbortSignal.any([options.signal, options.retryWaitSignal].filter((signal) => signal !== undefined));
     const fail = (error: unknown): GenerationError => new GenerationError((error instanceof Error ? error.message : String(error)) + reqIdSuffix(attempts.at(-1)?.requestId),
       attempts, partial, origin, error instanceof LLMError ? error.status : 0, error instanceof LLMError ? error.body : '', { cause: error });
 
     for (let ordinal = 0; ordinal <= delays.length; ordinal++) {
       try {
         if (options.signal?.aborted) throw abortError(options.signal);
-        if (ordinal) await retryDelay(retryAfterMs ?? delays[ordinal - 1], options.signal);
-      } catch (error) { throw fail(error); }
+        if (ordinal) await retryDelay(retryAfterMs === null ? delays[ordinal - 1] : Math.min(retryAfterMs, options.maxRetryAfterMs ?? Infinity), waitSignal);
+      } catch (error) { throw fail(options.signal?.aborted ? error : lastError); }
       retryAfterMs = null;
       const attempt: ProviderAttempt = {
         id: crypto.randomUUID(), generationId, ordinal, origin: structuredClone(origin), startedAt: new Date().toISOString(), elapsedMs: 0,

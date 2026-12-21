@@ -12,6 +12,7 @@
 - The Gemini API no longer holds a request's inline attachments to 18 MiB: a request the service refuses for them goes through `AttachmentFallback`, as on the other protocols.
 - Package-root exports no longer include `anthropicPrices`, `deepseekPrices`, `vendorPrices`, `CHATGPT_MODULE`, `chatgptEntry`, `connectionVendor`, `endpointName`, `firstVendor`, `locate`, `regionsOf`, `vendorById` or `SignInStatus`. Use `vendorPrices` from `src/pricing.ts` for price tables and look ids up in `VENDORS` (`vendorById` is gone). `CHATGPT_MODULE`, `chatgptEntry`, `connectionVendor`, `endpointName`, `firstVendor`, `locate` and `regionsOf` live in `src/vendors.ts`, and `SignInStatus` in `src/chatgpt/auth.ts`.
 - Every attachment in the context goes out with each request until handoff. Attachments before the newest delivered batch used to keep only their text line, which changed the request prefix at every delivery.
+- The Anthropic API client holds `Retry-After` to the endpoint's `maxRetryAfterMs`, and both it and a ChatGPT plan's usage-limit pause end when Core stops waiting for a retry (`retryWaitSignal`, sent when another endpoint is made current). The request then fails with the error it was waiting on.
 
 ## 0.3.1
 
