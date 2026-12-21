@@ -61,7 +61,10 @@ export type ConsoleIconName =
   | 'radio-off'
   | 'help'
   | 'plus'
-  | 'more';
+  | 'more'
+  | 'tap'
+  | 'footprints'
+  | 'moon';
 
 type Shape = readonly [tag: 'path' | 'circle' | 'rect' | 'line', attrs: Readonly<Record<string, string>>];
 
@@ -233,6 +236,17 @@ const SHAPES: Readonly<Record<ConsoleIconName, readonly Shape[]>> = {
     ['path', { d: 'M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18' }],
   ],
   check: [['path', { d: 'm5 12.5 4.5 4.5L19 7.5' }]],
+  tap: [
+    ['circle', { cx: '12', cy: '12', r: '2.5', fill: 'currentColor' }],
+    ['circle', { cx: '12', cy: '12', r: '7.5' }],
+  ],
+  footprints: [
+    ['path', { d: 'M4 16v-2.38C4 11.5 3 10.5 3 8c0-2.72 1.5-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z' }],
+    ['path', { d: 'M20 20v-2.38c0-2.12 1-3.12 1-5.62 0-2.72-1.5-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z' }],
+    ['path', { d: 'M16 17h4' }],
+    ['path', { d: 'M4 13h4' }],
+  ],
+  moon: [['path', { d: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' }]],
   plus: [
     ['path', { d: 'M12 5v14' }],
     ['path', { d: 'M5 12h14' }],

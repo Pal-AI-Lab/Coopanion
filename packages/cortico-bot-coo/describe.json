@@ -330,8 +330,7 @@
   "bot": {
     "worlds": [
       "console",
-      "desktop-pet",
-      "coopanion"
+      "desktop-pet"
     ],
     "memory": {
       "name": "GitMem",

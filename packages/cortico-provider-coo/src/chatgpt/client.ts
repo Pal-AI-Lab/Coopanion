@@ -23,6 +23,7 @@ import type { ResponseAssembly } from 'cortico/providers/transport/response-asse
 import { LLMError, retryDelay } from 'cortico/providers/transport/errors.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
 import { VendorResponses, type VendorQuirks } from '../responses.ts';
+import { COO_MODULE } from '../vendors.ts';
 import { ChatGPTAuthError, type ChatGPTAccount } from './auth.ts';
 
 /** The error code of the plan's usage limit. */
@@ -88,7 +89,7 @@ export class ChatGPTResponses extends VendorResponses {
       try {
         this.token = await this.account.accessToken();
       } catch (err) {
-        const origin = options.origin ?? { instance: 'chatgpt', module: 'chatgpt', model: request.model ?? '', compatibilityDomain: this.baseUrl };
+        const origin = options.origin ?? { instance: 'chatgpt', module: COO_MODULE, model: request.model ?? '', compatibilityDomain: this.baseUrl };
         // a signed-out account or a refused refresh is 401 / 400 and ends the batch; an unreachable token endpoint is retried
         const status = err instanceof ChatGPTAuthError ? err.status : 0;
         throw new GenerationError(`ChatGPT sign-in: ${err instanceof Error ? err.message : String(err)}`, [], null, origin, status, '', { cause: err });

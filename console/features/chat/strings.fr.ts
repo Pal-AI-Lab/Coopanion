@@ -36,6 +36,8 @@ export const S: Partial<typeof en> = {
   computer: "Utilise l'ordinateur",
   steps: (n: number) => `${n} étape${n > 1 ? 's' : ''}`,
   things: (n: number) => `${n} étape${n > 1 ? 's' : ''} effectuée${n > 1 ? 's' : ''}`,
+  runs: (n: number) => `${n} actions à la suite`,
+  runsMine: (n: number) => `Vous avez fait ${n} actions à la suite`,
   seconds: (s: number) => `${s} s`,
   imagesUnseen: (bot: string) => `Le modèle actuel ne voit pas les images ; ${bot} apprend seulement combien vous en avez envoyé.`,
   touch: (t: Touch, b: string): string => {

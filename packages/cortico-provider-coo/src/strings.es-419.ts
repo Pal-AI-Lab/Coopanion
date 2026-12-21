@@ -9,7 +9,6 @@ export const cooText: Partial<typeof en> = {
   httpRemote: "Una dirección remota debe usar https: http no está cifrado, así que la API Key y la conversación viajarían en texto plano. Las direcciones de esta computadora o de la red local pueden usar http.",
   chatgpt: {
     panel: 'Cuenta de ChatGPT',
-    description: 'Inicia sesión con una cuenta de ChatGPT; las solicitudes cuentan para el plan de ChatGPT de esa cuenta.',
     signedOut: 'Sin sesión en ChatGPT',
     returnToApp: 'La app muestra el resultado del inicio de sesión. Puedes cerrar esta pestaña.',
     reasons: { access_denied: 'no se concedió el acceso', plan_not_granted: 'la cuenta no permitió usar su plan de ChatGPT', invalid_token_response: 'el servicio respondió, pero el formato de la respuesta no es compatible', unsupported_country_region_territory: 'tu región no es compatible con este servicio; regiones admitidas: https://developers.openai.com/api/docs/supported-countries', timeout: 'el inicio de sesión en el navegador expiró' },

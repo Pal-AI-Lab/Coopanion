@@ -179,9 +179,12 @@
                 "roam",
                 "theme",
                 "sound",
-                "size",
-                "dress",
                 "hide",
+                "through",
+                "size",
+                "fade",
+                "dress",
+                "cua",
                 "worlds"
               ]
             },
@@ -733,6 +736,80 @@
         "zh": "等待几秒,然后截图。",
         "en": "Waits a few seconds, then takes a screenshot."
       }
+    },
+    {
+      "name": "alarm_set",
+      "description": "Set an alarm for yourself: when it is due you are woken by an event carrying the note as you wrote it. The person sees them in the settings window and can cancel one there; you are told when they do. Use one to remind the person on time, to do something at a set time, or to come back and check after a while. One that falls due while the app is closed arrives at the next start, with the time it was meant for.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "The person's local time: HH:MM (tomorrow if today's has passed), or YYYY-MM-DD HH:MM. A clock time skipped by daylight saving moves forward by the gap. Give this or in_minutes."
+          },
+          "in_minutes": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Minutes from now."
+          },
+          "note": {
+            "type": "string",
+            "description": "What to do when it is due and why you set it, written for yourself at that time."
+          },
+          "daily": {
+            "type": "boolean",
+            "description": "true wakes you at this local clock time every day until alarm_cancel, including after daylight-saving changes."
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "给自己定一个唤醒,到时带着备注叫醒自己;可每天重复。",
+        "en": "Sets a wake-up for itself, due with its note; it can repeat daily."
+      }
+    },
+    {
+      "name": "alarm_list",
+      "description": "List the alarms you have set: id, time (the person's local time) and note.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "列出已定的唤醒。",
+        "en": "Lists the wake-ups it has set."
+      }
+    },
+    {
+      "name": "alarm_cancel",
+      "description": "Cancel an alarm; a daily one stops altogether.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id from the alarm_set receipt or alarm_list, such as a3."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "取消一个唤醒。",
+        "en": "Cancels a wake-up."
+      }
     }
   ],
   "events": [
@@ -786,6 +863,54 @@
         "zh": "今天是节日:当天桌宠第一次出现在桌面上时,或开着跨过零点时,一天一条。",
         "en": "Today is a holiday: once that day, when the pet first shows on the desktop or at midnight while it is shown."
       }
+    },
+    {
+      "type": "desktop-pet.guide",
+      "description": {
+        "zh": "使用向导结束,附向导里发生的事。",
+        "en": "The introduction ended, with what happened in it."
+      },
+      "trigger": "flush"
+    },
+    {
+      "type": "desktop-pet.alarm",
+      "description": {
+        "zh": "自己定的唤醒到时间了。",
+        "en": "A wake-up it set is due."
+      },
+      "trigger": "flush"
+    },
+    {
+      "type": "desktop-pet.alarm-cancelled",
+      "description": {
+        "zh": "使用者在设置窗口取消了它定的一个唤醒。",
+        "en": "The person cancelled one of its wake-ups in the settings window."
+      },
+      "trigger": "debounce"
+    },
+    {
+      "type": "desktop-pet.updated",
+      "description": {
+        "zh": "应用升级了,附新版本的更新说明;有开发者的信时附最新一封。",
+        "en": "The app was updated, with the release notes of the new version and the newest letter from the developers, if any."
+      },
+      "trigger": "flush"
+    },
+    {
+      "type": "desktop-pet.menu-changed",
+      "description": {
+        "zh": "右键菜单改成只放悬停按钮,对悬停按钮还是默认的旧安装说一次。",
+        "en": "The right-click menu now shows the hover buttons alone; told once to an earlier install whose hover buttons are the default ones."
+      },
+      "trigger": "flush"
+    },
+    {
+      "type": "desktop-pet.settings-changed",
+      "description": {
+        "zh": "使用者改了桌宠的外观或习惯。",
+        "en": "The person changed the pet's looks or habits."
+      },
+      "trigger": "debounce"
     },
     {
       "type": "desktop-pet.self",
