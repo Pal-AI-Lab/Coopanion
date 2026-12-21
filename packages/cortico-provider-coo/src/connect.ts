@@ -2,10 +2,10 @@
  * Connecting a service through the provider routes of Cortico's WebUI, as the app's guide and its
  * Start page do: each service gets its own endpoint for each of its platforms (`endpointName`), so
  * switching back and forth keeps each key. A ChatGPT plan is signed in instead (`connectChatGPT`),
- * through the `chatgpt` module's WebUI panel methods. `call` is the caller's way to reach the WebUI routes (fetch in the Core, the
+ * through the module's WebUI panel methods. `call` is the caller's way to reach the WebUI routes (fetch in the Core, the
  * settings window's own api in the browser); nothing here imports Node or the DOM.
  */
-import { CHATGPT, CHATGPT_MODULE, chatgptEntry, connectionVendor, endpointName, vendorEntry, type Region, type Vendor } from './vendors.ts';
+import { CHATGPT, COO_MODULE, chatgptEntry, endpointName, locate, vendorEntry, type Region, type Vendor } from './vendors.ts';
 
 /** GET when `body` is left out, POST otherwise; throws on an error status. */
 export type WebUiCall = <T>(path: string, body?: unknown) => Promise<T>;
@@ -22,7 +22,7 @@ export interface Connection {
 
 export interface ConnectResult { ok: boolean; why: string | null; ms: number | null }
 
-interface Status { modelConnection?: { ready: boolean; model: string | null; module?: string; baseUrl?: string } | null }
+interface Status { modelConnection?: { ready: boolean; model: string | null; baseUrl?: string } | null }
 interface Detail { name: string; entry: Record<string, unknown>; revision: string }
 interface TestReply { ok?: boolean; elapsedMs?: number; error?: string; status?: number; hint?: string }
 
@@ -30,7 +30,7 @@ const errText = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 export async function currentConnection(call: WebUiCall): Promise<Connection> {
   const mc = (await call<Status>('/api/status').catch(() => null))?.modelConnection;
-  const at = mc ? connectionVendor(mc) : null;
+  const at = locate(mc?.baseUrl);
   return { ready: !!mc?.ready, vendor: at?.vendor ?? null, region: at?.region ?? null, model: mc?.model ?? '' };
 }
 
@@ -98,11 +98,11 @@ export interface SignInState {
   models?: string[];
 }
 
-/** The WebUI panel of the `chatgpt` module's sign-in methods. */
+/** The WebUI panel of the sign-in methods. */
 export const SIGN_IN_PANEL = 'chatgpt';
 
-/** The WebUI route of a sign-in method of the `chatgpt` module. */
-const signInRoute = (method: string) => `/api/webui/providers/${encodeURIComponent(`llm:${CHATGPT_MODULE}`)}/panels/${SIGN_IN_PANEL}/${method}`;
+/** The WebUI route of a sign-in method. */
+const signInRoute = (method: string) => `/api/webui/providers/${encodeURIComponent(`llm:${COO_MODULE}`)}/panels/${SIGN_IN_PANEL}/${method}`;
 
 export const chatgptState = (call: WebUiCall, name: string) => call<SignInState>(signInRoute('state'), { args: [name] });
 

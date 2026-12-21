@@ -38,7 +38,7 @@ export const S: Partial<typeof en> = {
   removeInUseProvider: 'Una connessione a un modello usa ancora questo provider. Elimina prima quella connessione.',
   removeBody: 'Rimuove questo pacchetto dalla directory condivisa delle estensioni; ha effetto dopo il riavvio del processo. Gli altri bot che lo usano ne risentono. Memory, la configurazione salvata e le directory sorgente locali vengono conservate.',
   builtin: 'Integrata',
-  builtinNote: 'Inclusa in Coopanion; non può essere eliminata separatamente.',
+  builtinNote: 'Inclusa in Coopanion e mantenuta alla sua versione; non può essere eliminata né cambiata di versione separatamente.',
 
   installedAction: 'Installazione',
   updatedAction: 'Aggiornamento',

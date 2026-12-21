@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defaultRegion, endpointName, firstVendor } from 'cortico-provider-coo/src/vendors.ts';
+import { chatgptPlan, cooModule } from 'cortico-provider-coo';
+import { chatgptEntry, defaultRegion, endpointName, firstVendor } from 'cortico-provider-coo/src/vendors.ts';
+import { PLAN_SCOPE } from 'cortico-provider-coo/src/chatgpt/auth.ts';
+import type { LLMProviderEntry } from 'cortico/core/types.ts';
 import { LANGUAGES } from 'cortico/core/language.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { PERSONAS, applyPersona, personaFile, personaOf } from 'cortico-bot-coo';
@@ -87,6 +90,33 @@ describe('first-run seed', () => {
     writeFileSync(endpoint, JSON.stringify({ kind: 'deepseek', baseUrl: 'http://x' }));
     seed(home, 'zh');
     expect(read(endpoint)).toEqual({ kind: 'deepseek', baseUrl: 'http://x' });
+  });
+
+  it('turns an endpoint of the chatgpt module into Coo Pet Provider\'s at the plan\'s address, still signed in, and writes nothing on the next start', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cc-seed-'));
+    seed(home, 'zh');
+    const dir = join(home, 'providers', 'chatgpt');
+    mkdirSync(dir);
+    const file = join(dir, 'config.json');
+    // as 0.2.28 wrote it: the module's own kind, at OpenAI's address
+    const old = { kind: 'chatgpt', baseUrl: 'https://api.openai.com/v1', spec: { model: 'm', thinking: true, reasoningEffort: 'low' }, multimodal: true, pricing: [], options: {} };
+    writeFileSync(file, JSON.stringify(old));
+    const env = `CHATGPT_CLIENT_ID=c\nCHATGPT_REFRESH_TOKEN=rt\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`;
+    writeFileSync(join(dir, '.env'), env);
+    const keyed = join(home, 'providers', endpointName(firstVendor('zh'), defaultRegion('zh')), 'config.json');
+    const keyedBefore = readFileSync(keyed, 'utf8');
+
+    seed(home, 'zh');
+    const { kind, baseUrl } = chatgptEntry();
+    expect(read(file)).toEqual({ ...old, kind, baseUrl });
+    expect(readFileSync(join(dir, '.env'), 'utf8')).toBe(env);
+    expect(readFileSync(keyed, 'utf8')).toBe(keyedBefore);
+    const module = cooModule(chatgptPlan(undefined, () => join(home, 'providers')));
+    expect(module.availability('chatgpt', read(file) as unknown as LLMProviderEntry, 'en')).toEqual({ ready: true });
+
+    const migrated = readFileSync(file, 'utf8');
+    seed(home, 'zh');
+    expect(readFileSync(file, 'utf8')).toBe(migrated);
   });
 
   it('leaves files the operator already has', () => {

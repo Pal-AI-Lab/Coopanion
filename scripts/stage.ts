@@ -9,7 +9,9 @@
  *    with Tailwind;
  * 2. the desktop pet World's panel bundle, which the settings window loads the same way;
  * 3. `build/console/`: the settings window (`console/index.ts`, `console/index.html`), which the
- *    Electron main process serves under `/coopanion/` on Core's origin.
+ *    Electron main process serves under `/coopanion/` on Core's origin;
+ * 4. `build/builtin-packages/`: the tarballs the Core installs the built-in extension packages from
+ *    (`builtin-payload.ts`).
  *
  * Run: `pnpm run build:cortico`. Idempotent; the previous output is replaced.
  */
@@ -17,6 +19,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildBuiltinPayload } from './builtin-payload.ts';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const VENDOR = join(ROOT, 'vendor', 'cortico');
@@ -113,5 +116,7 @@ writeFileSync(windowEntry, [
 const windowCss = spawnSync(process.execPath, [cli, '-i', windowEntry, '-o', join(WINDOW_OUT, 'styles.css'), '--minify'], { cwd: WINDOW_OUT, stdio: 'inherit' });
 if (windowCss.status !== 0) process.exit(windowCss.status ?? 1);
 rmSync(windowEntry);
+
+await buildBuiltinPayload(ROOT, join(ROOT, 'build', 'builtin-packages'));
 
 console.log(`stage done in ${((Date.now() - t0) / 1000).toFixed(1)} s → ${relative(ROOT, OUT)}, ${relative(ROOT, WINDOW_OUT)}`);
