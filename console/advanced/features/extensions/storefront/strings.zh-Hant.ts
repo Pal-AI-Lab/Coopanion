@@ -1,0 +1,43 @@
+import type { SimpleBlock } from './editorial.ts';
+import type { en } from './strings.ts';
+
+export const S: Partial<typeof en> = {
+  sections: { discover: '探索', categories: '分類', charts: '排行榜', all: '全部' },
+  sectionsLabel: '擴充市場欄目',
+  prev: '上一頁',
+  next: '下一頁',
+  seeAll: '查看全部',
+  stories: '正在發生',
+  storyKind: { story: '專題', event: '活動' },
+  eyebrows: { new: '新上架', update: '大更新', guide: '指南', interview: '專訪', behind: '幕後', picks: '編輯精選', collab: '聯動' },
+  eventEnds: (date: string) => `截至 ${date}`,
+  hot: '熱門榜',
+  certified: 'Coo 認證',
+  otherHint: '尚未歸類的擴充',
+  charts: { hot: '熱門', rising: '上升最快', new: '新品', rated: '好評' },
+  chartEmpty: '這個榜單暫時沒有擴充。',
+  readingTime: (n: number) => `約 ${n} 分鐘讀完`,
+  footnote: (n: number) => `註腳 ${n}`,
+  inThisStory: '文中的擴充',
+  moreStories: '更多正在發生',
+  back: '返回',
+  backToCategories: '返回分類',
+  categoryEmpty: '這個類別暫時沒有擴充。',
+  categoryAll: '查看這個類別的全部擴充',
+  fallbackHero: {
+    eyebrow: "Cortico 擴充市場",
+    title: "讓 Coo 學會新本事",
+    subtitle: "社群寫的擴充都在這裡。你的擴充也可以上頭圖和文章。",
+    article: [
+      { kind: 'lede', text: "Cortico 擴充市場收錄發布在 npm 上的 Cortico 擴充：World 把 Coo 帶進聊天軟體、遊戲和直播間，供應商讓 Coo 換用不同的模型。市場每半小時同步一次，點安裝就能用。" },
+      { kind: 'h', text: "「探索」頁上的內容從哪來" },
+      { kind: 'list', items: ["頭圖與「正在發生」：擴充作者投的介紹和活動，編輯審過後上線，預設掛 30 天。", "合集：編輯挑的一組擴充。", "排行榜與「上升最快」這類貨架：依下載、評分和上架時間自動排序。"] },
+      { kind: 'image', src: 'coo-submit', caption: "投稿就是在索引倉庫裡加一個目錄，發一個 PR" },
+      { kind: 'h', text: "怎麼投稿" },
+      { kind: 'steps', items: ["準備：一張 1920×1080 的封面（WebP，250 KB 以內）和中英文各一份 Markdown 正文；可以再加一段 8 秒以內的靜音循環影片和幾張配圖。", "提交：在 cortico-extensions 倉庫的 editorial/posts/ 下新建一個目錄，照著 _template 改好後發 PR。", "審核：格式和尺寸由檢查自動核對，編輯看內容和外部連結；合併後下一次同步時上線，通常半小時左右。", "續期：上線和下架時間可以自己寫，不寫就從合併起掛 30 天；到期前 7 天會有 issue 提醒你，回覆想延到什麼時候即可。"] },
+      { kind: 'h', text: "寫得好看的幾條建議" },
+      { kind: 'list', items: ["封面左下角會壓標題，主體放在中間或右側。", "第一段一句話講清楚這個擴充能讓 Coo 做什麼。", "配圖用真實的使用畫面，少放整屏文字。", "活動用表格寫清時間、參與方式和獎勵。", "不寫價格、廣告和站外引流，也不貶低別的擴充。"] },
+      { kind: 'p', text: "格式、尺寸和審稿標準見投稿指南。", runs: [{ text: "格式、尺寸和審稿標準見" }, { text: "投稿指南", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.md" }, { text: "。" }] },
+    ] as SimpleBlock[],
+  },
+};

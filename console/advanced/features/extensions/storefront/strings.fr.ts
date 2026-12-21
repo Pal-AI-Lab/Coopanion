@@ -1,0 +1,43 @@
+import type { SimpleBlock } from './editorial.ts';
+import type { en } from './strings.ts';
+
+export const S: Partial<typeof en> = {
+  sections: { discover: 'Découvrir', categories: 'Catégories', charts: 'Classements', all: 'Tout' },
+  sectionsLabel: 'Sections du marché des extensions',
+  prev: 'Précédent',
+  next: 'Suivant',
+  seeAll: 'Tout voir',
+  stories: 'En ce moment',
+  storyKind: { story: 'Dossier', event: 'Événement' },
+  eyebrows: { new: 'Nouveauté', update: 'Grande mise à jour', guide: 'Guide', interview: 'Interview', behind: 'Coulisses', picks: 'Choix de la rédaction', collab: 'Collaboration' },
+  eventEnds: (date: string) => `Jusqu’au ${date}`,
+  hot: 'Les plus populaires',
+  certified: 'Certifiées Coo',
+  otherHint: 'Extensions pas encore classées',
+  charts: { hot: 'Populaires', rising: 'En hausse', new: 'Nouvelles', rated: 'Mieux notées' },
+  chartEmpty: 'Aucune extension dans ce classement pour l’instant.',
+  readingTime: (n: number) => `${n} min de lecture`,
+  footnote: (n: number) => `Note ${n}`,
+  inThisStory: 'Dans cet article',
+  moreStories: 'Encore en ce moment',
+  back: 'Retour',
+  backToCategories: 'Retour aux catégories',
+  categoryEmpty: 'Aucune extension dans cette catégorie pour l’instant.',
+  categoryAll: 'Voir toutes les extensions de cette catégorie',
+  fallbackHero: {
+    eyebrow: "Extensions",
+    title: "Apprenez de nouveaux talents à Coo",
+    subtitle: "Les extensions de la communauté sont ici, et la vôtre peut aussi passer à la une.",
+    article: [
+      { kind: 'lede', text: "Le marché des extensions Cortico rassemble les extensions Cortico publiées sur npm : les Worlds emmènent Coo dans les messageries, les jeux et les streams, et les fournisseurs permettent à Coo d’utiliser d’autres modèles. Le marché se synchronise toutes les demi-heures ; il suffit d’installer." },
+      { kind: 'h', text: "D’où vient le contenu de la page Découvrir" },
+      { kind: 'list', items: ["La une et « En ce moment » : présentations et événements envoyés par les auteurs d’extensions, publiés après relecture et affichés 30 jours par défaut.", "Les collections : des sélections d’extensions faites par l’équipe éditoriale.", "Les classements et rayons comme « En hausse » : triés automatiquement selon les téléchargements, les notes et la date de publication."] },
+      { kind: 'image', src: 'coo-submit', caption: "Proposer un article, c’est ajouter un dossier au dépôt d’index et ouvrir une pull request" },
+      { kind: 'h', text: "Comment proposer un article" },
+      { kind: 'steps', items: ["Préparer : une couverture de 1920×1080 (WebP, 250 Ko au plus) et le texte en chinois et en anglais au format Markdown ; vous pouvez ajouter une vidéo muette en boucle de 8 secondes au plus et quelques images.", "Envoyer : créez un dossier sous editorial/posts/ dans le dépôt cortico-extensions, partez de _template et ouvrez une pull request.", "Relecture : une vérification contrôle le format et les tailles, l’équipe éditoriale lit le contenu et les liens externes ; après la fusion, l’article est mis en ligne à la synchronisation suivante, en général dans la demi-heure.", "Prolonger : vous pouvez fixer vous-même le début et la fin ; sinon l’article reste 30 jours à partir de la fusion. Une issue vous prévient 7 jours avant la fin : répondez-y avec la nouvelle date."] },
+      { kind: 'h', text: "Conseils pour un bel article" },
+      { kind: 'list', items: ["Le titre recouvre le bas gauche de la couverture : placez le sujet au centre ou à droite.", "Dites dès la première phrase ce que l’extension permet à Coo de faire.", "Montrez l’extension en situation plutôt que des écrans pleins de texte.", "Pour un événement, mettez les dates, la façon de participer et les récompenses dans un tableau.", "Pas de prix, de publicité ni de liens pour attirer ailleurs, et pas de dénigrement d’autres extensions."] },
+      { kind: 'p', text: "Le format, les tailles et les règles de relecture sont dans le guide de soumission.", runs: [{ text: "Le format, les tailles et les règles de relecture sont dans le " }, { text: "guide de soumission", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "." }] },
+    ] as SimpleBlock[],
+  },
+};

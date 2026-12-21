@@ -1,0 +1,43 @@
+import type { SimpleBlock } from './editorial.ts';
+import type { en } from './strings.ts';
+
+export const S: Partial<typeof en> = {
+  sections: { discover: '見つける', categories: 'カテゴリ', charts: 'ランキング', all: 'すべて' },
+  sectionsLabel: '拡張マーケットのセクション',
+  prev: '前へ',
+  next: '次へ',
+  seeAll: 'すべて表示',
+  stories: 'いま起きていること',
+  storyKind: { story: '特集', event: 'イベント' },
+  eyebrows: { new: '新着', update: '大型アップデート', guide: 'ガイド', interview: 'インタビュー', behind: 'メイキング', picks: '編集部のおすすめ', collab: 'コラボ' },
+  eventEnds: (date: string) => `${date} まで`,
+  hot: '人気ランキング',
+  certified: 'Coo 認証',
+  otherHint: 'まだ分類されていない拡張',
+  charts: { hot: '人気', rising: '急上昇', new: '新着', rated: '高評価' },
+  chartEmpty: 'このランキングにはまだ拡張がありません。',
+  readingTime: (n: number) => `約 ${n} 分で読めます`,
+  footnote: (n: number) => `脚注 ${n}`,
+  inThisStory: 'この記事の拡張',
+  moreStories: 'ほかの話題',
+  back: '戻る',
+  backToCategories: 'カテゴリに戻る',
+  categoryEmpty: 'このカテゴリにはまだ拡張がありません。',
+  categoryAll: 'このカテゴリの拡張をすべて見る',
+  fallbackHero: {
+    eyebrow: "Cortico 拡張マーケット",
+    title: "Coo に新しいことを教えよう",
+    subtitle: "コミュニティが作った拡張はここに集まっています。あなたの拡張もトップや記事に載せられます。",
+    article: [
+      { kind: 'lede', text: "Cortico 拡張マーケットには npm で公開された Cortico 拡張が並びます。World は Coo をチャットアプリやゲーム、配信に連れていき、プロバイダーは Coo が使うモデルを切り替えます。マーケットは 30 分ごとに同期され、インストールするだけで使えます。" },
+      { kind: 'h', text: "「見つける」ページの中身" },
+      { kind: 'list', items: ["トップと「いま起きていること」：拡張の作者が投稿した紹介やイベント。編集者の確認を経て掲載され、標準で 30 日間表示されます。", "コレクション：編集者が選んだ拡張のセット。", "ランキングや「急上昇」などの棚：ダウンロード数・評価・公開日から自動で並びます。"] },
+      { kind: 'image', src: 'coo-submit', caption: "投稿はインデックスリポジトリにフォルダを追加して pull request を出すだけです" },
+      { kind: 'h', text: "投稿のしかた" },
+      { kind: 'steps', items: ["準備：1920×1080 のカバー画像（WebP、250 KB 以内）と、中国語と英語の Markdown 本文。8 秒以内の無音ループ動画や画像を添えても構いません。", "提出：cortico-extensions リポジトリの editorial/posts/ にフォルダを作り、_template をもとに書いて pull request を出します。", "審査：形式とサイズはチェックが自動で確認し、内容と外部リンクは編集者が確認します。マージ後、次の同期で掲載されます（通常 30 分ほど）。", "延長：掲載の開始と終了は自分で指定できます。指定しなければマージから 30 日間です。終了 7 日前に issue でお知らせが届くので、延長したい日時を返信してください。"] },
+      { kind: 'h', text: "見栄えのよい投稿のコツ" },
+      { kind: 'list', items: ["カバーの左下にはタイトルが重なるので、主役は中央か右側に置きましょう。", "最初の一文で、その拡張で Coo が何をできるようになるかを伝えましょう。", "文字だらけの画面より、実際に使っている様子を見せましょう。", "イベントは日程・参加方法・特典を表にまとめましょう。", "価格や広告、外部への誘導は書かず、ほかの拡張をけなさないでください。"] },
+      { kind: 'p', text: "形式・サイズ・審査基準は投稿ガイドをご覧ください。", runs: [{ text: "形式・サイズ・審査基準は" }, { text: "投稿ガイド", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "をご覧ください。" }] },
+    ] as SimpleBlock[],
+  },
+};
