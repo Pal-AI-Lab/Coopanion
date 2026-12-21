@@ -1,38 +1,23 @@
 /** First-run files of the app's deployment. */
-import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { AVATAR_FILE, CONSOLE_PORT, DISPLAY_NAME, followLanguage, seedPersona } from 'cortico-bot-coo';
 import { defaultRegion, endpointName, firstVendor, vendorEntry } from 'cortico-provider-coo/src/vendors.ts';
-import { LANGUAGES, type Language } from 'cortico/core/language.ts';
+import type { Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 import { appLanguage } from './language.ts';
-import { EARLIER_PERSONAS } from './seed-history.ts';
 
 export const DEPLOYMENT = 'companion';
-export const CONSOLE_PORT = 17788;
-export const DISPLAY_NAME = 'Coo';
 /** When computer use asks first (`worlds.desktop-pet.cua.permission`): new installs get it written out, so a config without it is from before and keeps the default it had. */
 const CUA_ASK = 'ask-once';
 const OLD_CUA_ASK = 'ask-each-turn';
-const SEED_DIR = fileURLToPath(new URL('./seed/', import.meta.url));
-/**
- * The self-descriptions Coo can start from, in the order the introduction offers them: Coo as it ships, four
- * after principles of Cultist Simulator, and the whale's (the GitHub build only). Each is in SEED_DIR/persona/
- * as `<id>.<language>.md`, one per app language.
- */
-export const PERSONAS = ['coo', 'grail', 'forge', 'heart', 'winter', 'whale'] as const;
-export type PersonaId = typeof PERSONAS[number];
-/** The workspace file that holds Coo's self-description (Cormini's). */
-const CONSTITUTION = 'CONSTITUTION.md';
-export const personaFile = (id: PersonaId, language: Language) => join(SEED_DIR, 'persona', `${id}.${language}.md`);
 
 /**
  * Writes the first-run files that are missing. A new deployment config gets `language` and an
  * endpoint without a key: the first model service listed for that language, on its platform for that
  * language (vendors.ts). Existing files are left as the operator made them, except a self-description
  * still exactly as a version seeded it, which becomes the same persona in the config's `language`
- * (`followLanguage`), a config of computer use as its own World (`worlds.cua`), whose section, whether
+ * (the bot package's `followLanguage`), a config of computer use as its own World (`worlds.cua`), whose section, whether
  * it was on included, moves to `worlds.desktop-pet.cua`, a config without a computer-use `permission`, which
  * keeps the `ask-each-turn` it had before new installs got `ask-once`, the keys Cortico 0.2.0 renamed
  * (`moveTerminalToConsole`), and the cat girl's pack id from 0.2.26 and 0.2.27 (`renameKitten`).
@@ -60,9 +45,9 @@ export function seed(home: string, language: Language): void {
     });
   }
   const configured = appLanguage((JSON.parse(readTextFile(config)) as { language?: unknown }).language);
-  if (!existsSync(join(workspace, CONSTITUTION))) copyFileSync(personaFile('coo', configured), join(workspace, CONSTITUTION));
+  seedPersona(workspace, configured);
   // the console shows it as the bot's avatar
-  if (!existsSync(join(deploy, 'avatar.png'))) copyFileSync(join(SEED_DIR, 'avatar.png'), join(deploy, 'avatar.png'));
+  if (!existsSync(join(deploy, 'avatar.png'))) copyFileSync(AVATAR_FILE, join(deploy, 'avatar.png'));
   followLanguage(workspace, configured);
   if (upgrading) {
     moveCuaIntoPet(config);
@@ -131,34 +116,4 @@ function keepCuaAsking(file: string): void {
   if (cua?.permission !== undefined) return;
   config.worlds = { ...config.worlds, 'desktop-pet': { ...pet, cua: { ...cua, permission: OLD_CUA_ASK } } };
   writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
-}
-
-/** SHA-256 of a file's text with line endings as LF; null when it is missing. */
-const hashOf = (file: string) => (existsSync(file) ? createHash('sha256').update(readTextFile(file).replaceAll('\r\n', '\n')).digest('hex') : null);
-
-/** Each shipped self-description by the SHA-256 of its text; computed on first use. */
-let shipped: Map<string, PersonaId> | null = null;
-
-/**
- * The persona whose shipped self-description the workspace's is, in any language, exactly; null for one
- * the person or Coo changed. Self-descriptions earlier versions shipped (seed-history.ts) count as theirs.
- */
-export function personaOf(workspace: string): PersonaId | null {
-  const hash = hashOf(join(workspace, CONSTITUTION));
-  shipped ??= new Map(PERSONAS.flatMap((id) => LANGUAGES.map((l) => [hashOf(personaFile(id, l))!, id] as const)));
-  return hash === null ? null : shipped.get(hash) ?? EARLIER_PERSONAS[hash] ?? null;
-}
-
-/** Puts persona `id` in `language` in place of the workspace's self-description; the bot reads it from its next prefix on. */
-export function applyPersona(workspace: string, id: PersonaId, language: Language): void {
-  copyFileSync(personaFile(id, language), join(workspace, CONSTITUTION));
-}
-
-/**
- * Puts the same persona in `language` in place of a self-description still exactly as a version shipped it;
- * one the person or Coo changed stays. The bot reads the new one from its next session on.
- */
-export function followLanguage(workspace: string, language: Language): void {
-  const id = personaOf(workspace);
-  if (id && hashOf(join(workspace, CONSTITUTION)) !== hashOf(personaFile(id, language))) applyPersona(workspace, id, language);
 }
