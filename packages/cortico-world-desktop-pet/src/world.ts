@@ -1050,6 +1050,8 @@ export class DesktopPetWorld implements World {
       overTaskbar: this.cfg.window.overTaskbar,
       hideFromCapture: this.cfg.window.hideFromCapture,
       clickThrough: this.clickThrough,
+      // the dressing page leaves a figure to the desktop while it is there (web/dress.js)
+      onDesktop: this.onDesktop,
       language: this.appLanguage,
       user: this.userName,
       mic: this.micOpen(),
@@ -1485,9 +1487,14 @@ export class DesktopPetWorld implements World {
     this.saveSkin({ ...this.cfg.skin, ...patch });
   }
 
+  /** The pet window is connected and shown. */
+  private get onDesktop(): boolean {
+    return this.server.petInWindow && !this.petHidden;
+  }
+
   /** Tells `onDesktopChange` when the pet window's place on the desktop changed since it was last told. */
   private tellDesktop(): void {
-    const on = this.server.petInWindow && !this.petHidden;
+    const on = this.onDesktop;
     if (on === this.desktopTold) return;
     this.desktopTold = on;
     this.opts.onDesktopChange?.(on);
@@ -2748,7 +2755,7 @@ export class DesktopPetWorld implements World {
       /** The connected pet page is the window's, not a browser page standing in for it. */
       inWindow: this.server.petInWindow,
       /** The pet window is connected and shown (hidden from its menu or the tray, it stays connected). */
-      onDesktop: this.server.petInWindow && !this.petHidden,
+      onDesktop: this.onDesktop,
       url: this.server.port ? this.petUrl : null,
       dressUrl: this.server.port ? `${this.server.origin}/dress` : null,
       /** The OBS overlay page while `window.exportOverlay` is on. */

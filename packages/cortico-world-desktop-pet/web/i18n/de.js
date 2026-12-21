@@ -85,6 +85,7 @@ export default {
   // the dressing page
   'dress.title': 'Outfit',
   'dress.preview': 'Vorschau',
+  'dress.livePreview': 'Live-Vorschau',
   'dress.figure': 'Figur',
   'dress.size': 'Größe',
   'dress.palette': 'Farben',
