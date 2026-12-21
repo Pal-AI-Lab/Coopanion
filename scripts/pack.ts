@@ -60,7 +60,7 @@ if (PORTABLE && process.platform !== 'win32') {
   process.exit(1);
 }
 const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as Record<string, unknown> & { version: string };
-const WORKSPACE = ['cortico-world-desktop-pet', 'cortico-provider-coo'];
+const WORKSPACE = ['cortico-world-desktop-pet', 'cortico-provider-coo', 'cortico-bot-coo'];
 /**
  * Runtime dependencies: Core (express, ws, undici for the per-host system proxy), the TypeScript loader, pnpm for extension installs, the updater
  * (app/updater.cjs, not in the portable build) or for Steam steamworks.js (app/steam.cjs), and the workspace packages' own.
@@ -81,7 +81,7 @@ for (const name of WORKSPACE) {
 const OPTIONAL_DEPS = { 'sherpa-onnx-win-arm64': DEPS['sherpa-onnx-node'] };
 
 /**
- * Git for Windows' MinGit, which the Windows build carries for the history of Coo's workspace (core/persona.ts;
+ * Git for Windows' MinGit, which the Windows build carries for the history of Coo's workspace (packages/cortico-bot-coo/src/persona.ts;
  * app/main.cjs puts its cmd\ first on the Core's PATH). Pinned by version and SHA-256 for each architecture; the
  * download is kept in build/cache/.
  */
