@@ -21,7 +21,6 @@ const zh = {
   chatgpt: {
     /** The sign-in section's title in the endpoint editor. */
     panel: 'ChatGPT 账号',
-    description: '用 ChatGPT 账号登录，请求计入该账号的 ChatGPT 套餐用量。',
     /** Why the endpoint is not ready. */
     signedOut: '未登录 ChatGPT',
     /** The browser's page after the sign-in comes back. */
@@ -40,7 +39,6 @@ export const en: typeof zh = {
   httpRemote: "A remote address must use https: http is not encrypted, so the API Key and the conversation would travel in plain text. Addresses on this computer or the local network may use http.",
   chatgpt: {
     panel: 'ChatGPT account',
-    description: "Signs in with a ChatGPT account; requests count toward that account's ChatGPT plan.",
     signedOut: 'Not signed in to ChatGPT',
     returnToApp: 'The app shows how the sign-in went. You can close this tab.',
     reasons: { access_denied: 'access was not granted', plan_not_granted: 'the account did not allow use of its ChatGPT plan', invalid_token_response: 'the service answered, but the response format is incompatible', unsupported_country_region_territory: 'your region is not supported by this service; supported regions: https://developers.openai.com/api/docs/supported-countries', timeout: 'the browser sign-in timed out' },

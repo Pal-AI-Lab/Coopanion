@@ -1,20 +1,39 @@
-<!-- Owner: .github/workflows/release.yml (steam-build, steam-upload); scripts/pack.ts; app/steam.cjs -->
+<!-- Owner: .github/workflows/release.yml (steam-build, steam-upload); scripts/pack.ts; app/steam.cjs; installer/mac-entitlements.plist -->
 # Steam 版
 
 Steam 版和 GitHub 版用同一份代码，构建时用 `COOPANION_CHANNEL=steam` 区分：
 
 - 由 Steam 安装和更新：不带自动更新（`app/updater.cjs`），设置窗口标题栏不查 GitHub 新版本。
-- 数据在 `%APPDATA%\Coopanion`。Steam 卸载时会删除整个安装目录，所以数据不放在安装目录里。
+- 数据在 `%APPDATA%\Coopanion`（Windows）、`~/.config/Coopanion`（Linux）、`~/Library/Application Support/Coopanion`（macOS）。Steam 卸载时会删除整个安装目录，所以数据不放在安装目录里。
+- 支持 Windows x64、Linux x64 和 macOS。macOS 版是一个通用应用，Apple 芯片和 Intel 都能运行。
 - 不内置大肥鱼和哈基米，大肥鱼作为形象包发在创意工坊。
 - 带 steamworks.js，启动时读取已订阅的创意工坊物品，每个物品当作一个形象包（`app/steam.cjs`）。
 
 ## Steamworks 后台（一次性）
 
-1. **Depot**：用 App ID + 1 那个默认 depot 放 Windows 版，操作系统选 Windows，语言选「所有语言」。
-2. **分支**：新建 `staging` 分支并设密码，CI 上传的构建会自动设到这个分支上。
-3. **创意工坊**：在「工作坊」设置里启用 ISteamUGC 文件传输，物品可见性按需要设。
-4. **构建账号**：新建一个只用于上传的 Steam 账号，在「用户与权限」里只给它上传构建所需的权限，并开启 Steam 令牌。
-5. 改完在「发布」页发布这些设置，否则不生效。
+1. **Depot**：每个系统一个，语言都选「所有语言」。CI 按 Depot ID 上传，ID 要和下表一致；三个 Depot 都建好后再设 `STEAM_APP_ID`，缺一个整次上传都会失败。
+
+   | Depot ID | 操作系统 | 内容 |
+   |---|---|---|
+   | App ID + 1（建应用时自带） | Windows | `Coopanion.exe` 所在的目录 |
+   | App ID + 2 | Linux + SteamOS | `coopanion` 所在的目录 |
+   | App ID + 3 | macOS | `Coopanion.app` |
+
+2. **程序包**：在 Associated Packages & DLC 页，把三个 Depot 都加进商店程序包和 Developer Comp 程序包。没加进去的系统在 Steam 客户端里装不上任何文件。
+3. **启动选项**：在 General Installation Settings 页，每个系统加一条。
+
+   | 操作系统 | 可执行文件 |
+   |---|---|
+   | Windows | `Coopanion.exe` |
+   | Linux + SteamOS | `coopanion` |
+   | macOS | `Coopanion.app` |
+
+   macOS 填应用包，不填包里的可执行文件：用应用包启动时，macOS 会按机器的芯片选择架构。
+4. **分支**：新建 `staging` 分支并设密码，CI 上传的构建会自动设到这个分支上。
+5. **创意工坊**：在「工作坊」设置里启用 ISteamUGC 文件传输，物品可见性按需要设。
+6. **构建账号**：新建一个只用于上传的 Steam 账号，在「用户与权限」里只给它上传构建所需的权限，并开启 Steam 令牌。
+7. **支持的操作系统**：macOS 版在 `staging` 上装好并确认能运行后，在「支持的操作系统」里勾选 macOS，以及它下面 Intel 二进制和 Apple 芯片二进制两项。已公证那一项在仓库配好 Apple 的 Secret、上传过公证的构建之后再勾选。
+8. 改完在「发布」页发布这些设置，否则不生效。
 
 ## GitHub 仓库设置（一次性）
 
@@ -30,16 +49,34 @@ Steam 版和 GitHub 版用同一份代码，构建时用 `COOPANION_CHANNEL=stea
 
 `STEAM_APP_ID` 为空时不跑 Steam 那两个任务，GitHub 发布不受影响。
 
+### macOS 签名与公证
+
+Steam 要求 macOS 应用经过 Apple 公证，公证需要 Apple Developer Program 会员的 Developer ID Application 证书。下面五个 Secret 都填写后，macOS 的 Steam 版和 GitHub 版（dmg、zip）都用这张证书签名，开启强化运行时，并提交 Apple 公证；`MAC_CSC_LINK` 为空时照旧使用临时签名，不公证。
+
+| Secret | 值 |
+|---|---|
+| `MAC_CSC_LINK` | Developer ID Application 证书连同私钥导出的 `.p12`，base64 编码 |
+| `MAC_CSC_KEY_PASSWORD` | 导出 `.p12` 时设的密码，不能为空 |
+| `APPLE_ID` | 开发者账号的 Apple 账户邮箱 |
+| `APPLE_APP_SPECIFIC_PASSWORD` | 在 [account.apple.com](https://account.apple.com) 的「App 专用密码」里为公证生成的密码 |
+| `APPLE_TEAM_ID` | 开发者账号的团队 ID（10 位），在 developer.apple.com 的 Membership details 里 |
+
+`.p12` 的 base64 在 Git Bash 里用 `base64 -w0 证书.p12` 生成。
+
+填了 `MAC_CSC_LINK` 而其余四个不全时，macOS 的构建会报错并指出缺少的名字。公证失败时 macOS 的构建失败，这次发版不发布；常见原因是 Apple 账户改过密码（App 专用密码随之作废，需要重新生成），或开发者账号有新协议待同意。
+
+强化运行时下应用的权限在 `installer/mac-entitlements.plist`。Steam 版另加 `com.apple.security.cs.allow-dyld-environment-variables`，Steam 的叠加层靠它注入；两个版本都不带 `com.apple.security.app-sandbox`。
+
 ## 发版
 
 打 tag `v<版本>` 后，`release.yml` 除了 GitHub 发布，还会：
 
-1. `steam-build`：在 Windows 上用 Steam 渠道构建，产物是 `dist/win-unpacked`；
-2. `steam-upload`：用 [game-ci/steam-deploy](https://github.com/game-ci/steam-deploy) 把它上传到 depot，并设到 `staging` 分支。
+1. `steam-build`：在 Windows、Linux 和 macOS 上各用 Steam 渠道构建一次，产物是 `dist/win-unpacked`、`dist/linux-unpacked` 和 `dist/mac-universal/Coopanion.app`；
+2. `steam-upload`：用 [game-ci/steam-deploy](https://github.com/game-ci/steam-deploy) 把三份产物作为一个构建上传到各自的 depot，并设到 `staging` 分支。任何一个系统构建失败，都不上传。
 
 在 Steam 客户端里，Coopanion 属性 →「测试版」输入 `staging` 的密码，就能装上这个构建检查。确认没问题后，在 Steamworks 的 SteamPipe →「版本」里把这个构建设到 `default` 分支，所有用户就会收到更新。
 
-本地构建：
+本地构建，产物是当前系统的那一份：
 
 ```bash
 COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
@@ -47,7 +84,7 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 
 ## 创意工坊里的形象包
 
-物品根目录就是一个形象包的目录，`figure.json` 必须在根目录下。Steam 把每个已订阅物品放在 `steamapps/workshop/content/<App ID>/<物品 ID>/`，应用把这个目录当作形象包目录之一，规则和数据目录下的 `figures/` 相同：内置包的 id 优先，`coo` 只能是内置的。
+物品根目录就是一个形象包的目录，`figure.json` 必须在根目录下。Steam 把每个已订阅物品放在应用所在 Steam 库的 `steamapps/workshop/content/<App ID>/<物品 ID>/`，应用把这个目录当作形象包目录之一，规则和数据目录下的 `figures/` 相同：内置包的 id 优先，`coo` 只能是内置的。
 
 用 SteamCMD 发布或更新一个物品，先写一个 vdf 文件（路径都要写绝对路径）：
 

@@ -1,8 +1,11 @@
 /**
  * The app's Core process: Cormini as the Persona, the console and desktop-pet Worlds, Coo Pet
- * Provider (DeepSeek and the other model services Coo offers) and its `chatgpt` module (a ChatGPT plan,
- * signed in) next to Cortico's built-in providers, and Worlds or providers installed from npm through
- * the console's extension page.
+ * Provider (DeepSeek and the other model services Coo offers, and a ChatGPT plan, signed in) next to
+ * Cortico's built-in providers, and Worlds or providers installed from npm through the console's
+ * extension page. Coo Pet Provider is a built-in extension package (`builtin-list.ts`): each start has
+ * it in the extensions directory at the version the app carries (`builtin-packages.ts`), and the
+ * extension loader loads it from there. Where that install did not succeed, or the installed package
+ * did not load, the copy in the app's node_modules is registered in its place.
  *
  * The desktop-pet World is wired to the app: the header of the pet's right-click menu pauses and
  * resumes the run, opens the settings window and quits the app, as the console's rail foot does.
@@ -59,14 +62,16 @@ import { secretReader } from 'cortico/core/secrets.ts';
 import type { Core } from 'cortico/core/core.ts';
 import type { CoreConfig, UsageRecord } from 'cortico/core/types.ts';
 import { loadDeployment } from 'cortico/deploy.ts';
-import { loadExtensions, readInstalled, type ExtensionSet } from 'cortico/extensions.ts';
+import { extensionsDir, loadExtensions, readInstalled, type ExtensionSet } from 'cortico/extensions.ts';
 import { deploymentRoot, providersRoot, repoRoot } from 'cortico/paths.ts';
 import { providerModules, registerProviderModules } from 'cortico/providers/registry.ts';
 import { withWorlds, type WorldDefinition, type WorldSection } from 'cortico/world.ts';
 import { InstanceLockedError } from 'cortico/core/instance-lock.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialogHandle } from 'cortico-world-desktop-pet';
-import COO, { CHATGPT, CHATGPT_PROVIDER, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
+import COO, { CHATGPT, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
+import { isBuiltinPackage } from './builtin-list.ts';
+import { installBuiltinPackages } from './builtin-packages.ts';
 import { bundledWebUiAssets } from './bundled-panels.ts';
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
@@ -82,7 +87,7 @@ import { AUTO_UPDATE_DEFAULT, autoUpdateProperties, watchAutoUpdate, type Update
 function hasKey(config: CoreConfig): boolean {
   const entry = config.providers[config.activeProvider];
   if (!entry) return false;
-  if (entry.kind === CHATGPT_PROVIDER.id) return signedIn(join(providersRoot(), config.activeProvider));
+  if (entry.kind === COO.id && vendorOf(entry.baseUrl) === CHATGPT) return signedIn(join(providersRoot(), config.activeProvider));
   if (!entry.secret) return true;
   return secretReader(join(providersRoot(), config.activeProvider, '.env'))(entry.secret) !== '';
 }
@@ -91,6 +96,8 @@ function hasKey(config: CoreConfig): boolean {
 const APP_VERSION = process.env.COOPANION_VERSION ?? 'dev';
 /** The program directory; crash reports name files relative to it. */
 const APP_ROOT = fileURLToPath(new URL('../', import.meta.url));
+/** Coo Pet Provider's package, one of `BUILTIN_PACKAGES`. */
+const COO_PACKAGE = 'cortico-provider-coo';
 /** How long the pet page gets to show up on a first start before the settings window opens instead. */
 const PET_WAIT_MS = 60_000;
 /** Pet events that mean the person is talking to Coo. */
@@ -194,15 +201,12 @@ function countUse(core: Core<CoreConfig>, config: CoreConfig, telemetry: Telemet
   usageLog.append = (rec: UsageRecord) => {
     // the endpoint the try went to; usage a World reports has no try and goes under the active one
     const endpoint = config.providers[rec.attempt?.origin.instance ?? config.activeProvider];
-    telemetry.usage(describeEndpoint(endpoint, rec.model, endpointVendor(endpoint)), {
+    telemetry.usage(describeEndpoint(endpoint, rec.model, vendorOf), {
       promptTokens: rec.promptTokens, completionTokens: rec.completionTokens, cacheHitTokens: rec.cacheHitTokens, attempt: rec.attempt,
     });
     append(rec);
   };
 }
-
-/** Reads an endpoint's service for the statistics: a ChatGPT plan by its module, the others by base URL. */
-const endpointVendor = (entry: { kind: string } | undefined) => (url: string | undefined) => (entry?.kind === CHATGPT_PROVIDER.id ? CHATGPT : vendorOf(url));
 
 /** Model requests failed in a row before the pet says so: Cortico's own alert threshold (`STALL_ALERT_THRESHOLD` in src/core/loop.ts), where the run of failures only reaches the log. */
 const FAILURES_BEFORE_HINT = 5;
@@ -346,7 +350,7 @@ function countFiles(dir: string, cap = 10_000): number {
 function snapshotOf(config: CoreConfig, workspace: string, git: () => boolean): Record<string, unknown> {
   const at = (path: string) => getByPath(config as unknown as Record<string, unknown>, path) ?? null;
   const active = config.providers[config.activeProvider];
-  const endpoint = describeEndpoint(active, active?.spec?.model ?? '', endpointVendor(active));
+  const endpoint = describeEndpoint(active, active?.spec?.model ?? '', vendorOf);
   return {
     vendor: endpoint.vendor,
     model: endpoint.model,
@@ -379,10 +383,10 @@ function snapshotOf(config: CoreConfig, workspace: string, git: () => boolean): 
   };
 }
 
-/** Installed extensions as reported: a package from a registry by name, anything else as `private`. */
+/** Installed extensions as reported: a package from a registry by name, anything else as `private`. The app's built-in packages are not among them. */
 function reportedExtensions(extensions: ExtensionSet): Array<{ name: string; version: string | null; kind: string | null }> {
   const records = new Map(extensions.records.map((r) => [r.name, r]));
-  return readInstalled(extensions.dir).map(({ name, spec }) => {
+  return readInstalled(extensions.dir).filter(({ name }) => !isBuiltinPackage(name)).map(({ name, spec }) => {
     const shown = publicExtensionName(name, spec);
     const r = records.get(name);
     return { name: shown, version: shown === 'private' ? null : r?.version ?? null, kind: r?.kind ?? null };
@@ -510,12 +514,21 @@ export async function main(): Promise<void> {
   };
   const bundled = [CONSOLE, DESKTOP_PET] as WorldDefinition<WorldSection>[];
 
+  const builtins = await installBuiltinPackages({
+    dir: extensionsDir(repoRoot()),
+    payload: join(APP_ROOT, 'build', 'builtin-packages'),
+    pnpm: process.env.CORTICO_PNPM_CJS ?? join(APP_ROOT, 'node_modules', 'pnpm', 'bin', 'pnpm.cjs'),
+  });
   // extension providers must be registered before endpoints are resolved
   const extensions = await loadExtensions(repoRoot(), {
     reserved: [...bundled.map((w) => w.id), MERGED_WORLD],
-    reservedProviders: [...providerModules.map((m) => m.id), COO.id, CHATGPT_PROVIDER.id],
+    // `coo` stays reserved while the app's own copy is the one to register.
+    // `chatgpt` was Coo Pet Provider's second module up to 0.2.28; an installed package of that id stays refused
+    reservedProviders: [...providerModules.map((m) => m.id), ...builtins.has(COO_PACKAGE) ? [] : [COO.id], CHATGPT.id],
   });
-  registerProviderModules([COO, CHATGPT_PROVIDER, ...extensions.providers]);
+  const cooLoaded = extensions.records.some((r) => r.name === COO_PACKAGE && r.loaded);
+  // an extension that took the id before the built-in package gives it up to the app's copy
+  registerProviderModules(cooLoaded ? extensions.providers : [COO, ...extensions.providers.filter((m) => m.id !== COO.id)]);
   extensions.webUiAssets.push(...bundledWebUiAssets([
     { id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
   ]));

@@ -10,9 +10,9 @@ import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { get, post } from '../../../base/api.ts';
 import { S } from './strings.ts';
 import { connectionPath, type HubState, type Connection, type Module, type Detail, type Editing } from './types.ts';
-import { mountDetail, type DetailController } from './detail.ts';
+import { mountDetail, typeName, type DetailController } from './detail.ts';
 import { signOutBeforeDelete } from '../../../features/chatgpt/index.ts';
-import { CHATGPT_MODULE } from 'cortico-provider-coo/src/vendors.ts';
+import { isChatGPT } from 'cortico-provider-coo/src/vendors.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { measureReflow, slideFrom } from '../../../base/motion.ts';
 
@@ -117,8 +117,8 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
   }
   function paintCards() {
     report.textContent = state.active && !state.providers.some(item => item.name === state.active) ? S.missing + state.active : '';
-    const all: Array<Connection | { name: string; moduleTitle: string; model: string | null; readiness: { state: string } }> = [...state.providers];
-    if (newDraft) all.unshift({ name: NEW_DRAFT_ID, moduleTitle: moduleName(newDraft.entry.kind), model: newDraft.entry.spec?.model ?? null, readiness: { state: 'draft' } });
+    const all: Array<Connection | { name: string; module: string; moduleTitle: string; baseUrl: string; model: string | null; readiness: { state: string } }> = [...state.providers];
+    if (newDraft) all.unshift({ name: NEW_DRAFT_ID, module: newDraft.entry.kind, moduleTitle: moduleName(newDraft.entry.kind), baseUrl: newDraft.entry.baseUrl, model: newDraft.entry.spec?.model ?? null, readiness: { state: 'draft' } });
     for (const [name, node] of nodes) if (!all.some(item => item.name === name)) { node.el.remove(); nodes.delete(name); }
     for (const item of all) {
       const identity = item.name;
@@ -152,7 +152,7 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
       node.title.title = node.title.textContent;
       const draft = identity === NEW_DRAFT_ID ? null : drafts.get(identity);
       const model = draft?.entry.spec?.model || item.model || '—';
-      node.kind.textContent = item.moduleTitle; node.kind.title = item.moduleTitle;
+      node.kind.textContent = node.kind.title = typeName(item.module, item.baseUrl, item.moduleTitle);
       node.model.textContent = model;
       node.model.title = model;
       const readiness = invalid.has(identity) && identity !== NEW_DRAFT_ID ? 'invalid' : item.readiness.state;
@@ -199,7 +199,7 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
       return;
     }
     // the hub refuses to delete an endpoint in use or changed since: only one it will delete is signed out first
-    if (rows.get(identity)?.module === CHATGPT_MODULE) {
+    if (isChatGPT(rows.get(identity)?.module, rows.get(identity)?.baseUrl)) {
       const current = await get<Detail>(connectionPath(identity), opts);
       if (!current.references.length && current.revision === rows.get(identity)?.revision) await signOutBeforeDelete(identity, ctx.signal);
     }
