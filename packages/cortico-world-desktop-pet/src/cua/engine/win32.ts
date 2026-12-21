@@ -19,6 +19,7 @@ const imm32 = koffi.load('imm32.dll');
 const gdi32 = koffi.load('gdi32.dll');
 const kernel32 = koffi.load('kernel32.dll');
 const dwmapi = koffi.load('dwmapi.dll');
+const advapi32 = koffi.load('advapi32.dll');
 
 koffi.alias('HANDLE', 'void *');
 koffi.alias('HWND', 'HANDLE');
@@ -71,6 +72,12 @@ const OpenProcess = kernel32.func('HANDLE __stdcall OpenProcess(uint32_t access,
 const QueryFullProcessImageNameW = kernel32.func('bool __stdcall QueryFullProcessImageNameW(HANDLE process, uint32_t flags, _Out_ uint16_t *name, _Inout_ uint32_t *size)');
 const CloseHandle = kernel32.func('bool __stdcall CloseHandle(HANDLE handle)');
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+const OpenProcessToken = advapi32.func('bool __stdcall OpenProcessToken(HANDLE process, uint32_t access, _Out_ HANDLE *token)');
+const GetTokenInformation = advapi32.func('bool __stdcall GetTokenInformation(HANDLE token, int kind, _Out_ uint32_t *value, uint32_t size, _Out_ uint32_t *needed)');
+const TOKEN_QUERY = 0x8, TokenElevation = 20;
+const OpenInputDesktop = user32.func('HANDLE __stdcall OpenInputDesktop(uint32_t flags, bool inherit, uint32_t access)');
+const CloseDesktop = user32.func('bool __stdcall CloseDesktop(HANDLE desktop)');
+const DESKTOP_READOBJECTS = 0x1;
 const GetForegroundWindow = user32.func('HWND __stdcall GetForegroundWindow()');
 const GetGUIThreadInfo = user32.func('bool __stdcall GetGUIThreadInfo(uint32_t thread, _Inout_ GUITHREADINFO *info)');
 const ImmGetDefaultIMEWnd = imm32.func('HWND __stdcall ImmGetDefaultIMEWnd(HWND hwnd)');
@@ -195,9 +202,47 @@ export function tick(): number {
   return GetTickCount();
 }
 
+/** Whether process `pid` runs elevated (as administrator); false when its token cannot be read. */
+export function isElevated(pid: number): boolean {
+  const process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+  if (!process) return false;
+  try {
+    const token: unknown[] = [null];
+    if (!OpenProcessToken(process, TOKEN_QUERY, token)) return false;
+    try {
+      const value = [0];
+      return GetTokenInformation(token[0], TokenElevation, value, 4, [0]) && value[0] !== 0;
+    } finally {
+      CloseHandle(token[0]);
+    }
+  } finally {
+    CloseHandle(process);
+  }
+}
+
+/** Whether the desktop that takes input now is one this process can open; the lock screen's and the UAC prompt's are not. */
+function onInputDesktop(): boolean {
+  const desktop = OpenInputDesktop(0, false, DESKTOP_READOBJECTS);
+  if (!desktop) return false;
+  CloseDesktop(desktop);
+  return true;
+}
+
+/**
+ * The error of an input call Windows refused. User Interface Privilege Isolation refuses input from a
+ * process that is not elevated while an elevated one's window is in the foreground, and neither the
+ * return value nor GetLastError names it as the cause: `winElevated` when that holds, `code` otherwise.
+ */
+function refused(code: 'winSendInput' | 'winSetCursorPos', args: number[]): EngineFailure {
+  const pid = [0];
+  GetWindowThreadProcessId(GetForegroundWindow(), pid);
+  if (!onInputDesktop() || isElevated(process.pid) || !isElevated(pid[0])) return new EngineFailure(code, args);
+  return new EngineFailure('winElevated', [foregroundWindow()?.title ?? '']);
+}
+
 function send(inputs: unknown[]): void {
   const sent = SendInput(inputs.length, inputs, koffi.sizeof(INPUT));
-  if (sent !== inputs.length) throw new EngineFailure('winSendInput', [sent, inputs.length]);
+  if (sent !== inputs.length) throw refused('winSendInput', [sent, inputs.length]);
 }
 
 const mouse = (dwFlags: number, dx = 0, dy = 0, mouseData = 0) => ({ type: INPUT_MOUSE, u: { mi: { dx, dy, mouseData, dwFlags, time: 0, dwExtraInfo: 0 } } });
@@ -207,7 +252,7 @@ const mouse = (dwFlags: number, dx = 0, dy = 0, mouseData = 0) => ({ type: INPUT
  * absolute moves are scaled to 0–65535 across the virtual screen and land off by a pixel at the edges between displays.
  */
 export function moveTo(x: number, y: number): void {
-  if (!SetCursorPos(Math.round(x), Math.round(y))) throw new EngineFailure('winSetCursorPos', [Math.round(x), Math.round(y)]);
+  if (!SetCursorPos(Math.round(x), Math.round(y))) throw refused('winSetCursorPos', [Math.round(x), Math.round(y)]);
 }
 
 export type Button = 'left' | 'right' | 'middle';
