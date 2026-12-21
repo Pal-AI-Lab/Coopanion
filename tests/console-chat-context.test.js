@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CORMINI_CONTEXT_DEFAULTS, Cormini } from '../vendor/cortico/bots/cormini/persona/persona.ts';
-import { coopanionPersona } from '../core/persona.ts';
+import { coopanionPersona } from 'cortico-bot-coo/src/persona.ts';
 import { Lifecycle } from '../console/base/lifecycle.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 import { contextGauge } from '../console/features/chat/context.ts';

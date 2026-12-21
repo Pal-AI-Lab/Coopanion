@@ -16,16 +16,15 @@
  *   switched, context pressure, the handoff, the round cap, stalls) and its workspace listing are in
  *   English whatever the app language; Coo is told which language to talk in by the desktop-pet World.
  *
- * Cortico is staged at build time and the bots are not part of its module paths, so the base class is
- * passed in: the app loads it from the staged Cortico (`companion.ts`), the tests from vendor/cortico.
+ * The bots are not part of Cortico's module paths, so the base class is passed in: the package loads it from
+ * the Cortico that runs it (`cormini.ts`), the tests from vendor/cortico.
  */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EventEnvelope, SessionOpeningReason, ToolDef, WorldLifecycleEvent } from 'cortico/core/types.ts';
 import { readTextFile } from 'cortico/core/util.ts';
-import type { Cormini } from '../vendor/cortico/bots/cormini/persona/persona.ts';
-import type { GitAuthor, WorkspaceGit } from '../vendor/cortico/bots/cormini/persona/workspaceGit.ts';
+import type { Cormini, GitAuthor, WorkspaceGit } from './cormini.ts';
 
 /** The workspace file that goes into the prefix as Coo's notes on the person. */
 export const PARTNER_FILE = 'PARTNER.md';

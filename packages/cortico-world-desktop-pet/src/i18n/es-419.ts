@@ -211,6 +211,7 @@ const es419: Translation<PetText> = {
     panels: {
       pet: { title: 'Mascota de escritorio', description: 'La ventana, el vestuario y el entorno de ejecución de la ventana.' },
       voice: { title: 'Entrada de voz', description: 'Motor de reconocimiento, nivel de entrada y lo que se escuchó.' },
+      alarms: { title: 'Alarmas', description: 'Alarmas que Coo puso. Coo recibe un aviso cuando eliminas una aquí.' },
     },
     envPrompt: { title: 'Entorno de la mascota de escritorio', description: 'Describe el cuerpo de la mascota, las herramientas y los eventos de entrada.' },
     vars: {
@@ -395,6 +396,23 @@ const es419: Translation<PetText> = {
     level: 'Nivel de entrada',
     thresholdHint: 'Solo el sonido más fuerte que esta línea cuenta como voz; si otra persona habla tan fuerte como tú, también se reconoce',
     noResults: 'Todavía no hay resultados',
+  },
+
+  alarms: {
+    setAt: 'Creada el',
+    daily: 'Diaria',
+    empty: 'Coo no tiene alarmas.',
+    remove: 'Eliminar',
+    confirmTitle: (when) => `¿Eliminar la alarma de las ${when}?`,
+    failed: (msg) => `No se pudo eliminar: ${msg}`,
+    loadFailed: (msg) => `No se pudo cargar: ${msg}`,
+    search: 'Buscar notas u horas',
+    noMatch: 'Ninguna alarma coincide.',
+    perPage: 'Por página',
+    shown: (from: number, to: number, total: number) => `${from}–${to} de ${total}`,
+    prevPage: '‹ Anterior',
+    nextPage: 'Siguiente ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

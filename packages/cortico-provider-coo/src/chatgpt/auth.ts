@@ -108,14 +108,14 @@ function moveFromEnv(dir: string): void {
  * calls it as it starts, before the settings page reads an endpoint's revision: a move after that
  * would change the revision under the open page and refuse its next save.
  */
-export function moveAccounts(root: string, kind: string): void {
+export function moveAccounts(root: string, isPlan: (entry: { kind?: string; baseUrl?: string }) => boolean): void {
   if (!existsSync(root)) return;
   for (const dir of readdirSync(root, { withFileTypes: true })) {
     if (!dir.isDirectory() || dir.name.startsWith('.')) continue;
     const path = join(root, dir.name);
     try {
       const config = join(path, 'config.json');
-      if (existsSync(config) && (JSON.parse(readTextFile(config)) as { kind?: unknown }).kind === kind) moveFromEnv(path);
+      if (existsSync(config) && isPlan(JSON.parse(readTextFile(config)))) moveFromEnv(path);
     } catch { /* an endpoint that cannot be read moves the first time its account is read */ }
   }
 }

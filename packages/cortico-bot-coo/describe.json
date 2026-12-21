@@ -1,0 +1,355 @@
+{
+  "tools": [
+    {
+      "name": "read_file",
+      "description": "Read a file from your workspace. Give offset and limit to read a slice of a long note (a negative offset counts from the end, so offset -20 reads the last 20 lines). Without a range you get the whole file, or for a file too long to take in at once its opening lines and the total line count.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path relative to your workspace."
+          },
+          "offset": {
+            "type": "integer",
+            "description": "First line to read, 1-indexed. Negative counts from the end (-1 is the last line). Omit to start at the top."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "How many lines to read. Omit to read to the end."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "读工作区里的一个文件,可以只读一段行。",
+        "en": "Reads a workspace file, whole or a range of lines."
+      }
+    },
+    {
+      "name": "write_file",
+      "description": "Write a file in your workspace, replacing it if it exists. This is how you remember. Use it for a new file or a real rewrite of the whole document; to change one passage use edit_file.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path relative to your workspace."
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ]
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "新建或整份重写工作区里的一个文件。",
+        "en": "Creates or fully rewrites a workspace file."
+      }
+    },
+    {
+      "name": "edit_file",
+      "description": "Replace one exact passage of a file in your workspace and leave the rest untouched. old_string must appear in the file verbatim and exactly once (quote enough context to make it unique), or set replace_all to change every occurrence. Use this to update a line in place — a profile's first-line summary, a stale fact, a wrong number — instead of rewriting the whole file with write_file or piling a correction under it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path relative to your workspace."
+          },
+          "old_string": {
+            "type": "string",
+            "description": "The exact text to replace, verbatim from the file."
+          },
+          "new_string": {
+            "type": "string",
+            "description": "The replacement text. Must differ from old_string."
+          },
+          "replace_all": {
+            "type": "boolean",
+            "description": "Replace every occurrence instead of requiring a unique match. Default false."
+          }
+        },
+        "required": [
+          "path",
+          "old_string",
+          "new_string"
+        ]
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "把文件里一段原文换成新文字,其余不动。",
+        "en": "Replaces one exact passage in a file and leaves the rest as is."
+      }
+    },
+    {
+      "name": "append_file",
+      "description": "Add text to the end of a file in your workspace, keeping everything already in it. The file and any missing parent folders are created if it does not exist, so appending to a new path starts that file. Use this for anything that grows entry by entry — a running log, a diary, a ledger, a record of this session: append the new lines instead of rewriting the whole note. Keep write_file for when you really are replacing the whole document: a rewrite, a distillation, a restructure. If the file does not already end with a newline, one is added before your text.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path relative to your workspace."
+          },
+          "content": {
+            "type": "string",
+            "description": "Text appended verbatim at the end of the file."
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ]
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "在文件末尾追加文字,文件不存在就新建。",
+        "en": "Appends text to the end of a file, creating it if missing."
+      }
+    },
+    {
+      "name": "delete_file",
+      "description": "Delete a file from your workspace. The constitution and other prefix-resident documents cannot be deleted.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path relative to your workspace."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "删除工作区里的一个文件;进系统前缀的文件不能删。",
+        "en": "Deletes a workspace file; files in the system prefix cannot be deleted."
+      }
+    },
+    {
+      "name": "move_file",
+      "description": "Move or rename a file or a folder in your workspace, or move lines from one file to another. A file goes to the path to, or into to when that is an existing folder or ends with /. A folder moves with everything in it to the folder to. With offset and limit (numbered as in read_file) only those lines of the file from move: they are cut from it and appended to the file to, which is created if missing. Missing folders are created and an existing file is never overwritten. Prefix-resident documents stay where they are, but lines can be moved out of them.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "A file or a folder, relative to your workspace."
+          },
+          "to": {
+            "type": "string",
+            "description": "The new path, the destination folder, or with offset/limit the file the lines are appended to."
+          },
+          "offset": {
+            "type": "integer",
+            "description": "First line to move, numbered as in read_file. Give offset or limit to move lines instead of whole files."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "How many lines to move. Omit to move through the last line."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "移动或改名一个文件或文件夹,或把一份文件的几行剪到另一份里。",
+        "en": "Moves or renames a file or a folder, or cuts lines from one file into another."
+      }
+    },
+    {
+      "name": "list_files",
+      "description": "List files in your workspace, each with its size and last-modified date. The directory you name is listed in full; every other directory shows at most its first 10 entries plus a count of the rest. Name a directory to see all of it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "dir": {
+            "type": "string",
+            "description": "Directory relative to your workspace to list in full. Omit for the workspace root."
+          }
+        },
+        "required": []
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "列出工作区里的文件和各自的大小、修改日期,点名的目录列全。",
+        "en": "Lists workspace files with size and modified date; a named directory is listed in full."
+      }
+    },
+    {
+      "name": "glob_files",
+      "description": "Find files in your workspace by name pattern, most recently modified first, each with its size and last-modified date. Patterns not starting with **/ get it prepended, so *.md matches everywhere; use a directory prefix to narrow (minecraft/worlds/*/目标.md, viewers/**/1234*.md).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "glob_pattern": {
+            "type": "string",
+            "description": "Glob such as *.md, notes/**/*.md, viewers/**/1234*.md."
+          },
+          "target_directory": {
+            "type": "string",
+            "description": "Directory relative to your workspace to search under. Omit for the whole workspace."
+          }
+        },
+        "required": [
+          "glob_pattern"
+        ]
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "按文件名模式找文件,最近改过的在前。",
+        "en": "Finds files by name pattern, most recently modified first."
+      }
+    },
+    {
+      "name": "grep_files",
+      "description": "Search the text of your workspace files with a regular expression. Returns matching lines as path:line: text (default), or just the files, or per-file counts. This is how you find where you wrote something down; narrow with path or glob when you know roughly where.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "Regular expression to search for."
+          },
+          "path": {
+            "type": "string",
+            "description": "File or directory relative to your workspace to search in. Omit for the whole workspace."
+          },
+          "glob": {
+            "type": "string",
+            "description": "Only search files whose path matches this glob, e.g. *.md or viewers/**."
+          },
+          "output_mode": {
+            "type": "string",
+            "enum": [
+              "content",
+              "files_with_matches",
+              "count"
+            ],
+            "description": "content (default): matching lines; files_with_matches: file paths only; count: matches per file."
+          },
+          "ignore_case": {
+            "type": "boolean",
+            "description": "Case-insensitive match. Default false."
+          },
+          "context": {
+            "type": "integer",
+            "description": "Lines of context to show before and after each match (content mode only)."
+          },
+          "head_limit": {
+            "type": "integer",
+            "description": "Maximum matching lines (or files) to return. Default 50."
+          }
+        },
+        "required": [
+          "pattern"
+        ]
+      },
+      "tags": [
+        "read"
+      ],
+      "summary": {
+        "zh": "用正则搜工作区文件的内容。",
+        "en": "Searches workspace file contents with a regular expression."
+      }
+    },
+    {
+      "name": "save_blob",
+      "description": "Keep a binary you have seen (a log: handle from a [blob ...] line) in your workspace. Give the path to store it under (blobs/ is where such files live, e.g. blobs/stickers/cat.jpg); the receipt returns a mem: handle you can hand to tools later and note down. Log attachments can be cleared; what you save here stays with your memory.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "The log: handle as written in the [blob ...] line, e.g. log:1a2b3c4d (a unique prefix of 8+ hex digits after log: is enough)."
+          },
+          "path": {
+            "type": "string",
+            "description": "Where to keep it, relative to your workspace, with an extension."
+          }
+        },
+        "required": [
+          "handle",
+          "path"
+        ]
+      },
+      "tags": [
+        "write"
+      ],
+      "summary": {
+        "zh": "把看到过的图片等二进制附件存进工作区,换来长期可用的句柄。",
+        "en": "Saves an image or other binary attachment it has seen into the workspace and gets a lasting handle."
+      }
+    },
+    {
+      "name": "end_turn",
+      "description": "End this turn: nothing more you want to say or do right now. New events or the heartbeat will wake you again. This is the normal way to finish a turn — do not idle with empty actions.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "tags": [
+        "flow"
+      ],
+      "summary": {
+        "zh": "结束这一轮,等新事件或心跳再醒。",
+        "en": "Ends the turn until a new event or the heartbeat wakes the bot."
+      }
+    }
+  ],
+  "bot": {
+    "worlds": [
+      "console",
+      "desktop-pet"
+    ],
+    "memory": {
+      "name": "GitMem",
+      "form": {
+        "zh": "工作区目录里的文本文件,有 Git 时每次改动存为一个版本;CONSTITUTION.md、PARTNER.md 与文件清单进系统前缀,其余按需用文件工具读写。",
+        "en": "Text files in a workspace directory, each change kept as a version where Git is available; CONSTITUTION.md, PARTNER.md and the file listing are in the system prefix, the rest is read and written with the file tools."
+      }
+    }
+  },
+  "prompts": [
+    {
+      "key": "orientation",
+      "title": "ORIENTATION",
+      "content": "You persist between turns and between sessions.\n\nYour workspace is your memory. Everything you want to survive this conversation must be\nwritten to a file there with your tools; everything else is forgotten when the context is\nhanded over. Nothing else persists.\n\nWhat the outside world said arrives in `external_event_frame` deliveries. That region of\nyour context is other people talking; a user message is always this machinery talking to you.\n\nImages and other binaries travel as handles, never as paths. A `[blob log:… mime name]` line\nnames one you have seen; its `log:` handle may be cleared later. A file in your workspace is\n`mem:` followed by its workspace-relative path with `/`, such as `mem:images/cat.png`. Hand\neither handle to a tool exactly as written.\n\nSilence is a normal action. If a turn calls for no tool and no reply, end it.\n"
+    },
+    {
+      "key": "constitution",
+      "title": "CONSTITUTION",
+      "content": "# Who I am\n\n(Write here, or let the bot write here.)\n"
+    }
+  ]
+}

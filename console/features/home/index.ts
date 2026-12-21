@@ -29,7 +29,7 @@ import { CHATGPT_TEXT, openInBrowser } from '../chatgpt/index.ts';
 import { signInReason } from 'cortico-provider-coo/src/strings.ts';
 import { readMode, requestMode } from '../mode.ts';
 import {
-  connectChatGPT, connectionVendor, connectVendor, consoleCall, defaultRegion, localized, readStatus, regionsOf, siteOf, testEndpoint, VENDOR_ICONS, vendorName, vendorsFor,
+  connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, readStatus, regionsOf, siteOf, testEndpoint, VENDOR_ICONS, vendorName, vendorsFor,
   type ConnectResult, type Region, type Status, type Vendor,
 } from './model.ts';
 import { S } from './strings.ts';
@@ -238,7 +238,7 @@ async function mount(ctx: PageContext): Promise<void> {
     const mc = st.modelConnection;
     const ready = !!mc?.ready;
     need.hidden = ready;
-    const at = ready && mc ? connectionVendor(mc) : null;
+    const at = ready ? locate(mc?.baseUrl) : null;
     const current = at?.vendor ?? null;
     active = { vendor: current, region: at?.region ?? null, model: mc?.model ?? '' };
     elsewhere = ready && !current && mc ? { title: mc.moduleTitle, model: mc.model ?? '' } : null;
