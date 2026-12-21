@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,7 +10,8 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
 /** An app directory with the Core's entries, small, one importing a package and one failing on a known line. */
 async function app(): Promise<string> {
-  const dir = mkdtempSync(join(tmpdir(), 'coo-modules-'));
+  // Node resolves a file's links; the test removes the entry from disk, so the path it starts has to be the real one (macOS links /var)
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'coo-modules-')));
   const files: Record<string, string> = {
     'package.json': '{"type":"module"}',
     'core/boot.ts': `const { main } = await import('./companion.ts');\nawait main();\n`,
