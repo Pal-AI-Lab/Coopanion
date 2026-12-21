@@ -331,7 +331,6 @@ const zhHant: Translation<PetText> = {
 
     enable: '開啟語音輸入',
     enabledHint: '麥克風保持開啟，依收音方式傳送給 Coo',
-    enabledHintOnPress: '按住說話鍵時開啟麥克風，放開後關閉',
     disabledHint: '已關閉：不開啟麥克風，下面的設定暫不生效',
     engine: '辨識引擎',
     funasr: 'FunASR（本機辨識）',
@@ -341,7 +340,6 @@ const zhHant: Translation<PetText> = {
     funasrHint: 'SenseVoiceSmall，在本機辨識，支援中文、英文、日文、韓文和粵語',
     whisperHint: 'Whisper small，在本機辨識，支援法語、德語、西班牙語、葡萄牙語、義大利語、俄語等；一句說完才出字',
     api: '轉寫介面（OpenAI 相容）',
-    apiName: '轉寫介面',
     apiHint: '每句錄音傳送到下面填寫的介面辨識，一句說完才出字',
     apiUrl: '介面位址',
     apiModel: '模型',
@@ -378,8 +376,6 @@ const zhHant: Translation<PetText> = {
     recordingMax: '錄音上限',
     recordingMaxHint: '一批語音的錄音超過這個時長時只傳送文字',
     minutes: '分鐘',
-    switchOn: '已開啟',
-    switchOff: '已關閉',
     presses: {
       2: { hold: '按兩下再按住', toggle: '按兩下開始，再按兩下停止' },
       1: { hold: '直接按住', toggle: '按一下開始，再按一下停止' },
@@ -396,6 +392,8 @@ const zhHant: Translation<PetText> = {
     level: '輸入音量',
     thresholdHint: '比這條線響的聲音才算說話；別人說話和你一樣響時也會被辨識',
     noResults: '尚無辨識結果',
+    voiceLabel: '語音輸入',
+    sections: { listen: '收音', recognize: '辨識', recording: '錄音' },
   },
 
   alarms: {

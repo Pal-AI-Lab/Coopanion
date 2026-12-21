@@ -2298,7 +2298,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-group-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-block:3px;margin-block:-3px}
 .world-group-count{flex:none;min-width:18px;padding:2px 6px;border-radius:9px;background:var(--hover);font:500 11px/1.2 var(--sans);color:var(--ink-dim);text-align:center}
 .world-group-action{opacity:0;transition:opacity var(--motion-fast)}
-.world-group-head:is(:hover,:focus-within) .world-group-action{opacity:1}
+/* shown on hover, and to the keyboard: a click on the group's name focuses it but does not keep them shown */
+.world-group-head:is(:hover,:has(:focus-visible)) .world-group-action{opacity:1}
 .world-group-head input.world-group-rename{width:240px}
 /* flow-root keeps the last row's margin inside the list, so the animated height ends where height:auto lands. */
 .world-group-list{display:flow-root;height:auto;overflow:clip;overflow-clip-margin:8px;transition:height var(--world-duration) var(--world-easing),opacity var(--motion-base)}

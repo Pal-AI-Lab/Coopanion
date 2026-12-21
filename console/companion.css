@@ -237,9 +237,9 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [contentedita
   -webkit-user-select: text; user-select: text;
 }
 
-/* 语音输入: the pet World's panel; its first card is titled like the page */
-.companion-voicebox .sheet:first-of-type > h3 { display: none; }
-.companion-voicebox .sheet:first-of-type { padding-top: 0; }
+/* 语音输入: the pet World's panel in a box of its own; its cards are spaced as cards placed on the page itself (styles.css .featureslot > .sheet) */
+.companion-voicebox > .read-feedback + .sheet { padding-top: 0; border-top: 0; }
+.companion-voicebox > .sheet + .sheet { margin-top: var(--section-gap); }
 
 /* 控制台: the heading as on 对话; the live band and the timeline keep the content width */
 .featureslot-live { scrollbar-gutter: auto; }

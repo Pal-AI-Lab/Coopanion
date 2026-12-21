@@ -331,7 +331,6 @@ const de: Translation<PetText> = {
 
     enable: 'Spracheingabe einschalten',
     enabledHint: 'Das Mikrofon bleibt offen; was du sagst, geht je nach Zuhörmodus an Coo',
-    enabledHintOnPress: 'Das Mikrofon öffnet sich, solange die Sprechtaste gehalten wird, und schließt sich nach dem Loslassen',
     disabledHint: 'Aus: Das Mikrofon bleibt geschlossen, und die Einstellungen unten warten',
     engine: 'Erkennungs-Engine',
     funasr: 'FunASR (auf diesem Computer)',
@@ -341,7 +340,6 @@ const de: Translation<PetText> = {
     funasrHint: 'SenseVoiceSmall auf diesem Computer, für Chinesisch, Englisch, Japanisch, Koreanisch und Kantonesisch',
     whisperHint: 'Whisper small auf diesem Computer, für Französisch, Deutsch, Spanisch, Portugiesisch, Italienisch, Russisch und mehr; der Text erscheint, sobald ein Satz endet',
     api: 'Transkriptionsdienst (OpenAI-kompatibel)',
-    apiName: 'Transkriptionsdienst',
     apiHint: 'Jeder Satz geht an den unten eingetragenen Dienst; der Text erscheint, sobald ein Satz endet',
     apiUrl: 'Adresse',
     apiModel: 'Modell',
@@ -378,8 +376,6 @@ const de: Translation<PetText> = {
     recordingMax: 'Aufnahmegrenze',
     recordingMaxHint: 'Ein Sprachabschnitt mit längerer Aufnahme wird nur als Text gesendet',
     minutes: 'Min.',
-    switchOn: 'An',
-    switchOff: 'Aus',
     presses: {
       2: { hold: 'Zweimal drücken und halten', toggle: 'Zweimal drücken zum Starten, wieder zum Beenden' },
       1: { hold: 'Einfach halten', toggle: 'Drücken zum Starten, erneut drücken zum Beenden' },
@@ -396,6 +392,8 @@ const de: Translation<PetText> = {
     level: 'Eingangspegel',
     thresholdHint: 'Nur Schall, der lauter als dieser Strich ist, zählt als Sprache; spricht jemand anderes so laut wie du, wird das auch erkannt',
     noResults: 'Noch nichts erkannt',
+    voiceLabel: 'Spracheingabe',
+    sections: { listen: 'Zuhören', recognize: 'Erkennung', recording: 'Aufnahme' },
   },
 
   alarms: {
