@@ -240,6 +240,7 @@ const en: PetText = {
     panels: {
       pet: { title: 'Desktop pet', description: 'The window, the dress and the window runtime.' },
       voice: { title: 'Voice input', description: 'Recognition engine, input level and what was heard.' },
+      alarms: { title: 'Alarms', description: 'Alarms Coo has set. Coo is told when you delete one here.' },
     },
     envPrompt: { title: 'Desktop pet environment', description: "Describes the pet's body, tools and input events." },
     vars: {
@@ -428,6 +429,24 @@ const en: PetText = {
     level: 'Input level',
     thresholdHint: 'Only sound louder than this line counts as speech; someone else talking as loudly as you is heard too',
     noResults: 'Nothing heard yet',
+  },
+
+  /** The alarms panel */
+  alarms: {
+    setAt: 'Set at',
+    daily: 'Daily',
+    empty: 'Coo has no alarms set.',
+    remove: 'Delete',
+    confirmTitle: (when) => `Delete the alarm at ${when}?`,
+    failed: (msg) => `Could not delete: ${msg}`,
+    loadFailed: (msg) => `Could not load: ${msg}`,
+    search: 'Search notes or times',
+    noMatch: 'No alarm matches.',
+    perPage: 'Per page',
+    shown: (from, to, total) => `${from}–${to} of ${total}`,
+    prevPage: '‹ Previous',
+    nextPage: 'Next ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   /** Why the chat page's message was turned back, and its notices. */

@@ -54,8 +54,9 @@ nsis:
   deleteAppDataOnUninstall: false
   # the x64 installer; scripts/pack.ts names the Windows on Arm one Coopanion-Setup-<version>-arm64.exe
   artifactName: Coopanion-Setup-${version}.exe
-# No Developer ID: the app is signed ad hoc ("-"), which Apple silicon needs to launch it at all;
-# the first open goes through Privacy & Security → Open Anyway (see the README). It lives in the
+# Without a Developer ID the app is signed ad hoc ("-"), which Apple silicon needs to launch it at all;
+# the first open goes through Privacy & Security → Open Anyway (see the README). With one, scripts/pack.ts
+# replaces identity and hardenedRuntime and names the entitlements. It lives in the
 # menu bar (LSUIElement), not the Dock; its data is in ~/Library/Application Support/Coopanion.
 mac:
   # macOS locale folders use underscores and bare en.
@@ -69,6 +70,10 @@ mac:
   artifactName: Coopanion-${version}-mac-${arch}.${ext}
   hardenedRuntime: false
   gatekeeperAssess: false
+  # The universal app of the Steam build has one app directory for both architectures (scripts/pack.ts). Its
+  # native libraries are the same files in the x64 and the arm64 half that electron-builder merges, most of them
+  # of one architecture, and this lets them be.
+  x64ArchFiles: "Contents/Resources/app/**"
   extendInfo:
     LSUIElement: true
     # English for every language: electron-builder has no option for per-language InfoPlist.strings

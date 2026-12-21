@@ -56,7 +56,7 @@ const definition = {
   ...base.definition,
   id: 'coo',
   // the console, the desktop pet, and the World the app speaks to Coo through
-  declares: ['console', 'desktop-pet', 'coopanion'],
+  declares: ['console', 'desktop-pet'],
   // Cormini's tools under the same names; the memory differs by PARTNER.md and the version history
   describe: {
     tools: base.definition.describe?.tools ?? [],
