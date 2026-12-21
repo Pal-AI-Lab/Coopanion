@@ -85,6 +85,7 @@ export default {
   // the dressing page
   'dress.title': '桌寵裝扮',
   'dress.preview': '預覽',
+  'dress.livePreview': '動態預覽',
   'dress.figure': '形象',
   'dress.size': '大小',
   'dress.palette': '配色',
