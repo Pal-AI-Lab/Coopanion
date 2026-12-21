@@ -19,9 +19,10 @@
  * The bots are not part of Cortico's module paths, so the base class is passed in: the package loads it from
  * the Cortico that runs it (`cormini.ts`), the tests from vendor/cortico.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import type { EventEnvelope, SessionOpeningReason, ToolDef, WorldLifecycleEvent } from 'cortico/core/types.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 import type { Cormini, GitAuthor, WorkspaceGit } from './cormini.ts';
@@ -62,6 +63,8 @@ export const AUTHOR_APP: GitAuthor = { name: 'coopanion', email: 'app@persona.lo
 const IGNORED = 'blobs/';
 /** Tags made by `snapshot`: the workspace as each version of the app first found it. */
 export const SNAPSHOT_TAG = (version: string) => `start-${version}`;
+const TAG_MESSAGE = (version: string) => `The workspace as version ${version} found it`;
+const START_COMMIT = 'Changes from before this start';
 
 /** Write tools and the receipt each starts with when it succeeded (Cormini's workspaceTools.ts and blobs.ts). */
 const WRITES: Record<string, { ok: string; verb: string }> = {
@@ -74,14 +77,32 @@ const WRITES: Record<string, { ok: string; verb: string }> = {
 };
 
 /**
- * Takes `path` out of the repository at `dir` and leaves the files: a workspace may have committed `blobs/`
- * before it was ignored. Git variables that would point the call at another repository are dropped, as
- * WorkspaceGit drops them.
+ * The arguments and options of a Git call on the repository at `dir`. Git variables that would point the call at
+ * another repository are dropped, as WorkspaceGit drops them.
  */
-function untrack(dir: string, path: string): void {
+function gitCall(dir: string, args: string[]): [string[], { cwd: string; env: NodeJS.ProcessEnv }] {
   const env = Object.fromEntries(Object.entries(process.env)
     .filter(([k]) => !/^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|PREFIX)$/i.test(k)));
-  execFileSync('git', ['-C', dir, '-c', 'safe.directory=*', 'rm', '-r', '--cached', '--quiet', '--ignore-unmatch', '--', path], { cwd: dir, env, stdio: 'ignore' });
+  return [['-C', dir, '-c', 'safe.directory=*', '-c', 'core.fsmonitor=false', ...args], { cwd: dir, env }];
+}
+
+/** Takes `blobs/` out of the repository and leaves the files: a workspace may have committed it before it was ignored. */
+const UNTRACK = ['rm', '-r', '--cached', '--quiet', '--ignore-unmatch', '--', IGNORED];
+
+/** Adds `blobs/` to the workspace's `.gitignore` when it is not there. */
+function ignoreBlobs(dir: string): void {
+  const ignore = join(dir, '.gitignore');
+  const lines = existsSync(ignore) ? readTextFile(ignore).split(/\r?\n/) : [];
+  if (!lines.includes(IGNORED)) appendFileSync(ignore, `${lines.length && lines.at(-1) !== '' ? '\n' : ''}${IGNORED}\n`, 'utf8');
+}
+
+/** Whether `arrangePartner` would move anything in `dir`. */
+function partnerAstray(dir: string): boolean {
+  return readdirSync(dir, { withFileTypes: true }).some((entry) => {
+    const lower = entry.name.toLowerCase();
+    if (entry.isFile()) return lower === PARTNER_DIR || (lower === PARTNER_FILE.toLowerCase() && entry.name !== PARTNER_FILE);
+    return entry.isDirectory() && lower === PARTNER_DIR && entry.name !== PARTNER_DIR;
+  });
 }
 
 /**
@@ -159,6 +180,10 @@ export function coopanionPersona(Base: typeof Cormini) {
   return class CoopanionPersona extends Base {
     /** Commits wait for the one before: Git's index takes one writer, and a turn often writes several files. */
     private commits: Promise<unknown> = Promise.resolve();
+    /** The start snapshot; a tool that writes waits for it, so the tag holds the workspace as the version found it. */
+    private snapshotted: Promise<void> = Promise.resolve();
+    /** Set once the start snapshot has run Git. */
+    private gitRuns = false;
 
     private get git(): WorkspaceGit {
       return this.memory.git;
@@ -166,7 +191,7 @@ export function coopanionPersona(Base: typeof Cormini) {
 
     /** Whether Git runs here, so the workspace has a history. */
     gitAvailable(): boolean {
-      return this.git.available();
+      return this.gitRuns || this.git.available();
     }
 
     protected override partnerDocFile(): string {
@@ -189,8 +214,20 @@ ${super.partnerDoc() || `(${PARTNER_FILE} is empty.)`}`;
      * notes are arranged (`arrangePartner`) and that is committed on its own, so the tag holds the workspace as it
      * was. Run once at start, before Coo writes anything; without Git only the arranging runs. A failure is logged
      * and the app starts without that step.
+     *
+     * With a repository already there and the notes in place, which is every start but the first and a few after an
+     * update, the Git calls run beside the rest of the start: each is a process of its own, near 0.1 s on Windows.
      */
-    snapshot(version: string): void {
+    snapshot(version: string): Promise<void> {
+      if (!existsSync(join(this.memoryDir, '.git')) || partnerAstray(this.memoryDir)) this.snapshotNow(version);
+      else {
+        arrangePartner(this.memoryDir);
+        this.snapshotted = this.tagStartAsync(version).catch(() => this.snapshotNow(version));
+      }
+      return this.snapshotted;
+    }
+
+    private snapshotNow(version: string): void {
       const git = this.git;
       git.ensureRepo();
       const repo = git.status().repo;
@@ -202,17 +239,32 @@ ${super.partnerDoc() || `(${PARTNER_FILE} is empty.)`}`;
       }
     }
 
+    /** What `tagStart` does, without blocking; rejects on the first Git call that fails. */
+    private async tagStartAsync(version: string): Promise<void> {
+      const run = promisify(execFile);
+      const git = async (...args: string[]) => (await run('git', ...gitCall(this.memoryDir, args))).stdout.trim();
+      const as = ['-c', `user.name=${AUTHOR_APP.name}`, '-c', `user.email=${AUTHOR_APP.email}`];
+      const tag = SNAPSHOT_TAG(version);
+      const known = await git('tag', '--list', tag) !== '';
+      this.gitRuns = true;
+      ignoreBlobs(this.memoryDir);
+      // a workspace this version has started in had blobs/ taken out then
+      if (!known) await git(...UNTRACK);
+      await git('add', '-A');
+      if (await git('status', '--porcelain') !== '') await git(...as, 'commit', '-m', known ? START_COMMIT : `checkpoint「${tag}」`);
+      if (!known) await git(...as, 'tag', '-a', tag, '-m', TAG_MESSAGE(version));
+    }
+
     /** `blobs/` ignored and untracked, then the start commit or tag; a Git failure is logged. */
     private tagStart(version: string): void {
       const git = this.git;
       try {
-        const ignore = join(this.memoryDir, '.gitignore');
-        const lines = existsSync(ignore) ? readTextFile(ignore).split(/\r?\n/) : [];
-        if (!lines.includes(IGNORED)) appendFileSync(ignore, `${lines.length && lines.at(-1) !== '' ? '\n' : ''}${IGNORED}\n`, 'utf8');
-        untrack(this.memoryDir, IGNORED);
+        ignoreBlobs(this.memoryDir);
+        const [args, options] = gitCall(this.memoryDir, UNTRACK);
+        execFileSync('git', args, { ...options, stdio: 'ignore' });
         const tag = SNAPSHOT_TAG(version);
-        if (git.listTags().some((t) => t.name === tag)) git.commitAll('Changes from before this start', AUTHOR_APP);
-        else git.tag(tag, `The workspace as version ${version} found it`, AUTHOR_APP);
+        if (git.listTags().some((t) => t.name === tag)) git.commitAll(START_COMMIT, AUTHOR_APP);
+        else git.tag(tag, TAG_MESSAGE(version), AUTHOR_APP);
       } catch (err) {
         // runs at build time, before the Core exists; Cormini's Git warnings fall back to the console the same way
         console.warn('[workspaceGit] snapshot failed', err);
@@ -229,6 +281,7 @@ ${super.partnerDoc() || `(${PARTNER_FILE} is empty.)`}`;
         ...base,
         handler: async (args, ctx) => {
           // the repository exists before the first write, so its first commit (checkpoint0) holds the workspace as it was
+          await this.snapshotted;
           this.git.ensureRepo();
           const out = await base.handler(args, ctx);
           if (typeof out === 'string' && out.startsWith(ok)) {
