@@ -8,6 +8,8 @@ on:
       - 'app/core-host.cjs'
       - 'app/data-dir.cjs'
       - 'app/installer-events.cjs'
+      - 'core/modules.mjs'
+      - 'scripts/core-modules.ts'
       - 'scripts/pack.ts'
       - 'scripts/windows-installer-manifest.cjs'
       - 'tests/windows-installer.ps1'
