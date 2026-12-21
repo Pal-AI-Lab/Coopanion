@@ -234,7 +234,6 @@ const voicePanel: WebUiPanel = {
     // the speech threshold, dragged along the meter or moved with the arrow keys
     const mark = ui.h('div', 'pet-metermark');
     mark.tabIndex = 0;
-    mark.title = t.thresholdHint;
     mark.setAttribute('role', 'slider');
     mark.setAttribute('aria-label', text.config.thresholdDb.title);
     mark.setAttribute('aria-valuemin', String(FLOOR_DB));
@@ -363,7 +362,7 @@ const voicePanel: WebUiPanel = {
       /* 收音 */
       const mic = next.mic;
       const micFailed = mic.state !== 'on' && mic.state !== 'off';
-      micSide.set(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join('：'), tone: 'bad' } : '');
+      micSide.set(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join(' · '), tone: 'bad' } : '');
       const input = next.input;
       const devices: Array<[string, string]> = [['', t.defaultDevice], ...input.devices.map((d, i): [string, string] => [d.id, d.label || t.micN(i + 1)])];
       if (input.deviceId && !devices.some(([id]) => id === input.deviceId)) devices.push([input.deviceId, t.missingDevice]);
@@ -384,7 +383,7 @@ const voicePanel: WebUiPanel = {
       if (!capture) {
         keyText.textContent = input.keyLabel;
         keyText.classList.toggle('bad', !!input.hotkeyProblem);
-        keyRow.note(input.hotkeyProblem ? { text: input.hotkeyProblem, tone: 'bad' } : input.hint);
+        keyRow.note(input.hotkeyProblem ? { text: input.hint, tone: 'bad' } : input.hint);
       }
       keyRow.row.hidden = input.mode === 'always';
       // the loudness threshold only decides where speech starts when the key is not held down
