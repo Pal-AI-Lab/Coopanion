@@ -42,6 +42,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
+import { writeCoreModules } from './core-modules.ts';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const OUT = join(ROOT, 'build', 'app');
@@ -203,6 +204,8 @@ for (const name of WORKSPACE) {
 }
 writeFileSync(join(OUT, 'package.json'), JSON.stringify(manifest, null, 2));
 if (process.platform === 'win32') await addMinGit(join(OUT, 'mingit'));
+const { modules, bytes } = await writeCoreModules(OUT);
+console.log(`core modules: ${modules} in ${(bytes / 1024 / 1024).toFixed(1)} MB`);
 console.log(`app directory ready: ${relative(ROOT, OUT)}`);
 
 const target = MAC ? '--mac' : process.platform === 'linux' ? '--linux' : '--win';

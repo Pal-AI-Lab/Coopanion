@@ -1,5 +1,6 @@
 ## Unreleased
 
+- The Anthropic SDK is loaded by the first request that uses it, not with the package.
 - The `chatgpt` module is gone: a ChatGPT plan's endpoint is a `coo` endpoint (`kind: "coo"`) whose `baseUrl` is `https://chatgpt.com`, and the package has the one module its default export gives. Requests still go to `https://api.openai.com/v1` with the account's tokens. The sign-in panel `chatgpt` moved from page `llm:chatgpt` to `llm:coo`. `describe.auth` lists `oauth` beside `api-key`.
 - Package-root exports: `CHATGPT_PROVIDER` and `chatgptModule` are replaced by `cooModule` and `chatgptPlan` (`cooModule(chatgptPlan(service, stateRoot, fetchImpl))` builds the module against other services). `CHATGPT_MODULE` and `connectionVendor` left `src/vendors.ts`: use `isChatGPT(kind, baseUrl)` and `locate(baseUrl)`.
 - An endpoint saved as `kind: "chatgpt"` needs `kind: "coo"` and that `baseUrl` before the module can load it; its tokens are kept. Coopanion rewrites such endpoints at startup (`core/seed.ts`).
