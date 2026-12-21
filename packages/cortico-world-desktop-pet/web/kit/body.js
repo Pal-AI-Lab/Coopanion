@@ -846,10 +846,9 @@ export function createPet(els, opts) {
 
   /* pointer: stage-pixel coordinates; `p.t` is when it happened (ms), else now */
   const now = (p) => p?.t ?? performance.now();
-  /** Records where the pointer is at `p.t`, keeping the last 110 ms (and at least two points) for `velocity`. */
-  function sample(p) {
-    const t = now(p);
-    pointer.samples.push({ t, x: p.x, y: p.y });
+  /** Records where the pointer is at `t`, keeping the last 110 ms (and at least two points) for `velocity`. */
+  function sample(t) {
+    pointer.samples.push({ t, x: pointer.x, y: pointer.y });
     while (pointer.samples.length > 2 && t - pointer.samples[0].t > 110) pointer.samples.shift();
   }
   function velocity() {
@@ -880,7 +879,7 @@ export function createPet(els, opts) {
   function pointerMove(p) {
     const ddx = p.x - pointer.x, ddy = p.y - pointer.y;
     Object.assign(pointer, { x: p.x, y: p.y, inside: true });
-    sample(p);
+    sample(now(p));
     pointer.vx = lerp(pointer.vx, velocity().x, .35);
 
     if (press && pet.mode !== 'drag' && Math.hypot(p.x - press.x, p.y - press.y) > 6) grab();
@@ -905,8 +904,9 @@ export function createPet(els, opts) {
     if (pet.mode === 'drag') {
       // hand over from the scruff anchor to the feet anchor without a visual jump
       const foot = toStage(128, 256);
-      // the release is the last sample: a pointer held still past the window throws nothing
-      sample(p);
+      // a pointer held still past the window throws nothing; `shiftDrag` moves the samples and the pointer
+      // to another display's coordinates, and `p` may still be in the old one's: only its time counts
+      sample(now(p));
       const v = velocity();
       pet.x = clamp(foot.x, minX(), maxX());
       const speed = Math.hypot(v.x, v.y);
