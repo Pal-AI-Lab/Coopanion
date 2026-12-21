@@ -455,6 +455,23 @@ describe('requests billed to a ChatGPT plan', () => {
     expect(requests).toBe(2);
   });
 
+  it('the wait for a usage limit ends with the 429 once Core stops waiting for the retry, for the request that met it and one sent in the pause', async () => {
+    let requests = 0;
+    const { create } = await signedInEndpoint((_req, res) => { requests += 1; stream(res, LIMITED); });
+    const respond = () => {
+      const wait = new AbortController();
+      setTimeout(() => wait.abort(), 300);
+      return create().client.respond({ model: 'm' } as unknown as Request, { context: [message('user', 'hi')], retryWaitSignal: wait.signal }).catch((e: unknown) => e);
+    };
+    const met = await respond();
+    expect(usageLimited(met)).toBe(true);
+    expect(met).toMatchObject({ attempts: { length: 1 } });
+    const later = await respond();
+    expect(usageLimited(later)).toBe(true);
+    expect(later).toMatchObject({ status: 429, attempts: { length: 0 } });
+    expect(requests).toBe(1);
+  });
+
   it('a usage limit answered with HTTP 429 fails the console connection test with the 429', async () => {
     const { create } = await signedInEndpoint((_req, res) => {
       res.writeHead(429, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { code: USAGE_LIMIT, message: 'Usage limit reached' } }));
