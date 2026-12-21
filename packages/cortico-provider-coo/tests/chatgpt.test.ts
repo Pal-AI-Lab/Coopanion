@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { connect } from 'node:net';
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GenerationError } from 'cortico/core/generation.ts';
@@ -16,8 +16,8 @@ import type { BlobRef, LLMProviderEntry, Logger } from 'cortico/core/types.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
 import { functionCall, functionResult, message } from 'cortico/protocol/open-responses/context.ts';
 import { ProviderRegistry } from 'cortico/providers/registry.ts';
-import COO, { SIGN_IN_PANEL, chatgptPlan, cooModule, usageLimited, USAGE_LIMIT } from '../src/index.ts';
-import { CHATGPT_RESOURCE, CHATGPT_SCOPES, PLAN_SCOPE, accountAt, readStored, type ChatGPTService } from '../src/chatgpt/auth.ts';
+import COO, { SIGN_IN_PANEL, chatgptPlan, cooModule, moveChatGPTAccounts, usageLimited, USAGE_LIMIT } from '../src/index.ts';
+import { ACCOUNT_FILE, CHATGPT_RESOURCE, CHATGPT_SCOPES, PLAN_SCOPE, accountAt, readStored, type ChatGPTService } from '../src/chatgpt/auth.ts';
 import { TOOL_NAMESPACE } from '../src/chatgpt/client.ts';
 import { connectChatGPT, type WebUiCall } from '../src/connect.ts';
 import { cooText } from '../src/strings.ts';
@@ -186,8 +186,9 @@ describe('Sign in with ChatGPT', () => {
     expect(auth.seen.exchanges).toHaveLength(1);
     expect(auth.seen.exchanges[0]).toMatchObject({ client_id: CLIENT, redirect_uri: q.get('redirect_uri') });
     expect(module.availability!('chatgpt', entry(), 'en')).toEqual({ ready: true });
-    const env = readFileSync(join(dir, '.env'), 'utf8');
-    expect(env).toContain('OTHER_KEY=kept');
+    // the sign-in leaves the .env of Cortico's revision as it was
+    expect(readFileSync(join(dir, '.env'), 'utf8')).toBe('OTHER_KEY=kept\n');
+    expect(readFileSync(join(dir, ACCOUNT_FILE), 'utf8')).toContain('CHATGPT_REFRESH_TOKEN=rt-1');
     expect(readStored(dir)).toMatchObject({ clientId: CLIENT, refreshToken: 'rt-1', accessToken: 'at-1', subject: 'account-1', hostId: q.get('ext_agent_host_id') });
 
     const next = await invoke<{ url: string }>('signIn');
@@ -235,7 +236,7 @@ describe('Sign in with ChatGPT', () => {
   it('refreshes an expiring access token once for requests waiting together and stores the rotated refresh token', async () => {
     const auth = await authServer();
     const dir = mkdtempSync(join(tmpdir(), 'chatgpt-'));
-    writeFileSync(join(dir, '.env'), `CHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=${Date.now() + 1000}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+    writeFileSync(join(dir, ACCOUNT_FILE), `CHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=${Date.now() + 1000}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
     const account = accountAt(dir, svc(auth.issuer));
     expect(await Promise.all([account.accessToken(), account.accessToken(), account.accessToken()])).toEqual(['at-2', 'at-2', 'at-2']);
     expect(auth.seen.refreshes).toHaveLength(1);
@@ -254,8 +255,8 @@ CHATGPT_EXPIRES_AT=${Date.now() + 3_600_000}
 CHATGPT_REFRESH_TOKEN=rt-new
 CHATGPT_SCOPE=${PLAN_SCOPE}
 `;
-    const auth = await authServer({ onRefresh: () => writeFileSync(join(dir, '.env'), signedInAgain) });
-    writeFileSync(join(dir, '.env'), `CHATGPT_CLIENT_ID=${CLIENT}
+    const auth = await authServer({ onRefresh: () => writeFileSync(join(dir, ACCOUNT_FILE), signedInAgain) });
+    writeFileSync(join(dir, ACCOUNT_FILE), `CHATGPT_CLIENT_ID=${CLIENT}
 CHATGPT_ACCESS_TOKEN=at-1
 CHATGPT_EXPIRES_AT=0
 CHATGPT_REFRESH_TOKEN=rt-1
@@ -269,12 +270,12 @@ CHATGPT_SCOPE=${PLAN_SCOPE}
     const refused = await authServer({ refreshError: 'invalid_grant' });
     const dir = mkdtempSync(join(tmpdir(), 'chatgpt-'));
     const env = `CHATGPT_HOST_ID=urn:uuid:x\nCHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=0\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`;
-    writeFileSync(join(dir, '.env'), env);
+    writeFileSync(join(dir, ACCOUNT_FILE), env);
     await expect(accountAt(dir, svc(refused.issuer)).accessToken()).rejects.toMatchObject({ code: 'invalid_grant' });
     expect(readStored(dir)).toEqual({ hostId: 'urn:uuid:x', clientId: CLIENT });
 
     const auth = await authServer();
-    writeFileSync(join(dir, '.env'), env);
+    writeFileSync(join(dir, ACCOUNT_FILE), env);
     const account = accountAt(dir, svc(auth.issuer));
     await account.signOut();
     expect(auth.seen.revoked).toEqual(['rt-1']);
@@ -307,7 +308,7 @@ async function signedInEndpoint(api: (req: IncomingMessage, res: ServerResponse,
   const baseUrl = await listen((req, res, raw) => api(req, res, raw ? JSON.parse(raw) as Record<string, unknown> : null));
   // the endpoint's base URL names the plan: requests go to the service's API
   const s = setup(svc(auth.issuer, `${baseUrl}/v1`), log);
-  writeFileSync(join(s.dir, '.env'), `CHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=${Date.now() + 3_600_000}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+  writeFileSync(join(s.dir, ACCOUNT_FILE), `CHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=${Date.now() + 3_600_000}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
   return { ...s, auth };
 }
 
@@ -448,6 +449,36 @@ describe('requests billed to a ChatGPT plan', () => {
     const err = await create().client.respond({ model: 'm' } as unknown as Request, { context: [message('user', 'hi')], diagnostic: true }).catch((e: unknown) => e);
     expect(err).toMatchObject({ status: 429 });
     expect(usageLimited(err)).toBe(true);
+  });
+
+  it('moves the tokens an earlier version wrote to .env to account.env, and keeps the other lines of .env', async () => {
+    const { dir, module } = setup(svc('http://127.0.0.1:9'));
+    writeFileSync(join(dir, '.env'), `OTHER_KEY=kept\nCHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+    expect(module.availability!('chatgpt', entry(), 'en')).toEqual({ ready: true });
+    expect(readFileSync(join(dir, '.env'), 'utf8')).toBe('OTHER_KEY=kept\n');
+    expect(readStored(dir)).toMatchObject({ clientId: CLIENT, refreshToken: 'rt-1' });
+    // an earlier version the app went back to signed in again and wrote .env: its account is the newer one
+    writeFileSync(join(dir, '.env'), `OTHER_KEY=kept\nCHATGPT_REFRESH_TOKEN=rt-2\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+    expect(readStored(dir)).toEqual({ refreshToken: 'rt-2', scope: PLAN_SCOPE });
+    expect(readFileSync(join(dir, '.env'), 'utf8')).toBe('OTHER_KEY=kept\n');
+
+    // the app moves every ChatGPT endpoint's tokens as it starts; another kind's .env stays as it is
+    const root = mkdtempSync(join(tmpdir(), 'chatgpt-'));
+    for (const [name, config] of [['plan', chatgptEntry()], ['other', { ...chatgptEntry(), baseUrl: 'https://model.test/v1' }]] as const) {
+      mkdirSync(join(root, name));
+      writeFileSync(join(root, name, 'config.json'), JSON.stringify(config));
+      writeFileSync(join(root, name, '.env'), 'OTHER_KEY=kept\nCHATGPT_REFRESH_TOKEN=rt-1\n');
+    }
+    moveChatGPTAccounts(root);
+    expect(readFileSync(join(root, 'plan', '.env'), 'utf8')).toBe('OTHER_KEY=kept\n');
+    expect(readFileSync(join(root, 'plan', ACCOUNT_FILE), 'utf8')).toBe('CHATGPT_REFRESH_TOKEN=rt-1\n');
+    expect(readFileSync(join(root, 'other', '.env'), 'utf8')).toBe('OTHER_KEY=kept\nCHATGPT_REFRESH_TOKEN=rt-1\n');
+
+    // a .env with nothing else goes
+    const only = setup(svc('http://127.0.0.1:9'));
+    writeFileSync(join(only.dir, '.env'), `CHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+    expect(readStored(only.dir).refreshToken).toBe('rt-1');
+    expect(existsSync(join(only.dir, '.env'))).toBe(false);
   });
 
   it('lists the models the plan lists, in its order', async () => {

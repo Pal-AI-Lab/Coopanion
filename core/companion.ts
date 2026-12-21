@@ -69,7 +69,7 @@ import { withWorlds, type WorldDefinition, type WorldSection } from 'cortico/wor
 import { InstanceLockedError } from 'cortico/core/instance-lock.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialogHandle } from 'cortico-world-desktop-pet';
-import COO, { CHATGPT, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
+import COO, { CHATGPT, moveChatGPTAccounts, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
 import { isBuiltinPackage } from './builtin-list.ts';
 import { installBuiltinPackages } from './builtin-packages.ts';
 import { bundledWebUiAssets } from './bundled-panels.ts';
@@ -529,6 +529,8 @@ export async function main(): Promise<void> {
   const cooLoaded = extensions.records.some((r) => r.name === COO_PACKAGE && r.loaded);
   // an extension that took the id before the built-in package gives it up to the app's copy
   registerProviderModules(cooLoaded ? extensions.providers : [COO, ...extensions.providers.filter((m) => m.id !== COO.id)]);
+  // before the settings page can read an endpoint's revision
+  moveChatGPTAccounts(providersRoot());
   extensions.webUiAssets.push(...bundledWebUiAssets([
     { id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
   ]));
