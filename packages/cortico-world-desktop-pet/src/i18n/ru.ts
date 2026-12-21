@@ -217,6 +217,7 @@ const ru: Translation<PetText> = {
     panels: {
       pet: { title: 'Настольный питомец', description: 'Окно, гардероб и среда выполнения окна.' },
       voice: { title: 'Голосовой ввод', description: 'Движок распознавания, уровень входного сигнала и распознанное.' },
+      alarms: { title: 'Будильники', description: 'Будильники, которые поставил Coo. Если удалить будильник здесь, Coo получит уведомление.' },
     },
     envPrompt: { title: 'Окружение настольного питомца', description: 'Описывает тело и инструменты питомца, а также входные события.' },
     vars: {
@@ -398,6 +399,23 @@ const ru: Translation<PetText> = {
     noResults: 'Пока ничего не распознано',
     voiceLabel: 'Голосовой ввод',
     sections: { listen: 'Микрофон', recognize: 'Распознавание', recording: 'Запись' },
+  },
+
+  alarms: {
+    setAt: 'Поставлен',
+    daily: 'Каждый день',
+    empty: 'У Coo нет будильников.',
+    remove: 'Удалить',
+    confirmTitle: (when) => `Удалить будильник на ${when}?`,
+    failed: (msg) => `Не удалось удалить: ${msg}`,
+    loadFailed: (msg) => `Не удалось загрузить: ${msg}`,
+    search: 'Поиск по тексту или времени',
+    noMatch: 'Подходящих будильников нет.',
+    perPage: 'На странице',
+    shown: (from: number, to: number, total: number) => `${from}–${to} из ${total}`,
+    prevPage: '‹ Назад',
+    nextPage: 'Вперёд ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

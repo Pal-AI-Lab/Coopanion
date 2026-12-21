@@ -211,6 +211,7 @@ const ptBR: Translation<PetText> = {
     panels: {
       pet: { title: 'Pet de área de trabalho', description: 'A janela, o visual e o ambiente de execução da janela.' },
       voice: { title: 'Entrada de voz', description: 'Motor de reconhecimento, nível de entrada e o que foi ouvido.' },
+      alarms: { title: 'Alarmes', description: 'Alarmes que o Coo definiu. O Coo é avisado quando você exclui um aqui.' },
     },
     envPrompt: { title: 'Ambiente do pet de área de trabalho', description: 'Descreve o corpo do pet, as ferramentas e os eventos de entrada.' },
     vars: {
@@ -392,6 +393,23 @@ const ptBR: Translation<PetText> = {
     noResults: 'Nenhum resultado ainda',
     voiceLabel: 'Entrada de voz',
     sections: { listen: 'Escuta', recognize: 'Reconhecimento', recording: 'Gravação' },
+  },
+
+  alarms: {
+    setAt: 'Criado em',
+    daily: 'Diário',
+    empty: 'O Coo não tem alarmes.',
+    remove: 'Excluir',
+    confirmTitle: (when) => `Excluir o alarme de ${when}?`,
+    failed: (msg) => `Não foi possível excluir: ${msg}`,
+    loadFailed: (msg) => `Não foi possível carregar: ${msg}`,
+    search: 'Buscar notas ou horários',
+    noMatch: 'Nenhum alarme corresponde.',
+    perPage: 'Por página',
+    shown: (from: number, to: number, total: number) => `${from}–${to} de ${total}`,
+    prevPage: '‹ Anterior',
+    nextPage: 'Próxima ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

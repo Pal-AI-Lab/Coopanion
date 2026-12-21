@@ -238,7 +238,8 @@ export default {
     panels: {
       pet: { title: '桌宠', description: '窗口、装扮与窗口运行时。' },
       voice: { title: '语音输入', description: '识别引擎、电平与识别结果。' },
-    } as Record<'pet' | 'voice', { title: string; description: string }>,
+      alarms: { title: '闹钟', description: 'Coo 设的闹钟。在这里删除后，Coo 会收到通知。' },
+    } as Record<'pet' | 'voice' | 'alarms', { title: string; description: string }>,
     envPrompt: { title: '桌宠环境', description: '描述桌宠的身体、工具与输入事件。' },
     vars: {
       'pet.user': '对使用者的称呼',
@@ -425,6 +426,24 @@ export default {
     /** 语音输入页:总开关一行的名称、各分区的标题 */
     voiceLabel: '语音输入',
     sections: { listen: '收音', recognize: '识别', recording: '录音' },
+  },
+
+  /** 「闹钟」面板 */
+  alarms: {
+    setAt: '设定于',
+    daily: '每天',
+    empty: 'Coo 现在没有设闹钟。',
+    remove: '删除',
+    confirmTitle: (when: string) => `删除 ${when} 的闹钟？`,
+    failed: (msg: string) => `删除失败：${msg}`,
+    loadFailed: (msg: string) => `读取失败：${msg}`,
+    search: '搜索内容或时间',
+    noMatch: '没有符合的闹钟。',
+    perPage: '每页显示',
+    shown: (from: number, to: number, total: number) => `显示 ${from}–${to}，共 ${total} 条`,
+    prevPage: '‹ 上一页',
+    nextPage: '下一页 ›',
+    pageOf: (page: number, pages: number) => `${page} / ${pages}`,
   },
 
   /** 对话页发消息被退回的原因与提示 */

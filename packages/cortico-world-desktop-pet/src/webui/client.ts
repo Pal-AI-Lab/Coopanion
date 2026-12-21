@@ -1,6 +1,6 @@
 import { actionProblem, listProblem } from '../../../../shared/ui/problem.ts';
 /**
- * Console panels for the desktop pet: `pet` (window, dressing, window runtime) and `voice`
+ * Console panels for the desktop pet: `alarms` (alarms.ts), `pet` (window, dressing, window runtime) and `voice`
  * (microphone and talk key, recognition engine with the FunASR or Whisper model download or the transcription
  * service's settings (api-rows.ts), recording, recognized lines; rows in rows.ts). Data goes
  * through `ctx.invoke`, the level meter through `ctx.stream('voice')`. Text is the World's table
@@ -13,6 +13,7 @@ import { captureKey, PRESSES, splitTaps, withTaps } from './key-capture.ts';
 import { apiRows, type ApiState } from './api-rows.ts';
 import { dotClass, settingRow, sideNote, stateTag, switchInput, type Tone } from './rows.ts';
 import { hostFrameDressDialogs } from './dress-dialog.ts';
+import { alarmsPanel } from './alarms.ts';
 import './style.css';
 
 interface Artifact { phase: 'absent' | 'working' | 'ready' | 'error'; path: string; done: number; total: number | null; detail: string | null }
@@ -484,5 +485,5 @@ const voicePanel: WebUiPanel = {
   },
 };
 
-const bundle: WebUiClientBundle = { panels: { pet: petPanel, voice: voicePanel } };
+const bundle: WebUiClientBundle = { panels: { pet: petPanel, voice: voicePanel, alarms: alarmsPanel } };
 export default bundle;
