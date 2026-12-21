@@ -155,6 +155,14 @@ describe('Sign in with ChatGPT', () => {
     expect(await invoke<State>('state')).toMatchObject({ signedIn: false, phase: 'idle' });
   });
 
+  it('an endpoint whose address is ChatGPT\'s own site is an ordinary one that keeps its address, key and protocol', () => {
+    const { module } = setup(svc('http://127.0.0.1:9'));
+    const typed = { ...entry('https://chatgpt.com/v1'), secret: 'SOME_KEY', options: { protocol: 'chat' } };
+    expect(module.normalize!(typed)).toEqual(typed);
+    expect(module.availability!('typed', typed, 'en')).toEqual({ ready: true });
+    expect(module.config!('typed', typed, 'en')).toHaveLength(1);
+  });
+
   it('registers on the first sign-in, exchanges the code with its PKCE verifier, and signs in again under the issued client id', async () => {
     const auth = await authServer();
     const { dir, module, console, invoke } = setup(svc(auth.issuer));
