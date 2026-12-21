@@ -36,6 +36,8 @@ export const S: Partial<typeof en> = {
   computer: '컴퓨터 사용',
   steps: (n: number) => `${n}단계`,
   things: (n: number) => `${n}단계 완료`,
+  runs: (n: number) => `연속 동작 ${n}개`,
+  runsMine: (n: number) => `연속 동작 ${n}개를 했습니다`,
   seconds: (s: number) => `${s}초`,
   imagesUnseen: (bot: string) => `현재 모델은 이미지를 볼 수 없어 ${bot}에게는 보낸 이미지 수만 전달됩니다.`,
   touch: (t: Touch, b: string): string => {
