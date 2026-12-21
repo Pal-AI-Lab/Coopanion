@@ -14,6 +14,7 @@ import { fold, measureReflow, motionLevel } from '../../../base/motion.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
+import { BUILTIN_PACKAGES, isBuiltinPackage } from '../../../../core/builtin-list.ts';
 
 /** 扩展类别。与 `ExtensionKind` 同形;这一页只用它分组与选关键字。 */
 export type ExtensionKindView = 'world' | 'provider' | 'bot';
@@ -432,6 +433,19 @@ export function removalBlockReason(item: ExtensionView | undefined, active = ite
   return !active ? '' : item.kind === 'provider' ? S.removeInUseProvider : S.removeInUse;
 }
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
+/**
+ * The installed list with the app's built-in packages marked `builtin`. Where the app registered its own copy of
+ * one in place of the installed package, Cortico lists that copy as `builtin:<kind>:<id>`: the copy is shown under
+ * the package's name, and the package's own entry is left out.
+ */
+export function withBuiltinPackages(items: readonly ExtensionView[]): ExtensionView[] {
+  let listed = items.map(item => isBuiltinPackage(item.name) ? { ...item, builtin: true } : item);
+  for (const pkg of BUILTIN_PACKAGES) {
+    const own = `builtin:${pkg.kind}:${pkg.id}`;
+    if (listed.some(item => item.name === own)) listed = listed.filter(item => item.name !== pkg.name).map(item => item.name === own ? { ...item, name: pkg.name } : item);
+  }
+  return listed;
+}
 
 export interface ExtensionWorkspace {
   restartRoot: HTMLElement;
@@ -650,11 +664,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   }
   function showLocal(item: ExtensionView, box = packageDrawer(item.metadata?.displayName ?? item.label ?? item.name), catalogReady?: Promise<void>) {
     const local: PackageDetailView = { name: item.name, version: item.installedVersion ?? item.version ?? '—', versionCount: 0, history: [], warnings: [], frameworkApi: item.api ?? 0, dependencies: [], maintainers: [], links: {}, installed: true, ...item.metadata, description: item.description ?? item.metadata?.description, author: item.author };
-    const paint = (data: PackageDetailView) => {
-      // 内建 World 也以 cortico-world-<id> 发布在 npm 上,讨论帖与标签跟那个包
-      const hit = states[kind].hits.find(hit => hit.name === item.name || (item.builtin && !!item.worldId && hit.name === 'cortico-world-' + item.worldId));
-      renderDetail(box, data, kind, hit, item);
-    };
+    const paint = (data: PackageDetailView) => renderDetail(box, data, kind, states[kind].hits.find(hit => hit.name === item.name), item);
     paint(local);
     const request = !item.builtin && !/^(link:|file:)/.test(item.spec) && item.state !== 'removed'
       ? fetchDetail(item.name, undefined, true).then(data => ({ data, error: undefined }), error => ({ data: local, error: errorText(error) }))
@@ -1650,14 +1660,14 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     try {
       const data = await get<{ dir: string; platform?: string; extensions: ExtensionView[] }>('/api/extensions', { signal });
       if (signal.aborted || generation !== loadGeneration) return !signal.aborted;
-      installed = data.extensions; installedFetched = true; directory = data.dir; platform = data.platform ?? ''; listFeedback('');
+      installed = withBuiltinPackages(data.extensions); installedFetched = true; directory = data.dir; platform = data.platform ?? ''; listFeedback('');
       renderRestart(); renderMarket(); restoreScroll(); workspace?.onChange(installed.filter(item => item.kind === kind || !item.kind)); return true;
     } catch (error) { if (!signal.aborted && generation === loadGeneration) { installedFetched = true; listFeedback(S.listLoadFailed(errorText(error))); restoreScroll(); } return false; }
   }
   async function checkUpdates() {
     if (signal.aborted) return;
     const generation = ++updateGeneration;
-    try { const data = await get<UpdateResultView>('/api/extensions/updates', { signal }); if (signal.aborted || generation !== updateGeneration) return; updates = new Map(data.updates.map(u => [u.name, u])); announceUpdates(); renderRestart(); renderMarket(); message(kind, 'updates', data.errors.length ? S.updateCheckFailed(data.errors.map(e => `${e.name}: ${e.error}`).join('; ')) : '', true); }
+    try { const data = await get<UpdateResultView>('/api/extensions/updates', { signal }); if (signal.aborted || generation !== updateGeneration) return; const errors = data.errors.filter(e => !isBuiltinPackage(e.name)); updates = new Map(data.updates.filter(u => !isBuiltinPackage(u.name)).map(u => [u.name, u])); announceUpdates(); renderRestart(); renderMarket(); message(kind, 'updates', errors.length ? S.updateCheckFailed(errors.map(e => `${e.name}: ${e.error}`).join('; ')) : '', true); }
     catch (error) { if (!signal.aborted && generation === updateGeneration) message(kind, 'updates', S.updateCheckFailed(errorText(error)), true); }
   }
   function search(owner: Category) { return refreshed(searchMarket(owner)); }
@@ -1715,6 +1725,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (action === 'install') {
         const checked = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target, kind: owner }, { signal });
         ({ name, version, kind: resultKind } = checked);
+        if (isBuiltinPackage(name)) throw new Error(S.builtinNote);
         await post('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal });
       } else {
         await post('/api/extensions/uninstall', { name: identity }, { signal });
@@ -1757,7 +1768,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       header.append(packageAvatar(listed?.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)));
       const heading = ui.h('div', 'extension-detail-heading');
       heading.append(ui.h('div', 'extension-detail-name', data.displayName ?? local?.metadata?.displayName ?? local?.label ?? data.name));
-      heading.append(ui.h('div', 'extension-detail-sub', item?.builtin ? S.builtin : `${data.name}@${local?.installedVersion ?? data.version}`));
+      heading.append(ui.h('div', 'extension-detail-sub', local?.builtin ? S.builtin : `${data.name}@${local?.installedVersion ?? data.version}`));
       const badgeList = listed ? badgesOf(listed) : [];
       if (badgeList.length) { const badges = ui.h('div', 'extension-detail-badges'); badges.append(...badgeList); heading.append(badges); }
       header.append(heading);
@@ -1765,7 +1776,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       // hangs below it, outside the centring.
       const cta = ui.h('div', 'extension-detail-cta'), below = ui.h('div', 'extension-detail-cta-below');
       // The market card's control, repainted with the cards: install, its progress, an update, installed.
-      if (!item?.builtin) {
+      if (!local?.builtin) {
         const isInstalled = () => installed.some(entry => entry.name === data.name && entry.state !== 'removed');
         const os = listed?.os ?? data.os, base = listed ?? { description: data.description ?? '', downloads: { month: 0 }, dependents: 0, links: {} };
         const blocked = !data.manifest || !!data.problems?.length || data.manifest.kind !== owner;
@@ -1777,7 +1788,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
           if (!osSupported(os)) below.append(ui.h('p', 'extension-cta-problem', S.osUnsupported(platformName(platform))));
         }
       }
-      if (owner === 'provider' && local && local.state !== 'removed') {
+      if (owner === 'provider' && local && local.state !== 'removed' && !isBuiltinPackage(local.name)) {
         const erase = ui.button(S.remove, { variant: 'danger', onClick: async () => {
           erase.disabled = true;
           try {
@@ -1833,7 +1844,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       } else main.append(info);
       const intro = ui.h('div', 'extension-intro');
       // Pictures in the description go to the gallery below; the text keeps the rest.
-      const blurb = takeImages(item?.builtin ? [item.description, S.builtinNote].filter(Boolean).join(' ') : data.description ?? '—');
+      const blurb = takeImages(local?.builtin ? [local.description, S.builtinNote].filter(Boolean).join(' ') : data.description ?? '—');
       intro.append(renderMarkdown(doc, blurb.text || '—'));
       info.append(ui.h('h4', '', S.introduction), intro);
       // 内建条目要有对应的 npm 包才在索引里
@@ -1888,7 +1899,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
             toggle.addEventListener('click', () => { body!.hidden = !body!.hidden; toggle.setAttribute('aria-expanded', String(!body!.hidden)); }, { signal });
             label = toggle;
           }
-          row.append(label, ui.h('time', 'muted', release.date.slice(0, 10) || '—'), button);
+          row.append(label, ui.h('time', 'muted', release.date.slice(0, 10) || '—'), ...local?.builtin ? [] : [button]);
           if (incompatible) row.append(ui.h('p', 'extension-history-problem', release.problems!.join(' ')));
           if (body) row.append(body);
           history.append(row);

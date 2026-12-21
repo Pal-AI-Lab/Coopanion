@@ -2,7 +2,8 @@
  * Assembles `build/app/`, the directory electron-builder packages, then runs electron-builder.
  *
  * The workspace's pnpm layout (symlinked packages) is not what an installed app should carry, so
- * the app directory is built flat: the app code, the release notes, the staged Cortico copy, a `package.json` with
+ * the app directory is built flat: the app code, the release notes, the staged Cortico copy, the built-in
+ * extension packages' tarballs (`build/builtin-packages`, from scripts/stage.ts), a `package.json` with
  * only the runtime dependencies installed by npm, and the workspace packages (`WORKSPACE`) copied into
  * `node_modules/` as real directories. electron-builder runs with `build/app` as its project directory: its
  * `package-lock.json` makes electron-builder list the shipped node_modules with npm there, instead of taking the
@@ -139,6 +140,8 @@ cpSync(join(ROOT, 'docs', 'releases'), join(OUT, 'docs', 'releases'), { recursiv
 cpSync(join(ROOT, 'build', 'cortico'), join(OUT, 'build', 'cortico'), { recursive: true, filter: (src) => !src.endsWith('.map') && skip(join(ROOT, 'build', 'cortico'))(src) });
 // the settings window (app/main.cjs serves it)
 cpSync(join(ROOT, 'build', 'console'), join(OUT, 'build', 'console'), { recursive: true, filter: (src) => !src.endsWith('.map') });
+// the built-in extension packages' tarballs (core/companion.ts installs them into the extensions directory)
+cpSync(join(ROOT, 'build', 'builtin-packages'), join(OUT, 'build', 'builtin-packages'), { recursive: true });
 writeFileSync(join(OUT, 'package.json'), JSON.stringify({
   name: rootPkg.name, productName: rootPkg.productName, version: rootPkg.version, description: rootPkg.description,
   license: rootPkg.license, author: rootPkg.author, homepage: rootPkg.homepage, type: 'module', main: 'app/main.cjs',

@@ -53,7 +53,7 @@ const zh = {
   removeInUseProvider: '还有模型连接在用这个供应商，先删除这些连接。',
   removeBody: '将从共享扩展目录移除此扩展包，重启进程后生效。使用它的其他 Bot 也会受到影响。不会删除 Memory、已有配置或本地扩展源码。',
   builtin: '内置扩展',
-  builtinNote: '随 Coopanion 提供，不能单独删除。',
+  builtinNote: '随 Coopanion 提供，版本跟随 Coopanion，不能单独删除或更换版本。',
 
   installedAction: '安装',
   updatedAction: '更新',
@@ -267,7 +267,7 @@ export const en: typeof zh = {
   removeInUseProvider: 'A model connection still uses this provider. Delete that connection first.',
   removeBody: 'Removes this package from the shared extensions directory; takes effect after the process restarts. Other Bots using it are affected. Memory, saved configuration and local source directories are kept.',
   builtin: 'Built in',
-  builtinNote: 'Included with Coopanion; cannot be deleted separately.',
+  builtinNote: 'Included with Coopanion and kept at its version; cannot be deleted or switched to another version separately.',
 
   installedAction: 'Install',
   updatedAction: 'Update',
