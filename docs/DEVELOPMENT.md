@@ -122,7 +122,7 @@ pnpm 11 在使用者之后每次安装扩展时，都会向 npm 源重新解析 
 2. 写 `docs/releases/v<版本>.md`。它既是 GitHub Release 的正文，也随安装包分发：用户更新后 Coo 会读到上次运行的版本之后每个版本的说明(「## 下载」及以下不给 Coo),再用自己的话讲给用户;
    可以另写英文版 `docs/releases/v<版本>.en.md`,只随安装包分发,模型文本是英文时 Coo 读它(没有就读中文版),它的下载列表以 `## Download` 开头;
    要给用户写更长的话，写成开发者的信 `docs/releases/v<版本>.letter.md`(英文版 `.letter.en.md`):不进 GitHub Release,随安装包分发，跟更新说明一起整封交给 Coo,附 GitHub 上该版本标签下的原文链接，由 Coo 决定转不转达、怎么转达;跨了几个版本更新时只给其中最新的一封;
-3. 内置扩展包(见上文「内置扩展包」)自上次发布到 npm 后改过的，升它的版本号并先发布到 npm;
+3. 内置扩展包(见上文「内置扩展包」)自上次发布到 npm 后改过的，升它的版本号，在要打标签的提交上跑 `pnpm run build:cortico`,再发布构建出的那个包文件：`npm publish build/builtin-packages/<包名>-<版本>.tgz`。在包目录里直接 `npm publish` 打出的包，`package.json` 和 `LICENSE` 与应用带的不同。发布后跑 `pnpm run check:builtin-packages` 核对;发布工作流在每个构建里也核对一遍，npm 上没有这个版本或文件不同时构建失败;
 4. 提交后打 `v<版本>` 标签并推送。
 
 GitHub Actions 会构建 Windows 的 x64 和 Arm 安装包(都在 x64 的 runner 上打)和两个 Mac 包(Apple 芯片、Intel,都在 Apple 芯片的 runner 上打),附到对应的 Release 上,连同自动更新读的 `latest.yml`(Windows x64)、`latest-arm64.yml`(Windows Arm)和 `latest-linux.yml`(AppImage)。Windows 安装版和 AppImage 由 `app/updater.cjs`(electron-updater)检查、下载新版本，并在退出时安装。`companion.autoUpdate` 默认开启，可在「习惯 → 通用」关闭；Core 通过 `companion:auto-update` 将初始值和修改后的值交给主进程，主进程收到初始值后才开始检查。关闭时取消下载、清除更新提示并阻止退出安装。Mac(临时签名装不了自动更新)、deb 和 Windows 便携版仍靠标题栏版本号右侧的提示手动下载。仓库配好 Steam 的变量和密钥后，同一个标签还会构建 Steam 版并上传到 Steam,见 [STEAM.md](STEAM.md)。

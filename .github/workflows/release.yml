@@ -60,6 +60,8 @@ jobs:
           COOPANION_CHANNEL: ${{ matrix.channel }}
           # no Developer ID: the macOS build is signed ad hoc (electron-builder.yml)
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Check that npm holds the built-in packages
+        run: pnpm run check:builtin-packages
       - name: Collect installers
         shell: bash
         run: |
@@ -159,6 +161,8 @@ jobs:
         env:
           COOPANION_CHANNEL: steam
           STEAM_APP_ID: ${{ vars.STEAM_APP_ID }}
+      - name: Check that npm holds the built-in packages
+        run: pnpm run check:builtin-packages
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: steam-win64

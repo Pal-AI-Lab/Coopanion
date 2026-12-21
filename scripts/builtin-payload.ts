@@ -98,7 +98,8 @@ async function filesIn(tarball: Buffer): Promise<Map<string, Buffer>> {
   return files;
 }
 
-async function describe(tarball: Buffer): Promise<Omit<PayloadPackage, 'file'>> {
+/** What the payload's index states of an npm tarball. */
+export async function describeTarball(tarball: Buffer): Promise<Omit<PayloadPackage, 'file'>> {
   const files = await filesIn(tarball);
   const manifest = JSON.parse(files.get('package.json')!.toString('utf8')) as Manifest & Record<string, unknown>;
   // a nested node_modules at the top would not be among the installed package's own files either
@@ -130,7 +131,7 @@ export async function buildBuiltinPayload(root: string, out: string, names: read
   mkdirSync(out, { recursive: true });
   const packages: PayloadPackage[] = [];
   const add = async (tarball: Buffer) => {
-    const described = await describe(tarball);
+    const described = await describeTarball(tarball);
     if (packages.some((pkg) => pkg.name === described.name && pkg.version === described.version)) return;
     // a scoped name's slash cannot be in a file name
     const file = `${described.name.replace('/', '+')}-${described.version}.tgz`;

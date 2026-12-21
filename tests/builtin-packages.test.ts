@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { BUILTIN_PACKAGES } from '../core/builtin-list.ts';
 import { installBuiltinPackages, serveRegistry, type Payload } from '../core/builtin-packages.ts';
 import { buildBuiltinPayload } from '../scripts/builtin-payload.ts';
+import { publishedProblems } from '../scripts/check-builtin-published.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const PNPM = join(ROOT, 'node_modules', 'pnpm', 'bin', 'pnpm.cjs');
@@ -165,6 +166,23 @@ describe('the app\'s built-in extension packages', () => {
       await registry.close();
     }
   }, 90_000);
+
+  it('the release check passes only when the registry has the version with the same files', async () => {
+    const app = await payloadOf({ [FIXTURE]: { version: '1.0.0', body: 'export default 1;\n' } });
+    const against = async (packages: Parameters<typeof payloadOf>[0]) => {
+      const market = await payloadOf(packages);
+      const registry = await serveRegistry(market.dir, market.payload);
+      try {
+        return await publishedProblems(app.dir, registry.origin, [FIXTURE]);
+      } finally {
+        await registry.close();
+      }
+    };
+    expect(await against({ [FIXTURE]: { version: '1.0.0', body: 'export default 1;\n' } })).toEqual([]);
+    expect(await against({ [FIXTURE]: { version: '1.0.0', body: 'export default 2;\n' } })).toEqual([expect.stringContaining('other files')]);
+    expect(await against({ [FIXTURE]: { version: '0.9.0', body: 'export default 1;\n' } })).toEqual([expect.stringContaining('is not on')]);
+    expect(await against({ [OTHER]: { version: '1.0.0', body: 'export default 1;\n' } })).toEqual([expect.stringContaining('is not on')]);
+  }, 60_000);
 
   it('reports nothing in place, without throwing, when the install fails', async () => {
     const app = await payloadOf({ [FIXTURE]: { version: '1.0.0', body: 'export default 1;\n' } });
