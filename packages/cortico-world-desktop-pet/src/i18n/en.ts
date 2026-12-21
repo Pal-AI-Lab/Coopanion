@@ -363,7 +363,6 @@ const en: PetText = {
 
     enable: 'Turn on voice input',
     enabledHint: 'The microphone stays open; speech goes to Coo by the listening mode',
-    enabledHintOnPress: 'The microphone opens while the talk key is held and closes after release',
     disabledHint: 'Off: the microphone stays closed, and the settings below wait',
     engine: 'Recognition engine',
     funasr: 'FunASR (on this computer)',

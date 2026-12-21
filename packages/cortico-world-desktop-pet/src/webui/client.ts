@@ -317,11 +317,12 @@ const voicePanel: WebUiPanel = {
       for (const c of [listen, recognize, recording, results]) c.el.hidden = false;
       msg.replaceChildren();
       enabled.input.checked = next.enabled;
-      const onPressOn = next.input.mode === 'hold' && next.input.openOnPress;
+      // open whether or not the talk key is held
+      const micStaysOpen = next.mic.state === 'on' && !(next.input.mode === 'hold' && next.input.openOnPress);
       const audioOnly = next.recording.enabled && next.recording.endpointTakesAudio && !next.recording.transcript;
       voiceSide.set(!next.enabled ? t.disabledHint
         : !next.serviceEnabled && !audioOnly ? { text: text.voice.serviceStopped, tone: 'warn' }
-          : onPressOn ? t.enabledHintOnPress : t.enabledHint);
+          : micStaysOpen ? t.enabledHint : '');
       for (const el of [listenRest, recognize.body, recording.body]) el.classList.toggle('off', !next.enabled);
 
       /* 识别 */
@@ -366,9 +367,11 @@ const voicePanel: WebUiPanel = {
 
       /* 收音 */
       const mic = next.mic;
-      const micFailed = mic.state !== 'on' && mic.state !== 'off';
-      micSide.set(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join(' · '), tone: 'bad' } : mic.detail ?? '');
       const input = next.input;
+      const micFailed = mic.state !== 'on' && mic.state !== 'off';
+      // the choice names a device picked by hand; the default says which one it is
+      micSide.set(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join(' · '), tone: 'bad' }
+        : mic.state === 'on' && !input.deviceId ? mic.detail ?? '' : '');
       const devices: Array<[string, string]> = [['', t.defaultDevice], ...input.devices.map((d, i): [string, string] => [d.id, d.label || t.micN(i + 1)])];
       if (input.deviceId && !devices.some(([id]) => id === input.deviceId)) devices.push([input.deviceId, t.missingDevice]);
       fillSelect(deviceSel, devices);

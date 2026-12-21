@@ -331,7 +331,6 @@ const fr: Translation<PetText> = {
 
     enable: 'Activer la saisie vocale',
     enabledHint: "Le micro reste ouvert ; ce que vous dites va à Coo selon le mode d'écoute",
-    enabledHintOnPress: "Le micro s'ouvre tant que la touche de parole est maintenue et se ferme au relâchement",
     disabledHint: 'Désactivée : le micro reste fermé, et les réglages ci-dessous attendent',
     engine: 'Moteur de reconnaissance',
     funasr: 'FunASR (sur cet ordinateur)',

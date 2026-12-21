@@ -13,10 +13,12 @@ import { createConsoleUi } from '../console/base/ui/index.ts';
 
 // Node environment with a window of its own: under the jsdom environment Vite rewrites the World's
 // `new URL(path, import.meta.url)` file paths into http URLs.
-let world, panel;
+let world, panel, page, refresh;
 
 afterEach(async () => {
   panel?.unmount();
+  await page?.close();
+  page = undefined;
   vi.unstubAllGlobals();
   await world?.stop();
 });
@@ -58,7 +60,7 @@ async function mount({ engine = 'funasr', on = false, apiUrl = '', mode = 'alway
     pageId: 'world:desktop-pet', panelId: 'voice', language: 'zh', root, signal: controller.signal,
     ui: createConsoleUi({ doc: window.document, overlayHost: window.document.body, signal: controller.signal, memo: { get: (_, fallback) => fallback, set() {} } }),
     invoke: async (method, args = []) => JSON.parse(JSON.stringify(await world.webUi().invoke('voice', method, args))),
-    interval: (fn, ms) => { const id = setInterval(fn, ms); timers.push(id); return { dispose: () => clearInterval(id) }; },
+    interval: (fn, ms) => { refresh = fn; const id = setInterval(fn, ms); timers.push(id); return { dispose: () => clearInterval(id) }; },
     own: (d) => { controller.signal.addEventListener('abort', () => d.dispose()); return d; },
     stream: () => ({ dispose() {}, send() {}, open: false }),
   });
@@ -70,6 +72,16 @@ async function mount({ engine = 'funasr', on = false, apiUrl = '', mode = 'alway
   const row = (name) => [...root.querySelectorAll('.pet-row')].find((r) => r.querySelector('.pet-label').textContent === name);
   return { start, stop, enabled, row, t, Event: window.Event };
 }
+
+/** The same with a pet page connected, whose microphone reports reach the World. */
+async function mountWithPage(opts) {
+  const view = await mount(opts);
+  page = await FakePage.open(world.petUrl.replace(/\/pet$/, ''));
+  return { ...view, page };
+}
+
+/** The panel's own periodic read, done now. */
+const refreshed = async () => { refresh(); await new Promise((r) => setTimeout(r, 20)); };
 
 it('greys out 启动 while voice input is off and enables it once voice input is on', async () => {
   const { start, enabled, Event } = await mount();
@@ -93,22 +105,51 @@ it('offers both 启动 and 停止 when the recognition service failed, and only 
   expect(world.voiceState().serviceEnabled).toBe(false);
 });
 
-it('says beside the switch when the microphone is open: always, or only while the talk key is held', async () => {
-  const { row, t } = await mount({ on: true, mode: 'toggle' });
+it('says beside the switch that the microphone stays open only while it does', async () => {
+  const { row, t, page } = await mountWithPage({ on: true, mode: 'toggle' });
   const words = () => row(t.voiceLabel).querySelector('.pet-side').textContent;
-  await vi.waitFor(() => expect(words()).toBe(t.enabledHint));
+  const mic = async (state, shown) => {
+    page.send({ t: 'mic', state });
+    await vi.waitFor(() => expect(world.voiceState().mic.state).toBe(state));
+    await refreshed();
+    expect(words()).toBe(shown);
+  };
+  await mic('off', '');
+  await mic('on', t.enabledHint);
+  await mic('denied', '');
+  await mic('on', t.enabledHint);
+  // held to talk, with the microphone open all along
+  await world.webUi().invoke('voice', 'setMic', [{ mode: 'hold', openOnPress: false }]);
+  await refreshed();
+  expect(words()).toBe(t.enabledHint);
+  // opened by the held talk key only
   await world.webUi().invoke('voice', 'setMic', [{ mode: 'hold', openOnPress: true }]);
-  await vi.waitFor(() => expect(words()).toBe(t.enabledHintOnPress), { timeout: 5000 });
+  await refreshed();
+  expect(words()).toBe('');
   await world.webUi().invoke('voice', 'setMic', [{ mode: 'always' }]);
-  await vi.waitFor(() => expect(words()).toBe(t.enabledHint), { timeout: 5000 });
+  await refreshed();
+  expect(words()).toBe(t.enabledHint);
+  await world.webUi().invoke('voice', 'setEnabled', [false]);
+  await refreshed();
+  expect(words()).toBe(t.disabledHint);
 });
 
-it('gives the recognition service\'s address as its state\'s tooltip, and shows the microphone in use beside the choice', async () => {
-  const { row, t } = await mount({ engine: 'api', on: true, apiUrl: 'http://127.0.0.1:9/v1' });
-  await vi.waitFor(() => expect(world.voiceState().server).toMatchObject({ phase: 'running', url: expect.stringContaining('127.0.0.1:9') }));
-  await vi.waitFor(() => expect(row(t.server).querySelector('.pet-state').title).toBe(world.voiceState().server.url), { timeout: 5000 });
-  const page = await FakePage.open(new URL((await world.webUi().invoke('pet', 'state', [])).url).origin);
+it('names the microphone in use beside the choice only while the default device is chosen and open', async () => {
+  const { row, t, page } = await mountWithPage({ on: true });
+  const words = () => row(t.mic).querySelector('.pet-side').textContent;
   page.send({ t: 'mic', state: 'on', detail: 'USB microphone' });
-  await vi.waitFor(() => expect(row(t.mic).querySelector('.pet-side').textContent).toBe('USB microphone'), { timeout: 5000 });
-  await page.close();
+  await vi.waitFor(() => expect(words()).toBe('USB microphone'), { timeout: 5000 });
+  await world.webUi().invoke('voice', 'setMic', [{ deviceId: 'usb' }]);
+  await refreshed();
+  expect(words()).toBe('');
+  await world.webUi().invoke('voice', 'setMic', [{ deviceId: '' }]);
+  await refreshed();
+  expect(words()).toBe('USB microphone');
+  page.send({ t: 'mic', state: 'off' });
+  await vi.waitFor(() => expect(words()).toBe(''), { timeout: 5000 });
+});
+
+it('gives the recognition service\'s address as its state\'s tooltip', async () => {
+  const { row, t } = await mount({ engine: 'api', on: true, apiUrl: 'http://127.0.0.1:9/v1' });
+  await vi.waitFor(() => expect(row(t.server).querySelector('.pet-state').title).toBe('http://127.0.0.1:9/v1/audio/transcriptions'), { timeout: 5000 });
 });
