@@ -10,7 +10,8 @@ import { pricingEditor } from './pricing.ts';
 import type { Disposable } from 'cortico/web/shared/client-panel.ts';
 import { S } from './strings.ts';
 import { CHATGPT_TEXT, accountRow, signOutBeforeDelete } from '../../../features/chatgpt/index.ts';
-import { CHATGPT_MODULE } from 'cortico-provider-coo/src/vendors.ts';
+import { CHATGPT, COO_MODULE, chatgptEntry, isChatGPT, vendorName } from 'cortico-provider-coo/src/vendors.ts';
+import { LANGUAGE } from '../../../base/language.ts';
 import { SIGN_IN_PANEL } from 'cortico-provider-coo/src/connect.ts';
 
 export interface DetailController { dispose(): void; }
@@ -26,6 +27,10 @@ type Spec = NonNullable<Detail['entry']['spec']>;
 const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a save would write; `raw` only carries field text and never reaches the server. */
 const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
+/** The type field's value for a ChatGPT plan, which is Coo Pet Provider's module at the plan's base URL. */
+const CHATGPT_TYPE = `${COO_MODULE}:${CHATGPT.id}`;
+/** The type a connection is listed and edited as: ChatGPT for a ChatGPT plan's, the module's title for any other. */
+export const typeName = (kind: string, baseUrl: string | undefined, moduleTitle: string): string => (isChatGPT(kind, baseUrl) ? vendorName(CHATGPT, LANGUAGE) : moduleTitle);
 /** Protocol knobs the editor keeps under the protocol block; the rest of a module's scalars belong to its own sections. */
 const PROTOCOL_FIELDS = ['protocol', 'endpointPath', 'extraHeaders', 'extraBody'];
 /**
@@ -66,6 +71,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   const run = (work: () => Promise<unknown>, source?: HTMLElement) => {
     void work().catch(error => { if (!lifecycle.disposed) problem(source, String(error)); });
   };
+  /** The form is a ChatGPT plan's, signed in (its own section) where the others take an address and a key. */
+  const plan = () => isChatGPT(editing.entry.kind, editing.entry.baseUrl);
   /** Preview name for an unsaved connection; the server resolves secrets by it. */
   const identity = saved?.name ?? 'draft';
   /** The probe and the model list run on what the form holds, key included, before anything is saved. */
@@ -122,11 +129,10 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   };
   function endpointBlock(box: HTMLElement, section: Section) {
     const body = block(box, section, true);
-    field(body, 'baseUrl', S.url, editing.entry.baseUrl, value => { editing.entry.baseUrl = value; }, value => {
-      try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? null : S.required; } catch { return S.required; }
-    });
-    // a ChatGPT plan's endpoint is signed in (its own section) instead of taking a key
-    if (editing.entry.kind !== CHATGPT_MODULE) {
+    if (!plan()) {
+      field(body, 'baseUrl', S.url, editing.entry.baseUrl, value => { editing.entry.baseUrl = value; }, value => {
+        try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? null : S.required; } catch { return S.required; }
+      });
       const key = field(body, 'key', S.key, editing.secretValue, value => { editing.secretValue = value; }, undefined, 'password');
       key.placeholder = saved?.secretConfigured !== 'none' && saved ? '••••••••' : S.keyEmpty;
     }
@@ -274,16 +280,18 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     basic.append(ui.msgline(S.nameHint));
     const selectedModule = modules.find(module => module.id === editing.entry.kind);
     if (saved) {
-      const module = ui.input({ value: selectedModule?.title ?? editing.entry.kind });
+      const module = ui.input({ value: typeName(editing.entry.kind, saved.entry.baseUrl, selectedModule?.title ?? editing.entry.kind) });
       module.readOnly = true;
       module.setAttribute('aria-label', S.module); module.classList.add('connection-module-readonly');
       basic.append(ui.field(S.module, module), ui.msgline(S.fixedModule));
     }
     else {
-      const select = ui.select({ value: editing.entry.kind, options: [{ value: '', label: '—' }, ...modules.map(module => ({ value: module.id, label: module.title }))],
-        onChange: kind => {
+      const select = ui.select({ value: plan() ? CHATGPT_TYPE : editing.entry.kind,
+        options: [{ value: '', label: '—' }, ...modules.flatMap(module => [{ value: module.id, label: module.title }, ...(module.id === COO_MODULE ? [{ value: CHATGPT_TYPE, label: vendorName(CHATGPT, LANGUAGE) }] : [])])],
+        onChange: type => {
+          const kind = type === CHATGPT_TYPE ? COO_MODULE : type;
           const module = modules.find(module => module.id === kind);
-          editing.entry = { kind, baseUrl: module?.defaultBaseUrl ?? '', spec: { model: '', thinking: module?.reasoningTiers[0]?.thinking ?? true, ...(module?.reasoningTiers[0]?.effort ? { reasoningEffort: module.reasoningTiers[0].effort } : {}) } };
+          editing.entry = { kind, baseUrl: type === CHATGPT_TYPE ? chatgptEntry().baseUrl : module?.defaultBaseUrl ?? '', spec: { model: '', thinking: module?.reasoningTiers[0]?.thinking ?? true, ...(module?.reasoningTiers[0]?.effort ? { reasoningEffort: module.reasoningTiers[0].effort } : {}) } };
           editing.raw = {}; change(); run(render);
         } });
       select.setAttribute('aria-label', S.module);
@@ -300,11 +308,11 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         const current = await get<Detail>(connectionPath(saved.name), opts);
         if (current.references.length) { await notice(ui, { title: S.remove, body: S.referenced + current.references.join(', ') }); return; }
         if (!(await ui.confirm({ title: S.remove, body: S.deleteConfirm, danger: true }))) return;
-        if (saved.entry.kind === CHATGPT_MODULE && current.revision === saved.revision) await signOutBeforeDelete(saved.name, lifecycle.signal);
+        if (isChatGPT(saved.entry.kind, saved.entry.baseUrl) && current.revision === saved.revision) await signOutBeforeDelete(saved.name, lifecycle.signal);
         await post(connectionPath(saved.name) + '/delete', { expectedRevision: saved.revision }, opts); await options.deleted();
       }, ev.currentTarget as HTMLElement) }));
       // a copy of a ChatGPT connection would share its refresh token, which each refresh replaces
-      if (saved.entry.kind !== CHATGPT_MODULE) actions.append(ui.button(S.duplicate, { onClick: ev => run(() => options.duplicate({ original: null, copyFrom: { name: saved.name, revision: saved.revision }, name: (validateProviderName(saved.name) ? 'Connection' : saved.name) + '-Copy', entry: structuredClone(saved.entry), secretValue: '', raw: {} }), ev.currentTarget as HTMLElement) }));
+      if (!isChatGPT(saved.entry.kind, saved.entry.baseUrl)) actions.append(ui.button(S.duplicate, { onClick: ev => run(() => options.duplicate({ original: null, copyFrom: { name: saved.name, revision: saved.revision }, name: (validateProviderName(saved.name) ? 'Connection' : saved.name) + '-Copy', entry: structuredClone(saved.entry), secretValue: '', raw: {} }), ev.currentTarget as HTMLElement) }));
     }
     cancel = ui.button(S.cancel, { onClick: () => run(() => options.cancelled()) });
     cancel.hidden = !!saved && !dirty();
@@ -318,6 +326,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const ownSections = selectedModule.sections.some(section => !section.builtin);
     const pending: Array<{ section: Section; host: HTMLElement }> = [];
     for (const section of selectedModule.sections) {
+      // the sign-in section is a ChatGPT plan's alone
+      if (editing.entry.kind === COO_MODULE && section.id === SIGN_IN_PANEL && !plan()) continue;
       const box = ui.h('div', 'connection-step'); flow.append(box);
       switch (section.builtin) {
         case 'connection-endpoint': endpointBlock(box, section); break;
@@ -328,9 +338,9 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         case 'connection-pricing': pricingBlock(box, section); break;
         case 'connection-protocol': protocolBlock(box, section, groups); break;
         default:
-          // the ChatGPT module's sign-in section is drawn here; it ships no browser bundle
-          if (editing.entry.kind === CHATGPT_MODULE && section.id === SIGN_IN_PANEL)
-            block(box, section, true).append(saved ? accountRow(ui, saved.name, lifecycle.signal) : ui.msgline(CHATGPT_TEXT.saveFirst));
+          // a ChatGPT plan's sign-in section is drawn here; it ships no browser bundle
+          if (editing.entry.kind === COO_MODULE && section.id === SIGN_IN_PANEL)
+            block(box, section, true).append(saved && isChatGPT(saved.entry.kind, saved.entry.baseUrl) ? accountRow(ui, saved.name, lifecycle.signal) : ui.msgline(CHATGPT_TEXT.saveFirst));
           else pending.push({ section, host: block(box, section, true) });
       }
     }

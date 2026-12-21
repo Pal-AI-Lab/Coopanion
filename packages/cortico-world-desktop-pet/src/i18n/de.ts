@@ -211,6 +211,7 @@ const de: Translation<PetText> = {
     panels: {
       pet: { title: 'Desktop-Haustier', description: 'Das Fenster, das Outfit und die Fenster-Laufzeit.' },
       voice: { title: 'Spracheingabe', description: 'Erkennungs-Engine, Eingangspegel und was gehört wurde.' },
+      alarms: { title: 'Wecker', description: 'Wecker, die Coo gestellt hat. Coo erfährt es, wenn du hier einen löschst.' },
     },
     envPrompt: { title: 'Desktop-Haustier-Umgebung', description: 'Beschreibt den Körper des Haustiers, die Tools und die Eingabeereignisse.' },
     vars: {
@@ -395,6 +396,23 @@ const de: Translation<PetText> = {
     level: 'Eingangspegel',
     thresholdHint: 'Nur Schall, der lauter als dieser Strich ist, zählt als Sprache; spricht jemand anderes so laut wie du, wird das auch erkannt',
     noResults: 'Noch nichts erkannt',
+  },
+
+  alarms: {
+    setAt: 'Gestellt am',
+    daily: 'Täglich',
+    empty: 'Coo hat keine Wecker gestellt.',
+    remove: 'Löschen',
+    confirmTitle: (when) => `Wecker für ${when} löschen?`,
+    failed: (msg) => `Löschen fehlgeschlagen: ${msg}`,
+    loadFailed: (msg) => `Laden fehlgeschlagen: ${msg}`,
+    search: 'Notiz oder Uhrzeit suchen',
+    noMatch: 'Kein Wecker passt.',
+    perPage: 'Pro Seite',
+    shown: (from: number, to: number, total: number) => `${from}–${to} von ${total}`,
+    prevPage: '‹ Zurück',
+    nextPage: 'Weiter ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

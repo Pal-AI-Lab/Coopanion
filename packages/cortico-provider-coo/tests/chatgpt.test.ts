@@ -10,18 +10,18 @@ import { connect } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dryMountProvider } from 'cortico/extensions/dry-mount.ts';
 import { GenerationError } from 'cortico/core/generation.ts';
 import { nullLogger } from 'cortico/core/util.ts';
 import type { BlobRef, LLMProviderEntry, Logger } from 'cortico/core/types.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
 import { functionCall, functionResult, message } from 'cortico/protocol/open-responses/context.ts';
 import { ProviderRegistry } from 'cortico/providers/registry.ts';
-import { CHATGPT_PROVIDER, SIGN_IN_PANEL, chatgptModule, usageLimited, USAGE_LIMIT } from '../src/index.ts';
+import COO, { SIGN_IN_PANEL, chatgptPlan, cooModule, usageLimited, USAGE_LIMIT } from '../src/index.ts';
 import { CHATGPT_RESOURCE, CHATGPT_SCOPES, PLAN_SCOPE, accountAt, readStored, type ChatGPTService } from '../src/chatgpt/auth.ts';
 import { TOOL_NAMESPACE } from '../src/chatgpt/client.ts';
 import { connectChatGPT, type WebUiCall } from '../src/connect.ts';
 import { cooText } from '../src/strings.ts';
+import { CHATGPT, VENDORS, chatgptEntry, siteOf } from '../src/vendors.ts';
 
 const CLIENT = 'oaiapp_test';
 const KEY = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -87,8 +87,13 @@ async function authServer(opts: { scope?: string; signWith?: KeyObject; refreshE
   return { issuer, seen, authorized };
 }
 
-const entry = (baseUrl = 'http://127.0.0.1:9/v1'): LLMProviderEntry => ({
-  kind: 'chatgpt', baseUrl, spec: { model: 'm', thinking: true, reasoningEffort: 'high' }, multimodal: true,
+/** The base URL that makes an endpoint the plan's. */
+const PLAN_URL = siteOf(CHATGPT, 'cn').baseUrl;
+/** OpenAI's own API, where a key endpoint and the plan's requests both go. */
+const OPENAI_URL = siteOf(VENDORS.find((v) => v.id === 'openai')!, 'cn').baseUrl;
+
+const entry = (baseUrl = PLAN_URL): LLMProviderEntry => ({
+  kind: chatgptEntry().kind, baseUrl, spec: { model: 'm', thinking: true, reasoningEffort: 'high' }, multimodal: true,
 });
 
 function recordingLog(): Logger & { warns: string[] } {
@@ -99,13 +104,13 @@ function recordingLog(): Logger & { warns: string[] } {
 /** The fake services, with the Responses API at `api`. */
 const svc = (issuer: string, api = 'http://127.0.0.1:9/v1'): ChatGPTService => ({ issuer, api, appName: 'Test App' });
 
-/** The module as the app registers it, against `service`, with one endpoint `chatgpt` under a fresh directory. */
-function setup(service: ChatGPTService, baseUrl?: string, log: Logger = nullLogger()) {
+/** The module as the app registers it, its plan against `service`, with one ChatGPT endpoint `chatgpt` under a fresh directory. */
+function setup(service: ChatGPTService, log: Logger = nullLogger()) {
   const root = mkdtempSync(join(tmpdir(), 'chatgpt-'));
   const dir = join(root, 'chatgpt');
   mkdirSync(dir);
-  const module = chatgptModule(service, () => root);
-  const e = entry(baseUrl);
+  const module = cooModule(chatgptPlan(service, () => root));
+  const e = entry();
   const create = () => module.create('chatgpt', e, { stateDir: dir, secret: () => '', readBlob: () => null, keepThinking: () => true, log });
   const console = module.webUi!({ language: 'en', entries: () => [{ name: 'chatgpt', entry: e }], instance: create, save: () => {} });
   const invoke = <T>(method: string) => console.invoke!(SIGN_IN_PANEL, method, ['chatgpt']) as Promise<T>;
@@ -129,8 +134,22 @@ const callback = (url: string, params: Record<string, string>) => {
 };
 
 describe('Sign in with ChatGPT', () => {
-  it('passes the provider dry mount', () => {
-    expect(dryMountProvider(CHATGPT_PROVIDER, { scratchDir: mkdtempSync(join(tmpdir(), 'chatgpt-dry-')) }).failures).toEqual([]);
+  it('an endpoint at OpenAI\'s own address, where the plan\'s requests go, takes a key: only the plan\'s base URL makes one the plan\'s', async () => {
+    const auth = await authServer();
+    const { module, invoke } = setup(svc(auth.issuer));
+    const keyed = entry(OPENAI_URL);
+    // with nothing signed in, the plan's endpoint is not ready and the key endpoint is
+    expect(module.availability!('chatgpt', entry(), 'en').ready).toBe(false);
+    expect(module.availability!('openai', keyed, 'en')).toEqual({ ready: true });
+    // the protocol is a key endpoint's to choose
+    expect(module.config!('chatgpt', entry(), 'en')).toEqual([]);
+    expect(module.config!('openai', keyed, 'en')).toHaveLength(1);
+    const create = () => module.create('openai', keyed, { stateDir: mkdtempSync(join(tmpdir(), 'openai-')), secret: () => '', readBlob: () => null, keepThinking: () => true, log: nullLogger() });
+    expect(create().control).toBeUndefined();
+    // the sign-in methods answer for a ChatGPT endpoint only
+    const console = module.webUi!({ language: 'en', entries: () => [{ name: 'openai', entry: keyed }], instance: create, save: () => {} });
+    await expect(console.invoke!(SIGN_IN_PANEL, 'state', ['openai'])).rejects.toThrow('Unknown ChatGPT endpoint');
+    expect(await invoke<State>('state')).toMatchObject({ signedIn: false, phase: 'idle' });
   });
 
   it('registers on the first sign-in, exchanges the code with its PKCE verifier, and signs in again under the issued client id', async () => {
@@ -140,7 +159,8 @@ describe('Sign in with ChatGPT', () => {
     expect(console.panels?.map((p) => p.id)).toContain(SIGN_IN_PANEL);
     writeFileSync(join(dir, '.env'), 'OTHER_KEY=kept\n');
     expect(module.availability!('chatgpt', entry(), 'en')).toEqual({ ready: false, reason: cooText('en').chatgpt.signedOut });
-    expect(module.normalize!(entry('https://elsewhere.example/v1')).baseUrl).toBe('http://127.0.0.1:9/v1');
+    // the stored address is the plan's and no protocol can be chosen for it
+    expect(module.normalize!({ ...entry(`${PLAN_URL}/v1`), options: { protocol: 'chat' } })).toMatchObject({ baseUrl: PLAN_URL, options: {} });
 
     const { url } = await invoke<{ url: string }>('signIn');
     expect(url.startsWith(`${auth.issuer}/api/accounts/authorize?`)).toBe(true);
@@ -285,8 +305,8 @@ const LIMITED = sse([
 async function signedInEndpoint(api: (req: IncomingMessage, res: ServerResponse, body: Record<string, unknown> | null) => void, log: Logger = nullLogger()) {
   const auth = await authServer();
   const baseUrl = await listen((req, res, raw) => api(req, res, raw ? JSON.parse(raw) as Record<string, unknown> : null));
-  // the endpoint's own base URL points elsewhere: requests go to the service's API all the same
-  const s = setup(svc(auth.issuer, `${baseUrl}/v1`), 'http://127.0.0.1:9/v1', log);
+  // the endpoint's base URL names the plan: requests go to the service's API
+  const s = setup(svc(auth.issuer, `${baseUrl}/v1`), log);
   writeFileSync(join(s.dir, '.env'), `CHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=${Date.now() + 3_600_000}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
   return { ...s, auth };
 }
@@ -451,7 +471,7 @@ describe('connecting a ChatGPT plan through the WebUI routes', () => {
       if (path.endsWith('/signIn')) return { url: 'https://auth.example/authorize?x=1' };
       if (path.endsWith('/state')) return waiting-- > 0 ? { phase: 'waiting', signedIn: false } : { ...final, signedIn: final.phase === 'done', models };
       if (path.endsWith('/test')) return { ok: true, elapsedMs: 7 };
-      if (body === undefined) return { name: 'chatgpt', entry: { kind: 'chatgpt', spec: { model: 'old-model' } }, revision: 'r1' };
+      if (body === undefined) return { name: 'chatgpt', entry: { ...chatgptEntry('old-model') }, revision: 'r1' };
       return {};
     }) as WebUiCall;
     return { call, calls };
@@ -463,12 +483,12 @@ describe('connecting a ChatGPT plan through the WebUI routes', () => {
     const r = await connectChatGPT(call, (url) => opened.push(url), { pollMs: 1 });
     expect(r).toMatchObject({ ok: true, ms: 7 });
     expect(opened).toEqual(['https://auth.example/authorize?x=1']);
-    const route = `/api/webui/providers/${encodeURIComponent('llm:chatgpt')}/panels/chatgpt`;
+    const route = `/api/webui/providers/${encodeURIComponent(`llm:${COO.id}`)}/panels/${SIGN_IN_PANEL}`;
     expect(calls.map(([path]) => path)).toEqual([
       '/api/providers', '/api/providers', `${route}/signIn`, `${route}/state`, `${route}/state`, `${route}/state`,
       '/api/providers/chatgpt', '/api/providers/chatgpt/save', '/api/providers/chatgpt/test', '/api/providers/chatgpt/activate', '/api/run/resume',
     ]);
-    expect(calls[1]![1]).toMatchObject({ name: 'chatgpt', entry: { kind: 'chatgpt' } });
+    expect(calls[1]![1]).toMatchObject({ name: 'chatgpt', entry: { kind: COO.id, baseUrl: PLAN_URL } });
     expect(calls[1]![1]).not.toHaveProperty('secretValue');
     expect(calls[2]![1]).toEqual({ args: ['chatgpt'] });
     expect(calls[7]![1]).toMatchObject({ entry: { spec: { model: 'plan-model' } }, expectedRevision: 'r1' });
