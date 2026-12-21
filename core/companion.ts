@@ -22,6 +22,9 @@
  * The settings window's colours follow the pet's look (`console-theme.ts`) whenever the dressing page
  * saves one; a start keeps the saved scheme.
  *
+ * The bot is the definition `cortico-bot-coo` exports, under Cormini's id, with Coopanion's own settings
+ * (`companionGroup`) added to its defaults and its config groups.
+ *
  * First start writes the files in `seed.ts`; after that every value is the operator's, edited in
  * the console. While the active endpoint has no key, event delivery starts paused. The first start
  * runs the introduction (`guide.ts`) in the pet's bubble, the key box included; after it, the pet
@@ -44,12 +47,12 @@
  */
 import { readdirSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import type { BotDefinition } from 'cortico/bot.ts';
 import { createBot } from 'cortico/bot.ts';
 import { announceDataDir, consumeBootFlags } from 'cortico/boot.ts';
 import type { WakeBus } from 'cortico/core/bus.ts';
-import { getByPath, type ConfigGroup } from 'cortico/core/config-schema.ts';
+import { getByPath, personaConfigGroups, type ConfigGroup } from 'cortico/core/config-schema.ts';
 import { LANGUAGES, LANGUAGE_NAMES, isLanguage, type Language } from 'cortico/core/language.ts';
 import { GenerationError } from 'cortico/core/generation.ts';
 import { secretReader } from 'cortico/core/secrets.ts';
@@ -71,11 +74,8 @@ import { NOTICE_ID, noticeDefinition, type NoticeWorld } from './notice.ts';
 import { coreText } from './i18n/index.ts';
 import { petToolDescriber } from './pet-status.ts';
 import { appLanguage, modelLanguage, replyLanguage } from './language.ts';
-import { CONSOLE_PORT, DEPLOYMENT, DISPLAY_NAME, followLanguage as followPersonaLanguage, personaOf, seed } from './seed.ts';
-import { coopanionPersona, type CoopanionPersona } from './persona.ts';
-import type { Cormini } from '../vendor/cortico/bots/cormini/persona/persona.ts';
-import type { contextStageConfigGroup } from '../vendor/cortico/bots/cormini/persona/config.ts';
-import type { CorminiConfig } from '../vendor/cortico/bots/cormini/index.ts';
+import COO_BOT, { DISPLAY_NAME, followLanguage as followPersonaLanguage, personaOf, type CooConfig, type CoopanionPersona } from 'cortico-bot-coo';
+import { DEPLOYMENT, seed } from './seed.ts';
 import { crashFields, describeEndpoint, publicExtensionName, Telemetry, type Counter } from './telemetry.ts';
 import { AUTO_UPDATE_DEFAULT, autoUpdateProperties, watchAutoUpdate, type UpdateConfig } from './update-settings.ts';
 
@@ -412,21 +412,6 @@ async function introduce(deps: GuideDeps, run: (deps: GuideDeps) => Promise<void
   await askForKey(deps, keySet, talked, first ? ASK_AFTER_GUIDE_MS : 0);
 }
 
-/** Cormini's bot definition, its Persona class and its context config group by language, from the staged Cortico. */
-async function cormini() {
-  const load = <T>(...path: string[]) => import(pathToFileURL(join(repoRoot(), 'bots', 'cormini', ...path)).href) as Promise<T>;
-  const [definition, persona, config] = await Promise.all([
-    load<{ default: BotDefinition<CorminiConfig> }>('index.ts'),
-    load<{ Cormini: typeof Cormini }>('persona', 'persona.ts'),
-    load<{ contextStageConfigGroup: typeof contextStageConfigGroup }>('persona', 'config.ts'),
-  ]);
-  return {
-    definition: definition.default,
-    Persona: coopanionPersona(persona.Cormini),
-    contextGroup: (language: Language) => config.contextStageConfigGroup('cormini', language),
-  };
-}
-
 export async function main(): Promise<void> {
   let pet: DesktopPetWorld | null = null;
   /** Set once the bot exists; the pet's menu reads it only after the pet page connects. */
@@ -504,53 +489,25 @@ export async function main(): Promise<void> {
   });
   /** Coopanion's config group; the console reads this object, retitled in place when the app language changes. */
   const settingsGroup = companionGroup('zh');
-  const base = await cormini();
   /** Coo's Persona, once the bot is built. */
   let coo: CoopanionPersona | null = null;
-  const definitionBase: BotDefinition<CorminiConfig & UpdateConfig> = {
-    ...base.definition,
-    declares: [CONSOLE.id, DESKTOP_PET.id, NOTICE.id],
-    // Cormini's tools under the same names; the memory differs by PARTNER.md and the version history
-    describe: {
-      tools: base.definition.describe?.tools ?? [],
-      memory: {
-        form: {
-          zh: '工作区目录里的文本文件,有 Git 时每次改动存为一个版本;CONSTITUTION.md、PARTNER.md 与文件清单进系统前缀,其余按需用文件工具读写。',
-          en: 'Text files in a workspace directory, each change kept as a version where Git is available; CONSTITUTION.md, PARTNER.md and the file listing are in the system prefix, the rest is read and written with the file tools.',
-        },
-      },
-    },
+  const definitionBase: BotDefinition<CooConfig & UpdateConfig> = {
+    ...COO_BOT,
+    // Cormini's id: Cortico builds and serves Cormini's panel bundle under it
+    id: 'cormini',
     defaults: () => ({
-      ...base.definition.defaults(),
-      displayName: DISPLAY_NAME,
-      web: { port: CONSOLE_PORT, theme: 'mint' },
-      // Cormini's 6/12 end a computer-use task partway through; 20/40 are the caps the desktop-pet
-      // e2e harnesses give their persona
-      rounds: { soft: 20, hard: 40 },
-      context: { ...base.definition.defaults().context, maxTokens: 128_000, keepRatio: 0.25 },
+      ...COO_BOT.defaults(),
       companion: { telemetry: true, contextRing: false, autoUpdate: AUTO_UPDATE_DEFAULT },
     }),
-    // Cormini's own build with Coo's Persona class; the workspace is snapshotted before Coo can write to it
+    // the bot package's build, with Coopanion's settings after the Persona's own
     build: (loaded, worlds) => {
-      const cfg = loaded.config;
-      const persona = new base.Persona({
-        memoryDir: loaded.memoryDir,
-        context: () => cfg.context,
-        rounds: { ...cfg.rounds },
-        worlds,
-        orientationOverrideFile: join(loaded.rootDir, 'prompts', 'ORIENTATION.md'),
-        firstTurnDir: join(loaded.rootDir, 'prompts'),
-        tickDelayMs: () => (cfg.tick.intervalMinutes === null ? null : cfg.tick.intervalMinutes * 60_000),
-      });
-      persona.snapshot(APP_VERSION);
-      coo = persona;
+      const parts = COO_BOT.build(loaded, worlds);
+      coo = parts.persona;
       return {
-        persona,
-        onStart: () => persona.startRhythm(),
-        onStop: () => persona.stopRhythm(),
+        ...parts,
         webUi: {
-          configGroups: (language) => [base.contextGroup(language), settingsGroup],
-          status: () => ({ context: { maxTokens: cfg.context.maxTokens, softRatio: cfg.context.softRatio } }),
+          ...parts.webUi,
+          configGroups: (language) => [...personaConfigGroups(parts.webUi?.configGroups, language), settingsGroup],
           configOptions: (kind) => (kind === LANGUAGE_OPTIONS ? LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] })) : []),
         },
       };
