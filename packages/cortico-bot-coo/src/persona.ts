@@ -89,11 +89,13 @@ function gitCall(dir: string, args: string[]): [string[], { cwd: string; env: No
 /** Takes `blobs/` out of the repository and leaves the files: a workspace may have committed it before it was ignored. */
 const UNTRACK = ['rm', '-r', '--cached', '--quiet', '--ignore-unmatch', '--', IGNORED];
 
-/** Adds `blobs/` to the workspace's `.gitignore` when it is not there. */
-function ignoreBlobs(dir: string): void {
+/** Adds `blobs/` to the workspace's `.gitignore`; false when it was there already. */
+function ignoreBlobs(dir: string): boolean {
   const ignore = join(dir, '.gitignore');
   const lines = existsSync(ignore) ? readTextFile(ignore).split(/\r?\n/) : [];
-  if (!lines.includes(IGNORED)) appendFileSync(ignore, `${lines.length && lines.at(-1) !== '' ? '\n' : ''}${IGNORED}\n`, 'utf8');
+  if (lines.includes(IGNORED)) return false;
+  appendFileSync(ignore, `${lines.length && lines.at(-1) !== '' ? '\n' : ''}${IGNORED}\n`, 'utf8');
+  return true;
 }
 
 /** Whether `arrangePartner` would move anything in `dir`. */
@@ -247,9 +249,8 @@ ${super.partnerDoc() || `(${PARTNER_FILE} is empty.)`}`;
       const tag = SNAPSHOT_TAG(version);
       const known = await git('tag', '--list', tag) !== '';
       this.gitRuns = true;
-      ignoreBlobs(this.memoryDir);
-      // a workspace this version has started in had blobs/ taken out then
-      if (!known) await git(...UNTRACK);
+      // while it stayed ignored since this version's first start, blobs/ cannot have come back in
+      if (ignoreBlobs(this.memoryDir) || !known) await git(...UNTRACK);
       await git('add', '-A');
       if (await git('status', '--porcelain') !== '') await git(...as, 'commit', '-m', known ? START_COMMIT : `checkpoint「${tag}」`);
       if (!known) await git(...as, 'tag', '-a', tag, '-m', TAG_MESSAGE(version));

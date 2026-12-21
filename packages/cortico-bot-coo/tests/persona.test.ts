@@ -64,6 +64,12 @@ describe.skipIf(!gitInstalled())('Coo’s workspace history', () => {
     await p.snapshot('1.0.1');
     expect(git(dir, 'tag', '--list').split('\n').filter((t) => t === SNAPSHOT_TAG('1.0.1'))).toHaveLength(1);
     expect(git(dir, 'status', '--porcelain')).toBe('');
+    // blobs/ taken off the ignore list and committed since: out again at the next start, the version being the same
+    writeFileSync(join(dir, '.gitignore'), '');
+    git(dir, 'add', '-A');
+    git(dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', 'blob again');
+    await p.snapshot('1.0.1');
+    expect(git(dir, 'ls-files')).not.toContain('blobs/cat.png');
   });
 
   it('tags the workspace as the version found it, though Coo writes before the snapshot is done', async () => {
