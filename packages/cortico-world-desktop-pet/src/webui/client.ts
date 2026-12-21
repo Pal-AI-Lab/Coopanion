@@ -254,7 +254,7 @@ const voicePanel: WebUiPanel = {
 
     const serverRow = settingRow(ui, t.server);
     const serverState = stateTag(ui);
-    // one of the two, as the service stands
+    // one of the two, as the service stands; both after an error: start it again, or keep it stopped
     const btnStart = ui.button(t.start, { size: 'sm' });
     const btnStop = ui.button(t.stop, { size: 'sm' });
     for (const b of [btnStart, btnStop]) b.classList.add('pet-action');
@@ -341,10 +341,10 @@ const voicePanel: WebUiPanel = {
       const up = next.serviceEnabled && (sv?.phase === 'running' || sv?.phase === 'starting');
       const focused = document.activeElement;
       btnStart.hidden = up;
-      btnStop.hidden = !up;
+      btnStop.hidden = !up && !(next.serviceEnabled && sv?.phase === 'error');
       // the button shown in place of the one pressed keeps the keyboard's focus
-      if (focused === btnStart && up) btnStop.focus();
-      else if (focused === btnStop && !up) btnStart.focus();
+      if (focused === btnStart && btnStart.hidden) btnStop.focus();
+      else if (focused === btnStop && btnStop.hidden) btnStart.focus();
       btnStart.disabled = btnStop.disabled = !next.enabled;
 
       const m = next.model;
