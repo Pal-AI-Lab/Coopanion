@@ -1,8 +1,8 @@
 /**
  * The app's Core process: Cormini as the Persona, the console and desktop-pet Worlds, Coo Pet
- * Provider (DeepSeek and the other model services Coo offers) and its `chatgpt` module (a ChatGPT plan,
- * signed in) next to Cortico's built-in providers, and Worlds or providers installed from npm through
- * the console's extension page.
+ * Provider (DeepSeek and the other model services Coo offers, and a ChatGPT plan, signed in) next to
+ * Cortico's built-in providers, and Worlds or providers installed from npm through the console's
+ * extension page.
  *
  * The desktop-pet World is wired to the app: the header of the pet's right-click menu pauses and
  * resumes the run, opens the settings window and quits the app, as the console's rail foot does.
@@ -66,7 +66,7 @@ import { withWorlds, type WorldDefinition, type WorldSection } from 'cortico/wor
 import { InstanceLockedError } from 'cortico/core/instance-lock.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialogHandle } from 'cortico-world-desktop-pet';
-import COO, { CHATGPT, CHATGPT_PROVIDER, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
+import COO, { CHATGPT, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
 import { bundledWebUiAssets } from './bundled-panels.ts';
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
@@ -82,7 +82,7 @@ import { AUTO_UPDATE_DEFAULT, autoUpdateProperties, watchAutoUpdate, type Update
 function hasKey(config: CoreConfig): boolean {
   const entry = config.providers[config.activeProvider];
   if (!entry) return false;
-  if (entry.kind === CHATGPT_PROVIDER.id) return signedIn(join(providersRoot(), config.activeProvider));
+  if (entry.kind === COO.id && vendorOf(entry.baseUrl) === CHATGPT) return signedIn(join(providersRoot(), config.activeProvider));
   if (!entry.secret) return true;
   return secretReader(join(providersRoot(), config.activeProvider, '.env'))(entry.secret) !== '';
 }
@@ -194,15 +194,12 @@ function countUse(core: Core<CoreConfig>, config: CoreConfig, telemetry: Telemet
   usageLog.append = (rec: UsageRecord) => {
     // the endpoint the try went to; usage a World reports has no try and goes under the active one
     const endpoint = config.providers[rec.attempt?.origin.instance ?? config.activeProvider];
-    telemetry.usage(describeEndpoint(endpoint, rec.model, endpointVendor(endpoint)), {
+    telemetry.usage(describeEndpoint(endpoint, rec.model, vendorOf), {
       promptTokens: rec.promptTokens, completionTokens: rec.completionTokens, cacheHitTokens: rec.cacheHitTokens, attempt: rec.attempt,
     });
     append(rec);
   };
 }
-
-/** Reads an endpoint's service for the statistics: a ChatGPT plan by its module, the others by base URL. */
-const endpointVendor = (entry: { kind: string } | undefined) => (url: string | undefined) => (entry?.kind === CHATGPT_PROVIDER.id ? CHATGPT : vendorOf(url));
 
 /** Model requests failed in a row before the pet says so: Cortico's own alert threshold (`STALL_ALERT_THRESHOLD` in src/core/loop.ts), where the run of failures only reaches the log. */
 const FAILURES_BEFORE_HINT = 5;
@@ -346,7 +343,7 @@ function countFiles(dir: string, cap = 10_000): number {
 function snapshotOf(config: CoreConfig, workspace: string, git: () => boolean): Record<string, unknown> {
   const at = (path: string) => getByPath(config as unknown as Record<string, unknown>, path) ?? null;
   const active = config.providers[config.activeProvider];
-  const endpoint = describeEndpoint(active, active?.spec?.model ?? '', endpointVendor(active));
+  const endpoint = describeEndpoint(active, active?.spec?.model ?? '', vendorOf);
   return {
     vendor: endpoint.vendor,
     model: endpoint.model,
@@ -513,9 +510,10 @@ export async function main(): Promise<void> {
   // extension providers must be registered before endpoints are resolved
   const extensions = await loadExtensions(repoRoot(), {
     reserved: [...bundled.map((w) => w.id), MERGED_WORLD],
-    reservedProviders: [...providerModules.map((m) => m.id), COO.id, CHATGPT_PROVIDER.id],
+    // `chatgpt` was Coo Pet Provider's second module up to 0.2.28; an installed package of that id stays refused
+    reservedProviders: [...providerModules.map((m) => m.id), COO.id, CHATGPT.id],
   });
-  registerProviderModules([COO, CHATGPT_PROVIDER, ...extensions.providers]);
+  registerProviderModules([COO, ...extensions.providers]);
   extensions.webUiAssets.push(...bundledWebUiAssets([
     { id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
   ]));
