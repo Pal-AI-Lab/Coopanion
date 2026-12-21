@@ -11,6 +11,7 @@ const { createConsoleUi } = await import('../console/base/ui/index.ts');
 const { Lifecycle } = await import('../console/base/lifecycle.ts');
 const { Router } = await import('../console/base/router.ts');
 const { mountExtensionContent, parseInstallInput, arrangeHits, restartOutcome, osAllowed } = await import('../console/advanced/features/extensions/index.ts');
+const { BUILTIN_PACKAGES } = await import('../core/builtin-list.ts');
 const { mountWorlds } = await import('../console/advanced/features/worlds/index.ts');
 const { worldLibrary } = await import('../console/advanced/features/worlds/library.ts');
 const { mountProviders } = await import('../console/advanced/features/providers/index.ts');
@@ -910,6 +911,48 @@ describe('provider page tabs', () => {
     expect(market.querySelector('.extension-get').getAttribute('aria-label')).toBe('已安装');
     expect(market.querySelector('.extension-restart').hidden).toBe(false);
   });
+  describe('a built-in package', () => {
+    const [{ name, kind, id }] = BUILTIN_PACKAGES;
+    const pkg = { name, spec: '1.0.0', version: '1.0.0', installedVersion: '1.0.0', kind, api: 6, webUiClient: false, webUi: 'none', loaded: true, worldId: id, label: '自带的供应商', description: '甲', state: 'loaded' };
+    const hit = { ...HITS.hits[0], kind, name, version: '1.1.0' };
+    const newer = { updates: [{ name, installedVersion: '1.0.0', latestVersion: '1.1.0', problems: [] }], errors: [] };
+    const openCard = async (list) => {
+      stub({ list: { ...LIST, extensions: list }, hits: { hits: [hit] }, updates: newer });
+      const { ctx, root } = await openProviders({ extensions: true, restart: true });
+      await navigate(ctx, 'market');
+      const cards = root.querySelectorAll('.provider-market .extension-market-card');
+      expect(cards).toHaveLength(1);
+      return cards[0];
+    };
+    it('is installed and marked built in on its market card, which offers the newer version on npm neither there nor in its details', async () => {
+      const card = await openCard([pkg]);
+      expect(card.querySelector('.extension-get').getAttribute('aria-label')).toBe(extensionStrings.alreadyInstalled);
+      expect(card.querySelector('.extension-card-byline').textContent).toContain(extensionStrings.builtin);
+      card.querySelector('.extension-get').click(); await flush();
+      const drawer = document.querySelector('.extension-detail');
+      expect(drawer.querySelector('.extension-detail-sub').textContent).toBe(extensionStrings.builtin);
+      expect(drawer.querySelector('.extension-get')).toBeNull();
+      expect(buttons(drawer).map(b => b.textContent.trim())).not.toContain(extensionStrings.remove);
+      expect(drawer.querySelector('.extension-version-action')).toBeNull();
+    });
+    it('keeps the one installed card when the app registered its own copy in place of the package', async () => {
+      const own = { ...pkg, name: `builtin:${kind}:${id}`, spec: 'builtin', builtin: true };
+      const card = await openCard([own, { ...pkg, loaded: false, state: 'failed', reason: 'id 已被占用' }]);
+      expect(card.dataset.name).toBe(name);
+      expect(card.querySelector('.extension-get').getAttribute('aria-label')).toBe(extensionStrings.alreadyInstalled);
+      expect(card.textContent).not.toContain(extensionStrings.stateFailed);
+    });
+    it('refuses another version typed into the install box', async () => {
+      stub({ list: { ...LIST, extensions: [pkg] }, hits: { hits: [hit] } });
+      const { ctx, root } = await openProviders({ extensions: true, restart: true });
+      await navigate(ctx, 'market');
+      const input = root.querySelector('.world-manual input');
+      input.value = `${name}@0.9.0`; input.dispatchEvent(new Event('input'));
+      root.querySelector('.extension-manual-install').click(); await flush();
+      expect(calls.some(call => call.url === '/api/extensions/install')).toBe(false);
+      expect(document.body.textContent).toContain(extensionStrings.builtinNote);
+    });
+  });
   it('restores the catalog scroll when search finishes while Settings is visible', async () => {
     stub(); const fetch = globalThis.fetch; let finish;
     vi.stubGlobal('fetch', (url, init) => String(url).startsWith('/api/extensions/search') ? new Promise(resolve => { finish = resolve; }) : fetch(url, init));
@@ -1610,7 +1653,7 @@ describe('World library and catalog', () => {
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     const remove = [...root.querySelectorAll('.world-blade')].find(item => item.dataset.key === 'world:builtin').querySelector('.iobtn-remove');
     expect(remove.getAttribute('aria-disabled')).toBe('true');
-    expect(remove.title).toBe('随 Coopanion 提供，不能单独删除。');
+    expect(remove.title).toBe(extensionStrings.builtinNote);
     remove.click(); await flush();
     expect(document.querySelector('.modal')).toBeNull();
   });

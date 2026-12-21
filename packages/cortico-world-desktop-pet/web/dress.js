@@ -1,7 +1,8 @@
 /**
  * Dressing page: the body (a figure pack, src/packs.ts; Coo is one); for Coo the palette, four accessory slots
  * and their color channels, for another pack a row per dress-up axis of its manifest; with a live preview
- * of the body run as on the desktop (body-host.js).
+ * of the body run as on the desktop (body-host.js), or for an installed pack the pet window already runs, its
+ * picture until the person asks for the live one (`coverStands`).
  * Every change is saved through `POST /api/skin` (the dark/light switch through `POST /api/prefs`);
  * the World persists it and pushes it to the pet window. Changes made elsewhere arrive over
  * `/socket?role=dress`.
@@ -110,7 +111,44 @@ const loadPacks = () => Promise.all([fetch('/api/figures').then((r) => r.json())
 /** The preview's light in the picked body's colors (stage.js glowColor), the settings window's theme color when its pack names none. */
 const lightFor = (s) => setGlow(preview, glowColor(packs.find((p) => p.id === s.figure), s));
 loadPacks();
-let wanted = null, loading = null;
+let wanted = null;
+/** The body being loaded, `{ figure, stop }`; picking another figure cancels it. */
+let loading = null;
+/** Whether the pet window is on the desktop, as the World last said. */
+let onDesktop = false;
+/** The figure whose live preview the person asked for, by the cover's button or by dressing it; until another figure is picked. */
+let livePick = null;
+const cover = $('#cover'), coverImage = $('#coverImage');
+cover.querySelector('.cover-icon').innerHTML = ICONS.play;
+/**
+ * Whether `pack`'s own picture stands in for its body in look `s`: the pet window runs the same pack already, and a
+ * second copy loads all of it again. The picture shows the first option of every axis, so another look needs the body.
+ */
+function coverStands(pack, s) {
+  if (!onDesktop || !pack?.thumb || !pack.base.startsWith('/packs/') || livePick === pack.id) return false;
+  const picks = picksOf(pack, s.scheme);
+  return pack.axes.every((a) => picks[a.id] === a.options[0].id);
+}
+function showCover(pack) {
+  loading?.stop.abort();
+  loading = null;
+  body?.dispose();
+  body = null;
+  const src = pack.base + pack.thumb;
+  if (coverImage.getAttribute('src') !== src) coverImage.src = src;
+  cover.disabled = false;
+  cover.hidden = false;
+}
+function hideCover() {
+  cover.hidden = true;
+  coverImage.removeAttribute('src');
+}
+function goLive() {
+  livePick = skin.figure;
+  void showFigure(skin);
+}
+cover.addEventListener('click', goLive);
+coverImage.addEventListener('error', () => { hideCover(); goLive(); });
 /** The look last put on the preview's body, so only a change is animated. */
 let shownLook = null;
 /** The pet window's frame rate settings, which the preview draws by; the resting rate until the World's `init` brings them. */
@@ -125,7 +163,13 @@ function previewFailed(id, err) {
 }
 async function showFigure(s) {
   wanted = s.figure;
-  if (loading === s.figure) return;
+  if (livePick !== s.figure) livePick = null;
+  const listed = packs.find((p) => p.id === s.figure);
+  if (coverStands(listed, s)) { showCover(listed); return; }
+  if (loading?.figure === s.figure) return;
+  loading?.stop.abort();
+  loading = null;
+  const mine = { figure: s.figure, stop: new AbortController() }, { signal } = mine.stop;
   try {
     if (body?.pack === s.figure) {
       body.set({ skin: s });
@@ -136,36 +180,41 @@ async function showFigure(s) {
       if (s.figure !== 'coo') await body.setScheme(s.scheme, { fade: .4 });
       return;
     }
-    loading = s.figure;
-    const pack = packs.find((p) => p.id === s.figure) ?? (await (await fetch('/api/figures')).json()).find((p) => p.id === s.figure);
+    loading = mine;
+    cover.disabled = true;
+    const pack = listed ?? (await (await fetch('/api/figures')).json()).find((p) => p.id === s.figure);
+    if (signal.aborted) return;
     if (!pack) throw new Error(t('figure.notInstalled'));
+    if (coverStands(pack, skin)) { showCover(pack); return; }
     const was = body?.layout;
     const holder = {};
     const next = await loadBody({
-      layer: $('#figureLayer'), pack, theme, bounds: bounds(fitFor(pack)),
+      layer: $('#figureLayer'), pack, signal, theme, bounds: bounds(fitFor(pack)),
       start: { x: was?.x ?? preview.clientWidth / 2, facing: was?.facing, skin: s, scheme: s.scheme },
       onEvent: () => {},
       onSound: (name, kind, ...args) => { if (body === holder.body) sfx.play(name, kind, ...args); },
       onError: (err) => { if (body === holder.body) previewFailed(pack.id, err); },
     });
-    if (wanted !== s.figure) { next.dispose(); return; }
+    if (!next) return;
     holder.body = next;
-    // the theme may have arrived while the body was loading
+    // the theme may have arrived while the body was loading, and the old body walked
     next.set({ roam: 'calm', theme, motion: motionChoice });
-    const old = body;
+    const old = body, now = old?.layout;
+    if (now && now.x !== was?.x) next.place(now.x, now.facing);
     body = next;
+    hideCover();
     fitPack = pack; fitS = fitFor(pack);
     shownLook = JSON.stringify(s);
     if (old) {
       swapOut(old, preview);
-      swapIn(next, preview, next.layout ?? was);
+      swapIn(next, preview, now ?? next.layout);
       smoothFor(SWAP_MS);
     }
     sfx.usePack(pack.base, pack.sounds);
   } catch (err) {
     previewFailed(s.figure, err);
   } finally {
-    if (loading === s.figure) loading = null;
+    if (loading === mine) loading = null;
   }
   // a pick that came while the body was loading
   if (body?.pack === skin.figure && skin !== s) await showFigure(skin);
@@ -293,6 +342,7 @@ function renderFigure() {
       if (o.thumb) Object.assign(b.appendChild(el('img')), { src: pack.base + o.thumb, alt: '' });
       b.appendChild(el('span')).textContent = nameOf(o.name);
       b.addEventListener('click', () => {
+        livePick = pack.id;
         apply({ ...skin, scheme: schemeOf(pack, { ...picks, [axis.id]: o.id }) }, true);
         sfx.sparkle(); body?.cue('cheer'); body?.cue('bounce');
       });
@@ -639,7 +689,7 @@ const importDialog = (() => {
     const replacing = chosen.some(p => p.id === skin.figure);
     $('#saved').textContent = t('import.done', { names: chosen.map(p => nameOf(p.name)).join(t('import.nameSep')) }) + (replacing ? t('import.replacing') : '');
     sfx.sparkle();
-    if (replacing) { body?.dispose(); body = null; }
+    if (replacing) { body?.dispose(); body = null; hideCover(); }
     await loadPacks();
     if (replacing) void showFigure(skin);
   }
@@ -767,6 +817,8 @@ function connect() {
   const ws = new WebSocket(`ws://${location.host}/socket?role=dress`);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
+    /** The pet window came onto the desktop or left it. */
+    let cameOrWent = false;
     if ((m.t === 'init' || m.t === 'prefs') && (m.theme === 'dark' || m.theme === 'light') && m.theme !== theme) { theme = m.theme; showTheme(); modeBtn.show(theme); body?.set({ theme }); renderLooks(); }
     if (m.t === 'init') { loadPacks(); void loadLooks(); announcePainted(); }
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.motion === 'string') {
@@ -777,11 +829,12 @@ function connect() {
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.frameRate === 'number' && m.frameRate >= 0) rates.frameRate = m.frameRate;
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.lockFrameRate === 'boolean') rates.lockFrameRate = m.lockFrameRate;
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.scale === 'number') scaleHeard.heard(m.scale, sizer.active || !!scaleTimer);
+    if ((m.t === 'init' || m.t === 'prefs') && typeof m.onDesktop === 'boolean') { cameOrWent = m.onDesktop !== onDesktop; onDesktop = m.onDesktop; }
     if ((m.t === 'init' || m.t === 'prefs') && m.skin && JSON.stringify(normalizeSkin(m.skin)) !== JSON.stringify(skin)) {
       const worn = looks.find((l) => sameLook(l.skin, m.skin) && (l.scale ?? scale) === scale);
       if (worn) activeLook = worn.id;
       apply(normalizeSkin(m.skin), false);
-    }
+    } else if (cameOrWent && coverStands(packs.find((p) => p.id === skin.figure), skin) === cover.hidden) void showFigure(skin);
     if ((m.t === 'init' || m.t === 'prefs') && m.sounds && typeof m.sounds === 'object') sfx.configure({ volume: m.sounds.volume });
     if ((m.t === 'init' || m.t === 'prefs') && typeof m.language === 'string' && m.language !== language()) void useLanguage(m.language).then(() => { showText(); render(); });
   };

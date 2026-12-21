@@ -35,8 +35,6 @@ const ko: Translation<CoreText> = {
 
   quit: '앱 종료',
 
-  noticeLabel: '앱 알림',
-
   status: {
     read: '읽는 중', browse: '둘러보는 중', memory: '기억', find: '찾는 중', search: '검색 중', write: '쓰는 중', edit: '고치는 중', append: '덧붙이는 중',
     delete: '삭제 중', moveFile: '옮기는 중', save: '저장 중', screen: '화면 보는 중', windows: '열린 창 보는 중', rightClick: '오른쪽 클릭 중', doubleClick: '더블클릭 중', click: '클릭 중',

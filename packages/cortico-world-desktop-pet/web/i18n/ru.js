@@ -85,6 +85,7 @@ export default {
   // the dressing page
   'dress.title': 'Гардероб',
   'dress.preview': 'Предпросмотр',
+  'dress.livePreview': 'Живой предпросмотр',
   'dress.figure': 'Персонаж',
   'dress.size': 'Размер',
   'dress.palette': 'Цвета',

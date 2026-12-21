@@ -1,9 +1,11 @@
 /**
- * The `coopanion` World: what the app itself has to tell Coo, as internal events.
+ * What the embedding app has to tell Coo, as internal events of the desktop-pet World, and the alarms Coo
+ * sets for itself. The World runs one `AppNotices` when the app lends it `DesktopPetAssembly.app`; without
+ * that it has neither these events, the alarm tools nor the `alarms` panel.
  *
  * - After an update, the release notes of every version since the last one this install ran
  *   (`docs/releases/v<version>.md`, which the installer ships), once the pet page is connected. A
- *   new install starts silent; an install from before this World (no state file) hears the
+ *   new install starts silent; an install without a state file hears the
  *   current version's notes only. Development runs (`dev`) say nothing. With English model text a
  *   version's `v<version>.en.md` is read instead, when it exists. With the notes goes the newest
  *   letter from the developers among those versions (`v<version>.letter.md`, `.letter.en.md` in
@@ -14,38 +16,45 @@
  * - When the person changes a setting Coo shows or works by (what it calls them, Coo's dress, size,
  *   colours, walking, sounds, which touches wake it, what it may change itself, voice input, computer
  *   use), what changed, from what to what. A switch of
- *   figure or of a figure pack's pick is the desktop-pet World's to tell: it knows the body.
+ *   figure or of a figure pack's pick is told by `desktop-pet.figure` (world.ts), which knows the body.
  *   Both write paths (the settings window's forms and a World's own `persist`) change the live
  *   config object, which is read every second; changes in a row reach Coo as one event, after the
  *   bus's debounce. Changes the introduction makes are not told: the introduction's record tells them.
  * - When the introduction ends, walked through or closed, its record: Coo's lines and the
- *   person's answers (`guide.ts`), with what is Coo's to settle with the person after it.
+ *   person's answers, with what is Coo's to settle with the person after it.
  *
  * - Wake-ups Coo sets for itself (`alarms.ts`): its tools, the event when one is due, and the `alarms`
- *   panel (`webui/client.ts`), which lists them and cancels one; a cancel there is told to Coo.
+ *   panel (`webui/alarms.ts`), which lists them and cancels one; a cancel there is told to Coo.
  *
- * Every event is in the model-text language of the app language (`language.ts`), read when it is rendered.
+ * Every event is in the World's model-text language, read when it is rendered.
  *
- * The last version told is kept in `notice.json` in the deployment directory, written when the
+ * The last version told is kept in the state file the app names (`PetAppAssembly.stateFile`), written when the
  * event is delivered, so an update told while events are held (no key yet) is told on a later start.
  * `menuTold` beside it says the menu's change needs no telling any more, and is written the same way.
+ *
+ * Two of the things lent here go past the World contract, until Cortico gives a World a way to ask for a
+ * prefix rebuild: `read` reads the whole live config, and `refreshTools` has Core rebuild the system prefix.
  */
 import { existsSync, readdirSync } from 'node:fs';
-import { asRecord, field, readState, writeState } from './state-file.ts';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import type { ToolDef, World, WorldWebUiDecl, WorldHost } from 'cortico/core/types.ts';
-import type { Language } from 'cortico/core/language.ts';
+import { fileURLToPath } from 'node:url';
+import type { ToolDef, WorldHost } from 'cortico/core/types.ts';
 import { readTextFile } from 'cortico/core/util.ts';
-import { describeTools, type WorldDefinition, type WorldDescribe, type WorldSection } from 'cortico/world.ts';
-import { DESKTOP_PET_DEFAULTS, MAX_HOVER_BUTTONS, SELF_KEYS, hoverButtonList, petText, selfAdjustMode } from 'cortico-world-desktop-pet';
-import { ALARM_TOOL_DECLS, Alarms, type Alarm } from './alarms.ts';
-import type { GuideEnd } from './guide.ts';
-import { coreText } from './i18n/index.ts';
-import { modelLanguage, type ModelLanguage } from './language.ts';
-import { panelText } from './webui/strings.ts';
+import { DESKTOP_PET_DEFAULTS, MAX_HOVER_BUTTONS, SELF_KEYS, hoverButtonList, selfAdjustMode } from './config.ts';
+import { petText } from './i18n/index.ts';
+import { Alarms, type Alarm } from './alarms.ts';
+import type { ModelLanguage } from './model-text.ts';
+import { asRecord, field, readState, writeState } from './state-file.ts';
 
-export const NOTICE_ID = 'coopanion';
+/** The events `AppNotices` pushes. */
+export const NOTICE_EVENTS = {
+  guide: 'desktop-pet.guide',
+  alarm: 'desktop-pet.alarm',
+  alarmCancelled: 'desktop-pet.alarm-cancelled',
+  updated: 'desktop-pet.updated',
+  menuChanged: 'desktop-pet.menu-changed',
+  settingsChanged: 'desktop-pet.settings-changed',
+} as const;
 
 /** What the `alarms` panel's `list` and `cancel` return: the alarms set, soonest first, and the time zone their times are in. */
 export interface AlarmsState { timezone: string; alarms: Alarm[] }
@@ -55,30 +64,48 @@ const LOOK_EVERY_MS = 1000;
 const NOTES_END: Record<ModelLanguage, RegExp> = { zh: /^## 下载/m, en: /^## Download/m };
 /** Where a letter is read on GitHub: the file at its version's tag. */
 const LETTER_URL = (version: string, file: string) => `https://github.com/Pal-AI-Lab/Coopanion/blob/v${version}/docs/releases/${file}`;
+/** Coo's manifest, for the names of its palettes and accessories. */
+const COO_MANIFEST = fileURLToPath(new URL('../web/coo/figure.json', import.meta.url));
 
-export interface NoticeAssembly {
-  /** The running version (`COOPANION_VERSION`), `dev` outside a packaged app. */
+/** What an embedding app lends the World for `AppNotices`. */
+export interface PetAppAssembly {
+  /** The running version, `dev` outside a packaged app. */
   version: string;
-  /** `docs/releases` of the program directory. */
+  /** The directory of the app's release notes. */
   notesDir: string;
-  /** `notice.json` in the deployment directory. */
+  /** Where the last version told is kept. */
   stateFile: string;
-  /** `alarms.json` in the deployment directory. */
+  /** Where the alarms are kept. */
   alarmsFile: string;
   /** A new install, introduction not run and no key: its first version is not news. */
   newInstall: () => boolean;
-  /** A value of the live config by dotted path; `language` gives the model-text language. */
+  /** A value of the whole live config by dotted path. */
   read: (path: string) => unknown;
-  /** The pet page is connected, so Coo can answer in its bubble. */
-  petConnected: () => boolean;
   /** The introduction is running and makes its own changes. */
   guiding: () => boolean;
   /** Rebuilds the session's system prefix when a World's tools no longer match it; resolves once they do. */
   refreshTools: () => Promise<void>;
-  /** The instance, once created, for the introduction to hand its record to. */
-  onCreate?: (world: NoticeWorld) => void;
-  /** Its name when Core assembles the Worlds, in the app language of that moment (core/i18n `noticeLabel`). */
-  label: () => string;
+}
+
+/** What the World gives its `AppNotices`. */
+export interface NoticeOptions {
+  timezone: string;
+  /** The model-text language, read at each use. */
+  language: () => ModelLanguage;
+  /** The pet page is connected, so Coo can answer in its bubble. */
+  petConnected: () => boolean;
+}
+
+/** How the introduction ended, as the app hands it over. */
+export interface GuideRecord {
+  /** Walked through to the end, not closed early. */
+  finished: boolean;
+  /** What the person is called; null when it closed before the name was asked. */
+  name: string | null;
+  /** The last numbered step reached. */
+  step: number;
+  /** Coo's lines and the person's answers, in order, as they were shown. */
+  transcript: string[];
 }
 
 type Version = [number, number, number];
@@ -143,12 +170,11 @@ interface Labels {
   accessories: Record<string, string>;
 }
 
-/** Names as the dressing page shows them in Chinese, from Coo's manifest in the pet package; ids stand in for any that fail to load. */
-async function loadLabels(): Promise<Labels> {
+/** Names as the dressing page shows them in Chinese, from Coo's manifest; ids stand in for any that fail to load. */
+function loadLabels(): Labels {
   const labels: Labels = { palettes: {}, accessories: {} };
-  const require = createRequire(import.meta.url);
   try {
-    const manifest = JSON.parse(readTextFile(require.resolve('cortico-world-desktop-pet/web/coo/figure.json'))) as {
+    const manifest = JSON.parse(readTextFile(COO_MANIFEST)) as {
       axes: Array<{ id: string; options: Array<{ id: string; name: Record<string, string> }> }>;
     };
     for (const axis of manifest.axes) {
@@ -389,7 +415,7 @@ function settingChanges(before: Look, after: Look, labels: Labels, language: Mod
   });
 }
 
-function guideText(end: GuideEnd, language: ModelLanguage = 'zh'): string {
+function guideText(end: GuideRecord, language: ModelLanguage = 'zh'): string {
   const t = NOTICE_TEXT[language];
   const name = end.name ?? t.someone;
   return [
@@ -400,7 +426,7 @@ function guideText(end: GuideEnd, language: ModelLanguage = 'zh'): string {
   ].join('\n');
 }
 
-/** `notice.json`: the last version told, and whether the right-click menu's change needs no telling any more. */
+/** The state file: the last version told, and whether the right-click menu's change needs no telling any more. */
 interface NoticeState { version: string; menuTold: boolean }
 
 function restoreState(value: unknown): NoticeState {
@@ -417,8 +443,7 @@ function changedText(lines: string[], language: ModelLanguage = 'zh'): string {
   return [NOTICE_TEXT[language].changed, ...lines].join('\n');
 }
 
-export class NoticeWorld implements World {
-  readonly id = NOTICE_ID;
+export class AppNotices {
   private timer: ReturnType<typeof setInterval> | null = null;
   private host: WorldHost | null = null;
   private labels: Labels = { palettes: {}, accessories: {} };
@@ -428,59 +453,48 @@ export class NoticeWorld implements World {
   private wasGuiding = false;
   /** The version Coo is to hear about, until the pet page connects. */
   private update: { from: string | null; to: string } | null = null;
-  /** `notice.json` as read and as last written; `version` is null before the first one is told. */
+  /** The state file as read and as last written; `version` is null before the first one is told. */
   private state: { version: string | null; menuTold: boolean } = { version: null, menuTold: false };
   /** Coo is to hear that the right-click menu changed, until the pet page connects. */
   private menuNews = false;
 
   private readonly alarms: Alarms;
 
-  constructor(private readonly a: NoticeAssembly, private readonly timezone: string) {
-    this.alarms = new Alarms(a.alarmsFile, timezone, () => this.language);
+  constructor(private readonly a: PetAppAssembly, private readonly world: NoticeOptions) {
+    this.alarms = new Alarms(a.alarmsFile, world.timezone, world.language);
   }
 
-  /** The model-text language of the app language as it is now. */
   private get language(): ModelLanguage {
-    return modelLanguage(this.a.read('language'));
+    return this.world.language();
   }
 
-  envPromptVars(): null { return null; }
-
-  /** Its name in the console's rail in the language of each request, so it follows a language change without a restart. */
-  webUi(language: Language = 'zh'): WorldWebUiDecl {
-    return {
-      label: coreText(language).noticeLabel,
-      panels: [{ id: 'alarms', title: panelText(language).title, getMethods: ['list'] }],
-      invoke: async (panel, method, args) => this.invoke(panel, method, args),
-    };
-  }
-
-  private invoke(panel: string, method: string, args: unknown[]): AlarmsState {
-    if (panel !== 'alarms') throw new Error(`no panel ${panel}`);
+  /** The `alarms` panel's methods. */
+  invoke(method: string, args: unknown[]): AlarmsState {
     if (method === 'cancel') {
       const alarm = this.alarms.cancel(args[0]);
       if (!alarm) throw new Error(`no alarm ${JSON.stringify(args[0])}`);
-      this.host?.pushDeferred({ type: 'coopanion.alarm-cancelled', origin: 'internal', render: () => this.alarms.cancelledText(alarm) }, { trigger: 'debounce' });
+      this.host?.pushDeferred({ type: NOTICE_EVENTS.alarmCancelled, origin: 'internal', render: () => this.alarms.cancelledText(alarm) }, { trigger: 'debounce' });
     } else if (method !== 'list') throw new Error(`no method ${method}`);
-    return { timezone: this.timezone, alarms: this.alarms.list() };
+    return { timezone: this.world.timezone, alarms: this.alarms.list() };
   }
   tools(): ToolDef[] { return this.alarms.tools(); }
 
-  async start(host: WorldHost): Promise<void> {
+  start(host: WorldHost): void {
     this.host = host;
-    this.labels = await loadLabels();
+    this.labels = loadLabels();
     this.told = this.seen = look(this.a.read);
-    this.readPending();
+    // first, so a state file that cannot be read leaves the alarms and the settings watched
     this.timer = setInterval(() => this.tick(), LOOK_EVERY_MS);
+    this.readPending();
   }
 
-  async stop(): Promise<void> {
+  stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.host = null;
   }
 
-  /** Reads `notice.json` and sets what there is to tell: the update, and the right-click menu's change. */
+  /** Reads the state file and sets what there is to tell: the update, and the right-click menu's change. */
   private readPending(): void {
     if (!parseVersion(this.a.version)) return;
     const state = readState(this.a.stateFile, restoreState);
@@ -522,8 +536,8 @@ export class NoticeWorld implements World {
   }
 
   /** Hands Coo the introduction's record, delivered at once (held, like everything, while there is no key). */
-  guideEnded(end: GuideEnd): void {
-    this.host?.pushDeferred({ type: 'coopanion.guide', origin: 'internal', render: () => guideText(end, this.language) }, { trigger: 'flush' });
+  guideEnded(end: GuideRecord): void {
+    this.host?.pushDeferred({ type: NOTICE_EVENTS.guide, origin: 'internal', render: () => guideText(end, this.language) }, { trigger: 'flush' });
   }
 
   private record(version: string): void {
@@ -535,7 +549,7 @@ export class NoticeWorld implements World {
     const host = this.host;
     if (!host) return;
     for (const { alarm, missed } of this.alarms.takeDue(Date.now())) {
-      host.pushDeferred({ type: 'coopanion.alarm', origin: 'internal', render: () => this.alarms.dueText(alarm, missed) }, { trigger: 'flush' });
+      host.pushDeferred({ type: NOTICE_EVENTS.alarm, origin: 'internal', render: () => this.alarms.dueText(alarm, missed) }, { trigger: 'flush' });
     }
     const now = look(this.a.read);
     const guiding = this.a.guiding();
@@ -545,11 +559,11 @@ export class NoticeWorld implements World {
       this.told = this.seen = now;
       return;
     }
-    if (this.update && this.a.petConnected()) {
+    if (this.update && this.world.petConnected()) {
       const { from, to } = this.update;
       this.update = null;
       host.pushDeferred({
-        type: 'coopanion.updated', origin: 'internal',
+        type: NOTICE_EVENTS.updated, origin: 'internal',
         render: () => {
           this.record(to);
           const language = this.language;
@@ -557,10 +571,10 @@ export class NoticeWorld implements World {
         },
       }, { trigger: 'flush' });
     }
-    if (this.menuNews && this.a.petConnected()) {
+    if (this.menuNews && this.world.petConnected()) {
       this.menuNews = false;
       host.pushDeferred({
-        type: 'coopanion.menu-changed', origin: 'internal',
+        type: NOTICE_EVENTS.menuChanged, origin: 'internal',
         render: () => {
           // hover buttons picked meanwhile: the person has been where they are picked
           const news = this.defaultHover();
@@ -582,7 +596,7 @@ export class NoticeWorld implements World {
   private tellChanges(): void {
     // each change pushes again so the debounce waits for the last; the first render tells them all, the rest render nothing
     this.host?.pushDeferred({
-      type: 'coopanion.settings-changed', origin: 'internal',
+      type: NOTICE_EVENTS.settingsChanged, origin: 'internal',
       render: () => {
         const current = look(this.a.read);
         const lines = settingChanges(this.told, current, this.labels, this.language);
@@ -591,34 +605,4 @@ export class NoticeWorld implements World {
       },
     }, { trigger: 'debounce' });
   }
-}
-
-const DESCRIBE: WorldDescribe = {
-  tools: describeTools(ALARM_TOOL_DECLS, {
-    alarm_set: { zh: '给自己定一个唤醒,到时带着备注叫醒自己;可每天重复。', en: 'Sets a wake-up for itself, due with its note; it can repeat daily.' },
-    alarm_list: { zh: '列出已定的唤醒。', en: 'Lists the wake-ups it has set.' },
-    alarm_cancel: { zh: '取消一个唤醒。', en: 'Cancels a wake-up.' },
-  }),
-  events: [
-    { type: 'coopanion.guide', description: { zh: '使用向导结束,附向导里发生的事。', en: 'The introduction ended, with what happened in it.' }, trigger: 'flush' },
-    { type: 'coopanion.alarm', description: { zh: '自己定的唤醒到时间了。', en: 'A wake-up it set is due.' }, trigger: 'flush' },
-    { type: 'coopanion.alarm-cancelled', description: { zh: '使用者在设置窗口取消了它定的一个唤醒。', en: 'The person cancelled one of its wake-ups in the settings window.' }, trigger: 'debounce' },
-    { type: 'coopanion.updated', description: { zh: '应用升级了,附新版本的更新说明;有开发者的信时附最新一封。', en: 'The app was updated, with the release notes of the new version and the newest letter from the developers, if any.' }, trigger: 'flush' },
-    { type: 'coopanion.menu-changed', description: { zh: '右键菜单改成只放悬停按钮,对悬停按钮还是默认的旧安装说一次。', en: 'The right-click menu now shows the hover buttons alone; told once to an earlier install whose hover buttons are the default ones.' }, trigger: 'flush' },
-    { type: 'coopanion.settings-changed', description: { zh: '使用者改了桌宠的外观或习惯。', en: "The person changed the pet's looks or habits." }, trigger: 'debounce' },
-  ],
-};
-
-export function noticeDefinition(assembly: NoticeAssembly): WorldDefinition<WorldSection> {
-  return {
-    id: NOTICE_ID,
-    get label() { return assembly.label(); },
-    defaults: () => ({ enabled: false }),
-    create: (ctx) => {
-      const world = new NoticeWorld(assembly, ctx.timezone);
-      assembly.onCreate?.(world);
-      return world;
-    },
-    describe: DESCRIBE,
-  };
 }

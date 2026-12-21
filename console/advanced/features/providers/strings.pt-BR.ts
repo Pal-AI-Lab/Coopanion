@@ -22,6 +22,7 @@ export const S: Partial<typeof en> = {
   extraHeaders: 'Cabeçalhos extras (objeto JSON)', extraBody: 'Corpo de requisição extra (objeto JSON)', priceRules: 'Regras de preço completas (array JSON)',
   shared: 'Configuração compartilhada: vários bots podem usar esta conexão. As alterações atualizam esta configuração compartilhada; crie outra conexão se precisar de configurações diferentes.',
   remove: 'Excluir conexão', duplicate: 'Duplicar conexão', cancel: 'Descartar alterações', save: 'Salvar', saved: 'Salvo',
+  changedElsewhere: "Esta conexão foi alterada em outro lugar", overwrite: "A configuração mudou depois que você começou a editar. Clique em Confirmar para substituí-la pelas suas alterações, ou em Cancelar para não salvar por enquanto.",
   draftNote: 'As edições ficam neste navegador e são gravadas na configuração ao salvar. API Keys nunca ficam guardadas.',
   chooseModule: 'Escolha um tipo de conexão.', invalidNumber: 'Digite um número dentro do intervalo permitido.',
   contextAboveOutput: 'O limite de contexto deve ser maior que o máximo de tokens de saída.',

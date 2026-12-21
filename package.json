@@ -20,6 +20,7 @@
     "console:test": "tsx scripts/console-test.ts",
     "console:layout": "electron scripts/console-layout.cjs",
     "build:installer": "tsx scripts/stage.ts && tsx scripts/pack.ts",
+    "check:builtin-packages": "tsx scripts/check-builtin-published.ts",
     "build:icons": "electron scripts/make-icons.cjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

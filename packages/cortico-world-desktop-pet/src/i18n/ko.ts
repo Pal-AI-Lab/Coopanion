@@ -211,6 +211,7 @@ const ko: Translation<PetText> = {
     panels: {
       pet: { title: '데스크톱 펫', description: '창, 꾸미기, 창 런타임.' },
       voice: { title: '음성 입력', description: '인식 엔진, 입력 레벨, 들은 내용.' },
+      alarms: { title: '알람', description: 'Coo가 설정한 알람입니다. 여기서 삭제하면 Coo에게 알려집니다.' },
     },
     envPrompt: { title: '데스크톱 펫 환경', description: '펫의 몸, 도구, 입력 이벤트를 설명합니다.' },
     vars: {
@@ -330,7 +331,6 @@ const ko: Translation<PetText> = {
 
     enable: '음성 입력 켜기',
     enabledHint: '마이크가 계속 열려 있고, 말한 내용은 듣는 방식에 따라 Coo에게 전달됩니다',
-    enabledHintOnPress: '말하기 키를 누르는 동안만 마이크를 열고, 떼면 닫습니다',
     disabledHint: '꺼짐: 마이크는 닫혀 있고 아래 설정은 대기합니다',
     engine: '인식 엔진',
     funasr: 'FunASR(이 컴퓨터에서 인식)',
@@ -340,7 +340,6 @@ const ko: Translation<PetText> = {
     funasrHint: '이 컴퓨터에서 실행하는 SenseVoiceSmall로 중국어, 영어, 일본어, 한국어, 광둥어를 인식합니다',
     whisperHint: '이 컴퓨터에서 실행하는 Whisper small로 프랑스어, 독일어, 스페인어, 포르투갈어, 이탈리아어, 러시아어 등을 인식합니다. 한 문장을 마쳐야 글자가 나옵니다',
     api: '전사 API(OpenAI 호환)',
-    apiName: '전사 API',
     apiHint: '문장마다 녹음을 아래에 입력한 API로 보내 인식합니다. 한 문장을 마쳐야 글자가 나옵니다',
     apiUrl: '주소',
     apiModel: '모델',
@@ -377,8 +376,6 @@ const ko: Translation<PetText> = {
     recordingMax: '녹음 한도',
     recordingMaxHint: '한 묶음의 녹음이 이 길이를 넘으면 텍스트만 보냅니다',
     minutes: '분',
-    switchOn: '켜짐',
-    switchOff: '꺼짐',
     presses: {
       2: { hold: '두 번 누른 뒤 누르고 있기', toggle: '두 번 눌러 시작, 다시 두 번 눌러 멈춤' },
       1: { hold: '그냥 누르고 있기', toggle: '눌러서 시작, 다시 눌러 멈춤' },
@@ -395,6 +392,25 @@ const ko: Translation<PetText> = {
     level: '입력 음량',
     thresholdHint: '이 선보다 큰 소리만 말소리로 칩니다. 다른 사람이 사용자만큼 크게 말하면 그 말도 인식됩니다',
     noResults: '아직 인식 결과가 없습니다',
+    voiceLabel: '음성 입력',
+    sections: { listen: '마이크', recognize: '인식', recording: '녹음' },
+  },
+
+  alarms: {
+    setAt: '설정 시각',
+    daily: '매일',
+    empty: 'Coo가 설정한 알람이 없습니다.',
+    remove: '삭제',
+    confirmTitle: (when) => `${when} 알람을 삭제할까요?`,
+    failed: (msg) => `삭제하지 못했습니다: ${msg}`,
+    loadFailed: (msg) => `불러오지 못했습니다: ${msg}`,
+    search: '내용이나 시간 검색',
+    noMatch: '일치하는 알람이 없습니다.',
+    perPage: '페이지당',
+    shown: (from: number, to: number, total: number) => `${total}개 중 ${from}–${to}`,
+    prevPage: '‹ 이전',
+    nextPage: '다음 ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

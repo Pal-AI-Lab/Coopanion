@@ -51,6 +51,7 @@ import { comboLabel, hotkeyBadge, hotkeyLabel, parseHotkey, splitTaps, TAP_MAX_M
 import { joinSpeech, looksHallucinated } from './asr/result.ts';
 import { toSimplified } from './asr/simplify.ts';
 import { estimateSeconds, parseActions, parseScript, vocabChange, vocabTable, type VocabWord } from './script.ts';
+import { AppNotices, type GuideRecord, type PetAppAssembly } from './notice.ts';
 import { ActivityGroup, ChatSockets, SELF_TYPE, chatHistory, chatItem, chatRefs, type ChatFigure } from './chat.ts';
 import { ASK_OPTION_MAX, petToolDecls } from './tools.ts';
 import { COO, figurePacks, lookOf, modelName, nameIn, packFor, type FigurePack, type MoveTarget, type PackProblem, type PackScan } from './packs.ts';
@@ -62,12 +63,13 @@ import { PackImporter } from './pack-import.ts';
 import { dressTable, planSettings, sayScale, type SettingChange } from './self.ts';
 import { FIREWORKS_WORD, MODEL_TEXT, type ModelLanguage, type ModelText, type NoPortrait } from './model-text.ts';
 
-/** The console panels, titled in `language`. */
-function desktopPetPanelDecls(language: Language = 'zh'): WorldPanelDecl[] {
+/** The console panels, titled in `language`; `alarms` with what the app lends for it. */
+function desktopPetPanelDecls(language: Language = 'zh', alarms = false): WorldPanelDecl[] {
   const p = petText(language).console.panels;
   return [
     { id: 'pet', ...p.pet, getMethods: ['state'] },
     { id: 'voice', ...p.voice, getMethods: ['state'] },
+    ...(alarms ? [{ id: 'alarms', ...p.alarms, getMethods: ['list'] }] : []),
   ];
 }
 
@@ -280,6 +282,8 @@ export interface DesktopPetWorldOptions {
   replyLanguage?: () => string | null;
   /** Called with each answer to computer use's question, asked in the pet's bubble. */
   onCuaAnswer?: (answer: Answer) => void;
+  /** What the embedding app lends for its notices to the bot and the bot's alarms (`notice.ts`); without it the World has neither. */
+  app?: PetAppAssembly;
 }
 
 type SherpaEngine = Exclude<AsrEngine, 'system' | 'api'>;
@@ -521,6 +525,10 @@ export class DesktopPetWorld implements World {
 
   /** Installs packs the dressing page sends, when the app named a directory for them. */
   private readonly importer: PackImporter | null;
+  /** The app's notices to the bot and the bot's alarms, when the app lends what they need and their files can be read. */
+  private readonly notices: AppNotices | null;
+  /** Why `notices` could not be made, for the log once there is one. */
+  private noticesError: unknown = null;
 
   constructor(private readonly opts: DesktopPetWorldOptions) {
     this.cfg = opts.cfg;
@@ -538,6 +546,11 @@ export class DesktopPetWorld implements World {
         return said;
       },
     });
+    let notices: AppNotices | null = null;
+    // an alarms file that cannot be read stays as it is, and the pet runs without the alarms and the app's notices
+    try { if (opts.app) notices = new AppNotices(opts.app, { timezone: opts.timezone, language: () => this.language, petConnected: () => this.server.petConnected }); }
+    catch (err) { this.noticesError = err; }
+    this.notices = notices;
     this.importer = opts.packDir ? new PackImporter({ packDir: opts.packDir, packs: () => this.packs(), text: () => this.ui }) : null;
     this.status = new StatusTracker((status) => this.server.sendPet({ t: 'status', status }), opts.describeTool, () => this.ui.busy);
     this.segmenter = new Segmenter(this.segmentConfig(), FRAME_MS);
@@ -793,9 +806,14 @@ export class DesktopPetWorld implements World {
     this.prefsKey = this.prefsSignature();
     this.prefsTimer = setInterval(() => this.syncPrefs(), PREFS_SYNC_MS);
     this.holidayTimer = setInterval(() => { if (this.desktopTold) this.tellHoliday(); }, HOLIDAY_CHECK_MS);
+    if (this.noticesError) host.log.warn(`闹钟文件读不了,这次运行没有闹钟和应用通知:${(this.noticesError as Error).message}`);
+    // a state file that cannot be read: nothing is told about the update this run
+    try { this.notices?.start(host); }
+    catch (err) { host.log.warn(`应用通知的状态文件读不了,这次运行不转告更新:${(err as Error).message}`); }
   }
 
   async stop(): Promise<void> {
+    this.notices?.stop();
     this.discardSpeech();
     this.voiceGeneration++;
     this.runningEngine = null;
@@ -843,6 +861,11 @@ export class DesktopPetWorld implements World {
     await this.server.stop();
     await this.cua.stop();
     this.host = null;
+  }
+
+  /** Hands the bot the introduction's record, delivered at once (held, like everything, while events are paused). */
+  guideEnded(end: GuideRecord): void {
+    this.notices?.guideEnded(end);
   }
 
   onTurnEnded(): void {
@@ -1050,6 +1073,8 @@ export class DesktopPetWorld implements World {
       overTaskbar: this.cfg.window.overTaskbar,
       hideFromCapture: this.cfg.window.hideFromCapture,
       clickThrough: this.clickThrough,
+      // the dressing page leaves a figure to the desktop while it is there (web/dress.js)
+      onDesktop: this.onDesktop,
       language: this.appLanguage,
       user: this.userName,
       mic: this.micOpen(),
@@ -1485,9 +1510,14 @@ export class DesktopPetWorld implements World {
     this.saveSkin({ ...this.cfg.skin, ...patch });
   }
 
+  /** The pet window is connected and shown. */
+  private get onDesktop(): boolean {
+    return this.server.petInWindow && !this.petHidden;
+  }
+
   /** Tells `onDesktopChange` when the pet window's place on the desktop changed since it was last told. */
   private tellDesktop(): void {
-    const on = this.server.petInWindow && !this.petHidden;
+    const on = this.onDesktop;
     if (on === this.desktopTold) return;
     this.desktopTold = on;
     this.opts.onDesktopChange?.(on);
@@ -2321,8 +2351,9 @@ export class DesktopPetWorld implements World {
       pet_cua_open_settings: async () => this.openCuaSettings(),
     };
     const own = petToolDecls(this.appLanguage).map((decl) => ({ ...decl, handler: handlers[decl.name], ...(decl.name === 'pet_move_to' ? { interruptible: true } : {}) }));
-    if (this.cuaOn) return [...own, ...this.cua.tools()];
-    return this.cuaCanOpen ? [...own, ...CUA_OFF_TOOL_DECLS.map((decl) => ({ ...decl, handler: handlers[decl.name] }))] : own;
+    const alarms = this.notices?.tools() ?? [];
+    if (this.cuaOn) return [...own, ...this.cua.tools(), ...alarms];
+    return this.cuaCanOpen ? [...own, ...CUA_OFF_TOOL_DECLS.map((decl) => ({ ...decl, handler: handlers[decl.name] })), ...alarms] : [...own, ...alarms];
   }
 
   private notConnected(tool: string): ToolOutcome {
@@ -2447,6 +2478,8 @@ export class DesktopPetWorld implements World {
       const skin = this.cfg.skin;
       if (list.some((c) => c.key === 'figure' || c.key === 'scheme')) this.botLook = (skin.figure ?? COO) === COO ? COO : `${skin.figure}:${skin.scheme ?? ''}`;
       this.syncPrefs();
+      // the settings as they are now are the bot's own doing: nothing to tell it
+      this.notices?.acceptCurrent();
       this.opts.onBotChange?.();
       const after = this.cfg.window.scale;
       return !given && after !== before ? [sayScale(before, after, this.language)] : [];
@@ -2599,7 +2632,7 @@ export class DesktopPetWorld implements World {
     return {
       label: c.label,
       lamps,
-      panels: desktopPetPanelDecls(language),
+      panels: desktopPetPanelDecls(language, this.notices !== null),
       invoke: (panel, method, args) => this.invoke(panel, method, args),
       stream: (panel, socket) => {
         // `chat` has no panel: the embedding app draws its chat page from this stream
@@ -2726,6 +2759,7 @@ export class DesktopPetWorld implements World {
         }
       }
     }
+    if (panel === 'alarms' && this.notices) return this.notices.invoke(method, args);
     throw new Error(this.ui.console.unknownMethod(`${panel}.${method}`));
   }
 
@@ -2748,7 +2782,7 @@ export class DesktopPetWorld implements World {
       /** The connected pet page is the window's, not a browser page standing in for it. */
       inWindow: this.server.petInWindow,
       /** The pet window is connected and shown (hidden from its menu or the tray, it stays connected). */
-      onDesktop: this.server.petInWindow && !this.petHidden,
+      onDesktop: this.onDesktop,
       url: this.server.port ? this.petUrl : null,
       dressUrl: this.server.port ? `${this.server.origin}/dress` : null,
       /** The OBS overlay page while `window.exportOverlay` is on. */

@@ -282,6 +282,8 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   const onPet = (channel, fn) => ipcMain.on(channel, (e, ...args) => { if (fromPet(e)) fn(e, ...args); });
   const handlePet = (channel, fn) => ipcMain.handle(channel, (e, ...args) => (fromPet(e) ? fn(e, ...args) : null));
   let win = null, tray = null, dress = null, cursor;
+  /** Whether the pet window's renderer has ended and its page has not loaded again (watchRenderer). */
+  let pageGone = () => false;
   // in a Wayland session the window takes the mouse over the rects the page reports, elsewhere as a whole
   const shape = createInputShape({ screen });
   app.once('will-quit', () => shape?.close());
@@ -333,7 +335,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   const windows = createWindowSource({ screen });
   let windowTimer = null, sentWindows = '';
   const readWindows = () => {
-    if (!win || !win.isVisible() || win.webContents.isCrashed()) return;
+    if (!win || !win.isVisible() || pageGone()) return;
     const rects = windows.list(hwndOf(win));
     const b = win.getBounds();
     // the page's floor (web/pet-app.js floorGap)
@@ -469,7 +471,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       // the input shape does not survive the window being mapped: apply the verdict again
       if (visible !== lastVisible) { lastVisible = visible; mouse.forget(); }
       // a page whose renderer ended has no frame to send to until it loads again
-      if (!visible || win.webContents.isCrashed()) { mouse.tick(); fastRise(false); return; }
+      if (!visible || pageGone()) { mouse.tick(); fastRise(false); return; }
       const pt = cursor.read(), b = win.getBounds();
       const inside = pt.x >= b.x && pt.x < b.x + b.width && pt.y >= b.y && pt.y < b.y + b.height;
       const at = inside ? { x: pt.x - b.x, y: pt.y - b.y } : null;
@@ -502,7 +504,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     // page console lines reach the World's log through stdout
     win.webContents.on('console-message', (e) => { if (e.level !== 'debug') console.log(`[page:${e.level}] ${e.message}`); });
     win.webContents.on('did-fail-load', (_e, code, desc, failedUrl) => console.log(`[page:error] 加载失败 ${code} ${desc} ${failedUrl}`));
-    watchRenderer(win.webContents, { name: '桌宠窗口', log: warn });
+    pageGone = watchRenderer(win.webContents, { name: '桌宠窗口', log: warn });
     win.loadURL(url);
   };
 
