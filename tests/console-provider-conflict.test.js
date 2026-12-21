@@ -37,8 +37,8 @@ async function mount({ saved, draft, server }) {
   const confirm = vi.spyOn(ui, 'confirm').mockResolvedValue(true);
   const onSaved = vi.fn(async () => {});
   await mountDetail({
-    ctx: { ui, signal: life.signal, onError: (error) => { throw error; } }, root, modules: [MODULE], saved: { name: 'a', ...saved }, draft,
-    changed() {}, onSaved, cancelled: async () => {}, deleted: async () => {}, duplicate: async () => {},
+    ctx: { ui, signal: life.signal, onError: (error) => { throw error; } }, root, modules: [MODULE], saved: { name: 'a', readiness: { state: 'ready' }, ...saved }, draft,
+    changed() {}, onSaved, cancelled: async () => {},
   });
   const save = () => [...root.querySelectorAll('button')].find((b) => b.textContent === S.save).click();
   return { sent, confirm, onSaved, save };

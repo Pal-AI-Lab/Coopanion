@@ -7,11 +7,12 @@
  *    Cortico's own `buildWeb` builds its WebUI and the panel bundles of the Persona and the
  *    built-in Worlds, which the settings window loads through the manifest; its stylesheet is built
  *    with Tailwind;
- * 2. the desktop pet World's panel bundle, which the settings window loads the same way;
+ * 2. the desktop pet World's panel bundle and Coo Pet Provider's ChatGPT account panel, each built by
+ *    its package into its `dist/`, which the settings window loads the same way;
  * 3. `build/console/`: the settings window (`console/index.ts`, `console/index.html`), which the
  *    Electron main process serves under `/coopanion/` on Core's origin;
  * 4. `build/builtin-packages/`: the tarballs the Core installs the built-in extension packages from
- *    (`builtin-payload.ts`).
+ *    (`builtin-payload.ts`), packed after the panels are built.
  *
  * Run: `pnpm run build:cortico`. Idempotent; the previous output is replaced.
  */
@@ -75,8 +76,10 @@ if (css.status !== 0) process.exit(css.status ?? 1);
 rmSync(entry);
 
 const pet = join(ROOT, 'packages', 'cortico-world-desktop-pet');
-const panel = spawnSync(process.execPath, [join(pet, 'scripts', 'build-webui.mjs')], { cwd: pet, stdio: 'inherit' });
-if (panel.status !== 0) process.exit(panel.status ?? 1);
+for (const dir of [pet, join(ROOT, 'packages', 'cortico-provider-coo')]) {
+  const panel = spawnSync(process.execPath, [join(dir, 'scripts', 'build-webui.mjs')], { cwd: dir, stdio: 'inherit' });
+  if (panel.status !== 0) process.exit(panel.status ?? 1);
+}
 
 const esbuild = await import('esbuild');
 

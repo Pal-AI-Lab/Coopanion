@@ -93,7 +93,15 @@ ChatGPT 套餐。这类端点没有 Key 和协议选项,登录了才可用,不�
   5 分钟不发请求，之后重发，上限持续多久就这样等多久;对 Core 来说只是一个慢请求，不算失败，不进连续失败的计数。新事件抢占时等待结束。
   已经流出输出的请求和诊断请求(控制台的测试连接)仍以这个 429 失败;Coopanion 的失败气泡不算它。
 - **WebUI 面板方法**:页 `llm:coo` 的面板 `chatgpt`,参数是 ChatGPT 套餐端点的名字:`signIn` 回授权 URL,由调用方送到系统浏览器;`state` 报登录进度,
-  登录完成后带上套餐的模型名;`signOut` 等进行中的刷新写完，删掉令牌并撤销 refresh token。回调每次登录只接受一次。`connect.ts` 的 `connectChatGPT` 建端点、登录、选模型、测试并设为当前端点。
+  登录完成后带上套餐的模型名,端点的模型不在套餐里时换成套餐的第一个(`chosen`);`signOut` 等进行中的刷新写完，删掉令牌并撤销 refresh token。
+  从没保存过的端点(`saved` 为 false)不能登录;编辑页有未保存改动时带 `editing`。回调每次登录只接受一次。删除端点时先注销(`onDelete`)。
+  别的端点的 `state` 是 null。`connect.ts` 的 `connectChatGPT` 建端点、登录、测试并设为当前端点。
+- **编辑页**:`layout` 只有一份，协议和账号面板放进「连接」,温度、最大输出、上下文上限和密钥变量名放进「高级设置」。
+  Coopanion 的编辑页按 `connect.ts` 的 `inEditor` 画每个端点用得上的条目:ChatGPT 套餐的端点是账号、模型、思考和接受图片，别的端点没有账号。
+  普通 Cortico 的 WebUI 照 `layout` 全画，套餐端点上的地址、Key 和报价不起作用。账号区是本包的浏览器面板 `src/webui/client.ts`,
+  `pnpm run build` 打成 `dist/webui.js` 和 `dist/webui.css`(`cortico.webUiClient` / `webUiStyle`),只用框架的类型。登录、状态、注销都作用在端点目录的账号上，编辑页里有没保存的改动也一样;
+  从没保存过的端点点登录时先通过 `saveConnection` 保存，保存后重挂的面板接着登录。登录选出套餐模型时，表单没有别的未保存改动就直接保存，
+  有的话模型只填进表单，跟着其余改动一起保存。
 
 端点配置示例(`<CORTICO_HOME>/providers/qwen/config.json`,密钥在同目录 `.env` 的 `QWEN_API_KEY`):
 

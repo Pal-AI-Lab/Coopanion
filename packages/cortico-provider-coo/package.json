@@ -32,20 +32,27 @@
     "kind": "provider",
     "api": 6,
     "icon": "icon.svg",
+    "webUiClient": "dist/webui.js",
+    "webUiStyle": "dist/webui.css",
     "describe": "describe.json"
   },
   "files": [
     "src",
+    "dist",
     "icon.svg",
     "README.md",
     "CHANGELOG.md",
     "describe.json"
   ],
   "scripts": {
+    "build": "node scripts/build-webui.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.128.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

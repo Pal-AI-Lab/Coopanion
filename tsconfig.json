@@ -18,5 +18,5 @@
     "paths": { "cortico/*": ["./vendor/cortico/src/*"] }
   },
   "include": ["core/**/*.ts", "scripts/**/*.ts", "packages/cortico-provider-coo/**/*.ts", "packages/cortico-bot-coo/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["node_modules", "build", "dist", "vendor"]
+  "exclude": ["node_modules", "build", "dist", "vendor", "packages/cortico-provider-coo/src/webui/**"]
 }

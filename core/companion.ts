@@ -532,7 +532,8 @@ export async function main(): Promise<void> {
   // before the settings page can read an endpoint's revision
   moveChatGPTAccounts(providersRoot());
   extensions.webUiAssets.push(...bundledWebUiAssets([
-    { id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
+    { kind: 'world', id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
+    ...cooLoaded ? [] : [{ kind: 'llm' as const, id: COO.id, packageName: COO_PACKAGE }],
   ]));
   const definition = withWorlds(definitionBase, [...bundled, ...extensions.worlds]);
 

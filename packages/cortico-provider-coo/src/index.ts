@@ -24,6 +24,7 @@ import type { BaseProvider, ProviderModule, ProviderInstance } from 'cortico/pro
 import type { LLMProviderEntry, ReasoningTier } from 'cortico/core/types.ts';
 import type { ConfigGroup } from 'cortico/core/config-schema.ts';
 import type { Language } from 'cortico/core/language.ts';
+import type { ConnectionLayoutGroup } from 'cortico/providers/webui/types.ts';
 import { isContextOverflow } from 'cortico/providers/transport/errors.ts';
 import { AttachmentFallback } from 'cortico/providers/transport/attachment-fallback.ts';
 import { ModelCatalog } from 'cortico/providers/openai-responses-compat/native.ts';
@@ -35,8 +36,8 @@ import { vendorPrices } from './pricing.ts';
 import { VendorResponses, responsesAudioMime } from './responses.ts';
 import { cooText } from './strings.ts';
 import { plainRemote } from './address.ts';
-import { CHATGPT, COO_MODULE, PROTOCOLS, VENDORS, effortOf, locate, siteOf, vendorOf, vendorName, type Language as VendorLanguage, type Protocol } from './vendors.ts';
-import { chatgptPlan, type ChatGPTPlan } from './chatgpt/index.ts';
+import { CHATGPT, COO_MODULE, PROTOCOLS, VENDORS, defaultProtocol, effortOf, locate, siteOf, vendorOf, vendorName, type Language as VendorLanguage, type Protocol } from './vendors.ts';
+import { SIGN_IN_PANEL, chatgptPlan, type ChatGPTPlan } from './chatgpt/index.ts';
 
 /** vendors.ts spells out Cortico's `Language`; this stops compiling when the two differ. */
 const SAME_LANGUAGES: [Language, VendorLanguage] extends [VendorLanguage, Language] ? true : never = true;
@@ -62,7 +63,7 @@ const cooOptions = (entry: LLMProviderEntry): CooOptions => (entry.options ?? {}
 const MODELS_MAX = 2000;
 
 export const protocolOf = (entry: LLMProviderEntry): Protocol =>
-  cooOptions(entry).protocol ?? locate(entry.baseUrl)?.site.protocol ?? 'responses';
+  cooOptions(entry).protocol ?? defaultProtocol(entry.baseUrl);
 
 /** The Messages API states an oversized prompt as `prompt is too long`, the Gemini API as a token count over the maximum. */
 function contextOverflow(error: { status: number; body: string }): boolean {
@@ -70,7 +71,8 @@ function contextOverflow(error: { status: number; body: string }): boolean {
     || (error.status === 400 && /prompt is too long|exceeds? the (model's )?context|input token count.*exceeds the maximum/i.test(error.body));
 }
 
-function optionsGroup(name: string, t: CooText): ConfigGroup {
+/** The module's own fields; the protocol's default is the one the endpoint's address picks. */
+function optionsGroup(name: string, entry: LLMProviderEntry, t: CooText): ConfigGroup {
   return {
     id: `llm.coo.${name}`,
     owner: 'provider:coo',
@@ -78,7 +80,7 @@ function optionsGroup(name: string, t: CooText): ConfigGroup {
       type: 'object', title: name,
       properties: {
         [`providers.${name}.options.protocol`]: {
-          type: 'string', enum: [...PROTOCOLS], title: t.protocol, description: t.protocolHint,
+          type: 'string', enum: [...PROTOCOLS], default: defaultProtocol(entry.baseUrl), title: t.protocol, description: t.protocolHint,
         },
       },
     },
@@ -106,6 +108,22 @@ function takes(entry: LLMProviderEntry, mime: string): boolean {
     || (protocolOf(entry) === 'responses' && vendorOf(entry.baseUrl)?.audioInput === true && responsesAudioMime(mime) !== null));
 }
 
+/**
+ * The editor's groups: the protocol beside the address; generation, the retry wait and the key's variable
+ * under advanced. One list for every endpoint: the account panel draws a ChatGPT plan's sign-in and
+ * nothing for the others, and Coopanion's editor leaves out what an endpoint has no use for (`inEditor`).
+ */
+const layout = (t: ReturnType<typeof cooText>): ConnectionLayoutGroup[] => [
+  { id: 'connection', title: t.layout.connection, items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }, { panel: SIGN_IN_PANEL }] },
+  { id: 'model', title: t.layout.model, items: [{ field: 'model' }, { field: 'reasoning' }, { field: 'serviceTier' }, { field: 'multimodal' }] },
+  { id: 'pricing', title: t.layout.pricing, defaultOpen: false, items: [{ field: 'pricing' }] },
+  { id: 'advanced', title: t.layout.advanced, defaultOpen: false, items: [
+    { caption: t.layout.generation }, { field: 'temperature' }, { field: 'maxTokens' }, { field: 'contextWindow' },
+    { caption: t.layout.requests }, { field: 'maxRetryAfterMs' },
+    { caption: t.layout.key }, { field: 'secret' },
+  ] },
+];
+
 /** The module with `plan` for its ChatGPT endpoints; tests pass one built on local fakes. */
 export const cooModule = (plan: ChatGPTPlan = chatgptPlan()) => ({
   id: COO_MODULE,
@@ -122,8 +140,9 @@ export const cooModule = (plan: ChatGPTPlan = chatgptPlan()) => ({
   serviceTiers: [],
   normalize,
   availability: (name, entry, language) => (onPlan(entry) ? plan.availability(name, entry, language) : { ready: true }),
-  config: (name, entry, language) => (onPlan(entry) ? [] : [optionsGroup(name, cooText(language))]),
-  webUi: plan.webUi,
+  config: (name, entry, language) => (onPlan(entry) ? [] : [optionsGroup(name, entry, cooText(language))]),
+  webUi: (host) => ({ ...plan.webUi(host), layout: layout(cooText(host.language)) }),
+  onDelete: async (name, entry, stateDir) => { if (onPlan(entry)) await plan.onDelete(name, entry, stateDir); },
   validateEntry: (entry, language) => {
     const { protocol } = cooOptions(entry);
     if (protocol !== undefined && !PROTOCOLS.includes(protocol))

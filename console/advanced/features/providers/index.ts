@@ -8,11 +8,10 @@ import { notice } from '../../../base/ui/index.ts';
 import { NEW_DRAFT_ID, providerDrafts } from './drafts.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { get, post } from '../../../base/api.ts';
+import { validateProviderName } from '../../lib/providers/name.ts';
 import { S } from './strings.ts';
 import { connectionPath, type HubState, type Connection, type Module, type Detail, type Editing } from './types.ts';
 import { mountDetail, typeName, type DetailController } from './detail.ts';
-import { signOutBeforeDelete } from '../../../features/chatgpt/index.ts';
-import { isChatGPT } from 'cortico-provider-coo/src/vendors.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { measureReflow, slideFrom } from '../../../base/motion.ts';
 
@@ -23,7 +22,6 @@ export function mountProviders(ctx: FeatureContext): void {
   const intro = pageIntro(ui, S.pageTitle);
   const settings = ui.h('div', 'provider-settings');
   const market = ui.h('div', 'provider-market');
-  const panes = { settings, market };
   const started = new Set<string>();
   let catalog: ExtensionController | undefined;
   let current: 'settings' | 'market' | undefined;
@@ -33,6 +31,20 @@ export function mountProviders(ctx: FeatureContext): void {
   ], { onSelect: value => router.navigate(router.route.segments, value === 'market' ? { view: 'market' } : undefined) });
   intro.append(tabs.el);
   root.append(intro, settings, market);
+  // Installs and removals take effect after a restart: the restart control sits in every provider's
+  // editor, under its type, while one waits. The market is mounted at once to know that, and reads its
+  // catalog when first shown.
+  const restartRow = ui.h('div', 'connection-restart');
+  const restartRoot = ui.h('div', 'connection-restart-control'), restartStatus = ui.h('span', 'connection-restart-status');
+  restartRow.append(restartRoot, ui.h('span', 'connection-restart-note', S.restartPending), restartStatus);
+  if (ctx.capabilities.extensions) {
+    started.add('market');
+    catalog = mountExtensionContent({ ...ctx, root: market, route: router.route }, 'provider', {
+      restartRoot, restartStatus, deferCatalog: true,
+      beforeReload: () => {}, onLoadError: () => {}, onChange: () => {}, onAdded: () => {}, onRemoved: () => {}, onUpdates: () => {},
+      reveal: name => catalog?.details(name),
+    });
+  }
   const show = () => {
     if (signal.aborted || router.route.segments[0] !== 'providers') return;
     const next = router.route.query.view === 'market' && ctx.capabilities.extensions ? 'market' : 'settings';
@@ -44,24 +56,21 @@ export function mountProviders(ctx: FeatureContext): void {
     if (next === 'market') catalog?.activate();
     if (started.has(next)) return;
     started.add(next);
-    const child = { ...ctx, root: panes[next], route: router.route };
-    if (next === 'market') catalog = mountExtensionContent(child, 'provider');
-    else {
-      const load = async (): Promise<void> => {
-        settings.replaceChildren();
-        try { await mountConnections(child); }
-        catch (error) {
-          if (!signal.aborted) settings.replaceChildren(listProblem(root.ownerDocument, error instanceof Error ? error.message : String(error), COMMON.retry, load));
-        }
-      };
-      void load();
-    }
+    const child = { ...ctx, root: settings, route: router.route };
+    const load = async (): Promise<void> => {
+      settings.replaceChildren();
+      try { await mountConnections(child, restartRow); }
+      catch (error) {
+        if (!signal.aborted) settings.replaceChildren(listProblem(root.ownerDocument, error instanceof Error ? error.message : String(error), COMMON.retry, load));
+      }
+    };
+    void load();
   };
   ctx.lifecycle.own(router.onChange(show));
   show();
 }
 
-async function mountConnections(ctx: FeatureContext): Promise<void> {
+async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement): Promise<void> {
   const { ui, root } = ctx;
   const report = ui.msgline('', true);
   const layout = ui.h('div', 'connection-hub');
@@ -82,8 +91,9 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
   let controller: DetailController | null = null;
   let renderId = 0;
   interface CardNode {
-    el: HTMLElement; title: HTMLElement; model: HTMLElement; status: HTMLElement; secondary: HTMLElement;
-    kind: HTMLElement; activate: HTMLButtonElement; erase: HTMLButtonElement;
+    el: HTMLElement; title: HTMLElement; kind: HTMLElement; model: HTMLElement;
+    /** The round mark at the top right: a problem, a draft, or the way to make it current. */
+    state: HTMLButtonElement; copy: HTMLButtonElement;
   }
   const nodes = new Map<string, CardNode>();
   const rows = new Map<string, Connection>();
@@ -94,6 +104,13 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
   const storage = root.ownerDocument.defaultView!.localStorage;
   const readOrder = (): string[] | null => { try { const saved = JSON.parse(storage.getItem(orderKey) ?? 'null'); return Array.isArray(saved) ? saved.filter((name): name is string => typeof name === 'string') : null; } catch { return null; } };
   const writeOrder = (names: readonly string[]) => { try { storage.setItem(orderKey, JSON.stringify(names)); } catch { /* Storage may be unavailable. */ } };
+  /** A saved card keeps the place its draft had: a new one goes first, a renamed one stays where it was. */
+  const keepPlace = (from: string, to: string) => {
+    const names = readOrder() ?? movable().map(card => card.dataset.provider!);
+    const at = names.indexOf(from);
+    if (from === NEW_DRAFT_ID || at < 0) names.unshift(to); else names[at] = to;
+    writeOrder([...new Set(names)]);
+  };
   /** The card being dragged, which stays put while the list repaints. */
   let dragged: HTMLElement | null = null;
   const fallback = () => state.providers.find(item => item.name === state.active)?.name || state.providers[0]?.name || '';
@@ -117,7 +134,7 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
   }
   function paintCards() {
     report.textContent = state.active && !state.providers.some(item => item.name === state.active) ? S.missing + state.active : '';
-    const all: Array<Connection | { name: string; module: string; moduleTitle: string; baseUrl: string; model: string | null; readiness: { state: string } }> = [...state.providers];
+    const all: Array<Connection | { name: string; module: string; moduleTitle: string; baseUrl: string; model: string | null; readiness: { state: string; reason?: string } }> = [...state.providers];
     if (newDraft) all.unshift({ name: NEW_DRAFT_ID, module: newDraft.entry.kind, moduleTitle: moduleName(newDraft.entry.kind), baseUrl: newDraft.entry.baseUrl, model: newDraft.entry.spec?.model ?? null, readiness: { state: 'draft' } });
     for (const [name, node] of nodes) if (!all.some(item => item.name === name)) { node.el.remove(); nodes.delete(name); }
     for (const item of all) {
@@ -126,82 +143,94 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
       if (!node) {
         const el = ui.h('article', 'connection-card'); el.dataset.provider = identity;
         const title = ui.h('div', 'connection-name');
+        // the type, then the model, as plain lines under the name
         const facts = ui.h('div', 'connection-facts');
-        const fact = (key: string) => { const box = ui.h('span', `kv kv-${key}`); const value = ui.h('span', 'kv-v'); box.append(ui.h('span', 'kv-k', key), value); facts.append(box); return value; };
-        const kind = fact('kind'); const model = fact('model');
-        const status = ui.h('div', 'connection-status'); const secondary = ui.h('div', 'connection-secondary');
-        const activate = ui.button('⇄', { size: 'sm', onClick: () => run(async () => {
-          activate.disabled = true;
-          try { await post(connectionPath(identity) + '/activate', {}, opts); state.active = identity; paint(); }
-          finally { activate.disabled = false; }
-        }, activate) });
-        activate.classList.add('connection-activate');
-        activate.setAttribute('aria-label', S.activate); activate.title = S.activate;
-        const connect = ui.h('div', 'connection-connect'); connect.append(activate);
-        const erase = eraseButton(identity);
-        el.append(erase, title, facts, status, secondary, connect);
+        const kind = ui.h('div', 'connection-kind'); const model = ui.h('div', 'connection-model');
+        facts.append(kind, model);
+        // the three lines are cut short with an ellipsis and show no hint (an empty one keeps the page's automatic one away)
+        for (const line of [title, kind, model]) line.dataset.tip = '';
+        const mark = ui.h('button', 'connection-state') as HTMLButtonElement; mark.type = 'button';
+        mark.addEventListener('click', event => {
+          event.stopPropagation();
+          // only the connect mark does something; the others open the card like the rest of it
+          if (mark.dataset.mode !== 'connect') { run(() => select(identity), el); return; }
+          run(async () => {
+            mark.disabled = true;
+            try { await post(connectionPath(identity) + '/activate', {}, opts); state.active = identity; paint(); }
+            finally { mark.disabled = false; }
+          }, mark);
+        }, opts);
+        // the mark, then copy and delete under it, which show while the card is hovered or holds focus
+        const side = ui.h('div', 'connection-side');
+        const copy = toolButton('copy', S.duplicate, () => duplicate(identity));
+        // copy and delete sit together under the mark
+        const tools = ui.h('div', 'connection-tools');
+        tools.append(copy, eraseButton(identity));
+        side.append(mark, tools);
+        el.append(title, facts, side);
         el.tabIndex = 0;
         el.addEventListener('keydown', event => { if (event.target === el && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); run(() => select(identity), el); } }, opts);
         el.addEventListener('click', event => { if (!(event.target as Element).closest('button')) run(() => select(identity), el); }, opts);
         if (identity === NEW_DRAFT_ID) cards.prepend(el); else cards.append(el);
-        node = { el, title, kind, model, status, secondary, activate, erase }; nodes.set(identity, node);
+        node = { el, title, kind, model, state: mark, copy }; nodes.set(identity, node);
       }
       const active = identity === state.active;
       node.el.classList.toggle('is-active', active); node.el.classList.toggle('is-selected', identity === selected);
       node.title.textContent = identity === NEW_DRAFT_ID ? newDraft?.name || S.newName : identity;
-      node.title.title = node.title.textContent;
       const draft = identity === NEW_DRAFT_ID ? null : drafts.get(identity);
       const model = draft?.entry.spec?.model || item.model || '—';
-      node.kind.textContent = node.kind.title = typeName(item.module, item.baseUrl, item.moduleTitle);
+      node.kind.textContent = typeName(item.module, item.baseUrl, item.moduleTitle);
       node.model.textContent = model;
-      node.model.title = model;
       const readiness = invalid.has(identity) && identity !== NEW_DRAFT_ID ? 'invalid' : item.readiness.state;
-      const users = 'usage' in item ? item.usage : [];
-      const running = users.filter(user => user.running).map(user => user.name);
-      const stopped = users.filter(user => !user.running).map(user => user.name);
-      const tone = active || running.length ? 'active' : readiness === 'draft' ? 'draft' : readiness === 'ready' ? 'ready' : 'error';
-      node.status.dataset.tone = tone;
-      node.status.textContent = `${{ active: '●', ready: '✓', error: '!', draft: '✎' }[tone]} ${active ? S.active : running.length ? S.inUse(S.names(running)) : S.readiness[readiness]}`;
-      const notes: string[] = [];
-      if ((active || running.length) && readiness !== 'ready') notes.push('! ' + S.readiness[readiness]);
-      if (identity !== NEW_DRAFT_ID && drafts.has(identity)) notes.push('✎ ' + S.readiness.draft);
-      if (active && running.length) notes.push(S.inUse(S.names(running)));
-      if (stopped.length) notes.push(S.selectedBy(S.names(stopped)));
-      node.secondary.textContent = notes.join(' · ');
-      node.secondary.dataset.tone = (active || running.length) && readiness !== 'ready' ? 'error' : 'draft';
-      node.activate.parentElement!.hidden = active || identity === NEW_DRAFT_ID || readiness !== 'ready' || running.length > 0;
+      // one mark: a problem first, then unsaved edits, then current (a tick) or the way to make a ready connection current
+      const drafted = identity === NEW_DRAFT_ID || drafts.has(identity);
+      const mode = readiness !== 'ready' && readiness !== 'draft' ? 'problem' : drafted ? 'draft' : active ? 'current' : 'connect';
+      const label = mode === 'problem' ? [S.readiness[readiness] ?? readiness, ...item.readiness.reason ? [item.readiness.reason] : []].join(' · ') : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
+      if (node.state.dataset.mode !== mode) {
+        node.state.dataset.mode = mode;
+        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : ['⇄']);
+      }
+      node.state.title = label; node.state.setAttribute('aria-label', label);
+      node.copy.hidden = identity === NEW_DRAFT_ID;
       if (identity === NEW_DRAFT_ID) rows.delete(identity); else rows.set(identity, item as Connection);
     }
   }
+  /** A card's round tool button; a click does its work and does not open the card. */
+  function toolButton(name: 'copy' | 'trash', label: string, work: () => Promise<unknown>): HTMLButtonElement {
+    const el = ui.h('button', `connection-tool connection-${name === 'trash' ? 'erase' : 'copy'}`) as HTMLButtonElement;
+    el.type = 'button'; el.title = label; el.setAttribute('aria-label', label);
+    el.append(icon(doc, name));
+    el.addEventListener('click', event => { event.stopPropagation(); run(work, el); }, opts);
+    return el;
+  }
   /**
-   * 删除先弹窗确认，与供应商详情里的删除、World 的停用一样：正被 Bot 使用的连接说明不能删；
-   * 没保存过的新实例问是否放弃。
+   * 删除先弹窗确认，与 World 的停用一样：正被 Bot 使用的连接说明不能删；
+   * 没保存过的新卡片问是否放弃。
    */
   function eraseButton(identity: string): HTMLButtonElement {
-    const el = ui.h('button', 'connection-erase') as HTMLButtonElement;
-    el.type = 'button'; el.title = S.remove; el.setAttribute('aria-label', S.remove);
-    el.append(icon(doc, 'trash'));
-    el.addEventListener('click', event => {
-      event.stopPropagation();
-      run(async () => {
-        if (identity === NEW_DRAFT_ID) { if (await ui.confirm({ title: S.cancel, danger: true })) await remove(identity); return; }
-        const current = await get<Detail>(connectionPath(identity), opts);
-        if (current.references.length) { await notice(ui, { title: S.remove, body: S.referenced + current.references.join(', ') }); return; }
-        if (await ui.confirm({ title: S.remove, body: S.deleteConfirm, danger: true })) await remove(identity);
-      }, el);
-    }, opts);
-    return el;
+    return toolButton('trash', S.remove, async () => {
+      if (identity === NEW_DRAFT_ID) { if (await ui.confirm({ title: S.cancel, body: S.discardNew, danger: true })) await remove(identity); return; }
+      const current = await get<Detail>(connectionPath(identity), opts);
+      if (current.references.length) { await notice(ui, { title: S.remove, body: S.referenced + current.references.join(', ') }); return; }
+      if (await ui.confirm({ title: S.remove, body: S.deleteConfirm, danger: true })) await remove(identity);
+    });
+  }
+  /** A new card holding a saved connection's settings under a free name; the key is not copied. With a new card already open, that one opens instead. */
+  async function duplicate(identity: string): Promise<void> {
+    if (newDraft) { await select(NEW_DRAFT_ID); return; }
+    const source = await get<Detail>(connectionPath(identity), opts);
+    const used = new Set(state.providers.map(item => item.name.toLowerCase()));
+    const base = ((validateProviderName(source.name) ? 'Connection' : source.name) + '-Copy').slice(0, 56); let candidate = base; let number = 2;
+    while (used.has(candidate.toLowerCase())) candidate = `${base}-${number++}`;
+    newDraft = { original: null, copyFrom: { name: source.name, revision: source.revision }, name: candidate, entry: structuredClone(source.entry), secretValue: '', raw: {} };
+    drafts.set(newDraft);
+    await select(NEW_DRAFT_ID, true);
   }
   async function remove(identity: string): Promise<void> {
     if (identity === NEW_DRAFT_ID) {
       drafts.remove(NEW_DRAFT_ID); newDraft = null; invalid.delete(identity);
       if (selected === NEW_DRAFT_ID) await select(fallback(), true); else paint();
       return;
-    }
-    // the hub refuses to delete an endpoint in use or changed since: only one it will delete is signed out first
-    if (isChatGPT(rows.get(identity)?.module, rows.get(identity)?.baseUrl)) {
-      const current = await get<Detail>(connectionPath(identity), opts);
-      if (!current.references.length && current.revision === rows.get(identity)?.revision) await signOutBeforeDelete(identity, ctx.signal);
     }
     await post(connectionPath(identity) + '/delete', { expectedRevision: rows.get(identity)?.revision }, opts);
     drafts.remove(identity); invalid.delete(identity);
@@ -219,7 +248,7 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
     selected = identity; paint();
     if (!identity) {
       detailRoot.toggleAttribute('inert', false);
-      detailRoot.replaceChildren(ui.h('h3', '', S.empty), ui.msgline(S.emptyHint));
+      detailRoot.replaceChildren(ui.h('h3', '', S.empty), ui.msgline(S.emptyHint), restartNotice);
       return;
     }
     try { await openDetail(identity, gen, scrollTop); } catch (error) {
@@ -233,7 +262,7 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
     const saved = identity === NEW_DRAFT_ID ? null : await get<Detail>(connectionPath(identity), opts);
     if (gen !== renderId || ctx.signal.aborted) return;
     const detailView = ui.h('div');
-    const mounted = await mountDetail({ ctx, root: detailView, modules, saved, draft: identity === NEW_DRAFT_ID ? newDraft : drafts.get(identity),
+    const mounted = await mountDetail({ ctx, root: detailView, modules, saved, restartNotice, draft: identity === NEW_DRAFT_ID ? newDraft : drafts.get(identity),
       // Edits persist as a browser draft as they happen; a form back at its saved state drops the draft.
       changed: (editing, hasErrors, dirty) => {
         if (hasErrors) invalid.add(identity); else invalid.delete(identity);
@@ -241,16 +270,8 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
         else if (dirty) drafts.set(editing); else drafts.remove(identity);
         paint();
       },
-      onSaved: async (name, show = true) => { drafts.remove(identity); invalid.delete(identity); if (identity === NEW_DRAFT_ID) newDraft = null; await refresh(); if (show) await select(name, true); },
+      onSaved: async (name, show = true) => { keepPlace(identity, name); drafts.remove(identity); invalid.delete(identity); if (identity === NEW_DRAFT_ID) newDraft = null; await refresh(); if (show) await select(name, true); },
       cancelled: async () => { drafts.remove(identity); invalid.delete(identity); if (identity === NEW_DRAFT_ID) newDraft = null; await select(identity === NEW_DRAFT_ID ? state.providers.find(item => item.name === state.active)?.name || state.providers[0]?.name || '' : identity, true); },
-      deleted: async () => { drafts.remove(identity); invalid.delete(identity); await refresh(); await select(state.providers.find(item => item.name === state.active)?.name || state.providers[0]?.name || '', true); },
-      duplicate: async editing => {
-        if (newDraft) { await select(NEW_DRAFT_ID); return; }
-        const used = new Set(state.providers.map(item => item.name.toLowerCase()));
-        const base = editing.name.slice(0, 56); let candidate = base; let number = 2;
-        while (used.has(candidate.toLowerCase())) candidate = `${base}-${number++}`;
-        editing.name = candidate; newDraft = editing; await select(NEW_DRAFT_ID, true);
-      },
     });
     if (gen !== renderId || ctx.signal.aborted) mounted.dispose();
     else {
@@ -299,7 +320,7 @@ async function mountConnections(ctx: FeatureContext): Promise<void> {
     layer: cards, scroller: cards, copyClass: 'connection-drag-copy',
   }, ctx.signal);
   const creator = ui.h('div', 'connection-create');
-  creator.append(ui.button(S.create, { variant: 'primary', onClick: () => run(create) }), ui.h('p', 'connection-create-hint', S.createHint));
+  creator.append(ui.button(S.create, { variant: 'primary', onClick: () => run(create) }));
   index.append(creator, report, cards);
   ctx.lifecycle.own({ dispose: () => { renderId++; controller?.dispose(); } });
   let routeName = ctx.route.segments[1];
