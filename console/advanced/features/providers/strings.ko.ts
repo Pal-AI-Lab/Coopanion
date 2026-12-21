@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   extraHeaders: '추가 요청 헤더(JSON 객체)', extraBody: '추가 요청 본문(JSON 객체)', priceRules: '전체 가격 규칙(JSON 배열)',
   shared: '공유 설정: 여러 봇이 이 연결을 사용할 수 있습니다. 변경하면 이 공유 설정이 바뀝니다. 다른 설정이 필요하면 새 연결을 만드세요.',
   remove: '연결 삭제', duplicate: '연결 복제', cancel: '변경 취소', save: '저장', saved: '저장했습니다',
-  changedElsewhere: "이 연결이 다른 곳에서 변경되었습니다", overwrite: "편집을 시작한 뒤 다른 설정 페이지나 bot에서 설정이 바뀌었습니다. “확인”을 클릭하면 지금 변경한 내용으로 덮어쓰고, “취소”를 클릭하면 지금은 저장하지 않습니다.",
+  changedElsewhere: "이 연결이 다른 곳에서 변경되었습니다", overwrite: "편집을 시작한 뒤 설정이 바뀌었습니다. “확인”을 클릭하면 지금 변경한 내용으로 덮어쓰고, “취소”를 클릭하면 지금은 저장하지 않습니다.",
   draftNote: '편집 내용은 이 브라우저에 임시 저장되며 저장할 때 설정에 기록됩니다. API Key는 임시 저장하지 않습니다.',
   chooseModule: '연결 유형을 선택하세요.', invalidNumber: '허용 범위 안의 숫자를 입력하세요.',
   contextAboveOutput: '컨텍스트 한도는 최대 출력 token보다 커야 합니다.',

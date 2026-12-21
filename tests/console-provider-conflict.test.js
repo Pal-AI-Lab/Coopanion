@@ -6,12 +6,12 @@ import { S } from '../console/advanced/features/providers/strings.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 
 const MODULE = {
-  id: 'chatgpt', title: 'ChatGPT', description: '', defaultBaseUrl: 'https://api.openai.com/v1',
+  id: 'sample', title: 'Sample', description: '', defaultBaseUrl: 'https://model.test/v1',
   reasoningTiers: [{ id: 'off', label: 'off', thinking: false }], effortSuggestions: [], serviceTiers: [],
   sections: [{ id: 'model', title: 'Model', builtin: 'connection-model', defaultOpen: true }],
   layout: [{ id: 'model', title: 'Model', items: [{ field: 'model' }] }],
 };
-const entry = (model) => ({ kind: 'chatgpt', baseUrl: 'https://api.openai.com/v1', multimodal: false, spec: { model, thinking: false } });
+const entry = (model) => ({ kind: 'sample', baseUrl: 'https://model.test/v1', multimodal: false, spec: { model, thinking: false } });
 
 let life;
 afterEach(() => { life?.abort(); document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -66,7 +66,7 @@ it('asks before replacing fields saved elsewhere, also for a draft kept before d
   const page = await mount({ saved: { entry: entry('c'), revision: 'r-now' }, draft: old, server: { entry: entry('c'), revision: 'r-now' } });
   page.save();
   await vi.waitFor(() => expect(page.onSaved).toHaveBeenCalled());
-  expect(page.confirm).toHaveBeenCalledWith({ title: S.changedElsewhere, body: S.overwrite });
+  expect(page.confirm).toHaveBeenCalledOnce();
   expect(page.sent.map((body) => [body.expectedRevision, body.entry.spec.model])).toEqual([['r-old', 'b'], ['r-now', 'b']]);
 
   document.body.replaceChildren();

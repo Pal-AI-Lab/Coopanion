@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   extraHeaders: '附加請求標頭（JSON object）', extraBody: '附加請求內容（JSON object）', priceRules: '完整計價規則（JSON array）',
   shared: '共享設定：此供應商可被多個 Bot 使用。修改會改變這份共享設定；若需要不同參數，建議新增一個供應商。',
   remove: '刪除供應商', duplicate: '複製供應商', cancel: '放棄變更', save: '儲存', saved: '已儲存',
-  changedElsewhere: "這個供應商已在別處改過", overwrite: "它的設定在你開始修改之後變過，可能是在別的設定頁面或由 bot 改的。點擊“確認”用你現在的修改覆蓋它，點擊“取消”暫不儲存。",
+  changedElsewhere: "這個供應商已在別處修改過", overwrite: "開始修改之後，它的設定發生了變化。點擊“確認”用目前的修改覆蓋它，點擊“取消”暫不儲存。",
   draftNote: '變更暫存在此瀏覽器，儲存後才寫入設定。API Key 不進暫存。',
   chooseModule: '請選擇供應商類型。', invalidNumber: '請輸入有效範圍內的數值。',
   contextAboveOutput: '上下文上限必須大於最大輸出 token。',
