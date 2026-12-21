@@ -330,6 +330,8 @@ const ja: Translation<PetText> = {
     electronSize: 'Electron 44.4.4、約 150 MB',
 
     enable: '音声入力をオンにする',
+    enabledHint: 'マイクは開いたままで、話した内容は聞き取り方の設定どおり Coo に届きます',
+    enabledHintOnPress: '発話キーを押している間だけマイクを開き、離すと閉じます',
     disabledHint: 'オフ：マイクは閉じたままで、下の設定は使われません',
     engine: '認識エンジン',
     funasr: 'FunASR（このコンピューター上）',

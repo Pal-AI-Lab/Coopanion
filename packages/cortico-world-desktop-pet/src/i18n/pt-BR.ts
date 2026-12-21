@@ -330,6 +330,8 @@ const ptBR: Translation<PetText> = {
     electronSize: 'Electron 44.4.4, cerca de 150 MB',
 
     enable: 'Ligar a entrada de voz',
+    enabledHint: 'O microfone fica aberto; a fala vai para Coo conforme o modo de escuta',
+    enabledHintOnPress: 'O microfone abre enquanto a tecla para falar está pressionada e fecha ao soltar',
     disabledHint: 'Desligada: o microfone fica fechado e as configurações abaixo aguardam',
     engine: 'Motor de reconhecimento',
     funasr: 'FunASR (neste computador)',

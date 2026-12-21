@@ -330,6 +330,8 @@ const zhHant: Translation<PetText> = {
     electronSize: 'Electron 44.4.4，約 150 MB',
 
     enable: '開啟語音輸入',
+    enabledHint: '麥克風保持開啟，依收音方式傳送給 Coo',
+    enabledHintOnPress: '按住說話鍵時開啟麥克風，放開後關閉',
     disabledHint: '已關閉：不開啟麥克風，下面的設定暫不生效',
     engine: '辨識引擎',
     funasr: 'FunASR（本機辨識）',

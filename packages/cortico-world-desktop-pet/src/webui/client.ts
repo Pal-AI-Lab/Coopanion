@@ -317,9 +317,11 @@ const voicePanel: WebUiPanel = {
       for (const c of [listen, recognize, recording, results]) c.el.hidden = false;
       msg.replaceChildren();
       enabled.input.checked = next.enabled;
+      const onPressOn = next.input.mode === 'hold' && next.input.openOnPress;
       const audioOnly = next.recording.enabled && next.recording.endpointTakesAudio && !next.recording.transcript;
       voiceSide.set(!next.enabled ? t.disabledHint
-        : !next.serviceEnabled && !audioOnly ? { text: text.voice.serviceStopped, tone: 'warn' } : '');
+        : !next.serviceEnabled && !audioOnly ? { text: text.voice.serviceStopped, tone: 'warn' }
+          : onPressOn ? t.enabledHintOnPress : t.enabledHint);
       for (const el of [listenRest, recognize.body, recording.body]) el.classList.toggle('off', !next.enabled);
 
       /* 识别 */
@@ -338,6 +340,8 @@ const voicePanel: WebUiPanel = {
       else if (sv.phase === 'error') serverState.set(t.error, 'bad');
       else serverState.set(t.stopped, 'off');
       serverSide.set(sv?.phase === 'error' ? { text: sv.detail ?? '', tone: 'bad' } : '');
+      // where the service is, on hover
+      serverState.el.title = sv && next.serviceEnabled && sv.phase !== 'error' ? sv.url : '';
       const up = next.serviceEnabled && (sv?.phase === 'running' || sv?.phase === 'starting');
       const focused = document.activeElement;
       btnStart.hidden = up;
@@ -363,7 +367,7 @@ const voicePanel: WebUiPanel = {
       /* 收音 */
       const mic = next.mic;
       const micFailed = mic.state !== 'on' && mic.state !== 'off';
-      micSide.set(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join(' · '), tone: 'bad' } : '');
+      micSide.set(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join(' · '), tone: 'bad' } : mic.detail ?? '');
       const input = next.input;
       const devices: Array<[string, string]> = [['', t.defaultDevice], ...input.devices.map((d, i): [string, string] => [d.id, d.label || t.micN(i + 1)])];
       if (input.deviceId && !devices.some(([id]) => id === input.deviceId)) devices.push([input.deviceId, t.missingDevice]);

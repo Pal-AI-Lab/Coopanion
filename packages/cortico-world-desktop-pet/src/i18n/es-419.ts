@@ -330,6 +330,8 @@ const es419: Translation<PetText> = {
     electronSize: 'Electron 44.4.4, unos 150 MB',
 
     enable: 'Activar la entrada de voz',
+    enabledHint: 'El micrófono queda abierto; lo que dices llega a Coo según el modo de escucha',
+    enabledHintOnPress: 'El micrófono se abre mientras mantienes la tecla para hablar y se cierra al soltarla',
     disabledHint: 'Desactivada: el micrófono queda cerrado y la configuración de abajo espera',
     engine: 'Motor de reconocimiento',
     funasr: 'FunASR (en esta computadora)',

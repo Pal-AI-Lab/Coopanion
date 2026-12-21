@@ -330,6 +330,8 @@ const de: Translation<PetText> = {
     electronSize: 'Electron 44.4.4, etwa 150 MB',
 
     enable: 'Spracheingabe einschalten',
+    enabledHint: 'Das Mikrofon bleibt offen; was du sagst, geht je nach Zuhörmodus an Coo',
+    enabledHintOnPress: 'Das Mikrofon öffnet sich, solange die Sprechtaste gehalten wird, und schließt sich nach dem Loslassen',
     disabledHint: 'Aus: Das Mikrofon bleibt geschlossen, und die Einstellungen unten warten',
     engine: 'Erkennungs-Engine',
     funasr: 'FunASR (auf diesem Computer)',

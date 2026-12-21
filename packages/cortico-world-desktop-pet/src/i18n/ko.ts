@@ -330,6 +330,8 @@ const ko: Translation<PetText> = {
     electronSize: 'Electron 44.4.4, 약 150 MB',
 
     enable: '음성 입력 켜기',
+    enabledHint: '마이크가 계속 열려 있고, 말한 내용은 듣는 방식에 따라 Coo에게 전달됩니다',
+    enabledHintOnPress: '말하기 키를 누르는 동안만 마이크를 열고, 떼면 닫습니다',
     disabledHint: '꺼짐: 마이크는 닫혀 있고 아래 설정은 대기합니다',
     engine: '인식 엔진',
     funasr: 'FunASR(이 컴퓨터에서 인식)',
