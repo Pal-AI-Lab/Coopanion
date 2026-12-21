@@ -75,9 +75,9 @@ const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 const OpenProcessToken = advapi32.func('bool __stdcall OpenProcessToken(HANDLE process, uint32_t access, _Out_ HANDLE *token)');
 const GetTokenInformation = advapi32.func('bool __stdcall GetTokenInformation(HANDLE token, int kind, _Out_ uint32_t *value, uint32_t size, _Out_ uint32_t *needed)');
 const TOKEN_QUERY = 0x8, TokenElevation = 20;
-const OpenInputDesktop = user32.func('HANDLE __stdcall OpenInputDesktop(uint32_t flags, bool inherit, uint32_t access)');
-const CloseDesktop = user32.func('bool __stdcall CloseDesktop(HANDLE desktop)');
-const DESKTOP_READOBJECTS = 0x1;
+const WindowFromPoint = user32.func('HWND __stdcall WindowFromPoint(POINT p)');
+const GetAncestor = user32.func('HWND __stdcall GetAncestor(HWND hwnd, uint32_t flags)');
+const GA_ROOT = 2;
 const GetForegroundWindow = user32.func('HWND __stdcall GetForegroundWindow()');
 const GetGUIThreadInfo = user32.func('bool __stdcall GetGUIThreadInfo(uint32_t thread, _Inout_ GUITHREADINFO *info)');
 const ImmGetDefaultIMEWnd = imm32.func('HWND __stdcall ImmGetDefaultIMEWnd(HWND hwnd)');
@@ -220,29 +220,32 @@ export function isElevated(pid: number): boolean {
   }
 }
 
-/** Whether the desktop that takes input now is one this process can open; the lock screen's and the UAC prompt's are not. */
-function onInputDesktop(): boolean {
-  const desktop = OpenInputDesktop(0, false, DESKTOP_READOBJECTS);
-  if (!desktop) return false;
-  CloseDesktop(desktop);
-  return true;
+/** Whether `hwnd` belongs to an elevated process while this one is not. */
+function elevatedAbove(hwnd: unknown): boolean {
+  const pid = [0];
+  GetWindowThreadProcessId(hwnd, pid);
+  return isElevated(pid[0]) && !isElevated(process.pid);
+}
+
+function title(hwnd: unknown): string {
+  const buf = new Uint16Array(512);
+  return String.fromCharCode(...buf.subarray(0, GetWindowTextW(hwnd, buf, buf.length)));
 }
 
 /**
- * The error of an input call Windows refused. User Interface Privilege Isolation refuses input from a
- * process that is not elevated while an elevated one's window is in the foreground, and neither the
- * return value nor GetLastError names it as the cause: `winElevated` when that holds, `code` otherwise.
+ * Throws when Windows would drop input from here because of User Interface Privilege Isolation. While an
+ * elevated program's window is in the foreground, a process that is not elevated moves no pointer and
+ * reaches no window at all: SetCursorPos fails, and SendInput drops the events yet reports them sent.
+ * Under the UAC prompt GetForegroundWindow gives null, and both calls report their failure.
  */
-function refused(code: 'winSendInput' | 'winSetCursorPos', args: number[]): EngineFailure {
-  const pid = [0];
-  GetWindowThreadProcessId(GetForegroundWindow(), pid);
-  if (!onInputDesktop() || isElevated(process.pid) || !isElevated(pid[0])) return new EngineFailure(code, args);
-  return new EngineFailure('winElevated', [foregroundWindow()?.title ?? '']);
+function refuseUnderElevated(): void {
+  const hwnd = GetForegroundWindow();
+  if (elevatedAbove(hwnd)) throw new EngineFailure('winElevatedForeground', [title(hwnd)]);
 }
 
 function send(inputs: unknown[]): void {
   const sent = SendInput(inputs.length, inputs, koffi.sizeof(INPUT));
-  if (sent !== inputs.length) throw refused('winSendInput', [sent, inputs.length]);
+  if (sent !== inputs.length) throw new EngineFailure('winSendInput', [sent, inputs.length]);
 }
 
 const mouse = (dwFlags: number, dx = 0, dy = 0, mouseData = 0) => ({ type: INPUT_MOUSE, u: { mi: { dx, dy, mouseData, dwFlags, time: 0, dwExtraInfo: 0 } } });
@@ -252,7 +255,9 @@ const mouse = (dwFlags: number, dx = 0, dy = 0, mouseData = 0) => ({ type: INPUT
  * absolute moves are scaled to 0–65535 across the virtual screen and land off by a pixel at the edges between displays.
  */
 export function moveTo(x: number, y: number): void {
-  if (!SetCursorPos(Math.round(x), Math.round(y))) throw refused('winSetCursorPos', [Math.round(x), Math.round(y)]);
+  if (SetCursorPos(Math.round(x), Math.round(y))) return;
+  refuseUnderElevated();
+  throw new EngineFailure('winSetCursorPos', [Math.round(x), Math.round(y)]);
 }
 
 export type Button = 'left' | 'right' | 'middle';
@@ -262,11 +267,18 @@ const BUTTON_FLAGS: Record<Button, [number, number]> = {
   middle: [MOUSEEVENTF.MIDDLEDOWN, MOUSEEVENTF.MIDDLEUP],
 };
 
-export function buttonDown(b: Button): void { send([mouse(BUTTON_FLAGS[b][0])]); }
+/** Presses `b` where the pointer is. A press on an elevated program's window is dropped whatever is in the foreground; the wheel is not. */
+export function buttonDown(b: Button): void {
+  refuseUnderElevated();
+  const hwnd = WindowFromPoint(cursor());
+  if (elevatedAbove(hwnd)) throw new EngineFailure('winElevatedTarget', [title(GetAncestor(hwnd, GA_ROOT))]);
+  send([mouse(BUTTON_FLAGS[b][0])]);
+}
 export function buttonUp(b: Button): void { send([mouse(BUTTON_FLAGS[b][1])]); }
 
 /** One wheel notch is 120; positive `down` scrolls toward the end of a document. */
 export function wheel(down: number, right: number): void {
+  refuseUnderElevated();
   const inputs = [];
   if (down) inputs.push(mouse(MOUSEEVENTF.WHEEL, 0, 0, (-down * 120) >>> 0));
   if (right) inputs.push(mouse(MOUSEEVENTF.HWHEEL, 0, 0, (right * 120) >>> 0));
@@ -277,11 +289,17 @@ const key = (vk: number, up: boolean, extended: boolean) => ({ type: INPUT_KEYBO
 
 /** Presses `vks` in order, then releases them in reverse. */
 export function chord(vks: Array<{ vk: number; extended: boolean }>): void {
+  refuseUnderElevated();
+  sendChord(vks);
+}
+
+function sendChord(vks: Array<{ vk: number; extended: boolean }>): void {
   send([...vks.map((k) => key(k.vk, false, k.extended)), ...[...vks].reverse().map((k) => key(k.vk, true, k.extended))]);
 }
 
 /** Presses `vks` in order and leaves them down. */
 export function keysDown(vks: Array<{ vk: number; extended: boolean }>): void {
+  refuseUnderElevated();
   send(vks.map((k) => key(k.vk, false, k.extended)));
 }
 
@@ -292,6 +310,7 @@ export function keysUp(vks: Array<{ vk: number; extended: boolean }>): void {
 
 /** Types text as Unicode key events, independent of the keyboard layout and IME state. */
 export function typeUnicode(text: string): void {
+  refuseUnderElevated();
   const inputs = [];
   for (let i = 0; i < text.length; i++) {
     const unit = text.charCodeAt(i);
@@ -469,11 +488,9 @@ const known = new Map<string, unknown>();
 export function foregroundWindow(): ForegroundWindow | null {
   const hwnd = GetForegroundWindow();
   if (!hwnd) return null;
-  const buf = new Uint16Array(512);
-  const n = GetWindowTextW(hwnd, buf, buf.length);
   const pid = [0];
   GetWindowThreadProcessId(hwnd, pid);
-  return { title: String.fromCharCode(...buf.subarray(0, n)), app: processName(pid[0]), rect: frameRect(hwnd) };
+  return { title: title(hwnd), app: processName(pid[0]), rect: frameRect(hwnd) };
 }
 
 /** Visible, titled, uncloaked top-level windows in z-order (topmost first). */
@@ -521,7 +538,8 @@ export function focus(handle: string): boolean {
   const hwnd = known.get(handle);
   if (!hwnd) return false;
   if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
-  chord([{ vk: 0x12, extended: false }]);
+  // dropped while an elevated window is in the foreground; the switch is then left to Windows
+  sendChord([{ vk: 0x12, extended: false }]);
   const ok = SetForegroundWindow(hwnd);
   BringWindowToTop(hwnd);
   return ok;
