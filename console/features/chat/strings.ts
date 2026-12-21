@@ -45,6 +45,8 @@ const zh = {
   computer: '操作电脑',
   steps: (n: number) => `${n} 步`,
   things: (n: number) => `完成了 ${n} 项操作`,
+  runs: (n: number) => `连续 ${n} 个动作`,
+  runsMine: (n: number) => `你连续做出了 ${n} 个动作`,
   seconds: (s: number) => `${s} 秒`,
   imagesUnseen: (bot: string) => `现在的模型看不到图片，${bot} 只会知道你发了几张图。`,
   touch: (t: Touch, b: string): string => {
@@ -98,6 +100,8 @@ export const en: typeof zh = {
   computer: 'Using the computer',
   steps: (n: number) => `${n} step${n === 1 ? '' : 's'}`,
   things: (n: number) => `${n} step${n === 1 ? '' : 's'} done`,
+  runs: (n: number) => `${n} actions in a row`,
+  runsMine: (n: number) => `You did ${n} actions in a row`,
   seconds: (s: number) => `${s} s`,
   imagesUnseen: (bot: string) => `The current model cannot see images; ${bot} only learns how many you sent.`,
   touch: (t: Touch, b: string): string => {
