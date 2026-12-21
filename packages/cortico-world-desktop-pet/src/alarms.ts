@@ -1,8 +1,8 @@
 /**
- * Wake-ups Coo sets for itself (`alarm_set`, `alarm_list`, `alarm_cancel` of the `coopanion` World).
+ * Wake-ups Coo sets for itself (`alarm_set`, `alarm_list`, `alarm_cancel`), run by `AppNotices` (`notice.ts`).
  * When one is due Coo gets an internal event and is woken, as if it had remembered on its own. The
- * coopanion World's page in the settings window lists them, and an alarm the person cancels there is
- * told to Coo. They are kept in `alarms.json` in the deployment directory, so they
+ * World's `alarms` panel lists them, and an alarm the person cancels there is
+ * told to Coo. They are kept in the file the app names (`PetAppAssembly.alarmsFile`), so they
  * outlive a restart; one that fell due while the app was closed is delivered at the next start,
  * saying when it was meant for. Daily alarms keep their local clock time across daylight-saving
  * changes. A skipped clock time moves forward by the gap for that occurrence only.
@@ -10,7 +10,7 @@
  * Tool descriptions are English; receipts and the due event are in the model-text language.
  */
 import type { ToolDef } from 'cortico/core/types.ts';
-import type { ModelLanguage } from './language.ts';
+import type { ModelLanguage } from './model-text.ts';
 import { asRecord, field, isRecord, readState, writeState } from './state-file.ts';
 
 export interface Alarm {
