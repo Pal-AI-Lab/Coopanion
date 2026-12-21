@@ -1,4 +1,4 @@
-<!-- Owner: src/definition.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
+<!-- Owner: src/definition.ts, src/notice.ts, src/alarms.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
 
 <p align="center">
   <picture>
@@ -27,6 +27,7 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `pet_set(…)` | 改自己的外观和习惯,见「自己调整」 | 自己能改的立即返回;要问的等对方回答 |
 | `pet_quiet(minutes, sound, roam)` | 临时安静:默认关音效、站着不动,到点恢复,设置不变 | 立即返回 |
 | `pet_see_self()` | 取一张调用那一刻桌宠身体在屏幕上的图:当前形象、打扮、姿态和表情,灰色底,不含气泡和桌面 | 图和一行形象与打扮的名字;桌宠窗口隐藏、没连接,或桌宠页开在浏览器里时失败并写明原因,见「身体图片」 |
+| `alarm_set(note, at?, in_minutes?, daily?)` `alarm_list()` `alarm_cancel(id)` | 给自己定唤醒、列出、取消;只在内嵌应用借出 `app` 时有,见「给内嵌应用」 | 立即返回;到点以 `desktop-pet.alarm` 事件送达 |
 
 表情和动作的词表是当前形象包的 `vocab`(解析在 `src/script.ts`),词的 id 与各语言的名字都认;环境提示词 `src/ENV_PROMPT.md`(英文版 `src/ENV_PROMPT.en.md`)把它渲染成表格,前缀重建时更新。
 运行中换了形象,`[figure]` 事件或 `pet_set` 的回执写明词表相对 bot 上次得知的变化:用不了的词,以及新增或样子变了的词的表格行。
@@ -46,6 +47,14 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `desktop-pet.talk-key` | `[talk-key] 说话键读不到,伙伴按说话键说的话收不到:原因`(语音输入开着时，每次运行每种原因一条) | flush |
 | `desktop-pet.figure` | `[figure] 你现在的样子:…`(对方换了形象或打扮;bot 用 `pet_set` 自己换的不报) / `[figure] …没能显示出来(原因),你现在是 Coo 的样子` / `[figure] 词表变了。…`;词表或形象自己的目标有变化时都附上 | 换装 debounce,显示失败 flush |
 | `desktop-pet.holiday` | `[holiday] 今天是圣诞节。` / 2027 年元旦那条另写烟花和动作词 `fireworks_2027` | debounce |
+| `desktop-pet.alarm` | `[唤醒器] 你在 … 设的唤醒到了(a3):备注`;应用关着时错过的,下次启动送达并写明原定时间 | flush |
+| `desktop-pet.alarm-cancelled` | `[唤醒器] 使用者在设置窗口取消了你设的唤醒 a3(…):备注` | debounce |
+| `desktop-pet.updated` | `[应用更新] …`,附上次运行的版本之后各版的更新说明,有开发者的信时附最新一封 | flush |
+| `desktop-pet.menu-changed` | `[右键菜单] …`(右键菜单改成只放悬停按钮;只对悬停按钮还是默认的旧安装说一次) | flush |
+| `desktop-pet.settings-changed` | `[设置变化] 对方刚改了这些设置,已经生效:…`(连着改的并成一条;bot 用 `pet_set` 自己改的不报) | debounce |
+| `desktop-pet.guide` | `[启动引导] …`,附引导里的对话 | flush |
+
+表里最后六种只在内嵌应用借出 `app` 时有(`src/notice.ts`),是 `origin: 'internal'` 的事件,正文前不带时间。
 
 每条事件的正文前是对方那边的本地时间 `[HH:MM]`;一次运行的第一条、换了日期后的第一条带日期和星期 `[MM-DD 周X HH:MM]`。
 表里是中文版;模型文本是英文时,标签是 `[voice]` `[typed]` `[answer]` `[touch]` `[figure]`,星期写 `Sun` 这样的英文缩写。
@@ -645,6 +654,10 @@ macOS 的辅助功能查询每次最多等待 200ms,超时后仍报告前台程�
 文本框(可以是密钥框,带一个外链和一个「以后再说」)、进度条(调用方用 `update({ progress })` 推进,`close()` 收起)。
 `step` 在气泡顶上画步骤点,`closable` 画一个关闭钮,`back` 在步骤点前画一个以它为文字的按钮，点了结果是 `{ back: true }`;页面不在时结果是 `{ unavailable: true }`,页面回来后调用方重发即可。
 `controls.guide` 借出后,控制台的 `pet.guide` 面板方法会调它,应用借此重放引导。
+`app`(`PetAppAssembly`)借出后,World 替应用把事情告诉 bot,并给 bot 闹钟(`src/notice.ts`、`src/alarms.ts`):`version` 和 `notesDir` 用来在更新后转告更新说明,`stateFile` 记上次转告到哪一版,
+`alarmsFile` 存闹钟,`newInstall` 和 `guiding` 说明现在是不是新安装、引导是不是正在跑;引导结束时应用调 `world.guideEnded(记录)` 把引导里的对话交给 bot。闹钟在控制台的 `alarms` 面板里列出、可删除。
+其中两项越过了 World 契约,等 Cortico 给 World 开出「让 Core 重建前缀」的入口后改掉:`read` 按路径读整份运行中的配置(用来发现对方改了设置),`refreshTools` 让 Core 重建系统前缀(设置变化改了工具表时,先重建再转告)。
+没借出 `app` 时没有这些事件、闹钟工具和 `alarms` 面板。
 `/api/config` 写不了列表和对象,所以「习惯」页的两个自定义弹窗经 `pet` 面板方法保存:`setWakeKinds(种类数组)` 把 `touch.wakeOn` 设成 `custom` 并写 `touch.wakeKinds`,
 `setSelfAdjustCustom({ 项: true/false })` 把 `selfAdjust` 设成 `custom` 并写 `selfAdjustCustom`;`pet.state` 的 `wake`、`selfAdjust` 给出当前值(旧的布尔值已按新含义读出)。
 

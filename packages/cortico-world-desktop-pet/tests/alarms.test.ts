@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Alarms, dueTime, localLabel } from '../core/alarms.ts';
+import { Alarms, dueTime, localLabel } from '../src/alarms.ts';
 
 describe('dueTime', () => {
   // 2026-10-05 14:00 in Shanghai (UTC+8)

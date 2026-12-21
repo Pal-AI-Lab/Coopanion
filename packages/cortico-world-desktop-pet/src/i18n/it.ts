@@ -211,6 +211,7 @@ const it: Translation<PetText> = {
     panels: {
       pet: { title: 'Animaletto da desktop', description: 'La finestra, il guardaroba e il runtime della finestra.' },
       voice: { title: 'Input vocale', description: 'Motore di riconoscimento, livello di ingresso e cosa è stato sentito.' },
+      alarms: { title: 'Sveglie', description: 'Sveglie che Coo ha impostato. Coo viene avvisato quando ne elimini una qui.' },
     },
     envPrompt: { title: "Ambiente dell'animaletto da desktop", description: "Descrive il corpo dell'animaletto, gli strumenti e gli eventi di input." },
     vars: {
@@ -395,6 +396,23 @@ const it: Translation<PetText> = {
     level: 'Livello di ingresso',
     thresholdHint: 'Conta come parlato solo il suono più forte di questa linea; se qualcun altro parla forte quanto te, viene riconosciuto anche lui',
     noResults: 'Ancora nessun risultato',
+  },
+
+  alarms: {
+    setAt: 'Impostata il',
+    daily: 'Ogni giorno',
+    empty: 'Coo non ha sveglie impostate.',
+    remove: 'Elimina',
+    confirmTitle: (when) => `Eliminare la sveglia delle ${when}?`,
+    failed: (msg) => `Impossibile eliminare: ${msg}`,
+    loadFailed: (msg) => `Impossibile caricare: ${msg}`,
+    search: 'Cerca note o orari',
+    noMatch: 'Nessuna sveglia corrisponde.',
+    perPage: 'Per pagina',
+    shown: (from: number, to: number, total: number) => `${from}–${to} di ${total}`,
+    prevPage: '‹ Precedente',
+    nextPage: 'Successiva ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

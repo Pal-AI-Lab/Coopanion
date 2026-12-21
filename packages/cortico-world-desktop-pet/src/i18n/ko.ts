@@ -211,6 +211,7 @@ const ko: Translation<PetText> = {
     panels: {
       pet: { title: '데스크톱 펫', description: '창, 꾸미기, 창 런타임.' },
       voice: { title: '음성 입력', description: '인식 엔진, 입력 레벨, 들은 내용.' },
+      alarms: { title: '알람', description: 'Coo가 설정한 알람입니다. 여기서 삭제하면 Coo에게 알려집니다.' },
     },
     envPrompt: { title: '데스크톱 펫 환경', description: '펫의 몸, 도구, 입력 이벤트를 설명합니다.' },
     vars: {
@@ -395,6 +396,23 @@ const ko: Translation<PetText> = {
     level: '입력 음량',
     thresholdHint: '이 선보다 큰 소리만 말소리로 칩니다. 다른 사람이 사용자만큼 크게 말하면 그 말도 인식됩니다',
     noResults: '아직 인식 결과가 없습니다',
+  },
+
+  alarms: {
+    setAt: '설정 시각',
+    daily: '매일',
+    empty: 'Coo가 설정한 알람이 없습니다.',
+    remove: '삭제',
+    confirmTitle: (when) => `${when} 알람을 삭제할까요?`,
+    failed: (msg) => `삭제하지 못했습니다: ${msg}`,
+    loadFailed: (msg) => `불러오지 못했습니다: ${msg}`,
+    search: '내용이나 시간 검색',
+    noMatch: '일치하는 알람이 없습니다.',
+    perPage: '페이지당',
+    shown: (from: number, to: number, total: number) => `${total}개 중 ${from}–${to}`,
+    prevPage: '‹ 이전',
+    nextPage: '다음 ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

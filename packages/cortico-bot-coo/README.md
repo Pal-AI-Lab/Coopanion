@@ -5,7 +5,7 @@ Cormini 的定义,Persona 换成 Coo 的,默认配置和声明的 World 按 Coo 
 
 | 文件 | 内容 |
 |---|---|
-| `src/index.ts` | `BotDefinition`:`declares`(`console`、`desktop-pet`、`coopanion`)、默认配置、`build()`、`describe` |
+| `src/index.ts` | `BotDefinition`:`declares`(`console`、`desktop-pet`)、默认配置、`build()`、`describe` |
 | `src/persona.ts` | Coo 的 Persona,Cormini 的子类 |
 | `src/personas.ts` | 随包带的六份自述(`PERSONAS`),以及工作区里那份是不是其中之一(`personaOf`)、换一份(`applyPersona`)、跟随应用语言(`followLanguage`) |
 | `src/seed-history.ts` | 以前各版本带过的自述的 SHA-256,工作区里还是原样的旧自述按未改过处理 |
