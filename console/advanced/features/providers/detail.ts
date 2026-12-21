@@ -24,6 +24,7 @@ interface Options {
 }
 type Section = Module['sections'][number];
 type Spec = NonNullable<Detail['entry']['spec']>;
+const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a save would write; `raw` only carries field text and never reaches the server. */
 const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
 /** The type field's value for a ChatGPT plan, which is Coo Pet Provider's module at the plan's base URL. */
@@ -42,8 +43,12 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   const { ui } = ctx;
   const lifecycle = new Lifecycle(ctx.onError);
   const opts = { signal: lifecycle.signal };
-  const persisted: Editing | null = saved ? { original: saved.name, name: saved.name, entry: saved.entry, revision: saved.revision, secretValue: '', raw: {} } : null;
+  // as the server has it, before the form fills in defaults
+  const savedEntry = saved ? structuredClone(saved.entry) : undefined;
+  const persisted: Editing | null = saved ? { original: saved.name, name: saved.name, entry: saved.entry, revision: saved.revision, base: savedEntry, secretValue: '', raw: {} } : null;
   const editing: Editing = structuredClone(options.draft ?? persisted!);
+  // a kept draft whose revision moved only outside the fields (a key) takes the new one
+  if (saved && editing.revision !== saved.revision && editing.base && sameEntry(editing.base, savedEntry)) editing.revision = saved.revision;
   editing.entry.spec ??= { model: '', thinking: false };
   if (persisted) (persisted.entry.spec ??= { model: '', thinking: false });
   const dirty = () => !persisted || snapshot(editing) !== snapshot(persisted);
@@ -378,10 +383,19 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       problem(source, S.readiness.invalid); return false;
     }
     saving = true;
+    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editing.entry, expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) }, opts);
     try {
-      const result = await post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editing.entry, expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) }, opts);
+      let result: Detail;
+      try { result = await send(); } catch (error) {
+        // refused because the saved connection moved on since this edit began
+        const current = saved ? await get<Detail>(connectionPath(saved.name), opts).catch(() => null) : null;
+        if (!current || current.revision === editing.revision) throw error;
+        if (!(editing.base && sameEntry(editing.base, current.entry)) && !await ui.confirm({ title: S.changedElsewhere, body: S.overwrite })) return false;
+        editing.revision = current.revision; editing.base = current.entry; change();
+        result = await send();
+      }
       await options.onSaved(result.name, select); return true;
-    } catch (error) { problem(source, String(error)); return false; }
+    } catch (error) { if (!lifecycle.disposed) problem(source, String(error)); return false; }
     finally { saving = false; }
   }
   const dispose = () => { lifecycle.dispose(); disposePanels(); panelHost?.unmount(); };

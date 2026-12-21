@@ -650,6 +650,26 @@ describe('a body that stands anywhere on the stage (ground: free)', () => {
     return held;
   };
 
+  it('a shaken body is thrown only when let go of mid-shake, and drops straight down once the pointer held still', () => {
+    /** Shakes the body side to side for 320 ms, then lets go `hold` ms after the last move, where the pointer stopped. */
+    const release = (hold) => {
+      const pet = barePet(undefined, { ground: 'free' });
+      run(pet, .5);
+      const on = pet.layout().hit[0];
+      pet.pointerDown({ ...on, t: 0 });
+      let last = on;
+      for (let t = 16; t <= 320; t += 16) {
+        last = { x: on.x + (t % 64 < 32 ? 80 : -80) * (t / 320), y: on.y - 80 };
+        pet.pointerMove({ ...last, t });
+        pet.step(1 / 60); pet.render();
+      }
+      pet.pointerUp({ ...last, t: 320 + hold });
+      return pet.pet.vx;
+    };
+    expect(Math.abs(release(0))).toBeGreaterThan(300);
+    expect(release(500)).toBe(0);
+  });
+
   it('a body let go of while it swings behind the pointer stays where it was drawn', () => {
     const pet = barePet(undefined, { ground: 'free' });
     run(pet, .5);
