@@ -62,7 +62,7 @@ const RING_KEY = 'companion.contextRing';
 /** The app language: a key of the `companion` group, its choices from the Core. */
 const LANGUAGE_KEY = 'language';
 const LANGUAGE_OPTIONS = '/api/config/options/coopanion.language';
-/** The bot's name: a key of Core's own group; cleared, it is Coopanion's default (DISPLAY_NAME in core/seed.ts). */
+/** The bot's name: a key of Core's own group; cleared, it is Coopanion's default (DISPLAY_NAME in packages/cortico-bot-coo). */
 const NAME_GROUP = 'core';
 const NAME_KEY = 'displayName';
 const DEFAULT_NAME = 'Coo';

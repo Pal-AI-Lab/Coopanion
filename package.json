@@ -28,6 +28,7 @@
     "typecheck:worlds": "tsc -p tsconfig.worlds.json"
   },
   "dependencies": {
+    "cortico-bot-coo": "workspace:*",
     "cortico-provider-coo": "workspace:*",
     "cortico-world-desktop-pet": "workspace:*",
     "electron-updater": "^6.8.9",
