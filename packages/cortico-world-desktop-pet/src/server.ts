@@ -30,12 +30,13 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename, extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { languageTag, type Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
-import { packFile, type FigurePack, type PackProblem } from './packs.ts';
+import { MANIFEST_FILE, packFile, type FigurePack, type PackProblem } from './packs.ts';
 import { BUNDLE_TYPE, IMPORT_LARGE, PACK_DEPTH, filesFromBundle, filesFromZip, type PackImporter } from './pack-import.ts';
 import { petText, type PetText } from './i18n/index.ts';
 import type { SpeechUnit } from './speech/index.ts';
@@ -82,7 +83,7 @@ export interface PetServerOptions {
   /** The saved looks, and the list a dressing page writes back whole. */
   looks(): unknown[];
   onLooks(looks: unknown): void;
-  /** The figure packs, looked up again for each request. */
+  /** A scan of the figure packs. The server asks for one per listing, and when a pack it is asked for is not where the last scan found it. */
   packs?(): FigurePack[];
   /** What was wrong in the pack directories, looked up again for each request. */
   packProblems?(): PackProblem[];
@@ -112,6 +113,8 @@ export class PetServer {
   private overlayTold: boolean | null = null;
   private boundPort = 0;
   private readonly windowKey = randomUUID();
+  /** The installed packs by id as last scanned. */
+  private installed = new Map<string, FigurePack>();
 
   constructor(private readonly opts: PetServerOptions) {}
 
@@ -302,13 +305,28 @@ export class PetServer {
     this.syncOverlay();
   }
 
+  /** Scans the packs and keeps the installed ones for `installedPack`. */
+  private scanPacks(): FigurePack[] {
+    const packs = this.opts.packs?.() ?? [];
+    this.installed = new Map(packs.filter((p) => !p.builtin).map((p) => [p.id, p]));
+    return packs;
+  }
+
+  /** The installed pack `id`, scanning again when it is not known or its folder is no longer there. */
+  private installedPack(id: string): FigurePack | undefined {
+    const known = this.installed.get(id);
+    if (known && existsSync(join(known.dir, MANIFEST_FILE))) return known;
+    this.scanPacks();
+    return this.installed.get(id);
+  }
+
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!this.allowed(req, req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(421).end(); return; }
     const url = new URL(req.url ?? '/', 'http://x');
     const path = url.pathname;
     if (req.method === 'GET' && path === '/api/figures') {
       const importer = this.opts.importer;
-      return json(res, 200, (this.opts.packs?.() ?? []).map((pack) => {
+      return json(res, 200, this.scanPacks().map((pack) => {
         const { id, base, manifest: m } = pack;
         return {
           id, base, name: m.name, thumb: m.thumb ?? null, entry: m.entry, export: m.export, model: m.model ?? null, axes: m.axes, presets: m.presets,
@@ -336,7 +354,7 @@ export class PetServer {
       // an installed pack (`?pack=<id>`) may fetch its own folder, which never redirects (a CSP path stops holding after
       // a redirect); a built-in pack, an unknown id or none connects nowhere
       const id = url.searchParams.get('pack');
-      const own = id && (this.opts.packs?.() ?? []).some((p) => p.id === id && !p.builtin) ? `${self}/packs/${id}/` : "'none'";
+      const own = id && this.installedPack(id) ? `${self}/packs/${id}/` : "'none'";
       return this.sendFile(res, join(this.opts.webDir, 'figure-frame.html'), [
         'sandbox allow-scripts', "default-src 'none'", `script-src ${self}`, `img-src ${self} data: blob:`, "style-src 'unsafe-inline'", `connect-src ${own}`,
         // the pet page holds it, and the console that shows the pet page in its own frames (another local port) is an ancestor too
@@ -345,7 +363,7 @@ export class PetServer {
     }
     if (req.method === 'GET' && path.startsWith('/packs/')) {
       const [, , id, ...rest] = path.split('/');
-      const pack = (this.opts.packs?.() ?? []).find((p) => p.id === id && !p.builtin);
+      const pack = this.installedPack(id!);
       const full = pack ? packFile(pack, decodeURIComponent(rest.join('/'))) : null;
       if (!full) { res.writeHead(404).end(); return; }
       return this.sendFile(res, full, PACK_CSP, req.headers.origin === 'null');

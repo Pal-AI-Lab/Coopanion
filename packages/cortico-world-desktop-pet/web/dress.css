@@ -25,6 +25,17 @@ body.dress-page{
   background-color:var(--wall); background-image:radial-gradient(var(--dot) 1.2px, transparent 1.3px); background-size:22px 22px;
 }
 .preview .floor{position:absolute; left:0; right:0; bottom:0; height:48px; background:var(--surface); border-top:1px solid var(--line)}
+/* a pack's picture in place of its body, and the button that loads the body (dress.js showCover); it covers the floor's icons */
+.preview .cover{position:absolute; inset:12px 0; margin:auto; width:240px; max-width:68%; padding:0; border:0; background:none;
+  display:flex; flex-direction:column; align-items:center; gap:10px; color:var(--text); font:inherit; cursor:pointer}
+.preview .cover[hidden]{display:none}
+.preview .cover img{flex:1; min-height:0; width:100%; object-fit:contain; object-position:center bottom}
+.cover-play{display:flex; align-items:center; gap:5px; padding:6px 12px; border:1px solid var(--line); border-radius:18px;
+  background:var(--surface); font-size:13px; line-height:18px; white-space:nowrap; transition:border-color var(--motion-fast)}
+.cover:hover .cover-play, .cover:focus-visible .cover-play{border-color:var(--accent)}
+.cover:disabled{cursor:progress}
+.cover-icon svg{display:block; width:16px; height:16px}
+.preview:has(.cover:not([hidden])) .floor-icons{visibility:hidden}
 /* only the preview takes the pet's night/day (dress.js puts it on #preview); the page around it follows the settings window.
    --glass and --sheen are declared again here: pet.css :root works them out from the page's own --surface and sheen,
    so the controls on the stage (the night/day button) kept the page's light or dark face whatever the preview's */

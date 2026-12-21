@@ -67,8 +67,8 @@ const OLD_CHATGPT_KIND = 'chatgpt';
 
 /**
  * A ChatGPT plan's endpoint of the `chatgpt` module becomes one of Coo Pet Provider's own module at
- * the plan's base URL; model, thinking level and the rest of its config stay. The account's tokens
- * are in the endpoint's `.env`, which is not written.
+ * the plan's base URL; model, thinking level and the rest of its config stay. The files
+ * beside it, the account's tokens among them, are not written.
  */
 function chatgptIntoCoo(providers: string): void {
   const { kind, baseUrl } = chatgptEntry();

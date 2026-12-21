@@ -321,11 +321,16 @@ function bodyFailed(id, err) {
 }
 /** Where the first body stands: the spot the World remembered (`restorePosition`), facing the middle of the screen; `firstY` for a body off the floor. */
 let firstX = null, firstY = null;
-/** The pack whose body is being loaded: skins that come meanwhile wait for it (`skin` holds the latest). */
+/**
+ * The body being loaded, `{ figure, stop }`: skins of that figure that come meanwhile wait for it (`skin` holds the latest),
+ * another figure cancels it.
+ */
 let loading = null;
 async function showFigure(s) {
   wanted = s.figure;
-  if (loading === s.figure) return;
+  if (loading?.figure === s.figure) return;
+  loading?.stop.abort();
+  loading = null;
   // a pick changed while the same pack is on screen fades in, with a dip; Coo's picks are its skin
   if (body?.pack === s.figure) {
     body.set({ skin: s });
@@ -339,8 +344,9 @@ async function showFigure(s) {
     reportFigure(s.figure, true, null, s.figure === 'coo' ? null : s.scheme);
     return;
   }
-  loading = s.figure;
-  try { await swapBody(s); } finally { if (loading === s.figure) loading = null; }
+  const mine = loading = { figure: s.figure, stop: new AbortController() };
+  try { await swapBody(s, mine.stop.signal); } finally { if (loading === mine) loading = null; }
+  if (mine.stop.signal.aborted) return;
   // a pick that came while the body was loading
   if (body?.pack === skin.figure && skin !== s) await showFigure(skin);
 }
@@ -351,23 +357,27 @@ let smoothUntil = -Infinity;
 const smoothFor = (ms) => { smoothUntil = Math.max(smoothUntil, performance.now() + ms); };
 /** Until when (performance.now(), ms) the body has no halo: a figure switch is under way. */
 let haloAfter = -Infinity;
-async function swapBody(s) {
+async function swapBody(s, signal) {
   const pack = (await (await fetch('/api/figures')).json()).find((p) => p.id === s.figure);
+  if (signal.aborted) return;
   if (!pack) throw new Error(t('figure.notInstalled'));
   const was = at();
   const x = was?.x ?? firstX ?? innerWidth * .7, y = was ? was.y : firstY;
   const holder = {};
   const next = await loadBody({
-    layer: $('#figureLayer'), pack, theme: prefs.theme, bounds: host ? bounds() : bounds(tabFit(pack)),
+    layer: $('#figureLayer'), pack, signal, theme: prefs.theme, bounds: host ? bounds() : bounds(tabFit(pack)),
     // the new body stands where the old one stood; the first one drops in
     start: { x, ...(typeof y === 'number' ? { y } : {}), facing: was?.facing ?? (x < innerWidth / 2 ? 1 : -1), enter: body ? undefined : 'drop', skin: s, scheme: s.scheme },
     onEvent: (kind, d) => { if (body === holder.body) onBody(kind, d); },
     onSound: (name, kind, ...args) => { if (body === holder.body) sfx.play(name, kind, ...args); },
     onError: (err) => { if (body === holder.body) bodyFailed(pack.id, err); },
   });
-  if (wanted !== s.figure) { next.dispose(); return; }
+  if (!next) return;
   holder.body = next;
-  next.set({ roam: prefs.roam, ...bodyState });
+  // the theme may have changed while the body was loading, and the old body walked
+  next.set({ roam: prefs.roam, theme: prefs.theme, ...bodyState });
+  const now = at();
+  if (now && (now.x !== was?.x || now.y !== was?.y)) next.place(now.x, now.facing, now.y);
   // the old body fades out as the new one fades in; the first one drops in as it is
   const old = body;
   body = next;
@@ -380,7 +390,7 @@ async function swapBody(s) {
     haloAfter = performance.now() + SWAP_MS;
     next.setHalo(0, 0);
     swapOut(old, stage, ratio);
-    swapIn(next, stage, next.layout ?? was, ratio);
+    swapIn(next, stage, now ?? next.layout, ratio);
     smoothFor(SWAP_MS);
   }
   host?.watchWindows?.(next.needsWindows);

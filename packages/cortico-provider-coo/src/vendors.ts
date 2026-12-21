@@ -345,7 +345,7 @@ export function vendorsFor(language: Language): { shown: Vendor[]; more: Vendor[
 /** The service a new install for `language` starts on. */
 export const firstVendor = (language: Language): Vendor => vendorsFor(language).shown[0]!;
 
-/** A new ChatGPT plan endpoint with `model`; it has no key, the sign-in writes the account's tokens to its `.env`. */
+/** A new ChatGPT plan endpoint with `model`; it has no key, the sign-in writes the account's tokens to its `account.env`. */
 export function chatgptEntry(model = CHATGPT.model) {
   return {
     kind: COO_MODULE,

@@ -21,8 +21,14 @@
  */
 import { language, t } from './i18n.js';
 
-/** A pack that has not drawn its first frame by then is taken as broken: its scripts or textures did not load. */
+/**
+ * How long a body may take to load. A pack whose factory has not returned by then is taken as broken: its scripts or textures
+ * did not load. One that has returned its body and is still loading images is shown as it is, since api 2 lets a pack go on
+ * loading after it returned.
+ */
 const READY_MS = 20_000;
+/** What the body advances by in a frame drawn before it is shown, in seconds. */
+const FIRST_STEP = 1 / 60;
 /**
  * The longest side of a body's box, in 256-unit squares at the body's scale: the kit squashes a body up to 1.33
  * wide and stretches it to 1.5 tall (squash, drag stretch and breath together), and a box turned any way grows by √2.
@@ -161,9 +167,10 @@ export function knownScheme(pack, scheme) {
 
 /**
  * `pack`: the entry of `/api/figures`; `start`: { x, facing, enter, skin }; `bounds`: { W, H, floorY, S };
- * `theme`: 'dark' | 'light'. Resolves to the body once it is ready.
+ * `theme`: 'dark' | 'light'. Resolves to the body once it has drawn a frame with none of its `loadImage` calls under way, or
+ * after READY_MS; until then it is not visible. `signal` cancels the load, which then resolves to null.
  */
-export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, onError }) {
+export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, onError, signal }) {
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
@@ -175,14 +182,24 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
     // the frame's window onto the stage: all of it, or with the halo on, the halo's rect around the body (haloRect)
     const clip = document.createElement('div');
     clip.className = 'figure-clip';
+    clip.style.opacity = '0';
     clip.appendChild(frame);
     let haloAt = '', haloShown = null;
-    let ready = false, gone = false, seq = 0, size = bounds;
+    let ready = false, shown = false, gone = false, seq = 0, size = bounds;
     let layout = null, z = null, words = null;
     const touches = touchGate();
     const waits = new Map();
     const post = (m) => { if (!gone) frame.contentWindow?.postMessage(m, '*'); };
-    const timer = setTimeout(() => fail(new Error(t('figure.notReady', { seconds: READY_MS / 1000 }))), READY_MS);
+    const timer = setTimeout(() => { if (ready) show(); else fail(new Error(t('figure.notReady', { seconds: READY_MS / 1000 }))); }, READY_MS);
+    signal.addEventListener('abort', () => { close(); resolve(null); });
+    const draw = () => post({ t: 'draw', dt: FIRST_STEP });
+
+    function show() {
+      shown = true;
+      clearTimeout(timer);
+      clip.style.opacity = '';
+      resolve(body);
+    }
 
     function close() {
       if (gone) return;
@@ -196,7 +213,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
     function fail(err) {
       if (gone) return;
       close();
-      if (ready) onError?.(err); else reject(err);
+      if (shown) onError?.(err); else reject(err);
     }
 
     const body = {
@@ -269,12 +286,17 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
         } catch (err) { fail(err); }
       } else if (m.t === 'ready' && !ready) {
         ready = true;
-        clearTimeout(timer);
         z = typeof m.z === 'string' ? m.z : null;
         // only the manifest's words matter, and the list goes on to the World
         if (Array.isArray(m.words)) words = pack.vocab.map((w) => w.id).filter((id) => m.words.includes(id));
-        resolve(body);
-      } else if (m.t === 'frame' && ready) {
+        draw();
+      } else if (m.t === 'settled' && !shown) {
+        draw();
+      } else if (m.t === 'drawn' && !shown) {
+        layout = readLayout(m.layout, size, pack.intrinsicScale);
+        z = typeof m.z === 'string' ? m.z : null;
+        if (!m.loading) show();
+      } else if (m.t === 'frame' && shown) {
         layout = readLayout(m.layout, size, pack.intrinsicScale);
         z = typeof m.z === 'string' ? m.z : null;
         for (const s of Array.isArray(m.sounds) ? m.sounds : []) {

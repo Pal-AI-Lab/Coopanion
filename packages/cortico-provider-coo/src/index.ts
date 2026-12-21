@@ -226,4 +226,4 @@ export {
   type Language, type Localized, type Protocol, type Region, type Site, type Vendor,
 } from './vendors.ts';
 export { VENDOR_ICONS } from './icons.ts';
-export { SIGN_IN_PANEL, USAGE_LIMIT, chatgptPlan, signedIn, usageLimited } from './chatgpt/index.ts';
+export { SIGN_IN_PANEL, USAGE_LIMIT, chatgptPlan, moveChatGPTAccounts, signedIn, usageLimited } from './chatgpt/index.ts';

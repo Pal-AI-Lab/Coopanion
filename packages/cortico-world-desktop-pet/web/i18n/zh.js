@@ -88,6 +88,7 @@ export default {
   // 装扮页
   'dress.title': '桌宠装扮',
   'dress.preview': '预览',
+  'dress.livePreview': '动态预览',
   'dress.figure': '形象',
   'dress.size': '大小',
   'dress.palette': '配色',

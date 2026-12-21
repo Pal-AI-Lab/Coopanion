@@ -3,7 +3,7 @@
  * endpoint is signed in with a ChatGPT account (`auth.ts`) and its requests are billed to the
  * account's plan (`client.ts`). Models, thinking levels and context windows are OpenAI's, from the
  * vendor table's `CHATGPT`; there are no prices. The endpoint has no key: it is ready once its
- * `.env` holds a refresh token granted for the plan.
+ * `account.env` holds a refresh token granted for the plan.
  *
  * Panel `chatgpt` of page `llm:coo` signs such an endpoint in and out, each method with the endpoint
  * name as its argument (the panel ships no browser bundle; the app's settings window draws it): `signIn` returns the authorization URL for the caller to open in the system
@@ -17,12 +17,15 @@ import { AttachmentFallback } from 'cortico/providers/transport/attachment-fallb
 import { providersRoot } from 'cortico/paths.ts';
 import { SIGN_IN_PANEL } from '../connect.ts';
 import { cooText } from '../strings.ts';
-import { CHATGPT, effortOf, siteOf, vendorOf } from '../vendors.ts';
-import { CHATGPT_SERVICE, accountAt, signedIn, type ChatGPTAccount, type ChatGPTService, type SignInStatus } from './auth.ts';
+import { CHATGPT, effortOf, isChatGPT, siteOf, vendorOf } from '../vendors.ts';
+import { CHATGPT_SERVICE, accountAt, moveAccounts, signedIn, type ChatGPTAccount, type ChatGPTService, type SignInStatus } from './auth.ts';
 import { ChatGPTResponses, listPlanModels } from './client.ts';
 
 export { USAGE_LIMIT, usageLimited } from './client.ts';
 export { signedIn } from './auth.ts';
+
+/** Moves the tokens an earlier version kept in the `.env` of the ChatGPT endpoints under `root`; call it before the settings page opens. */
+export const moveChatGPTAccounts = (root: string = providersRoot()): void => moveAccounts(root, (entry) => isChatGPT(entry.kind, entry.baseUrl));
 export { SIGN_IN_PANEL };
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
