@@ -5,7 +5,8 @@
  * delta, and one `ProviderAttempt` with meters and charges for every request sent. The SDK's own
  * retries are off so each attempt is recorded.
  */
-import Anthropic from '@anthropic-ai/sdk';
+import { createRequire } from 'node:module';
+import type Anthropic from '@anthropic-ai/sdk';
 import type { Logger } from 'cortico/core/types.ts';
 import { nullLogger } from 'cortico/core/util.ts';
 import { BaseProvider } from 'cortico/providers/base.ts';
@@ -17,6 +18,10 @@ import type { CompatMediaOptions } from 'cortico/providers/transport/history.ts'
 import { ClaudeResponseAssembly, claudeRequest, parseClaudeMessage } from './wire.ts';
 
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
+
+let loaded: typeof Anthropic | null = null;
+/** The SDK, some 120 modules, loaded by the first request that uses it. */
+const sdk = () => (loaded ??= createRequire(import.meta.url)('@anthropic-ai/sdk') as typeof Anthropic);
 
 /** Waits before the second, third and fourth attempt. */
 const RETRY_DELAYS_MS = [1000, 4000, 10000];
@@ -58,7 +63,7 @@ export class ClaudeProvider extends BaseProvider {
   client(): Anthropic {
     if (!this.opts.apiKey) throw new LLMError('Claude 缺密钥(端点的密钥变量未设置)', 401, '');
     // a redirect fails the request: the x-api-key header would follow it to the new address
-    this.sdk ??= new Anthropic({ apiKey: this.opts.apiKey, baseURL: this.opts.baseUrl || DEFAULT_BASE_URL, maxRetries: 0, fetch: (url, init) => fetch(url, { ...init, redirect: 'error' }) });
+    this.sdk ??= new (sdk())({ apiKey: this.opts.apiKey, baseURL: this.opts.baseUrl || DEFAULT_BASE_URL, maxRetries: 0, fetch: (url, init) => fetch(url, { ...init, redirect: 'error' }) });
     return this.sdk;
   }
 
@@ -149,12 +154,12 @@ export class ClaudeProvider extends BaseProvider {
           lastError = abortError(options.signal);
           break;
         }
-        const error = raw instanceof Anthropic.APIError && !(raw instanceof Anthropic.APIUserAbortError)
+        const error = raw instanceof sdk().APIError && !(raw instanceof sdk().APIUserAbortError)
           ? new LLMError(`Claude API ${raw.status ?? 0}: ${raw.message}`, raw.status ?? 0, JSON.stringify(raw.error ?? raw.message))
-          : raw instanceof Anthropic.APIUserAbortError && controller.signal.aborted
+          : raw instanceof sdk().APIUserAbortError && controller.signal.aborted
             ? new LLMError(String(controller.signal.reason ?? 'Provider aborted'), 0, '')
             : raw;
-        if (raw instanceof Anthropic.APIError) {
+        if (raw instanceof sdk().APIError) {
           attempt.status = raw.status ?? attempt.status;
           attempt.requestId = raw.requestID ?? attempt.requestId;
           retryAfterMs = parseRetryAfter(raw.headers?.get('retry-after') ?? null);
