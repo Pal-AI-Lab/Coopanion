@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolDef } from 'cortico/core/types.ts';
@@ -80,6 +80,17 @@ describe.skipIf(!gitInstalled())('Coo’s workspace history', () => {
     await run('write_file', { path: 'hand-edit.md', content: 'after' });
     expect(git(dir, 'show', `${SNAPSHOT_TAG('1.0.1')}:hand-edit.md`)).toBe('before');
     expect(git(dir, 'show', 'HEAD:hand-edit.md')).toBe('after');
+  });
+
+  it('starts, and tags the version, when partner/ is a link to a directory that is gone', async () => {
+    const { dir, p } = persona();
+    await p.snapshot('1.0.0');
+    rmSync(join(dir, PARTNER_DIR), { recursive: true });
+    symlinkSync(join(dir, 'gone'), join(dir, PARTNER_DIR), 'junction');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await p.snapshot('1.0.1');
+    warn.mockRestore();
+    expect(git(dir, 'tag', '--list')).toContain(SNAPSHOT_TAG('1.0.1'));
   });
 });
 

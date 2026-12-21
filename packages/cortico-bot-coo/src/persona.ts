@@ -223,7 +223,11 @@ ${super.partnerDoc() || `(${PARTNER_FILE} is empty.)`}`;
     snapshot(version: string): Promise<void> {
       if (!existsSync(join(this.memoryDir, '.git')) || partnerAstray(this.memoryDir)) this.snapshotNow(version);
       else {
-        arrangePartner(this.memoryDir);
+        try {
+          arrangePartner(this.memoryDir);
+        } catch (err) {
+          console.warn('[persona] arranging the partner notes failed', err);
+        }
         this.snapshotted = this.tagStartAsync(version).catch(() => this.snapshotNow(version));
       }
       return this.snapshotted;
