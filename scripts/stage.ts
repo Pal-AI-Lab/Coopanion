@@ -100,6 +100,9 @@ await esbuild.build({
   minify: true,
   sourcemap: true,
   jsx: 'automatic',
+  // the storefront's built-in fallback hero images: copied as files, imported as their address
+  loader: { '.webp': 'file' },
+  assetNames: 'assets/[name]-[hash]',
   define: {
     COOPANION_VERSION: JSON.stringify(version),
     COOPANION_CHANNEL: JSON.stringify(process.env.COOPANION_CHANNEL === 'steam' ? 'steam' : 'github'),

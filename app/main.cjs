@@ -362,7 +362,7 @@ const settingsUrl = (path = '') => consoleUrl(`coopanion/${path}`);
 const SETTINGS_PARTITION = 'persist:coopanion-settings';
 const WINDOW_DIR = join(APP_ROOT, 'build', 'console');
 const WINDOW_PREFIX = '/coopanion/';
-const WINDOW_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json' };
+const WINDOW_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.webp': 'image/webp' };
 /**
  * The window's own files run only scripts from the Core's origin, which serves the extensions' page bundles too; where its
  * other requests may go is kept by keepRemoteOut.

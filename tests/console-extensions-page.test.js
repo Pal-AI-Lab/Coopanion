@@ -40,6 +40,14 @@ const HITS = {
     })),
   ],
 };
+/** The market's categories, as Core gives them from the index (a part of the real ones), in display order. */
+const CATEGORIES = [
+  { id: 'chat', label: '聊天与社交', hint: '在聊天软件里和 Coo 说话', tags: ['im', 'qq'] },
+  { id: 'game', label: '玩游戏', hint: '和 Coo 一起玩游戏', tags: ['game'] },
+  { id: 'companion', label: '伴你身边', hint: '陪伴、记忆与日常', tags: ['companion', 'memory'] },
+  { id: 'web', label: '上网冲浪', hint: '让 Coo 上网', tags: ['internet', 'browser'] },
+  { id: 'computer', label: '电脑与应用', hint: '让 Coo 操作电脑', tags: ['computer-use', 'apps', 'real-world'] },
+];
 const DETAIL = {
   name: 'found-mod',
   version: '3.1.0',
@@ -64,6 +72,24 @@ const DETAIL = {
   installed: false,
 };
 const LIFE = { deployment: 'this-deployment', bootId: 'boot-1', ready: true };
+/** `GET /api/extensions/feed`:Core 按界面语言取好的编辑内容。 */
+const FEED = {
+  heroes: [{
+    id: 'hero-parlor', package: 'cortico-world-parlor', kind: 'story', eyebrow: 'picks', title: '和 Coo 坐上同一张牌桌', subtitle: '鲸语茶室：斗地主、象棋、狼人杀。',
+    poster: '/api/extensions/market-file?path=a%2F1111111111111111.webp',
+    article: [{ kind: 'lede', runs: [{ text: '今晚，和 Coo 同桌来一局。' }] }, { kind: 'p', runs: [{ text: 'Coo 在牌桌上会聊天、出牌。' }] }],
+  }],
+  stories: [{
+    id: 'bottle', package: 'cortico-world-bottle', kind: 'story', title: '和 Coo 共用一个匿名信箱', body: '漂流瓶：你写信，Coo 回信。',
+    cover: '/api/extensions/market-file?path=a%2F2222222222222222.webp',
+    article: [
+      { kind: 'lede', runs: [{ text: '有些话不想当面说，写下来就好。' }] },
+      { kind: 'image', src: '/api/extensions/market-file?path=a%2F3333333333333333.webp', caption: '写一封信' },
+      { kind: 'list', items: [{ runs: [{ text: '匿名' }] }, { runs: [{ text: '可撤回' }] }] },
+      { kind: 'quote', blocks: [{ kind: 'p', runs: [{ text: '私人原信和回音，分别授权共读。' }] }] },
+    ],
+  }],
+};
 let calls = [];
 /** The layout the page sent last. */
 const lastLayout = () => calls.filter(call => call.url === '/api/worlds/layout' && call.method === 'POST').at(-1)?.body;
@@ -95,10 +121,12 @@ function stub(over = {}) {
     }
     else if (u.startsWith('/api/extensions/search'))
       body = over.hits ?? (u.includes('kind=provider') ? { hits: [] } : HITS);
+    else if (u === '/api/extensions/feed') body = over.feed ?? FEED;
     else if (u === '/api/extensions/check') {
       const payload = JSON.parse(init.body);
       status = over.checkStatus ?? 200;
-      body = status === 200 ? { name: payload.target.name ?? 'local-mod', version: payload.target.version ?? '1.0.0', kind: payload.kind } : { error: '扩展实际类型为 provider，请切换到对应分类。' };
+      const name = payload.target.name ?? 'local-mod', risk = over.risk?.[name];
+      body = status === 200 ? { name, version: payload.target.version ?? '1.0.0', kind: payload.kind, ...(risk ? { risk } : {}) } : { error: '扩展实际类型为 provider，请切换到对应分类。' };
     }
     else if (u === '/api/extensions/install') {
       status = over.installStatus ?? 200;
@@ -167,7 +195,7 @@ const cardOf = (root, title) => {
   return hit;
 };
 const lives = [];
-function mount(caps = { extensions: true, restart: true, supervised: true }) { window.history.replaceState(null, '', '#/world?view=market'); const context = mkCtx({ worlds: true, ...caps }); lives.push(context.lifecycle); mountWorlds(context.ctx); return context; }
+function mount(caps = { extensions: true, restart: true, supervised: true }) { window.history.replaceState(null, '', '#/world?view=market&section=all'); const context = mkCtx({ worlds: true, ...caps }); lives.push(context.lifecycle); mountWorlds(context.ctx); return context; }
 const WIDTH = 1100;
 beforeEach(() => { calls = []; window.sessionStorage.clear(); window.history.replaceState(null, '', '#/extensions/world'); Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => WIDTH }); HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => { lives.splice(0).forEach(life => life.dispose()); vi.unstubAllGlobals(); document.body.replaceChildren(); });
@@ -185,7 +213,7 @@ const switchTo = async (ctx, kind) => {
 };
 const filterMarket = (root, value) => { const input = root.querySelector('.world-catalog input[type=search]'); input.value = value; input.dispatchEvent(new Event('input')); };
 
-it('cancels a loading World details drawer and preserves settings when reopened', async () => {
+it('opens a World page\'s details as a page in its panels\' place, cancels one still loading, and keeps unsaved settings', async () => {
   stub({ detail: { name: 'alpha-mod', description: 'Fixture package details' } });
   const fetch = globalThis.fetch;
   const { promise: listReady, resolve: finishList } = Promise.withResolvers();
@@ -209,12 +237,19 @@ it('cancels a loading World details drawer and preserves settings when reopened'
   const input = root.querySelector('.panelslot input');
   input.value = 'Unsubmitted settings';
   const info = root.querySelector('.pagetitle-identity button');
-  const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+  // Esc goes where the keyboard is: the page's back button, or the confirm box over it.
+  const escape = () => (document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  const sheet = () => root.querySelector(':scope > .world-page-detail');
   info.click();
   info.click();
+  // One page, under the title and the tabs where the panels were; no dialog.
   expect(document.querySelectorAll('.extension-detail')).toHaveLength(1);
-  expect(document.activeElement.closest('[role=dialog]')).toBeTruthy();
+  expect(document.querySelector('.modal')).toBeNull();
+  expect(sheet().hidden).toBe(false);
+  expect(root.hasAttribute('data-extension-detail')).toBe(true);
+  expect(document.activeElement.classList.contains('sf-reader-back')).toBe(true);
   escape(); finishList(); await flush();
+  expect(sheet().hidden).toBe(true);
   expect(document.querySelector('.extension-detail')).toBeNull();
   expect(document.activeElement).toBe(info);
 
@@ -223,9 +258,10 @@ it('cancels a loading World details drawer and preserves settings when reopened'
   const confirmation = ctx.ui.confirm({ title: 'Confirm update' });
   escape();
   expect(await confirmation).toBe(false);
-  expect(document.querySelector('.extension-detail')).toBeTruthy();
-  escape();
-  expect(document.querySelector('.extension-detail')).toBeNull();
+  expect(sheet().hidden).toBe(false);
+  sheet().querySelector('.sf-reader-back').click(); await flush();
+  expect(sheet().hidden).toBe(true);
+  expect(root.hasAttribute('data-extension-detail')).toBe(false);
   expect(root.querySelector('.panelslot input').value).toBe('Unsubmitted settings');
 });
 
@@ -300,7 +336,8 @@ describe('installation feedback', () => {
     filterMarket(root, 'found');
     marketCards(root).querySelector('[aria-label="found-mod"]').click();
     await flush();
-    return document.querySelector('.modal');
+    // On the World page a package's information is a page over the workspace, as the articles are.
+    return document.querySelector('.world-detail-page:not([hidden])');
   }
   /** The detail page's install control, the market card's own. */
   const detailControl = (box) => box.querySelector('.extension-detail-control .extension-get');
@@ -359,13 +396,14 @@ describe('installation feedback', () => {
     const box = await detail(root);
     expect(detailControl(box).classList.contains('is-update')).toBe(true);
     expect(detailControl(box).getAttribute('aria-label')).toContain('3.0.0 → 3.1.0');
-    box.querySelector('.modalhead .btn')?.click();
+    // Leaving for My World closes the page.
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(box.hidden).toBe(true);
     const row = [...root.querySelectorAll('.world-blade')].find(item => item.dataset.key === 'alpha-mod');
     const badge = row.querySelector('button.world-name + .world-name-update');
     expect(badge.getAttribute('aria-label')).toContain('1.0.0 → 1.2.0');
     badge.click(); await flush();
-    expect(document.querySelector('.modal .modaltitle')?.textContent).toBeTruthy();
+    expect(document.querySelector('.world-detail-page:not([hidden]) .extension-detail-name')?.textContent).toBeTruthy();
   });
   it('blocks incompatible detail installation and dangerous links', async () => {
     stub({ detail: { problems: ['incompatible'], links: { npm: 'javascript:alert(1)' } } });
@@ -375,12 +413,82 @@ describe('installation feedback', () => {
     expect(detailControl(box).disabled).toBe(true);
     expect(box.querySelector('a')).toBeNull();
   });
-  it('a market detail that fails to load shows the error in the drawer and leaves the list intact', async () => {
+  it('shows a package as a page in one column, giving only the facts it has, and the back button closes it', async () => {
+    stub();
+    const { root } = mount();
+    await flush();
+    const page = await detail(root);
+    expect(document.querySelector('.modal')).toBeNull();
+    const content = page.querySelector('.extension-detail-page');
+    const order = [...content.children].map(node => [...node.classList].find(cls => /^extension-(page|detail)-/.test(cls)));
+    // Header first; the description before the technical details.
+    expect(order[0]).toBe('extension-page-hero');
+    expect(order.indexOf('extension-detail-actions')).toBe(1);
+    expect(order.indexOf('extension-page-facts')).toBeLessThan(order.indexOf('extension-page-section'));
+    expect([...content.querySelectorAll('.extension-page-heading')].map(node => node.textContent)).toEqual(['简介', '技术信息']);
+    // The facts: author and size (with the files); no platform row, since the package names none.
+    const facts = [...content.querySelectorAll('.extension-fact')].map(cell => [cell.querySelector('.extension-fact-label').textContent, cell.querySelector('.extension-fact-value').textContent]);
+    // Without the market's statistics window the downloads are npm's last 30 days, with the total under them.
+    expect(facts).toEqual([['作者', 'someone'], ['近 30 天下载', '42'], ['体积', expect.any(String)]]);
+    expect([...content.querySelectorAll('.extension-fact-sub')].map(node => node.textContent)).toEqual(['累计 130', '12 个文件']);
+    page.querySelector('.sf-reader-back').click(); await flush();
+    expect(page.hidden).toBe(true);
+  });
+  it('shows the downloads in the market statistics window, with the total in small type', async () => {
+    const [found, ...rest] = HITS.hits;
+    stub({ hits: { ...HITS, hits: [{ ...found, downloads: { ...found.downloads, recent: 1234 } }, ...rest], index: { tags: {}, window: { from: '2026-12-01', to: '2026-12-14', previousFrom: '2026-11-17', previousTo: '2026-11-30' } } } });
+    const { root } = mount(); await flush();
+    const cell = [...(await detail(root)).querySelectorAll('.extension-fact')].find(node => node.querySelector('.extension-fact-label').textContent === '近 14 天下载');
+    expect(cell.querySelector('.extension-fact-value').textContent).toBe('1234');
+    expect(cell.querySelector('.extension-fact-sub').textContent).toBe('累计 130');
+  });
+  it('names one category on the page, with the rest in a line under it, and none for a package in no category', async () => {
+    const tagged = tags => ({ hits: [{ ...HITS.hits[0], tags }, ...HITS.hits.slice(1)], index: { tags: {}, categories: CATEGORIES } });
+    const category = page => [...page.querySelectorAll('.extension-fact')].find(cell => cell.querySelector('.extension-fact-label').textContent === '类别');
+    stub({ hits: tagged(['apps', 'internet', 'companion']) });
+    let { root } = mount(); await flush();
+    // The catalog's order picks the first, whatever order the tags come in: 伴你身边 before 上网冲浪 and 电脑与应用.
+    let cell = category(await detail(root));
+    expect(cell.querySelector('.extension-fact-value').textContent).toBe('伴你身边');
+    expect(cell.querySelector('.extension-fact-sub').textContent).toBe('上网冲浪、电脑与应用');
+    expect(cell.querySelectorAll('.extension-fact-kind')).toHaveLength(1);
+    root.remove(); document.body.replaceChildren();
+    stub({ hits: tagged(['experimental']) });
+    ({ root } = mount()); await flush();
+    expect(category(await detail(root))).toBeUndefined();
+  });
+  it('names the first author large and the others under it, and shows a mark for each platform', async () => {
+    stub({ detail: { ...DETAIL, author: 'someone & other、third', os: ['!linux'] } });
+    const { root } = mount(); await flush();
+    const page = await detail(root);
+    const fact = label => [...page.querySelectorAll('.extension-fact')].find(cell => cell.querySelector('.extension-fact-label').textContent === label);
+    expect(fact('作者').querySelector('.extension-fact-value').textContent).toBe('someone');
+    expect(fact('作者').querySelector('.extension-fact-sub').textContent).toBe('other、third');
+    // Excluding Linux leaves Windows and macOS, as marks instead of words.
+    expect([...fact('平台').querySelectorAll('.extension-fact-platform')].map(mark => mark.getAttribute('aria-label'))).toEqual(['Windows', 'macOS']);
+    expect(fact('平台').querySelector('.extension-fact-value').textContent).toBe('');
+  });
+  it('splits an author field only where it surely separates people, and sums up a long list', async () => {
+    stub({ detail: { ...DETAIL, author: 'Acme Studio, Inc. & 甲、原版：乙；丙 / 丁、甲' } });
+    const { root } = mount(); await flush();
+    const cell = [...(await detail(root)).querySelectorAll('.extension-fact')].find(node => node.querySelector('.extension-fact-label').textContent === '作者');
+    // The company suffix stays in the name, the role leaves it, and 甲 counts once.
+    expect(cell.querySelector('.extension-fact-value').textContent).toBe('Acme Studio, Inc.');
+    expect(cell.querySelector('.extension-fact-sub').textContent).toBe('甲 和另外 3 位');
+    expect(cell.title).toBe('Acme Studio, Inc.、甲、原版：乙、丙、丁');
+  });
+  it('names the npm publisher when the package gives no author', async () => {
+    stub({ detail: { ...DETAIL, author: undefined, publisher: 'npm-person' } });
+    const { root } = mount(); await flush();
+    const cell = [...(await detail(root)).querySelectorAll('.extension-fact')].find(node => node.querySelector('.extension-fact-label').textContent === '作者');
+    expect(cell.querySelector('.extension-fact-value').textContent).toBe('npm-person');
+  });
+  it('a market detail that fails to load shows the error on its page and leaves the list intact', async () => {
     stub({ detailStatus: 502 });
     const { root } = mount();
     await flush();
     await detail(root);
-    expect(document.querySelector('.modal .msgline.bad')?.textContent).toContain('npm 没有这个包');
+    expect(document.querySelector('.world-detail-page .msgline.bad')?.textContent).toContain('npm 没有这个包');
     expect(marketCards(root).querySelectorAll('.extension-card').length).toBeGreaterThan(0);
   });
   it('failed package documents are not requested again while filtering', async () => {
@@ -507,6 +615,22 @@ describe('arrangeHits', () => {
     const sorted = arrangeHits(hits, opts({ pageSize: 10 })).shown.map(h => h.name);
     expect(sorted).toEqual(['positive', 'z-zero', 'a-unknown', 'b-unknown']);
     expect(arrangeHits(hits, opts({ minDownloads: 1 })).shown.map(h => h.name)).toEqual(['positive']);
+  });
+  it('sorts as the charts do: the window\'s downloads, rising only for packages a month old, and votes by their lower bound', () => {
+    const day = 86_400_000, end = Date.parse('2026-12-16T23:59:59Z'), at = days => new Date(end - days * day).toISOString();
+    const hits = [hit({ name: 'old-steady', rating: { up: 40, down: 4 } }), hit({ name: 'old-climbing', rating: { up: 2, down: 0 } }), hit({ name: 'fresh', rating: { up: 0, down: 0 } })];
+    const trend = {
+      recent: new Map([['old-steady', 900], ['old-climbing', 300], ['fresh', 2000]]),
+      previous: new Map([['old-steady', 800], ['old-climbing', 30], ['fresh', 0]]),
+      created: new Map([['old-steady', at(200)], ['old-climbing', at(90)], ['fresh', at(5)]]),
+      days: 14, end,
+    };
+    const order = sort => arrangeHits(hits, opts({ sort, trend, pageSize: 10 })).shown.map(h => h.name);
+    expect(order('hot')).toEqual(['fresh', 'old-steady', 'old-climbing']);
+    // A package out for less than 28 days has nothing to rise from, however many downloads it has.
+    expect(order('rising')).toEqual(['old-climbing', 'old-steady', 'fresh']);
+    // Two votes, both up, still rank below forty up and four down.
+    expect(order('rating')).toEqual(['old-steady', 'old-climbing', 'fresh']);
   });
   it('筛选看名字、描述与关键字;隐藏已安装是另一道', () => {
     const hits = [
@@ -681,7 +805,8 @@ describe('extension review interactions', () => {
     installedInfo(root, '甲扩展').click();
     await flush();
     const detail = document.querySelector('.extension-detail');
-    expect([...detail.querySelectorAll('h4')].map(node => node.textContent)).toEqual(['简介', '信息']);
+    // The page has the description, then the technical details (the information table among them).
+    expect([...detail.querySelectorAll('.extension-page-heading')].map(node => node.textContent)).toEqual(['简介', '技术信息']);
     expect(detail.textContent).toContain('MIT');
     expect(detail.textContent).toContain('example-dependency');
     expect(detail.querySelector('a')?.href).toBe('https://git.example/module');
@@ -716,11 +841,10 @@ describe('extension card and history controls', () => {
     return document.querySelector('.extension-detail');
   }
   const historyRow = (detail, version) => [...detail.querySelectorAll('.extension-history > div')].find(row => row.querySelector('code')?.textContent === version);
-  it('puts package problems below Information and disables the installed release', async () => {
+  it('puts package problems in the technical details and disables the installed release', async () => {
     const detail = await installedHistory({ detail: { problems: ['invalid manifest'] } });
-    const headings = detail.querySelectorAll('h4');
     const problem = [...detail.querySelectorAll('.msgline.bad')].find(node => node.textContent === 'invalid manifest');
-    expect(headings[1].compareDocumentPosition(problem) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(detail.querySelector('.extension-page-technical .extension-detail-information').contains(problem)).toBe(true);
     expect(button(historyRow(detail, '1.0.0'), '当前版本').disabled).toBe(true);
     expect(button(historyRow(detail, '0.9.0'), '安装此版本').disabled).toBe(false);
   });
@@ -901,6 +1025,9 @@ describe('provider page tabs', () => {
     const { ctx, root } = await openProviders({ extensions: true });
     await navigate(ctx, 'market');
     root.querySelector('.extension-market-card .extension-get').click(); await flush();
+    // As in World, the information is a page over the market, not a drawer.
+    expect(document.querySelector('.modal')).toBeNull();
+    expect(root.querySelector('.provider-market > .provider-detail-page:not([hidden]) .extension-detail-page')).not.toBeNull();
     const remove = document.querySelector('.extension-detail .extension-erase');
     expect(remove.disabled).toBe(true);
     // the reason shows in the market's own hint box
@@ -917,7 +1044,9 @@ describe('provider page tabs', () => {
     root.querySelector('.extension-market-card .extension-get').click(); await flush();
     expect(document.querySelector('.extension-detail .extension-erase').disabled).toBe(true);
     list.extensions[0].enabled = false;
+    // Leaving for the settings tab closes the page.
     await navigate(ctx);
+    expect(root.querySelector('.provider-detail-page').hidden).toBe(true);
     await navigate(ctx, 'market');
     root.querySelector('.extension-market-card .extension-get').click(); await flush();
     const remove = document.querySelector('.extension-detail .extension-erase');
@@ -981,15 +1110,17 @@ describe('provider page tabs', () => {
       expect(document.body.textContent).toContain(extensionStrings.builtinNote);
     });
   });
-  it('restores the catalog scroll when search finishes while Settings is visible', async () => {
+  it('restores the catalog scroll kept this session when the market shows again', async () => {
     stub(); const fetch = globalThis.fetch; let finish;
     vi.stubGlobal('fetch', (url, init) => String(url).startsWith('/api/extensions/search') ? new Promise(resolve => { finish = resolve; }) : fetch(url, init));
-    sessionStorage.setItem('cortico.extensions.v3:' + location.origin, JSON.stringify({ provider: { scroll: 240 } }));
+    sessionStorage.setItem('coopanion.places.scroll.v1', JSON.stringify({ 'catalog:provider': { top: 240 } }));
     const { ctx, root } = await openProviders(); await navigate(ctx, 'market'); await navigate(ctx);
     finish(new Response(JSON.stringify({ hits: [] }), { status: 200 })); await flush();
     const scroller = root.querySelector('.world-catalog-scroll');
-    expect(scroller.scrollTop).toBe(0);
     await navigate(ctx, 'market'); expect(scroller.scrollTop).toBe(240);
+    // Scrolling records the new place for the next visit.
+    scroller.dispatchEvent(new Event('wheel', { bubbles: true })); scroller.scrollTop = 90; scroller.dispatchEvent(new Event('scroll'));
+    expect(JSON.parse(sessionStorage.getItem('coopanion.places.scroll.v1'))['catalog:provider'].top).toBe(90);
   });
   it('hides the market without the extensions capability, including a direct URL', async () => {
     stub();
@@ -1004,10 +1135,21 @@ describe('provider page tabs', () => {
 describe('World library and catalog', () => {
   async function openWorlds(over = {}, caps = { worlds: true, extensions: true, worldActivation: true, restart: true, supervised: true }) {
     stub(over);
-    window.history.replaceState(null, '', '#/world?view=market');
+    window.history.replaceState(null, '', '#/world?view=market&section=all');
     const context = mkCtx(caps); lives.push(context.lifecycle);
     mountWorlds(context.ctx); await flush(); return context;
   }
+  it('returns the 扩展市场 tab to the section it was left on after a trip to My World', async () => {
+    const { root, ctx } = await openWorlds();
+    ctx.router.navigate(['world'], { view: 'market', section: 'charts' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    // My World has no cart: it lists the downloads waiting for the restart itself.
+    expect(root.querySelector('.world-cart').hidden).toBe(true);
+    [...root.querySelectorAll('.pagetabs button')].find(node => node.textContent.trim() === '扩展市场').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(ctx.router.route.query).toEqual({ view: 'market', section: 'charts' });
+    expect(root.querySelector('.world-cart').hidden).toBe(false);
+  });
   it('keeps an updated World that still runs in its place, with an icon that names the versions and offers the restart', async () => {
     const updated = { ...LIST.extensions[0], installedVersion: '1.1.0', state: 'pending-restart' };
     const { root, ctx } = await openWorlds({ list: { ...LIST, extensions: [updated] } });
@@ -1027,6 +1169,33 @@ describe('World library and catalog', () => {
     const { root, ctx } = await openWorlds({ list: { ...LIST, extensions: [updated, { name: 'new-mod', spec: '^1.0.0', version: '1.0.0', kind: 'world', loaded: false, state: 'pending-restart' }] } });
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect([...root.querySelectorAll('.world-pending-list .world-library-entry')].map(entry => entry.dataset.key)).toEqual(['new-mod']);
+  });
+  it('counts the downloads waiting for a restart in the cart, lists them on hover and removes one at once', async () => {
+    const updated = { ...LIST.extensions[0], installedVersion: '1.1.0', state: 'pending-restart' };
+    const fresh = { name: 'new-mod', spec: '^1.0.0', version: '1.0.0', kind: 'world', loaded: false, state: 'pending-restart', description: '新来的', metadata: { displayName: '新扩展' } };
+    const list = { ...LIST, extensions: [updated, fresh] };
+    const uninstalled = [];
+    const { root } = await openWorlds({ list, onUninstall: body => { uninstalled.push(body.name); list.extensions = list.extensions.filter(item => item.name !== body.name); } });
+    const button = root.querySelector('.pagetabs .world-cart-button');
+    // Only the new download counts; an update over a loaded version is not in the cart.
+    expect(button.querySelector('.world-cart-count').textContent).toBe('1');
+    expect(button.getAttribute('aria-label')).toBe('等待重启的 World：1 个');
+    const pop = document.querySelector('.world-cart-pop');
+    expect(pop.hidden).toBe(true);
+    button.dispatchEvent(new MouseEvent('mouseenter')); await flush();
+    expect(pop.hidden).toBe(false);
+    expect(pop.querySelector('.world-cart-title').textContent).toBe('已下载，重启后生效 · 1');
+    expect([...pop.querySelectorAll('.world-cart-name')].map(node => node.textContent)).toEqual(['新扩展']);
+    expect(pop.querySelector('.world-cart-desc').textContent).toBe('新来的');
+    // Only the trash button has a hover hint; the cart button and the cards have none.
+    expect(button.hasAttribute('title')).toBe(false);
+    expect([...pop.querySelectorAll('[title]')].map(node => [node.className, node.title])).toEqual([['world-cart-remove', '移除']]);
+    pop.querySelector('.world-cart-remove').click(); await flush(); await flush();
+    // No confirmation: nothing of the download runs yet.
+    expect(document.querySelector('.modal')).toBeNull();
+    expect(uninstalled).toEqual(['new-mod']);
+    expect(button.querySelector('.world-cart-count').hidden).toBe(true);
+    expect(pop.querySelector('.world-cart-empty').textContent).toBe('从扩展市场下载的 World 会先放在这里，重启进程后才开始运行。');
   });
   it('merges runtime Worlds with packages and puts recent pending downloads first', () => {
     const worlds = [{ id: 'alpha', status: 'active' }, { id: 'builtin', status: 'inactive' }];
@@ -1056,7 +1225,7 @@ describe('World library and catalog', () => {
     const extension = { name: 'builtin:world:builtin', worldId: 'builtin', kind: 'world', builtin: true, loaded: false, state: 'failed' };
     expect(worldLibrary([world], [extension])).toEqual([{ key: extension.name, label: world.id, world, extension }]);
   });
-  it('keeps the same avatars and scroll position when the library expands into management rows', async () => {
+  it('keeps the rail and the catalog as they were across a trip to My World, and hides the rail in the market', async () => {
     const { root, ctx } = await openWorlds();
     const rail = root.querySelector('.world-library');
     const railItems = [...rail.querySelectorAll('.world-library-item')];
@@ -1069,16 +1238,15 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.world-market').hidden).toBe(true);
     expect(rail.hidden).toBe(false);
     expect(root.querySelector('.world-workspace').dataset.view).toBe('mine');
-    ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    ctx.router.navigate(['world'], { view: 'market', section: 'all' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    // The storefront has no rail: it stays in its place, out of reach, keeping its scroll for My World.
+    expect(root.querySelector('.world-workspace').dataset.view).toBe('market');
     expect(root.querySelector('.world-library')).toBe(rail);
-    expect(rail.hidden).toBe(false);
+    expect(rail.inert).toBe(true);
     expect(libraryScroll.scrollTop).toBe(25);
     expect(root.querySelectorAll('.world-blade .world-avatar')).toHaveLength(0);
     expect([...rail.querySelectorAll('.world-library-item')]).toEqual(railItems);
     expect(search.value).toBe('found'); expect(scroll.scrollTop).toBe(40);
-    railItems.find(item => item.getAttribute('aria-label') === '甲扩展').click(); await flush();
-    expect(root.querySelector('.world-workspace').dataset.view).toBe('market');
-    expect(document.querySelector('.extension-detail')).not.toBeNull();
   });
   it('keeps catalog metadata beside the title and links an installed package to its row', async () => {
     const hit = { ...HITS.hits[1], summary: { tools: 3, events: 2 } };
@@ -1283,31 +1451,478 @@ describe('World library and catalog', () => {
       expect(animations.some(a => a.element.classList.contains('world-library-entry') && a.frames[0].transform === 'translateY(90px)')).toBe(true);
     } finally { if (original) Element.prototype.animate = original; else delete Element.prototype.animate; }
   });
-  it('hides the market at once when leaving it, and slides it in when entering', async () => {
-    const original = Element.prototype.animate;
-    const animations = [];
-    Element.prototype.animate = function(frames) {
-      let finish;
-      const animation = { cancel() {}, playState: 'running', finished: new Promise(resolve => { finish = resolve; }) };
-      if (this.classList.contains('world-market')) animations.push({ frames, animation, finish });
-      return animation;
+  it('switches the storefront\'s sections, opens a category as its own page of shelves, and goes on to the catalog with that category chosen', async () => {
+    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' } }, categories: CATEGORIES };
+    const hits = [{ ...HITS.hits[0], tags: ['im'] }, { ...HITS.hits[1], tags: ['game'] }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index } });
+    const go = async query => { ctx.router.navigate(['world'], { view: 'market', ...query }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    const current = () => [...root.querySelectorAll('.sf-nav-item')].findIndex(item => item.getAttribute('aria-current') === 'page');
+    const shown = () => [...root.querySelectorAll('.sf-stage > :is(.sf-page, .sf-all)')].filter(page => !page.hidden).map(page => page.className);
+    await go({});
+    expect(current()).toBe(0); expect(shown()).toEqual(['sf-page sf-discover']);
+    // The section switch sits in the page tabs, beside 「扩展市场」, and only while the market is shown.
+    const nav = root.querySelector('.pagetabs > .sf-nav');
+    expect(nav.hidden).toBe(false);
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(nav.hidden).toBe(true);
+    await go({ section: 'categories' });
+    expect(current()).toBe(1);
+    // Only categories with packages get a card.
+    expect([...root.querySelectorAll('.sf-category')].map(card => card.dataset.category)).toEqual(['chat', 'game']);
+    // No page title; each category is a colour block with its picture, then the words.
+    expect(root.querySelector('.sf-categories h2')).toBe(null);
+    expect(root.querySelector('.sf-category[data-category="game"]').dataset.tone).toBe('lilac');
+    expect(root.querySelector('.sf-category[data-category="game"] .sf-category-art svg')).not.toBe(null);
+    expect(root.querySelector('.sf-category[data-category="game"] .sf-category-name').textContent).toBe('玩游戏');
+    // The card says nothing about how many packages it holds.
+    expect(root.querySelector('.sf-category').textContent).not.toMatch(/\d/);
+    // A category opens its own page: a back arrow and the name, then its shelves (no layout: hot, rising, new).
+    root.querySelector('.sf-category[data-category="game"]').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(current()).toBe(1); expect(shown()).toEqual(['sf-page sf-categories']);
+    expect(ctx.router.route.query.category).toBe('game');
+    const head = root.querySelector('.sf-category-page > .sf-page-head');
+    expect(head.querySelector('.pagetitle-back').getAttribute('aria-label')).toBe('返回分类');
+    expect(head.querySelector('.sf-page-title').textContent).toBe('玩游戏');
+    expect(root.querySelector('.sf-category-page .sf-hero')).toBe(null);
+    expect([...root.querySelectorAll('.sf-category-page .sf-shelf-title')].map(title => title.textContent)).toEqual(['热门', '上升最快', '新品']);
+    // Only the category's packages.
+    expect(new Set([...root.querySelectorAll('.sf-category-page .sf-lockup-name')].map(name => name.textContent))).toEqual(new Set(['甲扩展']));
+    head.querySelector('.pagetitle-back').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(ctx.router.route.query.category).toBeUndefined();
+    expect(root.querySelector('.sf-category-page')).toBe(null);
+    expect(root.querySelector('.sf-category-grid')).not.toBe(null);
+    // The button under the shelves opens the catalog on that category.
+    root.querySelector('.sf-category[data-category="game"]').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(root.querySelector('.sf-category-all').textContent).toBe('查看这个类别的全部扩展');
+    root.querySelector('.sf-category-all').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(current()).toBe(3); expect(shown()).toEqual(['sf-all']);
+    expect(root.querySelector('.world-catalog-categories [data-category="game"]').getAttribute('aria-pressed')).toBe('true');
+    expect([...root.querySelectorAll('.world-catalog .extension-market-card')].map(card => card.dataset.name)).toEqual([HITS.hits[1].name]);
+    await go({ section: 'charts', chart: 'rated' });
+    expect(current()).toBe(2);
+    // Every chart is its own row of cards, one above the other; there is no switch.
+    expect(root.querySelector('.sf-charts .seg')).toBe(null);
+    expect([...root.querySelectorAll('.sf-charts .sf-rank-shelf')].map(box => box.dataset.chart)).toEqual(['hot', 'rising', 'new', 'rated']);
+    expect(root.querySelector('.sf-charts [data-chart="rated"] .sf-shelf-title').textContent).toBe('好评');
+    // No counting window and no figures on the cards; the title leads to the catalog sorted the chart's way.
+    expect(root.querySelector('.sf-charts .sf-shelf-sub')).toBe(null);
+    expect(root.querySelector('.sf-charts .sf-more')).toBe(null);
+    root.querySelector('.sf-charts [data-chart="rated"] .sf-shelf-link').click();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(current()).toBe(3);
+    expect(root.querySelector('.world-catalog-actions select').value).toBe('rating');
+    expect(root.querySelector('.world-catalog-categories [data-category="all"]').getAttribute('aria-pressed')).toBe('true');
+  });
+  it('opens a 「正在发生」 card as an article with the install button inside, and closes it with Escape', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const shelf = root.querySelector('.sf-stories');
+    expect(shelf.querySelector('.sf-shelf-title').textContent).toBe('正在发生');
+    // The card itself has no install button: reading comes first.
+    expect(shelf.querySelector('.sf-get')).toBe(null);
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.hidden).toBe(true);
+    shelf.querySelector('.sf-story-open[data-story="bottle"]').click(); await hash();
+    expect(window.location.hash).toContain('story=bottle');
+    expect(reader.hidden).toBe(false);
+    expect(reader.querySelector('.sf-article-title').textContent).toBe('和 Coo 共用一个匿名信箱');
+    expect(reader.querySelector('.sf-article-body .sf-article-quote')).not.toBe(null);
+    // The post brings its own cover and pictures; nothing comes from the package's screenshots.
+    expect(shelf.querySelector('.sf-story-img img')?.getAttribute('src')).toBe(FEED.stories[0].cover);
+    expect(reader.querySelector('.sf-article-figure img')?.getAttribute('src')).toBe(FEED.stories[0].article[1].src);
+    expect(reader.querySelector('.sf-article-figure figcaption').textContent).toBe('写一封信');
+    expect([...reader.querySelectorAll('.sf-article-list li')].map(li => li.textContent)).toEqual(['匿名', '可撤回']);
+    expect(reader.querySelectorAll('.sf-get').length).toBe(2);
+    // Opened here, so Escape steps back in history (async in jsdom) to the market.
+    const before = window.location.hash;
+    reader.querySelector('.sf-reader-back').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    for (let i = 0; i < 40 && window.location.hash === before; i++) await new Promise(resolve => setTimeout(resolve, 5));
+    await hash();
+    expect(window.location.hash).not.toContain('story=');
+    expect(reader.hidden).toBe(true);
+  });
+  it('opens articles from the hero and from the article list, and the back button steps back one article at a time', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' },
+    ];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    // Articles opened here step back in history, which lands a little later in jsdom.
+    const back = async () => {
+      const before = window.location.hash;
+      root.querySelector('.sf-reader-back').click();
+      for (let i = 0; i < 40 && window.location.hash === before; i++) await new Promise(resolve => setTimeout(resolve, 5));
+      await hash();
     };
-    try {
-      const { root, ctx } = await openWorlds();
-      const market = root.querySelector('.world-market');
-      // Leaving: gone at once, with nothing animating it out to show through the rows.
-      ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
-      expect(market.hidden).toBe(true);
-      expect(animations).toHaveLength(0);
-      // Entering: shown and slid in; finishing late changes nothing.
-      ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
-      expect(market.hidden).toBe(false);
-      expect(animations).toHaveLength(1);
-      expect(animations[0].frames.at(-1)).toEqual({ clipPath: 'inset(0 0 0 0%)' });
-      animations[0].finish(); await flush();
-      expect(market.hidden).toBe(false);
-      expect(market.inert).toBe(false);
-    } finally { if (original) Element.prototype.animate = original; else delete Element.prototype.animate; }
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    // The hero opens its own article, not the package details.
+    root.querySelector('.sf-hero-open[data-story="hero-parlor"]').click(); await hash();
+    expect(window.location.hash).toContain('story=hero-parlor');
+    expect(reader.querySelector('.sf-article-title').textContent).toBe('和 Coo 坐上同一张牌桌');
+    expect(root.querySelector('.modal')).toBe(null);
+    expect(reader.querySelector('.sf-reader-back').textContent).toBe('返回');
+    // The end card has no separate details button: the whole card opens details, and so does the byline.
+    expect(reader.querySelector('.sf-article-details')).toBe(null);
+    // Details open as a page over the article; Esc closes it and the article is still there.
+    reader.querySelector('.sf-article-card-open').click(); await flush();
+    const page = root.querySelector('.world-detail-page');
+    expect(page.hidden).toBe(false);
+    expect(root.ownerDocument.querySelector('.modal')).toBe(null);
+    page.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await flush();
+    expect(page.hidden).toBe(true);
+    expect(reader.hidden).toBe(false);
+    // The list at the end lists 「正在发生」 only; following it and going back returns to the hero article first.
+    const next = [...reader.querySelectorAll('.sf-article-next')];
+    expect(next.map(row => row.querySelector('.sf-article-next-title').textContent)).toEqual(['和 Coo 共用一个匿名信箱']);
+    next[0].click(); await hash();
+    expect(window.location.hash).toContain('story=bottle');
+    await back();
+    expect(window.location.hash).toContain('story=hero-parlor');
+    expect(reader.hidden).toBe(false);
+    await back();
+    expect(window.location.hash).not.toContain('story=');
+    expect(reader.hidden).toBe(true);
+  });
+  it('explains under the hero and on the charts page why they are empty when the market data has never been read', async () => {
+    const { root, ctx } = await openWorlds({ hits: { ...HITS, index: { tags: {}, error: 'pages unreachable' } }, feed: { heroes: [], stories: [] } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const discover = root.querySelector('.sf-discover-content');
+    expect(discover.querySelector('.sf-hero')).not.toBeNull();
+    expect(discover.querySelector('.extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    ctx.router.navigate(['world'], { view: 'market', section: 'charts' }); await hash();
+    const charts = root.querySelector('.sf-charts-content');
+    expect(charts.querySelector('.extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    expect(charts.querySelector('.sf-shelf')).toBeNull();
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories' }); await hash();
+    const categories = root.querySelector('.sf-categories');
+    expect(categories.querySelector('.extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    // Its retry searches again, as the 全部 page's does.
+    const original = globalThis.fetch; let searches = 0;
+    vi.stubGlobal('fetch', (url, init) => { if (String(url).startsWith('/api/extensions/search')) searches++; return original(url, init); });
+    categories.querySelector('.extension-list-problem button').click(); await flush();
+    expect(searches).toBe(1);
+  });
+  it('leaves 「正在发生」 out when no developer post is live, even with fresh releases that have release notes', async () => {
+    // Nothing on the shelf is made up from the market data: a new version is not a post.
+    const day = iso => iso.toISOString().slice(0, 10), now = Date.now(), DAY = 86_400_000;
+    const span = { from: day(new Date(now - 13 * DAY)), to: day(new Date(now)), previousFrom: day(new Date(now - 27 * DAY)), previousTo: day(new Date(now - 14 * DAY)) };
+    const fresh = HITS.hits.map(hit => ({ ...hit, date: new Date(now - DAY).toISOString(), created: new Date(now - 60 * DAY).toISOString(), notes: true, downloads: { ...hit.downloads, recent: 50, previous: 10 } }));
+    const pages = { discover: [{ id: 'happening', type: 'happening' }, { id: 'hot', type: 'chart', chart: 'hot', style: 'ranked' }] };
+    const { root, ctx } = await openWorlds({ hits: { hits: fresh, index: { tags: {}, window: span } }, feed: { heroes: [], stories: [], pages } });
+    ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    const titles = [...root.querySelectorAll('.sf-discover-content > .sf-shelf .sf-shelf-title')].map(el => el.textContent);
+    expect(titles).not.toContain('正在发生');
+    expect(root.querySelectorAll('.sf-story').length).toBe(0);
+  });
+
+  it('draws 「更多正在发生」 from the live posts again on each open, and keeps it when coming back from another page', async () => {
+    const stories = Array.from({ length: 8 }, (_, i) => ({ ...FEED.stories[0], package: undefined, author: { name: '编辑部' }, id: `s-${i}`, title: `稿 ${i}` }));
+    const { root, ctx } = await openWorlds({ hits: { hits: [HITS.hits[0]], index: { tags: {} } }, feed: { ...FEED, heroes: [], stories } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    const more = () => [...root.querySelectorAll('.sf-story-reader .sf-article-next-title')].map(node => node.textContent);
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    root.querySelector('.sf-story-open[data-story="s-0"]').click(); await hash();
+    const first = more();
+    expect(first).toHaveLength(4);
+    expect(first).not.toContain('稿 0');
+    // 去别的设置页再回到这篇：不重抽
+    random.mockReturnValue(0);
+    ctx.router.navigate(['prompts']); await hash();
+    ctx.router.navigate(['world'], { view: 'market', story: 's-0' }); await hash();
+    expect(more()).toEqual(first);
+    // 回到发现页再点开：重抽
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    root.querySelector('.sf-story-open[data-story="s-0"]').click(); await hash();
+    expect(more()).toHaveLength(4);
+    expect(more()).not.toEqual(first);
+    random.mockRestore();
+  });
+  it('shows at most ten heroes in a random order picked again on each visit, with at most five full-size dots', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' }];
+    const heroes = Array.from({ length: 12 }, (_, i) => ({ ...FEED.heroes[0], id: `hero-${i}`, title: `头图 ${i}` }));
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, heroes } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const shown = () => [...root.querySelectorAll('.sf-hero-open')].map(button => button.dataset.story);
+    const first = shown();
+    expect(first).toHaveLength(10);
+    expect(new Set(first).size).toBe(10);
+    const dots = [...root.querySelectorAll('.sf-hero-dot')];
+    expect(dots).toHaveLength(10);
+    expect(dots.map(dot => dot.dataset.size)).toEqual(['0', '0', '0', '0', '0', '1', '2', '3', '3', '3']);
+    // a redraw on the same visit keeps the order
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories' }); await hash();
+    let changed = false;
+    for (let i = 0; i < 8 && !changed; i++) {
+      ctx.router.navigate(['world'], { view: 'market', section: 'charts' }); await hash();
+      ctx.router.navigate(['world'], { view: 'market' }); await hash();
+      changed = shown().join() !== first.join();
+    }
+    expect(changed).toBe(true);
+  });
+  it('shows the built-in fallback hero when no hero is up, and opens it as an article without an install button', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, heroes: [] } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    expect(root.querySelectorAll('.sf-hero')).toHaveLength(1);
+    expect(root.querySelector('.sf-hero-title').textContent).toBe('让 Coo 学会新本事');
+    expect(root.querySelector('.sf-hero-dots')).toBe(null);
+    root.querySelector('.sf-hero-open[data-story="_market-guide"]').click(); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.hidden).toBe(false);
+    expect(reader.querySelector('.sf-article-app').textContent).toBe('Pal AI Lab');
+    expect(reader.querySelector('.sf-article-by').tagName).toBe('DIV');
+    expect(reader.querySelector('.sf-article-by img')?.getAttribute('src')).toMatch(/pal-ai-lab/);
+    expect(reader.querySelector('.sf-get')).toBe(null);
+    expect(reader.querySelector('.sf-article-card')).toBe(null);
+    const link = reader.querySelector('.sf-article-link');
+    expect(link.getAttribute('href')).toBe('https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.md');
+    expect(link.target).toBe('_blank');
+    expect(link.parentElement.textContent).toBe('格式、尺寸和审稿标准见投稿指南。');
+  });
+  it('opens the fallback hero article from the address at once while the market list is still on its way (offline, waiting for the timeout)', async () => {
+    stub(); const original = globalThis.fetch;
+    let answer;
+    const late = new Promise(resolve => { answer = resolve; });
+    vi.stubGlobal('fetch', (url, init) => String(url).startsWith('/api/extensions/search') ? late
+      : String(url) === '/api/extensions/feed' ? Promise.resolve(new Response(JSON.stringify({ error: 'offline' }), { status: 503 })) : original(url, init));
+    window.history.replaceState(null, '', '#/world?view=market');
+    const context = mkCtx({ worlds: true, extensions: true, worldActivation: true, restart: true, supervised: true }); lives.push(context.lifecycle);
+    mountWorlds(context.ctx); await flush();
+    const { root } = context;
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    // 地址里已经带着这篇(从历史记录退回来、重新打开页面),列表还在路上
+    context.ctx.router.navigate(['world'], { view: 'market', story: '_market-guide' }); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.hidden).toBe(false);
+    expect(reader.querySelector('.sf-article-app').textContent).toBe('Pal AI Lab');
+    answer(new Response(JSON.stringify({ error: 'offline' }), { status: 503 })); await flush();
+    expect(reader.hidden).toBe(false);
+  });
+  it('shows SVG avatars after a moment when the page opens on All and no picture loads', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱', icon: undefined }];
+    const { root } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const gate = root.querySelector('[data-sf-media]');
+    expect(gate?.dataset.sfMedia).toBe('wait');
+    await new Promise(resolve => setTimeout(resolve, 1600));
+    expect(gate.dataset.sfMedia).toBeUndefined();
+  });
+  it('shows a post without a package under its author, and notes the end time only on events', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
+    const stories = [
+      { ...FEED.stories[0], id: 'guide', package: undefined, author: { name: '市场编辑部', avatar: '/api/extensions/market-file?path=a%2F6666666666666666.webp' }, ends: '2099-01-01T00:00Z',
+        article: [{ kind: 'p', runs: [{ text: '看' }, { text: '文档', href: 'https://example.com/docs' }, { text: '。' }] }, { kind: 'p', runs: [{ text: '坏链接', href: 'javascript:alert(1)' }] }] },
+      { ...FEED.stories[0], id: 'party', kind: 'event', ends: '2099-06-15T12:00:30Z' },
+      { ...FEED.stories[0], id: 'gone', ends: '2000-01-01T00:00Z' },
+    ];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, stories } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const shelf = root.querySelector('.sf-stories');
+    const cards = [...shelf.querySelectorAll('.sf-story')];
+    expect(cards.map(card => card.querySelector('.sf-story-open').dataset.story)).toEqual(['guide', 'party']);
+    expect(cards[0].querySelector('.sf-story-name').textContent).toBe('市场编辑部');
+    expect(cards[0].querySelector('.extension-avatar-image').getAttribute('src')).toBe(stories[0].author.avatar);
+    expect(cards[0].querySelector('.sf-story-note')).toBe(null);
+    expect(cards[1].querySelector('.sf-story-note').textContent).toMatch(/^截至 2099\D+6\D+15/);
+    // 截止时间精确到秒，秒不是 0 时写上秒
+    expect(cards[1].querySelector('.sf-story-note').textContent).toMatch(/:00:30/);
+    cards[0].querySelector('.sf-story-open').click(); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.querySelector('.sf-get')).toBe(null);
+    expect([...reader.querySelectorAll('.sf-article-link')].map(a => a.getAttribute('href'))).toEqual(['https://example.com/docs']);
+    expect([...reader.querySelectorAll('.sf-article-p')].map(p => p.textContent)).toEqual(['看文档。', '坏链接']);
+  });
+  it('draws what the author wrote: emphasis, line breaks, heading levels, nested lists, numbering, tasks, tables, rules, nested quotes, footnotes and formulas', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
+    const t = (text, marks = {}) => ({ text, ...marks });
+    const stories = [{ ...FEED.stories[0], article: [
+      { kind: 'lede', runs: [t('粗', { strong: true }), t('斜', { em: true }), t('删', { del: true }), t('码', { code: true }), t('链', { href: 'https://example.com', strong: true }), t('一行\n两行')] },
+      { kind: 'h', level: 3, runs: [t('小节')] },
+      { kind: 'list', items: [{ runs: [t('父')], blocks: [{ kind: 'list', items: [{ runs: [t('子')] }] }, { kind: 'p', runs: [t('第二段')] }] }, { runs: [t('已办')], checked: true }, { runs: [t('待办')], checked: false }] },
+      { kind: 'steps', start: 3, items: [{ runs: [t('三')] }] },
+      { kind: 'table', head: [[t('名')], [t('值')], [t('备注')]], align: [null, 'right', null], rows: [[[t('a')], [t('1')], [t('x')]]] },
+      { kind: 'rule' },
+      { kind: 'quote', blocks: [{ kind: 'quote', blocks: [{ kind: 'p', runs: [t('深')] }] }] },
+      { kind: 'p', runs: [t('见注'), t('1', { note: 1 }), t('与'), t('2', { note: 2 })] },
+      { kind: 'p', runs: [t('质能'), t('E=mc^2', { math: { t: 'math', c: [{ t: 'mi', c: ['E'] }, { t: 'msup', a: { class: 'tml-x' }, c: [{ t: 'mi', c: ['c'] }, { t: 'mn', c: ['2'] }] }] } }), t('与'), t('bad', { math: { t: 'math', c: [{ t: 'foreignObject', c: ['x'] }] } })] },
+      { kind: 'math', tex: 'a', math: { t: 'math', c: [{ t: 'mi', a: { onclick: 'x', mathvariant: 'normal' }, c: ['a'] }] } },
+      { kind: 'notes', items: [{ runs: [t('第一条')] }, { runs: [t('第二条'), t('链', { href: 'https://example.com' })] }] },
+    ] }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, heroes: [], stories } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    root.querySelector('.sf-story-open').click(); await hash();
+    const body = root.querySelector('.sf-story-reader .sf-article-body');
+    const lede = body.querySelector('.sf-article-lede');
+    expect(lede.innerHTML).toBe('<strong>粗</strong><em>斜</em><del>删</del><code class="sf-article-code">码</code><a class="sf-article-link" href="https://example.com" target="_blank" rel="noopener noreferrer"><strong>链</strong></a>一行\n两行');
+    expect(body.querySelector('h3.sf-article-h3').textContent).toBe('小节');
+    const top = body.querySelector(':scope > .sf-article-list');
+    expect(top.querySelector(':scope > li > .sf-article-list li').textContent).toBe('子');
+    expect(top.querySelector(':scope > li > .sf-article-p').textContent).toBe('第二段');
+    expect([...top.querySelectorAll(':scope > .sf-article-task')].map(li => li.querySelector('.sf-article-check').classList.contains('is-checked'))).toEqual([true, false]);
+    expect(body.querySelector('.sf-article-steps').start).toBe(3);
+    expect([...body.querySelectorAll('.sf-article-table th')].map(th => th.textContent)).toEqual(['名', '值', '备注']);
+    expect(body.querySelector('.sf-article-table td:nth-child(2)').style.textAlign).toBe('right');
+    expect(body.querySelector('hr.sf-article-rule')).not.toBe(null);
+    expect(body.querySelector('.sf-article-quote .sf-article-quote').textContent).toBe('深');
+    // 公式:照着树建 MathML 元素;元素不在白名单上的显示 TeX 源码，不认的属性不放
+    const inlineMath = body.querySelector('.sf-article-p math');
+    expect(inlineMath.namespaceURI).toBe('http://www.w3.org/1998/Math/MathML');
+    expect(inlineMath.outerHTML).toBe('<math><mi>E</mi><msup class="tml-x"><mi>c</mi><mn>2</mn></msup></math>');
+    expect(inlineMath.parentElement.textContent).toBe('质能Ec2与bad');
+    const block = body.querySelector(':scope > .sf-article-math > math');
+    expect(block.getAttribute('display')).toBe('block');
+    expect(block.innerHTML).toBe('<mi mathvariant="normal">a</mi>');
+    // 脚注:上标的序号是按钮，点了滚到文末那一条
+    const marks = [...body.querySelectorAll('sup > button.sf-article-fn')];
+    expect(marks.map(b => [b.textContent, b.getAttribute('aria-label')])).toEqual([['1', '脚注 1'], ['2', '脚注 2']]);
+    const notes = [...body.querySelectorAll(':scope > .sf-article-notes > li')];
+    expect(notes.map(li => li.textContent)).toEqual(['第一条', '第二条链']);
+    notes[1].scrollIntoView = vi.fn();
+    marks[1].click();
+    expect(notes[1].scrollIntoView).toHaveBeenCalled();
+    expect(notes[1].classList.contains('is-flash')).toBe(true);
+  });
+  it('shows the editors\' eyebrow the same on the hero, the card and the article, and lets 「更多正在发生」 draw live hero articles', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' },
+    ];
+    const stories = [{ ...FEED.stories[0], eyebrow: 'interview' }, { ...FEED.stories[0], id: 'odd', eyebrow: 'from-the-future' }];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, stories } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    expect(root.querySelector('.sf-hero-eyebrow').textContent).toBe('编辑精选');
+    // 认不出的类型显示稿子的种类
+    expect([...root.querySelectorAll('.sf-story-kind')].map(n => n.textContent)).toEqual(['专访', '专题']);
+    root.querySelector('.sf-hero-open').click(); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.querySelector('.sf-article-kind').textContent).toBe('编辑精选');
+    ctx.router.navigate(['world'], { view: 'market', story: 'bottle' }); await hash();
+    expect(reader.querySelector('.sf-article-kind').textContent).toBe('专访');
+    expect([...reader.querySelectorAll('.sf-article-next-title')].map(n => n.textContent).sort()).toEqual(['和 Coo 共用一个匿名信箱', '和 Coo 坐上同一张牌桌'].sort());
+  });
+  it('puts each picture\'s color under it until it loads, keeps avatars empty until theirs loads, and fetches the first hero first', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱', icon: '/i/bottle.webp' },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' },
+    ];
+    const colors = ['#111111', '#222222', '#333333', '#444444'];
+    const feed = {
+      ...FEED,
+      heroes: [{ ...FEED.heroes[0], posterColors: colors }],
+      stories: [{ ...FEED.stories[0], coverColors: colors, article: [{ kind: 'image', src: '/i/figure.webp', color: '#abcdef' }] }],
+    };
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const hero = root.querySelector('.sf-hero-img');
+    expect(hero.style.getPropertyValue('--sf-ph')).toContain('radial-gradient(at 0 0, #111111');
+    expect(hero.querySelector('img').loading).toBe('eager');
+    expect(root.querySelector('.sf-glow-img').hasAttribute('data-tinted')).toBe(true);
+    const card = root.querySelector('.sf-story[data-story], .sf-story');
+    expect(root.querySelector('.sf-story-img').style.getPropertyValue('--sf-ph')).toContain('#444444');
+    // An avatar draws nothing until its icon loads (no frame, no color), and it cannot be dragged out.
+    const icon = card.querySelector('.extension-avatar-image');
+    expect(icon.closest('.extension-avatar').dataset.state).toBe('loading');
+    expect(icon.style.backgroundColor).toBe('');
+    expect(icon.draggable).toBe(false);
+    icon.dispatchEvent(new Event('load'));
+    expect(icon.closest('.extension-avatar').dataset.state).toBe('loaded');
+    icon.dispatchEvent(new Event('error'));
+    expect(card.querySelector('.extension-avatar').dataset.state).toBe('mark');
+    root.querySelector('.sf-story-open[data-story="bottle"]').click(); await hash();
+    const figure = root.querySelector('.sf-story-reader .sf-article-shot');
+    expect(figure.style.getPropertyValue('--sf-ph-color')).toBe('#abcdef');
+    expect(figure.querySelector('img').loading).toBe('lazy');
+  });
+  it('keeps SVG avatars hidden until the first picture loads, or for a moment when none does', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱', icon: '/api/extensions/market-file?path=a%2F0123456789abcdef.svg' },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌' },
+    ];
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market' }); await hash();
+    const gate = root.querySelector('[data-sf-media]');
+    expect(gate?.dataset.sfMedia).toBe('wait');
+    expect(gate.querySelector('.sf-stage .extension-avatar-default')).not.toBe(null);
+    // An SVG icon loading does not count; the first raster picture does.
+    gate.querySelector('.extension-avatar-image[src*=".svg"]').dispatchEvent(new Event('load'));
+    expect(gate.dataset.sfMedia).toBe('wait');
+    root.querySelector('.sf-hero-img img').dispatchEvent(new Event('load'));
+    expect(gate.dataset.sfMedia).toBeUndefined();
+  });
+  it('orders the shelves after the hero as the layout says, repeats a type, tints a shelf, picks packages by a query, and skips shelves it does not know', async () => {
+    const hits = [
+      { ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱', tags: ['game'] },
+      { ...HITS.hits[0], name: 'cortico-world-parlor', displayName: '鲸语茶室', description: '牌桌', tags: ['game'], certified: true },
+      { ...HITS.hits[1], tags: [] },
+    ];
+    const pages = { discover: [
+      { id: 'games', type: 'packages', title: '游戏', subtitle: '都带游戏标签', style: 'tiles', query: { tags: ['game'], sort: 'rated' } },
+      { id: 'happening', type: 'happening' },
+      { id: 'spot', type: 'spotlight', package: 'cortico-world-parlor' },
+      { id: 'pair', type: 'collection', title: '一对', subtitle: '两个', packages: ['cortico-world-parlor', 'cortico-world-bottle'], style: 'ranked' },
+      { id: 'certified', type: 'packages', title: 'Coo 认证', style: 'tiles', tint: '#3f7cff', color: '#2457d6', query: { certified: true } },
+      // Only events: there are none, so the shelf is left out.
+      { id: 'events', type: 'happening', kinds: ['event'], title: '限时活动' },
+      { id: 'stories', type: 'happening', kinds: ['story'], title: '开发者说' },
+      // A category this version does not know: nobody can tell which packages belong, so the shelf is left out.
+      { id: 'future', type: 'packages', title: '未来', style: 'lockups', query: { category: 'space' } },
+    ],
+    // The same shelf can sit on a category page too; a category shelf keeps to that category.
+    'category:game': [
+      { id: 'pair', type: 'collection', title: '一对', subtitle: '两个', packages: ['cortico-world-parlor', 'cortico-world-bottle'], style: 'ranked' },
+      { id: 'game-new', type: 'packages', title: '新游戏', style: 'lockups', query: { category: 'game', sort: 'new' } },
+    ] };
+    const rated = hits.map((hit, i) => ({ ...hit, rating: { up: 10 - i * 3, down: 0, comments: 0 } }));
+    const { root, ctx } = await openWorlds({ hits: { hits: rated, index: { tags: { game: { label: '游戏' } }, categories: CATEGORIES } }, feed: { ...FEED, pages } });
+    ctx.router.navigate(['world'], { view: 'market' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    const shelves = [...root.querySelectorAll('.sf-discover-content > .sf-shelf')];
+    expect(shelves.map(box => box.querySelector('.sf-shelf-title').textContent)).toEqual(['游戏', '正在发生', '一对', 'Coo 认证', '开发者说']);
+    expect(shelves[3].classList.contains('sf-panel')).toBe(true);
+    expect(shelves[3].style.getPropertyValue('--sf-tint')).toBe('#3f7cff');
+    expect(shelves[3].style.getPropertyValue('--sf-color')).toBe('#2457d6');
+    expect(shelves[3].hasAttribute('data-color')).toBe(true);
+    expect([...shelves[3].querySelectorAll('.sf-tile-open')].map(button => button.getAttribute('aria-label'))).toEqual(['鲸语茶室']);
+    expect(shelves[0].classList.contains('sf-panel')).toBe(false);
+    expect([...shelves[4].querySelectorAll('.sf-story-open')].map(button => button.dataset.story)).toEqual(['bottle']);
+    // Only packages with every tag in the query, in the chart's order, drawn as tiles.
+    expect(shelves[0].classList.contains('sf-tiles')).toBe(true);
+    expect([...shelves[0].querySelectorAll('.sf-tile-open')].map(button => button.getAttribute('aria-label'))).toEqual(['漂流瓶', '鲸语茶室']);
+    // The open button covers the whole tile; moving over the description passes the pointer on to it, so its hint
+    // (the full text when cut short) shows there, as on a lockup, and leaving it takes the hint away.
+    const tile = shelves[0].querySelector('.sf-tile'), open = tile.querySelector('.sf-tile-open'), desc = tile.querySelector('.sf-lockup-sub');
+    const seen = [];
+    for (const type of ['pointerover', 'pointerout']) desc.addEventListener(type, () => seen.push(type));
+    desc.getBoundingClientRect = () => ({ left: 10, right: 100, top: 50, bottom: 60 });
+    tile.querySelector('.sf-lockup-name').getBoundingClientRect = () => ({ left: 10, right: 100, top: 30, bottom: 45 });
+    const move = (x, y) => open.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y, bubbles: true }));
+    move(5, 5); expect(seen).toEqual([]);
+    move(20, 55); move(30, 56); expect(seen).toEqual(['pointerover']);
+    move(5, 5); expect(seen).toEqual(['pointerover', 'pointerout']);
+    expect([...shelves[2].querySelectorAll('.sf-lockup')].map(row => row.dataset.rank)).toEqual(['1', '2']);
+    // 「查看全部」 opens the catalog with the same tags and order.
+    shelves[0].querySelector('.sf-more').click(); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(root.querySelector('.world-catalog-actions select').value).toBe('rating');
+    expect([...root.querySelectorAll('.world-catalog .extension-market-card')].map(card => card.dataset.name).sort()).toEqual(['cortico-world-bottle', 'cortico-world-parlor']);
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories', category: 'game' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    const page = [...root.querySelectorAll('.sf-category-page > .sf-shelf')];
+    expect(page.map(box => box.querySelector('.sf-shelf-title').textContent)).toEqual(['一对', '新游戏']);
+    expect([...page[1].querySelectorAll('.sf-lockup')].map(row => row.querySelector('.sf-lockup-name').textContent).sort()).toEqual(['漂流瓶', '鲸语茶室']);
   });
   it('filters the catalog by installation state and resets it with clear filters', async () => {
     const { root } = await openWorlds({ hits: { hits: HITS.hits.slice(0, 2) } });
@@ -1320,12 +1935,20 @@ describe('World library and catalog', () => {
     expect(root.querySelectorAll('.world-catalog .extension-market-card')).toHaveLength(2);
   });
   it('groups the catalog by function tags and lists the remaining tags under their group', async () => {
-    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' }, experimental: { label: '实验性', style: 'notice' } } };
+    const index = { tags: { game: { label: '游戏' }, im: { label: '即时通讯' }, experimental: { label: '实验性', style: 'notice' } }, categories: CATEGORIES };
     const hits = [{ ...HITS.hits[0], tags: ['im', 'experimental'] }, { ...HITS.hits[1], tags: ['game'] }];
     const { root } = await openWorlds({ hits: { hits, index } });
     const category = id => root.querySelector(`.world-catalog-categories [data-category="${id}"]`);
-    expect(category('game').querySelector('.extension-tag-count').textContent).toBe('1');
-    expect(category('streaming').hidden).toBe(true);
+    // The categories run in one row above the list, each with its icon; the sidebar keeps the other filters.
+    expect(category('game').closest('.world-catalog-chipbar')).not.toBe(null);
+    // The row sits right above the search field.
+    expect(category('game').closest('.world-catalog-chipbar').nextElementSibling.classList.contains('extension-toolbar')).toBe(true);
+    expect(root.querySelector('.world-catalog-filters .world-catalog-categories')).toBe(null);
+    expect(category('game').querySelector('svg')).not.toBe(null);
+    expect(category('game').textContent).toBe('玩游戏');
+    // The categories and their names come from the index; one without packages is hidden.
+    expect([...root.querySelectorAll('.world-catalog-categories button')].map(button => button.dataset.category)).toEqual(['all', ...CATEGORIES.map(entry => entry.id), 'other']);
+    expect(category('web').hidden).toBe(true);
     const sidebarTags = [...root.querySelectorAll('.world-catalog-filters .extension-tagbar .extension-tag')].map(tag => tag.textContent);
     expect(sidebarTags.some(text => text.startsWith('游戏') || text.startsWith('即时通讯'))).toBe(false);
     expect([...root.querySelectorAll('.world-catalog-filters .extension-tagbar-label')].map(label => label.textContent)).toContain('注意事项');
@@ -1334,6 +1957,39 @@ describe('World library and catalog', () => {
     root.querySelector('.world-market [aria-label="清除筛选"]').click(); await flush();
     expect(root.querySelectorAll('.world-catalog .extension-market-card')).toHaveLength(2);
     expect(category('all').getAttribute('aria-pressed')).toBe('true');
+  });
+  it('takes a category the index adds later, with a plain icon and the catch-all picture, and drops a remembered one the index no longer has', async () => {
+    const index = { tags: { study: { label: '学习' } }, categories: [{ id: 'study', label: '学习', hint: '和 Coo 一起学', tags: ['study'] }] };
+    const hits = [{ ...HITS.hits[0], tags: ['study'] }, { ...HITS.hits[1], tags: [] }];
+    window.sessionStorage.setItem('cortico.extensions.v3:' + window.location.origin, JSON.stringify({ world: { catalogCategory: 'chat' } }));
+    const { root, ctx } = await openWorlds({ hits: { hits, index } });
+    expect(root.querySelector('.world-catalog-categories [aria-pressed="true"]').dataset.category).toBe('all');
+    expect([...root.querySelectorAll('.world-catalog-categories button:not([hidden])')].map(button => button.textContent)).toEqual(['全部', '学习', '其他']);
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    const card = root.querySelector('.sf-category[data-category="study"]');
+    expect(card.querySelector('.sf-category-name').textContent).toBe('学习');
+    expect(card.querySelector('.sf-category-hint').textContent).toBe('和 Coo 一起学');
+    expect(card.querySelector('.sf-category-art svg')).not.toBe(null);
+    expect(card.dataset.tone).toBe('green');
+    // An address naming a category the index does not have goes back to the grid.
+    ctx.router.navigate(['world'], { view: 'market', section: 'categories', category: 'chat' }); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    expect(ctx.router.route.query.category).toBeUndefined();
+    expect(root.querySelector('.sf-category-grid')).not.toBe(null);
+  });
+  it('filters by platform from 支持平台, the first group, and names the pick above the list', async () => {
+    const hits = [{ ...HITS.hits[0], os: ['win32'] }, { ...HITS.hits[1], os: ['!win32'] }];
+    const { root } = await openWorlds({ hits: { hits, index: { tags: {} } } });
+    const labels = [...root.querySelectorAll('.world-catalog-filters .extension-tagbar-label')].map(label => label.textContent);
+    expect(labels[0]).toBe('支持平台');
+    const row = name => [...root.querySelectorAll('.world-catalog-filters .extension-tag.is-platform')].find(node => node.textContent.startsWith(name));
+    expect(['Windows', 'macOS', 'Linux'].map(name => row(name).querySelector('.extension-tag-count').textContent)).toEqual(['1', '1', '1']);
+    row('macOS').click(); await flush();
+    expect([...root.querySelectorAll('.world-catalog .extension-market-card')].map(card => card.dataset.name)).toEqual([HITS.hits[1].name]);
+    expect(row('macOS').getAttribute('aria-pressed')).toBe('true');
+    expect([...root.querySelectorAll('.extension-active-item')].map(node => node.textContent)).toContain('macOS');
+    row('macOS').click(); await flush();
+    expect(root.querySelectorAll('.world-catalog .extension-market-card')).toHaveLength(2);
   });
   it('shows a sidebar tag without a hint in full on hover only while a word of it is cut', async () => {
     const index = { tags: { lengthy: { label: 'Lengthy caution', style: 'notice' } } };
@@ -1752,7 +2408,7 @@ describe('extension feedback ownership', () => {
     state.listStatus = 200; feedback.querySelector('button').click(); await flush(100);
     expect(feedback.textContent).toBe('');
   });
-  it('returns a late detail install failure to its market card after the drawer closes', async () => {
+  it('returns a late detail install failure to its market card after the detail page closes', async () => {
     stub(); const original = globalThis.fetch; let fail;
     vi.stubGlobal('fetch', (url, init) => String(url) === '/api/extensions/install'
       ? new Promise(resolve => { fail = () => resolve(response({ error: 'download interrupted' }, 503)); })
@@ -1760,9 +2416,9 @@ describe('extension feedback ownership', () => {
     const { root } = mount(); await flush();
     cardOf(root, 'found-mod').click(); await flush();
     document.querySelector('.extension-detail .extension-get').click(); await flush();
-    document.querySelector('.modalhead .btn').click();
+    root.querySelector('.world-detail-page .sf-reader-back').click();
     fail(); await flush(100);
-    expect(document.querySelector('.modal')).toBeNull();
+    expect(root.querySelector('.world-detail-page').hidden).toBe(true);
     expect(document.querySelector('.extension-problem:not(.hidden)')?.textContent).toContain('download interrupted');
     expect(cardOf(root, 'found-mod').querySelector('.extension-get').disabled).toBe(false);
     expect(root.querySelector('.world-list-feedback').textContent).toBe('');
@@ -1807,7 +2463,7 @@ describe('extension feedback ownership', () => {
     expect(detail.querySelector('.extension-intro').textContent).toContain('搜到的');
     expect(detail.querySelector('.extension-detail-information').textContent).toContain('npm 没有这个包');
     expect(detail.querySelector('.extension-detail-information table')).toBeNull();
-    document.querySelector('.modalhead .btn').click(); state.detailStatus = 200;
+    root.querySelector('.world-detail-page .sf-reader-back').click(); state.detailStatus = 200;
     cardOf(root, 'found-mod').click(); await flush();
     expect(document.querySelector('.extension-detail-information').textContent).toContain('MIT');
     expect(document.querySelector('.extension-detail-information').textContent).not.toContain('npm 没有这个包');
@@ -1853,7 +2509,7 @@ describe('social feedback and popover boundaries', () => {
     button(detail, extensionStrings.commentSubmit).click(); await flush();
     expect(input.value).toBe('A draft to keep');
     expect(document.querySelector('.extension-problem:not(.hidden)')?.textContent).toContain('comment unavailable');
-    expect(detail.querySelector('.extension-comments .msgline.bad')).toBeNull();
+    expect(detail.querySelector('.extension-comment-status').hasChildNodes()).toBe(false);
     expect(root.querySelector('.world-list-feedback').textContent).toBe('');
   });
   it('keeps popovers within the content column and removes them when their control disappears', async () => {
@@ -1948,14 +2604,21 @@ describe('feedback across re-renders and background reads', () => {
     cardOf(root, 'gamma-prov').click(); await flush();
     expect(document.querySelector('.extension-detail')).not.toBeNull();
   });
-  it('shows incomplete results and a missing index as a catalog line that stays', async () => {
+  it('shows incomplete results as a catalog line that stays, and unread market data as a failed read with its retry', async () => {
     stub({ hits: { ...HITS, partial: true, index: { tags: {}, error: 'index unreachable' } } });
     const { root } = mount(); await flush();
     const line = root.querySelector('.world-catalog > .msgline:not(.bad):not(:empty)');
-    expect(line.textContent).toBe([extensionStrings.partial, extensionStrings.indexFailed('index unreachable')].join('\n'));
+    expect(line.textContent).toBe(extensionStrings.partial);
+    expect(root.querySelector('.extension-list-feedback .extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('index unreachable'));
     expect(visibleProblem()).toBeNull();
     document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     expect(line.isConnected && line.textContent).toContain(extensionStrings.partial);
+  });
+  it('says the shown market data is from last time when the market cannot be reached now', async () => {
+    stub({ hits: { ...HITS, index: { tags: {}, stale: 'pages unreachable' } } });
+    const { root } = mount(); await flush();
+    const line = root.querySelector('.world-catalog > .msgline:not(.bad):not(:empty)');
+    expect(line.textContent).toBe(extensionStrings.indexStale('pages unreachable'));
   });
   it('shows a failed update check as a catalog line and clears it when a check succeeds', async () => {
     const over = { updateStatus: 503 }; stub(over);
@@ -1985,7 +2648,7 @@ describe('feedback across re-renders and background reads', () => {
   it('shows a failed World list read above the catalog in the market view', async () => {
     const over = { worldStatus: 503, listStatus: 503 }; stub(over);
     const { root } = mount(); await flush();
-    const above = root.querySelector('.world-market > .world-list-feedback');
+    const above = root.querySelector('.world-market .sf-stage > .world-list-feedback');
     expect(above.closest('[inert], [hidden]')).toBeNull();
     // The catalog shows the extension list's own failure; the World list's shows here once.
     expect(above.querySelectorAll('.extension-list-problem')).toHaveLength(1);
@@ -2007,11 +2670,11 @@ describe('feedback across re-renders and background reads', () => {
     await view();
     held.forEach(release => release()); await flush(100);
     expect(visibleProblem()).toBeNull();
-    await view({ view: 'market' });
+    await view({ view: 'market', section: 'all' });
     expect(visibleProblem()?.textContent).toContain('found-mod failed');
     expect(visibleProblem().textContent).not.toContain('filler-0 failed');
     visibleProblem().querySelector('.extension-problem-close').click();
-    await view(); await view({ view: 'market' });
+    await view(); await view({ view: 'market', section: 'all' });
     expect(visibleProblem()?.textContent).toContain('filler-0 failed');
   });
   it('names the GitHub account retry and reloads the account from it', async () => {
@@ -2028,5 +2691,198 @@ describe('feedback across re-renders and background reads', () => {
     expect(retry.getAttribute('aria-description')).toBe('GitHub unreachable');
     accountStatus = 200; retry.click(); await flush();
     expect(button(document.querySelector('.extension-detail'), extensionStrings.githubLogin)).toBeTruthy();
+  });
+  it('links GitHub in the sign-in step and keeps the waiting line at the bottom', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 0 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', (url, init) => {
+      const path = String(url);
+      if (path === '/api/extensions/github') return Promise.resolve(new Response(JSON.stringify({})));
+      if (path === '/api/extensions/github/login') return Promise.resolve(new Response(JSON.stringify({ userCode: 'ABCD-1234', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 })));
+      if (path.startsWith('/api/extensions/comments')) return Promise.resolve(new Response(JSON.stringify({ comments: [] })));
+      return original(url, init);
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    button(document.querySelector('.extension-detail'), extensionStrings.githubLogin).click(); await flush();
+    const box = document.querySelector('.extension-login');
+    // No separate open button: the word GitHub in the step is the link, opening in a new window.
+    expect(box.querySelector('a.btn')).toBeNull();
+    const link = box.querySelector('.extension-login-step a');
+    expect([link.textContent, link.getAttribute('href'), link.target]).toEqual(['GitHub', 'https://github.com/login/device', '_blank']);
+    expect(box.querySelector('.extension-login-step').textContent).toBe(extensionStrings.githubStep);
+    expect([...box.children].at(-1).className).toBe('extension-login-status');
+    expect(box.querySelector('.extension-login-status').textContent).toBe(extensionStrings.githubWaiting);
+  });
+});
+
+describe('comment replies', () => {
+  const reply = (n, at) => ({ id: 'r' + n, author: 'u' + n, body: 'reply ' + n, createdAt: at });
+  async function openWith(comments) {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 9 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch;
+    vi.stubGlobal('fetch', (url, init) => String(url).startsWith('/api/extensions/comments') ? Promise.resolve(new Response(JSON.stringify({ comments }))) : original(url, init));
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    return document.querySelector('.extension-comments');
+  }
+  const texts = section => [...section.querySelectorAll('.extension-comment-replies > .extension-comment')].map(node => node.querySelector('.extension-comment-head b').textContent);
+  it('shows the first two replies of a long thread and the rest behind a button, in place', async () => {
+    const replies = Array.from({ length: 5 }, (_, i) => reply(i + 1, `2026-12-0${i + 1}T00:00:00Z`));
+    const section = await openWith([{ id: 'c1', author: 'top', body: 'hello', createdAt: '2026-12-01T00:00:00Z', replies }]);
+    expect(texts(section)).toEqual(['u1', 'u2']);
+    const expand = section.querySelector('.extension-comment-more-replies');
+    expect(expand.textContent).toBe('展开其余 3 条回复');
+    expand.click(); await flush();
+    expect(texts(section)).toEqual(['u1', 'u2', 'u3', 'u4', 'u5']);
+    expect(section.querySelector('.extension-comment-more-replies')).toBeNull();
+  });
+  it('shows three replies without folding one away', async () => {
+    const replies = Array.from({ length: 3 }, (_, i) => reply(i + 1, `2026-12-0${i + 1}T00:00:00Z`));
+    const section = await openWith([{ id: 'c1', author: 'top', body: 'hello', createdAt: '2026-12-01T00:00:00Z', replies }]);
+    expect(texts(section)).toEqual(['u1', 'u2', 'u3']);
+    expect(section.querySelector('.extension-comment-more-replies')).toBeNull();
+  });
+  it('turns comment pages, keeps the ones read, and counts the pages once the last has come', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 7 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch, asked = [];
+    const comment = n => ({ id: 'c' + n, author: 'a' + n, body: 'body ' + n, createdAt: '2026-12-01T00:00:00Z' });
+    vi.stubGlobal('fetch', (url, init) => {
+      if (!String(url).startsWith('/api/extensions/comments')) return original(url, init);
+      const cursor = new URL(String(url), 'http://x').searchParams.get('cursor'); asked.push(cursor);
+      const page = cursor ? { comments: [comment(6), comment(7)], total: 7 } : { comments: [1, 2, 3, 4, 5].map(comment), total: 7, next: 'p2' };
+      return Promise.resolve(new Response(JSON.stringify(page)));
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    const section = document.querySelector('.extension-comments'), nav = section.querySelector('.extension-comment-pager');
+    const authors = () => [...section.querySelectorAll('.extension-comment-list > .extension-comment .extension-comment-head b')].map(node => node.textContent);
+    const press = label => buttons(nav).find(node => node.textContent.trim() === label).click();
+    expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
+    // Before the last page has come, only the page shows.
+    expect(nav.hidden).toBe(false); expect(nav.textContent).toContain('‹ 上一页1下一页 ›');
+    press('下一页 ›'); await flush();
+    expect(authors()).toEqual(['a6', 'a7']);
+    expect(nav.textContent).toContain('2 / 2');
+    expect(buttons(nav).find(node => node.textContent.trim() === '下一页 ›').disabled).toBe(true);
+    press('‹ 上一页'); await flush();
+    expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
+    expect(asked).toEqual([null, 'p2']);
+  });
+  it('counts the pages from the start when the list gives its page size', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 12 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch;
+    const comment = n => ({ id: 'c' + n, author: 'a' + n, body: 'body ' + n, createdAt: '2026-12-01T00:00:00Z' });
+    vi.stubGlobal('fetch', (url, init) => {
+      if (!String(url).startsWith('/api/extensions/comments')) return original(url, init);
+      const cursor = new URL(String(url), 'http://x').searchParams.get('cursor');
+      const page = cursor ? { comments: [6, 7, 8, 9, 10].map(comment), total: 12, pageSize: 5, next: 'p3' } : { comments: [1, 2, 3, 4, 5].map(comment), total: 12, pageSize: 5, next: 'p2' };
+      return Promise.resolve(new Response(JSON.stringify(page)));
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    const nav = document.querySelector('.extension-comment-pager');
+    expect(nav.textContent).toContain('1 / 3');
+    buttons(nav).find(node => node.textContent.trim() === '下一页 ›').click(); await flush();
+    expect(nav.textContent).toContain('2 / 3');
+    expect(buttons(nav).find(node => node.textContent.trim() === '下一页 ›').disabled).toBe(false);
+  });
+  it('offers a retry when the first page fails to load, and shows the comments once it reads', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 1 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch;
+    let down = true;
+    vi.stubGlobal('fetch', (url, init) => {
+      if (!String(url).startsWith('/api/extensions/comments')) return original(url, init);
+      return Promise.resolve(down
+        ? new Response(JSON.stringify({ error: 'offline' }), { status: 503 })
+        : new Response(JSON.stringify({ comments: [{ id: 'c1', author: 'a1', body: 'hello', createdAt: '2026-12-01T00:00:00Z' }], total: 1 })));
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    const section = document.querySelector('.extension-comments'), status = section.querySelector('.extension-comment-status');
+    expect(status.textContent).toContain('评论读取失败');
+    down = false;
+    buttons(status).find(node => node.textContent.trim() === '重试').click(); await flush();
+    expect(status.hasChildNodes()).toBe(false);
+    expect(section.querySelector('.extension-comment-list .extension-comment-head b').textContent).toBe('a1');
+  });
+  it('stays on the page gone back to while the next one was still reading, and reads it once', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 12 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch, asked = [];
+    const comment = n => ({ id: 'c' + n, author: 'a' + n, body: 'body ' + n, createdAt: '2026-12-01T00:00:00Z' });
+    let release;
+    vi.stubGlobal('fetch', (url, init) => {
+      if (!String(url).startsWith('/api/extensions/comments')) return original(url, init);
+      const cursor = new URL(String(url), 'http://x').searchParams.get('cursor'); asked.push(cursor);
+      const reply = page => Promise.resolve(new Response(JSON.stringify(page)));
+      if (!cursor) return reply({ comments: [1, 2, 3, 4, 5].map(comment), total: 12, next: 'p2' });
+      if (cursor === 'p2') return reply({ comments: [6, 7, 8, 9, 10].map(comment), total: 12, next: 'p3' });
+      return new Promise(resolve => { release = () => resolve(new Response(JSON.stringify({ comments: [comment(11), comment(12)], total: 12 }))); });
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    const section = document.querySelector('.extension-comments'), nav = section.querySelector('.extension-comment-pager');
+    const authors = () => [...section.querySelectorAll('.extension-comment-list > .extension-comment .extension-comment-head b')].map(node => node.textContent);
+    const button = label => buttons(nav).find(node => node.textContent.trim() === label);
+    button('下一页 ›').click(); await flush();
+    expect(authors()[0]).toBe('a6');
+    button('下一页 ›').click(); await flush();
+    // Page 3 is reading: 下一页 stays off on page 2, and having turned meanwhile, page 3 coming does not take over.
+    button('‹ 上一页').click(); await flush();
+    expect(authors()[0]).toBe('a1');
+    button('下一页 ›').click(); await flush();
+    expect(authors()[0]).toBe('a6');
+    expect(button('下一页 ›').disabled).toBe(true);
+    release(); await flush();
+    expect(authors()[0]).toBe('a6');
+    expect(nav.textContent).toContain('2 / 3');
+    expect(asked).toEqual([null, 'p2', 'p3']);
+  });
+});
+
+describe('risk warning before adding', () => {
+  const index = { tags: { unsafe: { label: '不安全', style: 'warning', hint: '模型能借它执行任意命令。' }, game: { label: '游戏' } } };
+  const hits = { hits: [{ ...HITS.hits[0], tags: ['unsafe', 'game'], note: '能读写任意文件', displayName: '搜到的扩展' }, ...HITS.hits.slice(1)], index };
+  // The check answers with the risk, read from the market data on the server, not from the listed card.
+  const risk = { 'found-mod': { warnings: [{ id: 'unsafe', label: '不安全', hint: '模型能借它执行任意命令。' }], note: '能读写任意文件' } };
+  const dialog = () => [...document.querySelectorAll('.modal')].at(-1);
+  const press = text => buttons(dialog()).find(node => node.textContent.trim() === text).click();
+  const added = () => calls.filter(call => call.url === '/api/extensions/install');
+  it('asks with the risk tags and the note before adding from a card, and adds nothing when declined', async () => {
+    stub({ hits, risk }); const { root } = mount(); await flush();
+    filterMarket(root, 'found');
+    const control = () => cardOf(root, '搜到的扩展').querySelector('.extension-get');
+    control().click(); await flush();
+    expect(calls.filter(call => call.url === '/api/extensions/check')).toHaveLength(1);
+    expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
+    expect(dialog().textContent).toContain('「搜到的扩展」');
+    // Each warning tag with what it means; then the official note.
+    expect([...dialog().querySelectorAll('.extension-risk-tags li')].map(row => row.textContent)).toEqual(['不安全模型能借它执行任意命令。']);
+    expect([...dialog().querySelectorAll('.extension-risk-note > *')].map(node => node.textContent)).toEqual(['官方注释', '能读写任意文件']);
+    press('取消'); await flush();
+    expect(added()).toHaveLength(0);
+    expect(control().disabled).toBe(false);
+    control().click(); await flush(); press('仍要添加'); await flush();
+    expect(added().map(call => call.body)).toEqual([{ name: 'found-mod', version: '3.1.0' }]);
+  });
+  it('asks before a manual install by name too, since the check knows the package without the list', async () => {
+    stub({ hits: { hits: [], index: { tags: {} } }, risk }); const { root } = mount(); await flush();
+    const fold = root.querySelector('.world-manual'); fold.open = true; fold.dispatchEvent(new Event('toggle'));
+    const input = root.querySelector('.world-manual input'); input.value = 'found-mod'; input.dispatchEvent(new Event('input'));
+    root.querySelector('.extension-manual-install').click(); await flush();
+    expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
+    press('仍要添加'); await flush();
+    expect(added()).toHaveLength(1);
+  });
+  it('asks once, with the risk warning, when adding an earlier release of a package not yet installed', async () => {
+    stub({ hits, risk }); const { root } = mount(); await flush();
+    filterMarket(root, 'found');
+    cardOf(root, '搜到的扩展').click(); await flush();
+    document.querySelector('.extension-version-action[data-version="3.0.0"]').click(); await flush();
+    expect(document.querySelectorAll('.modal')).toHaveLength(1);
+    expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
+    press('仍要添加'); await flush();
+    expect(added().map(call => call.body.version)).toEqual(['3.0.0']);
+  });
+  it('adds a package without risk tags without asking', async () => {
+    stub({ hits: { hits: HITS.hits, index } }); const { root } = mount(); await flush();
+    filterMarket(root, 'found');
+    cardOf(root, 'found-mod').querySelector('.extension-get').click(); await flush();
+    expect(document.querySelector('.modal')).toBeNull();
+    expect(added()).toHaveLength(1);
   });
 });

@@ -3,6 +3,7 @@ import { S as COMMON } from '../../../base/ui/strings.ts';
 import { pageIntro } from '../../../base/ui/page.ts';
 import { pageTabs } from '../../../base/ui/page-tabs.ts';
 import { mountExtensionContent, type ExtensionController } from '../extensions/index.ts';
+import { pageSheet } from '../extensions/storefront/sheet.ts';
 import { icon } from '../../../base/ui/icons.ts';
 import { notice } from '../../../base/ui/index.ts';
 import { NEW_DRAFT_ID, providerDrafts } from './drafts.ts';
@@ -31,6 +32,9 @@ export function mountProviders(ctx: FeatureContext): void {
   ], { onSelect: value => router.navigate(router.route.segments, value === 'market' ? { view: 'market' } : undefined) });
   intro.append(tabs.el);
   root.append(intro, settings, market);
+  // A provider's information opens as a page over the market, as in World; leaving the market closes it.
+  const detailSheet = ctx.capabilities.extensions ? pageSheet(root.ownerDocument, signal, market, 'provider-detail-page') : undefined;
+  if (detailSheet) ctx.lifecycle.own(router.onChange(() => { if (router.route.query.view !== 'market') detailSheet.close(); }));
   // Installs and removals take effect after a restart: the restart control sits in every provider's
   // editor, under its type, while one waits. The market is mounted at once to know that, and reads its
   // catalog when first shown.
@@ -43,7 +47,7 @@ export function mountProviders(ctx: FeatureContext): void {
       restartRoot, restartStatus, deferCatalog: true,
       beforeReload: () => {}, onLoadError: () => {}, onChange: () => {}, onAdded: () => {}, onRemoved: () => {}, onUpdates: () => {},
       reveal: name => catalog?.details(name),
-    });
+    }, detailSheet?.page);
   }
   const show = () => {
     if (signal.aborted || router.route.segments[0] !== 'providers') return;
