@@ -519,6 +519,8 @@ export async function createWhaleFigure(base = new URL('./', import.meta.url), o
   const groupTilt = (mode, tilt, lean) => tilt * wTilt + lean * wLean + runK * 14 * facing;
   const st = { z: {}, alpha: {} };
 
+  /** The running time (s) at which the tail's whip on a change of face stops growing. */
+  const WAG_WHIP_T = 60;
   // fins and tail by face: fins up (+) or drooping (-), tail wag size
   const MOOD = {
     happy: [.8, 1], love: [.9, 1], wink: [.5, .7], surprised: [1, .2], angry: [.9, .15], sad: [-1, 0], shy: [-.5, .3],
@@ -625,9 +627,11 @@ export async function createWhaleFigure(base = new URL('./', import.meta.url), o
     const flare = sp.skirtY.step(up * .8 + sitK * .6 + clamp(-lowV * .01, -.3, .6), dt);
     const [fm, wg] = MOOD[face] || MOOD.neutral;
     finMood = lerp(finMood, lerp(fm, -.6, shiver), ease(6, dt));
+    const wagWas = wagAmp;
     wagAmp = lerp(wagAmp, wg, ease(3, dt));
-    // summed per frame: the rate moves with wagAmp, and running time × a moving rate shifts the phase by time × the change
-    wagPhase += dt * (4 + 5 * wagAmp);
+    // a change of face whips the tail: the phase is t * (4 + 5 * wagAmp) summed per frame, with the part a moving
+    // wagAmp adds held at WAG_WHIP_T, past which it grows into a twitch
+    wagPhase += dt * (4 + 5 * wagAmp) + 5 * Math.min(t, WAG_WHIP_T) * (wagAmp - wagWas);
     tailMood = lerp(tailMood, mode === 'sleep' || face === 'sad' || face === 'cry' || face === 'scared' ? -1 : 0, ease(3, dt));
     // fast flutters go on after the springs, which would smooth them away
     const fins = sp.fins.step(finMood * 14 + sway * 10, dt) + (face === 'angry' ? 2.5 * Math.sin(t * 40) : 0) + flap * 13 * Math.sin(t * 26);
