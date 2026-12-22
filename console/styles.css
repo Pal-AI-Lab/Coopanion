@@ -1515,6 +1515,8 @@
 .field-note:empty { display:none; }
 /* the cost block's mode switch sits centred on the title's line */
 .connection-step-heading:has(> .pricing-modes) { align-items:center; }
+.connection-key-moved { margin-bottom:12px; }
+.connection-key-moved .tdesc { margin:0 0 6px; }
 /* a price that changes by the hour: each time of day heads its own rows */
 .connection-caption { margin-top:16px; font-size:13px; font-weight:600; color:var(--ink-soft); }
 /* auto shows the built-in price: greyed, not editable */
