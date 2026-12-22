@@ -69,10 +69,23 @@ function windowsBars(screen) {
   const APPBARDATA = koffi.struct('PetAppBarData', { cbSize: 'uint32_t', hWnd: 'void *', uCallbackMessage: 'uint32_t', uEdge: 'uint32_t', rc: RECT, lParam: 'intptr_t' });
   const SHAppBarMessage = shell32.func('uintptr_t __stdcall SHAppBarMessage(uint32_t msg, _Inout_ PetAppBarData *data)');
   const GetWindowRect = user32.func('int __stdcall GetWindowRect(uintptr_t hwnd, _Out_ PetBarRect *rect)');
-  const ABM_GETAUTOHIDEBAREX = 11;
+  const FindWindowW = user32.func('uintptr_t __stdcall FindWindowW(str16 className, str16 windowName)');
+  const ABM_GETSTATE = 4, ABM_GETTASKBARPOS = 5, ABM_GETAUTOHIDEBAREX = 11, ABS_AUTOHIDE = 1;
   const rectOf = (hwnd) => { const r = {}; return GetWindowRect(hwnd, r) ? r : null; };
-  /** The window of the bar that hides on edge `i` of the monitor whose pixel rect is `m`, 0 for none. */
-  const barOn = (m, i) => SHAppBarMessage(ABM_GETAUTOHIDEBAREX, { cbSize: koffi.sizeof(APPBARDATA), hWnd: null, uCallbackMessage: 0, uEdge: i, rc: m, lParam: 0 });
+  const data = (rc, uEdge) => ({ cbSize: koffi.sizeof(APPBARDATA), hWnd: null, uCallbackMessage: 0, uEdge, rc, lParam: 0 });
+  const barWindows = (d, m) => {
+    const handles = EDGES.map((_, i) => SHAppBarMessage(ABM_GETAUTOHIDEBAREX, data(m, i)));
+    // Explorer can report the secondary bars but omit the primary one. GETTASKBARPOS describes
+    // only the primary taskbar; use its edge, but track the live window (not the expanded rect).
+    if (d.id !== screen.getPrimaryDisplay().id) return handles;
+    const tray = FindWindowW('Shell_TrayWnd', null);
+    if (!tray || handles.includes(tray)) return handles;
+    const pos = data({ left: 0, top: 0, right: 0, bottom: 0 }, 0);
+    if ((Number(SHAppBarMessage(ABM_GETSTATE, pos)) & ABS_AUTOHIDE) && SHAppBarMessage(ABM_GETTASKBARPOS, pos)) {
+      handles[pos.uEdge] ||= tray;
+    }
+    return handles;
+  };
   let changed = () => {}, lookedAt = 0;
   return {
     on(d) {
@@ -80,9 +93,9 @@ function windowsBars(screen) {
       const m = { left: px.x, top: px.y, right: px.x + px.width, bottom: px.y + px.height };
       // pixels the bar covers in from the monitor's edge; out by that edge while hidden, a couple of pixels left in
       const depth = (r, edge) => ({ left: r.right - m.left, top: r.bottom - m.top, right: m.right - r.left, bottom: m.bottom - r.top }[edge]);
-      const out = {};
+      const out = {}, handles = barWindows(d, m);
       EDGES.forEach((edge, i) => {
-        const hwnd = barOn(m, i), r = hwnd ? rectOf(hwnd) : null;
+        const hwnd = handles[i], r = hwnd ? rectOf(hwnd) : null;
         if (!r) return;
         const size = (edge === 'left' || edge === 'right' ? r.right - r.left : r.bottom - r.top) / scale;
         const reach = () => {
@@ -90,7 +103,7 @@ function windowsBars(screen) {
           if (now) return Math.min(size, Math.max(0, depth(now, edge) / scale));
           if (Date.now() - lookedAt >= RELOOK_MS) {
             lookedAt = Date.now();
-            const next = barOn(m, i);
+            const next = barWindows(d, m)[i];
             // after this read returns: the watcher places the window, which reads `reach()` itself
             if (next && rectOf(next)) setImmediate(changed);
           }
