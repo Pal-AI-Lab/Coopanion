@@ -209,7 +209,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (next === 'mine' && catalog.contains(doc.activeElement)) tabs.el.querySelector<HTMLButtonElement>('[aria-current=page]')?.focus();
     if (next === 'mine' && focusRequested) focusSelected();
     catalog.hidden = next !== 'market';
-    // The cart belongs to the market: My World lists the downloads waiting for a restart itself.
+    // The cart belongs to the market: My World lists the same downloads itself.
     cart?.showIn(next === 'market');
     market?.activate();
   };
@@ -234,7 +234,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     onAdded: name => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name }; railList.scrollTop = 0; },
   }, detailSheet.page);
   if (store && market) store.connect(market.access);
-  // The cart at the tabs' right end: the Worlds downloaded since the process started, waiting for its restart.
+  // The cart at the tabs' right end: the Worlds downloaded and not installed yet.
   if (market) {
     const owner = market;
     cart = pendingCart(ctx, doc, { remove: (name, anchor) => owner.remove(name, anchor, { ask: false }), details: name => owner.details(name) });
@@ -638,7 +638,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     const active = m ? m.status === 'active' : pack?.enabled === true;
     const hiddenFromAgent = m ? m.visible === false : pack?.hidden === true;
     const failed = pack?.state === 'failed' || m?.status === 'missing';
-    row.dataset.state = pack?.state === 'removed' ? 'removed' : pending ? 'pending' : failed ? 'failed' : active ? hiddenFromAgent ? 'running' : 'attached' : 'inactive';
+    row.dataset.state = pending ? 'pending' : failed ? 'failed' : active ? hiddenFromAgent ? 'running' : 'attached' : 'inactive';
     const identity = ui.h('div', 'world-blade-identity');
     const heading = ui.h('h3');
     // The name opens the package's extension info, as the avatar does.
@@ -657,7 +657,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
     identity.append(heading, ui.h('code', '', m?.id ?? pack?.worldId ?? pack?.name ?? item.key));
     const signals = ui.h('div', 'world-blade-signals');
-    const state = pending ? pack?.state === 'removed' ? E.stateRemoved : E.stateInstalledPendingRestart : failed ? E.stateFailed : active ? hiddenFromAgent ? S.modeRunning : S.modeAttached : S.modeOff;
+    const state = pending ? E.stateInstalledPendingRestart : failed ? E.stateFailed : active ? hiddenFromAgent ? S.modeRunning : S.modeAttached : S.modeOff;
     if (m?.status === 'active') {
       const lamps = ui.h('span', 'world-signals'); paintSignals(lamps, m.lamps ?? []); signals.append(lamps); lampNodes.set(worldPageId(m.id), lamps);
     }
@@ -670,13 +670,11 @@ export function mountWorlds(ctx: FeatureContext): void {
       actions.append(slot('sidebar', iconButton(hidden ? 'radio-off' : 'radio-on', hidden ? S.showInSidebar : S.hideFromSidebar, hidden ? '' : 'iobtn-visible', () => { setNavHidden(win, worldPageId(m.id), !hidden); render(); })));
     }
     // An unavailable uninstall stays visible, greyed, with the reason on hover.
-    if (pack?.state !== 'removed') {
-      const owner = market, key = item.key;
-      const reason = removalBlockReason(pack, m ? m.status === 'active' || changingWorlds.has(m.id) : pack?.enabled) || (!owner ? E.remove : '');
-      const remove = slot('remove', iconButton('trash', E.remove, 'iobtn-remove', () => { if (!reason && pack && owner) void owner.remove(pack.name, () => railList.querySelector(`.world-blade[data-key="${CSS.escape(key)}"] .iobtn-remove`)); }));
-      if (reason) { remove.setAttribute('aria-disabled', 'true'); remove.title = reason; remove.setAttribute('aria-label', `${E.remove}: ${reason}`); }
-      actions.append(remove);
-    }
+    const owner = market, key = item.key;
+    const reason = removalBlockReason(pack, m ? m.status === 'active' || changingWorlds.has(m.id) : pack?.enabled) || (!owner ? E.remove : '');
+    const remove = slot('remove', iconButton('trash', E.remove, 'iobtn-remove', () => { if (!reason && pack && owner) void owner.remove(pack.name, () => railList.querySelector(`.world-blade[data-key="${CSS.escape(key)}"] .iobtn-remove`)); }));
+    if (reason) { remove.setAttribute('aria-disabled', 'true'); remove.title = reason; remove.setAttribute('aria-label', `${E.remove}: ${reason}`); }
+    actions.append(remove);
     const configure = (id: string) => { markReturn(win, worldPageId(id)); router.navigate([PROVIDER_ROUTE, worldPageId(id)]); };
     if (m && !pending && !failed) {
       const runtime: HTMLButtonElement[] = [];
@@ -791,7 +789,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     const items = worldLibrary(worlds, extensions, recent);
     readyList.querySelector('.placeholder')?.remove();
     lampNodes.clear(); renderRail(items); fitStateColumn();
-    cart?.update(items.filter(item => item.extension && needsRestart(item) && item.extension.state !== 'removed').map(item => ({
+    cart?.update(items.filter(needsRestart).map(item => ({
       name: item.extension!.name, label: item.label,
       description: item.extension!.metadata?.description ?? item.extension!.description ?? '',
       avatar: () => avatar(item),

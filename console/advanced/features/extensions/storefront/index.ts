@@ -170,7 +170,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   let feed: Feed = EMPTY_FEED;
   /** 编辑内容读到了(或确定读不到)没有；没读到前地址里的文章先不当作找不到 */
   let feedRead = false;
-  /** 上次画货架时的数据；变了才重画，只是安装状态变了时只换安装按钮。 */
   /** 上次画的是哪一份：栏目、榜单、错误与列表(列表换了才是新的一份，统计跟着列表算)。编辑内容到了另外强制重画。 */
   let drawn: readonly unknown[] = [];
   /** 这次进发现页抽好的头图(打乱后最多 HERO_MAX 张);重画时沿用，离开市场或换到别的栏目再回来时重抽。`from` 是抽的时候在上的那些 */
@@ -223,8 +222,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /**
    * 图片或视频(按扩展名),加载完成前是占位底色(高动态时带微光),加载后淡入；`fallback` 是主图加载不上时换用的图片。视频静音循环，由 `playMedia` 决定播不播。
    * `onShown(primary)` 在显示出来时调用，`primary` 表示显示的是 `src` 而不是 `fallback`。
-   */
-  /**
    * `lazyVideo`:视频先不下载，换到它(`preload` 改成 auto)或开始播时才取。`tint` 是加载前垫的底色(见 `tint`),
    * `first` 是首屏最显眼的那张，马上、优先取。
    */
@@ -520,16 +517,16 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     return stage;
   }
   /**
-   * 这次进发现页显示的头图：在上的开发者头图(挂的扩展要在市场列表里)打乱顺序、最多 HERO_MAX 张，同一次进来里重画不变；
-   * 一张都没有时是内置的兜底头图。
-   */
-  /**
    * 稿子挂在谁名下：挂扩展的要在列表里(`hit`,署名与安装用它),不挂扩展的要有作者(`author`);都不成时不显示。
    */
   const attach = (story: { package?: string; author?: PostAuthor }, named: Map<string, ListedHit>): { hit: ListedHit } | { author: PostAuthor } | undefined => {
     if (story.package) { const hit = named.get(story.package); return hit && { hit }; }
     return story.author && { author: story.author };
   };
+  /**
+   * 这次进发现页显示的头图：在上的开发者头图(挂的扩展要在市场列表里)打乱顺序、最多 HERO_MAX 张，同一次进来里重画不变；
+   * 一张都没有时是内置的兜底头图。
+   */
   function liveHeroes(named: Map<string, ListedHit>): HeroEntry[] {
     const live = feed.heroes.filter(entry => attach(entry, named));
     const from = live.map(entry => entry.id).sort().join(' ');
@@ -540,9 +537,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /** 稿子的署名：挂扩展的是扩展，不挂的是作者。 */
   const byline = (item: { hit?: ListedHit; author?: PostAuthor }) => (item.hit ? title(item.hit) : item.author?.name ?? '');
   const bylineAvatar = (item: { hit?: ListedHit; author?: PostAuthor }) => (item.hit ? access!.avatar(item.hit) : access!.avatarImage(item.author?.avatar));
-  /** 「正在发生」的条目：卡片和文章共用。 */
-  /** 挂扩展的有 `hit`(署名与安装用它),不挂扩展的稿子有 `author`。 */
-  /** `label` 是眉题(编辑挂的类型,没有时是介绍、活动),卡片、头图与文章里都显示它。 */
+  /**
+   * 「正在发生」的条目：卡片和文章共用。挂扩展的有 `hit`(署名与安装用它),不挂扩展的稿子有 `author`。
+   * `label` 是眉题(编辑挂的类型,没有时是介绍、活动),卡片、头图与文章里都显示它。
+   */
   interface Happening { id: string; hit?: ListedHit; author?: PostAuthor; kind: HappeningKind; label: string; title: string; body: string; note?: string; cover?: string; coverColors?: string[]; article: ArticleBlock[] }
   /** 眉题的文字:兜底头图自带的，编辑挂的类型，认不出或没挂时是稿子的种类。 */
   const labelOf = (entry: { kind: HappeningKind; eyebrow?: string; label?: string }) =>
@@ -571,9 +569,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     }
     return out;
   }
-  /** 卡片上不放安装按钮：点开先读文章，文章里再装。 */
   /** 稿子用自己的封面；最近更新的条目用包的第一张截图。 */
   const itemCover = (item: Happening, cls: string) => (item.cover || !item.hit ? picture(item.cover ?? '', cls, { tint: item.coverColors }) : cover(item.hit, cls));
+  /** 卡片上不放安装按钮：点开先读文章，文章里再装。 */
   function storyCard(item: Happening) {
     const card = ui.h('article', 'sf-story');
     const open = ui.h('button', 'sf-story-open'); open.type = 'button'; open.setAttribute('aria-label', item.title); open.dataset.story = item.id;

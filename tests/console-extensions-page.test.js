@@ -132,11 +132,11 @@ function stub(over = {}) {
       status = over.installStatus ?? 200;
       if (status === 200)
         over.onInstall?.(JSON.parse(init.body));
-      body = status === 200 ? { ok: true, result: '已安装 x。重启进程后加载。\n+ x 1.0.0' } : { error: 'pnpm add 退出码 1' };
+      body = status === 200 ? { ok: true, result: '已安装 x。', restartRequired: over.restartRequired ?? true } : { error: 'pnpm add 退出码 1' };
     }
     else if (u === '/api/extensions/uninstall') {
       over.onUninstall?.(JSON.parse(init.body));
-      body = { ok: true, result: '已卸载 x。' };
+      body = { ok: true, result: '已卸载 x。', restartRequired: false };
     }
     else if (u === '/api/run/lifecycle')
       body = LIFE;
@@ -739,7 +739,7 @@ describe('restart', () => {
     expect(root.querySelector('.world-restart-status').textContent).toBe(extensionStrings.reloadWait);
   });
   it('allows retrying a rejected restart and removes its recovery marker', async () => {
-    stub({ restart: { error: 'shutdown rejected' } });
+    stub({ restart: { error: 'shutdown rejected' }, list: { ...LIST, extensions: [...LIST.extensions, { name: 'new-mod', kind: 'world', state: 'pending-restart', loaded: false }] } });
     const { root } = mount(); await flush();
     button(root, '我的 World').click(); await vi.waitFor(() => expect(root.querySelector('.world-workspace').dataset.view).toBe('mine'));
     button(root.querySelector('.world-restart-footer'), '重启进程').click(); await flush(); answer(true); await flush();
@@ -878,6 +878,22 @@ describe('extension card and history controls', () => {
     answer(true);
     await vi.waitFor(() => expect(document.querySelector('.extension-problem:not(.hidden)')?.textContent).toContain('pnpm add 退出码 1'));
     expect(button(historyRow(detail, '0.9.0'), '安装此版本').disabled).toBe(false);
+  });
+  it.each([true, false])('says an installed package waits for a restart only when the install response does (restartRequired=%s)', async (restartRequired) => {
+    const detail = await installedHistory({ restartRequired });
+    button(historyRow(detail, '0.9.0'), '安装此版本').click(); await flush();
+    answer(true); await flush(100);
+    const line = detail.querySelector('.extension-operation-feedback').textContent;
+    expect(line).toContain('0.9.0');
+    expect(line.includes(extensionStrings.restartNeeded)).toBe(restartRequired);
+  });
+  it('shows why the process refused to load the package it installed, beside the install control', async () => {
+    const list = { ...LIST, extensions: [...LIST.extensions] };
+    stub({ list, onInstall: target => list.extensions.push({ name: target.name, version: target.version, kind: 'world', loaded: false, state: 'failed', reason: 'World id 已被占用' }) });
+    const { root } = mount();
+    await flush();
+    cardOf(marketCards(root), 'found-mod').querySelector('.extension-get').click();
+    await vi.waitFor(() => expect(document.querySelector('.extension-problem:not(.hidden)')?.textContent).toContain('World id 已被占用'));
   });
   it('a package installed from a local link offers no npm release install', async () => {
     stub({ list: { ...LIST, extensions: [{ ...LIST.extensions[0], spec: 'link:../local' }] }, detail: { ...DETAIL, name: 'alpha-mod' } });
@@ -1018,7 +1034,8 @@ describe('provider page tabs', () => {
     drawer.querySelector('.extension-erase').click(); await flush(); answer(true); await flush();
     await vi.waitFor(() => expect(document.querySelector('.extension-detail')).toBeNull());
     expect(market.querySelector('.extension-market-card')).toBeNull();
-    expect(restart().hidden).toBe(false);
+    // An uninstall is complete at once: nothing waits for a restart any more.
+    expect(restart().hidden).toBe(true);
   });
   it('disables uninstall in the details of a running provider', async () => {
     stub({ list: { extensions: [{ ...LIST.extensions[2], state: 'loaded', enabled: true }] }, hits: { hits: [] } });
@@ -1170,7 +1187,7 @@ describe('World library and catalog', () => {
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect([...root.querySelectorAll('.world-pending-list .world-library-entry')].map(entry => entry.dataset.key)).toEqual(['new-mod']);
   });
-  it('counts the downloads waiting for a restart in the cart, lists them on hover and removes one at once', async () => {
+  it('counts the downloads waiting to be installed in the cart, lists them on hover and removes one at once', async () => {
     const updated = { ...LIST.extensions[0], installedVersion: '1.1.0', state: 'pending-restart' };
     const fresh = { name: 'new-mod', spec: '^1.0.0', version: '1.0.0', kind: 'world', loaded: false, state: 'pending-restart', description: '新来的', metadata: { displayName: '新扩展' } };
     const list = { ...LIST, extensions: [updated, fresh] };
@@ -1179,12 +1196,12 @@ describe('World library and catalog', () => {
     const button = root.querySelector('.pagetabs .world-cart-button');
     // Only the new download counts; an update over a loaded version is not in the cart.
     expect(button.querySelector('.world-cart-count').textContent).toBe('1');
-    expect(button.getAttribute('aria-label')).toBe('等待重启的 World：1 个');
+    expect(button.getAttribute('aria-label')).toBe('等待安装的 World：1 个');
     const pop = document.querySelector('.world-cart-pop');
     expect(pop.hidden).toBe(true);
     button.dispatchEvent(new MouseEvent('mouseenter')); await flush();
     expect(pop.hidden).toBe(false);
-    expect(pop.querySelector('.world-cart-title').textContent).toBe('已下载，重启后生效 · 1');
+    expect(pop.querySelector('.world-cart-title').textContent).toBe('已下载，等待安装 · 1');
     expect([...pop.querySelectorAll('.world-cart-name')].map(node => node.textContent)).toEqual(['新扩展']);
     expect(pop.querySelector('.world-cart-desc').textContent).toBe('新来的');
     // Only the trash button has a hover hint; the cart button and the cards have none.
@@ -1195,23 +1212,26 @@ describe('World library and catalog', () => {
     expect(document.querySelector('.modal')).toBeNull();
     expect(uninstalled).toEqual(['new-mod']);
     expect(button.querySelector('.world-cart-count').hidden).toBe(true);
-    expect(pop.querySelector('.world-cart-empty').textContent).toBe('从扩展市场下载的 World 会先放在这里，重启进程后才开始运行。');
+    expect(pop.querySelector('.world-cart-empty').textContent).toBe('没有等待安装的 World');
   });
   it('merges runtime Worlds with packages and puts recent pending downloads first', () => {
     const worlds = [{ id: 'alpha', status: 'active' }, { id: 'builtin', status: 'inactive' }];
     const old = { name: 'older', state: 'pending-restart', kind: 'world' };
     const latest = { name: 'newest', state: 'pending-restart', kind: 'world' };
     const items = worldLibrary(worlds, [...LIST.extensions, old, latest], ['newest']);
-    expect(items.map(item => item.key)).toEqual(['newest', 'delta-mod', 'older', 'alpha-mod', 'world:builtin', 'beta-mod', 'epsilon-mod']);
+    expect(items.map(item => item.key)).toEqual(['newest', 'older', 'alpha-mod', 'world:builtin', 'beta-mod', 'epsilon-mod']);
     expect(items.find(item => item.key === 'alpha-mod').world).toBe(worlds[0]);
     expect(items[0].world).toBeUndefined();
   });
-  it('keeps a removed package separate from an older inactive World snapshot', () => {
+  it('leaves out an uninstalled package, also while the World list still has its World', () => {
     const removed = LIST.extensions.find(item => item.state === 'removed');
-    const items = worldLibrary([{ id: removed.worldId, status: 'inactive' }], [removed]);
-    expect(items).toHaveLength(1);
-    expect(items[0].extension).toBe(removed);
-    expect(items[0].world).toBeUndefined();
+    expect(worldLibrary([{ id: removed.worldId, status: 'inactive' }], [removed])).toEqual([]);
+  });
+  it('puts a package installed again after its uninstall among those waiting for the restart, not among the updates', async () => {
+    const again = { ...LIST.extensions[0], enabled: false, state: 'pending-restart' };
+    const { root } = await openWorlds({ list: { extensions: [again] }, worlds: [] });
+    expect(root.querySelector('.world-pending-list .world-blade[data-key="alpha-mod"] .world-state').textContent).toBe(extensionStrings.stateInstalledPendingRestart);
+    expect(root.querySelector('.world-cart-count').textContent).toBe('1');
   });
   it('does not attach an ID-conflicting failed package to the running World', () => {
     const running = { id: 'alpha', status: 'active' };
@@ -1315,12 +1335,8 @@ describe('World library and catalog', () => {
     expect(calls.some(call => call.url === '/api/extensions/uninstall')).toBe(false);
     answer(true); await flush(100);
     expect(calls.find(call => call.url === '/api/extensions/uninstall').body).toEqual({ name: 'alpha-mod' });
-    const removed = root.querySelector('.world-pending-list .world-blade');
-    expect(removed.dataset.state).toBe('removed');
-    expect(removed.querySelector('.world-blade-actions').childElementCount).toBe(0);
-    expect(removed.querySelector('.world-blade-signals').childElementCount).toBe(0);
-    removed.querySelector('.world-blade-identity code').click(); await flush();
-    expect(location.hash).not.toContain('/provider/');
+    expect(root.querySelector('.world-blade')).toBeNull();
+    expect(root.querySelector('.extension-restart').hidden).toBe(true);
   });
   it('uses current World status to block removal when the extension snapshot predates activation', async () => {
     const list = structuredClone(LIST);
@@ -1368,7 +1384,7 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.world-list-feedback').textContent).toBe('');
     expect(root.querySelector('.world-library-item').getAttribute('aria-label')).toBe('found-mod');
     const group = root.querySelector('.world-pending-group');
-    expect(group.querySelectorAll('.world-library-entry')).toHaveLength(2);
+    expect(group.querySelectorAll('.world-library-entry')).toHaveLength(1);
     expect(group.lastElementChild.className).toBe('world-restart-row');
     expect(group.lastElementChild.querySelector('.world-restart-footer .extension-restart')).not.toBeNull();
     expect(root.querySelector('.world-ready-list .world-blade').dataset.state).toBe('attached');

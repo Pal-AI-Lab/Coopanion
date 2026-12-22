@@ -2101,7 +2101,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 12%, 
 .world-library-entry[data-state=running]{--world-state-color:var(--chart-7)}
 .world-library-entry[data-state=inactive]{--world-ring:var(--line-strong)}
 .world-library-entry[data-state=pending]{--world-state-color:var(--warn)}
-.world-library-entry:is([data-state=failed],[data-state=removed]){--world-state-color:var(--danger)}
+.world-library-entry[data-state=failed]{--world-state-color:var(--danger)}
 .world-library-entry .world-avatar{outline:1.5px solid var(--world-ring);outline-offset:2px}
 @media(hover:hover){
   .world-library-item:hover .world-avatar{transform:scale(1.06)}

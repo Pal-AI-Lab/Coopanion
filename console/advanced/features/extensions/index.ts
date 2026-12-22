@@ -1,4 +1,4 @@
-/** 扩展管理页。扩展信息与运行状态由服务端提供；安装、卸载后需重启进程才能生效。World 与供应商页面共用内容。 */
+/** 扩展管理页。扩展信息与运行状态由服务端提供；安装后要不要重启进程以安装回应的 `restartRequired` 为准，卸载即生效。World 与供应商页面共用内容。 */
 
 import { get, post, pickPath } from '../../../base/api.ts';
 import { icon, brandMark, cooFigure, COO_FACE_NAMES, type ConsoleIconName } from '../../../base/ui/icons.ts';
@@ -502,7 +502,7 @@ export const iconUrl = (name: string, version: string | null | undefined): strin
 type Category = Exclude<ExtensionKindView, 'bot'>;
 const categories: Category[] = ['world', 'provider'];
 const LINK_ICONS = { npm: 'package', repository: 'code', homepage: 'home', bugs: 'alert' } as const;
-const stateLabels = { loaded: S.disabled, failed: S.stateFailed, 'pending-restart': S.stateInstalledPendingRestart, removed: S.stateRemoved, idle: S.template };
+const stateLabels = { failed: S.stateFailed, 'pending-restart': S.stateInstalledPendingRestart };
 export function removalBlockReason(item: ExtensionView | undefined, active = item?.enabled): string {
   if (!item || item.builtin) return S.builtinNote;
   if (item.state === 'removed') return S.stateRemoved;
@@ -1052,7 +1052,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   }
   /** 「清除筛选」清搜索词、标签、徽标筛选与高级搜索,保留注意事项的排除。 */
   const filtersActive = (state: CategoryState) => !!((state.catalogCategory !== 'all' || state.installation !== 'all') || state.filter.trim() || state.tags.length || state.officialOnly || state.certifiedOnly || state.newOnly || state.platform || state.author.trim() || state.keyword.trim() || state.license.trim() || state.sinceDays || state.minDownloads);
-  /** 「清除其他筛选」只留下搜索词。 */
+  /** The storefront pages to tell after each redraw (`MarketAccess.subscribe`). */
   const redrawn = new Set<() => void>();
   /** A package's name as the market shows it everywhere: the index's display name, else an installed copy's, else its package name. */
   const hitTitle = (hit: SearchHitView) => { const local = installed.find(item => item.name === hit.name); return hit.displayName ?? local?.metadata?.displayName ?? local?.label ?? hit.name; };
@@ -1092,6 +1092,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     },
     trend: currentTrend,
   };
+  /** 「清除其他筛选」只留下搜索词；从发现页、榜单、类别页点进来时换成给出的筛选。 */
   function clearFilters(keepQuery = false, category: CatalogCategory = 'all', certified = false, newOnly = false, chosen: { tags?: string[]; officialOnly?: boolean } = {}) {
     Object.assign(states[kind], { catalogCategory: category, installation: 'all', filter: keepQuery ? states[kind].filter : '', tags: chosen.tags ?? [], officialOnly: chosen.officialOnly ?? false, certifiedOnly: certified, newOnly, platform: '', author: '', keyword: '', license: '', sinceDays: 0, minDownloads: 0, page: 0 });
     save(); render();
@@ -1625,7 +1626,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     if (!item.builtin && item.state !== 'removed') void checkUpdates();
   }
   function renderRestart() {
-    const pending = installed.some(item => (item.kind === kind || !item.kind) && (item.state === 'pending-restart' || item.state === 'removed'));
+    const pending = installed.some(item => (item.kind === kind || !item.kind) && item.state === 'pending-restart');
     const button = restartRoot?.querySelector<HTMLButtonElement>('.extension-restart');
     if (button) { button.hidden = !pending; button.disabled = busy.size > 0 || restartRoot.classList.contains('is-restarting'); }
   }
@@ -2011,7 +2012,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     if (registrySetting.registryError) controlProblem('registry', () => panel.querySelector('.extension-registry .btn'), registrySetting.registryError);
     void checkUpdates(); void search(owner);
   }
-  /** The risk (warning-style) tags the index gives a package that the market lists. */
   /** The listed package already shows a warning tag: adding it will open the risk warning (`confirmRisk`). */
   function listedRisk(name: string, owner: Category) {
     const hit = states[owner].hits.find(entry => entry.name === name);
@@ -2039,7 +2039,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     return await confirmDialog(dialogEnvironment(ui), { title: S.installWarningTitle(world), body, danger: true, ok: S.installWarningOk(world) }) && !signal.aborted;
   }
   /**
-   * Installation checks the package kind before writing; install and delete take effect after restart.
+   * Installation checks the package kind before writing. The install response says whether the package
+   * waits for a restart; a package the process refused to load is reported with its reason.
    * Catalog operations show progress on the action button and errors beside `anchor`.
    */
   async function operate(action: 'install' | 'delete', target: Target, owner: Category, anchor: Anchor, onFeedback?: (text: string) => void) {
@@ -2049,24 +2050,28 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     let problem: string | undefined;
     busy.add(identity); renderRestart(); renderMarket(); onFeedback?.(S.progress(actionLabel, identity));
     try {
-      let name = identity, version: string | undefined, resultKind: string | undefined;
+      let name = identity, version: string | undefined, resultKind: string | undefined, restart = false;
       if (action === 'install') {
         const checked = await post<{ name: string; version: string; kind: string; risk?: RiskView }>('/api/extensions/check', { target, kind: owner }, { signal });
         ({ name, version, kind: resultKind } = checked);
         if (isBuiltinPackage(name)) throw new Error(S.builtinNote);
         // Adding (not updating) a package: the risk warning comes between the check and the install.
         if (!isInstalled(checked.name) && !await confirmRisk(checked.name, checked.risk, owner)) { onFeedback?.(''); return; }
-        await post('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal });
+        ({ restartRequired: restart } = await post<{ restartRequired: boolean }>('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal }));
       } else {
         await post('/api/extensions/uninstall', { name: identity }, { signal });
       }
       if (signal.aborted) return;
       const activateHint = actionLabel === S.installedAction && resultKind === 'world' ? ' ' + S.worldActivateHint : '';
-      onFeedback?.(`${S.completed(actionLabel, name)}${version ? ' ' + S.version(version) : ''} ${S.restartNeeded}${activateHint}`);
+      onFeedback?.(`${S.completed(actionLabel, name)}${version ? ' ' + S.version(version) : ''}${restart ? ' ' + S.restartNeeded : ''}${activateHint}`);
       updateGeneration++; if (updates.delete(name)) announceUpdates();
       if (action === 'delete') workspace?.onRemoved(name);
       if (action === 'install' && actionLabel === S.installedAction) workspace?.onAdded(name, anchor()?.closest('.extension-market-card')?.querySelector('.extension-avatar')?.getBoundingClientRect());
       if (!await load()) listFeedback(S.completed(actionLabel, name) + ' ' + listErrorText);
+      else if (action === 'install') {
+        const refused = installed.find(item => item.name === name && item.state === 'failed');
+        if (refused) problem = refused.reason || S.stateFailed;
+      }
     } catch (error) { if (!signal.aborted) problem = errorText(error); }
     finally { busy.delete(identity); if (!signal.aborted) { renderRestart(); renderMarket(); } }
     if (problem === undefined || signal.aborted) return;
