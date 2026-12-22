@@ -26,14 +26,16 @@ function versionParts(version: string): number[] | null {
   return match ? match.slice(1).map(Number) : null;
 }
 
+/** 预发布版(`0.3.0-beta.1`)低于同号的正式版。 */
 function isNewer(latest: string, current: string): boolean {
+  const [release, prerelease] = current.split(/-(.*)/s);
   const left = versionParts(latest);
-  const right = versionParts(current);
+  const right = versionParts(release!);
   if (!left || !right) return false;
   for (let i = 0; i < 3; i++) {
     if (left[i] !== right[i]) return left[i]! > right[i]!;
   }
-  return false;
+  return prerelease !== undefined;
 }
 
 /** Share one release check across mounts. */
