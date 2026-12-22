@@ -1,6 +1,8 @@
 /**
  * Entry of the Core child process (run with `--import tsx`). Registers the `cortico/*` resolver
- * of the staged Cortico copy before anything imports it, then starts `companion.ts`.
+ * of the staged Cortico copy before anything imports it, prepares the data directory (`prepare.ts`), then
+ * starts `companion.ts`. With `--prepare` it stops after the preparation, with exit code 1 when a built-in
+ * extension package is not in place.
  *
  * Environment: `CORTICO_HOME` (deployments root) and `CORTICO_EXTENSIONS_DIR` (npm-installed
  * Worlds and providers, kept in the data directory so they survive app reinstalls and never write
@@ -27,5 +29,11 @@ process.env.CORTICO_HOME ??= join(APP, 'build', 'home');
 process.env.CORTICO_EXTENSIONS_DIR ??= join(APP, 'build', 'data', 'extensions');
 
 await import(pathToFileURL(join(CORTICO, 'src', 'extensions', 'runtime.ts')).href);
+const { prepare } = await import('./prepare.ts');
+const inPlace = await prepare();
+if (process.argv.includes('--prepare')) {
+  const { BUILTIN_PACKAGES } = await import('./builtin-list.ts');
+  process.exit(BUILTIN_PACKAGES.every(({ name }) => inPlace.has(name)) ? 0 : 1);
+}
 const { main } = await import('./companion.ts');
-await main();
+await main(inPlace);

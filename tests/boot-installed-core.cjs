@@ -10,10 +10,10 @@ const deploy = join(home, 'companion');
 mkdirSync(deploy, { recursive: true });
 writeFileSync(join(deploy, 'config.json'), JSON.stringify({ companion: { telemetry: false, autoUpdate: false } }));
 
-/** What the start imports by path (scripts/core-modules.ts ENTRIES). A module the file lacks is loaded from disk, so a start alone would not show it. */
+/** What the start imports by path (scripts/core-modules.ts ENTRIES), and the bot Coo's is built on. A module the file lacks is loaded from disk, so a start alone would not show it. */
 const ENTRIES = [
-  'core/boot.ts', 'core/companion.ts', 'core/system-proxy.ts', 'build/cortico/src/extensions/runtime.ts',
-  'build/cortico/bots/cormini/index.ts', 'build/cortico/bots/cormini/persona/persona.ts', 'build/cortico/bots/cormini/persona/config.ts',
+  'core/boot.ts', 'core/prepare.ts', 'core/companion.ts', 'core/system-proxy.ts', 'build/cortico/src/extensions/runtime.ts',
+  'build/cortico/bots/cormini/index.ts',
 ];
 const file = join(app, 'build', 'core-modules.json');
 const { sources } = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { sources: {} };

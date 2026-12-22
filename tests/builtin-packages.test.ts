@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { BUILTIN_PACKAGES } from '../core/builtin-list.ts';
 import { installBuiltinPackages, serveRegistry, type Payload } from '../core/builtin-packages.ts';
+import { DEPLOYMENT, seed } from '../core/seed.ts';
 import { buildBuiltinPayload } from '../scripts/builtin-payload.ts';
 import { publishedProblems } from '../scripts/check-builtin-published.ts';
 
@@ -78,32 +79,59 @@ async function withOther(box: ReturnType<typeof sandbox>, registry: string): Pro
 }
 
 describe('the app\'s built-in extension packages', () => {
-  it('installs Coo Pet Provider and its dependencies from the payload without a network, and Cortico loads it from the extensions directory', async () => {
-    const [{ name }] = BUILTIN_PACKAGES;
-    const { version } = JSON.parse(readFileSync(join(ROOT, 'packages', name, 'package.json'), 'utf8')) as { version: string };
+  it('installs the app\'s packages and their dependencies from the payload without a network, and an existing deployment starts from them by Cortico\'s launcher\'s steps', async () => {
+    const names = BUILTIN_PACKAGES.map(({ name }) => name);
     const payload = join(tmp, 'app-payload');
     await buildBuiltinPayload(ROOT, payload);
     const box = sandbox();
     const ready = await installBuiltinPackages({ dir: box.dir, payload, pnpm: PNPM, env: box.env, log: box.log });
-    expect([...ready], box.logs.join('\n')).toEqual([name]);
+    expect([...ready], box.logs.join('\n')).toEqual(names);
     // a plain version: Cortico's update check skips `file:` and `link:` specs
-    expect(listed(box.dir)).toEqual({ [name]: version });
+    const versions = names.map((name) => (JSON.parse(readFileSync(join(ROOT, 'packages', name, 'package.json'), 'utf8')) as { version: string }).version);
+    expect(listed(box.dir)).toEqual(Object.fromEntries(names.map((name, i) => [name, versions[i]])));
 
-    // the loader imports the package, which imports its dependencies from the extensions directory
-    const script = join(tmp, 'load.mjs');
+    // a deployment as 0.2.30 left it: Cormini by name, the person's caps and self-description, a conversation
+    const home = join(tmp, 'home'), deploy = join(home, DEPLOYMENT);
+    mkdirSync(join(deploy, 'workspace'), { recursive: true });
+    mkdirSync(join(deploy, 'data'));
+    writeFileSync(join(deploy, 'deployment.json'), '{ "bot": "cormini" }\n');
+    writeFileSync(join(deploy, 'config.json'), JSON.stringify({ displayName: 'Mine', language: 'en', rounds: { soft: 7, hard: 9 }, companion: { telemetry: false } }));
+    writeFileSync(join(deploy, 'workspace', 'CONSTITUTION.md'), '# mine\n');
+    writeFileSync(join(deploy, 'data', 'kept.json'), '{}');
+    seed(home, 'zh');
+
+    // vendor/cortico/src/launcher.ts, up to the start: the bot deployment.json names, the extensions beside it, the bot built
+    const script = join(tmp, 'launch.mjs');
     writeFileSync(script, [
+      'import { existsSync } from "node:fs";',
+      'import { join } from "node:path";',
       'import { pathToFileURL } from "node:url";',
-      'const [src, root] = process.argv.slice(2);',
-      'await import(pathToFileURL(src + "/extensions/runtime.ts").href);',
-      'const { loadExtensions } = await import(pathToFileURL(src + "/extensions.ts").href);',
-      'const set = await loadExtensions(root);',
-      'process.stdout.write(JSON.stringify(set.records.map((r) => ({ name: r.name, loaded: r.loaded, id: r.worldId, reason: r.reason?.("en") }))));',
+      'const [src, root, deployment] = process.argv.slice(2);',
+      'const load = (file) => import(pathToFileURL(join(src, file)).href);',
+      'await load("extensions/runtime.ts");',
+      'const { importBotDefinition, loadExtensions, locateBotPackage } = await load("extensions.ts");',
+      'const { deploymentDir, packageDir, providersRoot, readDeploymentManifest } = await load("paths.ts");',
+      'const { loadDeployment } = await load("deploy.ts");',
+      'const { createBot } = await load("bot.ts");',
+      'const { bot: named } = readDeploymentManifest(deployment);',
+      'const location = locateBotPackage(root, named, packageDir(named));',
+      'const definition = await importBotDefinition(location, { treeHas: (id) => existsSync(join(packageDir(id), "index.ts")) });',
+      'const extensions = await loadExtensions(root, { activeBot: { name: location.name, id: definition.id } });',
+      'const loaded = loadDeployment(definition, deploymentDir(deployment), root, location.pkgDir, providersRoot());',
+      'const { persona } = createBot(loaded, definition, { extensions }).parts;',
+      'const { displayName, rounds } = loaded.config;',
+      'process.stdout.write(JSON.stringify({ records: extensions.records.map((r) => ({ name: r.name, loaded: r.loaded, id: r.worldId, reason: r.reason?.("en") })), persona: persona.constructor.name, displayName, rounds }));',
+      'process.exit(0);',
     ].join('\n'));
-    const load = spawnSync(process.execPath, ['--import', 'tsx', script, join(CORTICO, 'src'), CORTICO], {
-      cwd: ROOT, encoding: 'utf8', env: { ...process.env, CORTICO_EXTENSIONS_DIR: box.dir },
+    const run = spawnSync(process.execPath, ['--import', 'tsx', script, join(CORTICO, 'src'), CORTICO, DEPLOYMENT], {
+      cwd: ROOT, encoding: 'utf8', env: { ...process.env, CORTICO_EXTENSIONS_DIR: box.dir, CORTICO_HOME: home },
     });
-    expect(load.status, load.stderr).toBe(0);
-    expect(JSON.parse(load.stdout)).toEqual([{ name, loaded: true, id: BUILTIN_PACKAGES[0]!.id }]);
+    expect(run.status, run.stderr).toBe(0);
+    const { records, ...bot } = JSON.parse(run.stdout) as { records: Array<{ name: string }> };
+    expect(records.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name))).toEqual(BUILTIN_PACKAGES.map(({ name, id }) => ({ name, loaded: true, id })));
+    expect(bot).toEqual({ persona: 'CoopanionPersona', displayName: 'Mine', rounds: { soft: 7, hard: 9 } });
+    expect(readFileSync(join(deploy, 'workspace', 'CONSTITUTION.md'), 'utf8')).toBe('# mine\n');
+    expect(existsSync(join(deploy, 'data', 'kept.json'))).toBe(true);
   }, 180_000);
 
   it('runs no pnpm at a start that finds the package in place', async () => {

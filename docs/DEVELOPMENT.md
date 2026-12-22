@@ -49,8 +49,8 @@ $env:CORTICO_COMPANION_DATA = "$env:TEMP\coo-test"; pnpm run start
 | `vendor/cortico` | Cortico 本体(子模块) |
 | `packages/cortico-world-desktop-pet` | 桌宠 World,电脑操作在其中的 `src/cua/`;源码由本仓库直接管理 |
 | `packages/cortico-provider-coo` | Coo Pet Provider:DeepSeek、千问、Kimi 等几家模型服务的 provider,DeepSeek 排第一 |
-| `packages/cortico-bot-coo` | Coo 的 bot 包:Persona(Cormini 的子类)、默认配置、随包带的六份自述和头像,说明见它的 README |
-| `core/` | Core 子进程的入口:装配 bot 包、World、provider;首次运行的种子文件;没填 Key 时让桌宠提醒;借给桌宠 World 的 `app`(版本、更新说明目录、状态文件和闹钟文件的位置),桌宠 World 靠它在更新后把更新说明和开发者的信、在引导结束后把引导里的对话、在对方改设置后把改了什么告诉 Coo,并提供 Coo 给自己设唤醒器的工具(包里的 `src/notice.ts`、`src/alarms.ts`;高级模式桌宠页的「闹钟」页签列出闹钟、可删除，删除时告诉 Coo);匿名使用统计(`telemetry.ts`,字段见 [TELEMETRY.md](TELEMETRY.md)) |
+| `packages/cortico-bot-coo` | Coo 的 bot 包:Persona(Cormini 的子类)、默认配置与轮数上限的设置、随包带的六份自述和头像，自述跟随应用语言,说明见它的 README |
+| `core/` | Core 子进程的入口 `boot.ts`:先跑 `prepare.ts`(首次运行的文件与旧版本数据的迁移 `seed.ts`、内置扩展包、ChatGPT 账号的位置),再由 `companion.ts` 装配 bot 包、World、provider;带 `--prepare` 时做完准备就退出，内置扩展包没装好时退出码为 1;没填 Key 时让桌宠提醒;借给桌宠 World 的 `app`(版本、更新说明目录、状态文件和闹钟文件的位置),桌宠 World 靠它在更新后把更新说明和开发者的信、在引导结束后把引导里的对话、在对方改设置后把改了什么告诉 Coo,并提供 Coo 给自己设唤醒器的工具(包里的 `src/notice.ts`、`src/alarms.ts`;高级模式桌宠页的「闹钟」页签列出闹钟、可删除，删除时告诉 Coo);匿名使用统计(`telemetry.ts`,字段见 [TELEMETRY.md](TELEMETRY.md)) |
 | `console/` | 设置窗口：Coopanion 自己的前端，只经 Core 的 WebUI HTTP API 读写状态。`base/` 是请求、语言、流、路由、主题、UI 原语与面板宿主;`rail/` 是左栏;「开始」「习惯」(电脑操作是其中一节)「装扮」「语音输入」「用量与成本」「对话」各页在 `features/`,「系统提示词」(完整的系统提示词与「清空对话并重开」)两种模式共用 `advanced/` 里的那一页;普通/高级两种模式见 `features/mode.ts`;高级模式的页面(模型供应商、扩展、控制台、Core、World 总览)与按 manifest 挂 World、Persona、Memory 页的页面宿主是从 Cortico WebUI 复制来的，在 `advanced/`,归 Coopanion 维护;标题栏的版本与更新提示在 `features/release.ts`(版本号与渠道由 `scripts/stage.ts` 构建时写入) |
 | `app/` | Electron 主进程:托盘(Mac 上是菜单栏图标)、设置窗口(启动时不打开，用自己的 session;在 Core WebUI 的源下以 `/coopanion/` 应答 `build/console` 的文件;只把来自 Core 自己的源的请求转给 Core,桌宠服务器只接来自 Core 或它自己的源的请求和无 referrer 的帧文件读取(`/figure-frame`、`/web/`、`/packs/`,以 Origin `null` 转发),其余一律 403;发往本机以外的请求只放行新版本查询与扩展市场的图片(官方索引里的包图标与截图、GitHub 头像),子 frame 只能留在本机;离开 Core WebUI 的链接交给系统浏览器;信任模型见 `main.cjs` 的注释)、Core 子进程托管、桌宠窗口模式、自动更新(`updater.cjs`)、Steam 版读创意工坊(`steam.cjs`);`app/shims/` 是扩展安装用的 corepack 与 node 替身 |
 | `scripts/stage.ts` | 从 `vendor/cortico` 生成应用使用的 `build/cortico`(去掉内建的平台 World 与 llamacpp,`src/web/client` 原样),构建 Cortico WebUI、桌宠面板与设置窗口 `build/console`,打出内置扩展包的包文件 `build/builtin-packages` |
@@ -74,13 +74,13 @@ Cortico 是内核,Coopanion 是用它做的一个产品。使用者看到的界�
 
 ## 内置扩展包（`core/builtin-list.ts`、`core/builtin-packages.ts`、`scripts/builtin-payload.ts`）
 
-`core/builtin-list.ts` 列出随应用预装的扩展包，Core 和设置窗口都读它。现在只有 Coo Pet Provider(`cortico-provider-coo`)。
+`core/builtin-list.ts` 列出随应用预装的扩展包，Core 和设置窗口都读它：Coo Pet Provider(`cortico-provider-coo`)和 Coo 的 bot 包(`cortico-bot-coo`)。部署的 `deployment.json` 写的就是这个 bot 包，所以准备好的部署也能用 Cortico 自己的启动器(`src/launcher.ts`)启动，桌宠 World 除外，它还由 `companion.ts` 装配。
 
 - **构建**:`scripts/stage.ts` 把名单上的包(`pnpm pack`)和它们依赖的每个包打成 npm 包文件，连同 `index.json` 写进 `build/builtin-packages`,`scripts/pack.ts` 把这个目录带进应用。
-- **启动**:Core 在加载扩展之前检查扩展目录。`extensions/package.json` 里这个包写的是应用所带的版本号，并且装着的文件和应用带的一致，就不做别的;检查只读这个包自己的文件。不一致(首次启动、应用升级后带了别的版本、包被删掉或换掉)就用应用自带的 pnpm 安装:
+- **启动**:`core/prepare.ts` 在装配 Core 之前检查扩展目录。`extensions/package.json` 里这个包写的是应用所带的版本号，并且装着的文件和应用带的一致，就不做别的;检查只读这个包自己的文件。不一致(首次启动、应用升级后带了别的版本、包被删掉或换掉)就用应用自带的 pnpm 安装:
   - 扩展目录里没有装别的扩展时,Core 在 127.0.0.1 上临时起一个只含这些包文件的 npm 源，让 pnpm 从它安装，不访问别的主机。
   - 装了别的扩展时,pnpm 从扩展目录配置的 npm 源安装同一个版本。pnpm 每次 `add` 都重新解析已列出的每个依赖，元数据按源缓存，临时源答不出别的扩展。
-- **加载**:装好的包由 Cortico 的扩展加载器加载。安装失败、装到的文件和应用带的不一致，或者装好的包没加载上时,Core 注册应用 `node_modules` 里的那一份，Cortico 把它列成 `builtin:provider:coo`,设置窗口仍按包名显示。安装失败的下次启动再试;装到的文件不一致的，到应用带的包或装着的文件变了才再试(记在扩展目录的 `builtin-packages.json`)。
+- **加载**:装好的包由 Cortico 的扩展加载器加载。安装失败、装到的文件和应用带的不一致，或者装好的包没加载上时,Core 用应用 `node_modules` 里的那一份；provider 这时被 Cortico 列成 `builtin:provider:coo`,设置窗口仍按包名显示。安装失败的下次启动再试;装到的文件不一致的，到应用带的包或装着的文件变了才再试(记在扩展目录的 `builtin-packages.json`)。
 - **设置窗口**:名单上的包显示为已安装的内置扩展，没有删除、更新和安装其他版本的入口，检查更新的结果里也不列它。
 
 pnpm 11 在使用者之后每次安装扩展时，都会向 npm 源重新解析 `extensions/package.json` 里的每个依赖，内置扩展包也在内。所以应用带的版本必须已经发布到 npm,并且内容相同:没发布时，使用者安装任何扩展都会失败(`ERR_PNPM_NO_MATCHING_VERSION`);内容不同时,pnpm 会换成 npm 上的那一份，下次启动 Core 发现文件不一致，改用应用里的那一份。

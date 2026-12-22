@@ -9,8 +9,7 @@ import * as esbuild from 'esbuild';
 
 /** The Core's entries: its own, and the modules it imports by path at run time. */
 const ENTRIES = [
-  'core/boot.ts', 'core/companion.ts', 'core/system-proxy.ts', 'build/cortico/src/extensions/runtime.ts',
-  'build/cortico/bots/cormini/index.ts', 'build/cortico/bots/cormini/persona/persona.ts', 'build/cortico/bots/cormini/persona/config.ts',
+  'core/boot.ts', 'core/prepare.ts', 'core/companion.ts', 'core/system-proxy.ts', 'build/cortico/src/extensions/runtime.ts',
 ];
 
 export async function writeCoreModules(app: string): Promise<{ modules: number; bytes: number }> {
@@ -21,7 +20,10 @@ export async function writeCoreModules(app: string): Promise<{ modules: number; 
     plugins: [{
       name: 'cortico',
       setup(build) {
-        build.onResolve({ filter: /^cortico\// }, ({ path }) => ({ path: join(app, 'build', 'cortico', 'src', path.slice('cortico/'.length)) }));
+        build.onResolve({ filter: /^cortico\// }, ({ path }) => {
+          const within = path.slice('cortico/'.length);
+          return { path: join(app, 'build', 'cortico', within.startsWith('bots/') ? '' : 'src', within) };
+        });
       },
     }],
   });
