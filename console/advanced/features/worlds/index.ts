@@ -71,13 +71,13 @@ function errText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** Sent on the window when an uninstall ends after its page was left; an open World page takes it by cancelling it. */
+const REMOVED_EVENT = 'coopanion:world-extension-removed';
+
 function isAbort(err: unknown): boolean {
   return (err as { name?: unknown } | null)?.name === 'AbortError';
 }
 
-
-/** Sent on the window when an uninstall ends after its page was left; an open World page takes it by cancelling it. */
-const REMOVED_EVENT = 'coopanion:world-extension-removed';
 
 export function mountWorlds(ctx: FeatureContext): void {
   const { ui, root, signal, lifecycle, router } = ctx;
@@ -168,7 +168,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   function openGroupMenu() {
     // A layout that could not be read has nothing to export; importing one replaces it. Without both
     // lists, what is installed is unknown.
-    exportItem.disabled = savedText === undefined || !worldsReady || !extensionsListed || listErrors.size > 0;
+    exportItem.disabled = savedText === undefined || !worldsReady || !extensionsListed || listErrors.has('worlds') || listErrors.has('extensions');
     groupMenu.hidden = false; menuButton.setAttribute('aria-expanded', 'true');
     const at = menuButton.getBoundingClientRect();
     groupMenu.style.left = `${Math.max(8, at.right - groupMenu.offsetWidth)}px`; groupMenu.style.top = `${at.bottom + 6}px`;
@@ -297,11 +297,6 @@ export function mountWorlds(ctx: FeatureContext): void {
     },
     onAdded: (name, from) => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name, from }; railList.scrollTop = 0; },
   });
-  win.addEventListener(REMOVED_EVENT, event => { event.preventDefault(); forget((event as CustomEvent<string>).detail); void market?.refresh(); }, { signal });
-  function forget(name: string): void {
-    const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1);
-    if (layout) { forgetItem(layout, name); void saveLayout(); }
-  }
   function listError(source: 'worlds' | 'extensions', text: string): void {
     if ((listErrors.get(source) ?? '') === text) return;
     if (text) listErrors.set(source, text); else listErrors.delete(source);
@@ -845,6 +840,11 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
     void saveLayout();
   }
+  function forget(name: string): void {
+    const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1);
+    if (layout) { forgetItem(layout, name); void saveLayout(); }
+  }
+  win.addEventListener(REMOVED_EVENT, event => { event.preventDefault(); forget((event as CustomEvent<string>).detail); void market?.refresh(); }, { signal });
   /**
    * Takes an item out of the deployment's layout once this page is gone. The layout is read again:
    * another page may have changed it since. A failure leaves the item in, with no page to report it on.
