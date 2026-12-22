@@ -1,7 +1,6 @@
 {
   "name": "cortico-bot-coo",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Coo, the Cortico bot of Coopanion: Cormini's Persona with notes on the person in the prefix, a version history of the workspace and six self-descriptions to start from",
   "author": "Pal AI Lab",

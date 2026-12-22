@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Runs from an extensions directory under Cortico's own launcher: name the package in `deployment.json`. Cormini comes from `cortico/bots/cormini/`, which Cortico has from 0.3.0 on; the Persona and Memory pages use its panels.
+- `CoopanionPersona` is a class; `coopanionPersona(Base)` is gone.
+- The round caps have a config group of their own on the Persona page.
+- A workspace without a self-description gets Coo's when the bot is built, and one still as shipped follows the deployment's `language` while the bot runs. The app did both before.
 - The workspace snapshot at start no longer holds the start up: once the workspace has a repository and the partner notes are in place, its Git calls run beside the rest of the start, and a tool that writes waits for them. It takes 3 to 6 Git processes; it took 12 and two more for every version tag.
 
 ## 0.1.0

@@ -4,11 +4,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolDef } from 'cortico/core/types.ts';
-import { CORMINI_CONTEXT_DEFAULTS, Cormini } from '../../../vendor/cortico/bots/cormini/persona/persona.ts';
-import { gitInstalled } from '../../../vendor/cortico/bots/cormini/persona/workspaceGit.ts';
-import { ARCHIVE_DIR, AUTHOR_COO, PARTNER_DIR, PARTNER_FILE, PARTNER_NOTE, SNAPSHOT_TAG, arrangePartner, coopanionPersona, deliveryLine } from '../src/persona.ts';
+import { CORMINI_CONTEXT_DEFAULTS } from 'cortico/bots/cormini/persona/persona.ts';
+import { gitInstalled } from 'cortico/bots/cormini/persona/workspaceGit.ts';
+import { ARCHIVE_DIR, AUTHOR_COO, PARTNER_DIR, PARTNER_FILE, PARTNER_NOTE, SNAPSHOT_TAG, CoopanionPersona, arrangePartner, deliveryLine } from '../src/persona.ts';
 
-const CoopanionPersona = coopanionPersona(Cormini);
 const ctx = { role: 'main', log: { emit: () => {}, warn: () => {}, error: () => {}, info: () => {}, debug: () => {} } } as never;
 const git = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
 

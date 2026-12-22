@@ -1,13 +1,12 @@
 /** The self-descriptions Coo ships with, and which of them a workspace holds. */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { LANGUAGES, type Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 import { EARLIER_PERSONAS } from './seed-history.ts';
 
-const SEED_DIR = fileURLToPath(new URL('../seed/', import.meta.url));
+const SEED_DIR = join(import.meta.dirname, '..', 'seed');
 /** The picture a new deployment gets as the bot's avatar. */
 export const AVATAR_FILE = join(SEED_DIR, 'avatar.png');
 /**
@@ -53,5 +52,6 @@ export function followLanguage(workspace: string, language: Language): void {
 
 /** Gives a workspace without a self-description persona `coo` in `language`. */
 export function seedPersona(workspace: string, language: Language): void {
+  mkdirSync(workspace, { recursive: true });
   if (!existsSync(join(workspace, CONSTITUTION))) copyFileSync(personaFile('coo', language), join(workspace, CONSTITUTION));
 }
