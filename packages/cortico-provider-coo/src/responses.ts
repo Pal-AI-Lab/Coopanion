@@ -1,4 +1,4 @@
-import { ResponsesProvider, type ResponsesProviderOptions } from 'cortico/providers/openai-responses-compat/native.ts';
+import { ResponsesProvider, type ResponsesProviderOptions } from 'cortico/providers/transport/responses.ts';
 import type { ResponseAssembly } from 'cortico/providers/transport/response-assembly.ts';
 import type { GenerateOptions, Generation } from 'cortico/core/generation.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
