@@ -27,7 +27,7 @@ import type { Language } from 'cortico/core/language.ts';
 import type { ConnectionLayoutGroup } from 'cortico/providers/webui/types.ts';
 import { isContextOverflow } from 'cortico/providers/transport/errors.ts';
 import { AttachmentFallback } from 'cortico/providers/transport/attachment-fallback.ts';
-import { ModelCatalog } from 'cortico/providers/openai-responses-compat/native.ts';
+import { ModelCatalog } from 'cortico/providers/transport/responses.ts';
 import { ClaudeProvider } from './anthropic/client.ts';
 import { VendorChat } from './chat.ts';
 import { GeminiProvider, listGeminiModels } from './gemini/client.ts';
@@ -226,7 +226,6 @@ export const cooModule = (plan: ChatGPTPlan = chatgptPlan()) => ({
           apiKey,
           log: host.log,
           media,
-          keepThinking: host.keepThinking,
           reasoningReplay: vendor?.encryptedReasoning ? 'encrypted' : 'plaintext',
           sendSyntheticReasoning: vendor?.syntheticReasoning,
         }, { effort, lenientReasoning: vendor?.lenientReasoning, nonStreamingResponses: vendor?.nonStreamingResponses, toolOutputText: vendor?.toolOutputText,

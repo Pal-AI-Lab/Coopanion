@@ -19,7 +19,7 @@
 import { GenerationError, type GenerateOptions, type Generation } from 'cortico/core/generation.ts';
 import type { Logger } from 'cortico/core/types.ts';
 import type { ListedModel } from 'cortico/providers/base.ts';
-import type { ResponsesProviderOptions } from 'cortico/providers/openai-responses-compat/native.ts';
+import type { ResponsesProviderOptions } from 'cortico/providers/transport/responses.ts';
 import type { ResponseAssembly } from 'cortico/providers/transport/response-assembly.ts';
 import { LLMError, retryDelay } from 'cortico/providers/transport/errors.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';

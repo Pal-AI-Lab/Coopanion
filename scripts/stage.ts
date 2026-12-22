@@ -54,8 +54,10 @@ cpSync(VENDOR, OUT, {
     return rel === '' || !DROP.has(rel);
   },
 });
-// the staged tree is its own package: ESM, and the runtime dependencies resolve from the app root
-writeFileSync(join(OUT, 'package.json'), JSON.stringify({ name: 'cortico', private: true, type: 'module' }, null, 2));
+// the staged tree is its own package: ESM, and the runtime dependencies resolve from the app root. Cortico compares its
+// version with the one an extension asks for (`engines.cortico`)
+const { version: framework } = JSON.parse(readFileSync(join(VENDOR, 'package.json'), 'utf8')) as { version: string };
+writeFileSync(join(OUT, 'package.json'), JSON.stringify({ name: 'cortico', version: framework, private: true, type: 'module' }, null, 2));
 console.log(`staged Cortico ${Date.now() - t0} ms`);
 
 const { buildWeb } = await import(pathToFileURL(join(VENDOR, 'scripts', 'build-web.ts')).href) as { buildWeb(root: string): Promise<unknown> };
