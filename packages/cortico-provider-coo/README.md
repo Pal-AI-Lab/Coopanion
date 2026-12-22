@@ -67,7 +67,9 @@ Coo Pet Provider:[Cortico](https://github.com/Pal-AI-Lab/Cortico) 的一个 prov
   非中文时豆包、百度千帆、阶跃星辰和阶跃 Step Plan(只收中国大陆账号)放在 `more` 里;`defaultRegion`:中文用国内平台,其余用国际平台。
 - **接入流程**:`src/connect.ts` 的 `connectVendor` 经 Cortico WebUI 的 provider 路由给某一家的某个平台建端点
   (密钥存在该端点 `.env` 的 `Vendor.secret` 下,模型按传入的名字,留空用默认)、测试,通过后设为当前端点并恢复运行;
-  已有端点留空 Key 时沿用存着的。Coopanion 的桌面引导和「开始」页都用它。
+  已有端点留空 Key 时沿用存着的。Coopanion 的桌面引导和「开始」页都用它。它只写自己建的端点:建的时候在配置里记
+  `options.startPage: true`,编辑页保存后变成 `false`(`editedEntry`);没有这个字段的旧端点,名字等于 `endpointName` 的算自己的(`ofStartPage`)。
+  没有自己的端点就新建,名字被占用时加数字(`kimi-2`)。
 
 ## ChatGPT 套餐
 
@@ -95,7 +97,7 @@ ChatGPT 套餐。这类端点没有 Key 和协议选项,登录了才可用,不�
 - **WebUI 面板方法**:页 `llm:coo` 的面板 `chatgpt`,参数是 ChatGPT 套餐端点的名字:`signIn` 回授权 URL,由调用方送到系统浏览器;`state` 报登录进度,
   登录完成后带上套餐的模型名,端点的模型不在套餐里时换成套餐的第一个(`chosen`);`signOut` 等进行中的刷新写完，删掉令牌并撤销 refresh token。
   从没保存过的端点(`saved` 为 false)不能登录;编辑页有未保存改动时带 `editing`。回调每次登录只接受一次。删除端点时先注销(`onDelete`)。
-  别的端点的 `state` 是 null。`connect.ts` 的 `connectChatGPT` 建端点、登录、测试并设为当前端点。
+  别的端点的 `state` 是 null。`connect.ts` 的 `connectChatGPT` 依次用当前的、已登录的、自己建的套餐端点,都没有才新建;没登录的先登录,再测试并设为当前端点。
 - **编辑页**:`layout` 只有一份，协议和账号面板放进「连接」,温度、最大输出、上下文上限和密钥变量名放进「高级设置」。
   Coopanion 的编辑页按 `connect.ts` 的 `inEditor` 画每个端点用得上的条目:ChatGPT 套餐的端点是账号、模型、思考和接受图片，别的端点没有账号。
   普通 Cortico 的 WebUI 照 `layout` 全画，套餐端点上的地址、Key 和报价不起作用。账号区是本包的浏览器面板 `src/webui/client.ts`,

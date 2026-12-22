@@ -12,7 +12,7 @@ import type { PriceDefinition } from 'cortico/providers/pricebook.ts';
 import type { ConnectionField } from 'cortico/providers/webui/types.ts';
 import { layoutOf, type Group } from './layout.ts';
 import { S } from './strings.ts';
-import { CHATGPT, COO_MODULE, chatgptEntry, isChatGPT, vendorName } from 'cortico-provider-coo/src/vendors.ts';
+import { CHATGPT, COO_MODULE, chatgptEntry, editedEntry, isChatGPT, vendorName } from 'cortico-provider-coo/src/vendors.ts';
 import { inEditor } from 'cortico-provider-coo/src/connect.ts';
 import { LANGUAGE } from '../../../base/language.ts';
 
@@ -457,7 +457,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       first.el.focus(); problem(first.el, first.message); return false;
     }
     saving = true;
-    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editing.entry, expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) }, opts);
+    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editedEntry(editing.entry), expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) }, opts);
     try {
       let result: Detail;
       try { result = await send(); } catch (error) {

@@ -15,7 +15,7 @@ export const S: Partial<typeof en> = {
   test: 'Testar',
   otherProvider: 'Não encontrou? Configure outro modelo manualmente',
   toAdvancedTitle: 'Mudar para o modo avançado?',
-  toAdvancedBody: 'Outros serviços de modelos são configurados na página Modelo do modo avançado. Você pode voltar ao modo normal no canto inferior esquerdo.',
+  toAdvancedBody: 'Outros serviços de modelos são configurados na página Conexões de modelo do modo avançado. Você pode voltar ao modo normal no canto inferior esquerdo.',
   testing: 'Testando…',
   testOk: (ms: number | null) => `A conexão funciona${ms !== null ? `, ${ms} ms` : ''}`,
   testFail: (why: string) => `Falha na conexão: ${why}`,
