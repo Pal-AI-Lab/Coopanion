@@ -1,38 +1,41 @@
 /**
- * An operation's error, shown in a popover beside the control that started it until dismissed:
- * the control shakes and the popover follows it while the page scrolls. Long messages scroll
- * inside it. One popover per page; a new error replaces the last.
+ * An operation's outcome, shown in a popover beside the control that started it. An error shakes the
+ * control and stays until dismissed; a success goes by itself after DONE_MS. The popover follows the control
+ * while the page scrolls, and long messages scroll inside it. One popover per page; a new one replaces the last.
  */
 import './problem.css';
 import { closeLabel } from './strings.ts';
-function icon(doc: Document, name: 'close' | 'alert', cls = 'icon'): SVGSVGElement {
+function icon(doc: Document, name: 'close' | 'alert' | 'check', cls = 'icon'): SVGSVGElement {
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', cls); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.75'); svg.setAttribute('aria-hidden', 'true');
   const path = doc.createElementNS(svg.namespaceURI, 'path');
-  path.setAttribute('d', name === 'close' ? 'M6 6l12 12M18 6L6 18' : 'M12 8v5m0 3h.01M10.3 3.9L1.8 18.5A1 1 0 0 0 2.7 20h18.6a1 1 0 0 0 .9-1.5L13.7 3.9a2 2 0 0 0-3.4 0');
+  path.setAttribute('d', name === 'close' ? 'M6 6l12 12M18 6L6 18' : name === 'check' ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 8v5m0 3h.01M10.3 3.9L1.8 18.5A1 1 0 0 0 2.7 20h18.6a1 1 0 0 0 .9-1.5L13.7 3.9a2 2 0 0 0-3.4 0');
   svg.append(path); return svg;
 }
 import type { Disposable, WebUi } from 'cortico/web/shared/client-panel.ts';
 
+export type Tone = 'ok' | 'bad';
+/** How long a success stays. */
+export const DONE_MS = 4000;
 /** Reacquire a re-rendered control when the original node leaves the page. */
 export type ProblemAnchor = Element | (() => Element | null | undefined);
-export interface ProblemPopover { show(anchor: ProblemAnchor, text: string): void; hide(): void; readonly open: boolean }
+export interface ProblemPopover { show(anchor: ProblemAnchor, text: string, tone?: Tone): void; hide(): void; readonly open: boolean }
 const popovers = new WeakMap<Document, WeakMap<AbortSignal, ProblemPopover>>();
 
-/** Capture the initiating control before awaiting. A removed or offscreen control uses a dismissible toast. */
+/** Capture the initiating control before awaiting. A removed or offscreen control uses a toast. */
 export function actionProblem(ui: WebUi, doc: Document, signal: AbortSignal, language?: string) {
   const popup = problemPopover(doc, signal, language);
   let notification: Disposable | undefined;
   signal.addEventListener('abort', () => notification?.dispose(), { once: true });
-  return (anchor: Element | null | undefined, text: string): void => {
+  return (anchor: Element | null | undefined, text: string, tone: Tone = 'bad'): void => {
     if (signal.aborted) return;
     notification?.dispose(); notification = undefined;
     const rect = anchor?.getBoundingClientRect();
     const scroller = anchor ? scrollerOf(anchor)?.getBoundingClientRect() : null;
     if (problemAnchorVisible(anchor) && rect && rect.bottom > Math.max(0, scroller?.top ?? 0)
-      && rect.top < Math.min(doc.documentElement.clientHeight, scroller?.bottom ?? Infinity)) popup.show(anchor, text);
-    else { popup.hide(); notification = ui.toast(text, 'bad'); }
+      && rect.top < Math.min(doc.documentElement.clientHeight, scroller?.bottom ?? Infinity)) popup.show(anchor, text, tone);
+    else { popup.hide(); notification = ui.toast(text, tone); }
   };
 }
 
@@ -151,11 +154,13 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
   const existing = pagePopovers.get(signal);
   if (existing) return existing;
   const win = doc.defaultView!;
-  const box = doc.createElement('div'); box.className = 'extension-problem hidden'; box.setAttribute('role', 'alert');
+  const box = doc.createElement('div'); box.className = 'extension-problem hidden';
   doc.body.append(box);
   signal.addEventListener('abort', () => box.remove(), { once: true });
   let anchor: Element | null = null, find: (() => Element | null | undefined) | null = null;
-  const hide = () => { box.classList.add('hidden'); anchor = find = null; };
+  let leaving: ReturnType<typeof setTimeout> | undefined;
+  signal.addEventListener('abort', () => clearTimeout(leaving), { once: true });
+  const hide = () => { clearTimeout(leaving); box.classList.add('hidden'); anchor = find = null; };
   const place = () => {
     if (find && !anchor?.isConnected) anchor = find() ?? null;
     if (!problemAnchorVisible(anchor)) { hide(); return; }
@@ -198,17 +203,21 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
   const result: ProblemPopover = {
     hide,
     get open() { return !!anchor; },
-    show(target, text) {
+    show(target, text, tone = 'bad') {
       if (signal.aborted) return;
+      clearTimeout(leaving);
+      const done = tone === 'ok';
+      box.setAttribute('role', done ? 'status' : 'alert'); box.classList.toggle('is-done', done);
       const close = doc.createElement('button'); close.type = 'button'; close.className = 'extension-problem-close';
       close.setAttribute('aria-label', closeLabel(language)); close.append(icon(doc, 'close'));
       close.addEventListener('click', hide, { signal });
       const message = doc.createElement('span'); message.className = 'extension-problem-text'; message.textContent = text;
-      box.replaceChildren(icon(doc, 'alert', 'icon extension-problem-mark'), message, close);
+      box.replaceChildren(icon(doc, done ? 'check' : 'alert', 'icon extension-problem-mark'), message, close);
       if (typeof target === 'function') { find = target; anchor = target() ?? null; } else { find = null; anchor = target; }
       box.classList.remove('hidden'); place();
       if (!anchor) return;
       box.animate?.([{ opacity: 0, transform: 'translateY(-4px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 130, easing: 'ease-out' });
+      if (done) { leaving = setTimeout(hide, DONE_MS); return; }
       anchor.animate?.([0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 290, easing: 'ease-out' });
     },
   };
