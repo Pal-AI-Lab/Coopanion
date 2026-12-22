@@ -61,6 +61,7 @@ jobs:
         env:
           PACK_ARCH: ${{ matrix.arch }}
           COOPANION_CHANNEL: ${{ matrix.channel }}
+          COOPANION_MARKET_SNAPSHOT: required
           # scripts/pack.ts names the identity the macOS build is signed with
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           MAC_CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
@@ -181,6 +182,7 @@ jobs:
       - run: pnpm run build:installer
         env:
           COOPANION_CHANNEL: steam
+          COOPANION_MARKET_SNAPSHOT: required
           STEAM_APP_ID: ${{ vars.STEAM_APP_ID }}
           MAC_CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
           MAC_CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
