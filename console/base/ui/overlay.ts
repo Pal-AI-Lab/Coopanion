@@ -1,6 +1,6 @@
 /** 浮层挂载到调用方提供的 host，并随面板 signal 关闭。confirm 取消或 abort 时返回 false；abort 后不显示新浮层。 */
 
-import type { Disposable } from 'cortico/web/shared/client-panel.ts';
+import type { Disposable, WebUiDialog, WebUiDialogOptions } from 'cortico/web/shared/client-panel.ts';
 import { h } from './dom.ts';
 import { button, rowbar } from './sheet.ts';
 import { S } from './strings.ts';
@@ -125,6 +125,55 @@ export function busy(env: OverlayEnv, title: string, text?: string): Disposable 
   const { body } = modalCard(env, layer, title, true);
   if (text) body.appendChild(h(doc, 'div', 'busytext', text));
   return layer;
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+
+/** 居中弹窗，见 `WebUi.dialog`。 */
+export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
+  if (env.signal.aborted) return { ...noopDisposable, setLocked() {} };
+  const doc = env.doc;
+  const opener = doc.activeElement as HTMLElement | null;
+  let locked = false;
+  const modal = openModal(env, () => {
+    // 焦点已经在别处(上面又开了一层)时不抢回来。
+    if (opener?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) opener.focus({ preventScroll: true });
+    opts.onClose?.();
+  }, () => locked);
+  modal.el.setAttribute('aria-label', opts.title);
+
+  const { card, head, body } = modalCard(env, modal, opts.title);
+  card.classList.add('dialog-card');
+  card.tabIndex = -1;
+  const close = button(doc, modal.signal, S.close, { size: 'sm', onClick: () => modal.close() });
+  head.append(close);
+  body.appendChild(opts.body);
+  if (opts.actions?.length) {
+    const bar = rowbar(doc);
+    bar.classList.add('dialog-actions');
+    bar.append(...opts.actions);
+    card.appendChild(bar);
+  }
+
+  const stops = (from: HTMLElement): HTMLElement[] =>
+    [...from.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility?.() ?? true);
+  (stops(body)[0] ?? card).focus({ preventScroll: true });
+  modal.el.addEventListener('keydown', (ev: KeyboardEvent) => {
+    if (ev.key !== 'Tab') return;
+    const all = stops(card);
+    const edge = ev.shiftKey ? all[0] : all.at(-1);
+    if (all.length && doc.activeElement !== edge && doc.activeElement !== card) return;
+    ev.preventDefault();
+    ((ev.shiftKey ? all.at(-1) : all[0]) ?? card).focus();
+  }, { signal: modal.signal });
+
+  return {
+    dispose: () => modal.close(),
+    setLocked(value) {
+      locked = value;
+      close.disabled = value;
+    },
+  };
 }
 
 /** 遮罩上居中一张图；点图或遮罩、按 Esc 都关闭。 */

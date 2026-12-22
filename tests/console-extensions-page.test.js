@@ -199,7 +199,7 @@ it('cancels a loading World details drawer and preserves settings when reopened'
       framework: { capabilities: { extensions: true } },
       providers: [{ id: 'world:alpha', kind: 'world', label: '甲扩展', availability: 'active', panels: [{ id: 'main', title: 'Main' }] }],
     }),
-    loader: { resolvePanel: async () => ({ mount: ({ root }) => { root.append(document.createElement('input')); } }) },
+    loader: { resolvePanel: async () => ({ mount: ({ root }) => { root.append(document.createElement('input')); } }), useStyle: () => ({ dispose() {} }) },
     memo: { get: (_, fallback) => fallback, set() {} },
     onError: (error) => { throw error; },
   });

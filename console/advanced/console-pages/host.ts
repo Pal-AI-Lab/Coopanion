@@ -8,6 +8,7 @@ import type { WebUiManifest, WebUiPageManifest, WebUiStorageRef, WebUiPanelManif
 import type { WebUiMemo, WebUiPanelContext, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get, post } from '../../base/api.ts';
 import { Lifecycle } from '../../base/lifecycle.ts';
+import { EXTENSION_PAGE_ATTR, HOST_VIEW_ATTR } from '../../base/scope-css.ts';
 import type { Router } from '../../base/router.ts';
 import type { SocketLike } from '../../base/stream.ts';
 import { createConsoleUi } from '../../base/ui/index.ts';
@@ -38,6 +39,8 @@ const PROVIDER_CONFIG_ROUTE = '~config';
 const PROVIDER_STORAGE_ROUTE = '~storage';
 /** 工具表不来自页面声明:装配好的那一份整个属于 Persona,所以只挂在 Persona 页上。 */
 const PROVIDER_TOOLS_ROUTE = '~tools';
+/** 宿主在页头开的插槽。 */
+const HEADER_SLOT = 'header';
 
 function asArray<T>(v: readonly T[] | undefined): readonly T[] {
   return Array.isArray(v) ? v : [];
@@ -74,7 +77,7 @@ interface MountedPanel {
   lifecycle: Lifecycle;
 }
 
-/** 页头与面板使用独立容器，刷新页头不重挂面板。 */
+/** 页头与面板使用独立容器，刷新页头不重挂面板。扩展面板挂着时 `slot` 带页面标记，宿主自己画的内容不带。 */
 interface Panes {
   chrome: HTMLElement;
   slot: HTMLElement;
@@ -104,6 +107,10 @@ export class ConsolePageHost {
    */
   private generation = 0;
   private chromeLife: Lifecycle | null = null;
+  /** 当前页的样式，到离开这一页为止。 */
+  private style: Disposable | null = null;
+  /** 当前页的页头插槽，到离开这一页为止；重画页头时把同一个容器放回去。 */
+  private header: { el: HTMLElement; lifecycle: Lifecycle } | null = null;
   /** 上一次通知导航时的页清单：左栏用到的字段。 */
   private navKey: string | null = null;
   private readonly navListeners = new Set<() => void>();
@@ -148,15 +155,20 @@ export class ConsolePageHost {
     const lifecycle = new Lifecycle(this.deps.onError);
     const page = this.find(pageId);
     const panel = asArray(page?.panels).find(candidate => candidate.id === panelId);
+    lifecycle.own(this.deps.loader.useStyle(pageId, page?.client));
+    root.setAttribute(EXTENSION_PAGE_ATTR, pageId);
     try {
       if (!panel) throw new Error(S.noSuchPanel(page?.label ?? pageId, panelId));
       if (panel.builtin !== undefined) throw new Error(S.noBuiltinPanel(panel.builtin));
       const impl = await this.deps.loader.resolvePanel(pageId, panel.id, page?.client);
       if (!lifecycle.disposed) {
-        const result = await impl.mount(adapt(this.panelContext(pageId, panel.id, root, lifecycle, this.generation, scope)));
+        const result = await impl.mount(adapt(this.panelContext(pageId, panel.id, root, lifecycle, () => !lifecycle.disposed, scope)));
         if (result) lifecycle.own(result);
       }
-    } catch (error) { root.textContent = String(error); }
+    } catch (error) {
+      root.removeAttribute(EXTENSION_PAGE_ATTR);
+      root.textContent = String(error);
+    }
     return lifecycle;
   }
 
@@ -202,7 +214,11 @@ export class ConsolePageHost {
     this.chrome = null;
     this.generation++;
     if (cur) cur.lifecycle.dispose();
+    this.header?.lifecycle.dispose();
+    this.header = null;
     this.deps.root.replaceChildren();
+    this.style?.dispose();
+    this.style = null;
   }
 
   /** 同一页内换页签：只卸面板、清面板槽，页头留着，页签的选中滑块才能滑过去。 */
@@ -212,6 +228,7 @@ export class ConsolePageHost {
     this.generation++;
     if (cur) cur.lifecycle.dispose();
     this.panes?.slot.replaceChildren();
+    this.panes?.slot.removeAttribute(EXTENSION_PAGE_ATTR);
   }
 
   /** 建（或复用）页头与面板槽两个容器。 */
@@ -256,6 +273,7 @@ export class ConsolePageHost {
       this.renderError(S.noPage(pageId), S.noPageHint);
       return;
     }
+    this.style ??= this.deps.loader.useStyle(pageId, page.client);
     const panels = tabbed(page);
     const prompts = asArray(page.prompts);
     const configGroups = this.configGroupsOf(page);
@@ -309,8 +327,9 @@ export class ConsolePageHost {
       const impl = await this.deps.loader.resolvePanel(pageId, panel.id, page.client);
       if (gen !== this.generation) return; // 等 import 的工夫用户已经走了
 
+      slot.setAttribute(EXTENSION_PAGE_ATTR, pageId);
       const out = await impl.mount(
-        this.panelContext(pageId, panel.id, slot, lifecycle, gen, {}),
+        this.panelContext(pageId, panel.id, slot, lifecycle, () => gen === this.generation, {}),
       );
       if (gen !== this.generation) {
         // mount 返回时已卸载，立即释放其 Disposable。
@@ -323,6 +342,7 @@ export class ConsolePageHost {
       this.deps.onError(err);
       lifecycle.dispose();
       slot.replaceChildren();
+      slot.removeAttribute(EXTENSION_PAGE_ATTR);
       this.renderErrorInto(
         slot,
         S.panelFailed(panel.title),
@@ -331,13 +351,16 @@ export class ConsolePageHost {
     }
   }
 
-  /** 面板上下文。插槽里的面板与页签面板走同一条路，区别只在 root、生命周期与 scope。 */
+  /**
+   * 面板上下文。插槽里的面板与页签面板走同一条路，区别只在 root、生命周期与 scope。
+   * `alive` 在这块面板所属的那次挂载结束后返回 false，子插槽据此丢弃迟到的 mount。
+   */
   private panelContext(
     pageId: string,
     panelId: string,
     root: HTMLElement,
     lifecycle: Lifecycle,
-    gen: number,
+    alive: () => boolean,
     scope: Readonly<Record<string, string>>,
   ) {
     return createPanelContext({
@@ -347,7 +370,7 @@ export class ConsolePageHost {
       lifecycle,
       scope,
       mountSlot: (name, host, childScope) =>
-        this.mountSlot(pageId, gen, lifecycle, name, host, childScope),
+        this.mountSlot(pageId, alive, lifecycle, name, host, childScope),
       overlayHost: this.deps.overlayHost,
       refresh: () => this.refresh(),
       addLeaveGuard: (fn) => this.deps.router.addLeaveGuard(fn),
@@ -361,11 +384,11 @@ export class ConsolePageHost {
 
   /**
    * 把声明到该插槽的面板按声明顺序挂进 host。整组共用一个生命周期，返回的句柄结束它们；
-   * 单块面板挂不上只把该块换成错误卡。
+   * 单块面板挂不上只把该块换成错误卡，页头插槽里的那一块留空。
    */
   private async mountSlot(
     pageId: string,
-    gen: number,
+    alive: () => boolean,
     parent: Lifecycle,
     slot: string,
     host: HTMLElement,
@@ -379,17 +402,19 @@ export class ConsolePageHost {
       try {
         if (decl.builtin !== undefined) throw new Error(S.noBuiltinPanel(decl.builtin));
         const impl = await this.deps.loader.resolvePanel(pageId, decl.id, page?.client);
-        if (gen !== this.generation || lifecycle.disposed) break;
+        if (!alive() || lifecycle.disposed) break;
         const out = await impl.mount(
-          this.panelContext(pageId, decl.id, box, lifecycle, gen, scope),
+          this.panelContext(pageId, decl.id, box, lifecycle, alive, scope),
         );
         if (out && typeof out.dispose === 'function') {
-          if (gen !== this.generation || lifecycle.disposed) out.dispose();
+          if (!alive() || lifecycle.disposed) out.dispose();
           else lifecycle.own(out);
         }
       } catch (err) {
         this.deps.onError(err);
         box.replaceChildren();
+        if (slot === HEADER_SLOT) continue;
+        box.setAttribute(HOST_VIEW_ATTR, '');
         this.renderErrorInto(
           box,
           S.panelFailed(decl.title),
@@ -412,13 +437,16 @@ export class ConsolePageHost {
     return asArray(page.storageParts);
   }
 
-  /** 这一页的页签,依次是面板、配置、提示词模板、数据清理、工具表(有的才列)。 */
+  /**
+   * 这一页的页签:扩展的面板按声明顺序在前,宿主的在后,依次是配置、提示词、数据清理、工具表,有内容的才列。
+   * 宿主页签的名字由宿主定,提示词文档的标题只在页内显示。
+   */
   private tabsOf(page: WebUiPageManifest): Array<{ value: string; label: string }> {
     const prompts = asArray(page.prompts);
     return [
       ...tabbed(page).map((p) => ({ value: p.id, label: p.title || p.id })),
       ...(this.configGroupsOf(page).length ? [{ value: PROVIDER_CONFIG_ROUTE, label: S.configTab }] : []),
-      ...(prompts.length ? [{ value: PROVIDER_PROMPTS_ROUTE, label: prompts.length === 1 ? prompts[0]!.title : S.promptsTab }] : []),
+      ...(prompts.length ? [{ value: PROVIDER_PROMPTS_ROUTE, label: page.kind === 'world' ? EXTENSIONS.promptsTabWorld : S.promptsTab }] : []),
       ...(this.storageOf(page).length ? [{ value: PROVIDER_STORAGE_ROUTE, label: S.storageTab }] : []),
       ...(this.toolsTabOf(page) ? [{ value: PROVIDER_TOOLS_ROUTE, label: S.toolsTab }] : []),
     ];
@@ -678,6 +706,8 @@ export class ConsolePageHost {
       }));
     }
     if (actions.children.length) row.appendChild(actions);
+    const slot = this.headerSlot(page);
+    if (slot) row.appendChild(slot);
     head.appendChild(row);
     const below = page.kind === 'world' && pills.length ? pageBadges(this.deps.doc, this.deps.overlayHost, signal, pills) : null;
     if (below) head.append(below.el);
@@ -702,6 +732,19 @@ export class ConsolePageHost {
     this.chrome = { pageId, activePanel, key, badgesKey, setBadges, ...(bar ? { tabs: bar } : {}) };
     // The panel owns its root and may replace everything in it, so the note stays in the chrome.
     if (page.reason) chrome.appendChild(listProblem(this.deps.doc, page.reason));
+  }
+
+  /** 标题行里的扩展区域，第一次画页头时挂上声明到 `header` 的面板。 */
+  private headerSlot(page: WebUiPageManifest): HTMLElement | null {
+    if (this.header) return this.header.el;
+    if (!asArray(page.panels).some((p) => p.slot === HEADER_SLOT)) return null;
+    const el = this.deps.doc.createElement('div');
+    el.className = 'pagetitle-slot';
+    el.setAttribute(EXTENSION_PAGE_ATTR, page.id);
+    const lifecycle = new Lifecycle(this.deps.onError);
+    this.header = { el, lifecycle };
+    void this.mountSlot(page.id, () => !lifecycle.disposed, lifecycle, HEADER_SLOT, el, {});
+    return el;
   }
 
   /** 重载前缀后重新读取 manifest 中的漂移状态。 */
