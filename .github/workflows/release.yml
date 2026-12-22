@@ -58,6 +58,7 @@ jobs:
         env:
           PACK_ARCH: ${{ matrix.arch }}
           COOPANION_CHANNEL: ${{ matrix.channel }}
+          COOPANION_MARKET_SNAPSHOT: required
           # no Developer ID: the macOS build is signed ad hoc (electron-builder.yml)
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Collect installers
@@ -158,6 +159,7 @@ jobs:
       - run: pnpm run build:installer
         env:
           COOPANION_CHANNEL: steam
+          COOPANION_MARKET_SNAPSHOT: required
           STEAM_APP_ID: ${{ vars.STEAM_APP_ID }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
