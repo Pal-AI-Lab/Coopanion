@@ -4,7 +4,7 @@ import type { WebUiBadge, WebUiLamp, WebUiLink } from 'cortico/web/shared/webui-
 import { get, post } from '../../../base/api.ts';
 import { PROVIDER_ROUTE } from '../../console-pages/host.ts';
 import { markReturn, navHidden, setNavHidden, setNavOrder } from '../../../base/world-nav.ts';
-import { problemPopover, listProblem } from '../../../base/ui/problem.ts';
+import { actionProblem, problemPopover, listProblem } from '../../../base/ui/problem.ts';
 import { brandMark, icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../../base/ui/lamp.ts';
 import { pageIntro } from '../../../base/ui/page.ts';
@@ -75,6 +75,9 @@ function isAbort(err: unknown): boolean {
   return (err as { name?: unknown } | null)?.name === 'AbortError';
 }
 
+
+/** What the World list is read from; each failure shows above it on its own. */
+type ListSource = 'worlds' | 'extensions' | 'layout';
 
 export function mountWorlds(ctx: FeatureContext): void {
   const { ui, root, signal, lifecycle, router } = ctx;
@@ -149,6 +152,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   const menuButton = iconButton('more', S.groupMenu, 'world-group-menu-button', () => { if (groupMenu.hidden) openGroupMenu(); else closeGroupMenu(); });
   menuButton.setAttribute('aria-haspopup', 'menu'); menuButton.setAttribute('aria-expanded', 'false');
   tools.append(search, stateFilter, newGroup, menuButton);
+  const importResult = actionProblem(ui, doc, signal);
   readyHeading.after(tools);
   const groupMenu = ui.h('div', 'combo-list world-group-menu'); groupMenu.setAttribute('role', 'menu'); groupMenu.hidden = true;
   const menuItem = (name: ConsoleIconName, label: string, run: () => void) => {
@@ -193,7 +197,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   const feedback = ui.h('div', 'world-list-feedback');
   /** The market view's rail shows avatars alone, so the World list's own failure shows above the catalog. */
   const marketFeedback = ui.h('div', 'world-list-feedback');
-  const listErrors = new Map<'worlds' | 'extensions', string>();
+  const listErrors = new Map<ListSource, string>();
   tools.after(feedback); catalog.append(marketFeedback);
   rail.append(railList);
   workspace.append(rail, catalog); root.append(intro, workspace);
@@ -290,10 +294,11 @@ export function mountWorlds(ctx: FeatureContext): void {
     onRemoved: name => { const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1); if (layout) { forgetItem(layout, name); void saveLayout(); } },
     onAdded: (name, from) => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name, from }; railList.scrollTop = 0; },
   });
-  function listError(source: 'worlds' | 'extensions', text: string): void {
+  function listError(source: ListSource, text: string): void {
     if ((listErrors.get(source) ?? '') === text) return;
     if (text) listErrors.set(source, text); else listErrors.delete(source);
-    const problem = (source: 'worlds' | 'extensions', text: string) => listProblem(doc, text, E.refresh, () => source === 'worlds' ? load() : market!.refresh());
+    const reads = { worlds: load, layout: loadLayout, extensions: () => market!.refresh() };
+    const problem = (source: ListSource, text: string) => listProblem(doc, text, E.refresh, reads[source]);
     feedback.replaceChildren(...[...listErrors].map(([source, text]) => problem(source, text)));
     // The catalog shows the extension list's failure itself.
     const worldsError = listErrors.get('worlds');
@@ -808,9 +813,10 @@ export function mountWorlds(ctx: FeatureContext): void {
     try {
       const read = await get<{ layout: WorldLayout | null }>('/api/worlds/layout', { signal });
       layout = read.layout ?? readLegacyLayout(win.localStorage); savedText = read.layout ? JSON.stringify(read.layout) : '';
+      listError('layout', '');
     } catch (error) {
       if (signal.aborted) return;
-      ui.toast(S.layoutLoadFailed(errText(error)), 'bad');
+      listError('layout', S.layoutLoadFailed(errText(error)));
     }
     layoutReady = true; render();
   }
@@ -843,7 +849,7 @@ export function mountWorlds(ctx: FeatureContext): void {
    */
   async function importGroups(file: File) {
     let value: unknown;
-    try { value = JSON.parse(await file.text()); } catch { ui.toast(S.importNotJson, 'bad'); return; }
+    try { value = JSON.parse(await file.text()); } catch { importResult(menuButton, S.importNotJson); return; }
     if (signal.aborted || !await ui.confirm({ title: S.importTitle, body: S.importBody }) || signal.aborted) return;
     try {
       const out = await post<{ layout: WorldLayout }>('/api/worlds/layout', value, { signal });
@@ -852,9 +858,9 @@ export function mountWorlds(ctx: FeatureContext): void {
       const installed = new Set(worldLibrary(worlds, extensions, recent).map(item => item.key));
       const missing = [...layout.top, ...Object.values(layout.groups).flatMap(group => group.items)].filter(key => !key.startsWith('group:') && !installed.has(key)).length;
       reorder();
-      ui.toast(missing ? S.importedMissing(missing) : S.imported, 'ok');
+      importResult(menuButton, missing ? S.importedMissing(missing) : S.imported, 'ok');
     } catch (error) {
-      if (!isAbort(error) && !signal.aborted) ui.toast(S.importFailed(errText(error)), 'bad');
+      if (!isAbort(error) && !signal.aborted) importResult(menuButton, S.importFailed(errText(error)));
     }
   }
   function render(): void {
