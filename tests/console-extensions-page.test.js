@@ -1319,6 +1319,46 @@ describe('World library and catalog', () => {
     expect(lastLayout().groups.g.items).toEqual(['gone-mod']);
     expect(lastLayout().top).not.toContain('alpha-mod');
   });
+  /** Opens the World page with `alpha-mod` in a group and confirms its uninstall, whose reply waits for `finish`. */
+  const uninstallHeld = async () => {
+    const extension = { ...LIST.extensions[0], enabled: false };
+    const over = {
+      list: { extensions: [extension] }, worlds: [{ id: 'alpha', status: 'inactive' }],
+      layoutStored: { top: ['group:g'], groups: { g: { id: 'g', name: 'G', collapsed: false, items: ['alpha-mod', 'gone-mod'] } } },
+    };
+    const { root, ctx, lifecycle } = await openWorlds(over);
+    const answered = globalThis.fetch;
+    let finish;
+    const held = new Promise(resolve => { finish = () => { extension.state = 'removed'; resolve(); }; });
+    // Rejects on abort as a browser's fetch does.
+    vi.stubGlobal('fetch', (url, init) => String(url) !== '/api/extensions/uninstall' ? answered(url, init) : new Promise((resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      void held.then(() => resolve(answered(url, init)));
+    }));
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    root.querySelector('.world-blade[data-world="alpha"] .iobtn-remove').click(); await flush();
+    answer(true); await flush();
+    const leave = () => { lives.splice(lives.indexOf(lifecycle), 1); lifecycle.dispose(); };
+    return { over, finish, leave };
+  };
+  it('drops a package from the stored groups when its page is left before the uninstall ends', async () => {
+    const { over, finish, leave } = await uninstallHeld();
+    leave();
+    // Another client renamed the group meanwhile.
+    over.layoutStored.groups.g.name = '改名';
+    finish(); await flush(100);
+    expect(lastLayout().groups.g).toMatchObject({ name: '改名', items: ['gone-mod'] });
+  });
+  it('drops the package on the World page opened again before the uninstall ends', async () => {
+    const { finish, leave } = await uninstallHeld();
+    leave();
+    const context = mkCtx({ worlds: true, extensions: true, worldActivation: true, restart: true, supervised: true }); lives.push(context.lifecycle);
+    mountWorlds(context.ctx); await flush();
+    expect(context.root.querySelector('.world-group-count').textContent).toBe('1');
+    finish(); await flush(100);
+    expect(lastLayout().groups.g.items).toEqual(['gone-mod']);
+    expect(context.root.querySelector('.world-group-count').textContent).toBe('0');
+  });
   it('uninstalls an inactive package from its World row after confirmation', async () => {
     const extension = { ...LIST.extensions[0], enabled: false };
     const { root, ctx } = await openWorlds({
@@ -2236,7 +2276,7 @@ describe('World library and catalog', () => {
     root.querySelector('.world-group-menu-button').click();
     button(document.querySelector('.world-group-menu'), label).click();
   };
-  it('exports the layout as the deployment stores it', async () => {
+  it('exports the groups and order with the installed extensions only', async () => {
     const stored = { top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['alpha-mod', 'gone-mod'] } } };
     const { root } = await openWorlds({ layoutStored: stored });
     let blob, name;
@@ -2246,7 +2286,7 @@ describe('World library and catalog', () => {
       pickGroupAction(root, '导出分组');
       expect(name).toBe('world-layout.json');
       const file = JSON.parse(await blob.text());
-      expect(file).toMatchObject({ version: 1, groups: stored.groups });
+      expect(file).toMatchObject({ version: 1, groups: { g: { ...stored.groups.g, items: ['alpha-mod'] } } });
       expect(file.top.slice(-2)).toEqual(stored.top);
       expect(document.querySelector('.world-group-menu').hidden).toBe(true);
       // The helper revokes the URL on the next turn, while the stub is still in place.
