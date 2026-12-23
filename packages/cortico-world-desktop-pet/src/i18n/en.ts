@@ -360,6 +360,10 @@ const en: PetText = {
     notInstalled: 'Not installed',
     noBuild: 'No prebuilt package for this platform',
     electronSize: 'Electron 44.4.4, about 150 MB',
+    settings: 'Settings window',
+    openSettings: 'Open settings window',
+    settingsHint: 'Chat, dressing, habits, voice input and computer use',
+    settingsNeeds: { runtime: 'Install the window runtime first', world: 'Turn this World on first' },
 
     enable: 'Turn on voice input',
     enabledHint: 'The microphone stays open; speech goes to Coo by the listening mode',

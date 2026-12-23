@@ -97,10 +97,11 @@ function bringForward(win) {
  * @property {Electron.AppDetailsOptions} [appDetails] Windows: the taskbar button's relaunch target
  * @property {(path: string) => { url: string, headers?: Record<string, string> } | null} [reroute] another server on this machine that answers a request the page makes of Core
  * @property {{ asked(): void, refused(): void }} [shutdown] told when the page asks Core to shut down, and when Core refused
+ * @property {(route: string) => void} [onClose] told the route shown when the window is closed, for a process that ends with it
  */
 
 /** Makes the window's session; call once, after the app is ready. @param {SettingsWindowOptions} options */
-function createSettingsWindow({ pageDir, icon, sizeFile, core, language, starting, log, loginItem = null, updates = null, appDetails, reroute, shutdown }) {
+function createSettingsWindow({ pageDir, icon, sizeFile, core, language, starting, log, loginItem = null, updates = null, appDetails, reroute, shutdown, onClose }) {
   let win = null;
   /** True while a reload after Core restarted on the same address should leave unsaved edits intact. */
   let preserveUnsavedReload = false;
@@ -248,7 +249,7 @@ function createSettingsWindow({ pageDir, icon, sizeFile, core, language, startin
       catch (err) { console.warn('[settings] could not save window size', err); }
       closing = true;
       const shown = shownRoute();
-      if (shown) lastRoute = shown;
+      if (shown) { lastRoute = shown; onClose?.(shown); }
     });
     opened.webContents.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => {
       if (isMainFrame) preserveUnsavedReload = false;

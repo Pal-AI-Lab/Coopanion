@@ -74,6 +74,7 @@ const ptBR: Translation<CompanionText> = {
     },
 
     askVendor: (first: string) => `Para conversar com você, preciso me conectar a um modelo. Qual serviço eu uso? Se estiver em dúvida, escolha ${first}.`,
+    noService: 'Para conversar com você, preciso me conectar a um modelo. Faço isso pela extensão Coo Pet Provider, que não está instalada aqui. Instale pela página Início das configurações, ou conecte outro modelo por lá, e eu já posso falar.',
     vendorOk: 'Usar este',
     moreVendors: 'Mais…',
     pickModel: (model: string) => `Por padrão vou usar ${model}: é barato e consegue ler imagens. Para usar outro modelo, digite o nome dele no lugar.`,
@@ -113,6 +114,7 @@ const ptBR: Translation<CompanionText> = {
       : process.platform === 'linux'
         ? 'Tudo pronto! Para mudar as configurações, clique com o botão direito em mim para abrir o menu; se meu ícone estiver na bandeja, clicar nele também funciona.'
         : 'Tudo pronto! Meu ícone também fica na bandeja, no canto inferior direito da barra de tarefas; clique nele para mudar as configurações.',
+    finishMenu: 'Tudo pronto! Para mudar as configurações, clique com o botão direito em mim para abrir o menu.',
     go: 'Vamos lá',
     dress: 'Me vista primeiro',
     back: 'Voltar',

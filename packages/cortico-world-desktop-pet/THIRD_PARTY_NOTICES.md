@@ -52,6 +52,23 @@ UNICODE LICENSE V3,全文见 [`src/speech/data/UNICODE-LICENSE`](src/speech/data
 `src/speech/data/zh.json` 由 `scripts/speech-bank/build.py` 用 [pypinyin](https://github.com/mozillazg/python-pinyin) 0.55.0 生成
 (MIT),读音数据来自 [pinyin-data](https://github.com/mozillazg/pinyin-data)(MIT),源自 Unicode 的 Unihan 数据库([Unicode 许可](https://www.unicode.org/license.txt))。
 
+## 设置窗口的页面
+
+`dist/console/index.js` 里打包了下面这些，都是 MIT 许可：
+
+- React、React DOM、Scheduler:Copyright (c) Meta Platforms, Inc. and affiliates.
+- CodeMirror(`@codemirror/*`)、Lezer(`@lezer/*`)、`style-mod`、`w3c-keyname`、`crelt`、`@marijn/find-cluster-break`:Copyright (C) Marijn Haverbeke and others
+- `react-textarea-autosize`:Copyright (c) 2013 Andrey Popp
+- `use-latest`、`use-composed-ref`:Copyright (c) Andarist
+- `use-isomorphic-layout-effect`:Copyright (c) Mateusz Burzyński
+- `@babel/runtime`:Copyright (c) 2014-present Sebastian McKenzie and other contributors
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## 其他运行时依赖
 
 - `ws`:MIT

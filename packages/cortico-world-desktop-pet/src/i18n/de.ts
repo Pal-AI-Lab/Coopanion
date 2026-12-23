@@ -328,6 +328,10 @@ const de: Translation<PetText> = {
     notInstalled: 'Nicht installiert',
     noBuild: 'Kein vorgefertigtes Paket für diese Plattform',
     electronSize: 'Electron 44.4.4, etwa 150 MB',
+    settings: 'Einstellungsfenster',
+    openSettings: 'Einstellungen öffnen',
+    settingsHint: 'Chat, Outfit, Gewohnheiten, Spracheingabe und Computersteuerung',
+    settingsNeeds: { runtime: 'Zuerst die Fenster-Laufzeit installieren', world: 'Zuerst diese World einschalten' },
 
     enable: 'Spracheingabe einschalten',
     enabledHint: 'Das Mikrofon bleibt offen; was du sagst, geht je nach Zuhörmodus an Coo',

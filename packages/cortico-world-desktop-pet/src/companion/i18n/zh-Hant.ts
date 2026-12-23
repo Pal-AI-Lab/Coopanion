@@ -74,6 +74,7 @@ const zhHant: Translation<CompanionText> = {
     },
 
     askVendor: (first: string) => `要和你聊天，我得先連上模型。用哪一家的？拿不定主意就選 ${first}。`,
+    noService: '要和你聊天，我得先連上模型。我是用擴充套件 Coo Pet Provider 來連的，這裡還沒有裝它。請在設定的「開始」頁裝上它，或者接上別的模型，我就能說話囉。',
     vendorOk: '就用這家',
     moreVendors: '更多…',
     pickModel: (model: string) => `預設用 ${model}，便宜，還能看圖。想用別的模型，改成它的名字就好。`,
@@ -113,6 +114,7 @@ const zhHant: Translation<CompanionText> = {
       : process.platform === 'linux'
         ? '都準備好囉！想改設定的話，在我身上按右鍵開啟選單就好；桌面的系統匣裡要是有我的圖示，點它也可以。'
         : '都準備好囉！工作列右下角的系統匣裡也有我的圖示，想改設定點它就好。',
+    finishMenu: '都準備好囉！想改設定的話，在我身上按右鍵開啟選單就好。',
     go: '開始吧',
     dress: '先幫我換身衣服',
     back: '上一步',

@@ -74,6 +74,7 @@ const ko: Translation<CompanionText> = {
     },
 
     askVendor: (first: string) => `너랑 얘기하려면 먼저 모델에 연결해야 해. 어느 서비스를 쓸까? 잘 모르겠으면 ${first} 골라.`,
+    noService: '너랑 얘기하려면 먼저 모델에 연결해야 해. 나는 확장 프로그램 Coo Pet Provider로 연결하는데, 아직 설치되어 있지 않아. 설정의 「시작」 페이지에서 설치하거나 다른 모델을 연결해 주면 말할 수 있어.',
     vendorOk: '이걸로 쓸래',
     moreVendors: '더 보기…',
     pickModel: (model: string) => `기본으로 ${model} 모델을 써. 저렴하고 이미지도 볼 수 있거든. 다른 모델을 쓰고 싶으면 그 이름으로 바꾸면 돼.`,
@@ -113,6 +114,7 @@ const ko: Translation<CompanionText> = {
       : process.platform === 'linux'
         ? '다 준비됐어! 설정을 바꾸고 싶으면 나를 오른쪽 클릭해서 메뉴를 열면 돼. 트레이에 내 아이콘이 있으면 그걸 클릭해도 되고.'
         : '다 준비됐어! 작업 표시줄 오른쪽 아래 트레이에도 내 아이콘이 있으니까, 설정을 바꾸고 싶으면 그걸 클릭해.',
+    finishMenu: '다 준비됐어! 설정을 바꾸고 싶으면 나를 오른쪽 클릭해서 메뉴를 열면 돼.',
     go: '시작하자',
     dress: '먼저 꾸밀래',
     back: '이전',

@@ -1,4 +1,4 @@
-<!-- Owner: src/definition.ts, src/companion/index.ts, src/companion/notice.ts, src/alarms.ts, src/window-host.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
+<!-- Owner: src/definition.ts, src/companion/index.ts, src/companion/notice.ts, src/alarms.ts, src/window-host.ts, src/settings-host.ts, host/settings-main.cjs, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
 
 <p align="center">
   <picture>
@@ -10,11 +10,34 @@
 [Cortico](https://github.com/Pal-AI-Lab/Cortico) 的桌宠 World,一个独立的扩展包。
 
 桌宠和语音面板的读取失败显示在内容区域；操作失败显示在发起控件旁。提示组件随面板一起打包，不依赖设置窗口的运行时代码。撤回聊天消息失败的回执携带消息游标，供界面定位对应操作。
-[Coopanion](https://github.com/Pal-AI-Lab/Coopanion) 桌面上的 Coo 就是它。
+[Coopanion](https://github.com/Pal-AI-Lab/Coopanion) 桌面上的 Coo 就是它。自己有 Cortico 的人单独装这个包，见「只装这个包」。
 
 bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置的 Coo(C 形的身体,两只 0 形的眼睛,两条短腿)、内置的大肥鱼和哈基米,或者装上的其他包。它用气泡说话、用选项提问、
 沿屏幕底边走动、做表情和动作;人可以对它说话(FunASR 或 Whisper 在本机识别,Windows 上也可用系统自带的识别)、打字、点选项、戳它、摸它、
 把它拎起来甩出去,这些都作为事件送回 bot。开了电脑操作时,bot 还能看屏幕、动鼠标键盘(见「电脑操作」)。
+
+## 只装这个包
+
+在 Cortico(0.3.0 起)的扩展市场安装本包，不装 Coopanion 应用：
+
+1. 在「World 扩展」页启用「桌宠」。
+2. 在「桌宠」页的「窗口运行时」安装 Electron(约 150 MB)。桌宠窗口和设置窗口都用它。
+3. 打开桌宠窗口。第一次打开时 Coo 在气泡里走一遍引导。
+4. 设置窗口从「桌宠」页的「打开设置窗口」或桌宠的右键菜单打开，有对话、装扮、习惯、语音输入和电脑操作，和应用里是同一份页面。
+
+bot 沿用这份部署原来的。引导按部署的情况跳过几步：
+
+- 「选 Coo 是谁」只在 bot 是 Coo 的 bot 包(`cortico-bot-coo`)时有;
+- 当前的模型端点可用时不问模型;
+- 没装 `cortico-provider-coo` 时，选服务和填 Key 换成一句说明，带去设置窗口的「开始」页。它在扩展市场的「模型供应商」里，装上之后引导和「开始」页才能直接连那几家服务;
+- 匿名使用统计关着时不问从哪里认识的 Coo。
+
+和 Coopanion 应用不同的地方：
+
+- 没有打开设置窗口的托盘图标、开机启动、自动更新和更新说明。新版本在扩展市场更新，设置窗口标题栏显示的是本包的版本。
+- 「退出」只关掉桌宠窗口,Cortico 照常运行;在「桌宠」页或设置窗口的「开始」页可以再打开。
+- 匿名使用统计默认关，在设置里可以打开。
+- 设置窗口的配色不跟着形象换：它和 Cortico WebUI 用同一份配色。
 
 ## 工具
 
@@ -54,7 +77,7 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `desktop-pet.settings-changed` | `[设置变化] 对方刚改了这些设置,已经生效:…`(连着改的并成一条;bot 用 `pet_set` 自己改的不报) | debounce |
 | `desktop-pet.guide` | `[启动引导] …`,附引导里的对话 | flush |
 
-表里最后六种由 `src/companion/notice.ts` 发,是 `origin: 'internal'` 的事件,正文前不带时间;`desktop-pet.updated`、`desktop-pet.menu-changed` 和 `desktop-pet.guide` 只在内嵌应用借出 `app` 时有。
+表里最后六种由 `src/companion/notice.ts` 发,是 `origin: 'internal'` 的事件,正文前不带时间;`desktop-pet.updated` 和 `desktop-pet.menu-changed` 只在内嵌应用借出 `app` 时有。
 
 每条事件的正文前是对方那边的本地时间 `[HH:MM]`;一次运行的第一条、换了日期后的第一条带日期和星期 `[MM-DD 周X HH:MM]`。
 表里是中文版;模型文本是英文时,标签是 `[voice]` `[typed]` `[answer]` `[touch]` `[figure]`,星期写 `Sun` 这样的英文缩写。
@@ -137,6 +160,9 @@ Windows 上每 0.8 秒用 GDI 取一小块身体周围的屏幕像素来比,其�
 2. 配置 `worlds.desktop-pet.window.electronFile`;
 3. 「桌宠」面板安装的托管运行时(Electron 44.4.4,装到 `<运行时根>/electron/44.4.4/`);
 4. 本包能解析到的 `electron` 包。
+
+没有内嵌应用时，设置窗口用 2 到 4 找到的 Electron,在单独的进程里(`host/settings-main.cjs`):要打开时才起，窗口关掉就退出。页面在包的 `dist/console`,Chromium 的用户目录是数据目录的 `desktop-pet/settings-window/`。
+World 经 IPC 告诉它 Core 的地址、请求要带的头(`host.coreApi()`)、语言和要打开的页。World 的进程结束时窗口留着：Core 重启后页面自己重新载入,新起的 World 再告诉它一次;Core 三分钟没有应答，窗口关闭。
 
 「桌宠」与「语音输入」面板的操作失败显示为宿主的错误通知；读取状态失败显示在面板的提示行，下次读取成功后清除。
 窗口、运行时、引擎、下载和麦克风的状态显示在各自的行内。
@@ -509,7 +535,7 @@ Coopanion 在 Linux 上固定跑在 X11 上;Wayland 会话里经 XWayland 只看
 ## 电脑操作
 
 `worlds.desktop-pet.cua.enabled` 开着时(默认关),bot 还看得见这台电脑(Windows、macOS 或 Linux)的屏幕,接了几块显示器都能看、能操作,能移动、点击和按住鼠标、滚动、打字、按下和按住组合键、
-列出和切换窗口;使用者一动鼠标键盘,操作就让位。代码在 `src/cua/`;关着时没有这些工具,环境提示词的 `{{pet.cua}}` 只说明功能存在、在应用设置里打开;内嵌应用给了 `controls.openCuaSettings` 时,
+列出和切换窗口;使用者一动鼠标键盘,操作就让位。代码在 `src/cua/`;关着时没有这些工具,环境提示词的 `{{pet.cua}}` 只说明功能存在、在应用设置里打开;能打开设置窗口时,
 bot 还有 `pet_cua_open_settings`,在使用者同意后把设置窗口打开到这个开关。
 开关和下面的配置都是热更新,下一轮起生效;内嵌应用要在开关改动后重载 session 前缀,工具表才跟着变。
 
@@ -646,9 +672,9 @@ macOS 的辅助功能查询每次最多等待 200ms,超时后仍报告前台程�
 | 文件 | 做什么 | 没有内嵌应用时 |
 |---|---|---|
 | `notice.ts` | 见下面「通知与闹钟」 | 有,没有更新可说 |
-| `failure.ts` | 主对话的模型请求接连失败 5 次后，在气泡里说一次原因 | 有,不带去设置窗口的按钮 |
+| `failure.ts` | 主对话的模型请求接连失败 5 次后，在气泡里说一次原因 | 有;能打开设置窗口时才带去那里的按钮 |
 | `telemetry.ts` | 匿名使用统计 | 默认关 |
-| `guide.ts` | 首次启动的引导;没有 Key 时来问 | 没有 |
+| `guide.ts` | 首次启动的引导;没有 Key 时来问 | 有,跳过的几步见「只装这个包」 |
 | `updates.ts` | 应用更新的每一步 | 没有 |
 | `theme.ts` | 设置窗口的配色跟随桌宠的样子(`/api/theme`) | 没有 |
 
@@ -666,7 +692,7 @@ macOS 的辅助功能查询每次最多等待 200ms,超时后仍报告前台程�
 
 `desktopPetDefinition({ app, packRoots, onCreate, onDesktopChange, onClickThroughChange })` 生成定义;包的默认导出不带这些。
 
-- `app`(`PetApp`,`src/companion/app.ts`):应用的版本、更新说明目录、状态文件放在哪、界面语言,以及打开设置窗口、退出、更新这些只有应用做得到的事。借出后右键菜单多出设置、「我的 World」和对话页入口,「退出」退出整个应用;没借出时「退出」关掉桌宠窗口,在桌宠面板里可以再打开。
+- `app`(`PetApp`,`src/companion/app.ts`):应用的版本、更新说明目录、状态文件放在哪、界面语言,以及打开设置窗口、退出、更新这些由应用做的事。借出后设置窗口用应用的,「退出」退出整个应用;没借出时 World 自己开设置窗口(`src/settings-host.ts`),「退出」关掉桌宠窗口,在桌宠面板里可以再打开。
 - `packRoots` 是更多形象包目录。`onCreate` 拿到 World 实例;本体在自己的进程里时会造不止一个,最后造的那个在运行。
 - 环境变量 `CORTICO_DESKTOP_PET_HOST` 指定用应用自己的程序开窗口。应用可以在 World 启动之前先调 `startWindowEarly()`,把窗口的进程起好,World 启动后直接用它。
 - World 在自己的进程里时(清单的 `cortico.link`),连接断开和恢复由应用调 `world.coreConnection(连着没有)` 告诉它:断开时收掉进行中的状态,恢复后接着做上面那些事。
@@ -680,7 +706,7 @@ World 实例的 `confirm(问题, [同意, 不同意])` 弹一个两选项气泡(
 回答同样只交给调用方。组件有按钮行(可带一个反复演示按法的按键帽)、可试选的卡片(可带图标或一张 `data:image/…` 图,比如服务的标志,名字下可带一行小字 `note`;选中时 Coo 当场演示对应动作:站着、溜达、跑来跑去)、
 文本框(可以是密钥框,带一个外链和一个「以后再说」)、进度条(调用方用 `update({ progress })` 推进,`close()` 收起)。
 `step` 在气泡顶上画步骤点,`closable` 画一个关闭钮,`back` 在步骤点前画一个以它为文字的按钮，点了结果是 `{ back: true }`;页面不在时结果是 `{ unavailable: true }`,页面回来后调用方重发即可。
-控制台的 `pet.guide` 面板方法重放引导,没有内嵌应用时报错。
+控制台的 `pet.guide` 面板方法重放引导,不能打开设置窗口时报错。
 `/api/config` 写不了列表和对象,所以「习惯」页的两个自定义弹窗经 `pet` 面板方法保存:`setWakeKinds(种类数组)` 把 `touch.wakeOn` 设成 `custom` 并写 `touch.wakeKinds`,
 `setSelfAdjustCustom({ 项: true/false })` 把 `selfAdjust` 设成 `custom` 并写 `selfAdjustCustom`;`pet.state` 的 `wake`、`selfAdjust` 给出当前值(旧的布尔值已按新含义读出)。
 
@@ -693,8 +719,8 @@ World 实例的 `confirm(问题, [同意, 不同意])` 弹一个两选项气泡(
 - 关了 `asr.recording.transcript` 先投递的录音，识别出文字后记一条 `transcript` 记录(录音事件的游标和文字),向页面推 `transcript { cursor, text }`,页面把那条录音换成文字显示。
 - 页面发出的消息交给 bot 后,World 给桌宠页发 `said`(`via: 'chat'`、文字、图片数、事件游标),桌宠把它留在 Coo 旁边;撤回时发 `said-withdrawn`,桌宠关掉那条。
 - `pet_ask` 在页面上也能回答,回答后桌宠上的气泡关掉。页面还收到 Core 的运行阶段(`phase`)与暂停状态。
-- 有内嵌应用时,打字气泡多一个展开钮,带着草稿打开对话页;环境提示词的 `{{pet.chat}}` 也只在这时说明对话页。
-- 有内嵌应用时,悬停按钮多一个可选的「我的 World」,点一下打开应用的 World 列表;没有时设置里选了它也不显示。
+- 能打开设置窗口时,打字气泡多一个展开钮,带着草稿打开对话页;环境提示词的 `{{pet.chat}}` 也只在这时说明对话页。
+- 能打开设置窗口时,悬停按钮多一个可选的「我的 World」,点一下打开那里的 World 列表;不能时设置里选了它也不显示。
 
 ### 模型文本的语言
 
@@ -713,7 +739,7 @@ corepack pnpm install
 corepack pnpm build        # 面板产物 dist/,不进版本库
 ```
 
-在 Cortico WebUI「扩展」页安装(填本目录的绝对路径)。清单写了 `"link": "1.0"`,World 跑在自己的进程里,装好就能在「World 总览」启用,不用重启 Core。需要 Cortico 0.3.0。
+在 Cortico WebUI「扩展」页安装(填本目录的绝对路径)。这样装的没有设置窗口的页面:它由仓库根目录的 `pnpm run pack:extensions` 构建进 `dist/console`,并打成 npm 包文件。清单写了 `"link": "1.0"`,World 跑在自己的进程里,装好就能在「World 总览」启用,不用重启 Core。需要 Cortico 0.3.0。
 
 ## 开发
 

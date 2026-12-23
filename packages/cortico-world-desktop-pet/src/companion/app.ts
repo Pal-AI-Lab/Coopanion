@@ -1,7 +1,7 @@
 /**
  * What an app that ships the pet lends it: its windows, its tray and its updates. Without one (the World
- * installed in a plain Cortico) the pet has no settings window to open and nothing to update, and quitting
- * it puts it away.
+ * installed in a plain Cortico) the pet opens the settings window itself (`settings-host.ts`), has nothing to
+ * update, and quitting it puts it away.
  */
 import type { Language } from 'cortico/core/language.ts';
 import type { CrashFields } from './telemetry.ts';
@@ -15,7 +15,17 @@ export type ReportedCrash = { where: string } & (CrashFields | { exitCode: numbe
 /** An installed extension as the statistics report it. */
 export interface ReportedExtension { name: string; version: string | null; kind: string | null }
 
-export interface PetApp {
+/** The settings window and the system browser, an app's or the World's own. */
+export interface PetWindows {
+  /** Shows the settings window at a route of it (`#/chat`), or as it was for an empty one. */
+  open(route: string): void;
+  /** Puts the settings window away: the introduction runs on the desktop. */
+  hideSettings(): void;
+  /** Opens a page in the system browser. */
+  browse(url: string): void;
+}
+
+export interface PetApp extends PetWindows {
   /** The running version, `dev` outside a packaged app. */
   version: string;
   /** The directory of the app's release notes. */
@@ -24,12 +34,6 @@ export interface PetApp {
   stateDir: string;
   /** The app language as the app has it, until Core says it. */
   language(): Language;
-  /** Shows the settings window at a route of it (`#/chat`), or as it was for an empty one. */
-  open(route: string): void;
-  /** Puts the settings window away: the introduction runs on the desktop. */
-  hideSettings(): void;
-  /** Opens a page in the system browser. */
-  browse(url: string): void;
   /** Quits the whole app. */
   quit(): void;
   /** The app language changed. */

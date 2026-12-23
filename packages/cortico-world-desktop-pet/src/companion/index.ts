@@ -8,9 +8,9 @@
  * the bot's own panel, so it runs the same in Core's process, in one of its own, and through a restart of Core:
  * a call Core does not answer is asked again or left for the next time.
  *
- * An app that ships the pet lends it `PetApp` (`app.ts`). Without one there is no settings window, so the
- * introduction, the asks for a key and the colours are left out, no update is told, and the statistics are off
- * until someone turns them on.
+ * An app that ships the pet lends it `PetApp` (`app.ts`). Without one the settings window is the World's own
+ * (`settings-host.ts`), there from the moment an Electron is; no update is told, the statistics are off until someone turns
+ * them on, and Cortico's colours, which its WebUI shows too, do not follow the pet.
  */
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,8 +24,9 @@ import { DESKTOP_PET_ID, type DesktopPetConfigSection } from '../config.ts';
 import type { Answer } from '../cua/engine-ipc.ts';
 import type { ModelLanguage } from '../model-text.ts';
 import type { FigurePack } from '../packs.ts';
+import { SettingsHost, type SettingsFiles, type SettingsNeed } from '../settings-host.ts';
 import type { PetBotControls, PetDialog, PetDialogHandle } from '../world.ts';
-import type { PetApp, UpdateStep } from './app.ts';
+import type { PetApp, PetWindows, UpdateStep } from './app.ts';
 import { CoreAway, coreCall, keySet, providerList, selfDescriptions } from './core.ts';
 import { FailureHint } from './failure.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps, type GuidePet } from './guide.ts';
@@ -57,7 +58,7 @@ const PACKAGE_JSON = fileURLToPath(new URL('../../package.json', import.meta.url
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The settings of this directory, titled in `language`; the chat page's ring only with an app, whose page it is on, and automatic updates only in one that installs its own. */
+/** The settings of this directory, titled in `language`; automatic updates only in an app that installs its own. */
 export function companionConfigGroup(language: Language, app: PetApp | undefined): ConfigGroup {
   const s = companionText(language).settings;
   return {
@@ -68,7 +69,7 @@ export function companionConfigGroup(language: Language, app: PetApp | undefined
       title: 'Coopanion',
       properties: {
         [`${K}.telemetry`]: { type: 'boolean', title: s.telemetry.title, description: s.telemetry.description, 'x-hot': true },
-        ...(app ? { [`${K}.contextRing`]: { type: 'boolean', title: s.contextRing.title, description: s.contextRing.description, 'x-hot': true } } : {}),
+        [`${K}.contextRing`]: { type: 'boolean', title: s.contextRing.title, description: s.contextRing.description, 'x-hot': true },
         ...(app?.selfUpdate ? { [`${K}.autoUpdate`]: { type: 'boolean', title: s.autoUpdate.title, description: s.autoUpdate.description, 'x-hot': true } } : {}),
       },
     },
@@ -79,6 +80,8 @@ export interface CompanionOptions {
   /** Where this directory's files are kept: the notices', the alarms', the introduction's and the statistics'. */
   stateDir: string;
   app?: PetApp;
+  /** The files of the World's own settings window; tests pass stand-ins. */
+  settings?: SettingsFiles;
 }
 
 /** The World as this directory uses it. */
@@ -92,6 +95,8 @@ export interface CompanionPet extends GuidePet {
   refreshTools(): Promise<void>;
   /** Takes the pet window off the desktop; it comes back from the pet's panel. */
   closeWindow(): void;
+  /** The Electron that runs the World's own windows, null while there is none. */
+  electron(): string | null;
 }
 
 export class Companion {
@@ -99,6 +104,8 @@ export class Companion {
   readonly notices: AppNotices | null;
   private readonly noticesError: unknown;
   private readonly app: PetApp | undefined;
+  /** The World's own settings window, where no app has one. */
+  private readonly own: SettingsHost | null;
   private readonly guideFile: string;
   private readonly call: WebUiCall;
   private readonly failure: FailureHint;
@@ -114,15 +121,24 @@ export class Companion {
   private asking: AbortController | null = null;
   private languageSeen: Language | null = null;
   private autoUpdateSeen: boolean | null = null;
+  /** Whether the settings window could be opened at the last look. */
+  private openable: boolean | null = null;
 
   constructor(private readonly options: CompanionOptions, private readonly pet: CompanionPet) {
     const { app, stateDir } = options;
     this.app = app;
     this.guideFile = join(stateDir, 'guide.json');
     this.call = coreCall(() => this.host, () => pet.language());
+    this.own = app ? null : new SettingsHost({
+      dir: join(stateDir, 'settings-window'),
+      electron: () => pet.electron(),
+      core: () => this.host?.coreApi?.() ?? null,
+      language: () => pet.language(),
+      warn: (line) => this.host?.log.warn(line),
+    }, options.settings);
     const bubble = (d: PetDialog): PetDialogHandle | null => (pet.petState().connected ? pet.dialog(d) : null);
     const text = () => companionText(pet.language());
-    this.failure = new FailureHint({ text: () => text().failure, dialog: bubble, ...(app ? { openHome: () => app.open('#/home') } : {}) });
+    this.failure = new FailureHint({ text: () => text().failure, dialog: bubble, windows: () => this.windows });
     this.updates = app ? new UpdateNews(app, () => text().update, (d) => (this.guiding ? null : bubble(d))) : null;
     this.schemes = app ? new FigureSchemes(this.call, () => ({ skin: pet.cfg.skin, packs: pet.packs(), language: pet.language() }), (err) => this.passed('设置窗口的配色没有跟上', err)) : null;
     let notices: AppNotices | null = null;
@@ -142,22 +158,27 @@ export class Companion {
     this.noticesError = error;
   }
 
-  /** The run controls of the pet's menu: pause and resume, and the app's windows and exit where there is an app. */
+  /** The settings window: the app's, or the World's own while it can be opened. */
+  private get windows(): PetWindows | null { return this.app ?? (this.own!.need() === null ? this.own : null); }
+
+  /** Why the World's own settings window cannot be opened now, null when it can; undefined with an app, which has its own. */
+  settingsNeed(): SettingsNeed | null | undefined { return this.own?.need(); }
+
+  /** The run controls of the pet's menu as they are now: pause and resume, the settings window's pages while it can be opened, and the app's exit or the pet window's. */
   controls(): PetBotControls {
-    const { app } = this;
+    const { app, windows } = this;
     return {
       isPaused: () => this.host?.paused?.() ?? false,
       setPaused: (paused) => { this.call(paused ? '/api/run/pause' : '/api/run/resume', {}).catch((err: unknown) => this.passed(paused ? '没能暂停' : '没能继续', err)); },
-      ...(app ? {
-        openSettings: () => app.open(''),
-        openChat: () => app.open('#/chat'),
-        openDress: () => app.open('#/dress'),
-        openWorlds: () => app.open('#/world'),
-        openCuaSettings: () => app.open('#/pet?cua=enable'),
-        quit: () => app.quit(),
-        quitLabel: () => companionText(this.pet.language()).quit,
-        guide: () => { app.hideSettings(); void this.guide(); },
-      } : { quit: () => this.pet.closeWindow() }),
+      ...(windows ? {
+        openSettings: () => windows.open(''),
+        openChat: () => windows.open('#/chat'),
+        openDress: () => windows.open('#/dress'),
+        openWorlds: () => windows.open('#/world'),
+        openCuaSettings: () => windows.open('#/pet?cua=enable'),
+        guide: () => { windows.hideSettings(); void this.guide(); },
+      } : {}),
+      ...(app ? { quit: () => app.quit(), quitLabel: () => companionText(this.pet.language()).quit } : { quit: () => this.pet.closeWindow() }),
     };
   }
 
@@ -180,22 +201,29 @@ export class Companion {
     this.countCrashes();
     await this.telemetry?.stop();
     this.telemetry = null;
+    this.own?.release();
     this.host = null;
   }
 
   /** Core (again) answers: after a start, and after Core restarted under a World that kept running. */
   coreBack(): void {
     void this.schemes?.sync(false);
-    if (this.app && !this.asking) {
+    // Core's WebUI may be off, and what the introduction sets goes through its routes
+    if (this.host?.coreApi?.() && !this.asking) {
       const { signal } = this.asking = new AbortController();
-      this.introduce(this.app, signal).catch((err: unknown) => this.host?.log.error('引导出错', { event: 'guide-error', err }))
+      this.introduce(signal).catch((err: unknown) => this.host?.log.error('引导出错', { event: 'guide-error', err }))
         .finally(() => { if (!signal.aborted) this.asking = null; });
     }
   }
 
-  /** Called at each look at the config: tells the app what it follows, and says an update's step. */
+  /** Called at each look at the config: tells the app and the settings window what they follow, and says an update's step. */
   sync(): void {
     const { app, pet } = this;
+    this.own?.sync();
+    // the tool that opens computer use's switch is there only while the window can be opened
+    const openable = this.windows !== null;
+    if (this.openable !== null && openable !== this.openable) void pet.refreshTools();
+    this.openable = openable;
     this.updates?.say();
     this.countCrashes();
     const language = pet.language();
@@ -260,25 +288,26 @@ export class Companion {
     return null;
   }
 
-  private guideDeps(app: PetApp): GuideDeps {
-    const { pet, call } = this;
+  private guideDeps(): GuideDeps {
+    const { app, pet, call } = this;
     return {
       pet, call,
       doneFile: this.guideFile,
       figures: () => pet.packs().filter((p) => p.builtin).map((p) => p.id),
-      openDress: () => app.open('#/dress'),
-      browse: (url) => app.browse(url),
+      open: (route) => this.windows?.open(route),
+      browse: (url) => (app ?? this.own!).browse(url),
+      tray: app !== undefined,
       onEnd: (end) => this.notices?.guideEnded(end),
-      track: (type, fields) => this.telemetry?.event(type, fields),
+      ...(app || pet.cfg.telemetry ? { track: (type, fields) => this.telemetry?.event(type, fields) } : {}),
       language: () => pet.language(),
       modelLanguage: () => pet.modelLanguage(),
     };
   }
 
   private async guide(): Promise<void> {
-    if (!this.app || this.guiding) return;
+    if (this.guiding) return;
     this.guiding = true;
-    try { await runGuide(this.guideDeps(this.app)); } finally { this.guiding = false; }
+    try { await runGuide(this.guideDeps()); } finally { this.guiding = false; }
   }
 
   /**
@@ -286,7 +315,7 @@ export class Companion {
    * first start, the settings window opens at the home page instead, since nothing else would tell the person why
    * Coo stays silent.
    */
-  private async introduce(app: PetApp, signal: AbortSignal): Promise<void> {
+  private async introduce(signal: AbortSignal): Promise<void> {
     this.heard = false;
     const first = !guideDone(this.guideFile);
     if (first) {
@@ -297,12 +326,12 @@ export class Companion {
       if (connected()) this.telemetry?.event('pet_shown', { ms: Math.round(process.uptime() * 1000) });
       else {
         this.telemetry?.event('pet_missing', {});
-        app.open('#/home');
+        this.windows?.open('#/home');
       }
       await this.guide();
     }
     // the introduction just asked for the key and the person put it off: the next ask waits
-    await askForKey(this.guideDeps(app), () => keySet(this.call), () => { const was = this.heard; this.heard = false; return was; }, first ? ASK_AFTER_GUIDE_MS : 0, signal);
+    await askForKey(this.guideDeps(), () => keySet(this.call), () => { const was = this.heard; this.heard = false; return was; }, first ? ASK_AFTER_GUIDE_MS : 0, signal);
   }
 
   private statistics(): Telemetry {

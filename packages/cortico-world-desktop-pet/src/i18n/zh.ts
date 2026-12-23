@@ -358,6 +358,10 @@ export default {
     notInstalled: '未安装',
     noBuild: '本平台没有预编译包',
     electronSize: 'Electron 44.4.4，约 150 MB',
+    settings: '设置窗口',
+    openSettings: '打开设置窗口',
+    settingsHint: '对话、装扮、习惯、语音输入和电脑操作',
+    settingsNeeds: { runtime: '需要先安装窗口运行时', world: '需要先启用这个 World' },
 
     enable: '开启语音输入',
     enabledHint: '麦克风保持开启，按收音方式发送给 Coo',

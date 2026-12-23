@@ -74,6 +74,7 @@ const es419: Translation<CompanionText> = {
     },
 
     askVendor: (first: string) => `Para conversar contigo necesito conectarme a un modelo. ¿Qué servicio uso? Si tienes dudas, elige ${first}.`,
+    noService: 'Para conversar contigo necesito conectarme a un modelo. Lo hago con la extensión Coo Pet Provider, que no está instalada aquí. Instálala desde la página Inicio de la configuración, o conecta ahí otro modelo, y podré hablar.',
     vendorOk: 'Usar este',
     moreVendors: 'Más…',
     pickModel: (model: string) => `Por defecto usaré ${model}: es barato y puede leer imágenes. Para usar otro modelo, escribe su nombre en su lugar.`,
@@ -113,6 +114,7 @@ const es419: Translation<CompanionText> = {
       : process.platform === 'linux'
         ? '¡Todo listo! Para cambiar la configuración, haz clic derecho sobre mí para abrir el menú; si mi ícono está en la bandeja, hacer clic en él también funciona.'
         : '¡Todo listo! Mi ícono también está en la bandeja, abajo a la derecha de la barra de tareas; haz clic en él para cambiar la configuración.',
+    finishMenu: '¡Todo listo! Para cambiar la configuración, haz clic derecho sobre mí para abrir el menú.',
     go: '¡Vamos!',
     dress: 'Primero vísteme',
     back: 'Atrás',

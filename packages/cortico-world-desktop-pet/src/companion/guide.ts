@@ -5,7 +5,7 @@
  * 0. the app language: Coo calls out in no language, each card says hello in a language over its name, and the
  *    language in force is picked (the system's on a first start); the rest speaks the one picked;
  * 1. hello, what to call the person (the desktop-pet World's `user`), and where they heard of
- *    Coopanion (for the usage statistics; one of the buttons skips it);
+ *    Coopanion (for the usage statistics, and asked only while they are on; one of the buttons skips it);
  * 2. who Coo is, when the bot offers self-descriptions (`selfDescriptions`, core.ts) and the one in force is still one of
  *    them: those whose figure comes with the package, each card dressing Coo in its colours while it is picked and having
  *    Coo say a line in that voice; the pick becomes the self-description (the prefix is reloaded) and the look, which the dressing page changes later;
@@ -17,7 +17,8 @@
  *    card outside Chinese), the model (the service's cheap default that reads images, or any name
  *    typed in) and the key, saved, tested and made active through the WebUI endpoint routes,
  *    on the platform for the language (`defaultRegion`) unless the service is already connected on
- *    the other one; a ChatGPT plan is signed in in the system browser instead of the model and key;
+ *    the other one; a ChatGPT plan is signed in in the system browser instead of the model and key. A Core without
+ *    that provider's module takes none of them: one page says so instead, with a button to the settings window's home page;
  * 6. voice input: the speech model of the engine in force (FunASR or Whisper, by the app language)
  *    is downloaded with one click when it is missing, then how to talk, with the talk key as a key cap;
  * 7. the hover buttons, picked on cards (up to the World's MAX_HOVER_BUTTONS): the right-click menu shows the same ones
@@ -42,7 +43,7 @@ import type { PetDialog, PetDialogAnswer, PetDialogHandle, PetDialogInput } from
 import { writeState } from '../state-file.ts';
 import { selfDescriptions } from './core.ts';
 import { VENDOR_ICONS, defaultRegion, localized, siteOf, vendorName, vendorsFor, type Vendor } from 'cortico-provider-coo';
-import { connectChatGPT, connectVendor, currentConnection, type Connection, type WebUiCall } from 'cortico-provider-coo/src/connect.ts';
+import { connectChatGPT, connectVendor, currentConnection, moduleLoaded, type Connection, type WebUiCall } from 'cortico-provider-coo/src/connect.ts';
 import { signInReason } from 'cortico-provider-coo/src/strings.ts';
 import { companionText } from './i18n/index.ts';
 
@@ -122,13 +123,15 @@ export interface GuideDeps {
   call: WebUiCall;
   /** Written once the introduction has run, so later starts skip it. */
   doneFile: string;
-  /** Shows the dressing page (in the settings window). */
-  openDress: () => void;
+  /** Shows a page of the settings window. */
+  open: (route: string) => void;
   /** Opens the ChatGPT sign-in page in the system browser. */
   browse: (url: string) => void;
+  /** A tray icon opens the settings window; the last page then says so. */
+  tray: boolean;
   /** The introduction ended, walked through or closed. */
   onEnd?: (end: GuideEnd) => void;
-  /** Usage statistics: each step reached, the source answer, a model connected, the voice model download, and how the introduction ended. */
+  /** Usage statistics: each step reached, the source answer, a model connected, the voice model download, and how the introduction ended. Absent while they are off. */
   track?: (type: string, fields: Record<string, unknown>) => void;
   /** The app's language: the lines, the order and names of the model services, and which of a service's platforms a new endpoint is on. Read at each step. */
   language: () => Language;
@@ -225,6 +228,7 @@ async function walk(pages: Page[], back?: () => string): Promise<void> {
 interface ConnectState {
   /** The connection as the service cards last found it: the service in use stays on its platform. */
   current: Connection | null;
+  /** Null while Core lacks the module that takes these services. */
   vendor: Vendor | null;
   model: { vendor: Vendor; name: string } | null;
   key: { vendor: Vendor; text: string } | null;
@@ -240,7 +244,7 @@ interface ConnectState {
  * each line with its name for the usage statistics (`guide_closed.at`); `onConnected` hears of each service
  * connected. The service in use stays on its platform; another one goes on the platform for the language.
  */
-function connectPages(show: (d: PetDialog, at: string) => Promise<PetDialogAnswer>, { call, pet, browse }: Pick<GuideDeps, 'call' | 'pet' | 'browse'>,
+function connectPages(show: (d: PetDialog, at: string) => Promise<PetDialogAnswer>, { call, pet, browse, open }: Pick<GuideDeps, 'call' | 'pet' | 'browse' | 'open'>,
   ask: () => Omit<PetDialog, 'input'>, later: () => string, language: () => Language, onConnected: (vendor: Vendor) => void): { pages: Page[]; state: ConnectState } {
   const s: ConnectState = { current: null, vendor: null, model: null, key: null, connected: null };
   const card = (v: Vendor) => ({ label: vendorName(v, language()), image: logo(v) });
@@ -254,6 +258,14 @@ function connectPages(show: (d: PetDialog, at: string) => Promise<PetDialogAnswe
 
   const vendorPage: Page = async (back) => {
     const S = lines(language());
+    if (!await moduleLoaded(call)) {
+      s.vendor = null;
+      const a = await show({ ...ask(), text: S.noService, back, input: { kind: 'buttons', options: [{ label: companionText(language()).failure.open, primary: true }, { label: later() }] } }, 'no-service');
+      if ('closed' in a) throw new Closed();
+      if ('back' in a) return 'back';
+      if ('index' in a && a.index === 0) open('#/home');
+      return 'answered';
+    }
     const { shown, more } = vendorsFor(language());
     const list = [...shown, ...more];
     s.current = await currentConnection(call);
@@ -271,8 +283,8 @@ function connectPages(show: (d: PetDialog, at: string) => Promise<PetDialogAnswe
   };
 
   const modelPage: Page = async (back) => {
-    const v = s.vendor!;
-    if (v.signIn) return 'passed';
+    const v = s.vendor;
+    if (!v || v.signIn) return 'passed';
     const S = lines(language());
     const m = await show({
       ...ask(), text: S.pickModel(v.model), marks: [v.model], actions: ['thinking'], back,
@@ -285,8 +297,8 @@ function connectPages(show: (d: PetDialog, at: string) => Promise<PetDialogAnswe
   };
 
   const keyPage: Page = async (back) => {
-    const v = s.vendor!;
-    if (v.signIn) return 'passed';
+    const v = s.vendor;
+    if (!v || v.signIn) return 'passed';
     const S = lines(language());
     const name = vendorName(v, language());
     const region = (s.current?.vendor === v ? s.current.region : null) ?? defaultRegion(language());
@@ -315,8 +327,8 @@ function connectPages(show: (d: PetDialog, at: string) => Promise<PetDialogAnswe
    * bar waits in the bubble until the browser comes back; closing the bar stops the wait.
    */
   const signInPage: Page = async (back) => {
-    const v = s.vendor!;
-    if (!v.signIn) return 'passed';
+    const v = s.vendor;
+    if (!v?.signIn) return 'passed';
     const S = lines(language());
     let line: PetDialog = { ...ask(), text: S.chatgptAsk, actions: ['thinking'], back, input: { kind: 'buttons', options: [{ label: S.chatgptGo, primary: true }, { label: later() }] } };
     for (;;) {
@@ -431,6 +443,7 @@ export async function runGuide(deps: GuideDeps): Promise<void> {
         return 'answered';
       },
       async (back) => {
+        if (!deps.track) return 'passed';
         const src = await step(1, 'source', {
           text: S.askSource, actions: ['thinking'], back,
           input: { kind: 'buttons', options: S.sources.map(([label, id]) => ({ label, primary: id === source })) },
@@ -588,7 +601,7 @@ export async function runGuide(deps: GuideDeps): Promise<void> {
       },
       async (back) => answered(await step(7, 'persona', { text: S.persona, marks: [S.personaMark], actions: ['happy'], back, input: { kind: 'buttons', options: [{ label: S.personaOk, primary: true }] } })),
       async (back) => {
-        const end = await step(7, 'finish', { text: S.finish, actions: ['happy'], back, input: { kind: 'buttons', options: [{ label: S.go, primary: true }, { label: S.dress }] } });
+        const end = await step(7, 'finish', { text: deps.tray ? S.finish : S.finishMenu, actions: ['happy'], back, input: { kind: 'buttons', options: [{ label: S.go, primary: true }, { label: S.dress }] } });
         if ('back' in end) return 'back';
         dress = 'index' in end && end.index === 1;
         return 'answered';
@@ -599,7 +612,7 @@ export async function runGuide(deps: GuideDeps): Promise<void> {
     sendAnswers();
     deps.track?.('guide_finished', {});
     deps.onEnd?.({ finished: true, name, step: reached, transcript });
-    if (dress) deps.openDress();
+    if (dress) deps.open('#/dress');
   } catch (err) {
     if (!(err instanceof Closed)) throw err;
     sendAnswers();
@@ -633,7 +646,7 @@ const KEY_POLL_MS = 2000;
  * asks whether to connect one now. `keySet` answers null while Core cannot be asked, and nothing is asked meanwhile;
  * the loop ends once a key is set, or when `signal` does.
  */
-export async function askForKey(deps: Pick<GuideDeps, 'pet' | 'call' | 'browse' | 'track' | 'language'>, keySet: () => Promise<boolean | null>, talked: () => boolean, firstAfterMs: number, signal: AbortSignal): Promise<void> {
+export async function askForKey(deps: Pick<GuideDeps, 'pet' | 'call' | 'browse' | 'open' | 'track' | 'language'>, keySet: () => Promise<boolean | null>, talked: () => boolean, firstAfterMs: number, signal: AbortSignal): Promise<void> {
   const t = talker(deps.pet);
   let lastAsk = Date.now() - ASK_AGAIN_MS + firstAfterMs;
   let asked = false;

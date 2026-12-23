@@ -328,6 +328,10 @@ const ja: Translation<PetText> = {
     notInstalled: '未インストール',
     noBuild: 'このプラットフォーム用のビルド済みパッケージがありません',
     electronSize: 'Electron 44.4.4、約 150 MB',
+    settings: '設定ウィンドウ',
+    openSettings: '設定ウィンドウを開く',
+    settingsHint: 'チャット、着せ替え、ふるまい、音声入力、コンピューター操作',
+    settingsNeeds: { runtime: '先にウィンドウのランタイムをインストールしてください', world: '先にこの World を有効にしてください' },
 
     enable: '音声入力をオンにする',
     enabledHint: 'マイクは開いたままで、話した内容は聞き取り方の設定どおり Coo に届きます',

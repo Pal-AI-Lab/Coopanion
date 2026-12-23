@@ -328,6 +328,10 @@ const es419: Translation<PetText> = {
     notInstalled: 'Sin instalar',
     noBuild: 'No hay paquete precompilado para esta plataforma',
     electronSize: 'Electron 44.4.4, unos 150 MB',
+    settings: 'Ventana de configuración',
+    openSettings: 'Abrir configuración',
+    settingsHint: 'Chat, vestuario, hábitos, entrada de voz y uso de la computadora',
+    settingsNeeds: { runtime: 'Primero instala el entorno de la ventana', world: 'Primero activa este World' },
 
     enable: 'Activar la entrada de voz',
     enabledHint: 'El micrófono queda abierto; lo que dices llega a Coo según el modo de escucha',

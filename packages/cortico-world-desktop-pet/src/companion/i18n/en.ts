@@ -89,6 +89,7 @@ const en: CompanionText = {
     },
 
     askVendor: (first: string) => `To chat with you I need to connect to a model. Which service should I use? If you're not sure, pick ${first}.`,
+    noService: "To chat with you I need to connect to a model. I do that through the Coo Pet Provider extension, which isn't installed here. Install it from the Start page in settings, or connect another model there, and I can talk.",
     vendorOk: 'Use this one',
     moreVendors: 'More…',
     pickModel: (model: string) => `By default I'll use ${model}: it's cheap and can read images. To use another model, type its name instead.`,
@@ -129,6 +130,7 @@ const en: CompanionText = {
       : process.platform === 'linux'
         ? 'All set! To change settings, right-click me for the menu; if my icon is in the tray, clicking it works too.'
         : 'All set! My icon is in the tray at the bottom right of the taskbar too; click it to change settings.',
+    finishMenu: 'All set! To change settings, right-click me for the menu.',
     go: 'Let\'s go',
     dress: 'Dress me up first',
     /** The back button atop each step; the button of the speech model page once the model was downloaded in the introduction. */
