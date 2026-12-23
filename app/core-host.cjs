@@ -37,6 +37,9 @@ class CoreHost extends ChildHost {
     this.blocked = null;
   }
 
+  /** Where this machine's programs reach the Core, with the token it asks for; null while it is not up. */
+  get address() { return this.port ? { url: `http://127.0.0.1:${this.port}`, token: this.token } : null; }
+
   async start() {
     if (this.child || this.stopping) return;
     this.restartAsked = false;

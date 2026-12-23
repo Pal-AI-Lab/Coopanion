@@ -21,6 +21,9 @@ module.exports = {
   coreRestarting: (code) => `Core 意外退出（退出码 ${code}），3 秒后重启`,
   petFailed: (times, code, logFile) => `桌宠进程在 5 分钟内退出了 ${times} 次（退出码 ${code}），已停止重试。再次打开 Coopanion 可以重新启动它。日志：${logFile}`,
   petRestarting: (code) => `桌宠进程意外退出（退出码 ${code}），3 秒后重启`,
+  /** 带 --core 启动、连别的机器上的 Core 时:没有配对过，或那边拒绝了这台设备;错误框里显示，随后应用退出 */
+  remoteUnpaired: (core) => `还没有和 ${core} 的 Core 配对。在那边的「其他设备」页生成配对码，再这样启动 Coopanion：\n--core=${core} --pair=<配对码>`,
+  remoteRefused: (core, detail) => `没能连上 ${core} 的 Core：${detail}`,
   /** 另一个进程占着数据目录的实例锁,Core 没有启动;系统通知和错误框里显示 */
   coreLocked: (pid, file) => `另一个进程${pid ? `（PID ${pid}）` : ''}正在使用 Coopanion 的数据，Core 没有启动。等它退出或手动结束它，再从托盘菜单选择「重新启动」。锁文件：${file}`,
   /** 控制台试过的端口都监听不了,Core 没有启动;系统通知和错误框里显示 */
