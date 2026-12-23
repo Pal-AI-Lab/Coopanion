@@ -215,7 +215,7 @@ describe('with an app', () => {
   });
 
   it('has the pet window report presence only while another device’s app is on Core, and says it in the receipt', async () => {
-    const linked: { worlds: unknown[] } = { worlds: [{ id: 'handset', appWorld: true }] };
+    const linked: { worlds: unknown[] } = { worlds: [{ id: 'handset', appWorld: true, connected: true }] };
     const core = await fakeCore({ ...endpoint({ set: true }), '/api/link': () => linked });
     const dir = mkdtempSync(join(tmpdir(), 'pet-companion-'));
     writeFileSync(join(dir, 'guide.json'), '{}');
