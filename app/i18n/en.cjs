@@ -23,6 +23,9 @@ module.exports = {
   coreRestarting: (code) => `The Core exited unexpectedly (exit code ${code}); restarting in 3 seconds`,
   petFailed: (times, code, logFile) => `The desktop pet exited ${times} times within 5 minutes (exit code ${code}) and is no longer restarted. Open Coopanion again to start it. Log: ${logFile}`,
   petRestarting: (code) => `The desktop pet exited unexpectedly (exit code ${code}); restarting in 3 seconds`,
+  /** Started with --core for a Core on another machine: not paired with it, or turned away by it; the app then quits. */
+  remoteUnpaired: (core) => `Coopanion is not paired with the Core at ${core}. Get a pairing code on its "Other devices" page, then start Coopanion with:\n--core=${core} --pair=<code>`,
+  remoteRefused: (core, detail) => `Could not connect to the Core at ${core}: ${detail}`,
   /** Another process holds the data directory's instance lock, so the Core did not start; shown as a notification and in an error box. */
   coreLocked: (pid, file) => `Another process${pid ? ` (PID ${pid})` : ''} is using Coopanion's data, so the Core did not start. Wait for it to exit or end it, then choose Restart in the tray menu. Lock file: ${file}`,
   /** None of the console ports could be listened on, so the Core did not start; shown as a notification and in an error box. */

@@ -704,6 +704,10 @@ export function mountWorlds(ctx: FeatureContext): void {
       place.append(icon(doc, 'monitor'), ui.h('span', '', S.onDevice(device!)));
       if (!elsewhere.connected) { place.classList.add('is-offline'); place.title = S.offlineNote(device!); place.append(ui.h('span', 'world-place-state', `· ${S.deviceOffline}`)); }
       identity.append(place);
+    } else if (pack?.place === 'core') {
+      const place = ui.h('span', 'world-place');
+      place.append(icon(doc, 'monitor'), ui.h('span', '', S.onCoreMachine));
+      identity.append(place);
     }
     const signals = ui.h('div', 'world-blade-signals');
     const state = pending ? E.stateInstalledPendingRestart : failed ? E.stateFailed : active ? hiddenFromAgent ? S.modeRunning : S.modeAttached : S.modeOff;

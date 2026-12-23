@@ -1,5 +1,5 @@
 /**
- * The settings window's language. The Electron preload (app/settings-preload.cjs) writes the app
+ * The settings window's language. The Electron preload (the pet package's host/settings-preload.cjs) writes the app
  * language to `cortico.console.language` in localStorage before the page loads; without it (a
  * plain browser) the browser's language is used. Strings are picked when a module loads, so a
  * change of language reloads the window. Every request and WebSocket handshake carries it back.

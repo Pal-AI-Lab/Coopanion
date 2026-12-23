@@ -58,6 +58,7 @@ export const S: Partial<typeof en> = {
   importFailed: (msg: string) => `匯入分組失敗: ${msg}`,
   loading: '載入中…',
   onDevice: (device: string) => `在「${device}」上`,
+  onCoreMachine: '在執行 Core 的那台機器上',
   deviceOffline: '未連線',
   offlineNote: (device: string) => `「${device}」連線後，才能使用這個 World 的工具和操作。`,
   uninstallOnDevice: (device: string) => `它裝在「${device}」上，請在那台裝置上解除安裝。`,

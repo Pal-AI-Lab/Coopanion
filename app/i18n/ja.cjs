@@ -17,6 +17,8 @@ module.exports = {
   coreRestarting: (code) => `Core が予期せず終了しました（終了コード ${code}）。3 秒後に再起動します`,
   petFailed: (times, code, logFile) => `デスクトップペットが 5 分以内に ${times} 回終了したため（終了コード ${code}）、再起動を停止しました。Coopanion をもう一度開くと起動します。ログ：${logFile}`,
   petRestarting: (code) => `デスクトップペットが予期せず終了しました（終了コード ${code}）。3 秒後に再起動します`,
+  remoteUnpaired: (core) => `${core} の Core とまだペアリングしていません。その Core の「ほかのデバイス」ページでペアリングコードを発行し、次の引数で Coopanion を起動してください：\n--core=${core} --pair=<コード>`,
+  remoteRefused: (core, detail) => `${core} の Core に接続できませんでした：${detail}`,
   coreLocked: (pid, file) => `別のプロセス${pid ? `（PID ${pid}）` : ''}が Coopanion のデータを使用中のため、Core は起動しませんでした。そのプロセスが終わるのを待つか手動で終了してから、トレイメニューの「再起動」を選んでください。ロックファイル：${file}`,
   corePortsBusy: (from, to) => `コンソールのポート ${from}–${to} がすべて使用中のため、Core は起動しませんでした。Coopanion がすでに ${to - from + 1} つ動いているか、ほかのプログラムがこれらのポートを使っています。どれかを終了してから、トレイメニューの「再起動」を選んでください。`,
 

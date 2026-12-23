@@ -22,7 +22,7 @@ import { keepScroll, type ScrollKeeper } from '../../../base/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
-import { BUILTIN_PACKAGES, isBuiltinPackage } from '../../../../core/builtin-list.ts';
+import { BUILTIN_PACKAGES, isBuiltinPackage, PET_WORLD } from '../../../../core/builtin-list.ts';
 
 /** Replies a comment shows before the rest wait behind a button. */
 const REPLY_PREVIEW = 2;
@@ -31,6 +31,8 @@ export type ExtensionKindView = 'world' | 'provider' | 'bot';
 
 /** 与 `src/web/server.ts` 的 `ExtensionInfo` 同形。 */
 export interface ExtensionView {
+  /** The machine it is installed on, where the app uses a Core on another one (`--core`): that one, or this (`hub`). */
+  place?: 'core' | 'hub';
   metadata?: Partial<PackageDetailView>;
   builtin?: boolean;
   location?: string;
@@ -1640,6 +1642,13 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (!box.isConnected) return;
       const elsewhere = state && remoteWorlds(state).find(world => world.id === id);
       if (elsewhere) { setRemote([elsewhere]); showPackage(box, hitOf(elsewhere), kind); return; }
+      // The app runs the desktop pet itself, so no extension list has it: what it says of itself is shown, as built in.
+      const pet = id === PET_WORLD ? state?.worlds.find(world => world.id === id)?.package : undefined;
+      if (pet) {
+        const { name, version, displayName, description } = pet;
+        showLocal({ name, version, spec: version, kind, webUiClient: true, loaded: true, state: 'loaded', builtin: true, worldId: id, label, ...description ? { description } : {}, metadata: { displayName: displayName ?? label } }, box);
+        return;
+      }
     }
     if (!item) {
       const note = ui.msgline(loaded ? S.notInstalled : listErrorText, true);

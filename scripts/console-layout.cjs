@@ -10,7 +10,7 @@
  *
  * Run: pnpm run console:layout [-- options]
  *   --langs de,fr     languages checked against zh (default: every other UI language)
- *   --size 1200x820   window content size (default: DEFAULT_SIZE in app/settings-size.cjs)
+ *   --size 1200x820   window content size (default: DEFAULT_SIZE in the pet package's host/settings-size.cjs)
  *   --port 17890      Core port; the page is on the next one
  *   --json <file>     also write every finding of every language, zh included
  *   --against <file>  a file an earlier run wrote with --json: sort findings into new, fixed, remaining
@@ -36,7 +36,7 @@ const { mkdirSync, openSync, readFileSync, writeFileSync } = require('node:fs');
 const { rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
-const { DEFAULT_SIZE } = require('../app/settings-size.cjs');
+const { DEFAULT_SIZE } = require('../packages/cortico-world-desktop-pet/host/settings-size.cjs');
 const { LANGUAGES } = require('../app/i18n/index.cjs');
 
 const ROOT = resolve(__dirname, '..');

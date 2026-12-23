@@ -266,15 +266,15 @@ it('opens a World page\'s details as a page in its panels\' place, cancels one s
   expect(root.hasAttribute('data-extension-detail')).toBe(false);
   expect(root.querySelector('.panelslot input').value).toBe('Unsubmitted settings');
 });
-it('opens the details of a World on another device from its own page', async () => {
-  stub({ list: { extensions: [] }, detailStatus: 404, linked: [{ id: 'handset', package: { name: 'cortico-world-handset', version: '0.4.0', displayName: '手机' }, connected: false, hub: { id: 'h1', app: 'Fixture app', device: '客厅的平板' } }] });
+/** The World page of `page`, with its info button pressed. */
+async function openInfo(page) {
   const { ctx, root, lifecycle } = mkCtx();
   lives.push(lifecycle);
   const host = new ConsolePageHost({
     doc: document, root, overlayHost: document.body, router: ctx.router,
     fetchManifest: async () => ({
       protocolVersion: CONSOLE_PROTOCOL_VERSION, framework: { capabilities: { extensions: true, link: true } },
-      providers: [{ id: 'world:handset', kind: 'world', label: '手机', availability: 'active', panels: [{ id: 'main', title: 'Main' }] }],
+      providers: [{ kind: 'world', availability: 'active', panels: [{ id: 'main', title: 'Main' }], ...page }],
     }),
     loader: { resolvePanel: async () => ({ mount() {} }), useStyle: () => ({ dispose() {} }) },
     memo: { get: (_, fallback) => fallback, set() {} },
@@ -282,9 +282,19 @@ it('opens the details of a World on another device from its own page', async () 
   });
   lifecycle.add(() => host.unmount());
   await host.load();
-  await host.show('world:handset');
+  await host.show(page.id);
   root.querySelector('.pagetitle-identity button').click(); await flush(60);
+}
+it('opens the details of a World on another device from its own page', async () => {
+  stub({ list: { extensions: [] }, detailStatus: 404, linked: [{ id: 'handset', package: { name: 'cortico-world-handset', version: '0.4.0', displayName: '手机' }, connected: false, hub: { id: 'h1', app: 'Fixture app', device: '客厅的平板' } }] });
+  await openInfo({ id: 'world:handset', label: '手机' });
   expect(document.querySelector('.extension-detail .extension-device').textContent).toContain(extensionStrings.onDevice('客厅的平板'));
+});
+it('shows the desktop pet as built in, with its description, though no extension list holds it', async () => {
+  stub({ list: { extensions: [] }, linked: [{ id: 'desktop-pet', package: { name: 'cortico-world-desktop-pet', version: '1.0.0', description: '住在桌面上的 Coo' }, connected: true, hub: { id: 'local', app: '', device: '' } }] });
+  await openInfo({ id: 'world:desktop-pet', label: '桌宠' });
+  expect(document.querySelector('.extension-detail').textContent).toContain('住在桌面上的 Coo');
+  expect(document.querySelector('.extension-detail-sub').textContent).toBe(extensionStrings.builtin);
 });
 
 describe('package authors', () => {
@@ -2223,6 +2233,18 @@ describe('World library and catalog', () => {
       expect(remove.title).toBe(worldStrings.uninstallOnDevice('客厅的平板'));
       remove.click(); await flush();
       expect(document.querySelector('.confirm-card')).toBeNull();
+    });
+
+    it('with a Core on another machine, a World this app installed here is managed here, and one over there says where it is', async () => {
+      const pack = (name, id, place) => ({ name, spec: '^1.0.0', version: '1.0.0', installedVersion: '1.0.0', kind: 'world', webUiClient: false, loaded: true, state: 'loaded', worldId: id, label: id, place });
+      const { root, ctx } = await openWorlds({
+        list: { extensions: [pack('cortico-world-handset', 'handset', 'hub'), pack('cortico-world-far', 'far', 'core')] },
+        worlds: [{ ...HANDSET, status: 'inactive' }, { id: 'far', label: 'far', status: 'inactive', visible: true }], linked: [linked()],
+      }, LINKED);
+      await go(ctx);
+      expect(rowOf(root).querySelector('.world-place')).toBeNull();
+      expect(rowOf(root).querySelector('.iobtn-remove').getAttribute('aria-disabled')).not.toBe('true');
+      expect(root.querySelector('.world-blade[data-world="far"] .world-place').textContent).toBe(worldStrings.onCoreMachine);
     });
 
     it('treats the desktop pet, which the app runs beside Core, as part of the app', async () => {

@@ -17,6 +17,8 @@ module.exports = {
   coreRestarting: (code) => `Der Core hat sich unerwartet beendet (Exit-Code ${code}); Neustart in 3 Sekunden`,
   petFailed: (times, code, logFile) => `Das Desktop-Haustier hat sich innerhalb von 5 Minuten ${times}-mal beendet (Exit-Code ${code}) und wird nicht mehr neu gestartet. Öffne Coopanion erneut, um es zu starten. Protokoll: ${logFile}`,
   petRestarting: (code) => `Das Desktop-Haustier hat sich unerwartet beendet (Exit-Code ${code}); Neustart in 3 Sekunden`,
+  remoteUnpaired: (core) => `Coopanion ist nicht mit dem Core unter ${core} gekoppelt. Erzeuge dort auf der Seite „Andere Geräte“ einen Kopplungscode und starte Coopanion dann mit:\n--core=${core} --pair=<Code>`,
+  remoteRefused: (core, detail) => `Keine Verbindung zum Core unter ${core}: ${detail}`,
   coreLocked: (pid, file) => `Ein anderer Prozess${pid ? ` (PID ${pid})` : ''} verwendet die Daten von Coopanion, daher wurde der Core nicht gestartet. Warte, bis er endet, oder beende ihn, und wähle dann „Neu starten“ im Tray-Menü. Sperrdatei: ${file}`,
   corePortsBusy: (from, to) => `Die Konsolen-Ports ${from}–${to} sind alle belegt, daher wurde der Core nicht gestartet. Vielleicht laufen schon ${to - from + 1} Kopien von Coopanion, oder andere Programme nutzen diese Ports. Beende eines davon und wähle dann „Neu starten“ im Tray-Menü.`,
 

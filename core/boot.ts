@@ -1,5 +1,5 @@
 /**
- * Entry of the app's two Node processes (run with `--import tsx`). It registers the `cortico/*` resolver of the
+ * Entry of the app's Node processes (run with `--import tsx`). It registers the `cortico/*` resolver of the
  * staged Cortico copy before anything imports it, then:
  *
  * - without arguments it is the Core: it prepares the data directory (`prepare.ts`) and becomes Cortico's own launcher
@@ -7,6 +7,8 @@
  *   that is not in place in the extensions directory is loaded from the app's own copy instead. While the active
  *   endpoint has no key, event delivery starts paused;
  * - with `--pet` it is the desktop pet (`pet.ts`), which connects to the Core;
+ * - with `--hub` it is Cortico's Hub (`src/link/hub-cli.ts`, which gets the arguments after it), where the app uses a Core
+ *   on another machine;
  * - with `--prepare` it only prepares the data directory, and exits with code 1 when a built-in extension
  *   package is not in place.
  *
@@ -35,9 +37,21 @@ process.env.CORTICO_HOME ??= join(APP, 'build', 'home');
 process.env.CORTICO_EXTENSIONS_DIR ??= join(APP, 'build', 'data', 'extensions');
 
 await import(pathToFileURL(join(CORTICO, 'src', 'extensions', 'runtime.ts')).href);
+/** Cortico's programs shut down on SIGTERM; before one listens for it there is nothing to shut down. */
+function stopWithApp(): void {
+  const stop = () => { if (!process.emit('SIGTERM')) process.exit(0); };
+  process.on('message', (msg: { type?: string } | null) => { if (msg?.type === 'companion:shutdown') stop(); });
+  process.on('disconnect', stop);
+}
+const hub = process.argv.indexOf('--hub');
 if (process.argv.includes('--pet')) {
   const { main } = await import('./pet.ts');
   main();
+} else if (hub >= 0) {
+  stopWithApp();
+  const cli = join(CORTICO, 'src', 'link', 'hub-cli.ts');
+  process.argv = [process.argv[0]!, cli, ...process.argv.slice(hub + 1)];
+  await import(pathToFileURL(cli).href);
 } else {
   const { keySet, prepare } = await import('./prepare.ts');
   const { BUILTIN_PACKAGES, MERGED_WORLD, PET_WORLD } = await import('./builtin-list.ts');
@@ -51,10 +65,7 @@ if (process.argv.includes('--pet')) {
   process.env.CORTICO_EXIT_ON_LOOP_EXIT ??= '1';
   // without a key every model call fails: events are held until one is saved, which resumes the run
   process.env.CORTICO_START_PAUSED = keySet() ? '0' : '1';
-  // the launcher shuts down on SIGTERM; before it listens for it there is nothing to shut down
-  const stop = () => { if (!process.emit('SIGTERM')) process.exit(0); };
-  process.on('message', (msg: { type?: string } | null) => { if (msg?.type === 'companion:shutdown') stop(); });
-  process.on('disconnect', stop);
+  stopWithApp();
 
   const launcher = join(CORTICO, 'src', 'launcher.ts');
   process.argv = [

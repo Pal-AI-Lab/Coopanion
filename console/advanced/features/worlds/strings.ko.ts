@@ -58,6 +58,7 @@ export const S: Partial<typeof en> = {
   importFailed: (msg: string) => `그룹을 가져오지 못했습니다: ${msg}`,
   loading: '불러오는 중…',
   onDevice: (device: string) => `${device}에서 실행`,
+  onCoreMachine: 'Core가 있는 컴퓨터에서 실행',
   deviceOffline: '연결 안 됨',
   offlineNote: (device: string) => `${device}이(가) 연결되면 이 World의 도구와 작업을 쓸 수 있습니다.`,
   uninstallOnDevice: (device: string) => `${device}에 설치되어 있습니다. 그 기기에서 제거하세요.`,

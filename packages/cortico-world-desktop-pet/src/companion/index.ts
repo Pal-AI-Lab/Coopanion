@@ -200,7 +200,8 @@ export class Companion {
     this.countCrashes();
     const language = pet.language();
     if (language !== this.languageSeen) {
-      const changed = this.languageSeen !== null;
+      // Core may be on another machine, with a language the app could not read beforehand
+      const changed = language !== (this.languageSeen ?? app?.language());
       this.languageSeen = language;
       if (changed) { app?.onLanguage(language); void this.schemes?.sync(false); }
     }

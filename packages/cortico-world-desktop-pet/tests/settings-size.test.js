@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
-const { DEFAULT_SIZE, MIN_SIZE, readSettingsSize, saveSettingsSize } = require('../app/settings-size.cjs');
+const { DEFAULT_SIZE, MIN_SIZE, readSettingsSize, saveSettingsSize } = require('../host/settings-size.cjs');
 let dir, file;
 const area = { width: 1920, height: 1080 };
 const minimum = { minWidth: MIN_SIZE.width, minHeight: MIN_SIZE.height };

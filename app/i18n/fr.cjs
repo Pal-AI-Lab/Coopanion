@@ -17,6 +17,8 @@ module.exports = {
   coreRestarting: (code) => `Le Core s'est arrêté de façon inattendue (code de sortie ${code}) ; redémarrage dans 3 secondes`,
   petFailed: (times, code, logFile) => `Le compagnon de bureau s'est arrêté ${times} fois en 5 minutes (code de sortie ${code}) et n'est plus redémarré. Rouvrez Coopanion pour le relancer. Journal : ${logFile}`,
   petRestarting: (code) => `Le compagnon de bureau s'est arrêté de façon inattendue (code de sortie ${code}) ; redémarrage dans 3 secondes`,
+  remoteUnpaired: (core) => `Coopanion n'est pas appairé avec le Core à l'adresse ${core}. Générez un code d'appairage sur sa page « Autres appareils », puis lancez Coopanion avec :\n--core=${core} --pair=<code>`,
+  remoteRefused: (core, detail) => `Impossible de se connecter au Core à l'adresse ${core} : ${detail}`,
   coreLocked: (pid, file) => `Un autre processus${pid ? ` (PID ${pid})` : ''} utilise les données de Coopanion, le Core n'a donc pas démarré. Attendez qu'il se termine ou arrêtez-le, puis choisissez « Redémarrer » dans le menu de la barre d'état. Fichier de verrou : ${file}`,
   corePortsBusy: (from, to) => `Les ports de la console ${from}–${to} sont tous pris, le Core n'a donc pas démarré. ${to - from + 1} copies de Coopanion tournent peut-être déjà, ou d'autres programmes utilisent ces ports. Fermez-en un, puis choisissez « Redémarrer » dans le menu de la barre d'état.`,
 

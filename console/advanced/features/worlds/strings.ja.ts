@@ -58,6 +58,7 @@ export const S: Partial<typeof en> = {
   importFailed: (msg: string) => `グループを読み込めませんでした：${msg}`,
   loading: '読み込み中…',
   onDevice: (device: string) => `${device} 上`,
+  onCoreMachine: 'Core のあるマシン上',
   deviceOffline: '未接続',
   offlineNote: (device: string) => `${device} が接続すると、この World のツールと操作を使えます。`,
   uninstallOnDevice: (device: string) => `${device} にインストールされています。アンインストールはそのデバイスで行ってください。`,
