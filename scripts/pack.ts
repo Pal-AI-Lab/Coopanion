@@ -198,8 +198,9 @@ const list = (name: string) => {
 };
 if (UNIVERSAL) native(OTHER_ARCH).forEach(list);
 for (const name of WORKSPACE) {
-  const from = join(ROOT, 'packages', name);
-  cpSync(from, join(OUT, 'node_modules', name), { recursive: true, filter: skip(from) });
+  const from = join(ROOT, 'packages', name), page = join(from, 'dist', 'console');
+  // the page the pet's npm package carries (pack-extensions.ts); the app has its own in build/console
+  cpSync(from, join(OUT, 'node_modules', name), { recursive: true, filter: (src) => src !== page && skip(from)(src) });
   list(name);
 }
 writeFileSync(join(OUT, 'package.json'), JSON.stringify(manifest, null, 2));

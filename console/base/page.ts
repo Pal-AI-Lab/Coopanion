@@ -30,6 +30,8 @@ export interface PageContext {
   /** `/api/capabilities`: which surfaces Core has. */
   readonly capabilities: Record<string, boolean>;
   onError(err: unknown): void;
+  /** Reads the manifest again and redraws the rail's pages, after a World came or went. */
+  refreshNav?(): Promise<void>;
   /** Mounts panel `panelId` of page `pageId` (a World's panel) into `box`. */
   mountPanel(pageId: string, panelId: string, box: HTMLElement): Promise<Disposable>;
 }

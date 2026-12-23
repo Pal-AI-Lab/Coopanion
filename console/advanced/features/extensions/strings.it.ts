@@ -225,4 +225,6 @@ export const S: Partial<typeof en> = {
   activeChosen: 'Selezionati',
   activeExcluded: 'Esclusi',
   hiddenByExclusions: (n: number) => `${n} nascosti`,
+  onDevice: (device: string) => `Installata su ${device}`,
+  onDeviceNote: 'Aggiornala o disinstallala su quel dispositivo.',
 };

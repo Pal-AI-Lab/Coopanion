@@ -1,4 +1,4 @@
-/* 桌宠几页(开始、习惯(含电脑操作)、装扮、语音输入)与模式开关。页面标题与内容宽度同「系统提示词」,在 companion.css。只用控制台已有的颜色变量。 */
+/* 桌宠几页(开始、习惯(含其他设备、电脑操作)、装扮、语音输入)与模式开关。页面标题与内容宽度同「系统提示词」,在 companion.css。只用控制台已有的颜色变量。 */
 .home-note { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted-foreground); }
 .home-link { font-size: 13px; color: var(--accent); text-decoration: none; }
 .home-link:hover { text-decoration: underline; }
@@ -108,6 +108,42 @@
 .companion-switchbox:has(> .companion-statsdoc) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .companion-statsdoc { margin: 0; line-height: 1.6; }
 @media (max-width: 640px) { .companion-row { grid-template-columns: 1fr; gap: 4px; } }
+
+/* 「其他设备」:配对码一行是按钮,生成后换成二维码、码和地址;行高随内容变化(motion.ts resize) */
+.companion-row:has(.device-pair) { align-items: start; }
+.companion-row:has(.device-pair) > .companion-label { padding-top: 9px; }
+.companion-row:has(.device-card:not([hidden])) > .companion-label { padding-top: 0; }
+.device-create, .device-card { display: flex; }
+.device-create[hidden], .device-card[hidden], .device-about[hidden] { display: none; }
+.device-create { flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.device-ended { font-size: 13px; color: var(--ink-soft); }
+.device-card { flex-wrap: wrap; align-items: flex-start; gap: 18px 24px; }
+/* 生成后焦点落在整块上,好让 Tab 接着进去;它自己不能操作,不画框 */
+.device-card:focus-visible { outline: none; }
+/* 白边是二维码的一部分,深色页面上也留着 */
+.device-card > .qrcode { flex: none; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+.device-card-text { flex: 1 1 280px; min-width: 0; }
+.device-help { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.device-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; align-items: baseline; margin: 14px 0 12px; }
+.device-facts > dt { font-size: 13px; color: var(--ink-soft); }
+.device-facts > dd { display: grid; gap: 6px; margin: 0; }
+.device-facts > dd > .home-note { margin: 0; }
+.device-facts:first-child { margin-top: 0; }
+.device-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.device-copy > code { font: 13.5px/1.6 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+/* 六位码三位一组;读屏和复制仍是连着的六位 */
+.device-code { display: inline-flex; gap: .4em; font: 600 24px/1.2 var(--mono); letter-spacing: .06em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.device-life { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.device-countdown { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.device-list { display: grid; }
+.device-none { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-dim); }
+.device-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.device-row:first-child { padding-top: 0; border-top: 0; }
+.device-name { font-size: 14px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.device-about { font-size: 12.5px; line-height: 1.55; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.device-status { white-space: nowrap; }
+/* 窄窗口:连没连着和「移除」换到名称下面一行 */
+@media (max-width: 640px) { .device-row { grid-template-columns: minmax(0, 1fr) auto; } .device-info { grid-column: 1 / -1; } }
 
 /* 左栏分组之间不画分隔线,只留间距 */
 .navgroup + .navgroup { border-top: 0; padding-top: 0; }

@@ -296,12 +296,18 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       if (hit && !slot.contains(doc.activeElement)) slot.replaceChildren(access!.control(hit, () => slot.querySelector('.extension-get')));
     }
   }
+  /** 卡片上名字下面的那句话：包的简介；装在别的设备上的写是哪台。 */
+  function about(hit: ListedHit, cls: string) {
+    const el = ui.h('span', cls, hit.device ? E.onDevice(hit.device) : hit.description);
+    el.classList.toggle('is-device', !!hit.device);
+    return el;
+  }
   /** 一行：图标、名字、一句话，点开详情；右边是安装按钮。`rank` 给出时名字前写名次。 */
   function lockup(hit: ListedHit, rank?: number, meta?: string) {
     const row = ui.h('div', 'sf-lockup'); if (rank) row.dataset.rank = String(rank);
     const main = ui.h('button', 'sf-lockup-main'); main.type = 'button';
     const text = ui.h('span', 'sf-lockup-text');
-    text.append(ui.h('span', 'sf-lockup-name', title(hit)), ui.h('span', 'sf-lockup-sub', meta ?? hit.description));
+    text.append(ui.h('span', 'sf-lockup-name', title(hit)), meta ? ui.h('span', 'sf-lockup-sub', meta) : about(hit, 'sf-lockup-sub'));
     main.append(...rank ? [ui.h('span', 'sf-lockup-rank', String(rank))] : [], access!.avatar(hit), text);
     main.addEventListener('click', () => access!.open(hit), { signal });
     row.append(main, getSlot(hit));
@@ -701,7 +707,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const open = ui.h('button', 'sf-article-card-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
       open.addEventListener('click', () => access!.open(hit), { signal });
       const text = ui.h('div', 'sf-article-card-text');
-      text.append(ui.h('span', 'sf-article-card-label', S.inThisStory), ui.h('strong', 'sf-article-card-name', title(hit)), ui.h('p', 'sf-article-card-desc', hit.description));
+      text.append(ui.h('span', 'sf-article-card-label', S.inThisStory), ui.h('strong', 'sf-article-card-name', title(hit)), about(hit, 'sf-article-card-desc'));
       card.append(open, access!.avatar(hit), text, getSlot(hit));
       end.append(card);
     }
@@ -875,7 +881,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const open = ui.h('button', 'sf-tile-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
     open.addEventListener('click', () => access!.open(hit), { signal });
     const foot = ui.h('div', 'sf-tile-foot');
-    const name = ui.h('span', 'sf-lockup-name', title(hit)), desc = ui.h('span', 'sf-lockup-sub', hit.description);
+    const name = ui.h('span', 'sf-lockup-name', title(hit)), desc = about(hit, 'sf-lockup-sub');
     const text = ui.h('span', 'sf-lockup-text'); text.append(name, desc);
     foot.append(access!.avatar(hit), text, getSlot(hit));
     tile.append(cover(hit, 'sf-tile-img'), open, foot);
@@ -995,7 +1001,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const open = ui.h('button', 'sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', `${rank} · ${title(hit)}`);
     open.addEventListener('click', () => access!.open(hit), { signal });
     // 名字后面跟认证标，悬停它看说明
-    const name = ui.h('span', 'sf-rank-name', title(hit)), desc = ui.h('span', 'sf-rank-desc', hit.description);
+    const name = ui.h('span', 'sf-rank-name', title(hit)), desc = about(hit, 'sf-rank-desc');
     const head = ui.h('span', 'sf-rank-head'); head.append(name);
     if (hit.certified) head.append(access!.certifiedMark());
     card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit), head, desc, getSlot(hit));
