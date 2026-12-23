@@ -25,7 +25,7 @@
 
 /* 桌宠:头像 + 一拍一个气泡,左上角尖,其余圆角,白底无描边 */
 .chatview .msg-coo { display: flex; gap: 14px; align-items: flex-start; }
-.chat-avatar { width: 30px; height: 30px; flex: none; border-radius: 50%; overflow: hidden; background: var(--sheet-3); margin-top: 1px; }
+.chat-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; overflow: hidden; background: var(--sheet-3); margin-top: 1px; font: 600 13px/1 var(--sans); }
 .chat-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .chatview .coo-body { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .chatview .sayrow { display: flex; align-items: flex-end; gap: 8px; min-width: 0; max-width: 100%; }
