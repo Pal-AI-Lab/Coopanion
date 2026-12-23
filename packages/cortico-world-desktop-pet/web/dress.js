@@ -1,55 +1,50 @@
 /**
- * Dressing page: the body (a figure pack, src/packs.ts; Coo is one); for Coo the palette, four accessory slots
- * and their color channels, for another pack a row per dress-up axis of its manifest; with a live preview
- * of the body run as on the desktop (body-host.js), or for an installed pack the pet window already runs, its
- * picture until the person asks for the live one (`coverStands`).
- * Every change is saved through `POST /api/skin` (the dark/light switch through `POST /api/prefs`);
- * the World persists it and pushes it to the pet window. Changes made elsewhere arrive over
+ * Dressing page: the look being put together stands on a podium, run as on the desktop (body-host.js), and does not move while
+ * things are put on it. Everything to put on is on the page at once: beside the figure a bubble for each of its parts and for
+ * the figure itself, next to them the pieces (dress-slots.js) or the installed figures (dress-library.js), and on the shelf
+ * at the bottom the favourites (dress-looks.js). Taken off the podium the figure has the whole wall to walk about, and the
+ * podium, the bubbles and the pieces go until it is back.
+ *
+ * What is picked changes the draft only (dress-draft.js); 「换上装扮」 puts it on the pet, size included
+ * (`POST /api/skin`), and a favourite clicked goes on at once. A draft not saved yet is kept for the window
+ * (sessionStorage), so leaving the page and coming back finds it. What changes elsewhere arrives over
  * `/socket?role=dress`.
  *
- * Packs are imported here too (src/pack-import.ts): a zip as it is, or the folders a picked or dropped folder
- * holds a pack in (a folder with figure.json, up to `depth` levels down, not looking inside a pack), framed
- * as the server reads them (`bundle`). The server says what it found; the person picks what to install.
- * A pack the server lists as `removable` is uninstalled from its tile (`POST /api/figures/remove`).
+ * While the pet window runs an installed pack in the look shown, its picture stands in for a second copy of the body
+ * until the person asks for the live one or changes something (`coverStands`).
  *
- * The size row under the figures sets the size on screen (`POST /api/prefs` `scale`) while its slider moves; the World
- * keeps a size per figure, so picking another figure puts it on at its own. The preview keeps its one size.
- *
- * The round buttons on the preview save the look worn, with the size on screen, as a new one (looks.js), and, once the
- * look picked from the saved ones has changed, save the changes to it; the favourites are listed first in one row, to put
- * on with a click (at their size, when they have one), rename, remove or drag to another place.
- *
- * Text follows the app language (i18n.js): the page's own from its tables, the names of figures, Coo's
- * palettes and accessories, and other packs' picks from the packs' manifests.
+ * Text follows the app language (i18n.js); the names of figures, parts and picks come from the packs' manifests.
  */
-import { ICONS, previewFit, shrinkToBox, themeButton } from './ui.js';
+import { ICONS } from './ui.js';
 import { applyText, language, nameIn, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
-import {
-  COO_CSS, mini, normalizeSkin, skinCss, wear,
-  PALETTES, HEADS, SIDES, GLASSES, NECKS, ACC_COLORS, LINKED, NO_BODY, ROLES,
-} from './coo/coo.js';
+import { COO_CSS, normalizeSkin, skinCss } from './coo/coo.js';
 import { loadBody } from './body-host.js';
-import { fetchLooks, lookAvailable, lookPicture, sameLook, writeLooks } from './looks.js';
-import { dragRow } from './drag-row.js';
-import { SIZE, scaleSlider, sizeEcho } from './scale-slider.js';
-import { RESTYLE_MS, SWAP_MS, restyle, swapIn, swapOut } from './swap-motion.js';
+import { createDraft } from './dress-draft.js';
+import { acceptDrops, createImporter } from './dress-import.js';
+import { createLibrary } from './dress-library.js';
+import { createFavourites } from './dress-looks.js';
+import { button, node, quietButton, textButton } from './dress-parts.js';
+import { createSlots } from './dress-slots.js';
+import { picksOf, randomSkin, wearPack } from './picks.js';
+import { SIZE, scaleSlider } from './scale-slider.js';
+import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
-import { announcePainted, dressFloor, glowColor, lightWall, modeButton, setGlow } from './stage.js';
-
+import { announcePainted, glowColor, lightWall, modeButton, setGlow } from './stage.js';
 import { bindAppearance, hostDressDialogs } from './appearance.js';
 import { localDressDialogs } from './dist/dress-dialog.js';
 import { mountHints } from './hints.js';
-import { setMotionChoice, watchMotion } from './motion-level.js';
+import { cssMs, growFrom } from './motion-frames.js';
+import { motionLevel, setMotionChoice, watchMotion } from './motion-level.js';
+
 watchMotion(window);
-bindAppearance(document, window);
-/** The settings window's dialog when the page is embedded in it; null when the page draws its own. */
-const dialogStop = new AbortController();
-window.addEventListener('pagehide', () => dialogStop.abort(), { once: true });
-const dialogs = hostDressDialogs(document, window) ?? localDressDialogs(document, dialogStop.signal);
-mountHints(document);
+bindAppearance(document, window, () => drawChoices());
+const stop = new AbortController();
+window.addEventListener('pagehide', () => stop.abort(), { once: true });
+mountHints(document, { cutText: true });
 
 const $ = (s) => document.querySelector(s);
+const root = document.documentElement;
 
 // Coo's drawing classes for the tiles; the page's own colours follow Coo's palette
 const cooStyle = document.createElement('style'), skinStyle = document.createElement('style');
@@ -58,75 +53,299 @@ document.head.append(cooStyle, skinStyle);
 const sfx = createSfx({ storageKey: 'cortico-pet.dress-sound.v1', volume: .35 });
 ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => sfx.unlock(), { capture: true }));
 
-let skin = normalizeSkin(null);
-const root = document.documentElement;
-/** The pet's night/day setting. */
-let theme = root.dataset.theme;
-const preview = $('#preview');
-/**
- * The pet's night/day shows on the preview only (dress.css themes `#preview` by its own data-theme); the rest of
- * the page follows the settings window when embedded (appearance.js sets data-ui-theme), else the pet's setting.
- */
-const showTheme = () => { preview.dataset.theme = theme; root.dataset.theme = root.dataset.uiTheme ?? theme; };
-new MutationObserver(showTheme).observe(root, { attributes: true, attributeFilter: ['data-ui-theme'] });
-// the stage as on the 开始 page's preview (stage.js): a wall that answers the pointer, a floor with icons, the night/day button
-const modeBtn = modeButton(preview, () => theme, (next) => { theme = next; showTheme(); body?.set({ theme }); renderLooks(); sfx.tick(); }, (next) => save('/api/prefs', { theme: next }), themeButton);
-lightWall(preview);
-dressFloor($('#floor'));
-/** The page's own text in the app language; the theme button's title is part of it. */
-const showText = () => { applyText(); document.title = t('dress.title'); modeBtn.show(theme); showScale(); };
-const ready = useLanguage().then(showText);
-showTheme();
-/** The floor is the stage's bottom 48 pixels, as in a tab (pet.css .floor). */
-const FLOOR = 48;
-/** The preview's scale for Coo, whatever the desktop size setting; a larger body is drawn smaller (ui.js `previewFit`). */
-const PREVIEW_S = .5;
-/** The preview's room in pixels; a preview not laid out yet has one pixel. */
-const room = () => Math.max(1, Math.min(preview.clientWidth, preview.clientHeight - FLOOR));
-/** The scale the body in the preview is drawn at, and the pack it was fitted to. */
-let fitS = PREVIEW_S, fitPack = null;
-const fitFor = (pack) => previewFit(PREVIEW_S, room(), pack.intrinsicScale);
-const bounds = (S = fitS) => ({ W: preview.clientWidth, H: preview.clientHeight, floorY: preview.clientHeight - FLOOR, S });
-/** The body in the preview (body-host.js). */
-let body = null;
-let motionChoice = 'system';
-new ResizeObserver(() => { if (fitPack) fitS = fitFor(fitPack); body?.set({ bounds: bounds() }); }).observe(preview);
-const local = (e) => { const r = preview.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp }; };
-preview.addEventListener('pointerdown', (e) => { const p = local(e); body?.pointer('down', p); if (body?.hit(p)) preview.setPointerCapture(e.pointerId); });
-preview.addEventListener('pointermove', (e) => body?.pointer('move', local(e)));
-preview.addEventListener('pointerup', (e) => body?.pointer('up', local(e)));
-preview.addEventListener('pointerleave', () => body?.pointer('leave', {}));
+/** How long the note of a failure stays on the stage, in milliseconds. */
+const SAID_MS = 8000;
+let saidTimer = 0;
+const say = (text) => {
+  clearTimeout(saidTimer);
+  $('#said').textContent = text;
+  if (text) saidTimer = setTimeout(() => { $('#said').textContent = ''; }, SAID_MS);
+};
+const post = (path, value) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) })
+  .then((r) => { say(r.ok ? '' : t('dress.notSaved')); return r.ok; })
+  .catch(() => { say(t('dress.offline')); return false; });
 
-function save(path, body) {
-  return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    .then((r) => { $('#saved').textContent = r.ok ? '' : t('dress.notSaved'); })
-    .catch(() => { $('#saved').textContent = t('dress.offline'); });
+/* ---------- the draft ---------- */
+
+const DRAFT_KEY = 'cortico-pet.dress-draft.v1';
+const draft = createDraft({ skin: normalizeSkin(null), scale: 1 }, () => draftChanged());
+/** Whether the World has said what the pet wears. */
+let met = false;
+/** The size each figure was last worn at, by its id. */
+let figureScales = {};
+/** Saves on their way; the look the World reports meanwhile may be an older one, and is taken once they are done. */
+let saving = 0, heardMeanwhile = null;
+
+/** Puts the look on the pet. */
+async function putOn({ skin, scale }) {
+  const look = { skin, scale };
+  saving++;
+  const ok = await post('/api/skin', look);
+  saving--;
+  if (ok) draft.wore(look);
+  if (!saving && heardMeanwhile) { const heard = heardMeanwhile; heardMeanwhile = null; hear(heard); }
+  return ok;
+}
+function hear(look) {
+  if (saving) { heardMeanwhile = look; return; }
+  draft.heard(look);
+  if (met) return;
+  met = true;
+  // the draft left in this window, while the pet still wears what it was made from
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null');
+    if (kept && JSON.stringify(kept.worn) === JSON.stringify(draft.worn)) draft.edit({ ...kept.now, skin: normalizeSkin(kept.now.skin) });
+  } catch { /* nothing usable was kept */ }
+}
+function keepDraft() {
+  if (!met) return;
+  try {
+    if (draft.dirty) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ worn: draft.worn, now: draft.now }));
+    else sessionStorage.removeItem(DRAFT_KEY);
+  } catch { /* without storage the draft lives as long as the page */ }
+}
+function draftChanged() {
+  keepDraft();
+  sizer.set(draft.now.scale);
+  showSize();
+  // a size alone changes nothing in the choices, and a drag of the slider sends many
+  if (choicesOf() === chosen) { void showFigure(); drawActs(); drawShelf(); } else dressPage();
 }
 
-// the installed figure packs, asked for again whenever the page hears of a look, and the ones that did not load
-let packs = [];
-let packStatus = { importable: false, large: Infinity, depth: 3, problems: [] };
-const loadPacks = () => Promise.all([fetch('/api/figures').then((r) => r.json()), fetch('/api/figures/status').then((r) => r.json())])
-  .then(([list, status]) => { packs = list; packStatus = status; lightFor(skin); render(); }).catch(() => {});
-/** The preview's light in the picked body's colors (stage.js glowColor), the settings window's theme color when its pack names none. */
-const lightFor = (s) => setGlow(preview, glowColor(packs.find((p) => p.id === s.figure), s));
-loadPacks();
-let wanted = null;
+/** Edits the draft; one that is a favourite as it stands becomes an edit of that favourite. */
+const edit = (look, drag) => draft.edit({ ...look, from: favourites.saved()?.id ?? draft.now.from }, drag);
+/** Whether a piece in the panel is being put on. */
+let picking = false;
+/** A change to the draft, with the sound and the hop that go with it. */
+function change(skin, sound = 'sparkle') {
+  say('');
+  picking = panel.contains(document.activeElement);
+  edit({ skin });
+  picking = false;
+  sfx[sound]();
+  body?.cue('cheer');
+  body?.cue('bounce');
+}
+/** Another figure goes on at the size it was last worn at. */
+const tryOn = (pack) => {
+  if (pack.id === draft.now.skin.figure) return;
+  say('');
+  edit({ skin: wearPack(pack, draft.now.skin), scale: figureScales[pack.id] ?? draft.now.scale });
+  sfx.sparkle();
+};
+
+/* ---------- figures ---------- */
+
+let packs = [], packStatus = { importable: false, large: Infinity, depth: 3, problems: [] };
+const packOf = (skin) => packs.find((p) => p.id === skin.figure) ?? null;
+async function loadPacks() {
+  try {
+    [packs, packStatus] = await Promise.all(['/api/figures', '/api/figures/status'].map(async (path) => (await fetch(path)).json()));
+  } catch { return; }
+  // a draft of a figure that is gone
+  if (!packOf(draft.now.skin) && packOf(draft.worn.skin)) draft.edit(draft.worn);
+  dressPage();
+}
+
+const importer = createImporter({
+  dialogs: hostDressDialogs(document, window) ?? localDressDialogs(document, stop.signal),
+  stop, status: () => packStatus,
+  async installed(chosen) {
+    const inUse = chosen.some((p) => p.id === body?.pack);
+    say('');
+    sfx.sparkle();
+    if (inUse) { body.dispose(); body = null; }
+    broken = null;
+    openLibrary();
+    await loadPacks();
+  },
+  removed: () => { say(''); library.leave(); void loadPacks(); },
+});
+acceptDrops(importer, () => packStatus, $('#dropHint'));
+
+/* ---------- the preview ---------- */
+
+/** The page's wall and floor, and the layer over all of it that the body has. */
+const preview = $('#preview'), spot = $('#spot');
+/** The pet's night/day setting, which the page wears. */
+let theme = root.dataset.theme;
+const modeBtn = modeButton($('#stageTools'), () => theme, (next) => { wearTheme(next); dressPage(); sfx.tick(); }, (next) => void post('/api/prefs', { theme: next }));
+modeBtn.el.className = 'stage-tool';
+function wearTheme(next) { theme = next; root.dataset.theme = next; body?.set({ theme }); }
+lightWall(preview);
+
+/** The height of the floor the body stands on, in pixels (dress.css .floor). */
+const GROUND = 52;
+/** How far down the wall the podium's top is, and the pixels kept free over the tallest body on it. */
+const PODIUM_AT = .74, HEADROOM = 12;
+/**
+ * How large a body is drawn: at 100% Coo fills COO_SHARE of the wall left of the bubbles, and any body at most PLAIN_FILL of
+ * its room; the largest size fills MOST of the room, and every size between is drawn larger than the one before it, the first
+ * steps the most (CURVE).
+ */
+const COO_SHARE = .4, PLAIN_FILL = .66, MOST = .94, CURVE = .7;
+/** The width left of the bubbles, where the podium stands in the middle; `arrange` sets it. */
+let side = 1;
+/** Whether the body is on the podium; off it, it walks about the whole wall. */
+let onPodium = true;
+const wallHeight = () => spot.clientHeight - GROUND;
+const podiumTop = () => Math.round(wallHeight() * PODIUM_AT);
+/** The body's room in pixels, on the podium and off it; a page not laid out yet has one pixel. */
+const room = () => Math.max(1, Math.min(side, podiumTop() - HEADROOM));
+/** The pack the body was fitted to, and the size it was fitted for. */
+let fitPack = null, fitSize = 1;
+/** The scale the body is drawn at, on its way to the one it was fitted to. */
+const drawn = springSize(1);
+/** How far each figure was seen to reach, in kit squares, by its id: more than its pack says, with a tall hat on. */
+const reaches = new Map();
+const reachOf = (pack) => Math.max(pack.intrinsicScale, reaches.get(pack.id) ?? 0);
+function fitFor(pack) {
+  const full = room() / (256 * reachOf(pack)), { scale } = draft.now;
+  const plain = Math.min(COO_SHARE * Math.max(1, Math.min(side, wallHeight())) / 256, PLAIN_FILL * full);
+  return scale <= 1 ? plain * Math.sqrt(scale) : plain * (MOST * full / plain) ** ((Math.log(scale) / Math.log(SIZE.max)) ** CURVE);
+}
+/** When the drawn scale last changed (performance.now(), ms), and how long after it the box the body reports is of that scale. */
+let scaledAt = 0;
+const BOX_LAG_MS = 300;
+/** How far past its known reach a body at rest may come before it is fitted anew: its breath stretches it a little. */
+const REACH_SLACK = 1.03;
+function learnReach(box) {
+  if (!fitPack || performance.now() - scaledAt < BOX_LAG_MS) return;
+  const reach = Math.max(box.w, box.h) / (256 * drawn.value);
+  if (reach <= reachOf(fitPack) * REACH_SLACK) return;
+  reaches.set(fitPack.id, reach);
+  refit();
+}
+const bounds = (S = drawn.value) => ({ W: spot.clientWidth, H: spot.clientHeight, floorY: onPodium ? podiumTop() : wallHeight(), S });
+/** The body in the preview (body-host.js), and the look last put on it. */
+let body = null, shownLook = null;
+let motionChoice = 'system';
+/** Fits the body to its room and the draft's size: gliding there, or `atOnce`. */
+function refit(atOnce = false) {
+  if (fitPack) {
+    if (atOnce || motionLevel(window) === 'low') drawn.jump(fitFor(fitPack)); else drawn.set(fitFor(fitPack));
+    fitSize = draft.now.scale;
+    scaledAt = performance.now();
+  }
+  body?.set({ bounds: bounds() });
+}
+const local = (e) => { const r = spot.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp }; };
+spot.addEventListener('pointerdown', (e) => {
+  const p = local(e);
+  body?.pointer('down', p);
+  if (!body?.hit(p)) return;
+  spot.setPointerCapture(e.pointerId);
+  carry = { from: p, at: p, moved: false, watch: 0, since: null, armed: false };
+});
+preview.addEventListener('pointermove', (e) => { const p = local(e); body?.pointer('move', p); carried(p); });
+spot.addEventListener('pointerup', (e) => letGo('up', local(e)));
+spot.addEventListener('pointercancel', (e) => letGo('cancel', local(e)));
+preview.addEventListener('pointerleave', () => body?.pointer('leave', {}));
+
+/* ---------- on and off the podium ---------- */
+
+/** How far beside the podium's middle, over the body standing on it and under its top the pointer still carries the body over it, in pixels, and how long it stays there before letting go puts the body back. */
+const NEAR_X = 120, NEAR_OVER = 80, NEAR_UNDER = 40, DWELL_MS = 250;
+/** Pixels the pointer moves before a press carries the body (kit/body.js `pointerMove`). */
+const CARRY_FROM = 6;
+/** The body under the pointer: where it was pressed and where the pointer is, whether it is carried, its watch, since when it is over the podium, and whether letting go puts it back. */
+let carry = null;
+
+function showPodium() {
+  preview.classList.toggle('is-off', !onPodium);
+  preview.classList.toggle('is-carrying', !!carry?.moved);
+  preview.classList.toggle('is-armed', !!carry?.armed);
+  backBtn.hidden = onPodium;
+}
+function setOnPodium(on) {
+  onPodium = on;
+  body?.set({ roam: on ? 'off' : 'free', bounds: bounds() });
+  showPodium();
+}
+/** Whether the pointer holds the body over the podium; the body itself comes after the pointer. */
+function overPodium() {
+  const { x, y } = carry.at, top = podiumTop();
+  return Math.abs(x - side / 2) < NEAR_X && y < top + NEAR_UNDER && y > top - (body?.layout?.box.h ?? 0) - NEAR_OVER;
+}
+function carried(p) {
+  if (!carry) return;
+  carry.at = p;
+  if (carry.moved) { watchCarried(); return; }
+  if (Math.hypot(p.x - carry.from.x, p.y - carry.from.y) <= CARRY_FROM) return;
+  carry.moved = true;
+  // on display frames, since a pointer at rest sends nothing and a browser may hold a frame's timers back
+  const watch = () => { carry.watch = requestAnimationFrame(watch); watchCarried(); };
+  watch();
+  showPodium();
+}
+function watchCarried() {
+  const over = overPodium(), now = performance.now();
+  if (onPodium) { if (!over) setOnPodium(false); return; }
+  carry.since = over ? carry.since ?? now : null;
+  const armed = over && now - carry.since >= DWELL_MS;
+  if (armed === carry.armed) return;
+  carry.armed = armed;
+  if (armed) sfx.tick();
+  showPodium();
+}
+/** Forgets the body under the pointer; returns what it was. */
+function endCarry() {
+  const was = carry;
+  cancelAnimationFrame(was?.watch);
+  carry = null;
+  return was;
+}
+function letGo(type, p) {
+  if (carry?.moved) watchCarried();
+  const was = endCarry();
+  if (was?.moved && (onPodium || was.armed)) {
+    if (!onPodium) setOnPodium(true);
+    // set down, not thrown: a throw would carry it past the podium's edge
+    body?.drop(p);
+    settle();
+  } else body?.pointer(type, p);
+  showPodium();
+}
+/** Once a body set down on the podium stands, walks it to the middle. */
+function settle() {
+  const mine = body;
+  setTimeout(() => {
+    if (body !== mine || !mine || !onPodium || carry) return;
+    const l = mine.layout;
+    if (l.moving) { settle(); return; }
+    if (typeof l.y === 'number' && podiumTop() - l.y > 4) void putBack();
+    else if (Math.abs(l.x - side / 2) > 2) mine.walk(side / 2, false, 'podium');
+  }, 150);
+}
+/** Puts the body on the podium without a hand: it fades out where it is and in there. */
+async function putBack() {
+  const el = body?.el, fade = (from, to) => el?.animate({ opacity: [from, to], translate: [`0 ${(from - 1) * 14}px`, `0 ${(to - 1) * 14}px`] }, { duration: motionLevel(window) === 'low' ? 0 : 140, easing: 'ease-out', fill: 'forwards' });
+  smoothFor(500);
+  const out = fade(1, 0);
+  await out?.finished.catch(() => {});
+  setOnPodium(true);
+  body?.place(side / 2, body.layout?.facing, bounds().floorY);
+  // the frame draws the new place before it shows
+  await new Promise((done) => setTimeout(done, 90));
+  const back = fade(0, 1);
+  await back?.finished.catch(() => {});
+  out?.cancel(); back?.cancel();
+}
+
 /** The body being loaded, `{ figure, stop }`; picking another figure cancels it. */
 let loading = null;
+/** The figure that did not load or broke, previewed as Coo until another is picked. */
+let broken = null;
 /** Whether the pet window is on the desktop, as the World last said. */
 let onDesktop = false;
-/** The figure whose live preview the person asked for, by the cover's button or by dressing it; until another figure is picked. */
+/** The figure whose live preview the person asked for, by the cover's button; until another figure is shown. */
 let livePick = null;
 const cover = $('#cover'), coverImage = $('#coverImage');
 cover.querySelector('.cover-icon').innerHTML = ICONS.play;
-/**
- * Whether `pack`'s own picture stands in for its body in look `s`: the pet window runs the same pack already, and a
- * second copy loads all of it again. The picture shows the first option of every axis, so another look needs the body.
- */
-function coverStands(pack, s) {
-  if (!onDesktop || !pack?.thumb || !pack.base.startsWith('/packs/') || livePick === pack.id) return false;
-  const picks = picksOf(pack, s.scheme);
+/** Whether `pack`'s own picture, which shows the first option of every part, can stand in for its body. */
+function coverStands(pack) {
+  if (!onDesktop || draft.dirty || !pack.thumb || !pack.base.startsWith('/packs/') || livePick === pack.id || body?.pack === pack.id) return false;
+  const picks = picksOf(pack, draft.now.skin.scheme);
   return pack.axes.every((a) => picks[a.id] === a.options[0].id);
 }
 function showCover(pack) {
@@ -136,711 +355,520 @@ function showCover(pack) {
   body = null;
   const src = pack.base + pack.thumb;
   if (coverImage.getAttribute('src') !== src) coverImage.src = src;
-  cover.disabled = false;
   cover.hidden = false;
 }
 function hideCover() {
   cover.hidden = true;
   coverImage.removeAttribute('src');
 }
-function goLive() {
-  livePick = skin.figure;
-  void showFigure(skin);
-}
+const goLive = () => { livePick = draft.now.skin.figure; void showFigure(); };
 cover.addEventListener('click', goLive);
 coverImage.addEventListener('error', () => { hideCover(); goLive(); });
-/** The look last put on the preview's body, so only a change is animated. */
-let shownLook = null;
 /** The pet window's frame rate settings, which the preview draws by; the resting rate until the World's `init` brings them. */
 const rates = { frameRate: RESTING_FPS, lockFrameRate: false };
 /** Until when (performance.now(), ms) the preview draws at the moving rate though the body stands: a switch is under way. */
 let smoothUntil = -Infinity;
 const smoothFor = (ms) => { smoothUntil = Math.max(smoothUntil, performance.now() + ms); };
-// a pack that will not load or breaks previews as Coo, as on the desktop
+
 function previewFailed(id, err) {
   console.error(err);
-  if (id !== 'coo' && wanted === id) void showFigure({ ...skin, figure: 'coo' });
+  if (id === 'coo' || broken === id) return;
+  broken = id;
+  say(t('dress.brokenPreview', { name: nameIn(packs.find((p) => p.id === id)?.name) || id }));
+  void showFigure();
 }
-async function showFigure(s) {
-  wanted = s.figure;
-  if (livePick !== s.figure) livePick = null;
-  const listed = packs.find((p) => p.id === s.figure);
-  if (coverStands(listed, s)) { showCover(listed); return; }
-  if (loading?.figure === s.figure) return;
+/** Shows the draft in the preview; a figure that will not load or breaks shows as Coo, as on the desktop. */
+async function showFigure() {
+  const { skin } = draft.now;
+  if (livePick !== skin.figure) livePick = null;
+  if (broken !== skin.figure) broken = null;
+  const pack = packs.find((p) => p.id === (broken ? 'coo' : skin.figure));
+  if (!pack) return;
+  if (coverStands(pack)) { showCover(pack); return; }
+  if (loading?.figure === pack.id) return;
   loading?.stop.abort();
   loading = null;
-  const mine = { figure: s.figure, stop: new AbortController() }, { signal } = mine.stop;
+  if (body?.pack === pack.id) {
+    if (fitSize !== draft.now.scale) refit();
+    const look = JSON.stringify(skin);
+    if (look === shownLook) return;
+    shownLook = look;
+    body.set({ skin });
+    restyle(body, spot);
+    smoothFor(RESTYLE_MS);
+    if (pack.id !== 'coo') await body.setScheme(skin.scheme, { fade: .4 }).catch((err) => previewFailed(pack.id, err));
+    return;
+  }
+  const mine = { figure: pack.id, stop: new AbortController() }, { signal } = mine.stop;
+  loading = mine;
   try {
-    if (body?.pack === s.figure) {
-      body.set({ skin: s });
-      // another look of the figure shown: a dip, as on the desktop
-      const look = JSON.stringify(s);
-      if (shownLook && look !== shownLook) { restyle(body, preview); smoothFor(RESTYLE_MS); }
-      shownLook = look;
-      if (s.figure !== 'coo') await body.setScheme(s.scheme, { fade: .4 });
-      return;
-    }
-    loading = mine;
-    cover.disabled = true;
-    const pack = listed ?? (await (await fetch('/api/figures')).json()).find((p) => p.id === s.figure);
-    if (signal.aborted) return;
-    if (!pack) throw new Error(t('figure.notInstalled'));
-    if (coverStands(pack, skin)) { showCover(pack); return; }
-    const was = body?.layout;
-    const holder = {};
+    const was = body?.layout, holder = {};
     const next = await loadBody({
       layer: $('#figureLayer'), pack, signal, theme, bounds: bounds(fitFor(pack)),
-      start: { x: was?.x ?? preview.clientWidth / 2, facing: was?.facing, skin: s, scheme: s.scheme },
+      start: { x: onPodium ? side / 2 : was?.x ?? spot.clientWidth / 2, facing: was?.facing, skin, scheme: skin.scheme },
       onEvent: () => {},
       onSound: (name, kind, ...args) => { if (body === holder.body) sfx.play(name, kind, ...args); },
       onError: (err) => { if (body === holder.body) previewFailed(pack.id, err); },
     });
     if (!next) return;
     holder.body = next;
-    // the theme may have arrived while the body was loading, and the old body walked
-    next.set({ roam: 'calm', theme, motion: motionChoice });
-    const old = body, now = old?.layout;
-    if (now && now.x !== was?.x) next.place(now.x, now.facing);
+    // the theme may have arrived while the body was loading
+    next.set({ roam: onPodium ? 'off' : 'free', bounds: bounds(fitFor(pack)), theme, motion: motionChoice });
+    const old = body;
     body = next;
+    endCarry();
+    showPodium();
     hideCover();
-    fitPack = pack; fitS = fitFor(pack);
-    shownLook = JSON.stringify(s);
+    fitPack = pack;
+    refit(true);
+    shownLook = JSON.stringify(skin);
     if (old) {
-      swapOut(old, preview);
-      swapIn(next, preview, now ?? next.layout);
+      swapOut(old, spot);
+      swapIn(next, spot, old.layout ?? next.layout);
       smoothFor(SWAP_MS);
     }
     sfx.usePack(pack.base, pack.sounds);
   } catch (err) {
-    previewFailed(s.figure, err);
+    previewFailed(pack.id, err);
   } finally {
     if (loading === mine) loading = null;
   }
   // a pick that came while the body was loading
-  if (body?.pack === skin.figure && skin !== s) await showFigure(skin);
+  if (body?.pack === draft.now.skin.figure) await showFigure();
 }
 
-/** Shows `next`; `persist` saves it, a number saves it at that size on screen. */
-function apply(next, persist) {
-  skin = next;
-  // the page's tiles follow the page's light/dark, the preview the pet's
-  skinStyle.textContent = skinCss(skin) + skinCss(skin, '#preview');
-  lightFor(skin);
-  showFigure(skin).catch((err) => console.error(err));
-  render();
-  if (persist) return save('/api/skin', typeof persist === 'number' ? { skin, scale: persist } : { skin });
+/* ---------- the size, the tools and what to do with the look ---------- */
+
+const sizeText = document.createElement('span');
+sizeText.className = 'size-value';
+const sizeRow = $('#size');
+const sizer = scaleSlider(document, {
+  ...SIZE, label: '',
+  room: () => sizeRow.clientWidth - sizeRow.firstElementChild.offsetWidth - sizeText.offsetWidth - 40,
+  onInput: (scale) => edit({ scale }, 'size'),
+  onChange: () => {},
+});
+sizeRow.append(sizer.el, sizeText);
+new ResizeObserver(() => sizer.relayout()).observe(sizeRow);
+const showSize = () => { sizeText.textContent = `${Math.round(draft.now.scale * 100)}%`; };
+
+const tool = (key, icon, go) => { const b = button('stage-tool', '', () => { sfx.tick(); say(''); go(); }); b.innerHTML = icon; b.dataset.label = key; return b; };
+const undoBtn = tool('dress.undo', ICONS.undo, () => draft.undo());
+const redoBtn = tool('dress.redo', ICONS.redo, () => draft.redo());
+const randomBtn = tool('dress.random', ICONS.shuffle, () => change(randomSkin(packOf(draft.now.skin), draft.now.skin)));
+const backBtn = textButton('stage-back', '', () => { sfx.tick(); void putBack(); });
+const favouriteBtn = button('stage-tool favourite', '', async () => {
+  const saved = favourites.saved();
+  if (saved) { favourites.drop(saved); return; }
+  if (await favourites.add()) { sfx.sparkle(); body?.cue('cheer'); showLook(favourites.saved()?.id); }
+});
+favouriteBtn.innerHTML = ICONS.addLook;
+/** Saves the changes into the favourite they were made to. */
+const updateBtn = button('stage-tool', '', async () => {
+  if (await favourites.update()) { sfx.sparkle(); body?.cue('cheer'); }
+});
+updateBtn.innerHTML = ICONS.saveLook;
+$('#stageTools').append(undoBtn, redoBtn, modeBtn.el, randomBtn, backBtn);
+$('#lookTools').append(favouriteBtn, updateBtn);
+const revertBtn = textButton('btn', '', () => { say(''); draft.edit({ ...draft.worn, from: undefined }); });
+const saveBtn = textButton('btn primary', '', async () => {
+  if (await putOn(draft.now)) { sfx.sparkle(); body?.cue('cheer'); }
+});
+$('#acts').append(revertBtn, saveBtn);
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.closest?.('input, select, textarea')) return;
+  const key = e.key.toLowerCase(), redo = key === 'y' || (key === 'z' && e.shiftKey);
+  if (!redo && key !== 'z') return;
+  e.preventDefault();
+  (redo ? redoBtn : undoBtn).click();
+});
+
+function drawActs() {
+  for (const b of [undoBtn, redoBtn, randomBtn]) { b.title = t(b.dataset.label); b.setAttribute('aria-label', b.title); }
+  undoBtn.disabled = !draft.canUndo;
+  redoBtn.disabled = !draft.canRedo;
+  randomBtn.disabled = !packOf(draft.now.skin)?.axes.some((a) => a.options.length > 1);
+  revertBtn.textContent = t('dress.revert');
+  saveBtn.textContent = t('dress.save');
+  revertBtn.disabled = saveBtn.disabled = !draft.dirty;
+  const saved = favourites.saved();
+  favouriteBtn.classList.toggle('on', !!saved);
+  favouriteBtn.title = saved ? t('looks.delete', { name: saved.name }) : t('looks.save');
+  favouriteBtn.setAttribute('aria-label', favouriteBtn.title);
+  const edited = favourites.edited();
+  updateBtn.hidden = !edited;
+  updateBtn.title = edited ? t('looks.update', { name: edited.name }) : '';
+  updateBtn.setAttribute('aria-label', updateBtn.title);
 }
 
-const CROP = { palette: '18 18 220 220', head: '18 -72 220 220', side: '-52 -4 220 220', glasses: '28 7 220 220', neck: '32 84 220 220' };
-const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+/* ---------- what to put on ---------- */
 
-function colorRow(slot, item) {
-  const row = el('div', 'cmap');
-  for (const ch of ROLES[item]) {
-    const name = t(ch === 'main' ? 'dress.main' : 'dress.accent');
-    const grp = el('div', 'cm-group');
-    grp.setAttribute('role', 'group'); grp.setAttribute('aria-label', name);
-    grp.appendChild(el('span', 'cm-label', name));
-    for (const src of [...LINKED.filter((l) => !(l.id === 'body' && NO_BODY[slot])), ...ACC_COLORS]) {
-      const linked = src.id === 'body' || src.id === 'eye';
-      const b = el('button', 'dot' + (linked ? ' linked ' + src.id : ''));
-      if (!linked) b.style.cssText = `--dl:${src.l};--dd:${src.d}`;
-      b.title = t(`color.${src.id}`);
-      b.setAttribute('aria-label', t('dress.colorOf', { channel: name, color: b.title }));
-      b.setAttribute('aria-pressed', String(skin.colors[slot][ch] === src.id));
-      b.addEventListener('click', () => {
-        const next = { ...skin, colors: JSON.parse(JSON.stringify(skin.colors)) };
-        next.colors[slot][ch] = src.id;
-        apply(next, true); sfx.tick();
-      });
-      grp.appendChild(b);
+const panel = $('#panel'), pop = $('#pop'), parts = $('#parts'), partsView = node('div', 'parts-view'), partsRow = node('div', 'parts-row'), shelf = $('#looks'), looksRow = node('div', 'shelf-row');
+shelf.append(looksRow);
+const favourites = createFavourites({
+  box: looksRow, scroller: shelf,
+  packs: () => packs, dark: () => (root.dataset.window ?? root.dataset.theme) === 'dark', draft: () => draft, say,
+  nameLook(skin) {
+    const pack = packOf(skin), name = nameIn(pack?.name) || 'Coo';
+    const pick = pack?.id === 'coo' ? pack.axes[0].options.find((o) => o.id === skin.palette) : pack?.presets.find((p) => p.id === skin.scheme);
+    return pick ? `${name} · ${nameIn(pick.name)}` : name;
+  },
+  wear(look) {
+    const next = { skin: normalizeSkin(look.skin), scale: look.scale ?? draft.now.scale };
+    say('');
+    draft.edit({ ...next, from: look.id });
+    if (draft.dirty) void putOn(next);
+    sfx.sparkle(); body?.cue('cheer');
+  },
+  resume(look) {
+    say('');
+    draft.edit({ from: undefined, ...look, skin: normalizeSkin(look.skin) });
+    sfx.sparkle(); body?.cue('cheer');
+  },
+  confirm: (view, yes) => importer.confirm(view, yes),
+  changed: () => { drawActs(); drawChoices(); },
+});
+/** Closes the page of one figure; it stays in the panel's corner while the page scrolls. */
+const leaveBtn = button('pop-close', '', () => { const shown = library.leave(); drawChoices(); panel.scrollTop = 0; focusKey(`figure:${shown}`); });
+leaveBtn.innerHTML = ICONS.close;
+pop.append(leaveBtn);
+pop.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !leaveBtn.hidden) leaveBtn.click(); });
+const slots = createSlots({
+  pack: () => packOf(draft.now.skin), skin: () => draft.now.skin, pick: change,
+});
+const library = createLibrary({
+  packs: () => packs, status: () => packStatus, skin: () => draft.now.skin, worn: () => draft.worn.skin.figure,
+  tryOn, import: () => importer.choose(), remove: (pack) => importer.remove(pack),
+  redraw: () => drawChoices(), reshape: (change) => reshape(() => { change(); lightBubble(); }),
+  opened: () => { panel.scrollTop = 0; panel.focus({ preventScroll: true }); },
+});
+/** Pixels kept clear above and below the bubbles and the panel; and from the panel's corners to the middle of its tail. */
+const EDGE = 24, TAIL_CLEAR = 22;
+/** The least height of the list of what a figure tells the bot; with less room the panel scrolls as a whole. */
+const TOLD_LEAST = 120;
+/** Whether the panel shows the installed figures instead of the parts of the one being dressed. */
+let inLibrary = true;
+/** The bubble's key of the part the panel shows; null before the first drawing and for a figure without parts. */
+let at = null;
+const shownKey = () => (inLibrary ? 'library' : at);
+
+function openLibrary() {
+  if (inLibrary) library.leave();
+  inLibrary = true;
+  drawChoices();
+  panel.scrollTop = 0;
+}
+function openPart(key) {
+  inLibrary = false;
+  at = key;
+  drawChoices();
+  panel.scrollTop = 0;
+}
+
+const bubbles = () => [...parts.querySelectorAll('.bubble-btn')];
+/** Lights the bubble of what the panel shows, brings it into view among the parts and puts the panel beside it. */
+function lightBubble() {
+  const key = shownKey();
+  let travel = 0;
+  for (const b of bubbles()) {
+    const on = b.dataset.key === key, was = b.getAttribute('aria-current') === 'true';
+    b.setAttribute('aria-current', String(on));
+    if (!on || was || b.parentElement !== partsRow) continue;
+    // in the middle, with whole bubbles above and below
+    const above = partsRow.children[0].offsetTop, step = (partsRow.children[1]?.offsetTop ?? above + 1) - above;
+    const middle = Math.round((b.offsetTop + b.offsetHeight / 2 - partsRow.clientHeight / 2) / step) * step;
+    const top = Math.min(Math.max(0, middle), partsRow.scrollHeight - partsRow.clientHeight);
+    travel = top - partsRow.scrollTop;
+    partsRow.scrollTo({ top, behavior: motionLevel(window) === 'low' ? 'auto' : 'smooth' });
+  }
+  placePanel(travel);
+  bendBubbles();
+}
+/** What the panel was last placed for: another part or another frame puts it beside its bubble anew. */
+let placedFor = null, panelTop = EDGE;
+/**
+ * Places the panel, as tall as what it shows, with its middle at the lit bubble (which is still to move up by `travel`) and
+ * EDGE clear above and below. One that only grew or shrank keeps its top while it fits: the tiles stay under the pointer.
+ */
+function placePanel(travel = 0) {
+  const wall = wallHeight(), told = panel.querySelector('.told');
+  // a long list scrolls in its own frame, under the switch and the figure's name, where that leaves it a few lines
+  if (told) told.style.maxHeight = `${Math.max(TOLD_LEAST, wall - 2 * EDGE - told.offsetTop - parseFloat(getComputedStyle(panel).paddingBottom) - 2)}px`;
+  const tall = panel.scrollHeight + 2, now = `${shownKey()} ${wall}`;
+  const pic = parts.querySelector('[aria-current="true"]')?.firstElementChild.getBoundingClientRect();
+  if (placedFor !== now) panelTop = pic ? pic.top + pic.height / 2 - travel - preview.getBoundingClientRect().top - tall / 2 : EDGE;
+  placedFor = now;
+  panelTop = Math.round(Math.max(EDGE, Math.min(panelTop, wall - EDGE - tall)));
+  pop.style.setProperty('--top', `${panelTop}px`);
+}
+/** The panel on its way to the height and the place of what it shows now, and whether it has shown the figures yet. */
+let growing = null, filled = false;
+/** Runs `change`, which draws the panel anew and places it, and eases the panel there; its tail stays at the lit bubble. */
+function reshape(change) {
+  const was = { h: pop.offsetHeight, top: pop.offsetTop };
+  growing?.cancel();
+  pop.classList.remove('is-growing');
+  change();
+  const mine = growing = filled ? growFrom(pop, was, { duration: cssMs(root, '--motion-base', 200) }) ?? null : null;
+  filled = packs.length > 0;
+  if (!mine) return;
+  pop.classList.add('is-growing');
+  const follow = () => { if (growing !== mine) return; bendBubbles(); requestAnimationFrame(follow); };
+  follow();
+  mine.finished.then(() => { growing = null; pop.classList.remove('is-growing'); bendBubbles(); }, () => {});
+}
+/** Bends the column of bubbles around the figure: one arc through their middles and the arrows, the same above and below the middle of the bubbles in sight. Fades the parts scrolled past an end before the edge cuts them, shows where more parts are, and puts the panel's tail at the lit bubble. */
+function bendBubbles() {
+  const row = partsRow.getBoundingClientRect(), over = partsView.classList.contains('is-long') ? ARROW : 0;
+  const all = bubbles(), midOf = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+  if (!all.length) return;
+  const first = midOf(all[0].firstElementChild);
+  // while the parts scroll, the middle is that of the parts alone: the arrow above them takes room the end below has not
+  const middle = over ? row.top + over + 4 + (row.height - 2 * over - ROW_PAD) / 2 : (first + midOf(all.at(-1).firstElementChild)) / 2;
+  // a few bubbles take only the middle of the arc: they bend no more than a full column
+  const half = over ? middle - first : Math.max(middle - first, parts.clientHeight / 2);
+  /** Where `y` is on the arc, -1 to 1. */
+  const along = (y) => Math.max(-1, Math.min(1, (y - middle) / half));
+  const bend = (el, y) => el.style.setProperty('--out', (1 - along(y) ** 2).toFixed(3));
+  let tail = null;
+  for (const arrow of partsView.querySelectorAll('.parts-more')) {
+    const y = midOf(arrow);
+    bend(arrow, y);
+    // turned the way from the circle next to it: the arc's own, and further in by ARROW_IN
+    const slope = -2 * along(y) * bent / half - Math.sign(along(y)) * ARROW_IN / ((all[0].offsetHeight + ROW_PAD + ARROW) / 2);
+    arrow.style.setProperty('--lean', `${(-Math.atan(slope) * 180 / Math.PI).toFixed(1)}deg`);
+  }
+  for (const b of all) {
+    const y = midOf(b.firstElementChild);
+    bend(b, y);
+    let shown = 1;
+    if (b.parentElement === partsRow) {
+      // its place without the shrinking: it shrinks towards the middle of the column, so it is gone before the edge
+      const top = b.offsetTop - partsRow.scrollTop, above = over + 4 - top, below = top + b.offsetHeight - (row.height - over - 6);
+      if (over) shown = 1 - Math.min(1, Math.max(above, below, 0) / FADE);
+      b.style.opacity = shown < 1 ? shown.toFixed(3) : '';
+      b.style.scale = shown < 1 ? (.6 + .4 * shown).toFixed(3) : '';
+      b.style.transformOrigin = above > below ? 'calc(100% - var(--bubble) / 2) 100%' : 'calc(100% - var(--bubble) / 2) 0';
+      b.style.pointerEvents = shown < .3 ? 'none' : '';
     }
-    row.appendChild(grp);
+    if (b.getAttribute('aria-current') === 'true' && shown > .5) tail = y;
   }
-  return row;
+  const own = pop.getBoundingClientRect();
+  pop.classList.toggle('no-tail', tail === null || tail < own.top + TAIL_CLEAR || tail > own.bottom - TAIL_CLEAR);
+  if (tail !== null) pop.style.setProperty('--tail', `${tail - own.top}px`);
+  partsView.classList.toggle('more-above', partsRow.scrollTop > 2);
+  partsView.classList.toggle('more-below', partsRow.scrollTop < partsRow.scrollHeight - partsRow.clientHeight - 2);
 }
-
-const nameOf = nameIn;
-/** The name Coo's manifest gives an option of `axis` (palette or an accessory slot), its id until the packs have loaded. */
-const cooName = (axis, id) => nameIn(packs.find((p) => p.id === 'coo')?.axes.find((a) => a.id === axis)?.options.find((o) => o.id === id)?.name) || id;
-/** The option of each axis that `scheme` picks: a preset id, or the options joined by `-` in axis order. */
-function picksOf(pack, scheme) {
-  const preset = pack.presets.find((p) => p.id === scheme);
-  const parts = (scheme || '').split('-');
-  return Object.fromEntries(pack.axes.map((a, i) => {
-    const want = preset ? preset.pick[a.id] : parts[i];
-    return [a.id, a.options.some((o) => o.id === want) ? want : a.options[0].id];
-  }));
+partsRow.addEventListener('scroll', bendBubbles, { passive: true });
+/** The arrows at the ends of the parts, for a mouse without a wheel; the keyboard reaches every bubble itself. */
+for (const [end, dir] of [['above', -1], ['below', 1]]) {
+  const b = button(`parts-more ${end}`, '', () => partsRow.scrollBy({ top: dir * partsRow.clientHeight * .7, behavior: motionLevel(window) === 'low' ? 'auto' : 'smooth' }));
+  b.tabIndex = -1;
+  b.setAttribute('aria-hidden', 'true');
+  b.innerHTML = ICONS.forward;
+  partsView.append(b);
 }
-/** `skin.scheme` for a set of picks: the preset that picks exactly them, else the options joined. */
-function schemeOf(pack, picks) {
-  const preset = pack.presets.find((p) => pack.axes.every((a) => p.pick[a.id] === picks[a.id]));
-  return preset ? preset.id : pack.axes.map((a) => picks[a.id]).join('-');
-}
+partsView.prepend(partsRow);
 
-function renderFigure() {
-  $('#dress').dataset.figure = skin.figure === 'coo' ? 'coo' : 'pack';
-  const box = $('#optFigure');
-  box.textContent = '';
-  const opts = el('div', 'opts');
-  const choices = [{ id: 'coo', label: 'Coo', svg: `<svg viewBox="${CROP.palette}" aria-hidden="true">${mini('neutral', skin)}</svg>` },
-    // a pack shows its own picture whatever it wears; the rows below show the picks
-    ...packs.filter((p) => p.id !== 'coo').map((p) => ({ id: p.id, label: nameOf(p.name), thumb: p.thumb ? p.base + p.thumb : null, pack: p }))];
-  for (const c of choices) {
-    const b = el('button', 'opt wide figure', c.svg);
-    b.setAttribute('aria-pressed', String(skin.figure === c.id));
-    b.title = c.label;
-    if (c.thumb) Object.assign(b.appendChild(el('img')), { src: c.thumb, alt: '' });
-    b.appendChild(el('span')).textContent = c.label;
-    b.addEventListener('click', () => {
-      if (skin.figure === c.id) return;
-      const pack = packs.find((p) => p.id === c.id);
-      apply({ ...skin, figure: c.id, ...(pack && c.id !== 'coo' ? { scheme: schemeOf(pack, picksOf(pack, '')) } : {}) }, true);
-      sfx.sparkle(); body?.cue('cheer');
-    });
-    if (c.pack?.removable) {
-      const tile = opts.appendChild(el('span', 'figure-tile'));
-      tile.append(b, removeButton(c.pack));
-    } else opts.appendChild(b);
-  }
-  if (packStatus.importable) {
-    const b = el('button', 'opt wide figure import', '<svg viewBox="0 0 52 52" aria-hidden="true"><path d="M26 15v22M15 26h22"/></svg><span></span>');
-    b.querySelector('span').textContent = t('import.button');
-    b.title = t('import.title');
-    b.addEventListener('click', () => { sfx.tick(); importDialog.choose(); });
-    opts.appendChild(b);
-  }
-  box.appendChild(opts);
-  if (packStatus.problems.length) {
-    const d = el('details', 'pack-problems');
-    d.appendChild(el('summary')).textContent = t('import.unloaded', { n: packStatus.problems.length });
-    const ul = d.appendChild(el('ul'));
-    for (const p of packStatus.problems) {
-      const li = ul.appendChild(el('li'));
-      li.appendChild(el('b')).textContent = p.dir;
-      li.append(t('import.reason', { reason: p.reason }));
-    }
-    box.appendChild(d);
-  }
-  // a row per axis of the pack on, after the figure row; Coo's own rows are below
-  for (const old of document.querySelectorAll('.pack-axis')) old.remove();
-  const pack = skin.figure === 'coo' ? null : packs.find((p) => p.id === skin.figure);
-  if (!pack) return;
-  const picks = picksOf(pack, skin.scheme);
-  let after = $('#optSize');
-  for (const axis of pack.axes) {
-    const label = el('div', 'row-label pack-axis');
-    label.id = `lbAxis-${axis.id}`;
-    label.textContent = nameOf(axis.name);
-    const slot = el('div', 'slot pack-axis');
-    slot.setAttribute('role', 'group');
-    slot.setAttribute('aria-labelledby', label.id);
-    const list = el('div', 'opts');
-    for (const o of axis.options) {
-      const b = el('button', 'opt wide');
-      b.setAttribute('aria-pressed', String(picks[axis.id] === o.id));
-      if (o.thumb) Object.assign(b.appendChild(el('img')), { src: pack.base + o.thumb, alt: '' });
-      b.appendChild(el('span')).textContent = nameOf(o.name);
-      b.addEventListener('click', () => {
-        livePick = pack.id;
-        apply({ ...skin, scheme: schemeOf(pack, { ...picks, [axis.id]: o.id }) }, true);
-        sfx.sparkle(); body?.cue('cheer'); body?.cue('bounce');
-      });
-      list.appendChild(b);
-    }
-    slot.appendChild(list);
-    after.after(label, slot);
-    after = slot;
-  }
-}
-
-/* ---------- uninstalling packs ---------- */
-
-/** The trash button in an installed pack's tile corner, shown while the tile is hovered or focused; it asks in the dialog. */
-function removeButton(pack) {
-  const b = el('button', 'pack-erase', ICONS.trash);
-  b.type = 'button';
-  b.title = t('remove.label', { name: nameOf(pack.name) });
-  b.setAttribute('aria-label', b.title);
-  b.addEventListener('click', () => { sfx.tick(); importDialog.remove(pack); });
+/** One bubble: `key`, `label` and `pic`; `hint` what it stands for, `faint` a picture that is not of what is worn. */
+function bubble({ key, label, hint, pic, faint }, go) {
+  const b = quietButton('bubble-btn', hint && hint !== label ? `${label} · ${hint}` : label, () => { sfx.tick(); go(key); });
+  b.dataset.key = key;
+  b.classList.toggle('is-faint', !!faint);
+  b.append(pic, node('span', 'bubble-name', label));
   return b;
 }
 
-/* ---------- size on screen ---------- */
-
-/** Milliseconds between the sizes sent while the slider moves, so the pet on the desktop follows it. */
-const SCALE_SEND_MS = 120;
-/** The size on screen, as the World last said or this page last set it. */
-let scale = 1;
-const scaleText = el('span', 'size-value');
-const scaleBox = $('#optSize');
-const scaleRow = scaleBox.appendChild(el('div', 'size-row'));
-const sizer = scaleSlider(document, {
-  ...SIZE, label: '',
-  room: () => scaleRow.clientWidth - scaleText.offsetWidth - 14,
-  onInput: (v) => { scale = v; showScale(); scaleTimer ??= setTimeout(sendScale, SCALE_SEND_MS); },
-  // the favourites' changed marks follow the size once the drag ends, not on every send
-  onChange: () => { clearTimeout(scaleTimer); sendScale(); renderLooks(); },
-});
-scaleRow.append(sizer.el, scaleText);
-new ResizeObserver(() => sizer.relayout()).observe(scaleRow);
-let scaleTimer = null;
-/** Sizes the World pushes, held while the slider is in use or this page's newer size is on its way (scale-slider.js sizeEcho). */
-const scaleHeard = sizeEcho((v) => { if (v === scale) return; scale = v; sizer.set(v); showScale(); renderLooks(); });
-function showScale() { scaleText.textContent = `${Math.round(scale * 100)}%`; sizer.el.setAttribute('aria-label', t('dress.size')); }
-function sendScale() {
-  scaleTimer = null;
-  scaleHeard.sent(scale);
-  void save('/api/prefs', { scale });
+/** Pixels: the bubbles' column, the same in a narrow window, and the gap beside the panel; the panel's share of the width. */
+const COLUMN = 132, COLUMN_NARROW = 60, GAP = 14, PANEL_SHARE = .52;
+/** Under this width the bubbles go without their names. */
+const NARROW = 720;
+/** A bubble's width in pixels with its name beside it and without: the least and the most while all fit, and where they scroll; and how far the column bends. */
+const NAMED = { least: 40, most: 50, scrolled: 46, bend: 36 }, BARE = { least: 34, most: 42, scrolled: 40, bend: 14 };
+/** Between two bubbles (dress.css `.parts`). */
+const BUBBLE_GAP = 10;
+/** The room above the first part and below the last, for the ring of the lit one, while they scroll (dress.css `.is-long`). */
+const ROW_PAD = 10;
+/** The share of the wall clear above and below the bubbles; and the room of an arrow at an end of the parts, where they fade (dress.css `.is-long`). */
+const COLUMN_CLEAR = .1, ARROW = 14;
+/** How far inside the arc the arrows stand, in pixels. */
+const ARROW_IN = 5;
+/** Over how many pixels past an end a part fades out. */
+const FADE = 44;
+/** `bend` of the bubbles as they are. */
+let bent = NAMED.bend;
+/** The height the podium was last placed for. */
+let arranged = 0;
+/** Places the podium and the bubbles; dress.css places the rest from the same widths. */
+function arrange() {
+  const W = preview.clientWidth, H = preview.clientHeight;
+  if (!W || !H) return;
+  const narrow = W < NARROW, column = narrow ? COLUMN_NARROW : COLUMN, sizes = narrow ? BARE : NAMED, n = Math.max(bubbles().length, 1);
+  const width = Math.round(W * (1 - PANEL_SHARE)) - column - GAP;
+  const wall = H - GROUND, edge = Math.max(EDGE, Math.round(wall * COLUMN_CLEAR));
+  const fits = (wall - 2 * edge + BUBBLE_GAP) / n - BUBBLE_GAP, scrolls = fits < sizes.least;
+  const size = scrolls ? sizes.scrolled : Math.floor(Math.min(sizes.most, fits)), step = size + BUBBLE_GAP;
+  const resized = side !== width || spot.clientHeight !== arranged;
+  side = width;
+  arranged = spot.clientHeight;
+  preview.style.setProperty('--spot', `${width}px`);
+  preview.style.setProperty('--column', `${column}px`);
+  preview.style.setProperty('--edge', `${EDGE}px`);
+  preview.style.setProperty('--podium', `${podiumTop()}px`);
+  parts.classList.toggle('is-bare', narrow);
+  // without its name beside it, a bubble has it as its hint
+  for (const b of bubbles()) b.title = narrow ? b.getAttribute('aria-label') : '';
+  parts.style.setProperty('--bubble', `${size}px`);
+  bent = sizes.bend;
+  parts.style.setProperty('--bend', `${bent}px`);
+  parts.style.setProperty('--arrow-in', `${ARROW_IN}px`);
+  parts.style.setProperty('--clear', `${edge}px`);
+  // as many whole parts as there is room for, under the bubble of the figure
+  partsView.classList.toggle('is-long', scrolls);
+  partsRow.style.height = scrolls ? `${Math.max(1, Math.floor((wall - 2 * edge - step - ROW_PAD - 2 * ARROW) / step)) * step - BUBBLE_GAP + ROW_PAD + 2 * ARROW}px` : '';
+  refit(resized);
+  if (resized && onPodium) body?.place(width / 2, body.layout?.facing, podiumTop());
+  sizer.relayout();
+  lightBubble();
 }
-showScale();
-
-/* ---------- saved looks ---------- */
-
-let looks = [];
-/** Whether a read of the saved looks has succeeded: `POST /api/looks` replaces the whole list, so nothing is written before. */
-let looksRead = false;
-/** The saved look picked last, whose changes the update button saves; null when none is picked. */
-let activeLook = null;
-const loadLooks = () => fetchLooks().then((list) => {
-  if (list) {
-    looks = list;
-    looksRead = true;
-    if (!looks.some((l) => l.id === activeLook)) activeLook = looks.find(isWorn)?.id ?? null;
+new ResizeObserver(() => { arrange(); fitChips(); }).observe(preview);
+/** Marks the switches longer than their line, and shows the one picked in the middle of them. */
+function fitChips() {
+  for (const chips of panel.querySelectorAll('.chips')) {
+    chips.classList.toggle('is-long', chips.scrollWidth > chips.clientWidth + 1);
+    const on = chips.querySelector('[aria-pressed="true"]');
+    if (on) chips.scrollLeft = on.offsetLeft - chips.offsetLeft - (chips.clientWidth - on.offsetWidth) / 2;
   }
-  renderLooks();
-});
-/** Whether `look` is what the pet wears now: its skin, at its size when it keeps one. */
-const isWorn = (look) => sameLook(look.skin, skin) && (look.scale ?? scale) === scale;
-const lookId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-
-/** A new look's name: the pack and its preset, or Coo and its palette. */
-function lookName(s) {
-  const pack = s.figure && s.figure !== 'coo' ? packs.find((p) => p.id === s.figure) : null;
-  if (!pack) return `Coo · ${cooName('palette', s.palette)}`;
-  const preset = pack.presets.find((p) => p.id === s.scheme);
-  return preset ? `${nameOf(pack.name)} · ${nameOf(preset.name)}` : nameOf(pack.name);
 }
 
-const saveLookBtn = $('#saveLook'), updateLookBtn = $('#updateLook');
-saveLookBtn.innerHTML = ICONS.addLook;
-updateLookBtn.innerHTML = ICONS.saveLook;
-const bump = (btn) => { btn.classList.remove('done'); void btn.offsetWidth; btn.classList.add('done'); };
-saveLookBtn.addEventListener('click', async () => {
-  sfx.tick();
-  if (!looksRead) await loadLooks();
-  if (!looksRead) { $('#saved').textContent = t('dress.notSaved'); return; }
-  const had = looks.find((l) => sameLook(l.skin, skin) && l.scale === scale);
-  if (had) { $('#saved').textContent = t('looks.exists', { name: had.name }); return; }
-  const id = lookId();
-  const next = await writeLooks([...looks, { id, name: lookName(skin), skin, scale }]);
-  if (!next) { $('#saved').textContent = t('dress.notSaved'); return; }
-  $('#saved').textContent = '';
-  looks = next;
-  activeLook = id;
-  renderLooks();
-  sfx.sparkle(); body?.cue('cheer');
-  bump(saveLookBtn);
-});
-updateLookBtn.addEventListener('click', async () => {
-  sfx.tick();
-  const next = await writeLooks(looks.map((l) => (l.id === activeLook ? { ...l, skin, scale } : l)));
-  if (!next) { $('#saved').textContent = t('dress.notSaved'); return; }
-  $('#saved').textContent = '';
-  looks = next;
-  renderLooks();
-  sfx.sparkle(); body?.cue('cheer');
-});
-
-function renderLooks() {
-  const box = $('#optLooks');
-  const active = looks.find((l) => l.id === activeLook);
-  const changed = !!active && !isWorn(active);
-  saveLookBtn.title = t('looks.save');
-  saveLookBtn.setAttribute('aria-label', saveLookBtn.title);
-  updateLookBtn.hidden = !changed;
-  if (changed) { updateLookBtn.title = t('looks.update', { name: active.name }); updateLookBtn.setAttribute('aria-label', updateLookBtn.title); }
-  box.textContent = '';
-  if (!looks.length) { box.appendChild(el('p', 'looks-empty')).textContent = t('looks.empty'); return; }
-  const opts = el('div', 'looks-strip');
-  for (const look of looks) {
-    const tile = el('span', 'look-tile');
-    tile.dataset.id = look.id;
-    const b = el('button', 'opt wide look', lookPicture(look.skin, packs, theme === 'dark', look.scale));
-    if (typeof look.scale === 'number') b.appendChild(el('b', 'look-size')).append(`${Math.round(look.scale * 100)}%`);
-    b.type = 'button';
-    const gone = packs.length > 0 && !lookAvailable(look.skin, packs);
-    b.disabled = gone;
-    b.classList.toggle('gone', gone);
-    b.setAttribute('aria-pressed', String(look.id === activeLook));
-    b.classList.toggle('changed', changed && look.id === activeLook);
-    b.appendChild(el('span')).textContent = b.title = look.name;
-    // picking a look again lets it go: the save button then saves a new one
-    b.addEventListener('click', () => {
-      if (look.id === activeLook) { activeLook = null; renderLooks(); sfx.tick(); return; }
-      activeLook = look.id;
-      if (isWorn(look)) { renderLooks(); sfx.tick(); return; }
-      if (typeof look.scale === 'number') { scale = look.scale; sizer.set(scale); showScale(); scaleHeard.sent(scale); }
-      apply(normalizeSkin(look.skin), typeof look.scale === 'number' ? look.scale : true);
-      sfx.sparkle(); body?.cue('cheer');
-    });
-    const acts = el('span', 'look-acts');
-    const act = (icon, label, cls, fn) => {
-      const a = acts.appendChild(el('button', cls, icon));
-      a.type = 'button'; a.title = label; a.setAttribute('aria-label', label);
-      a.addEventListener('click', (e) => { e.stopPropagation(); sfx.tick(); fn(); });
-    };
-    act(ICONS.pencil, t('looks.rename'), 'look-act', () => renameLook(tile, look));
-    act(ICONS.trash, t('looks.delete', { name: look.name }), 'look-act danger', () => importDialog.forget(look, async () => {
-      const next = await writeLooks(looks.filter((l) => l.id !== look.id));
-      if (next) { looks = next; if (activeLook === look.id) activeLook = null; renderLooks(); } else $('#saved').textContent = t('dress.notSaved');
-    }));
-    tile.append(b, acts);
-    opts.appendChild(tile);
-  }
-  box.appendChild(gallery(opts));
+/** Brings a favourite into view on the shelf. */
+const showLook = (id) => looksRow.querySelector(`[data-id="${CSS.escape(id ?? '')}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+// the scrollbar shows while the pointer is over its area (dress.css); Chromium repaints it for an attribute, not for :hover
+for (const [type, on] of [['pointerenter', true], ['pointerleave', false]]) panel.addEventListener(type, () => panel.toggleAttribute('data-scroll-hover', on));
+/** Between two favourites (dress.css `.shelf-row`), and about how wide one is, in pixels. */
+const TILE_GAP = 12, TILE = 104;
+/** From one favourite to the next, and how many the row shows. */
+let tileStep = TILE + TILE_GAP, tilesShown = 1;
+/** The shelf's ends: an arrow where there are more favourites. It turns by whole ones, and comes to rest on one however it was turned. */
+const strip = $('#looksStrip');
+for (const [end, dir] of [['back', -1], ['forward', 1]]) {
+  const b = button(`strip-arrow is-${end}`, '', () => turnTo(Math.round(shelf.scrollLeft / tileStep) + dir * Math.max(1, tilesShown - 1)));
+  // the keyboard reaches every favourite itself
+  b.tabIndex = -1;
+  b.setAttribute('aria-hidden', 'true');
+  b.innerHTML = ICONS[end];
+  strip.append(b);
 }
+const turnTo = (n) => shelf.scrollTo({ left: n * tileStep, behavior: motionLevel(window) === 'low' ? 'auto' : 'smooth' });
+function fitTiles() {
+  const room = shelf.clientWidth - 6;
+  if (room <= 0) return;
+  tilesShown = Math.max(1, Math.round((room + TILE_GAP) / (TILE + TILE_GAP)));
+  tileStep = (room + TILE_GAP) / tilesShown;
+  strip.style.setProperty('--tile', `${tileStep - TILE_GAP}px`);
+  showEnds();
+}
+let resting;
+function rest() {
+  if (looksRow.querySelector('.is-dragging')) return;
+  const n = Math.round(shelf.scrollLeft / tileStep);
+  if (Math.abs(n * tileStep - shelf.scrollLeft) > 1) turnTo(n);
+}
+function showEnds() {
+  strip.classList.toggle('more-back', shelf.scrollLeft > 3);
+  strip.classList.toggle('more-forward', shelf.scrollLeft + shelf.clientWidth < shelf.scrollWidth - 3);
+}
+shelf.addEventListener('scroll', () => { showEnds(); clearTimeout(resting); resting = setTimeout(rest, 140); }, { passive: true });
+const shelfSize = new ResizeObserver(fitTiles);
+shelfSize.observe(shelf);
+shelfSize.observe(looksRow);
+// a wheel turns the shelf and a long switch sideways; at the end what is around it scrolls on
+for (const [area, row] of [[shelf, () => shelf], [panel, (e) => e.target.closest('.chips.is-long')]]) area.addEventListener('wheel', (e) => {
+  const el = row(e);
+  if (!el || e.deltaX || !e.deltaY) return;
+  const from = el.scrollLeft;
+  el.scrollLeft += e.deltaY;
+  if (el.scrollLeft !== from) e.preventDefault();
+}, { passive: false });
 
-// a favourite is dragged to another place in the row; the row scrolls when it is held near an end
-dragRow($('#optLooks'), {
-  item: (target) => (target.closest('.look-act, .look-name') ? null : target.closest('.looks-strip > .look-tile')),
-  key: (tile) => tile.dataset.id,
-  copyClass: 'look-drag-copy',
-  drop: async (order) => {
-    const byId = new Map(looks.map((l) => [l.id, l]));
-    const next = await writeLooks(order.map((id) => byId.get(id)).filter(Boolean));
-    if (next) looks = next;
-    else { $('#saved').textContent = t('dress.notSaved'); renderLooks(); }
-  },
-});
-
-/** A row with an arrow at each end, shown once it holds more than fit; each moves it by what shows. */
-function gallery(strip) {
-  const row = el('div', 'looks-gallery');
-  const arrow = (dir) => {
-    const b = el('button', 'g-arrow', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir < 0 ? 'M14.5 6l-6 6 6 6' : 'M9.5 6l6 6-6 6'}"/></svg>`);
-    b.type = 'button';
-    b.setAttribute('aria-label', t(dir < 0 ? 'looks.prev' : 'looks.next'));
-    b.addEventListener('click', () => { sfx.tick(); strip.scrollBy({ left: dir * strip.clientWidth * .8 }); });
-    return b;
-  };
-  const prev = arrow(-1), next = arrow(1);
-  const sync = () => {
-    const more = strip.scrollWidth > strip.clientWidth + 1;
-    prev.hidden = next.hidden = !more;
-    prev.disabled = strip.scrollLeft <= 1;
-    next.disabled = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1;
-  };
-  strip.addEventListener('scroll', sync, { passive: true });
-  new ResizeObserver(sync).observe(strip);
-  row.append(prev, strip, next);
-  // the look worn comes into view
-  requestAnimationFrame(() => {
-    const on = strip.querySelector('[aria-pressed="true"]')?.parentElement;
-    if (on && on.offsetLeft + on.offsetWidth > strip.clientWidth) { strip.style.scrollBehavior = 'auto'; strip.scrollLeft = on.offsetLeft; strip.style.scrollBehavior = ''; }
-    sync();
+/** Whether the choices wait to be drawn until the favourite being renamed or dragged is let go. */
+let stale = false;
+window.addEventListener('pointerup', () => setTimeout(() => { if (stale) drawChoices(); }));
+function drawShelf() {
+  stale = !!looksRow.querySelector('.look-name, .is-dragging');
+  if (!stale) looksRow.replaceChildren(...favourites.view());
+}
+/** What the choices are drawn from, besides the figures and the favourites; and what they were last drawn from. */
+const choicesOf = () => JSON.stringify([draft.now.skin, draft.worn.skin.figure]);
+let chosen = null;
+const focusKey = (key) => [...document.querySelectorAll('[data-key]')].find((el) => el.dataset.key === key)?.focus({ preventScroll: true });
+/** Draws the bubbles, the panel and the shelf; the focus stays on the same control (`data-key`). */
+function drawChoices() {
+  drawShelf();
+  if (stale) return;
+  chosen = choicesOf();
+  const scrolledTo = partsRow.scrollTop, lit = parts.querySelector('[aria-current="true"]')?.dataset.key;
+  const key = document.activeElement?.dataset.key, pack = packOf(draft.now.skin);
+  const slotBubbles = slots.bubbles();
+  // the part shown went with its figure
+  if (!slotBubbles.some((one) => one.key === at)) at = slotBubbles[0]?.key ?? null;
+  partsRow.replaceChildren(...slotBubbles.map((one) => bubble(one, openPart)));
+  parts.replaceChildren(...(pack ? [bubble(library.bubble(pack), openLibrary)] : []), partsView);
+  // the lit bubble stays where it is on the page
+  for (const b of bubbles()) if (b.dataset.key === lit) b.setAttribute('aria-current', 'true');
+  partsRow.scrollTop = scrolledTo;
+  reshape(() => {
+    panel.replaceChildren(...(inLibrary ? library.view() : slots.view(at)));
+    arrange();
+    fitChips();
+    // the colours of a piece just put on come up under it; before the panel starts to grow, while it has its full height
+    if (picking) panel.querySelector('.colours')?.scrollIntoView({ block: 'nearest' });
   });
-  return row;
+  leaveBtn.hidden = !(inLibrary && library.inDetail());
+  leaveBtn.title = t('bubble.close');
+  leaveBtn.setAttribute('aria-label', leaveBtn.title);
+  if (key) focusKey(key);
 }
 
-/** A field over the name; Enter or leaving it keeps the new name, Escape keeps the old one. */
-function renameLook(tile, look) {
-  const input = el('input', 'look-name');
-  input.value = look.name;
-  input.maxLength = 40;
-  input.setAttribute('aria-label', t('looks.rename'));
-  tile.appendChild(input);
-  input.focus();
-  input.select();
-  let done = false;
-  const finish = async (keep) => {
-    if (done) return;
-    done = true;
-    const name = input.value.trim();
-    if (keep && name && name !== look.name) {
-      const next = await writeLooks(looks.map((l) => (l.id === look.id ? { ...l, name } : l)));
-      if (next) looks = next; else $('#saved').textContent = t('dress.notSaved');
-    }
-    renderLooks();
-  };
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') void finish(true);
-    else if (e.key === 'Escape') void finish(false);
-  });
-  input.addEventListener('blur', () => void finish(true));
+/** Draws everything the draft and the figures decide. */
+function dressPage() {
+  const { skin } = draft.now;
+  skinStyle.textContent = skinCss(skin);
+  setGlow(preview, glowColor(packOf(skin), skin));
+  void showFigure();
+  drawActs();
+  drawChoices();
 }
 
-/* ---------- importing packs ---------- */
+/* ---------- the World ---------- */
 
-const MB = (n) => `${Math.round(n / 1048576)} MB`;
+/** The page's own text in the app language; the theme button's title is part of it. */
+const showText = () => { applyText(); document.title = t('dress.title'); modeBtn.show(theme); backBtn.textContent = t('dress.backOnPodium'); showPodium(); sizer.el.setAttribute('aria-label', t('dress.size')); };
 
-/** The page's framing of files for `POST /api/figures/import` (src/pack-import.ts `filesFromBundle`). */
-function bundle(files) {
-  const enc = new TextEncoder();
-  const u32 = (n) => { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n, true); return b; };
-  return new Blob(files.flatMap(({ path, file }) => { const name = enc.encode(path); return [u32(name.length), name, u32(file.size), file]; }));
+function onPrefs(m) {
+  if ((m.theme === 'dark' || m.theme === 'light') && m.theme !== theme) { wearTheme(m.theme); modeBtn.show(theme); drawChoices(); }
+  if (typeof m.motion === 'string') { motionChoice = m.motion; setMotionChoice(window, m.motion); body?.set({ motion: m.motion }); }
+  if (typeof m.frameRate === 'number' && m.frameRate >= 0) rates.frameRate = m.frameRate;
+  if (typeof m.lockFrameRate === 'boolean') rates.lockFrameRate = m.lockFrameRate;
+  if (m.sounds && typeof m.sounds === 'object') sfx.configure({ volume: m.sounds.volume });
+  if (m.figureScales) figureScales = m.figureScales;
+  const cameOrWent = typeof m.onDesktop === 'boolean' && m.onDesktop !== onDesktop;
+  if (cameOrWent) onDesktop = m.onDesktop;
+  if (m.skin && typeof m.scale === 'number') hear({ skin: normalizeSkin(m.skin), scale: m.scale });
+  if (cameOrWent) void showFigure();
+  if (typeof m.language === 'string' && m.language !== language()) void useLanguage(m.language).then(() => { showText(); dressPage(); });
 }
-
-/**
- * The files of the packs among `files` ({ path, file }, each path starting with the folder picked): the folders
- * with a figure.json at most `depth` levels below the picked one, and not inside another of them.
- */
-function packFiles(files, depth) {
-  const dirs = files.map((f) => f.path.split('/')).filter((p) => p[p.length - 1] === 'figure.json' && p.length - 2 <= depth)
-    .map((p) => p.slice(0, -1).join('/')).sort((a, b) => a.length - b.length);
-  const roots = dirs.filter((d, i) => !dirs.slice(0, i).some((r) => d.startsWith(r + '/')));
-  return files.filter((f) => roots.some((r) => f.path.startsWith(r + '/')));
-}
-
-/** The files under a dropped folder (a FileSystemDirectoryEntry), as `packFiles` takes them: only what could be in a pack is read. */
-async function droppedFiles(entry, path, depth) {
-  const list = [];
-  const reader = entry.createReader();
-  for (let batch; (batch = await new Promise((ok, bad) => reader.readEntries(ok, bad))).length;) list.push(...batch);
-  const inPack = depth === Infinity || list.some((e) => e.isFile && e.name === 'figure.json');
-  const out = [];
-  for (const e of list) {
-    if (e.isFile && inPack) out.push({ path: `${path}/${e.name}`, file: await new Promise((ok, bad) => e.file(ok, bad)) });
-    // inside a pack every folder is read; above one, only as deep as a pack is looked for
-    else if (e.isDirectory && (inPack || depth > 0)) out.push(...await droppedFiles(e, `${path}/${e.name}`, inPack ? Infinity : depth - 1));
-  }
-  return out;
-}
-
-const importDialog = (() => {
-  let token = '', revision = 0, working = false;
-  const cancel = { key: 'cancel', label: t('import.cancel') };
-  const show = (view, answer = () => close()) => {
-    const current = ++revision;
-    dialogs.show(view, result => { if (current === revision && !dialogStop.signal.aborted) answer(result); });
-  };
-  const close = () => {
-    revision++; dialogs.close();
-    if (token) void fetch('/api/figures/import/cancel', { method: 'POST', keepalive: true }).catch(() => {});
-    token = '';
-  };
-  dialogStop.signal.addEventListener('abort', close, { once: true });
-  const note = (title, text) => show({ title, body: text, actions: [{ key: 'cancel', label: t('import.ok'), kind: 'primary' }] });
-  const none = () => note(t('import.noneTitle'), t('import.noneText', { depth: packStatus.depth }));
-  const busy = title => show({ title, busy: true, actions: [] });
-
-  async function send(body, type) {
-    if (working || dialogStop.signal.aborted) return;
-    working = true; busy(t('import.reading'));
-    let res;
-    try {
-      res = await (await fetch('/api/figures/import', { method: 'POST', headers: { 'content-type': type }, body, signal: dialogStop.signal })).json();
-    } catch (err) {
-      if (!dialogStop.signal.aborted) note(t('import.failed'), t('import.offline'));
-      return;
-    } finally { working = false; }
-    if (dialogStop.signal.aborted) return;
-    if (res.error) return note(t('import.failed'), res.error);
-    token = res.token;
-    if (!res.packs.length && !res.problems.length) return none();
-    confirm(res, body.size);
-  }
-
-  function confirm({ packs: found, problems }, size) {
-    const warnings = [];
-    if (found.length && size > packStatus.large) warnings.push(t('import.large', { size: MB(size) }));
-    if (problems.length && found.length) warnings.push(t('import.someBad'));
-    for (const p of problems) warnings.push((p.dir || t('import.pickedLevel')) + t('import.reason', { reason: p.reason }));
-    show({
-      title: found.length ? t('import.found', { n: found.length }) : t('import.allBad'),
-      selectable: true,
-      items: found.map(p => ({
-        key: p.dir, label: nameOf(p.name), image: p.thumb ? new URL(p.thumb, location.href).href : undefined,
-        meta: [
-          [t('import.version', { version: p.version }), p.author].filter(Boolean).join(' · '),
-          t('import.contents', { axes: p.axes, words: p.words, sounds: p.sounds }),
-          ...(p.credits.length ? [p.credits.map(c => t('import.credit', c)).join(t('import.creditSep'))] : []),
-        ],
-        notice: p.installed ? p.installed === p.version ? t('import.reinstall', { version: p.version }) : t('import.upgrade', { installed: p.installed, version: p.version }) : undefined,
-        details: p.skipped.length ? { title: t('import.skipped', { n: p.skipped.length }), lines: p.skipped } : undefined,
-      })),
-      warnings, actions: [cancel, ...(found.length ? [{ key: 'install', label: t('import.button'), kind: 'primary', selection: true }] : [])],
-    }, result => {
-      if (result.action !== 'install') { close(); return; }
-      const chosen = found.filter(p => result.selected.includes(p.dir));
-      if (chosen.length) void install(chosen);
-    });
-  }
-
-  function replace(chosen, conflicts) {
-    show({ title: t('import.replaceTitle'), body: t('import.replaceText'),
-      items: chosen.filter(p => conflicts.includes(p.id)).map(p => ({ key: p.id, label: nameOf(p.name), meta: [p.id] })),
-      actions: [cancel, { key: 'replace', label: t('import.replace'), kind: 'danger' }],
-    }, result => { if (result.action === 'replace') void install(chosen, conflicts); else close(); });
-  }
-
-  async function install(chosen, replaceIds = []) {
-    if (working || dialogStop.signal.aborted) return;
-    working = true; busy(t('import.button') + '…');
-    let res;
-    try {
-      res = await (await fetch('/api/figures/import/install', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, dirs: chosen.map(p => p.dir), replace: replaceIds }), signal: dialogStop.signal })).json();
-    } catch { res = { error: t('import.offline') }; }
-    finally { working = false; }
-    if (dialogStop.signal.aborted) return;
-    if (res.error) return note(t('import.failed'), res.error);
-    if (res.conflicts) return replace(chosen, res.conflicts);
-    token = ''; close();
-    const replacing = chosen.some(p => p.id === skin.figure);
-    $('#saved').textContent = t('import.done', { names: chosen.map(p => nameOf(p.name)).join(t('import.nameSep')) }) + (replacing ? t('import.replacing') : '');
-    sfx.sparkle();
-    if (replacing) { body?.dispose(); body = null; hideCover(); }
-    await loadPacks();
-    if (replacing) void showFigure(skin);
-  }
-
-  async function uninstall(pack) {
-    working = true; busy(t('remove.go') + '…');
-    let res;
-    try {
-      res = await (await fetch('/api/figures/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: pack.id }), signal: dialogStop.signal })).json();
-    } catch { res = { error: t('import.offline') }; }
-    finally { working = false; }
-    if (dialogStop.signal.aborted) return;
-    if (res.error) return note(t('remove.failed'), res.error);
-    close();
-    if (skin.figure === pack.id) await apply({ ...skin, figure: 'coo' }, true);
-    $('#saved').textContent = t('remove.done', { name: nameOf(pack.name) });
-    await loadPacks();
-  }
-
-  return {
-    /** Asks before a saved look is deleted; `go` deletes it. */
-    forget(look, go) {
-      if (working) return;
-      close();
-      show({ title: t('looks.deleteTitle', { name: look.name }), body: t('looks.deleteLead'),
-        actions: [cancel, { key: 'forget', label: t('looks.deleteGo'), kind: 'danger' }],
-      }, result => { close(); if (result.action === 'forget') void go(); });
-    },
-    /** Asks before deleting an installed pack; the pet wearing it changes to Coo. */
-    remove(pack) {
-      if (working) return;
-      close();
-      show({ title: t('remove.title', { name: nameOf(pack.name) }), body: t('remove.lead'),
-        actions: [cancel, { key: 'remove', label: t('remove.go'), kind: 'danger' }],
-      }, result => { if (result.action === 'remove') void uninstall(pack); else close(); });
-    },
-    choose() {
-      if (working) return;
-      close();
-      show({ title: t('import.title'), body: t('import.lead', { depth: packStatus.depth }) + '\n' + t('import.dropNote'),
-        actions: [cancel, { key: 'directory', label: t('import.pickDir'), file: 'directory' }, { key: 'zip', label: t('import.pickZip'), kind: 'primary', file: 'zip' }],
-      }, result => {
-        if (result.action === 'zip' && result.files?.length === 1) void send(result.files[0].file, 'application/zip');
-        else if (result.action === 'directory' && result.files?.length) {
-          const found = packFiles(result.files, packStatus.depth);
-          if (!found.length) none(); else void send(bundle(found), 'application/x-figure-files');
-        } else close();
-      });
-    },
-    async drop(items) {
-      if (working) return;
-      close();
-      const entries = [...items].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
-      const zips = entries.filter(e => e.isFile && /\.zip$/i.test(e.name)), dirs = entries.filter(e => e.isDirectory);
-      working = true; busy(t('import.reading'));
-      let upload;
-      try {
-        if (zips.length === 1 && !dirs.length) upload = { body: await new Promise((ok, bad) => zips[0].file(ok, bad)), type: 'application/zip' };
-        else if (!dirs.length) { note(t('import.cannot'), t('import.dropOne')); return; }
-        else {
-          const files = [];
-          for (const d of dirs) files.push(...await droppedFiles(d, d.name, packStatus.depth));
-          const found = packFiles(files, packStatus.depth);
-          if (!found.length) { none(); return; }
-          upload = { body: bundle(found), type: 'application/x-figure-files' };
-        }
-      } catch (err) { if (!dialogStop.signal.aborted) note(t('import.readFailed'), String(err?.message ?? err)); return; }
-      finally { working = false; }
-      return send(upload.body, upload.type);
-    },
-  };
-})();
-
-// a zip or folders dragged onto the page
-const dropHint = $('#dropHint');
-const dragging = (e) => packStatus.importable && e.dataTransfer?.types.includes('Files');
-let dragDepth = 0;
-document.addEventListener('dragenter', (e) => { if (!dragging(e)) return; e.preventDefault(); dragDepth++; dropHint.hidden = false; });
-document.addEventListener('dragover', (e) => { if (dragging(e)) e.preventDefault(); });
-document.addEventListener('dragleave', () => { if (dragDepth && !--dragDepth) dropHint.hidden = true; });
-document.addEventListener('drop', (e) => {
-  if (!dragging(e)) return;
-  e.preventDefault();
-  dragDepth = 0; dropHint.hidden = true;
-  void importDialog.drop(e.dataTransfer.items);
-});
-
-function render() {
-  renderFigure();
-  renderLooks();
-  const pal = $('#optPalette');
-  pal.textContent = '';
-  const palOpts = el('div', 'opts');
-  for (const p of PALETTES) {
-    const b = el('button', 'opt swatch');
-    b.setAttribute('aria-pressed', String(skin.palette === p.id));
-    b.innerHTML = `<svg viewBox="${CROP.palette}" aria-hidden="true" style="--sl-ink:${p.l[0]};--sl-eye:${p.l[1]};--sd-ink:${p.d[0]};--sd-eye:${p.d[1]}">${mini('neutral', { ...skin, palette: p.id, head: 'none', side: 'none', glasses: 'none', neck: 'none' })}</svg><span></span>`;
-    b.querySelector('span').textContent = cooName('palette', p.id);
-    b.addEventListener('click', () => { apply({ ...skin, palette: p.id }, true); sfx.sparkle(); body?.cue('cheer'); });
-    palOpts.appendChild(b);
-  }
-  pal.appendChild(palOpts);
-  for (const [slot, list, sel] of [['head', HEADS, '#optHead'], ['side', SIDES, '#optSide'], ['glasses', GLASSES, '#optGlasses'], ['neck', NECKS, '#optNeck']]) {
-    const box = $(sel);
-    box.textContent = '';
-    const opts = el('div', 'opts');
-    for (const id of list) {
-      const b = el('button', 'opt');
-      b.setAttribute('aria-pressed', String(skin[slot] === id));
-      b.innerHTML = `<svg viewBox="${CROP[slot]}" aria-hidden="true">${mini('neutral', { ...skin, [slot]: id })}</svg><span></span>`;
-      b.querySelector('span').textContent = cooName(slot, id);
-      b.addEventListener('click', () => {
-        apply(wear(skin, slot, id), true);
-        sfx.pop(); if (id !== 'none') { sfx.sparkle(); body?.cue('cheer'); }
-        body?.cue('bounce');
-      });
-      opts.appendChild(b);
-    }
-    box.appendChild(opts);
-    if (skin[slot] !== 'none') box.appendChild(colorRow(slot, skin[slot]));
-  }
-}
-
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/socket?role=dress`);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    /** The pet window came onto the desktop or left it. */
-    let cameOrWent = false;
-    if ((m.t === 'init' || m.t === 'prefs') && (m.theme === 'dark' || m.theme === 'light') && m.theme !== theme) { theme = m.theme; showTheme(); modeBtn.show(theme); body?.set({ theme }); renderLooks(); }
-    if (m.t === 'init') { loadPacks(); void loadLooks(); announcePainted(); }
-    if ((m.t === 'init' || m.t === 'prefs') && typeof m.motion === 'string') {
-      motionChoice = m.motion;
-      setMotionChoice(window, m.motion);
-      body?.set({ motion: m.motion });
-    }
-    if ((m.t === 'init' || m.t === 'prefs') && typeof m.frameRate === 'number' && m.frameRate >= 0) rates.frameRate = m.frameRate;
-    if ((m.t === 'init' || m.t === 'prefs') && typeof m.lockFrameRate === 'boolean') rates.lockFrameRate = m.lockFrameRate;
-    if ((m.t === 'init' || m.t === 'prefs') && typeof m.scale === 'number') scaleHeard.heard(m.scale, sizer.active || !!scaleTimer);
-    if ((m.t === 'init' || m.t === 'prefs') && typeof m.onDesktop === 'boolean') { cameOrWent = m.onDesktop !== onDesktop; onDesktop = m.onDesktop; }
-    if ((m.t === 'init' || m.t === 'prefs') && m.skin && JSON.stringify(normalizeSkin(m.skin)) !== JSON.stringify(skin)) {
-      const worn = looks.find((l) => sameLook(l.skin, m.skin) && (l.scale ?? scale) === scale);
-      if (worn) activeLook = worn.id;
-      apply(normalizeSkin(m.skin), false);
-    } else if (cameOrWent && coverStands(packs.find((p) => p.id === skin.figure), skin) === cover.hidden) void showFigure(skin);
-    if ((m.t === 'init' || m.t === 'prefs') && m.sounds && typeof m.sounds === 'object') sfx.configure({ volume: m.sounds.volume });
-    if ((m.t === 'init' || m.t === 'prefs') && typeof m.language === 'string' && m.language !== language()) void useLanguage(m.language).then(() => { showText(); render(); });
+    if (m.t === 'init' || m.t === 'prefs') onPrefs(m);
+    if (m.t === 'init' || m.t === 'figures') void loadPacks();
+    if (m.t === 'init') { void favourites.load(); announcePainted(); }
   };
-  ws.onclose = () => setTimeout(connect, 2000);
+  ws.onclose = () => { if (!stop.signal.aborted) setTimeout(connect, 2000); };
 }
-void ready.then(() => { connect(); apply(skin, false); });
+void useLanguage().then(() => { showText(); draftChanged(); connect(); });
 
 /* ---------- frames ---------- */
 /** The last error the frame loop logged, so one that keeps recurring is reported once, not per frame. */
@@ -853,18 +881,16 @@ function frame(steps) {
   try {
     steps.forEach((dt, i) => body?.tick(dt, i === steps.length - 1));
     const l = body?.layout;
-    preview.style.cursor = l?.cursor ?? '';
-    if (l && !l.moving && !l.pressing) {
-      const S = shrinkToBox(fitS, room(), l.box);
-      if (S !== fitS) { fitS = S; body.set({ bounds: bounds() }); }
-    }
+    spot.style.cursor = l?.cursor ?? '';
+    if (body && drawn.step(steps.reduce((sum, dt) => sum + dt, 0))) { scaledAt = performance.now(); body.set({ bounds: bounds() }); }
+    else if (l && !l.moving && !l.pressing) learnReach(l.box);
   } catch (err) {
     // a throwing step must not take the loop with it: the next frame is only asked for after this returns, and
     // without it the preview freezes for good (a broken figure throws again on every frame it draws)
     const msg = err?.message ?? String(err);
     if (msg !== frameErr) { frameErr = msg; console.error(err); }
   }
-  const full = rates.lockFrameRate || !!body?.layout?.moving || performance.now() < smoothUntil;
+  const full = rates.lockFrameRate || !!body?.layout?.moving || drawn.moving || performance.now() < smoothUntil;
   return { fps: full ? rates.frameRate : RESTING_FPS, refresh: full };
 }
 runFrames(frame);

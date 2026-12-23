@@ -141,6 +141,8 @@ export interface FigureManifest {
   name: Names;
   /** What the body looks like, for the bot's prompt, by language. */
   about: Names;
+  /** One line for the person who picks a figure; the bot does not read it. */
+  summary?: Names;
   author?: string;
   license?: string;
   credits?: Array<{ role: string; name: string; url?: string }>;
@@ -352,6 +354,7 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
     }
     axes.push({ id: a.id, name: an, options });
   }
+  const summary = namesOf(raw.summary);
   const presets: FigurePreset[] = [];
   for (const p of Array.isArray(raw.presets) ? raw.presets as Array<Record<string, unknown>> : []) {
     const pick = p?.pick as Record<string, unknown> | undefined;
@@ -385,11 +388,24 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
     manifest: MANIFEST_VERSION, api: raw.api as number, id: raw.id, version: typeof raw.version === 'string' ? raw.version : '0.0.0',
     name, about, entry: raw.entry, export: raw.export, axes, presets, vocab, parts, sounds, can: { walk: can.walk !== false }, moves, needs, voice, effects, intrinsicScale,
     ...(bubble ? { bubble } : {}),
+    ...(summary ? { summary } : {}),
     ...(typeof raw.author === 'string' ? { author: raw.author } : {}),
     ...(typeof raw.license === 'string' ? { license: raw.license } : {}),
     ...(Array.isArray(raw.credits) ? { credits: raw.credits as FigureManifest['credits'] } : {}),
     ...(raw.model ? { model: raw.model as string } : {}),
     ...(raw.thumb ? { thumb: raw.thumb as string } : {}),
+  };
+}
+
+/** What a pack that did not load can still show of itself: whatever of these its manifest has in a usable form. */
+export function glimpse(dir: string): { name?: Names; author?: string; thumb?: string } {
+  let raw: Record<string, unknown> | null;
+  try { raw = JSON.parse(readTextFile(join(dir, MANIFEST_FILE))) as Record<string, unknown> | null; } catch { return {}; }
+  const name = namesOf(raw?.name);
+  return {
+    ...(name ? { name } : {}),
+    ...(typeof raw?.author === 'string' ? { author: raw.author } : {}),
+    ...(inside(raw?.thumb) ? { thumb: raw.thumb } : {}),
   };
 }
 
@@ -437,7 +453,7 @@ export function scanPacks(builtin: ReadonlyArray<{ dir: string; base: string }>,
 }
 
 /** A file of `pack` by its path inside it, or null when the path leaves the pack. */
-export function packFile(pack: FigurePack, path: string): string | null {
+export function packFile(pack: Pick<FigurePack, 'dir'>, path: string): string | null {
   const root = normalize(pack.dir).replace(/[\\/]+$/, '') + sep;
   const full = normalize(join(root, path));
   return full.startsWith(root) ? full : null;

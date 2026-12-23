@@ -1,5 +1,5 @@
 /**
- * The voice panel's rows, laid out as the settings window's 习惯 page: the setting's name in the left
+ * The pet and voice panels' rows, laid out as the settings window's 习惯 page: the setting's name in the left
  * column, the controls on one line to its right, notes in small text under them. A row without a name
  * only refines the row above it. A note is plain when it says what the setting does, `warn` when the
  * setting cannot take effect now, `bad` when something failed. Words that come and go with a click
@@ -52,7 +52,7 @@ export function settingRow(ui: Ui, name: string): SettingRow {
 }
 
 /** The console's `.navdot` color for a state. */
-export const dotClass = (tone: Tone) => `navdot ${tone === 'on' ? 'ok' : tone === 'bad' ? 'bad' : tone === 'busy' ? 'warn' : ''}`;
+const dotClass = (tone: Tone) => `navdot ${tone === 'busy' ? 'warn' : tone === 'off' ? '' : tone}`;
 
 /** A state in words with its colored dot. */
 export function stateTag(ui: Ui) {

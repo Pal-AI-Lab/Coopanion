@@ -3,7 +3,8 @@
  * moves to `data-tip` the first time the pointer reaches it, and shows a moment later in a box under the
  * element, or above it when there is no room below. With `autoClose` (the desktop pet's own window, where the hints
  * name its hover buttons) it closes on its own after SHOW_MS and does not come back until the pointer has left the
- * element; elsewhere it stays while the pointer does. A title set again later replaces the hint the next time.
+ * element; elsewhere it stays while the pointer does. With `cutText`, text an ellipsis or a line clamp cuts short, with no
+ * title over it, is shown whole. A press, a key or a scroll hides a hint at once. A title set again later replaces the hint the next time.
  * It fades in and out as the settings window's hover hints do (`.hint`, pet.css; `.u-tip`, console/styles.css).
  */
 import { cssMs } from './motion-frames.js';
@@ -33,7 +34,14 @@ function takeTitle(el) {
   return el.dataset.tip ?? '';
 }
 
-export function mountHints(doc, { autoClose = false } = {}) {
+/** The text of an element that an ellipsis or a line clamp cuts short; empty for any other. */
+function cutTextOf(el) {
+  const style = el.ownerDocument.defaultView.getComputedStyle(el);
+  if (style.textOverflow !== 'ellipsis' && (style.webkitLineClamp || 'none') === 'none') return '';
+  return el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 ? el.textContent.trim() : '';
+}
+
+export function mountHints(doc, { autoClose = false, cutText = false } = {}) {
   const win = doc.defaultView;
   const box = doc.createElement('div');
   box.className = 'hint';
@@ -63,15 +71,16 @@ export function mountHints(doc, { autoClose = false } = {}) {
     box.style.left = `${Math.max(EDGE, Math.min(win.innerWidth - w - EDGE, r.left + r.width / 2 - w / 2))}px`;
   };
   doc.addEventListener('pointerover', (e) => {
-    const el = e.target.closest?.('[title], [data-tip]');
+    const titled = e.target.closest?.('[title], [data-tip]'), own = titled ? takeTitle(titled) : '';
+    const cut = own || !cutText ? '' : cutTextOf(e.target), el = cut ? e.target : titled;
     if (el === current) return;
     hide(true);
     if (!el) return;
-    const text = takeTitle(el);
+    const text = own || cut;
     if (!text) return;
     current = el;
     timer = win.setTimeout(() => show(el, text), DELAY_MS);
   });
   doc.addEventListener('pointerout', (e) => { if (current && !current.contains(e.relatedTarget)) hide(true); });
-  doc.addEventListener('pointerdown', () => hide(false), true);
+  for (const type of ['pointerdown', 'keydown', 'wheel', 'scroll']) doc.addEventListener(type, () => hide(false), { capture: true, passive: true });
 }

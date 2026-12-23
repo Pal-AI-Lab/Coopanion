@@ -5,6 +5,7 @@
  * 这一版不做个性化：每个用户看到的货架相同，只由市场列表、下载统计与编辑内容(editorial.ts)决定。
  * 页面和榜单类型记在路由里(`section`、`chart`),返回与刷新都回到原处。
  */
+import { backButton } from '../../../../base/ui/back.ts';
 import { icon, type ConsoleIconName } from '../../../../base/ui/icons.ts';
 import { motionLevel } from '../../../../base/motion.ts';
 import type { FeatureContext } from '../../feature.ts';
@@ -927,9 +928,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const keep = page.scrollTop;
     const content = ui.h('div', 'sf-category-page');
     const head = ui.h('div', 'sf-page-head');
-    const back = ui.h('button', 'pagetitle-back') as HTMLButtonElement; back.type = 'button';
-    back.title = S.backToCategories; back.setAttribute('aria-label', S.backToCategories); back.append(icon(doc, 'arrow-left'));
-    back.addEventListener('click', () => go('categories'), { signal });
+    const back = backButton(doc, signal, S.backToCategories, () => go('categories'));
     head.append(back, ui.h('h2', 'sf-page-title', categoryEntry(id)?.label ?? ''));
     content.append(head);
     page.replaceChildren(content);

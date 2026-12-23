@@ -1046,9 +1046,28 @@ describe('chat page', () => {
     const problems = async () => (await (await fetch(`${origin(world)}/api/figures/status`)).json() as { problems: unknown[] }).problems;
 
     page.send({ t: 'figure', id: 'robot', ok: false, reason: 'broken' });
-    await expect.poll(problems).toEqual([{ dir: 'robot', reason: 'broken' }]);
+    await expect.poll(problems).toEqual([{ dir: 'robot', reason: 'broken', pack: 'robot' }]);
     page.send({ t: 'figure', id: 'robot', scheme: '', ok: true });
     await expect.poll(problems).toEqual([]);
+  });
+
+  it('shows what a pack that did not load looks like, and none of its other files', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'packs-'));
+    for (const [dir, thumb] of [['newer', 'thumb.png'], ['sly', 'figure.js'], ['outside', '../newer/thumb.png']] as const) {
+      mkdirSync(join(root, dir));
+      writeFileSync(join(root, dir, 'figure.json'), JSON.stringify({ manifest: 2, api: 99, name: { zh: '新机器人' }, author: 'Ferrite', thumb }));
+      writeFileSync(join(root, dir, 'thumb.png'), 'picture');
+      writeFileSync(join(root, dir, 'figure.js'), 'code');
+    }
+    mkdirSync(join(root, 'empty'));
+    const { world } = await mounted(undefined, { packRoots: () => [root] });
+    const { problems } = await (await fetch(`${origin(world)}/api/figures/status`)).json() as { problems: Array<{ dir: string; thumb: string | null }> };
+    const seen = (dir: string) => problems.find((p) => p.dir === dir)!;
+    expect(seen('newer')).toMatchObject({ name: { zh: '新机器人' }, author: 'Ferrite', source: 'imported', reason: expect.stringContaining('99') });
+    expect(await (await fetch(origin(world) + seen('newer').thumb)).text()).toBe('picture');
+    expect((await fetch(origin(world) + seen('sly').thumb)).status).toBe(404);
+    expect(seen('outside').thumb).toBeNull();
+    expect(seen('empty')).toMatchObject({ name: null, thumb: null });
   });
 
   it('an interrupt stops pet_move_to where the pet stands', async () => {

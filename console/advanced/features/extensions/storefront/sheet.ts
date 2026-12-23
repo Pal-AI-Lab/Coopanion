@@ -2,7 +2,7 @@
  * 盖在页面区上面的整页(文章和扩展详情共用):白底的一层，左上角一个返回按钮，内容在中间一栏。
  * 进场时底色原地渐显、内容从下面升上来；退场时底色淡出、内容往下落。样式在 storefront.css 的 `.sf-reader`。
  */
-import { icon } from '../../../../base/ui/icons.ts';
+import { backButton } from '../../../../base/ui/back.ts';
 import { motionLevel } from '../../../../base/motion.ts';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { S } from './strings.ts';
@@ -52,10 +52,9 @@ function sheetOut(win: Window, sheet: HTMLElement): Animation | undefined {
 /** 停在左上角的返回按钮那一行(`.sf-reader-bar`)。 */
 function backBar(doc: Document, signal: AbortSignal, onBack: () => void) {
   const bar = doc.createElement('div'); bar.className = 'sf-reader-bar';
-  const back = doc.createElement('button'); back.type = 'button'; back.className = 'sf-reader-back'; back.setAttribute('aria-label', S.back);
+  const back = backButton(doc, signal, S.back, onBack); back.classList.add('sf-reader-back');
   const label = doc.createElement('span'); label.className = 'sf-reader-back-label'; label.textContent = S.back;
-  back.append(icon(doc, 'chevron-left'), label);
-  back.addEventListener('click', onBack, { signal });
+  back.append(label);
   bar.append(back);
   return bar;
 }

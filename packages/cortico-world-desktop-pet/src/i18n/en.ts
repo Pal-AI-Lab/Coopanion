@@ -197,6 +197,31 @@ const en: PetText = {
     failed: (why: string) => `Could not delete it: ${why}`,
   },
 
+  /** What a figure pack holds: all it tells Coo, and the facts of the package */
+  packInfo: {
+    about: 'Looks and character',
+    words: 'Words',
+    word: (names: string, kind: string, seconds: number, about: string) => `${names} (${kind}, ${seconds} s): ${about}`,
+    motion: 'motion',
+    expression: 'expression',
+    moves: 'Places it can go',
+    parts: 'Body parts',
+    axes: 'Dress-up',
+    named: (name: string, about: string) => `${name}: ${about}`,
+    param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
+    sep: ', ',
+    version: 'Version',
+    format: 'Format version',
+    author: 'Author',
+    license: 'License',
+    noLicense: 'Not stated',
+    credits: 'Credits',
+    sounds: 'Sounds',
+    needs: 'Desktop data it reads',
+    needsWindows: 'Position and size of other windows',
+    needsNothing: 'None',
+  },
+
   /** The bubble in which the pet asks the person's consent to a change of settings: the question, its three buttons, and how each change is said */
   consent: {
     question: (items: string[]) => `Can I ${items.join(', ')}?`,
@@ -348,7 +373,6 @@ const en: PetText = {
     runtime: 'Window runtime',
     install: 'Install',
     dress: 'Dress up',
-    dressHint: 'Changes are saved at once and reach the pet window',
     connected: 'Connected',
     starting: 'Starting',
     cannotOpen: 'Cannot open',

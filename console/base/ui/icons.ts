@@ -50,7 +50,6 @@ export type ConsoleIconName =
   | 'sidebar'
   | 'update'
   | 'warning'
-  | 'arrow-left'
   | 'arrow-up'
   | 'arrow-down'
   | 'replace'
@@ -326,10 +325,6 @@ const SHAPES: Readonly<Record<ConsoleIconName, readonly Shape[]>> = {
     ['circle', { cx: '5', cy: '12', r: '1' }],
     ['circle', { cx: '12', cy: '12', r: '1' }],
     ['circle', { cx: '19', cy: '12', r: '1' }],
-  ],
-  'arrow-left': [
-    ['path', { d: 'M19 12H5' }],
-    ['path', { d: 'm11 6-6 6 6 6' }],
   ],
   'arrow-up': [['path', { d: 'm5 12 7-7 7 7M12 19V5' }]],
   /** 外链：在新窗口打开 */

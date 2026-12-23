@@ -2,7 +2,8 @@
  * Saved looks (src/config.ts `SavedLook`): read at `GET /api/looks` and written whole through `POST /api/looks`.
  * The dressing page saves, renames and removes them; the look wheel over the pet switches between them.
  */
-import { PALETTES, mini, normalizeSkin } from './coo/coo.js';
+import { mini, normalizeSkin, skinVars } from './coo/coo.js';
+import { picksOf } from './picks.js';
 
 /** Resolves to the saved looks, or null when they could not be read. */
 export const fetchLooks = () => fetch('/api/looks').then((r) => (r.ok ? r.json() : null)).then((l) => (Array.isArray(l) ? l : null)).catch(() => null);
@@ -20,23 +21,14 @@ function lookKey(raw) {
 }
 export const sameLook = (a, b) => lookKey(a) === lookKey(b);
 
-/** The option of each axis a pack's `scheme` picks: a preset id, or the options joined by `-` in axis order. */
-function picksOf(pack, scheme) {
-  const preset = pack.presets?.find((p) => p.id === scheme);
-  const parts = (scheme || '').split('-');
-  return (pack.axes ?? []).map((a, i) => (preset ? preset.pick?.[a.id] : parts[i]));
-}
-
 /**
  * The picture of a pack's pick: the thumb of the last axis whose pick differs from the pack's first preset (an
  * outfit changed shows the outfit, a palette changed the palette), else the first axis's; the pack's own without one.
  */
 function packThumb(pack, scheme) {
-  const axes = pack.axes ?? [];
-  const picks = picksOf(pack, scheme), base = picksOf(pack, pack.presets?.[0]?.id);
-  let i = axes.length - 1;
-  while (i > 0 && picks[i] === base[i]) i--;
-  return axes[i]?.options.find((o) => o.id === picks[i])?.thumb ?? pack.thumb ?? null;
+  const { axes } = pack, picks = picksOf(pack, scheme), base = picksOf(pack, pack.presets[0]?.id);
+  const axis = axes.findLast((a) => picks[a.id] !== base[a.id]) ?? axes[0];
+  return axis?.options.find((o) => o.id === picks[axis.id])?.thumb ?? pack.thumb ?? null;
 }
 
 const escAttr = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -58,9 +50,7 @@ export function lookPicture(skin, packs, dark, scale) {
   const s = normalizeSkin(skin);
   let pic = '';
   if (!s.figure || s.figure === 'coo') {
-    const p = PALETTES.find((x) => x.id === s.palette) ?? PALETTES[0];
-    const [ink, eye] = dark ? p.d : p.l;
-    pic = `<svg viewBox="18 18 220 220" aria-hidden="true" style="--skin-ink:${ink};--skin-eye:${eye}">${mini('neutral', s)}</svg>`;
+    pic = `<svg viewBox="18 18 220 220" aria-hidden="true" style="${skinVars(s, dark)}">${mini('neutral', s)}</svg>`;
   } else {
     const pack = packs?.find((p) => p.id === s.figure);
     const thumb = pack && packThumb(pack, s.scheme);

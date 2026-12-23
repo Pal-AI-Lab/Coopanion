@@ -60,6 +60,7 @@ import { Cua } from './cua/cua.ts';
 import { CUA_OFF_TOOL_DECLS } from './cua/tools.ts';
 import type { Answer } from './cua/engine-ipc.ts';
 import { PackImporter } from './pack-import.ts';
+import { packInfo, type PackInfo } from './pack-info.ts';
 import { dressTable, planSettings, sayScale, type SettingChange } from './self.ts';
 import { FIREWORKS_WORD, MODEL_TEXT, type ModelLanguage, type ModelText, type NoPortrait } from './model-text.ts';
 
@@ -571,6 +572,9 @@ export class DesktopPetWorld implements World {
       packs: () => this.packs(),
       packProblems: () => this.packProblemsNow(),
       importer: this.importer ?? undefined,
+      removable: (pack) => this.importer?.removable(pack) ?? false,
+      removePack: (id) => this.removePack(id),
+      packInfo: (id) => this.packInfo(id),
       language: () => this.appLanguage,
       text: () => this.ui,
       overlay: () => this.cfg.window.exportOverlay,
@@ -616,6 +620,21 @@ export class DesktopPetWorld implements World {
       if (!this.packProblems.has(line)) { this.packProblems.add(line); this.log?.warn(line); }
     }
     return scan;
+  }
+
+  /** Uninstalls the pack `id`; the pet wearing it changes to Coo, and the pages ask for the packs again. */
+  private async removePack(id: string): Promise<{ removed: string } | { error: string }> {
+    const out = await this.importer?.remove(id) ?? { error: this.ui.removing.notInstalled(id) };
+    if ('error' in out) return out;
+    if (this.cfg.skin.figure === id) this.saveSkin({ ...this.cfg.skin, figure: COO });
+    this.server.broadcast({ t: 'figures' });
+    return out;
+  }
+
+  /** What the installed pack `id` holds. */
+  private packInfo(id: string): PackInfo | null {
+    const pack = this.packs().find((p) => p.id === id);
+    return pack ? packInfo(pack.manifest, this.appLanguage) : null;
   }
 
   /** What the scan found wrong, then the packs that scanned well and would not run on the pet page. */
@@ -1057,6 +1076,8 @@ export class DesktopPetWorld implements World {
       cua: this.cuaButton(),
       doubleClickChat: this.cfg.doubleClickChat,
       scale: this.cfg.window.scale,
+      // the dressing page puts another figure on at the size it last had
+      figureScales: this.cfg.figureScales,
       bubbleSize: this.cfg.window.bubbleSize,
       fontSize: this.cfg.window.fontSize,
       bubbleSpeed: this.cfg.window.bubbleSpeed,

@@ -567,7 +567,7 @@ body.desk .floor{display:none}
    settings window's (console/styles.css .u-tip.hover-hint): fading in over 120 ms and out over 120 ms (hints.js LEAVE_MS) */
 .hint{position:fixed; z-index:130; pointer-events:none; box-sizing:border-box; width:max-content; max-width:min(280px, calc(100vw - 16px));
   background:var(--sheen), var(--glass); border:1px solid var(--line); border-radius:8px; padding:5px 9px; box-shadow:0 6px 18px -8px var(--shadow, rgba(0,0,0,.3));
-  font-size:12px; line-height:1.45; color:var(--text); overflow-wrap:anywhere; animation:hint-in 120ms ease-out}
+  font-size:12px; line-height:1.45; color:var(--text); white-space:pre-line; overflow-wrap:anywhere; animation:hint-in 120ms ease-out}
 .hint[hidden]{display:none}
 .hint.leaving{animation:hint-out var(--hint-out) ease-in forwards}
 @keyframes hint-in{from{opacity:0}}

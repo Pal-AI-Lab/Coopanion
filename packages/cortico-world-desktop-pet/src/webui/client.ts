@@ -2,7 +2,7 @@ import { actionProblem, listProblem } from '../../../../shared/ui/problem.ts';
 /**
  * Console panels for the desktop pet: `alarms` (alarms.ts), `pet` (window, dressing, window runtime) and `voice`
  * (microphone and talk key, recognition engine with the FunASR or Whisper model download or the transcription
- * service's settings (api-rows.ts), recording, recognized lines; rows in rows.ts). Data goes
+ * service's settings (api-rows.ts), recording, recognized lines), their rows in rows.ts. Data goes
  * through `ctx.invoke`, the level meter through `ctx.stream('voice')`. Text is the World's table
  * (src/i18n) for the console's language.
  */
@@ -11,8 +11,8 @@ import { petText } from '../i18n/index.ts';
 import { describeHostReason, type HostReason } from '../host-reason.ts';
 import { captureKey, PRESSES, splitTaps, withTaps } from './key-capture.ts';
 import { apiRows, type ApiState } from './api-rows.ts';
-import { dotClass, settingRow, sideNote, stateTag, switchInput, type Tone } from './rows.ts';
-import { hostFrameDressDialogs } from './dress-dialog.ts';
+import { settingRow, sideNote, stateTag, switchInput, type Note, type Tone } from './rows.ts';
+import { hostDressFrame } from './dress-frame.ts';
 import { alarmsPanel } from './alarms.ts';
 import './style.css';
 
@@ -64,27 +64,6 @@ const MB = (n: number) => `${Math.round(n / 1048576)} MB`;
 const progress = (a: Artifact) => (a.total ? `${Math.round((a.done / a.total) * 100)}%` : MB(a.done));
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-/** A status line: the state, its detail cut to two lines, and the actions. */
-function statusRow(ctx: WebUiPanelContext, name: string) {
-  const { ui } = ctx;
-  const row = ui.h('div', 'mountrow');
-  const dot = ui.h('span', 'navdot');
-  const state = ui.h('span', 'mstate', '—');
-  const detail = ui.h('span', 'mdetail');
-  const acts = ui.h('span', 'macts');
-  row.append(dot, ui.h('span', 'mname', name), state, detail, acts);
-  return {
-    row, acts,
-    set(text: string, tone: Tone, more = '') {
-      state.textContent = text;
-      detail.textContent = more;
-      // cut with an ellipsis where the row is short of room: the whole line on hover
-      detail.title = more;
-      dot.className = dotClass(tone);
-    },
-  };
-}
-
 /** A card without a heading: the tab above it already names the page. */
 function untitledSheet(ui: WebUiPanelContext['ui']): { el: HTMLElement; body: HTMLElement } {
   const el = ui.h('div', 'sheet tabbed pet-untitled');
@@ -105,25 +84,26 @@ const petPanel: WebUiPanel = {
     root.prepend(msg);
     card.el.hidden = true;
 
-    const win = statusRow(ctx, t.window);
-    const btnOpen = ui.button(t.openWindow, { size: 'sm', variant: 'primary' });
+    // the button for what the window can do now
+    const winRow = settingRow(ui, t.window);
+    const winState = stateTag(ui);
+    const btnOpen = ui.button(t.openWindow, { size: 'sm' });
     const btnClose = ui.button(t.closeWindow, { size: 'sm' });
-    win.acts.append(btnClose, btnOpen);
+    winRow.add(winState.el, btnOpen, btnClose);
 
-    const rt = statusRow(ctx, t.runtime);
-    const btnInstall = ui.button(t.install, { size: 'sm', variant: 'primary' });
-    rt.acts.append(btnInstall);
+    const runtimeRow = settingRow(ui, t.runtime);
+    const runtimeState = stateTag(ui);
+    const btnInstall = ui.button(t.install, { size: 'sm' });
+    runtimeRow.add(runtimeState.el, btnInstall);
+    for (const b of [btnOpen, btnClose, btnInstall]) b.classList.add('pet-action');
+    s.append(winRow.row, runtimeRow.row);
 
-    const dress = ui.sheet({ title: t.dress, desc: t.dressHint });
+    const dress = ui.sheet({ title: t.dress });
     root.appendChild(dress.el);
-    const frameWrap = ui.h('div', 'pet-dressframe');
-    const frame = ui.h('iframe');
+    const frame = ui.h('iframe', 'pet-dressframe');
     frame.title = t.dress;
-    hostFrameDressDialogs({ doc: root.ownerDocument, host: root.ownerDocument.body, signal: ctx.signal }, frame);
-    frameWrap.append(frame);
-    dress.body.append(frameWrap);
-
-    s.append(win.row, rt.row);
+    hostDressFrame({ doc: root.ownerDocument, host: root.ownerDocument.body, signal: ctx.signal }, frame);
+    dress.body.append(frame);
     dress.el.hidden = true;
 
     let st: PetState | null = null;
@@ -131,18 +111,20 @@ const petPanel: WebUiPanel = {
       st = next;
       card.el.hidden = dress.el.hidden = false;
       msg.replaceChildren();
-      const w = next.window;
-      if (next.inWindow) win.set(t.connected, 'on');
-      else if (w?.phase === 'running') win.set(t.starting, 'busy');
-      else win.set(w?.phase === 'missing' || w?.phase === 'error' ? t.cannotOpen : t.notOpen, w?.phase === 'missing' || w?.phase === 'error' ? 'bad' : 'off', w?.reason ? describeHostReason(petText(ctx.language).windowReason, w.reason) : '');
-      btnOpen.disabled = w?.phase === 'running';
-      btnClose.disabled = w?.phase !== 'running';
+      const w = next.window, running = w?.phase === 'running', failed = w?.phase === 'missing' || w?.phase === 'error';
+      if (next.inWindow) winState.set(t.connected, 'on');
+      else if (running) winState.set(t.starting, 'busy');
+      else winState.set(failed ? t.cannotOpen : t.notOpen, failed ? 'bad' : 'off');
+      winRow.note(!next.inWindow && !running && w?.reason ? { text: describeHostReason(petText(ctx.language).windowReason, w.reason), tone: failed ? 'bad' : undefined } : '');
+      btnOpen.hidden = running;
+      btnClose.hidden = !running;
       const e = next.electron;
-      if (w?.source && w.source !== e.path && e.phase !== 'ready') rt.set(t.external, 'on', w.source);
-      else if (e.phase === 'ready') rt.set(t.installed, 'on', e.path);
-      else if (e.phase === 'working') rt.set(t.downloading(progress(e)), 'busy', e.detail ?? '');
-      else if (e.phase === 'error') rt.set(t.installFailed, 'bad', e.detail ?? '');
-      else rt.set(e.supported ? t.notInstalled : t.noBuild, 'off', e.supported ? t.electronSize : '');
+      const runtime = (words: string, tone: Tone, note: Note = '') => { runtimeState.set(words, tone); runtimeRow.note(note); };
+      if (w?.source && w.source !== e.path && e.phase !== 'ready') runtime(t.external, 'on', { text: w.source, clip: true });
+      else if (e.phase === 'ready') runtime(t.installed, 'on', { text: e.path, clip: true });
+      else if (e.phase === 'working') runtime(t.downloading(progress(e)), 'busy', e.detail ?? '');
+      else if (e.phase === 'error') runtime(t.installFailed, 'bad', { text: e.detail ?? '', tone: 'bad' });
+      else runtime(e.supported ? t.notInstalled : t.noBuild, 'off', e.supported ? t.electronSize : '');
       btnInstall.hidden = e.phase === 'ready' || !e.supported;
       btnInstall.disabled = e.phase === 'working';
       if (next.dressUrl && frame.dataset.src !== next.dressUrl) {

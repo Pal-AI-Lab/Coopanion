@@ -10,30 +10,28 @@
 </head>
 <body class="dress-page">
 <main>
-  <div class="preview" id="preview" data-i18n-label="dress.preview">
-    <div class="floor" id="floor" aria-hidden="true"></div>
-    <div class="figure-layer" id="figureLayer"></div>
-    <button type="button" class="cover" id="cover" hidden>
-      <img id="coverImage" alt="">
-      <span class="cover-play"><span class="cover-icon" aria-hidden="true"></span><span data-i18n="dress.livePreview"></span></span>
-    </button>
-    <div class="corner">
-      <p class="saved" id="saved" aria-live="polite"></p>
-      <button type="button" class="save-look" id="updateLook" hidden></button>
-      <button type="button" class="save-look" id="saveLook"></button>
+  <div class="scene" id="preview">
+    <div class="floor" aria-hidden="true"></div>
+    <div class="podium" aria-hidden="true"></div>
+    <div class="spot" id="spot" role="group" data-i18n-label="dress.preview">
+      <div class="figure-layer" id="figureLayer"></div>
+      <button type="button" class="cover" id="cover" hidden>
+        <img id="coverImage" alt="">
+        <span class="cover-play"><span class="cover-icon" aria-hidden="true"></span><span data-i18n="dress.livePreview"></span></span>
+      </button>
     </div>
+    <div class="stage-tools" id="stageTools"></div>
+    <div class="stage-tools look-tools" id="lookTools"></div>
+    <p class="said" id="said" role="status"></p>
+    <div class="size" id="size"><span class="size-label" data-i18n="dress.size"></span></div>
+    <div class="acts look-acts" id="acts"></div>
+    <nav class="parts" id="parts" data-i18n-label="dress.tabDress"></nav>
+    <section class="pop" id="pop"><div class="panel" id="panel" tabindex="-1"></div></section>
   </div>
-  <div class="dress" id="dress">
-    <h2 class="section-head first" id="lbLooks" data-i18n="looks.title"></h2><div class="slot looks" id="optLooks" role="group" aria-labelledby="lbLooks"></div>
-    <h2 class="section-head" data-i18n="dress.custom"></h2>
-    <div class="row-label" id="lbFigure" data-i18n="dress.figure"></div><div class="slot" id="optFigure" role="group" aria-labelledby="lbFigure"></div>
-    <div class="row-label" id="lbSize" data-i18n="dress.size"></div><div class="slot size" id="optSize"></div>
-    <div class="row-label coo-only" id="lbPalette" data-i18n="dress.palette"></div><div class="slot coo-only" id="optPalette" role="group" aria-labelledby="lbPalette"></div>
-    <div class="row-label coo-only" id="lbHead" data-i18n="dress.head"></div><div class="slot coo-only" id="optHead" role="group" aria-labelledby="lbHead"></div>
-    <div class="row-label coo-only" id="lbSide" data-i18n="dress.side"></div><div class="slot coo-only" id="optSide" role="group" aria-labelledby="lbSide"></div>
-    <div class="row-label coo-only" id="lbGlasses" data-i18n="dress.glasses"></div><div class="slot coo-only" id="optGlasses" role="group" aria-labelledby="lbGlasses"></div>
-    <div class="row-label coo-only" id="lbNeck" data-i18n="dress.neck"></div><div class="slot coo-only" id="optNeck" role="group" aria-labelledby="lbNeck"></div>
-  </div>
+  <footer class="shelf">
+    <h2 class="shelf-title" id="looksTitle" data-i18n="dress.tabLooks"></h2>
+    <div class="shelf-strip" id="looksStrip"><div class="shelf-looks" id="looks" role="group" aria-labelledby="looksTitle"></div></div>
+  </footer>
 </main>
 <div class="drop-hint" id="dropHint" hidden><p data-i18n="dress.dropHint"></p></div>
 <script type="module" src="/web/dress.js"></script>

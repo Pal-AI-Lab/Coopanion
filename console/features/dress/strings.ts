@@ -11,11 +11,17 @@ import { S as ru } from './strings.ru.ts';
 
 const zh = {
   nav: '装扮',
+  mine: '我的装扮',
+  workshop: '创意工坊',
+  workshopSoon: '功能即将开放，敬请期待',
   noPet: '桌宠尚未就绪，请稍后再试。',
 };
 
 export const en: typeof zh = {
   nav: 'Dress up',
+  mine: 'My looks',
+  workshop: 'Workshop',
+  workshopSoon: 'Coming soon. Stay tuned!',
   noPet: 'The pet is not ready yet. Try again in a moment.',
 };
 

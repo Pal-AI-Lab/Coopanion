@@ -1482,13 +1482,13 @@ describe('World library and catalog', () => {
     expect(current()).toBe(1); expect(shown()).toEqual(['sf-page sf-categories']);
     expect(ctx.router.route.query.category).toBe('game');
     const head = root.querySelector('.sf-category-page > .sf-page-head');
-    expect(head.querySelector('.pagetitle-back').getAttribute('aria-label')).toBe('返回分类');
+    expect(head.querySelector('.back-button').getAttribute('aria-label')).toBe('返回分类');
     expect(head.querySelector('.sf-page-title').textContent).toBe('玩游戏');
     expect(root.querySelector('.sf-category-page .sf-hero')).toBe(null);
     expect([...root.querySelectorAll('.sf-category-page .sf-shelf-title')].map(title => title.textContent)).toEqual(['热门', '上升最快', '新品']);
     // Only the category's packages.
     expect(new Set([...root.querySelectorAll('.sf-category-page .sf-lockup-name')].map(name => name.textContent))).toEqual(new Set(['甲扩展']));
-    head.querySelector('.pagetitle-back').click();
+    head.querySelector('.back-button').click();
     window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     expect(ctx.router.route.query.category).toBeUndefined();
     expect(root.querySelector('.sf-category-page')).toBe(null);

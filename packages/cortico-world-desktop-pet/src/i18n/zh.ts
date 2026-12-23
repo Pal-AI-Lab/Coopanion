@@ -195,6 +195,31 @@ export default {
     failed: (why: string) => `没能删除：${why}`,
   },
 
+  /** 形象包里有什么：告诉 Coo 的全部文字，和包本身的信息 */
+  packInfo: {
+    about: '长相与性格',
+    words: '词汇',
+    word: (names: string, kind: string, seconds: number, about: string) => `${names}（${kind}、${seconds} 秒）：${about}`,
+    motion: '动作',
+    expression: '表情',
+    moves: '移动目标',
+    parts: '身体部位',
+    axes: '打扮',
+    named: (name: string, about: string) => `${name}：${about}`,
+    param: (id: string, min: number, max: number, about: string) => `${id}（${min}–${max}）：${about}`,
+    sep: '、',
+    version: '版本',
+    format: '格式版本',
+    author: '作者',
+    license: '许可证',
+    noLicense: '未写明',
+    credits: '署名',
+    sounds: '音效数量',
+    needs: '读取的桌面信息',
+    needsWindows: '其他窗口的位置和大小',
+    needsNothing: '无',
+  },
+
   /** 桌宠想改设置、要先征得同意时的气泡:问句、三个按钮,以及每项改动的说法 */
   consent: {
     question: (items: string[]) => `我想${items.join('、')}，可以吗？`,
@@ -346,7 +371,6 @@ export default {
     runtime: '窗口运行时',
     install: '安装',
     dress: '装扮',
-    dressHint: '改动会立刻保存，并同步到桌宠窗口',
     connected: '已连接',
     starting: '启动中',
     cannotOpen: '无法打开',

@@ -1,7 +1,7 @@
-.pet-dressframe{border:1px solid var(--line, #e2dfe8); border-radius:12px; overflow:hidden; height:640px}
-.pet-dressframe iframe{width:100%; height:100%; border:0; display:block; background:transparent}
+/* the dressing page, as on the settings window's 装扮 page (console features/dress/dress.css .companion-dressframe) */
+.pet-dressframe{display:block; width:calc(100% + 56px); height:clamp(600px, 74vh, 790px); margin:12px -28px 0; border:0; background:transparent}
 
-/* The voice panel's rows (rows.ts), measured as the settings window's 习惯 page (console home.css .companion-row):
+/* The pet and voice panels' rows (rows.ts), measured as the settings window's 习惯 page (console home.css .companion-row):
    the name in the left column on the baseline of the first control's text. */
 .pet-row{display:grid; grid-template-columns:120px minmax(0, 1fr); gap:12px; align-items:baseline; padding:12px 0}
 .pet-label{font-size:14px; line-height:1.6; color:var(--ink-soft, #5c5c60); word-break:keep-all; overflow-wrap:anywhere}
