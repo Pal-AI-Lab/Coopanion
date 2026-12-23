@@ -24,6 +24,8 @@ interface SayReceipt {
   dropped: string[];
   /** Images shown with it on the chat page. */
   images: number;
+  /** What was seen of someone being at the computer (companion/presence.ts), or ''. */
+  seen: string;
 }
 
 interface AskReceipt {
@@ -126,6 +128,7 @@ const zh = {
     + (r.chatOpen ? '对话页开着,这段也显示在那里。' : '')
     + (r.images ? `附带的 ${r.images} 张图片只显示在对话页。` : '')
     + (r.replaced !== null ? `替换了还没回答的提问「${r.replaced}」。` : '')
+    + r.seen
     + (r.dropped.length ? `\n[执行参数] 当前形象的词表里没有这些标记,已略过:${r.dropped.join('、')}。` : ''),
 
   /** `pet_say` with images and an empty script. */
@@ -274,6 +277,7 @@ const en: typeof zh = {
     r.chatOpen ? 'The chat page is open and shows it too.' : '',
     r.images ? `The ${r.images} image${r.images > 1 ? 's' : ''} with it show only on the chat page.` : '',
     r.replaced !== null ? `Replaced the unanswered question "${r.replaced}".` : '',
+    r.seen,
   ].filter(Boolean).join(' ')
     + (r.dropped.length ? `\n[arguments] These markers are not in the current figure's vocabulary and were skipped: ${r.dropped.join(', ')}.` : ''),
 
