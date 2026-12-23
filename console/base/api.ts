@@ -4,7 +4,7 @@
  * `error` when it gave one; an abort is thrown as it is. An empty success is null.
  */
 import type { WebUiManifest } from 'cortico/web/shared/webui-protocol.ts';
-import type { PathPickerOptions } from 'cortico/web/shared/path-picker.ts';
+import type { PathPickerRequest } from 'cortico/web/shared/path-picker.ts';
 import { languageHeaders } from './language.ts';
 import { AUTH_HEADER, ConsoleInvokeError, panelRoute } from './protocol.ts';
 import { S } from './strings.ts';
@@ -127,9 +127,12 @@ export async function invokePanelBinary(pageId: string, panelId: string, method:
   }, opts));
 }
 
-/** Opens a path picker on the machine that runs Core (`POST /api/path-picker`); null when it was cancelled. */
-export async function pickPath(options: PathPickerOptions, opts?: RequestOptions): Promise<string | null> {
-  return (await post<{ path: string | null }>('/api/path-picker', options, opts)).path;
+/**
+ * Opens a path picker (`POST /api/path-picker`); null when it was cancelled. It opens on the machine that runs Core, or
+ * on the device a World is installed on when `page` is that World's page.
+ */
+export async function pickPath(request: PathPickerRequest, opts?: RequestOptions): Promise<string | null> {
+  return (await post<{ path: string | null }>('/api/path-picker', request, opts)).path;
 }
 
 /** Every page's declaration (`GET /api/webui/manifest`). */

@@ -133,6 +133,9 @@ const zh = {
   install: '安装',
   alreadyInstalled: '已安装',
   notInstalled: '未安装',
+  /** The package of a World on another device (`device` is its name). */
+  onDevice: (device: string) => `装在「${device}」`,
+  onDeviceNote: '更新和卸载请在那台设备上操作。',
 
   npm: '从 npm 安装',
   local: '从本机目录安装',
@@ -360,6 +363,8 @@ export const en: typeof zh = {
   install: 'Install',
   alreadyInstalled: 'Installed',
   notInstalled: 'Not installed',
+  onDevice: (device: string) => `Installed on ${device}`,
+  onDeviceNote: 'Update or uninstall it on that device.',
 
   npm: 'From npm',
   local: 'From a local directory',

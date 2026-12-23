@@ -105,6 +105,8 @@ function stub(over = {}) {
     else if (u === '/api/worlds') { status = over.worldStatus ?? 200; body = status === 200 ? { worlds: over.worlds ?? [{ id: 'alpha', label: '甲扩展', status: 'active', visible: true }, { id: 'builtin', label: 'Builtin', status: 'inactive' }] } : { error: 'Environment file missing' }; }
     else if (u === '/api/capabilities') body = { capabilities: { worlds: true, extensions: true } };
     else if (u === '/api/webui/manifest') body = { protocolVersion: CONSOLE_PROTOCOL_VERSION, framework: {}, providers: over.pages ?? [] };
+    else if (u === '/api/link') body = { enabled: true, port: 1, listening: true, addresses: [], pairing: false, hubs: [], worlds: over.linked ?? [] };
+    else if (u.startsWith('/api/link/worlds/') && u.endsWith('/remove')) { status = over.takeOffStatus ?? 200; if (status === 200) over.onTakeOff?.(u); body = status === 200 ? { ok: true } : { error: '磁盘已满' }; }
     else if (u === '/api/worlds/visibility') body = { driftedWorlds: over.driftedWorlds ?? [] };
     else if (u === '/api/providers') body = { scope: 'test-provider-tabs', active: over.active ?? '', providers: over.providers ?? [] };
     else if (u.startsWith('/api/providers/') && u.endsWith('/delete')) { over.onDelete?.(u); body = { ok: true }; }
@@ -263,6 +265,36 @@ it('opens a World page\'s details as a page in its panels\' place, cancels one s
   expect(sheet().hidden).toBe(true);
   expect(root.hasAttribute('data-extension-detail')).toBe(false);
   expect(root.querySelector('.panelslot input').value).toBe('Unsubmitted settings');
+});
+/** The World page of `page`, with its info button pressed. */
+async function openInfo(page) {
+  const { ctx, root, lifecycle } = mkCtx();
+  lives.push(lifecycle);
+  const host = new ConsolePageHost({
+    doc: document, root, overlayHost: document.body, router: ctx.router,
+    fetchManifest: async () => ({
+      protocolVersion: CONSOLE_PROTOCOL_VERSION, framework: { capabilities: { extensions: true, link: true } },
+      providers: [{ kind: 'world', availability: 'active', panels: [{ id: 'main', title: 'Main' }], ...page }],
+    }),
+    loader: { resolvePanel: async () => ({ mount() {} }), useStyle: () => ({ dispose() {} }) },
+    memo: { get: (_, fallback) => fallback, set() {} },
+    onError: (error) => { throw error; },
+  });
+  lifecycle.add(() => host.unmount());
+  await host.load();
+  await host.show(page.id);
+  root.querySelector('.pagetitle-identity button').click(); await flush(60);
+}
+it('opens the details of a World on another device from its own page', async () => {
+  stub({ list: { extensions: [] }, detailStatus: 404, linked: [{ id: 'handset', package: { name: 'cortico-world-handset', version: '0.4.0', displayName: '手机' }, connected: false, hub: { id: 'h1', app: 'Fixture app', device: '客厅的平板' } }] });
+  await openInfo({ id: 'world:handset', label: '手机' });
+  expect(document.querySelector('.extension-detail .extension-device').textContent).toContain(extensionStrings.onDevice('客厅的平板'));
+});
+it('shows the desktop pet as built in, with its description, though no extension list holds it', async () => {
+  stub({ list: { extensions: [] }, linked: [{ id: 'desktop-pet', package: { name: 'cortico-world-desktop-pet', version: '1.0.0', description: '住在桌面上的 Coo' }, connected: true, hub: { id: 'local', app: '', device: '' } }] });
+  await openInfo({ id: 'world:desktop-pet', label: '桌宠' });
+  expect(document.querySelector('.extension-detail').textContent).toContain('住在桌面上的 Coo');
+  expect(document.querySelector('.extension-detail-sub').textContent).toBe(extensionStrings.builtin);
 });
 
 describe('package authors', () => {
@@ -2181,6 +2213,124 @@ describe('World library and catalog', () => {
     avatar.click(); await flush();
     expect(document.querySelector('.extension-detail')).toBeNull();
     expect(order()).toEqual([...rest, first]);
+  });
+  describe('a World on another device', () => {
+    const LINKED = { worlds: true, extensions: true, worldActivation: true, worldVisibility: true, link: true, restart: true, supervised: true };
+    const linked = (over = {}) => ({ id: 'handset', package: { name: 'cortico-world-handset', version: '0.4.0', displayName: '手机', description: '让 Coo 用这部手机' }, connected: true, hub: { id: 'h1', app: 'Fixture app', device: '客厅的平板' }, ...over });
+    const HANDSET = { id: 'handset', label: '手机', status: 'active', visible: true };
+    const rowOf = root => root.querySelector('.world-blade[data-world="handset"]');
+    const go = async (ctx, query) => { ctx.router.navigate(['world'], query); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+
+    it('names the device, keeps the switches of a World added here, and leaves the uninstall to the device', async () => {
+      const { root, ctx } = await openWorlds({ list: { extensions: [] }, worlds: [HANDSET], linked: [linked()] }, LINKED);
+      await go(ctx);
+      const row = rowOf(root);
+      expect(row.querySelector('.world-place').textContent).toBe(worldStrings.onDevice('客厅的平板'));
+      expect(root.querySelector('.world-library-item img').getAttribute('src')).toBe('/api/link/worlds/handset/icon?v=0.4.0');
+      for (const slot of ['visibility', 'power']) expect(row.querySelector(`[data-slot="${slot}"]`).hasAttribute('aria-disabled')).toBe(false);
+      const remove = row.querySelector('.iobtn-remove');
+      expect(remove.getAttribute('aria-disabled')).toBe('true');
+      expect(remove.title).toBe(worldStrings.uninstallOnDevice('客厅的平板'));
+      remove.click(); await flush();
+      expect(document.querySelector('.confirm-card')).toBeNull();
+    });
+
+    it('with a Core on another machine, a World this app installed here is managed here, and one over there says where it is', async () => {
+      const pack = (name, id, place) => ({ name, spec: '^1.0.0', version: '1.0.0', installedVersion: '1.0.0', kind: 'world', webUiClient: false, loaded: true, state: 'loaded', worldId: id, label: id, place });
+      const { root, ctx } = await openWorlds({
+        list: { extensions: [pack('cortico-world-handset', 'handset', 'hub'), pack('cortico-world-far', 'far', 'core')] },
+        worlds: [{ ...HANDSET, status: 'inactive' }, { id: 'far', label: 'far', status: 'inactive', visible: true }], linked: [linked()],
+      }, LINKED);
+      await go(ctx);
+      expect(rowOf(root).querySelector('.world-place')).toBeNull();
+      expect(rowOf(root).querySelector('.iobtn-remove').getAttribute('aria-disabled')).not.toBe('true');
+      expect(root.querySelector('.world-blade[data-world="far"] .world-place').textContent).toBe(worldStrings.onCoreMachine);
+    });
+
+    it('treats the desktop pet, which the app runs beside Core, as part of the app', async () => {
+      const pet = { id: 'desktop-pet', package: { name: 'cortico-world-desktop-pet', version: '1.0.0' }, connected: false, hub: { id: 'local', app: '', device: '' } };
+      const { root, ctx } = await openWorlds({ list: { extensions: [] }, worlds: [{ id: 'desktop-pet', label: '桌宠', status: 'active', visible: true }], linked: [pet] }, LINKED);
+      await go(ctx);
+      const row = root.querySelector('.world-blade[data-world="desktop-pet"]');
+      expect(row.querySelector('.world-place')).toBeNull();
+      for (const slot of ['remove', 'visibility', 'power']) expect(row.querySelector(`[data-slot="${slot}"]`).getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('takes the World of an unconnected device off after asking, and says why when that fails', async () => {
+      const worlds = [{ ...HANDSET, status: 'inactive' }];
+      const over = { list: { extensions: [] }, worlds, linked: [linked({ connected: false })], takeOffStatus: 500, onTakeOff: () => { worlds.length = 0; over.linked = []; } };
+      const { root, ctx } = await openWorlds(over, LINKED);
+      await go(ctx);
+      const place = rowOf(root).querySelector('.world-place');
+      expect(place.textContent).toContain(worldStrings.deviceOffline);
+      expect(place.title).toBe(worldStrings.offlineNote('客厅的平板'));
+      const takeOff = async () => {
+        rowOf(root).querySelector('.iobtn-remove').click(); await flush();
+        expect(document.querySelector('.confirm-card').textContent).toContain(worldStrings.takeOffBody('客厅的平板'));
+        answer(true); await flush(100);
+      };
+      await takeOff();
+      expect(document.querySelector('.extension-problem').textContent).toContain('磁盘已满');
+      expect(rowOf(root)).not.toBeNull();
+      over.takeOffStatus = 200;
+      await takeOff();
+      expect(calls.filter(call => call.url.startsWith('/api/link/worlds/')).map(call => call.url)).toEqual(['/api/link/worlds/handset/remove', '/api/link/worlds/handset/remove']);
+      expect(rowOf(root)).toBeNull();
+    });
+
+    it('lists the World and its rail page once a device connects while the page is open', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        const over = { list: { extensions: [] }, worlds: [], linked: [] };
+        stub(over);
+        window.history.replaceState(null, '', '#/world');
+        const context = mkCtx(LINKED); lives.push(context.lifecycle);
+        const refreshNav = vi.fn(async () => {});
+        mountWorlds({ ...context.ctx, refreshNav }); await flush();
+        expect(rowOf(context.root)).toBeNull();
+        expect(refreshNav).not.toHaveBeenCalled();
+        over.worlds = [HANDSET]; over.linked = [linked()];
+        await vi.advanceTimersByTimeAsync(3000); await flush(60);
+        expect(rowOf(context.root).querySelector('.world-place')).not.toBeNull();
+        expect(refreshNav).toHaveBeenCalled();
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('marks the package on its card, in the storefront and in its details, with nothing to install here', async () => {
+      const hit = { ...HITS.hits[0], name: 'cortico-world-handset', displayName: '手机', rating: { up: 5, down: 0, comments: 0 } };
+      const detail = { ...DETAIL, name: hit.name, problems: ['这个版本装不上'] };
+      const { root, ctx } = await openWorlds({ list: { extensions: [] }, worlds: [HANDSET], linked: [linked()], hits: { hits: [hit], index: { tags: {}, categories: CATEGORIES } }, detail }, LINKED);
+      const where = extensionStrings.onDevice('客厅的平板');
+      const card = root.querySelector('.extension-market-card');
+      expect(card.classList.contains('is-installed')).toBe(true);
+      expect(card.querySelector('.extension-device').textContent).toBe(where);
+      expect(card.querySelector('.extension-get').getAttribute('aria-label')).toBe(where);
+      await go(ctx, { view: 'market', section: 'charts' });
+      const ranked = root.querySelector('.sf-rank-card');
+      expect(ranked.querySelector('.sf-rank-desc').textContent).toBe(where);
+      ranked.querySelector('.sf-rank-open').click(); await flush(60);
+      const box = document.querySelector('.extension-detail');
+      expect(box.querySelector('.extension-device').textContent).toContain(extensionStrings.onDeviceNote);
+      expect(box.querySelector('.extension-detail-sub').textContent).toBe('cortico-world-handset@0.4.0');
+      expect(box.querySelectorAll('.extension-history > div').length).toBe(2);
+      expect(box.querySelector('.extension-version-action')).toBeNull();
+      expect(box.querySelector('.extension-cta-problem')).toBeNull();
+      // the mark leads to the World's row, as an installed package's does
+      card.querySelector('.extension-get').click(); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+      expect(ctx.router.route.query.view).toBeUndefined();
+      expect(document.activeElement).toBe(rowOf(root));
+      expect(calls.some(call => call.url === '/api/extensions/install')).toBe(false);
+    });
+
+    it('shows what the device says of a package that is not published', async () => {
+      const { root, ctx } = await openWorlds({ list: { extensions: [] }, worlds: [HANDSET], linked: [linked()], detailStatus: 404 }, LINKED);
+      await go(ctx);
+      rowOf(root).querySelector('button.world-name').click(); await flush(60);
+      const box = document.querySelector('.extension-detail');
+      expect(box.querySelector('.extension-detail-name').textContent).toBe('手机');
+      expect(box.querySelector('.extension-intro').textContent).toBe('让 Coo 用这部手机');
+      expect(box.textContent).not.toContain('npm 没有这个包');
+    });
   });
   it('keeps a built-in World on and visible: its hide and power controls are greyed', async () => {
     const worlds = [{ id: 'core', label: 'Core', status: 'active', visible: true }];

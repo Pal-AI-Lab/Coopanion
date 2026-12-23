@@ -223,4 +223,6 @@ export const S: Partial<typeof en> = {
   activeChosen: '선택됨',
   activeExcluded: '제외됨',
   hiddenByExclusions: (n: number) => `${n}개 숨김`,
+  onDevice: (device: string) => `${device}에 설치됨`,
+  onDeviceNote: '업데이트와 제거는 그 기기에서 하세요.',
 };
