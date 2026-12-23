@@ -17,6 +17,8 @@ module.exports = {
   coreRestarting: (code) => `Il Core si è chiuso inaspettatamente (codice di uscita ${code}); riavvio tra 3 secondi`,
   petFailed: (times, code, logFile) => `L'animaletto si è chiuso ${times} volte in 5 minuti (codice di uscita ${code}) e non viene più riavviato. Riapri Coopanion per riavviarlo. Log: ${logFile}`,
   petRestarting: (code) => `L'animaletto si è chiuso inaspettatamente (codice di uscita ${code}); riavvio tra 3 secondi`,
+  remoteUnpaired: (core) => `Coopanion non è associato al Core su ${core}. Genera un codice di associazione nella sua pagina «Altri dispositivi», poi avvia Coopanion con:\n--core=${core} --pair=<codice>`,
+  remoteRefused: (core, detail) => `Impossibile connettersi al Core su ${core}: ${detail}`,
   coreLocked: (pid, file) => `Un altro processo${pid ? ` (PID ${pid})` : ''} sta usando i dati di Coopanion, quindi il Core non è partito. Attendi che termini o chiudilo, poi scegli «Riavvia» nel menu dell'area di notifica. File di blocco: ${file}`,
   corePortsBusy: (from, to) => `Le porte della console ${from}–${to} sono tutte occupate, quindi il Core non è partito. Forse ci sono già ${to - from + 1} copie di Coopanion aperte, oppure altri programmi usano queste porte. Chiudine una, poi scegli «Riavvia» nel menu dell'area di notifica.`,
 

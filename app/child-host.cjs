@@ -1,6 +1,6 @@
 /**
- * A Node child process of the app, started again when it exits on its own: the Core (`core-host.cjs`) and the
- * desktop pet (`pet-host.cjs`) each have one. It writes the child's output to a log file, answers the child's
+ * A Node child process of the app, started again when it exits on its own: the Core (`core-host.cjs`), or the Hub that
+ * connects to one elsewhere (`hub-host.cjs`), and the desktop pet (`pet-host.cjs`) each have one. It writes the child's output to a log file, answers the child's
  * questions about the system proxy, and stops restarting a child that keeps exiting.
  *
  * Emits `state` (`starting` / `running` / `restarting` / `stopped` / `failed`), with why when the child exited on

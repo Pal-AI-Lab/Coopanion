@@ -17,6 +17,8 @@ module.exports = {
   coreRestarting: (code) => `Core 意外結束（結束代碼 ${code}），3 秒後重新啟動`,
   petFailed: (times, code, logFile) => `桌寵程序在 5 分鐘內結束了 ${times} 次（結束代碼 ${code}），已停止重試。再次開啟 Coopanion 可以重新啟動它。記錄檔：${logFile}`,
   petRestarting: (code) => `桌寵程序意外結束（結束代碼 ${code}），3 秒後重新啟動`,
+  remoteUnpaired: (core) => `還沒有和 ${core} 的 Core 配對。在那邊的「其他裝置」頁產生配對碼，再這樣啟動 Coopanion：\n--core=${core} --pair=<配對碼>`,
+  remoteRefused: (core, detail) => `沒能連上 ${core} 的 Core：${detail}`,
   coreLocked: (pid, file) => `另一個程序${pid ? `（PID ${pid}）` : ''}正在使用 Coopanion 的資料，Core 沒有啟動。等它結束或手動結束它，再從系統匣選單選擇「重新啟動」。鎖定檔：${file}`,
   corePortsBusy: (from, to) => `控制台連接埠 ${from}–${to} 都被佔用，Core 沒有啟動。可能已經有 ${to - from + 1} 隻 Coopanion 在執行，或其他程式佔用了這些連接埠。關掉其中一隻或那個程式，再從系統匣選單選擇「重新啟動」。`,
 

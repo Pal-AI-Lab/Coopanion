@@ -242,6 +242,23 @@ Provider extensions are under **Advanced mode → Model connections → Extensio
 
 If you quit the app while an extension is being installed or uninstalled, it waits for that install or uninstall to finish before quitting.
 
+### Connecting to a Core on another machine
+
+Coo can run on a machine that is always on (a Linux server without a screen, for example) while the pet, the settings window and computer use stay on the computer in front of you. Install [Cortico](https://github.com/Pal-AI-Lab/Cortico) 0.3.0 or later on that machine, turn on connections and get a pairing code on its "Other devices" page, then start Coopanion on this computer with:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Coopanion\Coopanion.exe" --core=192.168.1.5:17790 --pair=123456
+```
+
+Once paired, `--core=` alone is enough, so it can be a shortcut. Started this way:
+
+- the conversation, Memory, model and keys are on that machine; what this computer keeps is under `remote` in the data directory, apart from your usual Coo, and the two can run at the same time;
+- a World you add from the market goes on this computer when it supports Cortico Link, and Coo runs it here; anything else goes on the Core's machine;
+- when the network drops or the Core restarts the pet stays on the desktop, and what was said meanwhile is delivered once it is back;
+- it does not update itself and cannot start at login.
+
+The connection between the two machines is not encrypted by default, and the credential from pairing gives full control of that Coo. Use it on a network you trust; across the internet, use something like Tailscale, or an HTTPS reverse proxy in front of the Core with the address written as `https://…`.
+
 ### Updates
 
 The Windows installer build and the AppImage download new versions in the background, and Coo asks whether to restart and update when one is ready. Choose **Later** and it installs when you quit. To stop automatic updates, turn off **Habits → General → Automatic updates**: Coopanion then stops checking and downloading, and an update that was already downloaded is not installed.

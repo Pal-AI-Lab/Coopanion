@@ -1,7 +1,7 @@
 /**
  * The settings window: Coopanion's own front end, which talks to Core only through the WebUI HTTP
  * API (tests/console-api.test.ts locks the routes). The Electron main process serves this build
- * under `/coopanion/` on Core's own origin (app/main.cjs), so requests and WebSockets are same-origin.
+ * under `/coopanion/` on Core's own origin (the pet package's host/settings-window.cjs), so requests and WebSockets are same-origin.
  *
  * Normal mode includes pet pages, prompts, usage, chat and World extensions with their pages.
  * Advanced mode also lists model providers, Persona, Memory and diagnostics. Manifest pages mount

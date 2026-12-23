@@ -3,12 +3,12 @@
  * Core over Cortico Link on this machine. The World runs once the Core has said to start it, and goes on, its window
  * with it, while the Core restarts: it connects again when the app says where the Core is.
  *
- * The parent (Electron main) sends `{ type: 'companion:core', core: { port, token } | null }` when the Core listens and when
+ * The parent (Electron main) sends `{ type: 'companion:core', core: { url, token } | null }` when the Core listens and when
  * it is gone, `companion:update` with the updater's step, `companion:click-through`, `companion:core-exit` with
  * the code or signal of a Core that exited unasked, and `companion:shutdown`. It gets `companion:pet-up` once this
  * process listens, and what the pet asks of the app (app/pet-host.cjs lists it).
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isLanguage, type Language } from 'cortico/core/language.ts';
@@ -31,7 +31,7 @@ const PACKAGE_DIR = join(APP_ROOT, 'node_modules', 'cortico-world-desktop-pet');
 /** After an uncaught error, how long the World gets to stop. */
 const FATAL_STOP_MS = 15_000;
 
-type CoreAddress = { port: number; token: string | null };
+type CoreAddress = { url: string; token: string | null };
 
 /** Installed extensions as reported: a package from a registry by name, anything else as `private`. The app's built-in packages are not among them. */
 function reportedExtensions(): ReportedExtension[] {
@@ -50,6 +50,8 @@ export function main(): void {
   const send = (msg: object): void => { process.send?.(msg); };
   const open = (path: string) => send({ type: 'companion:open', path });
   const deployDir = join(deploymentRoot(), DEPLOYMENT);
+  // the pet's own files are kept there also when the Core is on another machine
+  mkdirSync(deployDir, { recursive: true });
   const configFile = join(deployDir, 'config.json');
   // before the first start there is no config yet: the Core's process writes it with the system's language
   const config = existsSync(configFile) ? JSON.parse(readTextFile(configFile)) as {
@@ -108,7 +110,7 @@ export function main(): void {
   /** Ends the wait of a connection attempt made while there is no Core. */
   let coreFound: () => void = () => {};
   const files = readLinkPackage(PACKAGE_DIR);
-  const link = webSocketLink({ url: () => `ws://127.0.0.1:${core!.port}${LINK_PATH}` });
+  const link = webSocketLink({ url: () => core!.url.replace(/^http/, 'ws') + LINK_PATH });
   /** What the pet logs while the Core is away; else its lines are among the Core's. */
   const print = ({ level, area, msg, err }: LinkLog): void => {
     if (level !== 'trace' && level !== 'debug') console.log(`[${new Date().toISOString()}] ${level.toUpperCase()} ${area}: ${msg}${err ? ` ${err.stack ?? err.message}` : ''}`);
@@ -129,16 +131,17 @@ export function main(): void {
       return link();
     },
     get token() { return core?.token ?? undefined; },
-    coreUrl: () => `http://127.0.0.1:${core?.port ?? 0}`,
+    coreUrl: () => core?.url ?? '',
     dirs: { botDir: deployDir, packageDir: PACKAGE_DIR, dataDir: resolve(deployDir, config?.paths?.data ?? 'data'), repoRoot: repoRoot() },
     pickPath: (options, shown) => nativePathPicker.pick(options as PathPickerOptions, shown),
     onOfflineLog: print,
     onState: (state, detail) => {
-      if (state === 'online') pet?.coreConnection(true);
+      if (state === 'online') { send({ type: 'companion:online' }); pet?.coreConnection(true); }
       else if (state === 'offline') pet?.coreConnection(false);
       else if (state === 'rejected') {
         // it does not try again by itself; the app starts this process again, and says so when that does not help
         console.error(`the Core refused the pet: ${detail?.message}`);
+        send({ type: 'companion:refused', why: detail?.message });
         shutdown(1);
       }
     },

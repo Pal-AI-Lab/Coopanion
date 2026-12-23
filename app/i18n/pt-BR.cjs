@@ -17,6 +17,8 @@ module.exports = {
   coreRestarting: (code) => `O Core fechou inesperadamente (código de saída ${code}); reiniciando em 3 segundos`,
   petFailed: (times, code, logFile) => `O pet da área de trabalho fechou ${times} vezes em 5 minutos (código de saída ${code}) e não será mais reiniciado. Abra o Coopanion de novo para iniciá-lo. Log: ${logFile}`,
   petRestarting: (code) => `O pet da área de trabalho fechou inesperadamente (código de saída ${code}); reiniciando em 3 segundos`,
+  remoteUnpaired: (core) => `O Coopanion não está pareado com o Core em ${core}. Gere um código de pareamento na página “Outros dispositivos” dele e inicie o Coopanion com:\n--core=${core} --pair=<código>`,
+  remoteRefused: (core, detail) => `Não foi possível conectar ao Core em ${core}: ${detail}`,
   coreLocked: (pid, file) => `Outro processo${pid ? ` (PID ${pid})` : ''} está usando os dados do Coopanion, então o Core não foi iniciado. Espere ele terminar ou encerre-o e depois escolha "Reiniciar" no menu da bandeja. Arquivo de bloqueio: ${file}`,
   corePortsBusy: (from, to) => `As portas do console ${from}–${to} estão todas ocupadas, então o Core não foi iniciado. Talvez já haja ${to - from + 1} cópias do Coopanion abertas, ou outros programas estão usando essas portas. Feche um deles e depois escolha "Reiniciar" no menu da bandeja.`,
 

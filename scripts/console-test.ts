@@ -5,7 +5,7 @@
  *    directory (`coopanion-console-test/`, seeded as a new install on the first run and kept
  *    after that), telemetry off, and the desktop pet's process beside it, without its window.
  * 2. `build/console` under `/coopanion/` on port 17791, every other request (HTTP and WebSocket)
- *    forwarded to that Core with the Core's origin, as app/main.cjs `serveWindow` does for the
+ *    forwarded to that Core with the Core's origin, as `serveWindow` of the pet package's host/settings-window.cjs does for the
  *    settings window; the page gets the deployment's language as settings-preload.cjs gives it,
  *    or the one in its `?lang=` query.
  *
@@ -73,7 +73,7 @@ const child = (...args: string[]) => spawn(process.execPath, ['--import', 'tsx',
 });
 const core = child(), pet = child('--pet');
 core.on('message', (msg: { type?: string; port?: number; token?: string | null }) => {
-  if (msg.type === 'cortico:started') pet.send({ type: 'companion:core', core: { port: msg.port, token: msg.token ?? null } });
+  if (msg.type === 'cortico:started') pet.send({ type: 'companion:core', core: { url: `http://127.0.0.1:${msg.port}`, token: msg.token ?? null } });
 });
 for (const [name, one] of [['Core', core], ['The pet', pet]] as const) one.on('exit', (code) => { console.error(`${name} exited (${code})`); process.exit(code ?? 1); });
 // each stops by itself once the channel to it closes
