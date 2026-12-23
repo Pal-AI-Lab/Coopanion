@@ -9,7 +9,7 @@ const PACK = { id: 'late', base: '/packs/late/', entry: 'figure.js', export: 'cr
 
 let layer, frameRoot, images;
 /** Starts loading the fixture pack; the frame's module is run anew. Messages between the two arrive as tasks of their own, as postMessage's do. */
-async function load(options = {}) {
+async function load({ fixture = 'figure-late-images.js', ...options } = {}) {
   const stop = new AbortController();
   const errors = [];
   const settled = vi.fn();
@@ -20,7 +20,7 @@ async function load(options = {}) {
   const sandbox = new JSDOM('<div id="root"></div>', { url: 'http://127.0.0.1/figure-frame' }).window;
   frameRoot = sandbox.document.getElementById('root');
   const toFrame = { postMessage: (data) => void setImmediate(() => page.dispatchEvent(new page.MessageEvent('message', { data, source: inner }))) };
-  inner.postMessage = (data) => void setImmediate(() => sandbox.dispatchEvent(new sandbox.MessageEvent('message', { data: data.t === 'init' ? { ...data, entry: new URL('./fixtures/figure-late-images.js', import.meta.url).href } : data, source: toFrame })));
+  inner.postMessage = (data) => void setImmediate(() => sandbox.dispatchEvent(new sandbox.MessageEvent('message', { data: data.t === 'init' ? { ...data, entry: new URL(`./fixtures/${fixture}`, import.meta.url).href } : data, source: toFrame })));
   vi.stubGlobal('document', sandbox.document);
   vi.stubGlobal('addEventListener', sandbox.addEventListener.bind(sandbox));
   vi.stubGlobal('parent', toFrame);
@@ -73,5 +73,43 @@ describe('loading a figure', () => {
     expect(await loaded).toBeNull();
     expect(layer.childElementCount).toBe(0);
     expect(errors).toEqual([]);
+  });
+});
+
+describe('a figure that goes to another display', () => {
+  const DISPLAYS = [
+    { id: 'a', x0: 0, y0: 0, x1: 800, y1: 400, floorY: 380, current: true },
+    { id: 'b', x0: 800, y0: 0, x1: 1800, y1: 600, floorY: 580, current: false },
+  ];
+  const move = async (needs) => {
+    const asked = vi.fn(async () => { body.set({ bounds: { W: 1000, H: 600, floorY: 580, S: .42 } }); return { dx: -800, dy: 0, w: 1000, h: 600 }; });
+    const { loaded } = await load({ fixture: 'figure-displays.js', pack: { ...PACK, needs }, onDisplay: asked });
+    const body = await loaded;
+    body.setDisplays(DISPLAYS);
+    body.do('go');
+    await expect.poll(() => frameRoot.dataset.moved).toBeDefined();
+    return { body, asked };
+  };
+
+  it('is given the displays, is answered when the page has moved it, and counts as settled once drawn in its new place', async () => {
+    const { body, asked } = await move(['displays']);
+    expect(asked.mock.calls).toEqual([['b']]);
+    expect(JSON.parse(frameRoot.dataset.moved)).toEqual({ dx: -800, dy: 0 });
+    let settled = false;
+    void body.settled().then(() => { settled = true; });
+    // a frame the window does not draw leaves the old picture on the stage
+    body.tick(1 / 60, false);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(settled).toBe(false);
+    body.tick(1 / 60, true);
+    await expect.poll(() => settled).toBe(true);
+    expect(frameRoot.dataset.drawnAt).toBe('40');
+    expect(body.layout.x).toBe(40);
+  });
+
+  it('gets neither the displays nor a move when its manifest does not ask', async () => {
+    const { asked } = await move([]);
+    expect(asked).not.toHaveBeenCalled();
+    expect(frameRoot.dataset.moved).toBe('null');
   });
 });

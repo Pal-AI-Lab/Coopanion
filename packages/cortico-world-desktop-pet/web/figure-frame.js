@@ -22,6 +22,14 @@
  *   off the stage or behind other windows included): every window that reaches onto the stage above the floor, at
  *   most 64. `id` is an opaque string that stays the window's while it is open and may go to another window after
  *   it closes; `active` is true for the foreground window and false for the others, and absent on macOS.
+ *   For a pack whose manifest `needs` `displays`, `bounds()` also has `displays`, `[{ id, x0, y0, x1, y1, floorY, current }]`:
+ *   for each display the area the stage covers when the pet is on it, and its floor, in the stage pixels of the display
+ *   the pet is on now (`current`, whose `x0` and `y0` are 0), left to right, then top to bottom. `id` is an opaque string that stays the
+ *   display's while it is connected. Absent in a browser tab. `moveToDisplay(id)` moves the pet's window onto one of them, whole: a body
+ *   shows on one display at a time. It resolves to `{ dx, dy }`, how far a point that stayed put on screen moved in stage pixels, when `bounds()` is the
+ *   new display's and `resize()` has been called; the stage is blank from before the move until the body has drawn after that, so a body puts
+ *   itself where it comes in as soon as the promise resolves. It resolves to null, with nothing moved, while the person holds the
+ *   body, the window is hidden or already moving, for the current display, for an id that is not there, in a browser tab, and for a pack that does not need `displays`.
  * - `kit`: web/kit/body.js (createBody builds a whole body around a figure that only draws; createRig; `FEATURES`, what
  *   it added after api 2 first shipped).
  * - the body: `step(dt, draw)` advances one frame and draws it, unless `draw` is false (the pet window is hidden;
@@ -45,19 +53,20 @@
  *
  * Messages in: `init { entry, export, base, model, scheme, start, theme, bounds, language }` (the app language,
  * for the frame's own error messages), `draw { dt }` for a frame before the body is shown, then `tick { dt, draw }`
- * once a frame, `windows { ledges, windows }` (null when there are none to read) and the calls above by name. Out: `loaded`, `ready { z, words }` when the
+ * once a frame, `windows { ledges, windows }` (null when there are none to read), `displays { displays }`, `display-moved { seq, to }`
+ * (the answer to `display`) and the calls above by name. Out: `loaded`, `ready { z, words }` when the
  * factory has returned the body, `drawn { layout, loading, z }` after a `draw` (`loading`: `loadImage` calls are under way; what
  * the body reported waits for the first `frame`), `settled` each time the last of those calls ends, `frame { layout, events: [{ kind,
- * detail }], sounds: [{ name, kind, args }], z }` after each tick, `scheme { seq, z }`, and `error { message }`
+ * detail }], sounds: [{ name, kind, args }], z }` after each tick, `scheme { seq, z }`, `display { id, seq }` for `moveToDisplay`, and `error { message }`
  * once, after which it stops.
  */
 import * as kit from './kit/body.js';
 import { t, useLanguage } from './i18n.js';
 
 const root = document.getElementById('root');
-let body = null, dead = false, bounds = { W: 0, H: 0, floorY: 0, S: .42 }, desk = null;
-/** The stage's size from the page, with the windows when there are any. */
-const setBounds = (b) => { bounds = desk ? { ...b, ...desk } : { ...b }; };
+let body = null, dead = false, stage = { W: 0, H: 0, floorY: 0, S: .42 }, desk = null, displays = null, bounds = stage;
+/** What `host.bounds()` returns: the stage's size from the page, with the windows and the displays when there are any. */
+const setBounds = (b) => { stage = b; bounds = { ...b, ...desk, ...(displays && { displays }) }; };
 let events = [], sounds = [];
 const post = (m) => parent.postMessage(m, '*');
 function fail(err) {
@@ -85,11 +94,15 @@ function loadImage(url) {
   });
 }
 
+/** `moveToDisplay` calls the page has not answered, by `seq`. */
+const moves = new Map();
+let moveSeq = 0;
 const host = {
   root,
   bounds: () => bounds,
   emit: (kind, detail) => events.push({ kind, detail }),
   sound: (name, kind, ...args) => sounds.push({ name, kind, args }),
+  moveToDisplay: (id) => new Promise((done) => { moves.set(++moveSeq, done); post({ t: 'display', id: String(id), seq: moveSeq }); }),
 };
 
 addEventListener('message', async (e) => {
@@ -98,8 +111,13 @@ addEventListener('message', async (e) => {
   try {
     if (m.t === 'windows') {
       desk = Array.isArray(m.ledges) && Array.isArray(m.windows) ? { ledges: m.ledges, windows: m.windows } : null;
-      const { ledges: _l, windows: _w, ...b } = bounds;
-      setBounds(b);
+      setBounds(stage);
+    } else if (m.t === 'displays') {
+      displays = Array.isArray(m.displays) ? m.displays : null;
+      setBounds(stage);
+    } else if (m.t === 'display-moved') {
+      moves.get(m.seq)?.(m.to);
+      moves.delete(m.seq);
     } else if (m.t === 'init') {
       setBounds(m.bounds);
       document.documentElement.dataset.theme = m.theme;

@@ -49,6 +49,12 @@ contextBridge.exposeInMainWorld('petHost', {
   watchWindows: (on) => ipcRenderer.send('pet:watchWindows', !!on),
   /** Those windows while they are read, each time they change: `{ ledges, windows }` in page pixels as web/figure-frame.js describes them, or null when they cannot be read. */
   onWindows: (cb) => ipcRenderer.on('pet:windows', (_e, desk) => cb(Array.isArray(desk?.ledges) && Array.isArray(desk?.windows) ? desk : null)),
+  /** Whether the window tells where the displays lie: on only while the body on screen's pack asks for them. */
+  watchDisplays: (on) => ipcRenderer.send('pet:watchDisplays', !!on),
+  /** The displays while they are watched, each time the window is placed, as web/figure-frame.js describes them. */
+  onDisplays: (cb) => ipcRenderer.on('pet:displays', (_e, displays) => cb(displays)),
+  /** Moves the window to the display `id` of `onDisplays`: { w, h } its new size and { dx, dy } how far a point on screen moved, in page pixels, or null when it stays. */
+  moveToDisplay: (id) => ipcRenderer.invoke('pet:moveToDisplay', String(id)),
   /** Where the cursor is, in page pixels, or null off the window: called every 15 ms on Windows, 10 times a second elsewhere. */
   onCursor: (cb) => ipcRenderer.on('pet:cursor', (_e, p) => cb(p)),
   /** Screen pixels behind `rect`, minus `skip` rects (page coordinates), as a flat [r, g, b, …]; null where the screen cannot be read. */

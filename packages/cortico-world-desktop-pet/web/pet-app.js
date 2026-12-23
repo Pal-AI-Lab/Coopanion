@@ -155,6 +155,8 @@ host?.onFloor?.((next) => {
 });
 // the window reads the windows on its display only while the body on screen asks for them (`watchWindows`)
 host?.onWindows?.((desk) => body?.setWindows(desk));
+// and tells where the displays lie, on the same terms (`watchDisplays`)
+host?.onDisplays?.((displays) => body?.setDisplays(displays));
 let fittedWidth = innerWidth;
 addEventListener('resize', () => {
   if (!host && tabPack) tabS = tabFit(tabPack);
@@ -371,6 +373,7 @@ async function swapBody(s, signal) {
     onEvent: (kind, d) => { if (body === holder.body) onBody(kind, d); },
     onSound: (name, kind, ...args) => { if (body === holder.body) sfx.play(name, kind, ...args); },
     onError: (err) => { if (body === holder.body) bodyFailed(pack.id, err); },
+    onDisplay: (id) => (body === holder.body ? bodyToDisplay(id) : null),
   });
   if (!next) return;
   holder.body = next;
@@ -394,6 +397,7 @@ async function swapBody(s, signal) {
     smoothFor(SWAP_MS);
   }
   host?.watchWindows?.(next.needsWindows);
+  host?.watchDisplays?.(next.needsDisplays);
   words = new Map(pack.vocab.map((w) => [w.id, w]));
   shownPack = pack;
   lightFor(s);
@@ -2794,30 +2798,45 @@ async function settleSize(to) {
 }
 const outside = (p) => p.x < 0 || p.y < 0 || p.x >= innerWidth || p.y >= innerHeight;
 /**
- * Moves the window onto the display under the cursor and returns what `followCursor` gives, or null when the
- * cursor is over the window's own display. The page draws blank from before the move until it has the new size:
+ * Moves the window onto another display with `move` (`followCursor` or `moveToDisplay`) and returns what it gives, or null
+ * when the window stays. The page draws blank from before the move until it has the new size:
  * a frame drawn in the old display's coordinates after the move shows at the new place. `moved(to)` runs as
  * soon as the window has moved, `settled(to)` once the page has the new size; the page shows again after it.
  */
-async function moveToCursorDisplay(moved, settled) {
-  if (!(await host.cursorElsewhere().catch(() => false))) return null;
+async function moveWindow(move, moved, settled) {
   // opacity keeps the held stage under the pointer: with visibility hidden it misses the moves and the release
   document.body.style.opacity = '0';
   try {
     // the blank frame is on screen before the window moves
     for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
-    const to = await host.followCursor().catch(() => null);
+    const to = await move().catch(() => null);
     if (!to) return null;
     moved?.(to);
     await settleSize(to);
-    settled?.(to);
+    await settled?.(to);
     return to;
   } finally {
     document.body.style.opacity = '';
   }
 }
-/** A move of the window onto the display under the cursor, while one is under way. */
+/** Moves the window onto the display under the cursor (moveWindow), or gives null when that is the window's own. */
+async function moveToCursorDisplay(moved, settled) {
+  return (await host.cursorElsewhere().catch(() => false)) ? moveWindow(() => host.followCursor(), moved, settled) : null;
+}
+/** A move of the window onto another display, while one is under way. */
 let following = null;
+/**
+ * The body asks for the display `id` (figure-frame.js `moveToDisplay`). Resolves to what it is answered with, as soon as
+ * the page has the new size; the page shows again once the body has drawn after that answer.
+ */
+function bodyToDisplay(id) {
+  if (!host?.moveToDisplay || following || pressing) return null;
+  const mover = body;
+  return new Promise((answer) => {
+    following = moveWindow(() => host.moveToDisplay(id), () => closeMenu(), (to) => { answer(to); return mover.settled(); })
+      .finally(() => { following = null; answer(null); });
+  });
+}
 /** True from asking for that move until the drag has shifted into the new coordinates. */
 let shifting = false;
 /**

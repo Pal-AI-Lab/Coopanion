@@ -9,7 +9,8 @@
  * a bubble or the menu; in a Wayland session it takes the mouse only over the parts of the page
  * the page reports (input-shape.cjs). On GNOME it is a dock window instead, which goes below every
  * window while one is full screen on its display. When the pet is carried onto
- * another display, the window moves to that display mid-drag; when its display is unplugged, it
+ * another display, the window moves to that display mid-drag; a figure pack that `needs` `displays`
+ * may have it moved to one (`pet:moveToDisplay`); when its display is unplugged, it
  * moves to the primary one. A tray icon shows, hides and closes it; an embedding app that has its
  * own tray passes `tray: false`.
  *
@@ -25,6 +26,7 @@ const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen, session, s
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createCursorSource } = require('./cursor.cjs');
+const { displaysFrom } = require('./displays.cjs');
 const { createInputShape } = require('./input-shape.cjs');
 const { createMouseLease, FORWARD_MOVES } = require('./mouse-lease.cjs');
 const { createOverlaySource } = require('./overlay.cjs');
@@ -356,6 +358,15 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   /** The display the window belongs on: the one it was moved to, or the primary display once that one is gone. */
   const display = () => screen.getAllDisplays().find((d) => d.id === displayId) ?? screen.getPrimaryDisplay();
 
+  // where the displays lie, sent only while the page asks (its body's pack needs them): each time the window is placed
+  let displaysWatched = false;
+  const sendDisplays = () => {
+    if (!win || !displaysWatched) return;
+    const rows = screen.getAllDisplays().map((d) => ({ id: d.id, area: coverArea(d, overTaskbar, bars) }));
+    win.webContents.send('pet:displays', displaysFrom(rows, display().id));
+  };
+  const watchDisplays = (on) => { displaysWatched = on; sendDisplays(); };
+
   /** Moves the window over display `d`; returns the area it now covers. `reset`: see rescaled below. */
   const cover = (d, reset = false) => {
     const from = screen.getDisplayMatching(win.getBounds());
@@ -374,6 +385,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     fastRise(false);
     rise = area.rise?.() ?? 0;
     sendFloor();
+    sendDisplays();
     return area;
   };
 
@@ -452,9 +464,9 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     win.webContents.on('before-input-event', (event, input) => {
       if ((input.control || input.meta) && (['-', '_', '=', '+', '0'].includes(input.key) || ['NumpadAdd', 'NumpadSubtract', 'Numpad0'].includes(input.code))) event.preventDefault();
     });
-    // a page loaded afresh asks for the windows again once its body is on
+    // a page loaded afresh asks for the windows and the displays again once its body is on
     win.webContents.on('did-finish-load', () => {
-      win.webContents.setZoomLevel(0); overlay.pageLoaded(); watchWindows(false); sendFloor();
+      win.webContents.setZoomLevel(0); overlay.pageLoaded(); watchWindows(false); watchDisplays(false); sendFloor();
       // a page loaded afresh lends no clicks until it says so
       if (clicksLent) { clicksLent = false; lockMouse(); }
       win.webContents.send('pet:fullscreenThrough', fullscreenThrough);
@@ -554,6 +566,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   onPet('pet:clickThrough', (_e, on) => { trayThrough = !!on; lockMouse(); });
   onPet('pet:lendClicks', (_e, on) => { clicksLent = !!on; lockMouse(); });
   onPet('pet:watchWindows', (_e, on) => watchWindows(!!on));
+  onPet('pet:watchDisplays', (_e, on) => watchDisplays(!!on));
   onPet('pet:openDress', () => openDress());
   let language = 'zh';
   onPet('pet:language', (_e, code) => {
@@ -584,6 +597,16 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (!other) return null;
     const { pt, d } = other, from = area, wa = cover(d);
     return { x: pt.x - wa.x, y: pt.y - wa.y, w: wa.width, h: wa.height, dx: from.x - wa.x, dy: from.y - wa.y };
+  });
+  /**
+   * The body's pack asked for the display `id` of `pet:displays`: the window moves there and the page gets its new
+   * size and `dx`, `dy` as above; null while the window is hidden, on that display already, or no display has that id.
+   */
+  handlePet('pet:moveToDisplay', (_e, id) => {
+    const d = win?.isVisible() ? screen.getAllDisplays().find((one) => String(one.id) === id) : null;
+    if (!d || d.id === display().id) return null;
+    const from = area, wa = cover(d);
+    return { w: wa.width, h: wa.height, dx: from.x - wa.x, dy: from.y - wa.y };
   });
 
   // a pet is not an app to switch to

@@ -108,9 +108,9 @@ describe('figure packs', () => {
   it("reads a pack's own move targets and the desktop data it asks for, leaving out data this version does not provide", () => {
     const skipped: string[] = [];
     const shelf = { id: 'shelf', name: { zh: '书架顶' }, about: { zh: '跳上书架' }, params: [{ id: 'height', about: { zh: '跳多高' }, min: 0, max: 1 }] };
-    const m = readManifest(pack({ ...base, needs: ['windows', 'weather'], moves: [shelf] }), false, skipped);
+    const m = readManifest(pack({ ...base, needs: ['windows', 'displays', 'weather'], moves: [shelf] }), false, skipped);
     if (typeof m === 'string') throw new Error(m);
-    expect(m.needs).toEqual(['windows']);
+    expect(m.needs).toEqual(['windows', 'displays']);
     expect(m.moves).toEqual([shelf]);
     expect(skipped).toHaveLength(1);
     // a default target's name or a number would never reach the pack; a number without bounds is not a parameter
