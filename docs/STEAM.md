@@ -104,4 +104,4 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 
 然后运行 `steamcmd +login <账号> +workshop_build_item <vdf 的绝对路径> +quit`。第一次发布时 `publishedfileid` 填 `0`，成功后 SteamCMD 会输出物品 ID，把它填回 vdf，以后更新这个物品就用它。`visibility` 的取值：`0` 公开，`1` 仅好友，`2` 隐藏，`3` 不公开列出。
 
-大肥鱼的形象包目录是 `packages/cortico-world-desktop-pet/web/whale`，预览图可以用其中的 `thumbs/deepseek.png`。形象包的 id 保持 `whale`，和 GitHub 版内置的那份一致，装扮设置（`skin.figure`）在两个版本之间通用。
+大肥鱼的形象包目录是 `packages/cortico-world-coopanion/web/whale`，预览图可以用其中的 `thumbs/deepseek.png`。形象包的 id 保持 `whale`，和 GitHub 版内置的那份一致，装扮设置（`skin.figure`）在两个版本之间通用。

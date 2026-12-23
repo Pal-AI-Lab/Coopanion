@@ -25,7 +25,7 @@ import { L } from '../strings.ts';
 import { createAvatarControl } from './avatar.ts';
 import { S } from './strings.ts';
 import { fold, motionLevel, slideFrom, steadiest } from '../base/motion.ts';
-import { tween } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { tween } from 'cortico-world-coopanion/web/motion-frames.js';
 
 const COLLAPSED_KEY = 'companion.sidebar.collapsed';
 const DEFAULT_NAME = 'bot';

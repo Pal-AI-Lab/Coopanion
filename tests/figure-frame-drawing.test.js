@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
 
-const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
+const PKG = new URL('../packages/cortico-world-coopanion/', import.meta.url);
 const COO = new URL('web/coo/', PKG);
 /** The resting frame rate of the pet page (web/pet-app.js), in seconds a frame. */
 const DT = 1 / 30;

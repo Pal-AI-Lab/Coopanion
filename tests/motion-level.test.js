@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { motionLevel, setMotionChoice, watchMotion } from '../packages/cortico-world-desktop-pet/web/motion-level.js';
+import { motionLevel, setMotionChoice, watchMotion } from '../packages/cortico-world-coopanion/web/motion-level.js';
 
 /** A window whose system reduced-motion setting the test flips, firing `change` as the browser does. */
 function windowWithSystem(reduce) {

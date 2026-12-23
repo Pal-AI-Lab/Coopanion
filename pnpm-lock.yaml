@@ -17,9 +17,9 @@ importers:
       cortico-provider-coo:
         specifier: workspace:*
         version: link:packages/cortico-provider-coo
-      cortico-world-desktop-pet:
+      cortico-world-coopanion:
         specifier: workspace:*
-        version: link:packages/cortico-world-desktop-pet
+        version: link:packages/cortico-world-coopanion
       electron-updater:
         specifier: ^6.8.9
         version: 6.8.9(supports-color@7.2.0)
@@ -127,7 +127,7 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
 
-  packages/cortico-world-desktop-pet:
+  packages/cortico-world-coopanion:
     dependencies:
       cortico-provider-coo:
         specifier: workspace:*

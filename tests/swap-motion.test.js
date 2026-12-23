@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { springSize, swapIn, swapOut } from '../packages/cortico-world-desktop-pet/web/swap-motion.js';
+import { springSize, swapIn, swapOut } from '../packages/cortico-world-coopanion/web/swap-motion.js';
 
 describe('the drawn size on a spring', () => {
   /** Steps `s` at 60 frames a second for `seconds`; the largest value it passed through. */

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 
-const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
+const PKG = new URL('../packages/cortico-world-coopanion/', import.meta.url);
 const PACK = new URL('tests/fixtures/api2-pack/', PKG);
 
 describe('figure frame, api 2', () => {

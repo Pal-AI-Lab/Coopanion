@@ -12,7 +12,7 @@ import { listProblem } from '../../base/ui/problem.ts';
 import { S as COMMON } from '../../base/ui/strings.ts';
 import { invokePanel } from '../../base/api.ts';
 import { dialogEnvironment } from '../../base/ui/index.ts';
-import { hostFrameDressDialogs } from '../../../packages/cortico-world-desktop-pet/src/webui/dress-dialog.ts';
+import { hostFrameDressDialogs } from '../../../packages/cortico-world-coopanion/src/webui/dress-dialog.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { applyStoredTheme, disposeThemeStudio, getThemeStudio } from '../../base/theme/studio.ts';
 import { fetchTheme } from '../../base/theme/storage.ts';

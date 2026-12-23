@@ -1,4 +1,4 @@
-<!-- Owner: app/main.cjs, packages/cortico-world-desktop-pet/src/world.ts, console/index.ts. -->
+<!-- Owner: app/main.cjs, packages/cortico-world-coopanion/src/world.ts, console/index.ts. -->
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
@@ -45,7 +45,7 @@ The interface comes in 11 languages: 简体中文, 繁體中文, English, 日本
 - Coo remembers you. What it knows about you is written to `PARTNER.md`, and longer memories are organized by topic and date. When Git is available, every change Coo makes to its text keeps a history; Windows ships with Git, macOS and Linux use the one installed on the system.
 - With your permission, Coo can look at the screen, click, type and switch windows. This is off by default and you decide when it asks first. It pauses as soon as you touch the mouse or keyboard, and talking with the talk key interrupts it.
 - An icon over Coo's head shows when it is thinking, reading files, searching, writing or using the computer.
-- Pick Coo, **DeepSeek Chan**, an animated whale girl with eight vendor color schemes and three outfits, or **Gemini Chan**, an animated cat girl with five color schemes. Other figure packs are imported on the Dress up page; see the [figure pack compatibility promise](packages/cortico-world-desktop-pet/README.md#形象包兼容承诺).
+- Pick Coo, **DeepSeek Chan**, an animated whale girl with eight vendor color schemes and three outfits, or **Gemini Chan**, an animated cat girl with five color schemes. Other figure packs are imported on the Dress up page; see the [figure pack compatibility promise](packages/cortico-world-coopanion/README.md#形象包兼容承诺).
 - Coo comes in several colors, including Nai Coo and five Cultist Simulator principles, and can wear a hat, animal ears or a halo, headphones, an earring or a bow, glasses and neckwear. The size of the pet, its bubbles and the text can each be adjusted.
 - Ask Coo to remind you at a time of day or in a few minutes, and it sets an alarm.
 - Install Worlds such as a QQ bot, a drawing room and small games from **World extensions → Extension market**.
@@ -199,6 +199,12 @@ There are four settings for when Coo asks you first:
 - Anything you say with the talk key interrupts Coo once it is delivered: the reply being written and the steps not yet started are dropped, while a click, drag or key sequence already under way finishes first and a held key is released at once. When it listens **All the time**, what Coo hears does not interrupt it. Pressing the talk key stops **Read bubbles aloud** at once, and lines that appear before you let go stay silent.
 - Do logins, passwords and payments yourself. One wake allows 40 model requests by default; when Coo hits that limit it stops, and you can tell it to keep going. The limit is **Requests per wake-up** in advanced mode.
 
+### Connecting a phone or another computer
+
+This is off by default. Turn on **Let phones and other computers connect** under **Habits → Other devices**, click **Create pairing code**, then scan the code in the app on that device (CooLink on a phone, for example), or enter the address and the code there. A code is valid for ten minutes and for one device, and five wrong tries end it too. Each device pairs once and connects by itself after that.
+
+A paired device can read the chat and change all of Coo's settings, so add only devices of your own, and remove the ones you no longer use in the same place. The connection is not encrypted: use it on your home network, and connect through an encrypted tool such as Tailscale elsewhere.
+
 ### Settings window
 
 Open the settings window from the tray icon or from Coo's right-click menu.
@@ -206,7 +212,7 @@ Open the settings window from the tray icon or from Coo's right-click menu.
 | Page | What's there |
 | --- | --- |
 | Start | Model connection, showing or hiding the pet, interface colors, the first-run guide |
-| Habits | Language and names, automatic updates, usage statistics, walking and touch responses, which settings Coo may change itself, shortcuts, display (including motion), sound, computer use, OBS overlay |
+| Habits | Language and names, automatic updates, usage statistics, walking and touch responses, which settings Coo may change itself, shortcuts, display (including motion), sound, other devices, computer use, OBS overlay |
 | Dress up | Figure, colors and accessories; import or uninstall figure packs |
 | Voice input | Recognition engine or transcription service, model download, talk key, microphone, listening mode, speech threshold |
 | System prompt | Persona and prompt templates; Ctrl+S saves, and **Apply now** puts the new prompt into the current conversation |
@@ -231,6 +237,8 @@ A newly installed World can be activated right away. An updated World, a World i
 - group Worlds and drag them into order, and the sidebar follows the same order; the layout is kept in `home/companion/world-layout.json` in the data folder, and the ⋯ menu beside **New group** exports it to a file and imports one, say on another computer;
 - click a World's name or avatar to see its details and open its configuration;
 - hide a World from the sidebar, keep it running but hide its tools and messages from Coo, or stop, restart or delete it.
+
+A World that another device brings in names that device in **My Worlds** and in the market; update or uninstall it on that device. While the device is not connected, you can remove the World from the list.
 
 On a World's settings page, click the circled **i** beside its title to open the extension details.
 
@@ -371,7 +379,7 @@ Thanks to everyone who has written code for Coopanion:
 
 And thanks to everyone who reports bugs and suggests ideas in Issues, the QQ groups and Discord.
 
-Coopanion is assembled from [Cortico](https://github.com/Pal-AI-Lab/Cortico): Cortico Core + Cormini Persona + the [desktop pet World](packages/cortico-world-desktop-pet), computer use included.
+Coopanion is assembled from [Cortico](https://github.com/Pal-AI-Lab/Cortico): Cortico Core + Cormini Persona + the [desktop pet World](packages/cortico-world-coopanion), computer use included.
 
 ## Star history
 
@@ -386,4 +394,4 @@ Coopanion is assembled from [Cortico](https://github.com/Pal-AI-Lab/Cortico): Co
 
 [AGPL-3.0-or-later](LICENSE), with an additional permission under section 7 to link the Steamworks API libraries that the Steam version loads. The Steam release is a separately licensed distribution: the copyright holders license it under its own terms, not the AGPL, relying on the [Contributor License Agreement](CLA.md). The source in this repository and the GitHub releases stay AGPL. Releases up to and including 0.1.10 are MIT. The Cortico framework is MIT and ships as a submodule. Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md); your first contribution needs a signed [Contributor License Agreement](CLA.md).
 
-The DeepSeek Chan and Gemini Chan artwork (the textures under `packages/cortico-world-desktop-pet/web/whale/` and `web/kitten/`) is not covered by the AGPL; its origin and the vendor logos are described in the [desktop pet World's third-party notices](packages/cortico-world-desktop-pet/THIRD_PARTY_NOTICES.md). Third-party components shipped or downloaded at runtime: Electron (MIT), Cortico (MIT), sherpa-onnx (Apache-2.0), FunASR's SenseVoiceSmall model ([FunASR model license](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE), downloaded when needed), OpenAI's Whisper small model (MIT, downloaded when needed), koffi (MIT), jpeg-js (BSD-3-Clause), pnpm (MIT), and on Windows MinGit from Git for Windows (GPL-2.0); model service logos come from [lobe-icons](https://github.com/lobehub/lobe-icons) (MIT; each logo belongs to its company and only identifies the service).
+The DeepSeek Chan and Gemini Chan artwork (the textures under `packages/cortico-world-coopanion/web/whale/` and `web/kitten/`) is not covered by the AGPL; its origin and the vendor logos are described in the [desktop pet World's third-party notices](packages/cortico-world-coopanion/THIRD_PARTY_NOTICES.md). Third-party components shipped or downloaded at runtime: Electron (MIT), Cortico (MIT), sherpa-onnx (Apache-2.0), FunASR's SenseVoiceSmall model ([FunASR model license](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE), downloaded when needed), OpenAI's Whisper small model (MIT, downloaded when needed), koffi (MIT), jpeg-js (BSD-3-Clause), pnpm (MIT), and on Windows MinGit from Git for Windows (GPL-2.0); model service logos come from [lobe-icons](https://github.com/lobehub/lobe-icons) (MIT; each logo belongs to its company and only identifies the service).

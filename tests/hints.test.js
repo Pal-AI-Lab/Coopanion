@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { DELAY_MS, LEAVE_MS, SHOW_MS, mountHints, tipOf, tipWithoutNote } from '../packages/cortico-world-desktop-pet/web/hints.js';
+import { DELAY_MS, LEAVE_MS, SHOW_MS, mountHints, tipOf, tipWithoutNote } from '../packages/cortico-world-coopanion/web/hints.js';
 
 describe('hover hints on the pet pages', () => {
   let win;
@@ -85,7 +85,7 @@ describe('hover hints on the pet pages', () => {
 });
 
 describe('hint text of the pet buttons in every language', () => {
-  const dir = new URL('../packages/cortico-world-desktop-pet/web/i18n/', import.meta.url);
+  const dir = new URL('../packages/cortico-world-coopanion/web/i18n/', import.meta.url);
   const codes = readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3));
   const tables = {};
   beforeAll(async () => {

@@ -1,4 +1,4 @@
-<!-- Owner: app/main.cjs, packages/cortico-world-desktop-pet/src/world.ts, console/index.ts. -->
+<!-- Owner: app/main.cjs, packages/cortico-world-coopanion/src/world.ts, console/index.ts. -->
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
@@ -45,7 +45,7 @@ Coopanion 是一只住在屏幕底边的桌宠，名叫 Coo。它在底边走来
 - Coo 会记住你。它对你的了解写在 `PARTNER.md`，更长的记忆按主题和日期整理。电脑上有 Git 时，Coo 改过的文字都留有历史版本；Windows 版自带 Git，macOS 和 Linux 用系统里装的 Git。
 - 你允许后，Coo 可以看屏幕、点击、打字、切换窗口。这个功能默认关着，什么时候问你可以自己定；你一动鼠标或键盘它就先停手，按说话键开口能直接打断它。
 - Coo 在想事情、看文件、搜索、写东西或操作电脑时，头顶会冒出对应的小图标。
-- 形象可以选 Coo，或者**大肥鱼**（会动的鲸鱼娘，八套厂商配色，三套衣服），或者**哈基米**（会动的猫娘，五套配色）；别的形象包在「装扮」页导入，见[形象包兼容承诺](packages/cortico-world-desktop-pet/README.md#形象包兼容承诺)。
+- 形象可以选 Coo，或者**大肥鱼**（会动的鲸鱼娘，八套厂商配色，三套衣服），或者**哈基米**（会动的猫娘，五套配色）；别的形象包在「装扮」页导入，见[形象包兼容承诺](packages/cortico-world-coopanion/README.md#形象包兼容承诺)。
 - Coo 有奶Coo、灯、杯、铸、心、冬等配色，头顶可以戴帽子、兽耳或光环，耳侧可以挂耳机、耳环或蝴蝶结，还有眼镜和颈饰。桌宠、气泡和字的大小分开调。
 - 跟 Coo 说几点或者几分钟后提醒你，它会定好闹钟。
 - 在「World 扩展 → 扩展市场」装 World，比如 QQ 机器人、画室和小游戏。
@@ -199,6 +199,12 @@ Coo 显示在桌面上时，穿默认装扮的导入形象在预览里先显示�
 - 用说话键说的话投递后就会打断 Coo：正在生成的回复和还没做的步骤都会停下，已经开始的点击、拖拽或一串按键会做完再停，按住的键会马上松开。收音方式是「持续收音」时，听到的话不会打断它。按下说话键时「念出气泡文字」的声音马上停止，松开之前出现的台词也不出声。
 - 登录、输密码、付款这些步骤请自己来。一次唤醒默认最多请求模型 40 次，到上限它会停下，想继续就再跟它说一声；上限可以在高级模式里改「单次唤醒上限」。
 
+### 从手机和其他电脑连接
+
+这个功能默认关着。在「习惯 → 其他设备」打开「允许手机和其他电脑连接」，点「生成配对码」，再到那台设备的 App（例如手机上的 CooLink）里扫码，或填写地址和配对码。配对码 10 分钟内有效，一台设备用过就作废，输错 5 次也作废。每台设备配对一次，之后会自己连上。
+
+配对过的设备可以查看对话、修改 Coo 的全部设置，请只添加你自己的设备；不再使用的设备在同一处移除。连接没有加密，请在家里的网络中使用，在外面时通过 Tailscale 这类加密工具连接。
+
 ### 设置窗口
 
 点托盘图标，或者右键 Coo 选设置，就能打开设置窗口。
@@ -206,7 +212,7 @@ Coo 显示在桌面上时，穿默认装扮的导入形象在预览里先显示�
 | 页面 | 内容 |
 | --- | --- |
 | 开始 | 连接模型、显示或隐藏桌宠、界面配色、重新走一遍引导 |
-| 习惯 | 语言和称呼、自动更新、使用统计、走动和回应、Coo 能自己改哪些设置、快捷键、显示（含动态效果）、声音、电脑操作、OBS 画面 |
+| 习惯 | 语言和称呼、自动更新、使用统计、走动和回应、Coo 能自己改哪些设置、快捷键、显示（含动态效果）、声音、其他设备、电脑操作、OBS 画面 |
 | 装扮 | 形象、配色和配件，导入或卸载形象包 |
 | 语音输入 | 识别引擎或转写服务、下载模型、说话键、麦克风、收音方式、说话门槛 |
 | 系统提示词 | 人设和提示词模板；Ctrl+S 保存，点「立即应用」后当前对话就用上新提示词 |
@@ -231,6 +237,8 @@ Coo 显示在桌面上时，穿默认装扮的导入形象在预览里先显示�
 - 给 World 分组、拖动排序，侧栏也按这个顺序排；分组保存在数据文件夹的 `home/companion/world-layout.json`，「新建分组」旁的 ⋯ 菜单可以把它导出成文件，或者导入一个文件（比如在另一台电脑上）；
 - 点名字或头像看扩展详情，进入它的配置；
 - 把 World 从侧栏藏起来，或者让它照常运行、但不让 Coo 看到它的工具和消息，也可以停用、单独重启或删除它。
+
+别的设备带来的 World 在「我的 World」和扩展市场里写着在哪台设备上，更新和卸载要在那台设备上操作；设备没连接时，可以先把它从列表移除。
 
 在 World 设置页，点击标题旁带圆圈的 **i** 即可打开扩展详情。
 
@@ -371,7 +379,7 @@ Coopanion 用系统代理（HTTP 或 HTTPS 代理，SOCKS 代理不生效），�
 
 也谢谢在 Issue、QQ 群和 Discord 里报问题、提建议的各位。
 
-Coopanion 用 [Cortico](https://github.com/Pal-AI-Lab/Cortico) 组装：Cortico Core + Cormini Persona + [桌宠 World](packages/cortico-world-desktop-pet)（含电脑操作）。
+Coopanion 用 [Cortico](https://github.com/Pal-AI-Lab/Cortico) 组装：Cortico Core + Cormini Persona + [桌宠 World](packages/cortico-world-coopanion)（含电脑操作）。
 
 ## Star 趋势
 
@@ -386,4 +394,4 @@ Coopanion 用 [Cortico](https://github.com/Pal-AI-Lab/Cortico) 组装：Cortico 
 
 [AGPL-3.0-or-later](LICENSE)，按第 7 条附加许可：允许与 Steam 版加载的 Steamworks API 库链接。Steam 版是单独授权的发行版：版权方依据[贡献者许可协议](CLA.md)按它自己的条款授权，不按 AGPL 发布；本仓库的源码和 GitHub 上的版本仍是 AGPL。0.1.10 及之前发布的版本是 MIT。框架 Cortico 是 MIT，以子模块随附。提 PR 前请看 [CONTRIBUTING.md](CONTRIBUTING.md)，第一次提交需要签[贡献者许可协议](CLA.md)。
 
-大肥鱼形象和哈基米形象（`packages/cortico-world-desktop-pet/web/whale/`、`web/kitten/` 下的贴图）不在 AGPL 授权范围内，来源和各家标志的说明见[桌宠 World 的第三方声明](packages/cortico-world-desktop-pet/THIRD_PARTY_NOTICES.md)。随附或运行时下载的第三方组件：Electron（MIT）、Cortico（MIT）、sherpa-onnx（Apache-2.0）、FunASR 的 SenseVoiceSmall 模型（[FunASR 模型开源协议](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)，用到时下载）、OpenAI 的 Whisper small 模型（MIT，用到时下载）、koffi（MIT）、jpeg-js（BSD-3-Clause）、pnpm（MIT），Windows 版还带有 Git for Windows 的 MinGit（GPL-2.0）；各家模型服务的标志取自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT，标志归各自公司所有，只用来标明是哪家服务）。
+大肥鱼形象和哈基米形象（`packages/cortico-world-coopanion/web/whale/`、`web/kitten/` 下的贴图）不在 AGPL 授权范围内，来源和各家标志的说明见[桌宠 World 的第三方声明](packages/cortico-world-coopanion/THIRD_PARTY_NOTICES.md)。随附或运行时下载的第三方组件：Electron（MIT）、Cortico（MIT）、sherpa-onnx（Apache-2.0）、FunASR 的 SenseVoiceSmall 模型（[FunASR 模型开源协议](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)，用到时下载）、OpenAI 的 Whisper small 模型（MIT，用到时下载）、koffi（MIT）、jpeg-js（BSD-3-Clause）、pnpm（MIT），Windows 版还带有 Git for Windows 的 MinGit（GPL-2.0）；各家模型服务的标志取自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT，标志归各自公司所有，只用来标明是哪家服务）。

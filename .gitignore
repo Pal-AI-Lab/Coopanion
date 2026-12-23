@@ -4,4 +4,4 @@ dist/
 scratch/
 *.log
 promo/assets/bgm.mp3
-packages/cortico-world-desktop-pet/scripts/speech-bank/.cache/
+packages/cortico-world-coopanion/scripts/speech-bank/.cache/

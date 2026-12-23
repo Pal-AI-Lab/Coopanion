@@ -1,7 +1,7 @@
 /**
  * Serves the settings window's page in a browser, beside the operator's own Coopanion:
  *
- * 1. A Core of this checkout on port 17790, with its own deployment home in the system temp
+ * 1. A Core of this checkout on port 17980, with its own deployment home in the system temp
  *    directory (`coopanion-console-test/`, seeded as a new install on the first run and kept
  *    after that), telemetry off, and the desktop pet's process beside it, without its window.
  * 2. `build/console` under `/coopanion/` on port 17791, every other request (HTTP and WebSocket)
@@ -30,7 +30,7 @@ const option = (name: string): string | undefined => {
 };
 const DATA = resolve(option('--data') ?? join(tmpdir(), 'coopanion-console-test'));
 const HOME = join(DATA, 'home');
-const CORE_PORT = Number(option('--port') ?? 17790);
+const CORE_PORT = Number(option('--port') ?? 17980);
 const PAGE_PORT = CORE_PORT + 1;
 const CORE_ORIGIN = `http://127.0.0.1:${CORE_PORT}`;
 const WINDOW_DIR = join(ROOT, 'build', 'console');

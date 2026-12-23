@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { PetServer } from '../packages/cortico-world-desktop-pet/src/server.ts';
-import { fetchLooks, lookAvailable, lookPicture, sameLook, writeLooks } from '../packages/cortico-world-desktop-pet/web/looks.js';
-import { normalizeSkin } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
-import { t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
+import { PetServer } from '../packages/cortico-world-coopanion/src/server.ts';
+import { fetchLooks, lookAvailable, lookPicture, sameLook, writeLooks } from '../packages/cortico-world-coopanion/web/looks.js';
+import { normalizeSkin } from '../packages/cortico-world-coopanion/web/coo/coo.js';
+import { t } from '../packages/cortico-world-coopanion/web/i18n.js';
 
-const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
+const PKG = new URL('../packages/cortico-world-coopanion/', import.meta.url);
 const dress = readFileSync(new URL('web/dress.js', PKG), 'utf8');
 const section = dress.slice(dress.indexOf('/* ---------- saved looks ---------- */'), dress.indexOf('/* ---------- importing packs ---------- */'));
 const look = (id, palette) => ({ id, name: id, skin: { figure: 'coo', palette } });

@@ -1,5 +1,5 @@
 /** Title-bar version link and update status. Native builds use the updater bridge;
- * other builds check GitHub. Steam manages its own updates.
+ * other builds check GitHub, but for the ones Steam or the extension market updates.
  */
 import { APP_CHANNEL, APP_VERSION } from '../app-version.ts';
 import { S } from './strings.ts';
@@ -82,7 +82,7 @@ export function mountRelease(doc: Document, container: Element, signal: AbortSig
   const repo = link(doc, 'companion-version', `v${APP_VERSION} - GitHub`, REPO_URL);
   repo.title = S.repoHint;
   container.appendChild(repo);
-  if (APP_CHANNEL === 'steam') return;
+  if (APP_CHANNEL !== 'github') return;
   const status = doc.createElement('div');
   status.className = 'companion-update';
   status.setAttribute('role', 'status');
