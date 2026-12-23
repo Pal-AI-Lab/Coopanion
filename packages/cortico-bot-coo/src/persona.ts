@@ -27,7 +27,7 @@ import type { GitAuthor, WorkspaceGit } from 'cortico/bots/cormini/persona/works
 import type { Language } from 'cortico/core/language.ts';
 import type { EventEnvelope, PersonaWebUiDecl, PrefixSegment, SessionOpeningReason, SystemPrefixContext, ToolDef, WorldLifecycleEvent } from 'cortico/core/types.ts';
 import { readTextFile } from 'cortico/core/util.ts';
-import { followLanguage } from './personas.ts';
+import { SELF_PANEL, SELF_PANEL_DECL, followLanguage, selfPanel } from './personas.ts';
 
 /** The workspace file that goes into the prefix as Coo's notes on the person. */
 export const PARTNER_FILE = 'PARTNER.md';
@@ -216,9 +216,15 @@ export class CoopanionPersona extends Cormini {
     return super.systemSegments(ctx);
   }
 
-  override webUi(language?: Language): PersonaWebUiDecl {
+  override webUi(language: Language = 'zh'): PersonaWebUiDecl {
     this.matchLanguage();
-    return super.webUi(language);
+    const decl = super.webUi(language);
+    return {
+      ...decl,
+      panels: [...decl.panels ?? [], SELF_PANEL_DECL],
+      invoke: async (panel, method, args) => (panel === SELF_PANEL
+        ? selfPanel(this.memoryDir, method, args, this.language?.() ?? language, language) : decl.invoke!(panel, method, args)),
+    };
   }
 
   private get git(): WorkspaceGit {

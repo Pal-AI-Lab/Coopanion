@@ -1,6 +1,7 @@
 ## Unreleased
 
-- Runs from an extensions directory under Cortico's own launcher: name the package in `deployment.json`. Cormini comes from `cortico/bots/cormini/`, which Cortico has from 0.3.0 on; the Persona and Memory pages use its panels.
+- The Persona page has a `self-description` panel for other programs, with no tab of its own: `list` gives the shipped self-descriptions in the deployment's language and which one the workspace has, `apply` puts one of them there. The desktop pet's introduction asks through it.
+- Runs from an extensions directory under Cortico's own launcher: name the package in `deployment.json`. Cormini comes from `cortico/bots/cormini/`, which Cortico has from 0.3.0 on (`engines.cortico`); the Persona and Memory pages use its panels.
 - `CoopanionPersona` is a class; `coopanionPersona(Base)` is gone.
 - The round caps have a config group of their own on the Persona page.
 - A workspace without a self-description gets Coo's when the bot is built, and one still as shipped follows the deployment's `language` while the bot runs. The app did both before.

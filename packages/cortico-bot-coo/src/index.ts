@@ -17,7 +17,7 @@ import { CoopanionPersona } from './persona.ts';
 import { seedPersona } from './personas.ts';
 
 export { CoopanionPersona } from './persona.ts';
-export { AVATAR_FILE, PERSONAS, applyPersona, followLanguage, personaFile, personaOf, seedPersona, type PersonaId } from './personas.ts';
+export { AVATAR_FILE, PERSONAS, applyPersona, followLanguage, personaFile, personaOf, seedPersona, SELF_PANEL, type PersonaId, type SelfDescriptions } from './personas.ts';
 
 /** Coo's config: Cormini's keys, with the defaults below. */
 export type CooConfig = CorminiConfig;

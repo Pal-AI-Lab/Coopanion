@@ -7,7 +7,7 @@ Cormini 的定义,Persona 换成 Coo 的,默认配置和声明的 World 按 Coo 
 |---|---|
 | `src/index.ts` | `BotDefinition`:`declares`(`console`、`desktop-pet`)、默认配置、`build()`、`describe` |
 | `src/persona.ts` | Coo 的 Persona(`CoopanionPersona`),Cormini 的子类 |
-| `src/personas.ts` | 随包带的六份自述(`PERSONAS`),以及工作区里那份是不是其中之一(`personaOf`)、换一份(`applyPersona`)、跟随应用语言(`followLanguage`) |
+| `src/personas.ts` | 随包带的六份自述(`PERSONAS`),以及工作区里那份是不是其中之一(`personaOf`)、换一份(`applyPersona`)、跟随应用语言(`followLanguage`)，以及 Persona 页上给别的程序用的 `self-description` 面板(`selfPanel`):`list` 列出六份自述并说明工作区里是哪一份,`apply` 换一份 |
 | `src/seed-history.ts` | 以前各版本带过的自述的 SHA-256,工作区里还是原样的旧自述按未改过处理 |
 | `src/config.ts`、`src/strings.ts` | 轮数上限的配置组和它的文案，十一种语言 |
 | `seed/persona/<id>.<语言>.md` | 六份自述,每份十一种语言 |
