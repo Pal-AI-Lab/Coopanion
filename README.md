@@ -55,6 +55,8 @@ What changed in each version is in [Releases](https://github.com/Pal-AI-Lab/Coop
 
 ## Install
 
+To try Coopanion in a browser before downloading the desktop app, you can [run Coopanion online](https://socialistic.ai/en/skill/coopanion-d170bd?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=hyperlink) without local setup or an API key.
+
 You need:
 
 - Windows 10 or 11 (x64), Windows 11 (Arm64), macOS 13 or later (Apple silicon or Intel), or a 64-bit Linux desktop (X11; in a Wayland session it runs through XWayland, with the limits under [Linux](#linux); speech recognition needs glibc 2.32 or later, which means Ubuntu 22.04, Debian 12 or newer);
