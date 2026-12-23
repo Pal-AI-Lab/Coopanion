@@ -121,8 +121,11 @@ function draftChanged() {
   } else dressPage();
 }
 
+/** How often the pointer was pressed: each press starts a step to undo of its own. */
+let presses = 0;
+document.addEventListener('pointerdown', () => { presses++; }, true);
 /** Edits the draft; one that is a favourite as it stands becomes an edit of that favourite. */
-const edit = (look, drag) => draft.edit({ ...look, from: favourites.saved()?.id ?? draft.now.from }, drag);
+const edit = (look, drag) => draft.edit({ ...look, from: favourites.saved()?.id ?? draft.now.from }, drag && `${drag} ${presses}`);
 /** What in the panel to bring into view once it is drawn: the colours of a piece just put on, a picker just opened. */
 let reveal = null;
 /** Whether a control in the panel is being moved: its elements then stay, and only what shows the look follows. */

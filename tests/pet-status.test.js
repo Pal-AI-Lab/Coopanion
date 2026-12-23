@@ -575,6 +575,18 @@ describe('look wheel over the dress button', () => {
     expect([...wheel(p).children].map((b) => [b.classList.contains('worn'), b.classList.contains('on')])).toEqual([[true, false], [false, true]]);
   });
 
+  it('puts a look saved without the newer fields on whole, so nothing of the one before stays', async () => {
+    const p = page({ fetchLooks: async () => [{ id: 'a', name: 'a', skin: { figure: 'coo', palette: 'fox' } }], sameLook: realSameLook });
+    const sent = [];
+    p.win.fetch = async (path, options) => { sent.push([path, JSON.parse(options.body)]); return { json: async () => [] }; };
+    p.onOrder({ t: 'prefs', skin: { figure: 'coo', head: 'cat', body: '#336699', headScale: 2 } });
+    dressButton(p);
+    over(p);
+    await frames(p);
+    wheel(p).children[1].dispatchEvent(new p.win.MouseEvent('pointerdown', { button: 0, bubbles: true }));
+    expect(sent).toEqual([['/api/skin', { skin: normalizeSkin({ palette: 'fox' }) }]]);
+  });
+
   it('opens the row with one read when there are favourites', async () => {
     let reads = 0;
     const p = page({ fetchLooks: async () => { reads++; return [{ skin: {} }]; } });

@@ -111,9 +111,10 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 .bubble-pic > svg[stroke]{width:38%; height:38%}
 /* the figure whole, its ears and hats above the drawing */
 .bubble-pic.is-whole > .coo-pic{width:66%; height:66%; margin-top:8%; overflow:visible}
-.bubble-pic.swatch{background:var(--swatch); border:4px solid var(--surface)}
+/* a colour alone, as in the tiles below */
+.bubble-pic.swatch::after{content:""; width:54%; height:54%; border-radius:50%; background:var(--swatch); box-shadow:0 0 0 1px var(--line)}
 .is-faint > .bubble-pic > *{opacity:.38}
-.is-faint > .bubble-pic.swatch{background:color-mix(in srgb, var(--swatch) 32%, var(--surface))}
+.is-faint > .bubble-pic.swatch::after{opacity:.38}
 .bubble-btn:hover > .bubble-pic{border-color:var(--accent)}
 .bubble-btn[aria-current="true"] > .bubble-pic{border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent), 0 6px 16px var(--shadow)}
 .bubble-btn:focus-visible{outline:none}
@@ -268,7 +269,7 @@ html.is-list-dragging, html.is-list-dragging *{cursor:none !important; user-sele
 .head-size{gap:5px 0}
 .head-size > .size-value{margin-left:18px}
 /* any colour (colour-picker.js): the field, the hues and the numbers, on the panel itself */
-.picker{display:flex; flex-direction:column; gap:12px; width:100%; max-width:404px; padding:2px 0 4px}
+.picker{display:flex; flex-direction:column; gap:12px; width:100%; max-width:404px; padding:2px 0 4px; scroll-margin-block:14px}
 .picker-shade, .picker-hue{position:relative; cursor:pointer; touch-action:none; outline:none}
 .picker-shade{height:132px; border-radius:10px; background:linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent), var(--hue)}
 .picker-hue{height:12px; margin:2px 0; border-radius:6px; background:linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)}

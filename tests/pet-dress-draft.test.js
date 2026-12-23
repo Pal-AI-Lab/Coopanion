@@ -134,5 +134,8 @@ describe('the colour picker', () => {
     type(2, '0');
     type(2, '100');
     expect(seen.slice(2)).toEqual(['#000000', '#ffff00']);
+    [...el.querySelectorAll('.chip')].find((b) => b.textContent === 'HEX').click();
+    type(0, '#808080');
+    expect(el.querySelector('.picker-hue').getAttribute('aria-valuenow')).toBe('60');
   });
 });

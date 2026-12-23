@@ -2358,7 +2358,8 @@ function wearWheel() {
   wheelState.timer = 0;
   const item = wheelState.items[wheelState.at];
   if (!item || wearing(item)) return;
-  const look = typeof item.scale === 'number' ? { skin: item.skin, scale: item.scale } : { skin: item.skin };
+  // whole: the World lays what it is sent over the skin worn, and a look saved by an older version lacks fields
+  const skin = normalizeSkin(item.skin), look = typeof item.scale === 'number' ? { skin, scale: item.scale } : { skin };
   void fetch('/api/skin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(look) }).catch(() => {});
 }
 

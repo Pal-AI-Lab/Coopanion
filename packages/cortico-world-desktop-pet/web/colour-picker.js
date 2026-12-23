@@ -51,6 +51,8 @@ export function parseHex(text) {
 /** The picker at `hex`; `onInput(hex)` with every change, `reshape(change)` runs a change that may take more lines. */
 export function colourPicker({ hex, label, onInput, reshape }) {
   let hsv = rgbToHsv(rgbOf(hex));
+  /** Takes a colour typed in; a grey has no hue and black no saturation of its own, so what was there stays. */
+  const take = ([h, s, v]) => { hsv = [s && v ? h : hsv[0], v ? s : hsv[1], v]; };
   const el = node('div', 'picker');
   el.setAttribute('role', 'group');
   el.setAttribute('aria-label', label);
@@ -69,7 +71,7 @@ export function colourPicker({ hex, label, onInput, reshape }) {
     box.addEventListener('pointermove', (e) => { if (!held) return; if (e.buttons) to(e); else end(); });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(type, end);
     box.addEventListener('keydown', (e) => {
-      const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], Home: [-1000, 0], End: [1000, 0] }[e.key];
       if (!by) return;
       e.preventDefault();
       const far = e.shiftKey ? 10 : 1;
@@ -97,7 +99,7 @@ export function colourPicker({ hex, label, onInput, reshape }) {
     const i = Object.assign(node('input', `picker-input ${cls}`), { type: 'text', spellcheck: false, autocomplete: 'off' });
     i.setAttribute('aria-label', name);
     i.addEventListener('focus', () => i.select());
-    i.addEventListener('input', () => { const next = read(); if (!next) return; hsv = next; changed(true); });
+    i.addEventListener('input', () => { const next = read(); if (!next) return; take(next); changed(true); });
     i.addEventListener('change', () => show());
     return i;
   }
