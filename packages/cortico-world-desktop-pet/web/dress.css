@@ -268,7 +268,7 @@ html.is-list-dragging, html.is-list-dragging *{cursor:none !important; user-sele
 .dot.linked.palette{border-color:light-dark(var(--dl), var(--dd))}
 /* any colour: a ring of hues around the one picked */
 .dot.custom{background:radial-gradient(circle, var(--own) 0 7px, transparent 7.5px), conic-gradient(#f44, #fc3, #4c5, #3cc, #46f, #c4e, #f44)}
-.dot[aria-pressed="true"]{box-shadow:0 0 0 1px var(--apart), 0 0 0 2px var(--bg), 0 0 0 4px var(--text)}
+.dot[aria-pressed="true"]{box-shadow:0 0 0 1px var(--apart), 0 0 0 2px var(--surface), 0 0 0 4px var(--text)}
 
 .head-size{gap:5px 0}
 .head-size > .size-value{margin-left:18px}

@@ -1,6 +1,7 @@
 /**
- * The look being put together on the dressing page, apart from the one the pet wears: `{ skin, scale, from? }`, `from` the id
- * of the favourite it is an edit of, with its undo steps. Edits change the draft only; the page saves it, or puts a favourite on, and says so with `wore`.
+ * The look being put together on the dressing page, apart from the one the pet wears: `{ skin, scale, from? }`,
+ * `from` the id of the favourite it is an edit of, with its undo steps. Edits change the draft only; the page saves it, or
+ * puts a favourite on, and says so with `wore`.
  */
 import { sameLook } from './looks.js';
 
@@ -31,16 +32,14 @@ export function createDraft(worn, changed) {
     /** The pet wears `look` now, put on from this page. */
     wore(look) { worn = look; changed(); },
     /**
-     * The pet wears `look` now, changed elsewhere. A draft without changes follows it; one with changes stays as it
-     * is, and the answer is true.
+     * The pet wears `look` now, changed elsewhere. A draft without changes follows it; one with changes stays as it is.
      */
     heard(look) {
-      if (same(look, worn)) return false;
+      if (same(look, worn)) return;
       const keep = !same(now, worn) && !same(now, look);
       worn = look;
       if (!keep) { now = look; past = []; future = []; dragging = null; }
       changed();
-      return keep;
     },
   };
 }

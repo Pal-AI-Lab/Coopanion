@@ -17,8 +17,8 @@ const holds = (look, other) => sameLook(look.skin, other.skin) && (look.scale ??
 const lookId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 /**
- * `page`: { box (what the grid is drawn in), scroller, packs(), dark(), draft(), nameLook(skin), say(text), wear(look), resume(look) (the look kept aside becomes the draft again),
- * confirm(view, go), changed() (the list changed) }.
+ * `page`: { box (what the grid is drawn in), scroller, packs(), dark(), draft(), nameLook(skin), say(text), wear(look),
+ * resume(look) (the look kept aside becomes the draft again), confirm(view, go), changed() (the list changed) }.
  */
 export function createFavourites(page) {
   let looks = [];

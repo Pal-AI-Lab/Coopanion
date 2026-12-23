@@ -5,11 +5,10 @@
  */
 import { node, textButton } from './dress-parts.js';
 import { t } from './i18n.js';
+import { rgbOf } from './near-colour.js';
 
 const clamp = (v, max) => Math.min(max, Math.max(0, v));
 
-/** `#rrggbb` as [r, g, b], 0–255. */
-const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const hexOf = (rgb) => `#${rgb.map((v) => Math.round(clamp(v, 255)).toString(16).padStart(2, '0')).join('')}`;
 
 /** [r, g, b] 0–255 → [hue 0–360, saturation 0–1, value 0–1]. */

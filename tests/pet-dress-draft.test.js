@@ -29,10 +29,10 @@ describe('the look being put together', () => {
 
   it('follows a look changed elsewhere, but keeps edits not saved yet', () => {
     const d = createDraft({ skin: coo('mint'), scale: 1 }, () => {});
-    expect(d.heard({ skin: coo('fox'), scale: 1 })).toBe(false);
+    d.heard({ skin: coo('fox'), scale: 1 });
     expect(d.now.skin.palette).toBe('fox');
     d.edit({ skin: coo('mono') });
-    expect(d.heard({ skin: coo('lemon'), scale: 1 })).toBe(true);
+    d.heard({ skin: coo('lemon'), scale: 1 });
     expect([d.now.skin.palette, d.worn.skin.palette, d.dirty]).toEqual(['mono', 'lemon', true]);
     d.wore(d.now);
     expect(d.dirty).toBe(false);

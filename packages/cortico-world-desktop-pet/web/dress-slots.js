@@ -27,9 +27,8 @@ export function cooPicture(skin, part = 'palette') {
 
 /**
  * `page`: { pack() (null until the packs are read), skin(), dark(), pick(skin), adjust(skin, drag) (a change while a control
- * of the panel is held, which leaves the panel's elements in place; then `refresh`), reshape(change) (eases the panel to its
- * height after `change`), reveal(selector) (draws the panel anew
- * and brings that into view) }.
+ * of the panel is held, which leaves the panel's elements in place; then `refresh`), reshape(change) (eases the panel to
+ * its height after `change`), reveal(selector) (draws the panel anew and brings that into view) }.
  */
 export function createSlots(page) {
   const slotList = () => { const pack = page.pack(); return pack ? slotsOf(pack, page.skin()) : []; };

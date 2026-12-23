@@ -30,7 +30,7 @@ import { picksOf, randomSkin, wearPack } from './picks.js';
 import { SIZE, scaleSlider } from './scale-slider.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
-import { announcePainted, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
+import { HALO_STRENGTH, announcePainted, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
 import { bindAppearance, hostDressDialogs } from './appearance.js';
 import { localDressDialogs } from './dist/dress-dialog.js';
 import { mountHints } from './hints.js';
@@ -544,11 +544,11 @@ const favourites = createFavourites({
     const pick = pack?.id === 'coo' ? pack.axes[0].options.find((o) => o.id === skin.palette) : pack?.presets.find((p) => p.id === skin.scheme);
     return pick ? `${name} · ${nameIn(pick.name)}` : name;
   },
-  wear(look) {
+  async wear(look) {
     const next = { skin: normalizeSkin(look.skin), scale: look.scale ?? draft.now.scale };
     say('');
     draft.edit({ ...next, from: look.id });
-    if (draft.dirty) void putOn(next);
+    if (draft.dirty && !await putOn(next)) return;
     sfx.sparkle(); body?.cue('cheer');
   },
   resume(look) {
@@ -905,14 +905,14 @@ function connect() {
 void useLanguage().then(() => { showText(); draftChanged(); connect(); });
 
 /* ---------- frames ---------- */
-/** The halo of a body in about the wall's colour, as on the desktop (pet-app.js): how strong and how wide at the most, how far it is
- *  on (0–1), and until when (performance.now(), ms) there is none, a figure being switched. */
-const HALO = { strength: .5, reach: 7 };
+/** The halo of a body in about the wall's colour, as on the desktop (pet-app.js): how wide, how far it is on (0–1), and until
+ *  when (performance.now(), ms) there is none, a figure being switched. */
+const HALO_REACH = 7;
 let haloK = 0, haloAfter = -Infinity;
 function stepHalo(dt) {
   const want = melted && body?.pack === 'coo' ? 1 : 0;
   haloK = Math.abs(want - haloK) < .02 ? want : haloK + (want - haloK) * approachShare(6, dt);
-  body?.setHalo(performance.now() < haloAfter ? 0 : haloK * HALO.strength, HALO.reach);
+  body?.setHalo(performance.now() < haloAfter ? 0 : haloK * HALO_STRENGTH, HALO_REACH);
 }
 /** The last error the frame loop logged, so one that keeps recurring is reported once, not per frame. */
 let frameErr = null;
@@ -922,11 +922,12 @@ let frameErr = null;
  */
 function frame(steps) {
   try {
+    const passed = steps.reduce((sum, dt) => sum + dt, 0);
     steps.forEach((dt, i) => body?.tick(dt, i === steps.length - 1));
-    stepHalo(steps.reduce((sum, dt) => sum + dt, 0));
+    stepHalo(passed);
     const l = body?.layout;
     spot.style.cursor = l?.cursor ?? '';
-    if (body && drawn.step(steps.reduce((sum, dt) => sum + dt, 0))) { scaledAt = performance.now(); body.set({ bounds: bounds() }); }
+    if (body && drawn.step(passed)) { scaledAt = performance.now(); body.set({ bounds: bounds() }); }
     else if (l && !l.moving && !l.pressing) learnReach(l.box);
   } catch (err) {
     // a throwing step must not take the loop with it: the next frame is only asked for after this returns, and

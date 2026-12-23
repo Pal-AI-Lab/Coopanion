@@ -112,6 +112,8 @@ export function bubbleCss(pack, skin) {
   return `${sel}{${vars(b.light)}}@media (prefers-color-scheme: dark){html:root:not([data-theme="light"]) .bubble:not(.heard){${vars(b.dark)}}}html:root[data-theme="dark"] .bubble:not(.heard){${vars(b.dark)}}`;
 }
 
+/** The opacity of a body's halo when fully on. */
+export const HALO_STRENGTH = .5;
 /** Whether Coo in `skin` would melt into the page's wall: the body then has the halo it has over a screen of its colour. */
 export function hiddenOnWall(skin, dark) {
   const wall = rgbOf(getComputedStyle(document.documentElement).getPropertyValue('--wall'));

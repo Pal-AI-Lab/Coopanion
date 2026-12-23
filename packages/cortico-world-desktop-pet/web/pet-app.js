@@ -19,7 +19,7 @@ import { loadBody } from './body-host.js';
 import { fetchLooks, lookAvailable, lookPicture, sameLook } from './looks.js';
 import { SIZE, scaleSlider, sizeEcho } from './scale-slider.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
-import { accentColors, announcePainted, bubbleCss, dressFloor, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
+import { HALO_STRENGTH, accentColors, announcePainted, bubbleCss, dressFloor, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
 import { melts, oklab, rgbOf } from './near-colour.js';
 import { bindAppearance } from './appearance.js';
 import { createMic } from './mic.js';
@@ -3013,8 +3013,6 @@ function placeLines(a, box, dt) {
 const BACKDROP_EVERY = .8;
 /** Share of such pixels around the body that turns the halo on (most of them), and the share it turns off below. */
 const HALO_ON = .6, HALO_OFF = .45;
-/** The halo's opacity when fully on. */
-const HALO_STRENGTH = .5;
 // a window host too old to sample the screen keeps the halo on; a browser tab goes by its own wall
 const backdrop = { on: !!host && !host.sampleBackdrop, fixed: !!host && !host.sampleBackdrop, k: 0, busy: false, next: 0 };
 

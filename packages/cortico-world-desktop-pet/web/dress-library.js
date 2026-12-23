@@ -14,9 +14,8 @@ const SOURCES = ['imported'];
 
 /**
  * `page`: { packs(), status(), skin() (the draft's), worn() (the id of the figure the pet wears), tryOn(pack), import(),
- * remove(pack), redraw(),
- * reshape(change) (runs a change of what the panel shows and eases it to its new height), opened() (the page of one figure took
- * the list's place) }.
+ * remove(pack), redraw(), reshape(change) (runs a change of what the panel shows and eases it to its new height), opened()
+ * (the page of one figure took the list's place) }.
  */
 export function createLibrary(page) {
   /** `source`: the one of SOURCES the list shows alone, or null. */
