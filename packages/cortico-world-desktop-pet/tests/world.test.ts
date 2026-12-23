@@ -605,7 +605,8 @@ describe('with a pet page', () => {
     expect(host.events[0]).toMatchObject({ type: 'desktop-pet.message', text: '[typed] 伙伴:hi' });
     const theme = DESKTOP_PET_DEFAULTS.theme === 'dark' ? 'light' : 'dark';
     tab.send({ t: 'prefs', theme });
-    expect((await win.next((m) => m.t === 'prefs')).theme).toBe(theme);
+    // the window coming onto the desktop sends a prefs of its own
+    await win.next((m) => m.t === 'prefs' && m.theme === theme);
     expect(persisted).toContainEqual({ theme });
     expect((await (await fetch(`${origin(world)}/api/state`)).json()).theme).toBe(theme);
   });
@@ -654,6 +655,21 @@ describe('with a pet page', () => {
     await expect.poll(() => told).toEqual([true, false, true]);
     await win.close();
     await expect.poll(() => told).toEqual([true, false, true, false]);
+  });
+
+  it('the dressing page is told whether the pet window is on the desktop', async () => {
+    const { world } = await mounted();
+    const dress = await FakePage.open(origin(world), 'role=dress');
+    cleanup.push(() => dress.close());
+    expect(dress.init.onDesktop).toBe(false);
+    const win = await windowPage(world);
+    await dress.next((m) => m.t === 'prefs' && m.onDesktop === true);
+    win.send({ t: 'visibility', hidden: true });
+    await dress.next((m) => m.t === 'prefs' && m.onDesktop === false);
+    win.send({ t: 'visibility', hidden: false });
+    await dress.next((m) => m.t === 'prefs' && m.onDesktop === true);
+    await win.close();
+    await dress.next((m) => m.t === 'prefs' && m.onDesktop === false);
   });
 
   it("onClickThroughChange: the pet's own button and the tray both turn click-through on and off, each change told once", async () => {
@@ -797,7 +813,8 @@ describe('with a pet page', () => {
       name: 'Bot', controls: true, buttons: { pause: true, settings: true, dress: false, quit: true }, paused: false, quitLabel: '退出 App',
     });
     win.send({ t: 'control', action: 'pause' });
-    expect((await win.next((m) => m.t === 'prefs')).bot).toMatchObject({ paused: true });
+    // the window coming onto the desktop sends a prefs of its own, not paused yet
+    await win.next((m) => m.t === 'prefs' && (m.bot as { paused?: unknown }).paused === true);
     tab.send({ t: 'control', action: 'settings' });
     tab.send({ t: 'control', action: 'quit' });
     await expect.poll(() => calls).toEqual(['pause', 'settings', 'quit']);

@@ -238,7 +238,8 @@ export default {
     panels: {
       pet: { title: '桌宠', description: '窗口、装扮与窗口运行时。' },
       voice: { title: '语音输入', description: '识别引擎、电平与识别结果。' },
-    } as Record<'pet' | 'voice', { title: string; description: string }>,
+      alarms: { title: '闹钟', description: 'Coo 设的闹钟。在这里删除后，Coo 会收到通知。' },
+    } as Record<'pet' | 'voice' | 'alarms', { title: string; description: string }>,
     envPrompt: { title: '桌宠环境', description: '描述桌宠的身体、工具与输入事件。' },
     vars: {
       'pet.user': '对使用者的称呼',
@@ -360,7 +361,6 @@ export default {
 
     enable: '开启语音输入',
     enabledHint: '麦克风保持开启，按收音方式发送给 Coo',
-    enabledHintOnPress: '按住说话键时打开麦克风，松开后关闭',
     disabledHint: '已关闭：不打开麦克风，下面的设置暂不生效',
     engine: '识别引擎',
     funasr: 'FunASR（本机识别）',
@@ -370,7 +370,6 @@ export default {
     funasrHint: 'SenseVoiceSmall，在本机识别，支持中文、英文、日文、韩文和粤语',
     whisperHint: 'Whisper small，在本机识别，支持法语、德语、西班牙语、葡萄牙语、意大利语、俄语等；一句说完才出字',
     api: '转写接口（OpenAI 兼容）',
-    apiName: '转写接口',
     apiHint: '每句录音发送给下面填写的接口识别，一句说完才出字',
     apiUrl: '接口地址',
     apiModel: '模型',
@@ -407,8 +406,6 @@ export default {
     recordingMax: '录音上限',
     recordingMaxHint: '一批语音的录音超过这个时长时只发送文字',
     minutes: '分钟',
-    switchOn: '已开启',
-    switchOff: '已关闭',
     /** 说话键怎么按:按住说话、开关收音两种模式下的说法,按连按次数 */
     presses: {
       2: { hold: '双击再按住', toggle: '双击开始，再双击停止' },
@@ -427,6 +424,27 @@ export default {
     level: '输入音量',
     thresholdHint: '比这条线响的声音才算说话；别人说话和你一样响时也会被识别',
     noResults: '暂无识别结果',
+    /** 语音输入页:总开关一行的名称、各分区的标题 */
+    voiceLabel: '语音输入',
+    sections: { listen: '收音', recognize: '识别', recording: '录音' },
+  },
+
+  /** 「闹钟」面板 */
+  alarms: {
+    setAt: '设定于',
+    daily: '每天',
+    empty: 'Coo 现在没有设闹钟。',
+    remove: '删除',
+    confirmTitle: (when: string) => `删除 ${when} 的闹钟？`,
+    failed: (msg: string) => `删除失败：${msg}`,
+    loadFailed: (msg: string) => `读取失败：${msg}`,
+    search: '搜索内容或时间',
+    noMatch: '没有符合的闹钟。',
+    perPage: '每页显示',
+    shown: (from: number, to: number, total: number) => `显示 ${from}–${to}，共 ${total} 条`,
+    prevPage: '‹ 上一页',
+    nextPage: '下一页 ›',
+    pageOf: (page: number, pages: number) => `${page} / ${pages}`,
   },
 
   /** 对话页发消息被退回的原因与提示 */

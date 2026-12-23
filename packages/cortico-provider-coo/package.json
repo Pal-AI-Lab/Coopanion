@@ -1,6 +1,6 @@
 {
   "name": "cortico-provider-coo",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "type": "module",
   "description": "Coo Pet Provider: DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, OpenAI, Anthropic, Gemini and xAI for Cortico, over Responses, Chat Completions, the Messages API or the Gemini API; and a ChatGPT plan through Sign in with ChatGPT",
   "author": "Pal AI Lab",
@@ -32,20 +32,27 @@
     "kind": "provider",
     "api": 6,
     "icon": "icon.svg",
+    "webUiClient": "dist/webui.js",
+    "webUiStyle": "dist/webui.css",
     "describe": "describe.json"
   },
   "files": [
     "src",
+    "dist",
     "icon.svg",
     "README.md",
     "CHANGELOG.md",
     "describe.json"
   ],
   "scripts": {
+    "build": "node scripts/build-webui.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.128.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

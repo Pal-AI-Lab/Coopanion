@@ -5,7 +5,8 @@
  * desktop-pet World's panel and stream, and an empty extensions directory; delivery stays paused, so no
  * model is called. Routes that reach the npm registry (extension search, updates, package details,
  * install, uninstall) or GitHub (the market's sign-in, comments, votes once signed in) and the native path
- * picker's dialog are not called.
+ * picker's dialog are not called. Coo Pet Provider is registered as the app does, for
+ * the layout the endpoint editor draws.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,6 +19,9 @@ import { loadDeployment } from 'cortico/deploy.ts';
 import { loadExtensions } from 'cortico/extensions.ts';
 import { withWorlds, type WorldDefinition } from 'cortico/world.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
+import { registerProviderModules } from 'cortico/providers/registry.ts';
+import { CONNECTION_FIELDS } from 'cortico/providers/webui/types.ts';
+import COO from 'cortico-provider-coo';
 
 const CORTICO = resolve(import.meta.dirname, '../vendor/cortico');
 const PROBE_PAGE = 'world:probe';
@@ -72,6 +76,7 @@ beforeAll(async () => {
   // a closed local port: the endpoint test fails without leaving the machine
   writeFileSync(join(dir, 'providers', 'fixture', 'config.json'), JSON.stringify({ kind: 'openai-responses-compat', baseUrl: 'http://127.0.0.1:9/v1', spec: { model: 'test-model', thinking: false } }));
   writeFileSync(join(dir, 'config.json'), JSON.stringify({ activeProvider: 'fixture' }));
+  registerProviderModules([COO]);
   const cormini = (await import(join(CORTICO, 'bots', 'cormini', 'index.ts'))).default as BotDefinition<CoreConfig>;
   const definition = withWorlds({ ...cormini, declares: [...(cormini.declares ?? []), PROBE.id] }, [CONSOLE, PROBE] as WorldDefinition[]);
   const loaded = loadDeployment(definition, dir, CORTICO);
@@ -157,15 +162,31 @@ describe('routes the advanced mode uses beyond the public table', () => {
     expect((await json(await post('/api/worlds/activation', { id: CONSOLE.id, enabled: true }))).body).toMatchObject({ result: expect.any(String) });
   });
 
-  it('model modules: the list, a draft endpoint\'s config groups; an endpoint deleted at its revision', async () => {
+  it('model modules: the list, a draft endpoint\'s config groups and default prices; an endpoint deleted at its revision', async () => {
     const modules = await json(await get('/api/provider-modules'));
     expect(modules.status).toBe(200);
+    // the editor draws a module without a layout from its sections' builtin blocks
+    const compat = (modules.body as unknown as Array<Record<string, unknown>>).find((m) => m.id === 'openai-responses-compat');
+    expect(compat).toMatchObject({ id: expect.any(String), title: expect.any(String), defaultBaseUrl: expect.any(String), reasoningTiers: expect.any(Array), serviceTiers: expect.any(Array), sections: expect.any(Array) });
+    expect(compat).not.toHaveProperty('layout');
+    expect((compat!.sections as Array<{ builtin?: string }>).map((s) => s.builtin)).toEqual(expect.arrayContaining(['connection-endpoint', 'connection-model', 'connection-pricing', 'connection-protocol']));
     const entry = { kind: 'openai-responses-compat', baseUrl: 'http://127.0.0.1:9/v1', spec: { model: 'test-model', thinking: false } };
     expect((await json(await post('/api/provider-modules/config', { name: 'draft', entry }))).status).toBe(200);
+    expect((await json(await post('/api/provider-modules/prices', { entry }))).body).toEqual({ prices: expect.any(Array) });
     const created = await json(await post('/api/providers', { name: 'spare', entry }));
     expect(created.status).toBe(200);
     const spare = await json(await get('/api/providers/spare'));
     expect((await json(await post('/api/providers/spare/delete', { expectedRevision: spare.body.revision }))).status).toBe(200);
+  });
+
+  it('model module layouts: the framework fields the editor draws, and a module layout as the list carries it', async () => {
+    // the fields the endpoint editor (console/advanced/features/providers/detail.ts) draws by name
+    expect([...CONNECTION_FIELDS].sort()).toEqual(['baseUrl', 'contextWindow', 'key', 'maxRetryAfterMs', 'maxTokens', 'model', 'multimodal', 'pricing', 'reasoning', 'secret', 'serviceTier', 'temperature']);
+    const modules = (await json(await get('/api/provider-modules'))).body as unknown as Array<{ id: string; layout?: unknown }>;
+    const layout = modules.find((m) => m.id === COO.id)?.layout as Array<{ id: string; title: string; defaultOpen?: boolean; items: unknown[] }>;
+    expect(layout.map((group) => group.id)).toEqual(['connection', 'model', 'pricing', 'advanced']);
+    expect(layout[0]).toEqual({ id: 'connection', title: expect.any(String), items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }, { panel: 'chatgpt' }] });
+    expect(layout[3]!.items).toEqual(expect.arrayContaining([{ caption: expect.any(String) }, { field: 'temperature' }, { field: 'maxRetryAfterMs' }]));
   });
 
   it('extensions: the installed list, the npm registry, an icon that is not there, a check that finds nothing', async () => {

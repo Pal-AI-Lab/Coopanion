@@ -85,6 +85,7 @@ export default {
   // the dressing page
   'dress.title': 'Guardaroba',
   'dress.preview': 'Anteprima',
+  'dress.livePreview': 'Anteprima animata',
   'dress.figure': 'Personaggio',
   'dress.size': 'Dimensione',
   'dress.palette': 'Colori',

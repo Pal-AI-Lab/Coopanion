@@ -49,12 +49,13 @@ $env:CORTICO_COMPANION_DATA = "$env:TEMP\coo-test"; pnpm run start
 | `vendor/cortico` | Cortico 本体(子模块) |
 | `packages/cortico-world-desktop-pet` | 桌宠 World,电脑操作在其中的 `src/cua/`;源码由本仓库直接管理 |
 | `packages/cortico-provider-coo` | Coo Pet Provider:DeepSeek、千问、Kimi 等几家模型服务的 provider,DeepSeek 排第一 |
-| `core/` | Core 子进程的入口:装配 Cormini、World、provider;首次运行的种子文件;没填 Key 时让桌宠提醒;`coopanion` World(`notice.ts`)在更新后把更新说明和开发者的信、在引导结束后把引导里的对话、在对方改设置后把改了什么告诉 Coo,并提供 Coo 给自己设唤醒器的工具(`alarms.ts`,高级模式的应用通知页列出闹钟、可删除，删除时告诉 Coo;面板在 `core/webui/`,由 `scripts/stage.ts` 打包);匿名使用统计(`telemetry.ts`,字段见 [TELEMETRY.md](TELEMETRY.md)) |
+| `packages/cortico-bot-coo` | Coo 的 bot 包:Persona(Cormini 的子类)、默认配置、随包带的六份自述和头像,说明见它的 README |
+| `core/` | Core 子进程的入口:装配 bot 包、World、provider;首次运行的种子文件;没填 Key 时让桌宠提醒;借给桌宠 World 的 `app`(版本、更新说明目录、状态文件和闹钟文件的位置),桌宠 World 靠它在更新后把更新说明和开发者的信、在引导结束后把引导里的对话、在对方改设置后把改了什么告诉 Coo,并提供 Coo 给自己设唤醒器的工具(包里的 `src/notice.ts`、`src/alarms.ts`;高级模式桌宠页的「闹钟」页签列出闹钟、可删除，删除时告诉 Coo);匿名使用统计(`telemetry.ts`,字段见 [TELEMETRY.md](TELEMETRY.md)) |
 | `console/` | 设置窗口：Coopanion 自己的前端，只经 Core 的 WebUI HTTP API 读写状态。`base/` 是请求、语言、流、路由、主题、UI 原语与面板宿主;`rail/` 是左栏;「开始」「习惯」(电脑操作是其中一节)「装扮」「语音输入」「用量与成本」「对话」各页在 `features/`,「系统提示词」(完整的系统提示词与「清空对话并重开」)两种模式共用 `advanced/` 里的那一页;普通/高级两种模式见 `features/mode.ts`;高级模式的页面(模型供应商、扩展、控制台、Core、World 总览)与按 manifest 挂 World、Persona、Memory 页的页面宿主是从 Cortico WebUI 复制来的，在 `advanced/`,归 Coopanion 维护;标题栏的版本与更新提示在 `features/release.ts`(版本号与渠道由 `scripts/stage.ts` 构建时写入) |
 | `app/` | Electron 主进程:托盘(Mac 上是菜单栏图标)、设置窗口(启动时不打开，用自己的 session;在 Core WebUI 的源下以 `/coopanion/` 应答 `build/console` 的文件;只把来自 Core 自己的源的请求转给 Core,桌宠服务器只接来自 Core 或它自己的源的请求和无 referrer 的帧文件读取(`/figure-frame`、`/web/`、`/packs/`,以 Origin `null` 转发),其余一律 403;发往本机以外的请求只放行新版本查询与扩展市场的图片(官方索引里的包图标与截图、GitHub 头像),子 frame 只能留在本机;离开 Core WebUI 的链接交给系统浏览器;信任模型见 `main.cjs` 的注释)、Core 子进程托管、桌宠窗口模式、自动更新(`updater.cjs`)、Steam 版读创意工坊(`steam.cjs`);`app/shims/` 是扩展安装用的 corepack 与 node 替身 |
-| `scripts/stage.ts` | 从 `vendor/cortico` 生成应用使用的 `build/cortico`(去掉内建的平台 World 与 llamacpp,`src/web/client` 原样),构建 Cortico WebUI、桌宠面板与设置窗口 `build/console` |
-| `scripts/pack.ts` | 组装扁平的 `build/app` 并以它为项目目录调用 electron-builder,应用带的 node_modules 是 `build/app` 里 npm 装的那份;打完检查应用里有目标平台和架构的 esbuild、koffi、sherpa-onnx 原生包，缺了就失败;Mac 包是临时签名(ad hoc)的 dmg 与 zip |
-| `scripts/make-icons.cjs` | 用 Electron 把 Coo 的造型(`web/coo/coo.js`)画成 `app/icons` 与 `core/seed/avatar.png` |
+| `scripts/stage.ts` | 从 `vendor/cortico` 生成应用使用的 `build/cortico`(去掉内建的平台 World 与 llamacpp,`src/web/client` 原样),构建 Cortico WebUI、桌宠面板与设置窗口 `build/console`,打出内置扩展包的包文件 `build/builtin-packages` |
+| `scripts/pack.ts` | 组装扁平的 `build/app` 并以它为项目目录调用 electron-builder,应用带的 node_modules 是 `build/app` 里 npm 装的那份;打完检查应用里有目标平台和架构的 esbuild、koffi、sherpa-onnx 原生包，缺了就失败;把 Core 要加载的模块编译好合成 `build/core-modules.json`(`scripts/core-modules.ts`),启动时由 `core/modules.mjs` 按原来的文件地址提供，所以改安装目录里的这些 `.ts` 不会生效，从源码运行没有这个文件，照旧由 tsx 逐个转译;Mac 包是临时签名(ad hoc)的 dmg 与 zip |
+| `scripts/make-icons.cjs` | 用 Electron 把 Coo 的造型(`web/coo/coo.js`)画成 `app/icons` 与 `packages/cortico-bot-coo/seed/avatar.png` |
 | `installer/setup.nsi` | Windows 完整安装与静默更新共用 `installer/update.nsh`。程序文件暂存在安装盘，按打包时生成的 SHA-256 清单校验。再次运行安装包时恢复未提交的文件替换，或补完已提交的安装登记。卸载按程序文件清单清理并保留 `data`。 |
 | `installer/install.ps1` | 一行命令安装用的脚本:下载最新 Release 的安装包并运行 |
 | `telemetry-server/` | 匿名使用统计的服务端(Node 内置的 SQLite,`server.mjs` 与 `stats.mjs` 两个文件),部署在 `survey.palailab.org`,说明见 [telemetry-server/README.md](../telemetry-server/README.md) |
@@ -64,12 +65,25 @@ $env:CORTICO_COMPANION_DATA = "$env:TEMP\coo-test"; pnpm run start
 
 Cortico 是内核,Coopanion 是用它做的一个产品。使用者看到的界面按下面分工:
 
-- **Coopanion 只渲染自己绑定的 World**:桌宠 World(含电脑操作)、`coopanion` World 和控制台 World。应用壳和这些 World 之间的接口(比如桌宠 World 的 `PetBotControls`)归 Coopanion 所有，随产品需要修改，不属于 Cortico 的契约。
+- **Coopanion 只渲染自己绑定的 World**:桌宠 World(含电脑操作、应用通知和闹钟)和控制台 World。应用壳和这些 World 之间的接口(比如桌宠 World 的 `PetBotControls`)归 Coopanion 所有，随产品需要修改，不属于 Cortico 的契约。
 - **应用壳不为其他 World 提供界面入口。** 桌宠菜单和设置窗口的普通模式里，不放扩展提供的按钮、页面或菜单项。高级模式的扩展页、World 总览等页面复制自 Cortico WebUI,是给开发者用的，扩展 World 用 `webUi()` 声明的面板和链接显示在那里。
 - **扩展 World 想让使用者看到内容，走下面两条路之一:**
   - **经过 Bot。** World 给 Bot 提供读写内容的工具，把使用者需要知道的事投递成事件,Coo 再用桌宠的气泡、选项和对话页告诉使用者。怎么呈现由桌宠 World 决定;呈现能力不够时扩充桌宠 World,不对扩展开放。适合偶尔看一眼的内容。
   - **托管自己的环境。** 使用者要直接、频繁操作的界面，做成扩展自己的小应用：由 World 启动时拉起、停止时关闭,World 在应用和 Bot 之间转递事件和工具。这类扩展需要和使用者在同一台电脑上，发布时用 `os` 字段和 `local` 等标签写明。不要借用 Coopanion 的运行时(`CORTICO_NODE_EXE` 指向的 Electron)开窗口：它只供扩展安装使用，随时可能改。
     要在后台渲染(给形象包画封面、量包围盒)也一样：扩展自带渲染环境，Coopanion 不提供渲染接口;环境不在时把这一步当可选，跳过并提示。
+
+## 内置扩展包（`core/builtin-list.ts`、`core/builtin-packages.ts`、`scripts/builtin-payload.ts`）
+
+`core/builtin-list.ts` 列出随应用预装的扩展包，Core 和设置窗口都读它。现在只有 Coo Pet Provider(`cortico-provider-coo`)。
+
+- **构建**:`scripts/stage.ts` 把名单上的包(`pnpm pack`)和它们依赖的每个包打成 npm 包文件，连同 `index.json` 写进 `build/builtin-packages`,`scripts/pack.ts` 把这个目录带进应用。
+- **启动**:Core 在加载扩展之前检查扩展目录。`extensions/package.json` 里这个包写的是应用所带的版本号，并且装着的文件和应用带的一致，就不做别的;检查只读这个包自己的文件。不一致(首次启动、应用升级后带了别的版本、包被删掉或换掉)就用应用自带的 pnpm 安装:
+  - 扩展目录里没有装别的扩展时,Core 在 127.0.0.1 上临时起一个只含这些包文件的 npm 源，让 pnpm 从它安装，不访问别的主机。
+  - 装了别的扩展时,pnpm 从扩展目录配置的 npm 源安装同一个版本。pnpm 每次 `add` 都重新解析已列出的每个依赖，元数据按源缓存，临时源答不出别的扩展。
+- **加载**:装好的包由 Cortico 的扩展加载器加载。安装失败、装到的文件和应用带的不一致，或者装好的包没加载上时,Core 注册应用 `node_modules` 里的那一份，Cortico 把它列成 `builtin:provider:coo`,设置窗口仍按包名显示。安装失败的下次启动再试;装到的文件不一致的，到应用带的包或装着的文件变了才再试(记在扩展目录的 `builtin-packages.json`)。
+- **设置窗口**:名单上的包显示为已安装的内置扩展，没有删除、更新和安装其他版本的入口，检查更新的结果里也不列它。
+
+pnpm 11 在使用者之后每次安装扩展时，都会向 npm 源重新解析 `extensions/package.json` 里的每个依赖，内置扩展包也在内。所以应用带的版本必须已经发布到 npm,并且内容相同:没发布时，使用者安装任何扩展都会失败(`ERR_PNPM_NO_MATCHING_VERSION`);内容不同时,pnpm 会换成 npm 上的那一份，下次启动 Core 发现文件不一致，改用应用里的那一份。
 
 ## 动画与动态效果（`packages/cortico-world-desktop-pet/web/motion-level.js`、`console/base/motion.ts`）
 
@@ -108,9 +122,10 @@ Cortico 是内核,Coopanion 是用它做的一个产品。使用者看到的界�
 2. 写 `docs/releases/v<版本>.md`。它既是 GitHub Release 的正文，也随安装包分发：用户更新后 Coo 会读到上次运行的版本之后每个版本的说明(「## 下载」及以下不给 Coo),再用自己的话讲给用户;
    可以另写英文版 `docs/releases/v<版本>.en.md`,只随安装包分发,模型文本是英文时 Coo 读它(没有就读中文版),它的下载列表以 `## Download` 开头;
    要给用户写更长的话，写成开发者的信 `docs/releases/v<版本>.letter.md`(英文版 `.letter.en.md`):不进 GitHub Release,随安装包分发，跟更新说明一起整封交给 Coo,附 GitHub 上该版本标签下的原文链接，由 Coo 决定转不转达、怎么转达;跨了几个版本更新时只给其中最新的一封;
-3. 提交后打 `v<版本>` 标签并推送。
+3. 内置扩展包(见上文「内置扩展包」)自上次发布到 npm 后改过的，升它的版本号，在要打标签的提交上跑 `pnpm run build:cortico`,再发布构建出的那个包文件：`npm publish build/builtin-packages/<包名>-<版本>.tgz`。在包目录里直接 `npm publish` 打出的包，`package.json` 和 `LICENSE` 与应用带的不同。发布后跑 `pnpm run check:builtin-packages` 核对;发布工作流在每个构建里也核对一遍，npm 上没有这个版本或文件不同时构建失败;
+4. 提交后打 `v<版本>` 标签并推送。
 
-GitHub Actions 会构建 Windows 的 x64 和 Arm 安装包(都在 x64 的 runner 上打)和两个 Mac 包(Apple 芯片、Intel,都在 Apple 芯片的 runner 上打),附到对应的 Release 上,连同自动更新读的 `latest.yml`(Windows x64)、`latest-arm64.yml`(Windows Arm)和 `latest-linux.yml`(AppImage)。Windows 安装版和 AppImage 由 `app/updater.cjs`(electron-updater)检查、下载新版本，并在退出时安装。`companion.autoUpdate` 默认开启，可在「习惯 → 通用」关闭；Core 通过 `companion:auto-update` 将初始值和修改后的值交给主进程，主进程收到初始值后才开始检查。关闭时取消下载、清除更新提示并阻止退出安装。Mac(临时签名装不了自动更新)、deb 和 Windows 便携版仍靠标题栏版本号右侧的提示手动下载。仓库配好 Steam 的变量和密钥后，同一个标签还会构建 Steam 版并上传到 Steam,见 [STEAM.md](STEAM.md)。
+GitHub Actions 会构建 Windows 的 x64 和 Arm 安装包(都在 x64 的 runner 上打)和两个 Mac 包(Apple 芯片、Intel,都在 Apple 芯片的 runner 上打),附到对应的 Release 上,连同自动更新读的 `latest.yml`(Windows x64)、`latest-arm64.yml`(Windows Arm)和 `latest-linux.yml`(AppImage)。Windows 安装版和 AppImage 由 `app/updater.cjs`(electron-updater)检查、下载新版本，并在退出时安装。`companion.autoUpdate` 默认开启，可在「习惯 → 通用」关闭；Core 通过 `companion:auto-update` 将初始值和修改后的值交给主进程，主进程收到初始值后才开始检查。关闭时取消下载、清除更新提示并阻止退出安装。Mac(临时签名装不了自动更新)、deb 和 Windows 便携版仍靠标题栏版本号右侧的提示手动下载。仓库配好 Steam 的变量和密钥后，同一个标签还会构建 Windows、Linux、macOS 三个系统的 Steam 版并上传到 Steam;配好 Apple 的密钥后，Mac 包(GitHub 版和 Steam 版)改用 Developer ID 证书签名并公证。两者都见 [STEAM.md](STEAM.md)。
 
 AppImage 的文件名带版本号，安装更新会删掉旧文件、留下新文件名的文件。开机启动项(`~/.config/autostart/coopanion.desktop`)的 `Exec` 在安装时改指新文件;AppImage 启动时见它指的文件已不存在，也改指正在运行的这一个(`app/updater.cjs` 的 `relinkAutostart`)。
 

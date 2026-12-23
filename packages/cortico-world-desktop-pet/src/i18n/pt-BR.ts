@@ -211,6 +211,7 @@ const ptBR: Translation<PetText> = {
     panels: {
       pet: { title: 'Pet de área de trabalho', description: 'A janela, o visual e o ambiente de execução da janela.' },
       voice: { title: 'Entrada de voz', description: 'Motor de reconhecimento, nível de entrada e o que foi ouvido.' },
+      alarms: { title: 'Alarmes', description: 'Alarmes que o Coo definiu. O Coo é avisado quando você exclui um aqui.' },
     },
     envPrompt: { title: 'Ambiente do pet de área de trabalho', description: 'Descreve o corpo do pet, as ferramentas e os eventos de entrada.' },
     vars: {
@@ -330,7 +331,6 @@ const ptBR: Translation<PetText> = {
 
     enable: 'Ligar a entrada de voz',
     enabledHint: 'O microfone fica aberto; a fala vai para Coo conforme o modo de escuta',
-    enabledHintOnPress: 'O microfone abre enquanto a tecla para falar está pressionada e fecha ao soltar',
     disabledHint: 'Desligada: o microfone fica fechado e as configurações abaixo aguardam',
     engine: 'Motor de reconhecimento',
     funasr: 'FunASR (neste computador)',
@@ -340,7 +340,6 @@ const ptBR: Translation<PetText> = {
     funasrHint: 'SenseVoiceSmall neste computador, para chinês, inglês, japonês, coreano e cantonês',
     whisperHint: 'Whisper small neste computador, para francês, alemão, espanhol, português, italiano, russo e outros; o texto aparece quando a frase termina',
     api: 'Serviço de transcrição (compatível com a OpenAI)',
-    apiName: 'Serviço de transcrição',
     apiHint: 'Cada frase é enviada ao serviço configurado abaixo; o texto aparece quando a frase termina',
     apiUrl: 'Endereço',
     apiModel: 'Modelo',
@@ -377,8 +376,6 @@ const ptBR: Translation<PetText> = {
     recordingMax: 'Limite de gravação',
     recordingMaxHint: 'Um lote de fala com gravação mais longa é enviado só como texto',
     minutes: 'min',
-    switchOn: 'Ligado',
-    switchOff: 'Desligado',
     presses: {
       2: { hold: 'Pressionar duas vezes e segurar', toggle: 'Pressionar duas vezes para começar e de novo para parar' },
       1: { hold: 'Só segurar', toggle: 'Pressionar para começar e de novo para parar' },
@@ -395,6 +392,25 @@ const ptBR: Translation<PetText> = {
     level: 'Nível de entrada',
     thresholdHint: 'Só o som mais alto que esta linha conta como fala; se outra pessoa falar tão alto quanto você, também é reconhecida',
     noResults: 'Nenhum resultado ainda',
+    voiceLabel: 'Entrada de voz',
+    sections: { listen: 'Escuta', recognize: 'Reconhecimento', recording: 'Gravação' },
+  },
+
+  alarms: {
+    setAt: 'Criado em',
+    daily: 'Diário',
+    empty: 'O Coo não tem alarmes.',
+    remove: 'Excluir',
+    confirmTitle: (when) => `Excluir o alarme de ${when}?`,
+    failed: (msg) => `Não foi possível excluir: ${msg}`,
+    loadFailed: (msg) => `Não foi possível carregar: ${msg}`,
+    search: 'Buscar notas ou horários',
+    noMatch: 'Nenhum alarme corresponde.',
+    perPage: 'Por página',
+    shown: (from: number, to: number, total: number) => `${from}–${to} de ${total}`,
+    prevPage: '‹ Anterior',
+    nextPage: 'Próxima ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

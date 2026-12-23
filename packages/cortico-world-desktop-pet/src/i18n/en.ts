@@ -240,6 +240,7 @@ const en: PetText = {
     panels: {
       pet: { title: 'Desktop pet', description: 'The window, the dress and the window runtime.' },
       voice: { title: 'Voice input', description: 'Recognition engine, input level and what was heard.' },
+      alarms: { title: 'Alarms', description: 'Alarms Coo has set. Coo is told when you delete one here.' },
     },
     envPrompt: { title: 'Desktop pet environment', description: "Describes the pet's body, tools and input events." },
     vars: {
@@ -362,7 +363,6 @@ const en: PetText = {
 
     enable: 'Turn on voice input',
     enabledHint: 'The microphone stays open; speech goes to Coo by the listening mode',
-    enabledHintOnPress: 'The microphone opens while the talk key is held and closes after release',
     disabledHint: 'Off: the microphone stays closed, and the settings below wait',
     engine: 'Recognition engine',
     funasr: 'FunASR (on this computer)',
@@ -372,7 +372,6 @@ const en: PetText = {
     funasrHint: 'SenseVoiceSmall on this computer, for Chinese, English, Japanese, Korean and Cantonese',
     whisperHint: 'Whisper small on this computer, for French, German, Spanish, Portuguese, Italian, Russian and more; the text appears once a sentence ends',
     api: 'Transcription service (OpenAI-compatible)',
-    apiName: 'Transcription service',
     apiHint: 'Each sentence is sent to the service set below; the text appears once a sentence ends',
     apiUrl: 'Address',
     apiModel: 'Model',
@@ -409,8 +408,6 @@ const en: PetText = {
     recordingMax: 'Recording limit',
     recordingMaxHint: 'A batch of speech with a longer recording is sent as text only',
     minutes: 'min',
-    switchOn: 'On',
-    switchOff: 'Off',
     /** How the talk key is pressed, for holding and for switching, by the number of presses. */
     presses: {
       2: { hold: 'Double-press and hold', toggle: 'Double-press to start and again to stop' },
@@ -428,6 +425,26 @@ const en: PetText = {
     level: 'Input level',
     thresholdHint: 'Only sound louder than this line counts as speech; someone else talking as loudly as you is heard too',
     noResults: 'Nothing heard yet',
+    voiceLabel: 'Voice input',
+    sections: { listen: 'Listening', recognize: 'Recognition', recording: 'Recording' },
+  },
+
+  /** The alarms panel */
+  alarms: {
+    setAt: 'Set at',
+    daily: 'Daily',
+    empty: 'Coo has no alarms set.',
+    remove: 'Delete',
+    confirmTitle: (when) => `Delete the alarm at ${when}?`,
+    failed: (msg) => `Could not delete: ${msg}`,
+    loadFailed: (msg) => `Could not load: ${msg}`,
+    search: 'Search notes or times',
+    noMatch: 'No alarm matches.',
+    perPage: 'Per page',
+    shown: (from, to, total) => `${from}–${to} of ${total}`,
+    prevPage: '‹ Previous',
+    nextPage: 'Next ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   /** Why the chat page's message was turned back, and its notices. */

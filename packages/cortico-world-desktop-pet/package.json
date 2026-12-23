@@ -32,6 +32,7 @@
     ".": "./src/index.ts",
     "./web/*": "./web/*",
     "./webui/key-capture.ts": "./src/webui/key-capture.ts",
+    "./state-file.ts": "./src/state-file.ts",
     "./host/*": "./host/*"
   },
   "cortico": {

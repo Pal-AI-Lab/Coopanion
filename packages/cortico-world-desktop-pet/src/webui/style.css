@@ -1,39 +1,64 @@
 .pet-dressframe{border:1px solid var(--line, #e2dfe8); border-radius:12px; overflow:hidden; height:640px}
 .pet-dressframe iframe{width:100%; height:100%; border:0; display:block; background:transparent}
-/* the meter belongs to how it listens: no rule between them */
-.pet-voicebody .mountrow.pet-meterrow{border-top:0; padding:4px 0 6px}
-/* the name's characters sit 1px low in their line box; the bar follows them */
-.pet-meterwrap{position:relative; top:1px; flex:1; min-width:0}
+
+/* The voice panel's rows (rows.ts), measured as the settings window's 习惯 page (console home.css .companion-row):
+   the name in the left column on the baseline of the first control's text. */
+.pet-row{display:grid; grid-template-columns:120px minmax(0, 1fr); gap:12px; align-items:baseline; padding:12px 0}
+.pet-label{font-size:14px; line-height:1.6; color:var(--ink-soft, #5c5c60); word-break:keep-all; overflow-wrap:anywhere}
+.pet-control{min-width:0}
+.pet-line{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px}
+/* a switch or the meter has no text baseline: the row's line is as tall as the name's and centers it */
+.pet-row:has(.pet-meterwrap, .pet-line > .pet-check:first-child){align-items:start}
+.pet-row:has(.pet-meterwrap, .pet-line > .pet-check:first-child) .pet-line{min-height:22.4px}
+/* the talk key, written as a key in the box of the select beside it (console styles.css select.field) */
+.pet-key{display:inline-flex; align-items:center; box-sizing:border-box; min-height:40px; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); font-size:13px; color:var(--foreground); white-space:nowrap}
+.pet-key.bad{border-color:var(--danger, #d14343); color:var(--danger, #d14343)}
+.pet-line > select{width:auto; max-width:100%}
+.pet-line > input.pet-field{flex:1; width:auto; min-width:0; max-width:320px}
+/* notes under the controls and beside them (rows.ts): what the setting does in grey, a setting that cannot take effect now in the warning color, a failure in red */
+:is(.pet-note, .pet-side){font-size:12.5px; line-height:1.55; color:var(--muted-foreground); overflow-wrap:anywhere}
+:is(.pet-note, .pet-side).warn{color:var(--warn)}
+:is(.pet-note, .pet-side).bad{color:var(--danger)}
+.pet-note{margin:6px 0 0}
+.pet-notes > .pet-note + .pet-note{margin-top:2px}
+.pet-note.clip{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pet-side{min-width:0}
+:is(.pet-row, .pet-state, .pet-side)[hidden]{display:none}
+/* the recognized lines: below the card's heading by a row's top padding, as the other cards' first rows
+   (padding: a margin would fold into the heading's); the note under them */
+.pet-results{padding-top:12px}
+.pet-results > .pet-note{margin-top:8px}
+/* inline blocks, so the row's baseline is the words' and not the dot's */
+.pet-state{display:inline-block; font-size:13px; color:var(--ink-soft, #5c5c60); white-space:nowrap}
+/* middle is the Latin x-height's; the dot rises to the middle of the words, CJK included */
+.pet-state > .navdot{display:inline-block; position:relative; top:-.15em; margin:0 6px 0 0; vertical-align:middle}
+/* the recognition service's and the model's text buttons, in the accent color */
+.pet-line > .btn.pet-action{color:var(--accent, #00a870)}
+.pet-check{display:inline-flex; align-items:center; gap:10px; font-size:14px; cursor:pointer}
+/* while voice input is off, what it governs stays editable and dims */
+.pet-dim{transition:opacity var(--motion-fast, .15s)}
+.pet-dim.off{opacity:.5}
+
+/* the level meter: as wide as a field, the threshold line on it */
+.pet-meterwrap{position:relative; flex:1; min-width:0; max-width:320px}
 .pet-meter{position:relative; height:10px; border-radius:999px; background:var(--line, #e2dfe8); overflow:hidden}
-.pet-meterfill{position:absolute; left:0; top:0; bottom:0; width:0; background:var(--muted, #6a6577); transition:width .08s linear}
+.pet-meterfill{position:absolute; left:0; top:0; bottom:0; width:0; background:var(--ink-dim); transition:width .08s linear}
 .pet-meterfill.on{background:var(--accent, #00a870)}
 .pet-meter.open{box-shadow:0 0 0 2px var(--accent, #00a870)}
 /* the line is 2px, the handle around it 12px wide and taller than the bar */
 .pet-metermark{position:absolute; top:-5px; bottom:-5px; width:12px; margin-left:-6px; cursor:ew-resize; touch-action:none; border-radius:3px}
-.pet-metermark::before{content:''; position:absolute; left:5px; top:2px; bottom:2px; width:2px; background:var(--text, #1b1626)}
+.pet-metermark::before{content:''; position:absolute; left:5px; top:2px; bottom:2px; width:2px; background:var(--ink)}
 .pet-metermark:focus-visible{outline:2px solid var(--accent, #00a870); outline-offset:0}
-.pet-master{display:flex; align-items:center; gap:16px; padding:14px 16px; margin-bottom:8px; border:1px solid var(--line, #e3e4e3); border-radius:12px; background:var(--sheet-2, #f2f3f2); cursor:pointer; transition:border-color .15s, background .15s}
-.pet-master.on{border-color:var(--accent, #00a870); background:color-mix(in srgb, var(--accent, #00a870) 8%, transparent)}
-.pet-mastertext{flex:1; min-width:0; display:flex; flex-direction:column; gap:3px}
-.pet-mastertitle{font-size:16px; font-weight:600; color:var(--ink, #1b1a1e)}
-.pet-masterhint{font-size:13px; line-height:1.5; color:var(--ink-soft, #5c5c60)}
+
 /* the console's switch (home.css .companion-control > .check > input) */
 .pet-switch{appearance:none; -webkit-appearance:none; flex:none; position:relative; width:34px; height:20px; margin:0; border-radius:10px; background:var(--line-2, #d0d2d0); cursor:pointer; transition:background .15s}
 .pet-switch::after{content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.3); transition:transform .15s}
 .pet-switch:checked{background:var(--accent, #00a870)}
 .pet-switch:checked::after{transform:translateX(14px)}
 .pet-switch:focus-visible{outline:2px solid var(--accent, #00a870); outline-offset:2px}
-.pet-voicebody{transition:opacity .15s}
-.pet-voicebody.off{opacity:.5}
-.pet-voicebody .mountrow .mname{width:min-content; min-width:6.2em}
-.pet-voicebody .mountrow .mdetail{min-width:8em}
-.pet-voicebody .mountrow .mdetail.pet-note{-webkit-line-clamp:none; font-family:var(--sans, system-ui)}
-.pet-voicebody .mountrow .macts{flex:0 1 auto; min-width:0; flex-wrap:wrap; justify-content:flex-end}
 /* the recording limit: up to two digits and the spinner, then its unit */
-.pet-voicebody .mountrow .macts input.pet-minutes{width:5em}
+.pet-line > input.pet-minutes{width:96px}
 .pet-unit{font-size:13px; color:var(--ink-soft, #5c5c60)}
-/* no rule above the first row (识别引擎); its spacing stays */
-.pet-voicebody > .mountrow:first-child{border-top-color:transparent}
 
 /* The untitled cards end with their last row; the next card's own margin is the room below, about what sits above. */
 .panelslot > .sheet.pet-untitled { padding-bottom: 0; }

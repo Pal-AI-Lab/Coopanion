@@ -25,9 +25,25 @@ body.dress-page{
   background-color:var(--wall); background-image:radial-gradient(var(--dot) 1.2px, transparent 1.3px); background-size:22px 22px;
 }
 .preview .floor{position:absolute; left:0; right:0; bottom:0; height:48px; background:var(--surface); border-top:1px solid var(--line)}
-/* only the preview takes the pet's night/day (dress.js puts it on #preview); the page around it follows the settings window */
-.preview{--wall:#E8E6EE; --dot:#CFCBD9; --surface:#FFFFFF; --text:#1B1626; --muted:#6A6577; --line:#E2DFE8; --shadow:rgba(27,22,38,.12)}
-.preview[data-theme="dark"]{--wall:#10151C; --dot:#232B37; --surface:#151A22; --text:#E9EDF2; --muted:#8C95A3; --line:#252C37; --shadow:rgba(0,0,0,.32)}
+/* a pack's picture in place of its body, and the button that loads the body (dress.js showCover); it covers the floor's icons */
+.preview .cover{position:absolute; inset:12px 0; margin:auto; width:240px; max-width:68%; padding:0; border:0; background:none;
+  display:flex; flex-direction:column; align-items:center; gap:10px; color:var(--text); font:inherit; cursor:pointer}
+.preview .cover[hidden]{display:none}
+.preview .cover img{flex:1; min-height:0; width:100%; object-fit:contain; object-position:center bottom}
+.cover-play{display:flex; align-items:center; gap:5px; padding:6px 12px; border:1px solid var(--line); border-radius:18px;
+  background:var(--surface); font-size:13px; line-height:18px; white-space:nowrap; transition:border-color var(--motion-fast)}
+.cover:hover .cover-play, .cover:focus-visible .cover-play{border-color:var(--accent)}
+.cover:disabled{cursor:progress}
+.cover-icon svg{display:block; width:16px; height:16px}
+.preview:has(.cover:not([hidden])) .floor-icons{visibility:hidden}
+/* only the preview takes the pet's night/day (dress.js puts it on #preview); the page around it follows the settings window.
+   --glass and --sheen are declared again here: pet.css :root works them out from the page's own --surface and sheen,
+   so the controls on the stage (the night/day button) kept the page's light or dark face whatever the preview's */
+.preview{--wall:#E8E6EE; --dot:#CFCBD9; --surface:#FFFFFF; --text:#1B1626; --muted:#6A6577; --line:#E2DFE8; --shadow:rgba(27,22,38,.12);
+  --sheen-top:rgba(255,255,255,.6); --sheen-bottom:rgba(27,22,38,.035);
+  --glass:color-mix(in srgb, var(--surface) 90%, transparent); --sheen:linear-gradient(180deg, var(--sheen-top), var(--sheen-bottom))}
+.preview[data-theme="dark"]{--wall:#10151C; --dot:#232B37; --surface:#151A22; --text:#E9EDF2; --muted:#8C95A3; --line:#252C37; --shadow:rgba(0,0,0,.32);
+  --sheen-top:rgba(255,255,255,.09); --sheen-bottom:rgba(0,0,0,.16)}
 /* the preview's top right corner: what happened, then saving the changes to the look picked, then saving a new look */
 .preview .corner{position:absolute; top:12px; right:12px; display:flex; align-items:center; gap:8px}
 .preview .saved{margin:0; font-size:12.5px; color:var(--muted)}

@@ -45,6 +45,12 @@ const HEAD_TILT = { shy: 7, thinking: -8, smug: -6, pout: -4, confused: -7, worr
 const HEAD_PITCH = { sad: .35, cry: .45, worried: .15 };
 // the ears by face (degrees, + lays them back): droop when sad or scared, prick up when surprised
 const EAR_POSE = { sad: 14, cry: 16, worried: 9, scared: 12, shy: 6, sleepy: 8, sleep: 12, surprised: -6, excited: -5, angry: 5 };
+// the tail's wag by face, as the whale's: its size and its rate; a face not listed has the calm one
+const WAG = { happy: 1, love: 1, excited: 1, flustered: .8, wink: .7, smug: .6, dragged: .6, run: .4, shy: .3, determined: .3, surprised: .2, listening: .2, bowing: .2,
+  angry: .15, thinking: .15, worried: .1, confused: .1, sad: 0, cry: 0, scared: 0, pout: 0, sleepy: 0, sleep: 0, waking: 0, dizzy: 0, squeeze: 0 };
+const WAG_CALM = .25;
+// as the whale's: the running time (s) at which the tail's whip on a change of face stops growing
+const WAG_WHIP_T = 60;
 function armPose(face, mode, t, { sit, held, active, run, shiver, modeT }) {
   let aN = 0, aF = 0, swing = active ? 1 : 0;
   if (mode === 'air') { aN = 40; aF = -30; }
@@ -137,7 +143,7 @@ export async function createKittenBody(_base, { model, scheme, kit, host, asset,
     // the next frame builds the rig again from the new textures; the old one stays on screen until then
     stale = true;
   }
-  const ease_ = { pitch: 0, run: 0, swing: 0, ears: 0, lastT: null, root: {}, twitchAt: 3, twitchSide: 0 };
+  const ease_ = { pitch: 0, run: 0, swing: 0, ears: 0, lastT: null, root: {}, twitchAt: 3, twitchSide: 0, wag: 0, wagPhase: 0 };
   const springs = {
     head: spring(70, 10, 16), skirt: spring(100, 9, 1.6), flare: spring(90, 10, 1.1), hair: spring(55, 7, 1.8),
     armN: spring(60, 9, 125), armF: spring(60, 9, 95), tail: spring(30, 3.2, 40),
@@ -282,9 +288,14 @@ export async function createKittenBody(_base, { model, scheme, kit, host, asset,
       drawing.seat.setAttribute('opacity', seated.toFixed(3));
       drawing.seat.setAttribute('transform', translate(0, down));
       drawing.skirt.setAttribute('transform', `${translate(0, down)} ${rot(swing * .11 + skirtSway * 3, ...SKIRT_TOP)} translate(${SKIRT_TOP[0]} ${SKIRT_TOP[1]}) scale(${spread.toFixed(4)} ${(1 - .03 * flare).toFixed(4)}) translate(${-SKIRT_TOP[0]} ${-SKIRT_TOP[1]})`);
-      // the tail: a slow idle sway, swinging behind a walk and the body's swing, lifted when happy, low when sad
-      const mood = { happy: -10, love: -10, excited: -14, sad: 12, cry: 14, scared: 16, worried: 8 }[face] || 0;
-      const tailA = springs.tail.step(sway * 12 + (active ? 6 * Math.sin(t * 7) : 0) + mood, dt) + 6 * Math.sin(t * 1.3) + 2.5 * Math.sin(t * 2.7);
+      // the tail (degrees, + lifts it): a slow idle sway and the wag, whipped by a change of face, swinging behind a
+      // walk and the body's swing, lifted when happy, low when sad
+      const mood = { happy: 10, love: 10, excited: 14, sad: -12, cry: -14, scared: -16, worried: -8 }[face] || 0;
+      const wagWas = ease_.wag;
+      ease_.wag = lerp(ease_.wag, WAG[face] ?? WAG_CALM, ease(3, dt));
+      ease_.wagPhase += dt * (4 + 5 * ease_.wag) + 5 * Math.min(t, WAG_WHIP_T) * (ease_.wag - wagWas);
+      const tailA = springs.tail.step(sway * 12 + (active ? 6 * Math.sin(t * 7) : 0) + mood, dt) + 6 * Math.sin(t * 1.3) + 2.5 * Math.sin(t * 2.7)
+        + 13 * ease_.wag * Math.sin(ease_.wagPhase);
       drawing.tail.setAttribute('transform', `${translate(0, down)} ${rot(tailA - 8 * sit, ...TAIL_BASE)}`);
       drawing.far.setAttribute('transform', `${upper} ${rot(farAngle, ...SHOULDER_FAR)}`);
       // raised, the arm also comes up and in onto the shoulder: turned about the stub alone its root hangs beside the chest

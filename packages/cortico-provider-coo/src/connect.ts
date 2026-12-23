@@ -2,10 +2,11 @@
  * Connecting a service through the provider routes of Cortico's WebUI, as the app's guide and its
  * Start page do: each service gets its own endpoint for each of its platforms (`endpointName`), so
  * switching back and forth keeps each key. A ChatGPT plan is signed in instead (`connectChatGPT`),
- * through the `chatgpt` module's WebUI panel methods. `call` is the caller's way to reach the WebUI routes (fetch in the Core, the
+ * through the module's WebUI panel methods. `call` is the caller's way to reach the WebUI routes (fetch in the Core, the
  * settings window's own api in the browser); nothing here imports Node or the DOM.
  */
-import { CHATGPT, CHATGPT_MODULE, chatgptEntry, connectionVendor, endpointName, vendorEntry, type Region, type Vendor } from './vendors.ts';
+import type { ConnectionLayoutItem } from 'cortico/web/shared/webui-protocol.ts';
+import { CHATGPT, COO_MODULE, chatgptEntry, endpointName, isChatGPT, locate, vendorEntry, type Region, type Vendor } from './vendors.ts';
 
 /** GET when `body` is left out, POST otherwise; throws on an error status. */
 export type WebUiCall = <T>(path: string, body?: unknown) => Promise<T>;
@@ -22,7 +23,7 @@ export interface Connection {
 
 export interface ConnectResult { ok: boolean; why: string | null; ms: number | null }
 
-interface Status { modelConnection?: { ready: boolean; model: string | null; module?: string; baseUrl?: string } | null }
+interface Status { modelConnection?: { ready: boolean; model: string | null; baseUrl?: string } | null }
 interface Detail { name: string; entry: Record<string, unknown>; revision: string }
 interface TestReply { ok?: boolean; elapsedMs?: number; error?: string; status?: number; hint?: string }
 
@@ -30,7 +31,7 @@ const errText = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 export async function currentConnection(call: WebUiCall): Promise<Connection> {
   const mc = (await call<Status>('/api/status').catch(() => null))?.modelConnection;
-  const at = mc ? connectionVendor(mc) : null;
+  const at = locate(mc?.baseUrl);
   return { ready: !!mc?.ready, vendor: at?.vendor ?? null, region: at?.region ?? null, model: mc?.model ?? '' };
 }
 
@@ -92,22 +93,33 @@ async function testAndStart(call: WebUiCall, name: string): Promise<ConnectResul
 export interface SignInState {
   signedIn: boolean;
   email: string | null;
+  /** The account's name and picture, when its sign-in carried them. */
+  name?: string | null;
+  picture?: string | null;
   phase: 'idle' | 'waiting' | 'done' | 'failed';
   reason: string | null;
   /** The plan's models, once a sign-in is done. */
   models?: string[];
 }
 
-/** The WebUI panel of the `chatgpt` module's sign-in methods. */
+/** The WebUI panel of the sign-in methods. */
 export const SIGN_IN_PANEL = 'chatgpt';
 
-/** The WebUI route of a sign-in method of the `chatgpt` module. */
-const signInRoute = (method: string) => `/api/webui/providers/${encodeURIComponent(`llm:${CHATGPT_MODULE}`)}/panels/${SIGN_IN_PANEL}/${method}`;
+/** What the endpoint editor asks of a ChatGPT plan: its address, price and request route are fixed and it has no key. */
+const PLAN_FIELDS: readonly string[] = ['model', 'reasoning', 'multimodal'];
 
-export const chatgptState = (call: WebUiCall, name: string) => call<SignInState>(signInRoute('state'), { args: [name] });
+/** Whether Coopanion's endpoint editor shows `item` of a module's layout for `entry`: a ChatGPT plan's has its account and `PLAN_FIELDS`, any other of this module's no account. */
+export function inEditor(entry: { kind: string; baseUrl: string }, item: ConnectionLayoutItem): boolean {
+  if (entry.kind !== COO_MODULE) return true;
+  const plan = isChatGPT(entry.kind, entry.baseUrl);
+  if ('panel' in item) return item.panel !== SIGN_IN_PANEL || plan;
+  return !plan || ('field' in item && PLAN_FIELDS.includes(item.field));
+}
 
-/** Revokes and removes the tokens of the ChatGPT endpoint `name`. */
-export const signOutChatGPT = (call: WebUiCall, name: string) => call<SignInState>(signInRoute('signOut'), { args: [name] });
+/** The WebUI route of a sign-in method. */
+const signInRoute = (method: string) => `/api/webui/providers/${encodeURIComponent(`llm:${COO_MODULE}`)}/panels/${SIGN_IN_PANEL}/${method}`;
+
+const chatgptState = (call: WebUiCall, name: string) => call<SignInState>(signInRoute('state'), { args: [name] });
 
 /** How often a sign-in under way is looked at. */
 const SIGN_IN_POLL_MS = 1000;
@@ -138,8 +150,8 @@ export async function signInChatGPT(call: WebUiCall, name: string, open: (url: s
 
 /**
  * Signs the ChatGPT endpoint `name` in (`signInChatGPT`), creating the app's endpoint the first time,
- * and once it is in and its test passes makes it active and resumes the run. When the plan's model
- * list leaves out the endpoint's model, the endpoint takes the first model it lists.
+ * and once it is in and its test passes makes it active and resumes the run. The sign-in itself gives
+ * the endpoint the plan's first model when the plan leaves its model out (`chatgpt/index.ts`).
  */
 export async function connectChatGPT(call: WebUiCall, open: (url: string) => void, opts: SignInOptions & { name?: string } = {}): Promise<ConnectResult> {
   const name = opts.name ?? endpointName(CHATGPT, 'cn');
@@ -148,15 +160,6 @@ export async function connectChatGPT(call: WebUiCall, open: (url: string) => voi
     if (!list.providers.some((p) => p.name === name)) await call('/api/providers', { name, entry: chatgptEntry() });
     const state = await signInChatGPT(call, name, open, opts);
     if (state.phase !== 'done' || !state.signedIn) return { ok: false, ms: null, why: state.reason ?? state.phase };
-    const first = state.models?.[0];
-    if (first) {
-      const d = await call<Detail>(`/api/providers/${encodeURIComponent(name)}`);
-      const spec = d.entry.spec as Record<string, unknown> | undefined;
-      if (!state.models!.includes(String(spec?.model ?? ''))) {
-        const entry = { ...d.entry, spec: { ...spec, model: first }, multimodal: (CHATGPT.vision ?? []).includes(first) };
-        await call(`/api/providers/${encodeURIComponent(name)}/save`, { name: d.name, entry, expectedRevision: d.revision });
-      }
-    }
   } catch (err) {
     return { ok: false, ms: null, why: errText(err) };
   }

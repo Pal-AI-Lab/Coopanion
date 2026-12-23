@@ -85,6 +85,7 @@ export default {
   // the dressing page
   'dress.title': 'Guarda-roupa',
   'dress.preview': 'Prévia',
+  'dress.livePreview': 'Prévia animada',
   'dress.figure': 'Personagem',
   'dress.size': 'Tamanho',
   'dress.palette': 'Cores',

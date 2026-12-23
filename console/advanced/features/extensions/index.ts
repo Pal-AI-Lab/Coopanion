@@ -21,6 +21,7 @@ import { keepScroll, type ScrollKeeper } from '../../../base/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
+import { BUILTIN_PACKAGES, isBuiltinPackage } from '../../../../core/builtin-list.ts';
 
 /** Replies a comment shows before the rest wait behind a button. */
 const REPLY_PREVIEW = 2;
@@ -508,8 +509,23 @@ export function removalBlockReason(item: ExtensionView | undefined, active = ite
   return !active ? '' : item.kind === 'provider' ? S.removeInUseProvider : S.removeInUse;
 }
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
+/**
+ * The installed list with the app's built-in packages marked `builtin`. Where the app registered its own copy of
+ * one in place of the installed package, Cortico lists that copy as `builtin:<kind>:<id>`: the copy is shown under
+ * the package's name, and the package's own entry is left out.
+ */
+export function withBuiltinPackages(items: readonly ExtensionView[]): ExtensionView[] {
+  let listed = items.map(item => isBuiltinPackage(item.name) ? { ...item, builtin: true } : item);
+  for (const pkg of BUILTIN_PACKAGES) {
+    const own = `builtin:${pkg.kind}:${pkg.id}`;
+    if (listed.some(item => item.name === own)) listed = listed.filter(item => item.name !== pkg.name).map(item => item.name === own ? { ...item, name: pkg.name } : item);
+  }
+  return listed;
+}
 
 export interface ExtensionWorkspace {
+  /** Reads only the installed packages when mounted; the catalog, updates and registry wait for the first `activate`. */
+  deferCatalog?: boolean;
   restartRoot: HTMLElement;
   /** Says what the page waits for while the process restarts; empty otherwise. */
   restartStatus: HTMLElement;
@@ -784,11 +800,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   }
   function showLocal(item: ExtensionView, box = packageDrawer(item.metadata?.displayName ?? item.label ?? item.name), catalogReady?: Promise<void>) {
     const local: PackageDetailView = { name: item.name, version: item.installedVersion ?? item.version ?? '—', versionCount: 0, history: [], warnings: [], frameworkApi: item.api ?? 0, dependencies: [], maintainers: [], links: {}, installed: true, ...item.metadata, description: item.description ?? item.metadata?.description, author: item.author };
-    const paint = (data: PackageDetailView) => {
-      // 内建 World 也以 cortico-world-<id> 发布在 npm 上,讨论帖与标签跟那个包
-      const hit = states[kind].hits.find(hit => hit.name === item.name || (item.builtin && !!item.worldId && hit.name === 'cortico-world-' + item.worldId));
-      renderDetail(box, data, kind, hit, item);
-    };
+    const paint = (data: PackageDetailView) => renderDetail(box, data, kind, states[kind].hits.find(hit => hit.name === item.name), item);
     paint(local);
     const request = !item.builtin && !/^(link:|file:)/.test(item.spec) && item.state !== 'removed'
       ? fetchDetail(item.name, undefined, true).then(data => ({ data, error: undefined }), error => ({ data: local, error: errorText(error) }))
@@ -1945,14 +1957,14 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     try {
       const data = await get<{ dir: string; platform?: string; extensions: ExtensionView[] }>('/api/extensions', { signal });
       if (signal.aborted || generation !== loadGeneration) return !signal.aborted;
-      installed = data.extensions; directory = data.dir; platform = data.platform ?? ''; listFeedback('');
+      installed = withBuiltinPackages(data.extensions); directory = data.dir; platform = data.platform ?? ''; listFeedback('');
       renderRestart(); renderMarket(); workspace?.onChange(installed.filter(item => item.kind === kind || !item.kind)); return true;
     } catch (error) { if (!signal.aborted && generation === loadGeneration) listFeedback(S.listLoadFailed(errorText(error))); return false; }
   }
   async function checkUpdates() {
     if (signal.aborted) return;
     const generation = ++updateGeneration;
-    try { const data = await get<UpdateResultView>('/api/extensions/updates', { signal }); if (signal.aborted || generation !== updateGeneration) return; updates = new Map(data.updates.map(u => [u.name, u])); announceUpdates(); renderRestart(); renderMarket(); message(kind, 'updates', data.errors.length ? S.updateCheckFailed(data.errors.map(e => `${e.name}: ${e.error}`).join('; ')) : '', true); }
+    try { const data = await get<UpdateResultView>('/api/extensions/updates', { signal }); if (signal.aborted || generation !== updateGeneration) return; const errors = data.errors.filter(e => !isBuiltinPackage(e.name)); updates = new Map(data.updates.filter(u => !isBuiltinPackage(u.name)).map(u => [u.name, u])); announceUpdates(); renderRestart(); renderMarket(); message(kind, 'updates', errors.length ? S.updateCheckFailed(errors.map(e => `${e.name}: ${e.error}`).join('; ')) : '', true); }
     catch (error) { if (!signal.aborted && generation === updateGeneration) message(kind, 'updates', S.updateCheckFailed(errorText(error)), true); }
   }
   function search(owner: Category) { return refreshed(searchMarket(owner)); }
@@ -1982,6 +1994,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     } else if (states[kind].messages.registry?.bad) message(kind, 'registry', S.registryHelp);
     if (registryInput) { registryInput.placeholder = registrySetting.registry ?? ''; if (registryDraft === null) registryInput.value = registrySetting.configured ?? ''; }
   }
+  let catalogRead = false;
+  function readCatalog() { if (catalogRead) return; catalogRead = true; void checkUpdates(); void search(kind); void loadRegistry(); }
   /** 换源后已取到的搜索结果、包详情与更新检查都作废,按新源重取。 */
   async function saveRegistry(value: string, anchor: Element) {
     const owner = kind;
@@ -2039,6 +2053,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (action === 'install') {
         const checked = await post<{ name: string; version: string; kind: string; risk?: RiskView }>('/api/extensions/check', { target, kind: owner }, { signal });
         ({ name, version, kind: resultKind } = checked);
+        if (isBuiltinPackage(name)) throw new Error(S.builtinNote);
         // Adding (not updating) a package: the risk warning comes between the check and the install.
         if (!isInstalled(checked.name) && !await confirmRisk(checked.name, checked.risk, owner)) { onFeedback?.(''); return; }
         await post('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal });
@@ -2093,7 +2108,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       header.append(packageAvatar(avatarSrc));
       const heading = ui.h('div', 'extension-detail-heading');
       heading.append(ui.h('div', 'extension-detail-name', data.displayName ?? local?.metadata?.displayName ?? local?.label ?? data.name));
-      heading.append(ui.h('div', 'extension-detail-sub', item?.builtin ? S.builtin : `${data.name}@${local?.installedVersion ?? data.version}`));
+      heading.append(ui.h('div', 'extension-detail-sub', local?.builtin ? S.builtin : `${data.name}@${local?.installedVersion ?? data.version}`));
       // On the page the badges go to the row of facts.
       const badgeList = listed ? badgesOf(listed) : [];
       if (badgeList.length && !page) { const badges = ui.h('div', 'extension-detail-badges'); badges.append(...badgeList); heading.append(badges); }
@@ -2101,31 +2116,36 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       // The control centres on the header; what goes under it (problems, removal, the version history)
       // hangs below it, outside the centring.
       const cta = ui.h('div', 'extension-detail-cta'), below = ui.h('div', 'extension-detail-cta-below');
-      // The market card's control, repainted with the cards: install, its progress, an update, installed.
-      if (!item?.builtin) {
+      // The market card's control, repainted with the cards: install, its progress, an update, installed;
+      // an installed provider's delete sits to its right, the two centred together.
+      if (!local?.builtin) {
         const isInstalled = () => installed.some(entry => entry.name === data.name && entry.state !== 'removed');
         const os = listed?.os ?? data.os, base = listed ?? { description: data.description ?? '', downloads: { month: 0 }, dependents: 0, links: {} };
         const blocked = !data.manifest || !!data.problems?.length || data.manifest.kind !== owner;
         const control = ui.h('div', 'extension-detail-control'), anchor: Anchor = () => control.querySelector('.extension-get');
-        const paint = () => control.replaceChildren(installControl({ ...base, name: data.name, version: data.version, os, installed: isInstalled() }, owner, { anchor, blocked }));
+        const eraseControl = () => {
+          const current = local && installed.find(entry => entry.name === local.name && entry.state !== 'removed');
+          // a built-in one is only installed: nothing to delete
+          if (owner !== 'provider' || !current || current.builtin) return [];
+          const erase = ui.h('button', 'extension-get extension-erase') as HTMLButtonElement; erase.type = 'button';
+          const reason = removalBlockReason(current);
+          erase.setAttribute('aria-label', S.remove); attachHint(erase, () => removalBlockReason(installed.find(entry => entry.name === current.name)) || S.remove); erase.append(icon(doc, 'trash'));
+          erase.disabled = !!reason || busy.has(current.name);
+          erase.addEventListener('click', () => void (async () => {
+            erase.disabled = true;
+            try {
+              await remove(current.name, () => erase);
+              if (!installed.some(entry => entry.name === current.name && entry.state !== 'removed') && detailDrawer?.box === box) detailDrawer.handle.dispose();
+            } finally { erase.disabled = !!removalBlockReason(installed.find(entry => entry.name === current.name)) || busy.has(current.name); }
+          })(), { signal });
+          return [erase];
+        };
+        const paint = () => control.replaceChildren(installControl({ ...base, name: data.name, version: data.version, os, installed: isInstalled() }, owner, { anchor, blocked }), ...eraseControl());
         paint(); detailControls.set(control, paint); cta.append(control);
         if (!isInstalled()) {
           for (const text of data.problems ?? []) below.append(ui.h('p', 'extension-cta-problem', text));
           if (!osSupported(os)) below.append(ui.h('p', 'extension-cta-problem', S.osUnsupported(platformName(platform))));
         }
-      }
-      if (owner === 'provider' && local && local.state !== 'removed') {
-        const erase = ui.button(S.remove, { variant: 'danger', onClick: async () => {
-          erase.disabled = true;
-          try {
-            await remove(local.name, () => erase);
-            if (!installed.some(item => item.name === local.name && item.state !== 'removed') && detailDrawer?.box === box) detailDrawer.handle.dispose();
-          } finally { erase.disabled = !!removalBlockReason(installed.find(item => item.name === local.name)) || busy.has(local.name); }
-        } });
-        const reason = removalBlockReason(local);
-        erase.disabled = !!reason || busy.has(local.name);
-        if (reason) erase.title = reason;
-        below.append(erase);
       }
       if (listed?.supersededBy) {
         const next = listed.supersededBy, target = states[owner].hits.find(entry => entry.name === next);
@@ -2182,7 +2202,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         switched.push(tabs.el, ...pages.map(page => page.el)); show(tab);
       } else switched.push(info);
       // Pictures in the description go to the gallery; the text keeps the rest.
-      const blurb = takeImages(item?.builtin ? [item.description, S.builtinNote].filter(Boolean).join(' ') : data.description ?? '—');
+      const blurb = takeImages(local?.builtin ? [local.description, S.builtinNote].filter(Boolean).join(' ') : data.description ?? '—');
       const intro = ui.h('div', 'extension-intro');
       intro.append(renderMarkdown(doc, blurb.text || '—'));
       // 内建条目要有对应的 npm 包才在索引里
@@ -2213,7 +2233,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         { k: S.fieldDownloads, v: hit ? downloadsText(hit) : '—' }, { k: S.fieldDependents, v: hit ? String(hit.dependents) : '—' },
       ];
       information.append(ui.kv(rows));
-      {
+      // a built-in extension comes with the app and has no versions to choose
+      if (!item?.builtin) {
         const releases = ui.h('details', 'extension-releases'); releases.open = historyOpen;
         releases.append(ui.h('summary', '', S.fieldHistory));
         const history = ui.h('div', 'extension-history');
@@ -2240,7 +2261,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
           const main = ui.h('div', 'extension-history-main');
           main.append(label, ui.h('time', 'extension-history-date', release.date.slice(0, 10) || '—'));
           if (same) button.classList.add('is-current'); else if (incompatible) button.classList.add('is-incompatible');
-          row.append(main, button);
+          row.append(main, ...local?.builtin ? [] : [button]);
           if (incompatible) row.append(ui.h('p', 'extension-history-problem', release.problems!.join(' ')));
           if (body) row.append(body);
           history.append(row);
@@ -2667,7 +2688,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       for (const row of marketGrid.querySelectorAll<HTMLElement>('.extension-card .extension-tag-row')) if (!row.classList.contains('is-open')) foldTags(row);
     }); observer.observe(panel); lifecycle.add(() => observer.disconnect()); }
     render();
-    void load(); void checkUpdates(); void search(kind); void loadRegistry();
+    void load(); if (!workspace?.deferCatalog) readCatalog();
     try { const marker = win.sessionStorage.getItem(storageKey + ':restart'); if (marker) { showRestarting(true); watchRestart(JSON.parse(marker)); } } catch { /* Invalid recovery marker. */ }
   }
   const activate = (until?: Promise<unknown>) => {
@@ -2675,6 +2696,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const over = () => { if (revealEnd === own) revealEnd = undefined; };
     if (own) void own.then(over, over);
     scrollKeeper?.restore(); renderInView(until); showProblems();
+    readCatalog();
     // Whether a provider is in use depends on the connections under Settings, which may have changed.
     if (kind === 'provider') void load();
   };

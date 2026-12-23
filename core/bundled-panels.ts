@@ -1,11 +1,11 @@
 /**
- * Panel bundles of the World packages bundled with the app, and of the coopanion World in core/.
- * They are assembled as definitions, so the extension loader never reads their
+ * Panel bundles of the packages bundled with the app: its Worlds, and Coo Pet Provider while the app
+ * registers its own copy. They are assembled as definitions, so the extension loader never reads their
  * `cortico.webUiClient`; these entries join the extension asset table, which is where the WebUI
  * server serves page bundles from.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extensionPackageFile } from 'cortico/extensions.ts';
@@ -15,9 +15,9 @@ import { readTextFile } from 'cortico/core/util.ts';
 
 const NODE_MODULES = fileURLToPath(new URL('../node_modules/', import.meta.url));
 
-export function bundledWebUiAssets(worlds: ReadonlyArray<{ id: string; packageName: string }>): ExtensionWebUiAsset[] {
+export function bundledWebUiAssets(packages: ReadonlyArray<{ kind: 'world' | 'llm'; id: string; packageName: string }>): ExtensionWebUiAsset[] {
   const out: ExtensionWebUiAsset[] = [];
-  for (const { id, packageName } of worlds) {
+  for (const { kind, id, packageName } of packages) {
     const dir = join(NODE_MODULES, packageName);
     const pkg = JSON.parse(readTextFile(join(dir, 'package.json'))) as ExtensionPackageJson & { version: string };
     const parsed = parseExtensionManifest(pkg);
@@ -26,20 +26,9 @@ export function bundledWebUiAssets(worlds: ReadonlyArray<{ id: string; packageNa
     const jsFile = extensionPackageFile(dir, parsed.manifest.webUiClient);
     if (!jsFile) continue;
     const cssFile = parsed.manifest.webUiStyle === undefined ? null : extensionPackageFile(dir, parsed.manifest.webUiStyle);
-    out.push(asset(pageIdFor('world', id), packageName, pkg.version, jsFile, cssFile));
+    out.push(asset(pageIdFor(kind, id), packageName, pkg.version, jsFile, cssFile));
   }
   return out;
-}
-
-/**
- * The panel bundle of a World in core/, `webui.js` and `webui.css` in `dir` as scripts/stage.ts
- * builds them; none when the bundle is not built. `version` with the bundle's hash names its URL.
- */
-export function appWebUiAsset(id: string, dir: string, version: string): ExtensionWebUiAsset[] {
-  const jsFile = join(dir, 'webui.js');
-  if (!existsSync(jsFile)) return [];
-  const cssFile = join(dir, 'webui.css');
-  return [asset(pageIdFor('world', id), id, version, jsFile, existsSync(cssFile) ? cssFile : null)];
 }
 
 /**

@@ -85,6 +85,7 @@ export default {
   // the dressing page
   'dress.title': '꾸미기',
   'dress.preview': '미리 보기',
+  'dress.livePreview': '움직이는 미리 보기',
   'dress.figure': '외형',
   'dress.size': '크기',
   'dress.palette': '색상',

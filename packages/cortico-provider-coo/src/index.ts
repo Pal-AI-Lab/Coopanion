@@ -5,6 +5,8 @@
  * plain text, or as the signed blocks for `encryptedReasoning` services) or Chat Completions,
  * Anthropic's Messages API, or the Gemini API. `options.protocol` overrides it; an endpoint on any
  * other URL uses Responses without it. An endpoint is plain Cortico config and nothing else is stored.
+ * An endpoint at the ChatGPT plan's base URL has no key: it is signed in with the account, and its
+ * availability, sign-in panel and client are the plan's (chatgpt/index.ts).
  *
  * Thinking is a four-step choice: off sends `reasoning.effort = none`, the others low / high /
  * max, each rewritten to the value a service documents where it takes other ones (`effortOf`); the
@@ -22,6 +24,7 @@ import type { BaseProvider, ProviderModule, ProviderInstance } from 'cortico/pro
 import type { LLMProviderEntry, ReasoningTier } from 'cortico/core/types.ts';
 import type { ConfigGroup } from 'cortico/core/config-schema.ts';
 import type { Language } from 'cortico/core/language.ts';
+import type { ConnectionLayoutGroup } from 'cortico/providers/webui/types.ts';
 import { isContextOverflow } from 'cortico/providers/transport/errors.ts';
 import { AttachmentFallback } from 'cortico/providers/transport/attachment-fallback.ts';
 import { ModelCatalog } from 'cortico/providers/openai-responses-compat/native.ts';
@@ -33,7 +36,8 @@ import { vendorPrices } from './pricing.ts';
 import { VendorResponses, responsesAudioMime } from './responses.ts';
 import { cooText } from './strings.ts';
 import { plainRemote } from './address.ts';
-import { PROTOCOLS, VENDORS, effortOf, locate, siteOf, vendorOf, vendorName, type Language as VendorLanguage, type Protocol } from './vendors.ts';
+import { CHATGPT, COO_MODULE, PROTOCOLS, VENDORS, defaultProtocol, effortOf, locate, siteOf, vendorOf, vendorName, type Language as VendorLanguage, type Protocol } from './vendors.ts';
+import { SIGN_IN_PANEL, chatgptPlan, type ChatGPTPlan } from './chatgpt/index.ts';
 
 /** vendors.ts spells out Cortico's `Language`; this stops compiling when the two differ. */
 const SAME_LANGUAGES: [Language, VendorLanguage] extends [VendorLanguage, Language] ? true : never = true;
@@ -59,7 +63,7 @@ const cooOptions = (entry: LLMProviderEntry): CooOptions => (entry.options ?? {}
 const MODELS_MAX = 2000;
 
 export const protocolOf = (entry: LLMProviderEntry): Protocol =>
-  cooOptions(entry).protocol ?? locate(entry.baseUrl)?.site.protocol ?? 'responses';
+  cooOptions(entry).protocol ?? defaultProtocol(entry.baseUrl);
 
 /** The Messages API states an oversized prompt as `prompt is too long`, the Gemini API as a token count over the maximum. */
 function contextOverflow(error: { status: number; body: string }): boolean {
@@ -67,7 +71,8 @@ function contextOverflow(error: { status: number; body: string }): boolean {
     || (error.status === 400 && /prompt is too long|exceeds? the (model's )?context|input token count.*exceeds the maximum/i.test(error.body));
 }
 
-function optionsGroup(name: string, t: CooText): ConfigGroup {
+/** The module's own fields; the protocol's default is the one the endpoint's address picks. */
+function optionsGroup(name: string, entry: LLMProviderEntry, t: CooText): ConfigGroup {
   return {
     id: `llm.coo.${name}`,
     owner: 'provider:coo',
@@ -75,17 +80,22 @@ function optionsGroup(name: string, t: CooText): ConfigGroup {
       type: 'object', title: name,
       properties: {
         [`providers.${name}.options.protocol`]: {
-          type: 'string', enum: [...PROTOCOLS], title: t.protocol, description: t.protocolHint,
+          type: 'string', enum: [...PROTOCOLS], default: defaultProtocol(entry.baseUrl), title: t.protocol, description: t.protocolHint,
         },
       },
     },
   };
 }
 
+/** The endpoint's base URL is the ChatGPT plan's. */
+const onPlan = (entry: LLMProviderEntry): boolean => vendorOf(entry.baseUrl) === CHATGPT;
+
 function normalize(entry: LLMProviderEntry): LLMProviderEntry {
   const options: Record<string, unknown> = { ...entry.options };
-  if (options.protocol === '') delete options.protocol;
-  return { ...entry, options };
+  // a ChatGPT plan has one address and one route
+  const plan = onPlan(entry);
+  if (options.protocol === '' || plan) delete options.protocol;
+  return { ...entry, ...(plan ? { baseUrl: siteOf(CHATGPT, 'cn').baseUrl } : {}), options };
 }
 
 /**
@@ -98,21 +108,41 @@ function takes(entry: LLMProviderEntry, mime: string): boolean {
     || (protocolOf(entry) === 'responses' && vendorOf(entry.baseUrl)?.audioInput === true && responsesAudioMime(mime) !== null));
 }
 
-export const COO = {
-  id: 'coo',
+/**
+ * The editor's groups: the protocol beside the address; generation, the retry wait and the key's variable
+ * under advanced. One list for every endpoint: the account panel draws a ChatGPT plan's sign-in and
+ * nothing for the others, and Coopanion's editor leaves out what an endpoint has no use for (`inEditor`).
+ */
+const layout = (t: ReturnType<typeof cooText>): ConnectionLayoutGroup[] => [
+  { id: 'connection', title: t.layout.connection, items: [{ field: 'baseUrl' }, { option: 'protocol' }, { field: 'key' }, { panel: SIGN_IN_PANEL }] },
+  { id: 'model', title: t.layout.model, items: [{ field: 'model' }, { field: 'reasoning' }, { field: 'serviceTier' }, { field: 'multimodal' }] },
+  { id: 'pricing', title: t.layout.pricing, defaultOpen: false, items: [{ field: 'pricing' }] },
+  { id: 'advanced', title: t.layout.advanced, defaultOpen: false, items: [
+    { caption: t.layout.generation }, { field: 'temperature' }, { field: 'maxTokens' }, { field: 'contextWindow' },
+    { caption: t.layout.requests }, { field: 'maxRetryAfterMs' },
+    { caption: t.layout.key }, { field: 'secret' },
+  ] },
+];
+
+/** The module with `plan` for its ChatGPT endpoints; tests pass one built on local fakes. */
+export const cooModule = (plan: ChatGPTPlan = chatgptPlan()) => ({
+  id: COO_MODULE,
   title: 'Coo Pet Provider',
-  description: 'DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, OpenAI, Anthropic, Gemini and xAI.',
-  describe: { protocols: ['openai-responses', 'openai-chat', 'anthropic-messages', 'gemini'], auth: ['api-key'], local: false, input: ['text', 'image', 'audio', 'video'] },
+  description: 'DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, OpenAI, Anthropic, Gemini and xAI by API key; a ChatGPT plan by signing in.',
+  describe: { protocols: ['openai-responses', 'openai-chat', 'anthropic-messages', 'gemini'], auth: ['api-key', 'oauth'], local: false, input: ['text', 'image', 'audio', 'video'] },
   localize: (language) => {
     const t = cooText(language);
-    return { description: t.description(VENDORS.map((v) => vendorName(v, language))), reasoningTiers: tiers(t.tiers) };
+    return { description: t.description([...VENDORS, CHATGPT].map((v) => vendorName(v, language))), reasoningTiers: tiers(t.tiers) };
   },
   defaultBaseUrl: siteOf(VENDORS[0]!, 'cn').baseUrl,
   baseUrlSuggestions: VENDORS.flatMap((v) => Object.values(v.sites).map((s) => s.baseUrl)),
   reasoningTiers: tiers(cooText('en').tiers),
   serviceTiers: [],
   normalize,
-  config: (name, _entry, language) => [optionsGroup(name, cooText(language))],
+  availability: (name, entry, language) => (onPlan(entry) ? plan.availability(name, entry, language) : { ready: true }),
+  config: (name, entry, language) => (onPlan(entry) ? [] : [optionsGroup(name, entry, cooText(language))]),
+  webUi: (host) => ({ ...plan.webUi(host), layout: layout(cooText(host.language)) }),
+  onDelete: async (name, entry, stateDir) => { if (onPlan(entry)) await plan.onDelete(name, entry, stateDir); },
   validateEntry: (entry, language) => {
     const { protocol } = cooOptions(entry);
     if (protocol !== undefined && !PROTOCOLS.includes(protocol))
@@ -123,6 +153,7 @@ export const COO = {
   prices: (entry, _request, at) => vendorPrices(vendorOf(entry.baseUrl)?.id, at.startedAt),
   contextOverflow,
   create(name: string, entry: LLMProviderEntry, host): ProviderInstance {
+    if (onPlan(entry)) return plan.create(name, entry, host);
     if (plainRemote(entry.baseUrl)) {
       // an endpoint saved before the rule stays listed; each request fails before anything is sent
       const client = new VendorResponses({ baseUrl: entry.baseUrl, log: host.log }, {});
@@ -203,8 +234,9 @@ export const COO = {
           ...(vendor?.audioInput ? { audio: media } : {}) })),
     };
   },
-} satisfies ProviderModule;
+}) satisfies ProviderModule;
 
+export const COO = cooModule();
 export default COO;
 export { OFF_PEAK } from './pricing.ts';
 export { plainRemote } from './address.ts';
@@ -213,4 +245,4 @@ export {
   type Language, type Localized, type Protocol, type Region, type Site, type Vendor,
 } from './vendors.ts';
 export { VENDOR_ICONS } from './icons.ts';
-export { CHATGPT_PROVIDER, SIGN_IN_PANEL, USAGE_LIMIT, chatgptModule, signedIn, usageLimited } from './chatgpt/index.ts';
+export { SIGN_IN_PANEL, USAGE_LIMIT, chatgptPlan, moveChatGPTAccounts, signedIn, usageLimited } from './chatgpt/index.ts';

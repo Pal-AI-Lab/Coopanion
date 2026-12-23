@@ -11,6 +11,7 @@ const { createConsoleUi } = await import('../console/base/ui/index.ts');
 const { Lifecycle } = await import('../console/base/lifecycle.ts');
 const { Router } = await import('../console/base/router.ts');
 const { mountExtensionContent, parseInstallInput, arrangeHits, restartOutcome, osAllowed } = await import('../console/advanced/features/extensions/index.ts');
+const { BUILTIN_PACKAGES } = await import('../core/builtin-list.ts');
 const { mountWorlds } = await import('../console/advanced/features/worlds/index.ts');
 const { worldLibrary } = await import('../console/advanced/features/worlds/library.ts');
 const { mountProviders } = await import('../console/advanced/features/providers/index.ts');
@@ -920,6 +921,28 @@ describe('provider connection cards', () => {
     answer(true); await flush(60);
     expect(deleted).toEqual(['/api/providers/a/delete']);
   });
+  it('marks each card with one sign: a tick for the current one, the problem with its reason, and the way to make a ready one current', async () => {
+    const { root } = await openConnections({ active: 'a', providers: [connection('a'), { ...connection('b'), readiness: { state: 'needs-setup', reason: 'API Key is required.' } }, connection('c')] });
+    const mark = (name) => root.querySelector(`.connection-card[data-provider="${name}"] .connection-state`);
+    expect(['a', 'b', 'c'].map(name => mark(name).dataset.mode)).toEqual(['current', 'problem', 'connect']);
+    expect(mark('b').getAttribute('aria-label')).toBe(`${providerStrings.readiness['needs-setup']} · API Key is required.`);
+    expect(root.querySelector('.connection-status')).toBeNull();
+  });
+  it('copies a connection from its card into one new card under a free name, and the new card has nothing to copy', async () => {
+    window.localStorage.clear();
+    const { root } = await openConnections({ providers: ['a', 'a-Copy'].map(connection) });
+    const copy = (name) => root.querySelector(`.connection-card[data-provider="${name}"] .connection-copy`);
+    copy('a').click(); await flush(60);
+    const card = root.querySelector('.connection-card[data-provider="/new"]');
+    expect(card.querySelector('.connection-name').textContent).toBe('a-Copy-2');
+    // the copy's type: the stub lists no modules, so it shows by id
+    expect(card.querySelector('.connection-kind').textContent).toBe('openai');
+    expect(card.querySelector('.connection-copy').hidden).toBe(true);
+    // a second copy opens the new card already there
+    copy('a-Copy').click(); await flush(60);
+    expect(root.querySelectorAll('.connection-card[data-provider="/new"]')).toHaveLength(1);
+    expect(card.querySelector('.connection-name').textContent).toBe('a-Copy-2');
+  });
   it('reorders the cards by dragging and keeps the order for the next visit', async () => {
     window.localStorage.clear();
     const { root } = await openConnections();
@@ -957,7 +980,8 @@ describe('provider page tabs', () => {
     const { ctx, root } = await openProviders();
     expect(root.querySelectorAll('h1')).toHaveLength(1);
     expect(root.querySelector('.provider-market').hidden).toBe(true);
-    expect(calls.some(call => call.url.startsWith('/api/extensions'))).toBe(false);
+    // Settings reads what is installed, to know when a restart is pending; the catalog waits for the market tab
+    expect(calls.map(call => call.url).filter(url => url.startsWith('/api/extensions'))).toEqual(['/api/extensions']);
     await navigate(ctx, 'market');
     const market = root.querySelector('.provider-market');
     expect(root.querySelector('.provider-settings').hidden).toBe(true);
@@ -980,18 +1004,21 @@ describe('provider page tabs', () => {
     const { ctx, root } = await openProviders({ extensions: true, restart: true, supervised: true });
     await navigate(ctx, 'market');
     const market = root.querySelector('.provider-market');
-    expect(market.querySelector('.extension-restart').hidden).toBe(false);
+    // the restart control waits in the provider editor under the type, not in the market
+    const restart = () => root.querySelector('.provider-settings .connection-restart .extension-restart');
+    expect(market.querySelector('.extension-restart')).toBeNull();
+    expect(restart().hidden).toBe(false);
     const card = market.querySelector('.extension-market-card');
     expect(card.textContent).toContain('gamma-prov');
     card.querySelector('.extension-get').click(); await flush();
     expect(document.querySelector('.extension-detail').textContent).toContain('2.0.0');
     const drawer = document.querySelector('.extension-detail');
-    button(drawer, '删除扩展').click(); await flush(); answer(false); await flush();
+    drawer.querySelector('.extension-erase').click(); await flush(); answer(false); await flush();
     expect(market.querySelector('.extension-market-card')).not.toBeNull();
-    button(drawer, '删除扩展').click(); await flush(); answer(true); await flush();
+    drawer.querySelector('.extension-erase').click(); await flush(); answer(true); await flush();
     await vi.waitFor(() => expect(document.querySelector('.extension-detail')).toBeNull());
     expect(market.querySelector('.extension-market-card')).toBeNull();
-    expect(market.querySelector('.extension-restart').hidden).toBe(false);
+    expect(restart().hidden).toBe(false);
   });
   it('disables uninstall in the details of a running provider', async () => {
     stub({ list: { extensions: [{ ...LIST.extensions[2], state: 'loaded', enabled: true }] }, hits: { hits: [] } });
@@ -1001,9 +1028,11 @@ describe('provider page tabs', () => {
     // As in World, the information is a page over the market, not a drawer.
     expect(document.querySelector('.modal')).toBeNull();
     expect(root.querySelector('.provider-market > .provider-detail-page:not([hidden]) .extension-detail-page')).not.toBeNull();
-    const remove = button(document.querySelector('.extension-detail'), extensionStrings.remove);
+    const remove = document.querySelector('.extension-detail .extension-erase');
     expect(remove.disabled).toBe(true);
-    expect(remove.title).toBe(extensionStrings.removeInUseProvider);
+    // the reason shows in the market's own hint box
+    remove.dispatchEvent(new PointerEvent('pointerenter'));
+    expect([...document.querySelectorAll('.extension-hint')].some(tip => tip.textContent === extensionStrings.removeInUseProvider)).toBe(true);
     remove.click(); await flush();
     expect(document.querySelector('.confirm-card')).toBeNull();
   });
@@ -1013,14 +1042,14 @@ describe('provider page tabs', () => {
     const { ctx, root } = await openProviders({ extensions: true });
     await navigate(ctx, 'market');
     root.querySelector('.extension-market-card .extension-get').click(); await flush();
-    expect(button(document.querySelector('.extension-detail'), extensionStrings.remove).disabled).toBe(true);
+    expect(document.querySelector('.extension-detail .extension-erase').disabled).toBe(true);
     list.extensions[0].enabled = false;
     // Leaving for the settings tab closes the page.
     await navigate(ctx);
     expect(root.querySelector('.provider-detail-page').hidden).toBe(true);
     await navigate(ctx, 'market');
     root.querySelector('.extension-market-card .extension-get').click(); await flush();
-    const remove = button(document.querySelector('.extension-detail'), extensionStrings.remove);
+    const remove = document.querySelector('.extension-detail .extension-erase');
     expect(remove.disabled).toBe(false);
     remove.click(); await flush(); answer(true); await flush();
     expect(calls.find(call => call.url === '/api/extensions/uninstall').body).toEqual({ name: list.extensions[0].name });
@@ -1037,7 +1066,49 @@ describe('provider page tabs', () => {
     button(market.querySelector('.world-catalog-installation'), '已安装').click(); await flush();
     expect(market.querySelectorAll('.extension-market-card')).toHaveLength(1);
     expect(market.querySelector('.extension-get').getAttribute('aria-label')).toBe('已安装');
-    expect(market.querySelector('.extension-restart').hidden).toBe(false);
+    expect(root.querySelector('.provider-settings .connection-restart .extension-restart').hidden).toBe(false);
+  });
+  describe('a built-in package', () => {
+    const [{ name, kind, id }] = BUILTIN_PACKAGES;
+    const pkg = { name, spec: '1.0.0', version: '1.0.0', installedVersion: '1.0.0', kind, api: 6, webUiClient: false, webUi: 'none', loaded: true, worldId: id, label: '自带的供应商', description: '甲', state: 'loaded' };
+    const hit = { ...HITS.hits[0], kind, name, version: '1.1.0' };
+    const newer = { updates: [{ name, installedVersion: '1.0.0', latestVersion: '1.1.0', problems: [] }], errors: [] };
+    const openCard = async (list) => {
+      stub({ list: { ...LIST, extensions: list }, hits: { hits: [hit] }, updates: newer });
+      const { ctx, root } = await openProviders({ extensions: true, restart: true });
+      await navigate(ctx, 'market');
+      const cards = root.querySelectorAll('.provider-market .extension-market-card');
+      expect(cards).toHaveLength(1);
+      return cards[0];
+    };
+    it('is installed and marked built in on its market card, which offers the newer version on npm neither there nor in its details', async () => {
+      const card = await openCard([pkg]);
+      expect(card.querySelector('.extension-get').getAttribute('aria-label')).toBe(extensionStrings.alreadyInstalled);
+      expect(card.querySelector('.extension-card-byline').textContent).toContain(extensionStrings.builtin);
+      card.querySelector('.extension-get').click(); await flush();
+      const drawer = document.querySelector('.extension-detail');
+      expect(drawer.querySelector('.extension-detail-sub').textContent).toBe(extensionStrings.builtin);
+      expect(drawer.querySelector('.extension-get')).toBeNull();
+      expect(buttons(drawer).map(b => b.textContent.trim())).not.toContain(extensionStrings.remove);
+      expect(drawer.querySelector('.extension-version-action')).toBeNull();
+    });
+    it('keeps the one installed card when the app registered its own copy in place of the package', async () => {
+      const own = { ...pkg, name: `builtin:${kind}:${id}`, spec: 'builtin', builtin: true };
+      const card = await openCard([own, { ...pkg, loaded: false, state: 'failed', reason: 'id 已被占用' }]);
+      expect(card.dataset.name).toBe(name);
+      expect(card.querySelector('.extension-get').getAttribute('aria-label')).toBe(extensionStrings.alreadyInstalled);
+      expect(card.textContent).not.toContain(extensionStrings.stateFailed);
+    });
+    it('refuses another version typed into the install box', async () => {
+      stub({ list: { ...LIST, extensions: [pkg] }, hits: { hits: [hit] } });
+      const { ctx, root } = await openProviders({ extensions: true, restart: true });
+      await navigate(ctx, 'market');
+      const input = root.querySelector('.world-manual input');
+      input.value = `${name}@0.9.0`; input.dispatchEvent(new Event('input'));
+      root.querySelector('.extension-manual-install').click(); await flush();
+      expect(calls.some(call => call.url === '/api/extensions/install')).toBe(false);
+      expect(document.body.textContent).toContain(extensionStrings.builtinNote);
+    });
   });
   it('restores the catalog scroll kept this session when the market shows again', async () => {
     stub(); const fetch = globalThis.fetch; let finish;
@@ -2266,7 +2337,7 @@ describe('World library and catalog', () => {
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     const remove = [...root.querySelectorAll('.world-blade')].find(item => item.dataset.key === 'world:builtin').querySelector('.iobtn-remove');
     expect(remove.getAttribute('aria-disabled')).toBe('true');
-    expect(remove.title).toBe('随 Coopanion 提供，不能单独删除。');
+    expect(remove.title).toBe(extensionStrings.builtinNote);
     remove.click(); await flush();
     expect(document.querySelector('.modal')).toBeNull();
   });
