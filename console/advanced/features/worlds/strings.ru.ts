@@ -57,4 +57,12 @@ export const S: Partial<typeof en> = {
   importedMissing: (n: number) => `Группы импортированы. Не установлено на этом компьютере расширений: ${n}; после установки они вернутся на свои места`,
   importFailed: (msg: string) => `Не удалось импортировать группы: ${msg}`,
   loading: 'Загрузка…',
+  onDevice: (device: string) => `На ${device}`,
+  deviceOffline: 'не подключено',
+  offlineNote: (device: string) => `Инструменты и действия этого World заработают, когда ${device} подключится.`,
+  uninstallOnDevice: (device: string) => `Установлен на ${device}; удалите его на том устройстве.`,
+  takeOff: 'Убрать из списка',
+  takeOffTitle: (name: string) => `Убрать «${name}» из списка?`,
+  takeOffBody: (device: string) => `Если он ещё установлен на ${device}, то появится снова при следующем подключении.`,
+  takeOffFailed: (msg: string) => `Не удалось убрать: ${msg}`,
 };
