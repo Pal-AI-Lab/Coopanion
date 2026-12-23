@@ -57,8 +57,8 @@ const PACKAGE_JSON = fileURLToPath(new URL('../../package.json', import.meta.url
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The settings of this directory, titled in `language`; automatic updates only in a build that installs its own. */
-export function companionConfigGroup(language: Language, selfUpdate: boolean): ConfigGroup {
+/** The settings of this directory, titled in `language`; the chat page's ring only with an app, whose page it is on, and automatic updates only in one that installs its own. */
+export function companionConfigGroup(language: Language, app: PetApp | undefined): ConfigGroup {
   const s = companionText(language).settings;
   return {
     id: `world:${DESKTOP_PET_ID}:app`,
@@ -68,8 +68,8 @@ export function companionConfigGroup(language: Language, selfUpdate: boolean): C
       title: 'Coopanion',
       properties: {
         [`${K}.telemetry`]: { type: 'boolean', title: s.telemetry.title, description: s.telemetry.description, 'x-hot': true },
-        [`${K}.contextRing`]: { type: 'boolean', title: s.contextRing.title, description: s.contextRing.description, 'x-hot': true },
-        ...(selfUpdate ? { [`${K}.autoUpdate`]: { type: 'boolean', title: s.autoUpdate.title, description: s.autoUpdate.description, 'x-hot': true } } : {}),
+        ...(app ? { [`${K}.contextRing`]: { type: 'boolean', title: s.contextRing.title, description: s.contextRing.description, 'x-hot': true } } : {}),
+        ...(app?.selfUpdate ? { [`${K}.autoUpdate`]: { type: 'boolean', title: s.autoUpdate.title, description: s.autoUpdate.description, 'x-hot': true } } : {}),
       },
     },
   };

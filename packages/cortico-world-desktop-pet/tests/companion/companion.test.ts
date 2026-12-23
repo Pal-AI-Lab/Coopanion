@@ -69,13 +69,15 @@ async function started(app: Partial<PetApp> | undefined, host: CoreHost, dir = m
   cleanup.push(() => page.close());
   return { world, page, definition, ctx, dir };
 }
+/** The keys of the companion's own config group. */
+const settings = (world: DesktopPetWorld) => Object.keys(world.webUi('en').config!.at(-1)!.schema.properties);
 const bot = (page: FakePage) => page.init.bot as { buttons: Record<string, boolean>; quitLabel: string; paused: boolean | null };
 
 describe('the default export, which no app lends anything', () => {
   it('pauses and resumes the run through Core with the credential Core gives, and has no window of its own to open', async () => {
     const core = await fakeCore({ '/api/run/pause': () => ({}), '/api/run/resume': () => ({}) });
     const host = new CoreHost(core.url);
-    const { page, definition } = await started(undefined, host);
+    const { world, page, definition } = await started(undefined, host);
     expect(bot(page).buttons).toMatchObject({ pause: true, settings: false, dress: false, worlds: false, chat: false, quit: true });
     expect(bot(page).quitLabel).toBe(petText('en').menu.quit);
     page.send({ t: 'control', action: 'pause' });
@@ -84,6 +86,7 @@ describe('the default export, which no app lends anything', () => {
     await page.next((m) => m.t === 'prefs' && (m.bot as { paused?: boolean }).paused === true);
     expect(definition.defaults()).toMatchObject({ telemetry: false });
     expect(definition.defaults()).not.toHaveProperty('autoUpdate');
+    expect(settings(world)).toEqual(['worlds.desktop-pet.telemetry']);
   });
 
   it('runs no introduction, and speaks Core’s language as it is', async () => {
@@ -112,8 +115,9 @@ describe('with an app', () => {
     const calls: unknown[] = [];
     const core = await fakeCore(endpoint({ set: true }));
     const host = new CoreHost(core.url);
-    const { page, ctx } = await started({ selfUpdate: true, open: (route) => calls.push(route), quit: () => calls.push('quit'), onLanguage: (l) => calls.push(l), onAutoUpdate: (on) => calls.push(on) }, host);
+    const { world, page, ctx } = await started({ selfUpdate: true, open: (route) => calls.push(route), quit: () => calls.push('quit'), onLanguage: (l) => calls.push(l), onAutoUpdate: (on) => calls.push(on) }, host);
     expect(bot(page).quitLabel).toBe(companionText('en').quit);
+    expect(settings(world)).toEqual(['telemetry', 'contextRing', 'autoUpdate'].map((key) => `worlds.desktop-pet.${key}`));
     expect(calls.splice(0)).toEqual([true]);
     page.send({ t: 'control', action: 'settings' });
     page.send({ t: 'control', action: 'dress' });

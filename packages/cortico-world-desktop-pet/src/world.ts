@@ -2693,7 +2693,7 @@ export class DesktopPetWorld implements World {
         socket.onClose(() => this.voiceSockets.delete(socket));
       },
       links: this.server.port ? [{ label: c.viewInBrowser, href: this.petUrl }, { label: c.dress, href: `${this.server.origin}/dress` }] : [],
-      config: [...desktopPetConfigGroups(language), ...(this.opts.companion ? [companionConfigGroup(language, this.opts.companion.app?.selfUpdate === true)] : [])],
+      config: [...desktopPetConfigGroups(language), ...(this.opts.companion ? [companionConfigGroup(language, this.opts.companion.app)] : [])],
       promptDocs: [{
         key: `worlds.${DESKTOP_PET_ID}.envPrompt`,
         ...c.envPrompt,
