@@ -37,6 +37,17 @@ export interface HostState {
 /** The command, without the page's URL. */
 export type HostCommand = { command: string; args: string[]; source: string } | { missing: HostReason };
 
+/** The Electron program of 2 to 4 above. */
+export function electronExecutable(electronFile: string, managed: string | null): { file: string } | { missing: HostReason } {
+  if (electronFile) return existsSync(electronFile) ? { file: electronFile } : { missing: { kind: 'noElectronFile', file: electronFile } };
+  if (managed) return { file: managed };
+  try {
+    const bin = createRequire(import.meta.url)('electron') as unknown;
+    if (typeof bin === 'string' && existsSync(bin)) return { file: bin };
+  } catch { /* not installed */ }
+  return { missing: { kind: 'noElectron' } };
+}
+
 export function resolveHostCommand(electronFile: string, managed: string | null): HostCommand {
   const env = process.env[HOST_ENV];
   if (env) {
@@ -48,16 +59,8 @@ export function resolveHostCommand(electronFile: string, managed: string | null)
     } catch { /* fall through to the reason below */ }
     return { missing: { kind: 'badHostEnv', env: HOST_ENV } };
   }
-  if (electronFile) {
-    if (!existsSync(electronFile)) return { missing: { kind: 'noElectronFile', file: electronFile } };
-    return { command: electronFile, args: [HOST_MAIN], source: electronFile };
-  }
-  if (managed) return { command: managed, args: [HOST_MAIN], source: managed };
-  try {
-    const bin = createRequire(import.meta.url)('electron') as unknown;
-    if (typeof bin === 'string' && existsSync(bin)) return { command: bin, args: [HOST_MAIN], source: bin };
-  } catch { /* not installed */ }
-  return { missing: { kind: 'noElectron' } };
+  const found = electronExecutable(electronFile, managed);
+  return 'missing' in found ? found : { command: found.file, args: [HOST_MAIN], source: found.file };
 }
 
 /** The window closes by itself if this process dies without stopping it. */

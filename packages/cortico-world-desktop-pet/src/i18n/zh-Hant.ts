@@ -328,6 +328,10 @@ const zhHant: Translation<PetText> = {
     notInstalled: '未安裝',
     noBuild: '此平台沒有預先編譯套件',
     electronSize: 'Electron 44.4.4，約 150 MB',
+    settings: '設定視窗',
+    openSettings: '開啟設定視窗',
+    settingsHint: '對話、裝扮、習慣、語音輸入和電腦操作',
+    settingsNeeds: { runtime: '需要先安裝視窗執行環境', world: '需要先啟用這個 World' },
 
     enable: '開啟語音輸入',
     enabledHint: '麥克風保持開啟，依收音方式傳送給 Coo',

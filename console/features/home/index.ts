@@ -9,7 +9,8 @@
  * makes the endpoint active and resumes the run. ChatGPT is signed in instead: its pick hides the model
  * and key boxes, and the button opens the sign-in in the system browser (features/chatgpt), then
  * connects the plan the same way. The link to other model services asks, in the
- * normal mode, before it switches to the advanced mode, where the model pages are. 「我的桌宠」 says
+ * normal mode, before it switches to the advanced mode, where the model pages are. While Core has no Coo Pet Provider
+ * module (a plain Cortico without its package) the card says so and has that link alone, beside the service in use. 「我的桌宠」 says
  * whether the pet is on the desktop, shows it live (the pet page in a tab, which draws its own wall,
  * floor and night/day button), and under it hides it, shows it and opens the dressing page. Voice
  * input and computer use have their own pages (features/voice, features/cua); 「使用向导」 at the top
@@ -29,7 +30,7 @@ import { CHATGPT_TEXT, openInBrowser } from '../chatgpt/index.ts';
 import { signInReason } from 'cortico-provider-coo/src/strings.ts';
 import { readMode, requestMode } from '../mode.ts';
 import {
-  connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, readStatus, regionsOf, siteOf, testEndpoint, VENDOR_ICONS, vendorName, vendorsFor,
+  connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, moduleLoaded, readStatus, regionsOf, siteOf, testEndpoint, VENDOR_ICONS, vendorName, vendorsFor,
   type ConnectResult, type Region, type Status, type Vendor,
 } from './model.ts';
 import { S } from './strings.ts';
@@ -100,7 +101,8 @@ async function mount(ctx: PageContext): Promise<void> {
   /** The second row: every other service, the ones behind 「更多」 once unfolded. */
   const otherBox = ui.h('div', 'home-vendors');
   const picker = ui.h('div', 'home-picker');
-  picker.append(ui.h('span', 'home-pickerlabel', S.connectedLabel), currentBox, ui.h('span', 'home-pickerlabel', S.choicesLabel), otherBox);
+  const choicesLabel = ui.h('span', 'home-pickerlabel', S.choicesLabel);
+  picker.append(ui.h('span', 'home-pickerlabel', S.connectedLabel), currentBox, choicesLabel, otherBox);
   const keyInput = ui.input({});
   keyInput.type = 'password';
   keyInput.autocomplete = 'off';
@@ -232,6 +234,8 @@ async function mount(ctx: PageContext): Promise<void> {
   /* ---------- behaviour ---------- */
   let status: Status | null = null;
   let vendorShown = false;
+  /** Core lacks the module the services listed here are connected through. */
+  let noModule = false;
 
   const renderStatus = (st: Status) => {
     status = st;
@@ -243,7 +247,7 @@ async function mount(ctx: PageContext): Promise<void> {
     active = { vendor: current, region: at?.region ?? null, model: mc?.model ?? '' };
     elsewhere = ready && !current && mc ? { title: mc.moduleTitle, model: mc.model ?? '' } : null;
     // the boxes start on the service in use, once
-    if (!vendorShown && current) { vendorShown = true; pickVendor(current); }
+    if (!vendorShown && current && !noModule) { vendorShown = true; pickVendor(current); }
     else placeVendors();
   };
 
@@ -336,6 +340,12 @@ async function mount(ctx: PageContext): Promise<void> {
   /* ---------- color scheme ---------- */
   root.append(schemesCard(ctx, S.schemeTitle));
 
+  if (!await moduleLoaded(call)) {
+    need.textContent = S.noModule;
+    otherLink.textContent = S.toProviders;
+    for (const el of [choicesLabel, otherBox, keyRow, quota, getKey, regionLink]) el.remove();
+    noModule = true;
+  }
   await Promise.all([refreshModel(), refreshPet()]);
   ctx.lifecycle.interval(() => { void refreshModel(); void refreshPet(); }, 2000);
 }

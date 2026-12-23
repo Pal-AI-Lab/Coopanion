@@ -328,6 +328,10 @@ const ko: Translation<PetText> = {
     notInstalled: '설치 안 됨',
     noBuild: '이 플랫폼용 사전 빌드 패키지 없음',
     electronSize: 'Electron 44.4.4, 약 150 MB',
+    settings: '설정 창',
+    openSettings: '설정 창 열기',
+    settingsHint: '대화, 꾸미기, 습관, 음성 입력, 컴퓨터 사용',
+    settingsNeeds: { runtime: '먼저 창 런타임을 설치하세요', world: '먼저 이 World를 켜세요' },
 
     enable: '음성 입력 켜기',
     enabledHint: '마이크가 계속 열려 있고, 말한 내용은 듣는 방식에 따라 Coo에게 전달됩니다',

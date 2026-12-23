@@ -13,7 +13,7 @@ const PERSONAS = ['coo', 'forge', 'heart', 'winter', 'whale'];
 const CARDS = PERSONAS.map((id) => ({ id, label: `the ${id} one`, line: `said as ${id}` }));
 
 /** A pet that answers each bubble from `answers` (then closes), and a Core that takes what the introduction saves. */
-function setup(start: Language, answers: PetDialogAnswer[], { done = false, whale = true, persona = 'coo' as string | null, panel = true } = {}) {
+function setup(start: Language, answers: PetDialogAnswer[], { done = false, whale = true, persona = 'coo' as string | null, panel = true, coo = true, tray = true, statistics = true } = {}) {
   const doneFile = join(mkdtempSync(join(tmpdir(), 'guide-')), 'guide.json');
   if (done) writeFileSync(doneFile, '{}');
   const dressed: unknown[] = [];
@@ -23,6 +23,7 @@ function setup(start: Language, answers: PetDialogAnswer[], { done = false, whal
   const shown: PetDialog[] = [];
   const saved: Array<{ group?: string; values?: Record<string, unknown> }> = [];
   const tracked: Array<[string, Record<string, unknown>]> = [];
+  const opened: string[] = [];
   const pet: GuidePet = {
     petState: () => ({ connected: true }),
     dress: (skin) => { dressed.push(skin); },
@@ -34,7 +35,7 @@ function setup(start: Language, answers: PetDialogAnswer[], { done = false, whal
     installVoice: async () => {},
   };
   const call = (async (path: string, body?: { group?: string; values?: Record<string, unknown>; args?: string[] }) => {
-    if (path === '/api/webui/manifest') return { providers: panel ? [{ id: 'persona:some-bot', panels: [{ id: 'self-description' }] }] : [{ id: 'persona:some-bot' }] };
+    if (path === '/api/webui/manifest') return { providers: [panel ? { id: 'persona:some-bot', panels: [{ id: 'self-description' }] } : { id: 'persona:some-bot' }, ...(coo ? [{ id: 'llm:coo' }] : [])] };
     if (body) posted.push(path);
     if (path.endsWith('/self-description/apply')) chosen.persona = body!.args![0]!;
     if (path.includes('/self-description/')) return { current: chosen.persona, options: CARDS };
@@ -42,9 +43,9 @@ function setup(start: Language, answers: PetDialogAnswer[], { done = false, whal
     if (body?.group === 'core' && typeof body.values?.language === 'string') language = body.values.language as Language;
     return {};
   }) as WebUiCall;
-  const run = runGuide({ pet, call, doneFile, openDress() {}, browse() {}, language: () => language, figures: () => (whale ? ['coo', 'whale'] : ['coo']),
-    track: (type, fields) => { tracked.push([type, fields]); } });
-  return { run, shown, saved, chosen, dressed, posted, tracked };
+  const run = runGuide({ pet, call, doneFile, open: (route) => { opened.push(route); }, browse() {}, tray, language: () => language, figures: () => (whale ? ['coo', 'whale'] : ['coo']),
+    ...(statistics ? { track: (type, fields) => { tracked.push([type, fields]); } } : {}) });
+  return { run, shown, saved, chosen, dressed, posted, tracked, opened };
 }
 
 describe('the introduction asks for the language first', () => {
@@ -139,5 +140,24 @@ describe('the introduction goes back a step', () => {
     expect(dressed).toEqual([{ figure: 'coo', palette: 'winter' }, { figure: 'coo', palette: 'heart' }]);
     expect(tracked.filter(([type]) => type === 'source' || type === 'persona'))
       .toEqual([['source', { answer: S.sources[5]![1] }], ['persona', { id: 'heart' }]]);
+  }, 10_000);
+});
+
+describe('the introduction in a Cortico of the person\'s own', () => {
+  it('walks through to the end where Core has no module for the services it connects, and sends the person to the settings', async () => {
+    const S = companionText('zh').guide;
+    const { run, shown, posted, opened } = setup('zh', [
+      { index: LANGUAGES.indexOf('zh') }, { index: 0 }, { text: '小明' }, { done: true },
+      // how lively, the response mode
+      { index: 1 }, { done: true }, { index: 1 }, { done: true },
+      // the settings, then the line after it was put off; how to talk, the buttons, the persona page, dressing
+      { index: 0 }, { done: true }, { index: 0 }, { picked: [0] }, { index: 0 }, { index: 1 },
+    ], { panel: false, coo: false, tray: false, statistics: false });
+    await run;
+    expect(shown.map((d) => d.text)).toEqual(expect.arrayContaining([S.noService, S.keySkipped, S.persona, S.finishMenu]));
+    expect(shown.map((d) => d.text)).not.toContain(S.askSource);
+    expect(shown.at(-1)!.text).toBe(S.finishMenu);
+    expect(opened).toEqual(['#/home', '#/dress']);
+    expect(posted.filter((path) => path.startsWith('/api/providers'))).toEqual([]);
   }, 10_000);
 });

@@ -74,6 +74,7 @@ const de: Translation<CompanionText> = {
     },
 
     askVendor: (first: string) => `Um mit dir zu chatten, muss ich mich mit einem Modell verbinden. Welchen Dienst soll ich nutzen? Wenn du unsicher bist, nimm ${first}.`,
+    noService: 'Um mit dir zu chatten, muss ich mich mit einem Modell verbinden. Das mache ich über die Erweiterung Coo Pet Provider, die hier nicht installiert ist. Installiere sie über die Seite Start in den Einstellungen oder verbinde dort ein anderes Modell, dann kann ich reden.',
     vendorOk: 'Diesen nehmen',
     moreVendors: 'Mehr…',
     pickModel: (model: string) => `Standardmäßig nehme ich ${model}: Es ist günstig und kann Bilder lesen. Für ein anderes Modell gib stattdessen seinen Namen ein.`,
@@ -113,6 +114,7 @@ const de: Translation<CompanionText> = {
       : process.platform === 'linux'
         ? 'Alles bereit! Um Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü; wenn mein Symbol im Infobereich ist, geht auch ein Klick darauf.'
         : 'Alles bereit! Mein Symbol ist auch im Infobereich unten rechts in der Taskleiste; klick darauf, um Einstellungen zu ändern.',
+    finishMenu: 'Alles bereit! Um Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü.',
     go: 'Los geht’s',
     dress: 'Zieh mich erst um',
     back: 'Zurück',

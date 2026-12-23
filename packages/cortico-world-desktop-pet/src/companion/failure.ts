@@ -10,6 +10,7 @@
 import type { ModelFailure, RunPhase } from 'cortico/core/types.ts';
 import { USAGE_LIMIT } from 'cortico-provider-coo';
 import type { PetDialog, PetDialogHandle } from '../world.ts';
+import type { PetWindows } from './app.ts';
 import type { CompanionText } from './i18n/index.ts';
 
 /** Model requests failed in a row before the pet says so: Cortico's own alert threshold (`STALL_ALERT_THRESHOLD` in src/core/loop.ts), where the run of failures only reaches the log. */
@@ -42,8 +43,8 @@ export interface FailureHintOptions {
   text(): CompanionText['failure'];
   /** Shows a bubble, or null while no pet page is there. */
   dialog(d: PetDialog): PetDialogHandle | null;
-  /** Shows the settings window's home page; absent, the bubble has no such button and no advice that names the page. */
-  openHome?(): void;
+  /** The settings window; without one the bubble has no button to its home page and no advice that names it. */
+  windows(): PetWindows | null;
 }
 
 export class FailureHint {
@@ -70,10 +71,10 @@ export class FailureHint {
   }
 
   private say(failure: ModelFailure): void {
-    const { text, dialog, openHome } = this.options;
-    const S = text();
+    const { text, dialog } = this.options;
+    const S = text(), windows = this.options.windows();
     const { status } = failure;
-    const fixable = openHome !== undefined && (status === 401 || status === 403 || status === 404);
+    const fixable = windows !== null && (status === 401 || status === 403 || status === 404);
     const advice = fixable ? (status === 404 ? S.advice.model : S.advice.key) : status === 429 || status >= 500 ? S.advice.later : '';
     const handle = dialog({
       text: failure.message.includes(SYNTHETIC_REASONING_OFF) ? S.reasoningReplay(this.failures) : S.text(this.failures, status, reasonOf(failure), advice),
@@ -83,7 +84,7 @@ export class FailureHint {
     if (!handle) return;
     this.shown = true;
     void handle.answer.then((a) => {
-      if (fixable && 'index' in a && a.index === 0) openHome!();
+      if (fixable && 'index' in a && a.index === 0) windows!.open('#/home');
       // the page went away before it showed: the next failure tries again
       if ('unavailable' in a) this.shown = false;
     });

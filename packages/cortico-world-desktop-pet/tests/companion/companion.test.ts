@@ -1,9 +1,9 @@
 /**
- * The World with its companion over a Core that is a local HTTP server: as the package's default export, where
- * no app lends it anything, and with an app.
+ * The World with its companion over a Core that is a local HTTP server: without an app, as the package's default export
+ * makes it but for the settings window's files, and with one.
  */
 import { createServer } from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -57,10 +57,11 @@ async function started(app: Partial<PetApp> | undefined, host: CoreHost, dir = m
   const definition = desktopPetDefinition(app ? { app: {
     version: 'dev', notesDir: dir, stateDir: join(dir, 'state'), language: () => 'en', selfUpdate: false, telemetryUrl: 'http://127.0.0.1:9/',
     open() {}, hideSettings() {}, browse() {}, quit() {}, onLanguage() {}, onAutoUpdate() {}, installUpdate() {}, showReleases() {}, autostart: () => false, extensions: () => [], crashes: () => [], ...app,
-  } } : {});
+  } } : { settings: { page: dir, main: join(dir, 'main.cjs') } });
   const ctx = fakeWorldContext(definition, { scratchDir: dir });
   Object.assign(ctx.cfg, { enabled: true, port: 0, telemetry: false });
   ctx.cfg.window.enabled = false;
+  ctx.cfg.window.electronFile = join(dir, 'no-electron');
   ctx.cfg.asr.enabled = false;
   const world = definition.create(ctx) as DesktopPetWorld;
   prepare?.(world);
@@ -70,37 +71,80 @@ async function started(app: Partial<PetApp> | undefined, host: CoreHost, dir = m
   cleanup.push(() => page.close());
   return { world, page, definition, ctx, dir };
 }
+/** A data directory where the introduction has run: one still waiting in a stopped World would hold back the next. */
+function introduced(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'pet-companion-'));
+  // where fakeWorldContext puts the World's data
+  const state = join(dir, 'deployment', 'data', 'desktop-pet');
+  mkdirSync(state, { recursive: true });
+  writeFileSync(join(state, 'guide.json'), '{}');
+  return dir;
+}
 /** The keys of the companion's own config group. */
 const settings = (world: DesktopPetWorld) => Object.keys(world.webUi('en').config!.at(-1)!.schema.properties);
 const bot = (page: FakePage) => page.init.bot as { buttons: Record<string, boolean>; quitLabel: string; paused: boolean | null };
 
-describe('the default export, which no app lends anything', () => {
-  it('pauses and resumes the run through Core with the credential Core gives, and has no window of its own to open', async () => {
+describe('without an app', () => {
+  it('pauses and resumes the run through Core with the credential Core gives, and offers no settings window while there is no Electron', async () => {
     const core = await fakeCore({ '/api/run/pause': () => ({}), '/api/run/resume': () => ({}) });
     const host = new CoreHost(core.url);
-    const { world, page, definition } = await started(undefined, host);
+    const { world, page, definition } = await started(undefined, host, introduced());
     expect(bot(page).buttons).toMatchObject({ pause: true, settings: false, dress: false, worlds: false, chat: false, quit: true });
     expect(bot(page).quitLabel).toBe(petText('en').menu.quit);
     page.send({ t: 'control', action: 'pause' });
-    await expect.poll(() => core.asked.map((a) => [a.path, a.credential])).toEqual([['/api/run/pause', 'Bearer local']]);
+    await expect.poll(() => core.asked.map((a) => [a.path, a.credential])).toContainEqual(['/api/run/pause', 'Bearer local']);
     host.isPaused = true;
     await page.next((m) => m.t === 'prefs' && (m.bot as { paused?: boolean }).paused === true);
     expect(definition.defaults()).toMatchObject({ telemetry: false });
     expect(definition.defaults()).not.toHaveProperty('autoUpdate');
-    expect(settings(world)).toEqual(['worlds.desktop-pet.telemetry']);
+    expect(settings(world)).toEqual(['telemetry', 'contextRing'].map((key) => `worlds.desktop-pet.${key}`));
   });
 
-  it('runs no introduction, and speaks Core’s language as it is', async () => {
+  it('opens a settings window of its own from the menu once there is an Electron, and quitting puts the pet away', async () => {
     const core = await fakeCore({});
     const host = new CoreHost(core.url);
-    const { world, page } = await started(undefined, host);
-    await expect(world.webUi('zh').invoke!('pet', 'guide', [])).rejects.toThrow();
+    const dir = introduced();
+    writeFileSync(join(dir, 'index.html'), '');
+    writeFileSync(join(dir, 'main.cjs'), "process.on('message', (m) => { require('node:fs').writeFileSync(__dirname + '/told.json', JSON.stringify(m)); process.exit(0); });");
+    const { world, page, ctx } = await started(undefined, host, dir);
+    expect(world.petState().settingsNeed).toBe('runtime');
+    ctx.cfg.window.electronFile = process.execPath;
+    const { bot: now } = await page.next((m) => m.t === 'prefs' && (m.bot as { buttons: { settings: boolean } }).buttons.settings) as { bot: { buttons: Record<string, boolean>; quitLabel: string } };
+    expect(now.buttons).toMatchObject({ pause: true, settings: true, dress: true, worlds: true, chat: true, quit: true });
+    expect(now.quitLabel).toBe(petText('en').menu.quit);
+    page.send({ t: 'control', action: 'dress' });
+    await expect.poll(() => { try { return JSON.parse(readFileSync(join(dir, 'told.json'), 'utf8')) as unknown; } catch { return null; } })
+      .toEqual({ core: host.coreApi(), language: 'en', route: '#/dress' });
+  });
+
+  it('has the statistics off by default, which an app has on', async () => {
+    expect(desktopPetDefinition().defaults().telemetry).toBe(false);
+    expect(desktopPetDefinition({ app: { selfUpdate: false } as PetApp }).defaults().telemetry).toBe(true);
+  });
+
+  it('introduces itself on a first start, asking what the bot and the endpoint in use leave open', async () => {
+    const core = await fakeCore({ '/api/webui/manifest': () => ({ providers: [{ id: 'persona:some-bot' }] }), '/api/status': () => ({ modelConnection: { ready: true, model: 'm', baseUrl: 'https://api.example.com' } }) });
+    const { page } = await started(undefined, new CoreHost(core.url));
+    const S = companionText('en').guide;
+    const lines: string[] = [];
+    for (let last = ''; last !== S.finishMenu;) {
+      const { id, text, input } = await page.next((m) => m.t === 'dialog', 10_000) as { id: string; text: string; input?: { kind: string } };
+      lines.push(last = text);
+      page.send({ t: 'dialog', id, ...(input?.kind === 'text' ? { text: 'Sam' } : input?.kind === 'pick' ? { picked: [0] } : input ? { index: 0 } : {}) });
+    }
+    expect(lines).toContain(S.askName);
+    for (const asked of [S.askPersona, S.noService, S.askSource]) expect(lines).not.toContain(asked);
+  }, 30_000);
+
+  it('speaks Core’s language as it is', async () => {
+    const core = await fakeCore({});
+    const host = new CoreHost(core.url);
+    const { world, page } = await started(undefined, host, introduced());
     expect(page.init.language).toBe('en');
     expect((await world.envPromptVars())['pet.reply']).toBe('');
     host.lang = 'ja';
     await page.next((m) => m.t === 'prefs' && m.language === 'ja');
     expect((await world.envPromptVars())['pet.reply']).toContain('Japanese');
-    expect(core.asked).toEqual([]);
   });
 });
 

@@ -217,6 +217,8 @@ async function mount(ctx: PageContext): Promise<void> {
     const img = doc.createElement('img');
     img.src = AVATAR_URL;
     img.alt = '';
+    // a bot without a picture is shown by its initial, as in the rail
+    img.addEventListener('error', () => { a.textContent = bot.slice(0, 1).toUpperCase(); }, { once: true });
     a.append(img);
     return a;
   };

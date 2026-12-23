@@ -12,7 +12,7 @@ function hint(settings = true) {
   const shown: PetDialog[] = [];
   const it = new FailureHint({
     text: () => S, dialog: (d) => { shown.push(d); return { answer: new Promise(() => {}), close() {}, update() {} }; },
-    ...(settings ? { openHome: () => {} } : {}),
+    windows: () => (settings ? { open() {}, hideSettings() {}, browse() {} } : null),
   });
   let count = 0;
   const phase = (state: RunPhase['state'], failure?: ModelFailure) => it.onPhase({ state, ...(failure ? { failure } : {}) } as RunPhase);

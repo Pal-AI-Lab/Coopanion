@@ -1,6 +1,7 @@
 import { actionProblem, listProblem } from '../../../../shared/ui/problem.ts';
 /**
- * Console panels for the desktop pet: `alarms` (alarms.ts), `pet` (window, dressing, window runtime) and `voice`
+ * Console panels for the desktop pet: `alarms` (alarms.ts), `pet` (window, window runtime, the way to the settings window
+ * where no app has one, dressing) and `voice`
  * (microphone and talk key, recognition engine with the FunASR or Whisper model download or the transcription
  * service's settings (api-rows.ts), recording, recognized lines; rows in rows.ts). Data goes
  * through `ctx.invoke`, the level meter through `ctx.stream('voice')`. Text is the World's table
@@ -23,6 +24,7 @@ interface PetState {
   dressUrl: string | null;
   window: { phase: string; pid: number | null; source: string | null; reason: HostReason | null } | null;
   electron: Artifact & { supported: boolean };
+  settingsNeed?: 'page' | 'runtime' | 'world' | null;
   screen: { w: number; h: number } | null;
 }
 interface VoiceState {
@@ -77,6 +79,7 @@ function statusRow(ctx: WebUiPanelContext, name: string) {
     row, acts,
     set(text: string, tone: Tone, more = '') {
       state.textContent = text;
+      state.hidden = !text;
       detail.textContent = more;
       // cut with an ellipsis where the row is short of room: the whole line on hover
       detail.title = more;
@@ -123,6 +126,10 @@ const petPanel: WebUiPanel = {
     frameWrap.append(frame);
     dress.body.append(frameWrap);
 
+    const settings = statusRow(ctx, t.settings);
+    const btnSettings = ui.button(t.openSettings, { size: 'sm' });
+    settings.acts.append(btnSettings);
+
     s.append(win.row, rt.row);
     dress.el.hidden = true;
 
@@ -145,6 +152,11 @@ const petPanel: WebUiPanel = {
       else rt.set(e.supported ? t.notInstalled : t.noBuild, 'off', e.supported ? t.electronSize : '');
       btnInstall.hidden = e.phase === 'ready' || !e.supported;
       btnInstall.disabled = e.phase === 'working';
+      const need = next.settingsNeed;
+      // the settings window shows this panel too, on the World's page
+      if (need !== undefined && need !== 'page' && !('coopanionWindow' in window) && !settings.row.parentNode) s.append(settings.row);
+      settings.set('', need ? 'off' : 'on', need === 'runtime' || need === 'world' ? t.settingsNeeds[need] : t.settingsHint);
+      btnSettings.disabled = need !== null;
       if (next.dressUrl && frame.dataset.src !== next.dressUrl) {
         frame.dataset.src = next.dressUrl;
         frame.dataset.origin = new URL(next.dressUrl).origin;
@@ -158,6 +170,7 @@ const petPanel: WebUiPanel = {
     btnOpen.addEventListener('click', call('openWindow', btnOpen));
     btnClose.addEventListener('click', call('closeWindow', btnClose));
     btnInstall.addEventListener('click', call('installElectron', btnInstall));
+    btnSettings.addEventListener('click', call('openSettings', btnSettings));
     void refresh();
     ctx.interval(() => void refresh(), 1500);
   },

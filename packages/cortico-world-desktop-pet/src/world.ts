@@ -41,7 +41,7 @@ import { capFor, cutChars, petText, type PetText } from './i18n/index.ts';
 import { SpeechText, speechTextSteps } from './speech/index.ts';
 import { PetServer, type PageMessage } from './server.ts';
 import { StatusTracker, type DescribeTool } from './status.ts';
-import { WindowHost, resolveHostCommand } from './window-host.ts';
+import { WindowHost, electronExecutable, resolveHostCommand } from './window-host.ts';
 import { describeHostReason } from './host-reason.ts';
 import { RuntimeStore, type ModelSpec } from './runtime/store.ts';
 import { SENSEVOICE, SherpaAsr, WHISPER, type SherpaModelKind, type SherpaModule, type SherpaState } from './asr/sherpa.ts';
@@ -115,6 +115,7 @@ const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 const IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 /** How often config edits from the console reach the pages: short enough that the size slider moves the pet with it. */
 const PREFS_SYNC_MS = 150;
+const ELECTRON_LOOK_MS = 1000;
 /** Talk-key polling interval: well under the shortest key tap. */
 const HOTKEY_POLL_MS = 30;
 /**
@@ -137,8 +138,8 @@ const HOLIDAY_CHECK_MS = 60_000;
 const FIREWORKS: VocabWord = { id: FIREWORKS_WORD, kind: 'motion', names: {}, about: {}, seconds: 0 };
 
 /**
- * Run controls an embedding app lends the pet's menu. Each button shows only when its control is
- * lent: pause/resume needs `isPaused` and `setPaused`, settings `openSettings`, the power button
+ * Run controls of the pet's menu, read each time they are used: some come and go with the settings window. Each button shows
+ * only while its control is there: pause/resume needs `isPaused` and `setPaused`, settings `openSettings`, the power button
  * `quit`. Without any the menu shows the actions alone.
  */
 export interface PetBotControls {
@@ -149,14 +150,14 @@ export interface PetBotControls {
   openCuaSettings?(): void;
   /** Shows the chat page; the bubble's expand button carries its draft there. */
   openChat?(): void;
-  /** Shows the embedding app's own dress page; the menu's 「装扮」 then opens it instead of the pet's dress window. */
+  /** Shows the settings window's dress page; the menu's 「装扮」 then opens it instead of the pet's dress window. */
   openDress?(): void;
-  /** Shows the embedding app's list of its Worlds; the hover button 「我的 World」 shows only when this is lent. */
+  /** Shows the settings window's list of Worlds; the hover button 「我的 World」 shows only while this is there. */
   openWorlds?(): void;
   quit?(): void;
   /** The power button's label, e.g. "Quit Coopanion", read when the menu opens. */
   quitLabel?: string | (() => string);
-  /** Runs the embedding app's introduction again (the console's `pet.guide` panel method). */
+  /** Runs the introduction again (the console's `pet.guide` panel method). */
   guide?(): void;
 }
 
@@ -527,7 +528,9 @@ export class DesktopPetWorld implements World {
   /** What the pet does beside the bot. */
   readonly companion: Companion | null;
   /** The menu's run controls: the ones given, else the companion's. */
-  private readonly controls: PetBotControls | undefined;
+  private get controls(): PetBotControls | undefined { return this.opts.controls ?? this.companion?.controls(); }
+  /** `electron()` as last looked up: each look at the settings asks for it. */
+  private electronSeen: { at: number; file: string | null } = { at: 0, file: null };
   /** The names of the tools Core's prompt was last built with. */
   private promptTools = '';
 
@@ -555,13 +558,13 @@ export class DesktopPetWorld implements World {
       packs: () => this.packs(),
       refreshTools: () => this.refreshTools(),
       closeWindow: () => { void this.windowHost?.stop(); },
+      electron: () => this.electron(),
       petState: () => this.petState(),
       voiceState: () => this.voiceState(),
       installVoice: () => this.installVoice(),
       dialog: (d) => this.dialog(d),
       dress: (patch) => this.dress(patch),
     }) : null;
-    this.controls = opts.controls ?? this.companion?.controls();
     this.importer = opts.packDir ? new PackImporter({ packDir: opts.packDir, packs: () => this.packs(), text: () => this.ui }) : null;
     this.status = new StatusTracker((status) => this.server.sendPet({ t: 'status', status }), opts.describeTool, () => this.ui.busy);
     this.segmenter = new Segmenter(this.segmentConfig(), FRAME_MS);
@@ -841,8 +844,8 @@ export class DesktopPetWorld implements World {
     this.prefsKey = this.prefsSignature();
     this.prefsTimer = setInterval(() => this.syncPrefs(), PREFS_SYNC_MS);
     this.holidayTimer = setInterval(() => { if (this.desktopTold) void this.tellHoliday(); }, HOLIDAY_CHECK_MS);
-    this.promptTools = this.toolNames();
     this.companion?.start(host);
+    this.promptTools = this.toolNames();
   }
 
   async stop(): Promise<void> {
@@ -1079,6 +1082,15 @@ export class DesktopPetWorld implements World {
     if (!this.windowHost || !this.server.port) return;
     const managed = this.store.electron.executable();
     this.windowHost.start(resolveHostCommand(this.cfg.window.electronFile, managed), this.server.windowUrl);
+  }
+
+  /** The Electron the World's own windows run on, looked up at most every ELECTRON_LOOK_MS: the panel can install one while the World runs. */
+  private electron(): string | null {
+    if (Date.now() - this.electronSeen.at > ELECTRON_LOOK_MS) {
+      const found = electronExecutable(this.cfg.window.electronFile, this.store.electron.executable());
+      this.electronSeen = { at: Date.now(), file: 'file' in found ? found.file : null };
+    }
+    return this.electronSeen.file;
   }
 
   /* ---------- page protocol ---------- */
@@ -2716,6 +2728,7 @@ export class DesktopPetWorld implements World {
         // the tray's "click through": kept for this run only, and sent again to a window that reconnects
         case 'setClickThrough': this.setClickThrough(args[0] === true); return this.petState();
         case 'installElectron': void this.store.electron.install(); return this.petState();
+        case 'openSettings': this.controls?.openSettings?.(); return this.petState();
         // the Habits page's custom picks (/api/config writes no list or map): `custom` and its picks in one write, as the person's change
         case 'setWakeKinds': {
           const picked = Array.isArray(args[0]) ? args[0] as unknown[] : [];
@@ -2843,6 +2856,8 @@ export class DesktopPetWorld implements World {
       defaultUser: this.ui.defaultUser,
       window: this.windowHost?.state() ?? null,
       electron: { ...this.store.electron.state(), supported: this.store.electron.supported },
+      /** The World's own settings window: what it needs before it can be opened, null when nothing; absent with an app, which has its own. */
+      settingsNeed: this.companion?.settingsNeed(),
       screen: this.screen,
       /** The Habits page's two rows, legacy values read as they now mean. */
       wake: { wakeOn: this.cfg.touch.wakeOn, wakeKinds: this.cfg.touch.wakeKinds },

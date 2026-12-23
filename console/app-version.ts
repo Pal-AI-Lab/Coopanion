@@ -1,6 +1,6 @@
-/** The app's version and channel, set by scripts/stage.ts when it builds the settings window. */
+/** The version of what ships the settings window, the app or the pet's npm package, and who updates it; set when the page is built (scripts/console-page.ts). */
 declare const COOPANION_VERSION: string;
-declare const COOPANION_CHANNEL: 'github' | 'steam';
+declare const COOPANION_CHANNEL: 'github' | 'steam' | 'market';
 
 export const APP_VERSION: string = COOPANION_VERSION;
-export const APP_CHANNEL: 'github' | 'steam' = COOPANION_CHANNEL;
+export const APP_CHANNEL = COOPANION_CHANNEL;

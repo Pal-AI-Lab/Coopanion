@@ -14,6 +14,8 @@ export const S: Partial<typeof en> = {
   saveStart: '保存して開始',
   test: '接続をテスト',
   otherProvider: '見つからない場合は、ほかのモデルを手動で設定',
+  noModule: 'モデルサービスへの接続には拡張機能 Coo Pet Provider が必要ですが、インストールされていません。詳細モードの「モデル接続」ページで、これをインストールするか、ほかのモデルを設定できます。',
+  toProviders: '「モデル接続」へ',
   toAdvancedTitle: '詳細モードに切り替えますか？',
   toAdvancedBody: 'ほかのモデルサービスは、詳細モードの「モデル」ページで設定します。左下から通常モードに戻せます。',
   testing: 'テストしています…',

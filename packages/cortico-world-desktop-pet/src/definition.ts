@@ -4,6 +4,7 @@ import { describeTools, type WorldDefinition, type WorldDescribe } from 'cortico
 import { DESKTOP_PET_DEFAULTS, DESKTOP_PET_ID, DESKTOP_PET_SECRETS, type DesktopPetConfigSection } from './config.ts';
 import { DesktopPetWorld, modelsDirFor } from './world.ts';
 import type { PetApp } from './companion/app.ts';
+import type { SettingsFiles } from './settings-host.ts';
 import { petToolDescriber } from './companion/tool-status.ts';
 import { modelLanguage, replyLanguage } from './language.ts';
 import { CUA_OFF_TOOL_DECLS, CUA_TOOL_DECLS } from './cua/tools.ts';
@@ -13,7 +14,7 @@ import { NOTICE_EVENTS } from './companion/notice.ts';
 import { SELF_TYPE } from './chat.ts';
 import { petText } from './i18n/index.ts';
 
-/** Every tool the World can give (the computer-use ones while computer use is on, the way to its switch while it is off and an app can show it) and every event it pushes. */
+/** Every tool the World can give (the computer-use ones while computer use is on, the way to its switch while it is off and the settings window can be opened) and every event it pushes. */
 const DESCRIBE: WorldDescribe = {
   tools: describeTools([...petToolDecls(), ...CUA_OFF_TOOL_DECLS, ...CUA_TOOL_DECLS, ...ALARM_TOOL_DECLS], {
     pet_say: { zh: '在桌宠头顶的气泡里说话,可在话里穿插表情与动作。', en: 'Speaks in a bubble above the pet, with expressions and motions in between.' },
@@ -88,6 +89,8 @@ const DESCRIBE: WorldDescribe = {
 /** What a host that ships the pet itself lends the World; the package's default export has none of it. */
 export interface DesktopPetAssembly {
   app?: PetApp;
+  /** The files of the World's own settings window, without an app; tests pass stand-ins. */
+  settings?: SettingsFiles;
   /** Called with each World instance made, for a host that talks to it. */
   onCreate?(world: DesktopPetWorld): void;
   /** More directories of installed figure packs, besides `figures/` in the data directory. */
@@ -130,7 +133,7 @@ export function desktopPetDefinition(assembly: DesktopPetAssembly = {}): WorldDe
         modelLanguage: () => modelLanguage(language()),
         replyLanguage: () => replyLanguage(language()),
         language,
-        companion: { stateDir: app?.stateDir ?? join(ctx.dataDir, DESKTOP_PET_ID), ...(app ? { app } : {}) },
+        companion: { stateDir: app?.stateDir ?? join(ctx.dataDir, DESKTOP_PET_ID), ...(app ? { app } : {}), ...(assembly.settings ? { settings: assembly.settings } : {}) },
       });
       assembly.onCreate?.(world);
       return world;

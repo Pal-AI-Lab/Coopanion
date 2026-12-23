@@ -328,6 +328,10 @@ const ptBR: Translation<PetText> = {
     notInstalled: 'Não instalado',
     noBuild: 'Não há pacote pré-compilado para esta plataforma',
     electronSize: 'Electron 44.4.4, cerca de 150 MB',
+    settings: 'Janela de configurações',
+    openSettings: 'Abrir configurações',
+    settingsHint: 'Chat, guarda-roupa, hábitos, entrada de voz e uso do computador',
+    settingsNeeds: { runtime: 'Instale antes o ambiente da janela', world: 'Ative antes este World' },
 
     enable: 'Ligar a entrada de voz',
     enabledHint: 'O microfone fica aberto; a fala vai para Coo conforme o modo de escuta',

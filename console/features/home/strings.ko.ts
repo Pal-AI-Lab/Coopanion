@@ -14,6 +14,8 @@ export const S: Partial<typeof en> = {
   saveStart: '저장하고 시작',
   test: '테스트',
   otherProvider: '찾는 모델이 없나요? 다른 모델 직접 설정',
+  noModule: '모델 서비스에 연결하려면 확장 프로그램 Coo Pet Provider가 필요하지만 설치되어 있지 않습니다. 고급 모드의 모델 연결 페이지에서 설치하거나 다른 모델을 설정할 수 있습니다.',
+  toProviders: '모델 연결로 이동',
   toAdvancedTitle: '고급 모드로 전환하시겠습니까?',
   toAdvancedBody: '다른 모델 서비스는 고급 모드의 모델 페이지에서 설정합니다. 왼쪽 아래에서 일반 모드로 다시 전환할 수 있습니다.',
   testing: '테스트하는 중…',
