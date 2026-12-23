@@ -52,7 +52,7 @@ class CoreHost extends FakeHost {
 }
 
 /** The World as \`definition\` makes it, started without its window, with a pet page connected. */
-async function started(app: Partial<PetApp> | undefined, host: CoreHost, dir = mkdtempSync(join(tmpdir(), 'pet-companion-'))) {
+async function started(app: Partial<PetApp> | undefined, host: CoreHost, dir = mkdtempSync(join(tmpdir(), 'pet-companion-')), prepare?: (world: DesktopPetWorld) => void) {
   cleanup.push(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
   const definition = desktopPetDefinition(app ? { app: {
     version: 'dev', notesDir: dir, stateDir: join(dir, 'state'), language: () => 'en', selfUpdate: false, telemetryUrl: 'http://127.0.0.1:9/',
@@ -63,6 +63,7 @@ async function started(app: Partial<PetApp> | undefined, host: CoreHost, dir = m
   ctx.cfg.window.enabled = false;
   ctx.cfg.asr.enabled = false;
   const world = definition.create(ctx) as DesktopPetWorld;
+  prepare?.(world);
   await world.start(host);
   cleanup.push(() => world.stop());
   const page = await FakePage.open(new URL(world.petUrl).origin);
@@ -160,8 +161,8 @@ describe('with an app', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pet-companion-'));
     // during the introduction no setting is told as changed
     writeFileSync(join(dir, 'guide.json'), '{}');
-    const { world, ctx } = await started({ stateDir: dir }, host, dir);
-    (world as unknown as { cua: { unsupported: () => string | null } }).cua.unsupported = () => null;
+    // computer use as on a system that has it, whichever this one is
+    const { ctx } = await started({ stateDir: dir }, host, dir, (world) => { (world as unknown as { cua: { unsupported: () => string | null } }).cua.unsupported = () => null; });
     ctx.cfg.sound = !ctx.cfg.sound;
     await new Promise((r) => setTimeout(r, 1500));
     expect(host.refreshed).toBe(0);
