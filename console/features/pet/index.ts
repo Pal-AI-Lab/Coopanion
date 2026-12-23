@@ -2,7 +2,7 @@
  * 「习惯」: the everyday settings of the desktop pet, in sections: 通用 (language, what Coo calls you, Coo's
  * name, start at login (the app's login item, through the window's preload), automatic updates and anonymous usage statistics in the `companion` group), 行为与互动,
  * 气泡 (the bubbles' size, text size, speed and holds, the status and input bubbles, and a sample under them: bubble-preview.ts), 显示,
- * 音效, 电脑操作 (features/cua) and 其他 (the OBS overlay, the Chat page's context ring). Tabs under the title jump to each section
+ * 音效, 说话声, 其他设备 (features/devices, where Core has Cortico Link), 电脑操作 (features/cua) and 其他 (the OBS overlay, the Chat page's context ring). Tabs under the title jump to each section
  * (base/ui/section-tabs.ts), the page staying one page. Every row names its
  * setting in the label column, except one that only refines the row above it. In each row the setting
  * comes first and what it means under it. An on/off setting is a switch; picks among several (sound
@@ -43,6 +43,8 @@ import { intro } from '../intro.ts';
 import { sectionTabs } from '../../base/ui/section-tabs.ts';
 import { CUA_GROUP, cuaSection } from '../cua/index.ts';
 import { S as CUA } from '../cua/strings.ts';
+import { devicesSection } from '../devices/index.ts';
+import { S as DEVICES } from '../devices/strings.ts';
 import { announceName } from '../bot-name.ts';
 import { scaleSlider } from 'cortico-world-desktop-pet/web/scale-slider.js';
 import { S } from './strings.ts';
@@ -659,8 +661,9 @@ async function mount(ctx: PageContext): Promise<void> {
     pitchRow,
     speedRow,
   );
+  const devices = ctx.capabilities.link ? devicesSection(ctx, row) : null;
   const cua = cuaSection(ctx, row);
-  root.append(sounds.el, bubbles.el, speechSheet.el, cua.el);
+  root.append(sounds.el, bubbles.el, speechSheet.el, ...devices ? [devices.el] : [], cua.el);
 
   /* ---------- other: the OBS overlay, the context ring ---------- */
   const other = ui.sheet({ title: S.groupOther });
@@ -685,6 +688,7 @@ async function mount(ctx: PageContext): Promise<void> {
     { value: 'sounds', label: S.soundTitle, el: sounds.el },
     { value: 'bubbles', label: S.groupBubbles, el: bubbles.el },
     { value: 'speech', label: S.speechTitle, el: speechSheet.el },
+    ...devices ? [{ value: 'devices', label: DEVICES.title, el: devices.el }] : [],
     { value: 'cua', label: CUA.title, el: cua.el },
     { value: 'other', label: S.groupOther, el: other.el },
   ]).el);
