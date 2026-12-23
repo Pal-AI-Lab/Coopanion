@@ -502,6 +502,9 @@ body.desk .floor{display:none}
 }
 .w-item img, .w-item svg{display:block; width:100%; height:100%; object-fit:cover}
 /* a look's picture at the share of the circle its size gives (looks.js pictureFill), standing on the circle's bottom */
+/* a figure in about the colour of what it is shown on keeps its outline: a hairline of the text's colour, on the dressing page too */
+.look-pic{--apart:color-mix(in srgb, var(--text) 30%, transparent)}
+.look-pic > :is(svg, img){filter:drop-shadow(0 0 .8px var(--apart)) drop-shadow(0 0 .8px var(--apart))}
 .w-item .look-pic{display:flex; align-items:flex-end; justify-content:center; width:100%; height:100%}
 .w-item .look-pic > svg, .w-item .look-pic > img{width:calc(100% * var(--look-fill)); height:calc(100% * var(--look-fill))}
 /* the look worn that is not a favourite: kept for the row to turn back to */

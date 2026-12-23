@@ -19,7 +19,8 @@ import { loadBody } from './body-host.js';
 import { fetchLooks, lookAvailable, lookPicture, sameLook } from './looks.js';
 import { SIZE, scaleSlider, sizeEcho } from './scale-slider.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
-import { accentColors, announcePainted, bubbleCss, dressFloor, glowColor, lightWall, modeButton, setGlow } from './stage.js';
+import { accentColors, announcePainted, bubbleCss, dressFloor, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
+import { melts, oklab, rgbOf } from './near-colour.js';
 import { bindAppearance } from './appearance.js';
 import { createMic } from './mic.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
@@ -3010,30 +3011,17 @@ function placeLines(a, box, dt) {
 /* ---------- backdrop: a light gray halo when the body melts into what is behind it ---------- */
 /** Seconds between looks at the screen around the body. */
 const BACKDROP_EVERY = .8;
-/** OKLab distance under which a backdrop pixel counts as the body's color. */
-const SAME_COLOR = .15;
 /** Share of such pixels around the body that turns the halo on (most of them), and the share it turns off below. */
 const HALO_ON = .6, HALO_OFF = .45;
 /** The halo's opacity when fully on. */
 const HALO_STRENGTH = .5;
-// a window host too old to sample the screen keeps the halo on; a browser tab draws its own wall
+// a window host too old to sample the screen keeps the halo on; a browser tab goes by its own wall
 const backdrop = { on: !!host && !host.sampleBackdrop, fixed: !!host && !host.sampleBackdrop, k: 0, busy: false, next: 0 };
 
-const lin = (c) => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
-function oklab(r, g, b) {
-  r = lin(r / 255); g = lin(g / 255); b = lin(b / 255);
-  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b);
-  const m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b);
-  const s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
-  return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s];
-}
 /** The body's color as [r, g, b]: Coo's own, else `--skin-ink` (#rgb or #rrggbb). */
 function inkRgb() {
   const own = skin.figure === 'coo' ? colorOf(skin, 'body', prefs.theme === 'dark') : null;
-  let h = (own ?? getComputedStyle(document.documentElement).getPropertyValue('--skin-ink')).trim().replace('#', '');
-  if (h.length === 3) h = [...h].map((c) => c + c).join('');
-  const n = parseInt(h, 16);
-  return /^[0-9a-f]{6}$/i.test(h) ? [n >> 16, (n >> 8) & 255, n & 255] : null;
+  return rgbOf(own ?? getComputedStyle(document.documentElement).getPropertyValue('--skin-ink'));
 }
 const inflate = (r, d) => ({ x: r.x - d, y: r.y - d, width: r.width + 2 * d, height: r.height + 2 * d });
 const rectOf = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
@@ -3059,11 +3047,10 @@ async function probeBackdrop() {
   if (px === null) { backdrop.on = true; backdrop.fixed = true; return; }
   const n = px.length / 3;
   if (n < 24) return;
-  const [L, A, B] = oklab(...ink);
+  const body = oklab(ink);
   let same = 0;
   for (let i = 0; i < px.length; i += 3) {
-    const [l, a, b] = oklab(px[i], px[i + 1], px[i + 2]);
-    if (Math.hypot(l - L, a - A, b - B) < SAME_COLOR) same++;
+    if (melts(oklab([px[i], px[i + 1], px[i + 2]]), body)) same++;
   }
   const share = same / n;
   // while the page's own bubbles cover part of the ring the halo may come on, but does not go off
@@ -3072,6 +3059,7 @@ async function probeBackdrop() {
 }
 function stepBackdrop(dt) {
   const now = performance.now() / 1000;
+  if (!host && now >= backdrop.next) { backdrop.on = hiddenOnWall(skin, prefs.theme === 'dark'); backdrop.next = now + BACKDROP_EVERY; }
   if (host?.sampleBackdrop && prefs.glow > 0 && !backdrop.fixed && !backdrop.busy && now >= backdrop.next && document.visibilityState === 'visible') {
     backdrop.busy = true;
     probeBackdrop().catch(() => {}).finally(() => { backdrop.busy = false; backdrop.next = performance.now() / 1000 + BACKDROP_EVERY; });

@@ -30,11 +30,11 @@ import { picksOf, randomSkin, wearPack } from './picks.js';
 import { SIZE, scaleSlider } from './scale-slider.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
-import { announcePainted, glowColor, lightWall, modeButton, setGlow } from './stage.js';
+import { announcePainted, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
 import { bindAppearance, hostDressDialogs } from './appearance.js';
 import { localDressDialogs } from './dist/dress-dialog.js';
 import { mountHints } from './hints.js';
-import { cssMs, growFrom } from './motion-frames.js';
+import { approachShare, cssMs, growFrom } from './motion-frames.js';
 import { motionLevel, setMotionChoice, watchMotion } from './motion-level.js';
 
 watchMotion(window);
@@ -112,7 +112,7 @@ function draftChanged() {
   if (choicesOf() === chosen) { void showFigure(); drawActs(); drawShelf(); }
   else if (adjusting) {
     chosen = choicesOf();
-    skinStyle.textContent = skinCss(draft.now.skin);
+    wearSkin();
     void showFigure();
     drawActs();
     drawShelf();
@@ -191,7 +191,15 @@ const preview = $('#preview'), spot = $('#spot');
 let theme = root.dataset.theme;
 const modeBtn = modeButton($('#stageTools'), () => theme, (next) => { wearTheme(next); dressPage(); sfx.tick(); }, (next) => void post('/api/prefs', { theme: next }));
 modeBtn.el.className = 'stage-tool';
-function wearTheme(next) { theme = next; root.dataset.theme = next; body?.set({ theme }); }
+function wearTheme(next) { theme = next; root.dataset.theme = next; body?.set({ theme }); wearSkin(); }
+/** Whether Coo as dressed is about the colour of the wall. */
+let melted = false;
+/** The draft's colours on the page itself. */
+function wearSkin() {
+  const { skin } = draft.now;
+  skinStyle.textContent = skinCss(skin);
+  melted = hiddenOnWall(skin, theme === 'dark');
+}
 lightWall(preview);
 
 /** The height of the floor the body stands on, in pixels (dress.css .floor). */
@@ -443,6 +451,9 @@ async function showFigure() {
     refit(true);
     shownLook = JSON.stringify(skin);
     if (old) {
+      haloAfter = performance.now() + SWAP_MS;
+      old.setHalo(0, 0);
+      next.setHalo(0, 0);
       swapOut(old, spot);
       swapIn(next, spot, old.layout ?? next.layout);
       smoothFor(SWAP_MS);
@@ -856,7 +867,7 @@ function drawChoices() {
 /** Draws everything the draft and the figures decide. */
 function dressPage() {
   const { skin } = draft.now;
-  skinStyle.textContent = skinCss(skin);
+  wearSkin();
   setGlow(preview, glowColor(packOf(skin), skin));
   void showFigure();
   drawActs();
@@ -894,6 +905,15 @@ function connect() {
 void useLanguage().then(() => { showText(); draftChanged(); connect(); });
 
 /* ---------- frames ---------- */
+/** The halo of a body in about the wall's colour, as on the desktop (pet-app.js): how strong and how wide at the most, how far it is
+ *  on (0–1), and until when (performance.now(), ms) there is none, a figure being switched. */
+const HALO = { strength: .5, reach: 7 };
+let haloK = 0, haloAfter = -Infinity;
+function stepHalo(dt) {
+  const want = melted && body?.pack === 'coo' ? 1 : 0;
+  haloK = Math.abs(want - haloK) < .02 ? want : haloK + (want - haloK) * approachShare(6, dt);
+  body?.setHalo(performance.now() < haloAfter ? 0 : haloK * HALO.strength, HALO.reach);
+}
 /** The last error the frame loop logged, so one that keeps recurring is reported once, not per frame. */
 let frameErr = null;
 /**
@@ -903,6 +923,7 @@ let frameErr = null;
 function frame(steps) {
   try {
     steps.forEach((dt, i) => body?.tick(dt, i === steps.length - 1));
+    stepHalo(steps.reduce((sum, dt) => sum + dt, 0));
     const l = body?.layout;
     spot.style.cursor = l?.cursor ?? '';
     if (body && drawn.step(steps.reduce((sum, dt) => sum + dt, 0))) { scaledAt = performance.now(); body.set({ bounds: bounds() }); }

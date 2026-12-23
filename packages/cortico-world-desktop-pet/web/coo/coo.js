@@ -6,6 +6,7 @@
  *
  * Coordinates: logo units, facing right, ground at y=256 (the kit's space, web/kit/body.js).
  */
+import { melts, oklab, rgbOf } from '../near-colour.js';
 import { DEFAULT_HITS, DROP, FACES, LEG_W, STAND, f, heartD } from '../kit/body.js';
 
 const EYES = [[113, 117], [163, 117]];
@@ -379,8 +380,11 @@ export function wear(skin, slot, id) {
 function channelValue(skin, slot, ch, dark) {
   const v = skin.colors[slot][ch];
   if (v === 'body') return 'var(--skin-ink)';
-  if (v === 'eye') return 'var(--skin-eye)';
-  return shown(v, dark);
+  const colour = v === 'eye' ? 'var(--skin-eye)' : shown(v, dark);
+  if (!NO_BODY[slot]) return colour;
+  // lying on the body in about its colour, a piece takes a lighter or darker shade of its own
+  const own = oklab(rgbOf(colorOf(skin, v, dark)));
+  return melts(own, oklab(rgbOf(colorOf(skin, 'body', dark)))) ? `color-mix(in srgb, ${colour} 66%, ${own[0] > .55 ? '#000' : '#fff'})` : colour;
 }
 /** A colour of its own (`ownColor`) as CSS. */
 const shown = (v, dark) => ACC_COLORS.find(c => c.id === v)?.[dark ? 'd' : 'l'] ?? v;

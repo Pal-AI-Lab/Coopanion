@@ -74,6 +74,15 @@ describe("Coo's own colours and the size of its head piece", () => {
     expect(skinVars(coo('mint'), true)).not.toContain('--c-body');
   });
 
+  it('sets off a piece lying on the body from a body of its colour, and leaves any other colour as it is', () => {
+    const scarf = (raw, dark = false) => /--c-neck-main:([^;]+)/.exec(skinVars(normalizeSkin({ neck: 'scarf', ...raw }), dark))[1];
+    expect(scarf({})).toBe('var(--skin-eye)');
+    expect(scarf({ body: 'mint' })).toBe('color-mix(in srgb, var(--skin-eye) 66%, #000)');
+    expect(scarf({ palette: 'mono' })).toBe('color-mix(in srgb, var(--skin-eye) 66%, #fff)');
+    expect(scarf({ palette: 'mono' }, true)).toBe('color-mix(in srgb, var(--skin-eye) 66%, #000)');
+    expect(scarf({ body: 'mint', colors: { neck: { main: '#ffffff', acc: 'eye' } } })).toBe('#ffffff');
+  });
+
   it('makes room above for a larger head piece, and none for a size with nothing worn', () => {
     const top = (head, headScale) => headTop(normalizeSkin({ head, headScale }));
     for (const head of ['cat', 'bear', 'bunny', 'antenna', 'halo', 'tophat', 'party', 'sailor']) {

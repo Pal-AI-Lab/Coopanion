@@ -26,6 +26,10 @@ body.dress-page{overflow:hidden; height:100%; background:var(--bg); color:var(--
 .dress-page ::-webkit-scrollbar-thumb{border:3px solid transparent; border-radius:6px; background-clip:padding-box}
 .dress-page :is([data-scroll-hover], [data-scroll-hover] .told)::-webkit-scrollbar-thumb{background-color:color-mix(in srgb, var(--text) 25%, transparent)}
 .dress-page ::-webkit-scrollbar-thumb:is(:hover, :active){background-color:color-mix(in srgb, var(--text) 45%, transparent)}
+/* a colour may be any, that of the ground it lies on too: a hairline of the text's colour, which every ground sets off, goes
+   around each colour shown and, as `.look-pic` has it (pet.css), each picture of a figure */
+.bubble-pic, .tile-pic, .dot{--apart:color-mix(in srgb, var(--text) 30%, transparent)}
+:is(.tile-pic, .bubble-pic) > :is(.coo-pic, img){filter:drop-shadow(0 0 .8px var(--apart)) drop-shadow(0 0 .8px var(--apart))}
 .coo-pic{--skin-ink:light-dark(var(--sl-ink), var(--sd-ink)); --skin-eye:light-dark(var(--sl-eye), var(--sd-eye))}
 button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 
@@ -112,7 +116,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 /* the figure whole, its ears and hats above the drawing */
 .bubble-pic.is-whole > .coo-pic{width:66%; height:66%; margin-top:8%; overflow:visible}
 /* a colour alone, as in the tiles below */
-.bubble-pic.swatch::after{content:""; width:54%; height:54%; border-radius:50%; background:var(--swatch); box-shadow:0 0 0 1px var(--line)}
+.bubble-pic.swatch::after{content:""; width:54%; height:54%; border-radius:50%; background:var(--swatch); box-shadow:0 0 0 1px var(--apart)}
 .is-faint > .bubble-pic > *{opacity:.38}
 .is-faint > .bubble-pic.swatch::after{opacity:.38}
 .bubble-btn:hover > .bubble-pic{border-color:var(--accent)}
@@ -201,7 +205,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 .tile-pic > svg, .tile-pic > img{width:88%; height:88%; object-fit:contain}
 .tile-pic.is-nothing{color:color-mix(in srgb, var(--text) 32%, transparent)}
 .tile-pic.is-nothing > svg{width:38%; height:38%}
-.tile-pic.swatch::after{content:""; width:52%; aspect-ratio:1; border-radius:50%; background:var(--swatch); box-shadow:0 0 0 1px var(--line)}
+.tile-pic.swatch::after{content:""; width:52%; aspect-ratio:1; border-radius:50%; background:var(--swatch); box-shadow:0 0 0 1px var(--apart)}
 /* Coo whole in the library, as the pictures of the other figures are */
 .figure > .tile-pic > .coo-pic{width:72%; height:72%; margin-top:6%; overflow:visible}
 /* one that did not load */
@@ -258,13 +262,13 @@ html.is-list-dragging, html.is-list-dragging *{cursor:none !important; user-sele
 .colours{display:flex; flex-direction:column; gap:10px}
 .colour-row{display:flex; flex-wrap:wrap; align-items:center; gap:5px}
 .colour-label{flex:none; width:100%; font-size:var(--t-small); color:var(--muted)}
-.dot{width:24px; height:24px; border-radius:50%; padding:0; cursor:pointer; border:0; background:light-dark(var(--dl), var(--dd)); box-shadow:0 0 0 1px var(--line)}
-.dot.linked{background:transparent; border:5px solid var(--c-body, var(--skin-ink)); box-shadow:none}
+.dot{width:24px; height:24px; border-radius:50%; padding:0; cursor:pointer; border:0; background:light-dark(var(--dl), var(--dd)); box-shadow:0 0 0 1px var(--apart)}
+.dot.linked{background:transparent; border:5px solid var(--c-body, var(--skin-ink)); box-shadow:0 0 0 1px var(--apart), inset 0 0 0 1px var(--apart)}
 .dot.linked.eye{border-color:var(--skin-eye)}
 .dot.linked.palette{border-color:light-dark(var(--dl), var(--dd))}
 /* any colour: a ring of hues around the one picked */
 .dot.custom{background:radial-gradient(circle, var(--own) 0 7px, transparent 7.5px), conic-gradient(#f44, #fc3, #4c5, #3cc, #46f, #c4e, #f44)}
-.dot[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--text)}
+.dot[aria-pressed="true"]{box-shadow:0 0 0 1px var(--apart), 0 0 0 2px var(--bg), 0 0 0 4px var(--text)}
 
 .head-size{gap:5px 0}
 .head-size > .size-value{margin-left:18px}

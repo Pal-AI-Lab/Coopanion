@@ -5,6 +5,8 @@
  * taskbar-like icons, and a round button at the top left switches the pet between night and day
  * (`POST /api/prefs`, as the dressing page saves it).
  */
+import { colorOf } from './coo/coo.js';
+import { melts, oklab, rgbOf } from './near-colour.js';
 import { applyTheme } from './ui.js';
 import { motionLevel } from './motion-level.js';
 import { approachShare } from './motion-frames.js';
@@ -108,6 +110,12 @@ export function bubbleCss(pack, skin) {
   const vars = (c) => `--surface:${c.fill};--text:${c.text};--skin-ink:${c.line}`;
   const sel = 'html:root .bubble:not(.heard)';
   return `${sel}{${vars(b.light)}}@media (prefers-color-scheme: dark){html:root:not([data-theme="light"]) .bubble:not(.heard){${vars(b.dark)}}}html:root[data-theme="dark"] .bubble:not(.heard){${vars(b.dark)}}`;
+}
+
+/** Whether Coo in `skin` would melt into the page's wall: the body then has the halo it has over a screen of its colour. */
+export function hiddenOnWall(skin, dark) {
+  const wall = rgbOf(getComputedStyle(document.documentElement).getPropertyValue('--wall'));
+  return !!wall && skin.figure === 'coo' && melts(oklab(rgbOf(colorOf(skin, 'body', dark))), oklab(wall));
 }
 
 /** Colors the light on `wall` (glowColor's answer). */
