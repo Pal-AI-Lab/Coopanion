@@ -1,8 +1,8 @@
 /**
  * Whether someone seems to be at this computer, for a bot that can talk to the person on another device too: the
  * screen is locked, or nobody has touched the keyboard and mouse for `IDLE_MS`. The pet window's process reads both
- * (host/electron-main.cjs), only while Core has the World of an app on another device (`appWorld` of `GET /api/link`):
- * without one there is nowhere else to talk, and nothing is read or told.
+ * (host/electron-main.cjs), only while the World of an app on another device is connected to Core (`appWorld` and
+ * `connected` of `GET /api/link`): otherwise there is nowhere else to talk, and nothing is read or told.
  *
  * The bot is told with the next batch of events, never woken for it, and only when it differs from what it was
  * last told; `pet_say`'s receipt says it too. The words are what was seen: someone watching a film or holding
@@ -39,7 +39,7 @@ export interface PresenceOptions {
 }
 
 export class Presence {
-  /** Another device's app is connected to this Core or was: the window's process is to report. */
+  /** Another device's app is connected to this Core: the window's process is to report. */
   watching = false;
   private lookedAt = 0;
   private locked = false;
@@ -56,8 +56,8 @@ export class Presence {
     const now = Date.now();
     if (now - this.lookedAt < LOOK_EVERY_MS) return;
     this.lookedAt = now;
-    this.o.call<{ worlds: Array<{ id: string; appWorld?: boolean }> }>('/api/link').then(({ worlds }) => {
-      this.watching = worlds.some((world) => world.appWorld && world.id !== DESKTOP_PET_ID);
+    this.o.call<{ worlds: Array<{ id: string; appWorld?: boolean; connected: boolean }> }>('/api/link').then(({ worlds }) => {
+      this.watching = worlds.some((world) => world.appWorld && world.connected && world.id !== DESKTOP_PET_ID);
       if (!this.watching) this.gone();
     }, () => { /* Core is away or has no Link: as before until it answers */ });
   }

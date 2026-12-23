@@ -76,7 +76,7 @@ bot 沿用这份部署原来的。引导按部署的情况跳过几步：
 | `desktop-pet.menu-changed` | `[右键菜单] …`(右键菜单改成只放悬停按钮;只对悬停按钮还是默认的旧安装说一次) | flush |
 | `desktop-pet.settings-changed` | `[设置变化] 对方刚改了这些设置,已经生效:…`(连着改的并成一条;bot 用 `pet_set` 自己改的不报) | debounce |
 | `desktop-pet.guide` | `[启动引导] …`,附引导里的对话 | flush |
-| `desktop-pet.presence` | `[电脑] 电脑锁着屏。` / `[电脑] 键盘鼠标 12 分钟没动过了。`(满 5 分钟才报) / `[电脑] 键盘鼠标又有动静了。`;只在 Core 上还有别的设备带来的 App(比如手机)时才读、才报，那时 `pet_say` 的回执也写着。bot 操作电脑时的输入不算 | piggyback |
+| `desktop-pet.presence` | `[电脑] 电脑锁着屏。` / `[电脑] 键盘鼠标 12 分钟没动过了。`(满 5 分钟才报) / `[电脑] 键盘鼠标又有动静了。`;只在别的设备上的 App(比如手机)正连着 Core 时才读、才报，那时 `pet_say` 的回执也写着。bot 操作电脑时的输入不算 | piggyback |
 
 表里最后七种由 `src/companion/` 发(`presence` 在 `presence.ts`,其余在 `notice.ts`),是 `origin: 'internal'` 的事件,正文前不带时间;`desktop-pet.updated` 和 `desktop-pet.menu-changed` 只在内嵌应用借出 `app` 时有。
 
