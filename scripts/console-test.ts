@@ -34,7 +34,7 @@ const CORE_PORT = Number(option('--port') ?? 17790);
 const PAGE_PORT = CORE_PORT + 1;
 const CORE_ORIGIN = `http://127.0.0.1:${CORE_PORT}`;
 const WINDOW_DIR = join(ROOT, 'build', 'console');
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.webp': 'image/webp' };
 
 if (process.argv.includes('--reset')) rmSync(DATA, { recursive: true, force: true });
 if (!existsSync(join(WINDOW_DIR, 'index.html')) || !existsSync(join(ROOT, 'build', 'cortico', 'src', 'core'))) {

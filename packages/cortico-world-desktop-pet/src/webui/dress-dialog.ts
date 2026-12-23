@@ -1,6 +1,10 @@
-/** Figure import content inside the settings window's shared modal shell. */
-import { openLayer, openModal, modalCard, type OverlayEnv, type Overlay } from '../../../../shared/ui/modal.ts';
+/** Figure import content inside the settings window's shared modal shell, or inside a panel host's own dialog. */
+import type { WebUi } from 'cortico/web/shared/client-panel.ts';
+import { openLayer, openModal, modalCard, type OverlayEnv } from '../../../../shared/ui/modal.ts';
 import './dress-dialog.css';
+
+/** Where the dialogs open: over `host`, or through `dialog` when the panel's host has it (its styles reach nothing else outside the panel). */
+export interface DressDialogEnv extends OverlayEnv { dialog?: WebUi['dialog'] }
 
 export interface DressDialogView {
   title: string;
@@ -36,13 +40,28 @@ export function isDressDialog(value: unknown): value is DressDialogView {
       && (i.details === undefined || i.details && typeof i.details.title === 'string' && strings(i.details.lines))));
 }
 
-export function showDressDialog(env: OverlayEnv, view: DressDialogView, answer: (result: DressDialogAnswer) => void): Overlay {
-  let answered = false;
-  const closed = () => { if (!answered) answer({ action: 'cancel', selected: [] }); };
+interface Shell { body: HTMLElement; signal: AbortSignal; close(): void }
+
+function openShell(env: DressDialogEnv, view: DressDialogView, closed: () => void): Shell {
+  const narrow = !view.items?.length;
+  if (env.dialog) {
+    const body = env.doc.createElement('div'); body.className = `figure-dialog-panel${narrow ? ' is-narrow' : ''}`;
+    const life = new AbortController();
+    const handle = env.dialog({ title: view.title, body, onClose: () => { life.abort(); closed(); } });
+    if (view.busy) handle.setLocked(true);
+    return { body, signal: life.signal, close: () => handle.dispose() };
+  }
   const layer = view.busy ? openLayer(env, env.doc.createElement('div'), closed) : openModal(env, closed);
   if (view.busy) { layer.el.className = 'modal busy'; layer.el.setAttribute('role', 'dialog'); layer.el.setAttribute('aria-modal', 'true'); layer.el.setAttribute('aria-busy', 'true'); }
-  const { card, body } = modalCard(env, layer, view.title, !view.items?.length);
+  const { card, body } = modalCard(env, layer, view.title, narrow);
   card.classList.add('figure-dialog');
+  return { body, signal: layer.signal, close: layer.close };
+}
+
+export function showDressDialog(env: DressDialogEnv, view: DressDialogView, answer: (result: DressDialogAnswer) => void): { close(): void } {
+  let answered = false;
+  const layer = openShell(env, view, () => { if (!answered) answer({ action: 'cancel', selected: [] }); });
+  const { body } = layer;
   const node = (tag: string, cls: string, text = '') => { const el = env.doc.createElement(tag); el.className = cls; el.textContent = text; return el; };
   if (view.body) body.append(node('p', 'figure-dialog-lead', view.body));
   const selected = new Set(view.selectable ? view.items?.map(i => i.key) : []);
@@ -94,8 +113,8 @@ export function showDressDialog(env: OverlayEnv, view: DressDialogView, answer: 
  * Shows the dialogs of the dressing page in `frame` (web/appearance.js `hostDressDialogs`) until `env.signal` aborts, and
  * sends each answer back through `companion:dialog-action`. Messages count only from that frame at `frame.dataset.origin`.
  */
-export function hostFrameDressDialogs(env: OverlayEnv, frame: HTMLIFrameElement): void {
-  let dialog: Overlay | undefined;
+export function hostFrameDressDialogs(env: DressDialogEnv, frame: HTMLIFrameElement): void {
+  let dialog: { close(): void } | undefined;
   env.doc.defaultView!.addEventListener('message', (e) => {
     if (e.source !== frame.contentWindow || e.origin !== frame.dataset.origin) return;
     if (e.data?.type === 'companion:dialog' && isDressDialog(e.data.view)) {
@@ -109,7 +128,7 @@ export function hostFrameDressDialogs(env: OverlayEnv, frame: HTMLIFrameElement)
 
 /** Standalone dressing pages use the same renderer as the embedding settings window. */
 export function localDressDialogs(doc: Document, signal: AbortSignal) {
-  let current: Overlay | undefined;
+  let current: { close(): void } | undefined;
   return {
     show(view: DressDialogView, answer: (result: DressDialogAnswer) => void) { current?.close(); if (signal.aborted) return; current = showDressDialog({ doc, host: doc.body, signal }, view, answer); },
     close() { current?.close(); current = undefined; },

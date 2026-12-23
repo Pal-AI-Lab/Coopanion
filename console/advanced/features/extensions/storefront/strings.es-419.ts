@@ -1,0 +1,43 @@
+import type { SimpleBlock } from './editorial.ts';
+import type { en } from './strings.ts';
+
+export const S: Partial<typeof en> = {
+  sections: { discover: 'Descubrir', categories: 'Categorías', charts: 'Listas', all: 'Todo' },
+  sectionsLabel: 'Secciones del mercado de extensiones',
+  prev: 'Anterior',
+  next: 'Siguiente',
+  seeAll: 'Ver todo',
+  stories: 'Está pasando',
+  storyKind: { story: 'Reportaje', event: 'Evento' },
+  eyebrows: { new: 'Nuevo', update: 'Gran actualización', guide: 'Guía', interview: 'Entrevista', behind: 'Detrás de escena', picks: 'Elección editorial', collab: 'Colaboración' },
+  eventEnds: (date: string) => `Hasta el ${date}`,
+  hot: 'Más populares',
+  certified: 'Certificadas por Coo',
+  otherHint: 'Extensiones aún sin clasificar',
+  charts: { hot: 'Populares', rising: 'En ascenso', new: 'Nuevas', rated: 'Mejor valoradas' },
+  chartEmpty: 'Todavía no hay extensiones en esta lista.',
+  readingTime: (n: number) => `${n} min de lectura`,
+  footnote: (n: number) => `Nota ${n}`,
+  inThisStory: 'En esta nota',
+  moreStories: 'Más de lo que está pasando',
+  back: 'Volver',
+  backToCategories: 'Volver a las categorías',
+  categoryEmpty: 'Todavía no hay extensiones en esta categoría.',
+  categoryAll: 'Ver todas las extensiones de esta categoría',
+  fallbackHero: {
+    eyebrow: "Extensiones",
+    title: "Enséñale algo nuevo a Coo",
+    subtitle: "Aquí están las extensiones de la comunidad, y la tuya también puede ser destacada.",
+    article: [
+      { kind: 'lede', text: "El mercado de extensiones de Cortico reúne las extensiones de Cortico publicadas en npm: los Worlds llevan a Coo a apps de chat, juegos y transmisiones en vivo, y los proveedores le permiten usar otros modelos. El mercado se sincroniza cada media hora; instala y listo." },
+      { kind: 'h', text: "De dónde sale lo que ves en Descubrir" },
+      { kind: 'list', items: ["El destacado y «Está pasando»: presentaciones y eventos que envían los autores de extensiones; se publican tras la revisión editorial y quedan 30 días por defecto.", "Colecciones: grupos de extensiones elegidos por el equipo editorial.", "Listas y estantes como «En ascenso»: se ordenan solos según descargas, valoraciones y fecha de publicación."] },
+      { kind: 'image', src: 'coo-submit', caption: "Enviar una publicación es agregar una carpeta al repositorio del índice y abrir un pull request" },
+      { kind: 'h', text: "Cómo enviar una publicación" },
+      { kind: 'steps', items: ["Prepara: una portada de 1920×1080 (WebP, hasta 250 KB) y el texto en chino y en inglés en Markdown; puedes sumar un video en bucle sin sonido de hasta 8 segundos y algunas imágenes.", "Envía: crea una carpeta en editorial/posts/ del repositorio cortico-extensions, parte de _template y abre un pull request.", "Revisión: una verificación automática revisa el formato y los tamaños, y el equipo editorial lee el contenido y los enlaces externos; tras fusionarse, se publica en la siguiente sincronización, por lo general en una media hora.", "Renovación: puedes fijar tú mismo el inicio y el fin; si no, queda 30 días desde la fusión. 7 días antes del fin te avisa un issue: respóndelo con la nueva fecha."] },
+      { kind: 'h', text: "Consejos para una buena publicación" },
+      { kind: 'list', items: ["El título va sobre la esquina inferior izquierda de la portada: pon lo principal al centro o a la derecha.", "Cuenta en la primera oración qué le permite hacer la extensión a Coo.", "Muestra la extensión en uso real, no pantallas llenas de texto.", "Para un evento, pon fechas, cómo participar y premios en una tabla.", "Nada de precios, anuncios ni enlaces para llevar a otros sitios, y no hables mal de otras extensiones."] },
+      { kind: 'p', text: "El formato, los tamaños y las reglas de revisión están en la guía para enviar publicaciones.", runs: [{ text: "El formato, los tamaños y las reglas de revisión están en la " }, { text: "guía para enviar publicaciones", href: "https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.en.md" }, { text: "." }] },
+    ] as SimpleBlock[],
+  },
+};

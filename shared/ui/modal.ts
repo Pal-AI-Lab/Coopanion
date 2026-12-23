@@ -1,5 +1,9 @@
 import './modal.css';
 import type { Disposable } from 'cortico/web/shared/client-panel.ts';
+
+/** 标在扩展样式的作用起点上,值是页 id:面板的根、页头插槽、面板打开的浮层(console/base/scope-css.ts)。 */
+export const EXTENSION_PAGE_ATTR = 'data-ext-page';
+
 /** 浮层的生存环境：文档、挂载点、面板生命周期。 */
 export interface OverlayEnv {
   doc: Document;
@@ -7,6 +11,8 @@ export interface OverlayEnv {
   host: HTMLElement;
   /** 面板的 `ctx.signal`。abort = 面板没了，浮层必须跟着消失。 */
   signal: AbortSignal;
+  /** 扩展面板打开的浮层属于哪一页；那一页的样式表对它生效。宿主自己的浮层不给。 */
+  page?: string;
 }
 
 /** close 与 dispose 幂等，并终止本层的 signal。 */
@@ -30,15 +36,16 @@ export function openLayer(env: OverlayEnv, el: HTMLElement, onClose?: () => void
     onClose?.();
   };
   env.signal.addEventListener('abort', close, { once: true, signal: ac.signal });
+  if (env.page) el.setAttribute(EXTENSION_PAGE_ATTR, env.page);
   env.host.appendChild(el);
   return { el, close, signal: ac.signal, dispose: close };
 }
 
 /**
- * 铺一层 `.modal` 遮罩，接好"点遮罩 / 按 Esc 关闭"。
+ * 铺一层 `.modal` 遮罩，接好"点遮罩 / 按 Esc 关闭"；`locked` 返回 true 时两种都不关。
  * `onClose` 只会被调一次；重复调用 `close()` 是安全的。
  */
-export function openModal(env: OverlayEnv, onClose: () => void): Overlay {
+export function openModal(env: OverlayEnv, onClose: () => void, locked: () => boolean = () => false): Overlay {
   const el = env.doc.createElement('div'); el.className = 'modal';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
@@ -47,7 +54,7 @@ export function openModal(env: OverlayEnv, onClose: () => void): Overlay {
   env.doc.addEventListener(
     'keydown',
     (ev: KeyboardEvent) => {
-      if (ev.key !== 'Escape' || ev.defaultPrevented || [...env.host.querySelectorAll(':scope > .modal')].at(-1) !== el) return;
+      if (ev.key !== 'Escape' || ev.defaultPrevented || [...env.host.querySelectorAll(':scope > .modal')].at(-1) !== el || locked()) return;
       ev.preventDefault();
       layer.close();
     },
@@ -57,7 +64,7 @@ export function openModal(env: OverlayEnv, onClose: () => void): Overlay {
   el.addEventListener(
     'mousedown',
     (ev: MouseEvent) => {
-      if (ev.target === el) layer.close();
+      if (ev.target === el && !locked()) layer.close();
     },
     { signal: layer.signal },
   );

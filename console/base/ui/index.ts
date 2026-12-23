@@ -22,7 +22,7 @@ import {
   sheet,
 } from './sheet.ts';
 import type { Overlay, OverlayEnv } from './overlay.ts';
-import { busy, confirm, drawer, lightbox, noopDisposable, notice as noticeDialog, toast } from './overlay.ts';
+import { busy, confirm, dialog, drawer, lightbox, noopDisposable, notice as noticeDialog, toast } from './overlay.ts';
 
 export interface ConsoleUiDeps {
   /** 面板局部持久化。`foldSheet` 的展开状态存这儿。 */
@@ -36,6 +36,8 @@ export interface ConsoleUiDeps {
   signal: AbortSignal;
   /** 缺省为 overlayHost.ownerDocument。 */
   doc?: Document;
+  /** 给扩展面板建的才有：它是哪一页的，见 `OverlayEnv.page`。 */
+  page?: string;
 }
 
 /** Each console ui's overlay host, for the dialogs WebUi does not name (see notice). */
@@ -56,7 +58,7 @@ export function notice(ui: WebUi, opts: { title: string; body?: string }): Promi
 export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
   const doc = deps.doc ?? deps.overlayHost.ownerDocument;
   const signal = deps.signal;
-  const env: OverlayEnv = { doc, host: deps.overlayHost, signal };
+  const env: OverlayEnv = { doc, host: deps.overlayHost, signal, ...(deps.page ? { page: deps.page } : {}) };
   // 同一实例只留一条 toast:后来的顶掉前面的,免得叠成一摞
   let liveToast: Overlay | null = null;
   const showToast = (text: string, tone?: 'ok' | 'bad'): Disposable => {
@@ -97,6 +99,7 @@ export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
     toast: showToast,
     confirm: (opts) => confirm(env, opts),
     drawer: (title, body) => drawer(env, title, body),
+    dialog: (opts) => dialog(env, opts),
     lightbox: (src, alt) => lightbox(env, src, alt),
     busy: (title, text) => busy(env, title, text),
     disable: (...els) => disable(els),
