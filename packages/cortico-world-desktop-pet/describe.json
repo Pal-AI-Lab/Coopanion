@@ -913,6 +913,14 @@
       "trigger": "debounce"
     },
     {
+      "type": "desktop-pet.presence",
+      "description": {
+        "zh": "电脑锁了屏,键盘鼠标 5 分钟没动,或又有了动静。只在别的设备上的 App 也连着时才有,随别的事件一起送到。",
+        "en": "The screen was locked, the keyboard and mouse were not touched for 5 minutes, or they are in use again. Only while an app on another device is connected too, along with other events."
+      },
+      "trigger": "piggyback"
+    },
+    {
       "type": "desktop-pet.self",
       "description": {
         "zh": "桌宠自己说的话与做的事,只给对话页显示,不送给 bot。",

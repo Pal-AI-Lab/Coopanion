@@ -2,7 +2,8 @@
  * What the pet does beside the bot, for the person: the introduction and the asks for a missing key
  * (`guide.ts`), a run of failed model requests said in the bubble (`failure.ts`), an app update's steps
  * (`updates.ts`), the settings window's colours (`theme.ts`) and the anonymous statistics (`telemetry.ts`); and
- * what the bot is told of it all, with its alarms (`notice.ts`).
+ * what the bot is told of it all, with its alarms (`notice.ts`), and of whether someone is at the computer
+ * (`presence.ts`).
  *
  * It reaches Core over the public HTTP API at `WorldHost.coreApi()` (`core.ts`) and the bot's workspace through
  * the bot's own panel, so it runs the same in Core's process, in one of its own, and through a restart of Core:
@@ -31,6 +32,7 @@ import { FailureHint } from './failure.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps, type GuidePet } from './guide.ts';
 import { companionText } from './i18n/index.ts';
 import { AppNotices } from './notice.ts';
+import { Presence, PRESENCE_EVENT } from './presence.ts';
 import { describeEndpoint, Telemetry, type Counter, type ModelUse } from './telemetry.ts';
 import { FigureSchemes } from './theme.ts';
 import { UpdateNews } from './updates.ts';
@@ -98,6 +100,8 @@ export class Companion {
   /** The notices to the bot and its alarms; null when the alarms file cannot be read. */
   readonly notices: AppNotices | null;
   private readonly noticesError: unknown;
+  /** Whether someone seems to be at the computer. */
+  readonly presence: Presence;
   private readonly app: PetApp | undefined;
   private readonly guideFile: string;
   private readonly call: WebUiCall;
@@ -125,6 +129,11 @@ export class Companion {
     this.failure = new FailureHint({ text: () => text().failure, dialog: bubble, ...(app ? { openHome: () => app.open('#/home') } : {}) });
     this.updates = app ? new UpdateNews(app, () => text().update, (d) => (this.guiding ? null : bubble(d))) : null;
     this.schemes = app ? new FigureSchemes(this.call, () => ({ skin: pet.cfg.skin, packs: pet.packs(), language: pet.language() }), (err) => this.passed('设置窗口的配色没有跟上', err)) : null;
+    this.presence = new Presence({
+      call: this.call,
+      language: () => pet.modelLanguage(),
+      tell: (render) => { this.host?.pushDeferred({ type: PRESENCE_EVENT, origin: 'internal', render }, { trigger: 'piggyback' }); },
+    });
     let notices: AppNotices | null = null;
     let error: unknown = null;
     try {
@@ -197,6 +206,7 @@ export class Companion {
   sync(): void {
     const { app, pet } = this;
     this.updates?.say();
+    this.presence.sync();
     this.countCrashes();
     const language = pet.language();
     if (language !== this.languageSeen) {

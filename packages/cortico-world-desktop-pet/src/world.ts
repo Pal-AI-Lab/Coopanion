@@ -1112,6 +1112,7 @@ export class DesktopPetWorld implements World {
       fullscreenFade: this.cfg.window.fullscreenFade,
       hideWhenFullscreen: this.cfg.window.hideWhenFullscreen,
       passWhenFullscreen: this.cfg.window.passWhenFullscreen,
+      watchPresence: this.companion?.presence.watching ?? false,
       overTaskbar: this.cfg.window.overTaskbar,
       hideFromCapture: this.cfg.window.hideFromCapture,
       clickThrough: this.clickThrough,
@@ -1395,6 +1396,10 @@ export class DesktopPetWorld implements World {
         return;
       }
       case 'visibility': this.petHidden = msg.hidden === true; this.tellDesktop(); return;
+      case 'presence': {
+        if (typeof msg.idleSec === 'number' && msg.idleSec >= 0) this.companion?.presence.report({ locked: msg.locked === true, idleSec: msg.idleSec });
+        return;
+      }
       case 'text': {
         const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, BOX_TEXT_MAX) : '';
         const images = parseChatImages(msg.images, this.userName, petText(this.appLanguage).chat, this.t);
@@ -1585,6 +1590,7 @@ export class DesktopPetWorld implements World {
   }
 
   private onPageGone(): void {
+    this.companion?.presence.gone();
     this.log?.info('桌宠页面断开');
     this.holdPreRoll.length = 0;
     this.tellDesktop();
@@ -2400,7 +2406,11 @@ export class DesktopPetWorld implements World {
     const own = petToolDecls(this.appLanguage).map((decl) => ({ ...decl, handler: handlers[decl.name], ...(decl.name === 'pet_move_to' ? { interruptible: true } : {}) }));
     const cua = this.cuaOn ? this.cua.tools() : this.cuaCanOpen ? CUA_OFF_TOOL_DECLS.map((decl) => ({ ...decl, handler: handlers[decl.name] })) : [];
     return [...own, ...cua, ...this.companion?.tools() ?? []]
-      .map((tool) => ({ ...tool, handler: (args, ctx) => { this.companion?.onTool(tool.name); return tool.handler(args, ctx); } }));
+      .map((tool) => ({ ...tool, handler: async (args, ctx) => {
+        this.companion?.onTool(tool.name);
+        const done = tool.name.startsWith('pet_cua_') ? this.companion?.presence.acting() : undefined;
+        try { return await tool.handler(args, ctx); } finally { done?.(); }
+      } }));
   }
 
   private notConnected(tool: string): ToolOutcome {
@@ -2429,7 +2439,7 @@ export class DesktopPetWorld implements World {
     this.sayEnds.push({ id, at: free + selfSec * 1000 });
     const replaced = this.ask?.question ?? null;
     if (this.ask) this.setAsk(null);
-    return { text: this.t.sayReceipt({ waitSec, selfSec, chatOpen: this.chat.size > 0, replaced, dropped, images: shown.blobs.length }) };
+    return { text: this.t.sayReceipt({ waitSec, selfSec, chatOpen: this.chat.size > 0, replaced, dropped, images: shown.blobs.length, seen: this.companion?.presence.note() ?? '' }) };
   }
 
   /**

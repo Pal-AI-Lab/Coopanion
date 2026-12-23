@@ -498,6 +498,7 @@ function applyPrefs(p) {
   // the window process does the hiding and the passing through; the page only passes the settings on
   if (typeof p.hideWhenFullscreen === 'boolean') host?.hideWhenFullscreen?.(p.hideWhenFullscreen);
   if (typeof p.passWhenFullscreen === 'boolean') host?.passWhenFullscreen?.(p.passWhenFullscreen);
+  if (typeof p.watchPresence === 'boolean') host?.watchPresence?.(p.watchPresence);
   if (typeof p.overTaskbar === 'boolean') host?.overTaskbar?.(p.overTaskbar);
   if (typeof p.hideFromCapture === 'boolean') host?.hideFromCapture?.(p.hideFromCapture);
   if (typeof p.clickThrough === 'boolean') { prefs.clickThrough = p.clickThrough; host?.clickThrough?.(p.clickThrough); }
@@ -2680,6 +2681,7 @@ const overUi = (e) => e.target.closest && e.target.closest(UI_SELECTOR);
  * shape as it is on most frames.
  */
 let inputShape = false, shapeSent = '', shapeAt = -Infinity;
+host?.onPresence?.((p) => send({ t: 'presence', ...p }));
 host?.onInputShape?.((on) => { inputShape = on; shapeSent = ''; });
 const SHAPE_GRID = 8;
 const gridDown = (v) => Math.floor(v / SHAPE_GRID) * SHAPE_GRID, gridUp = (v) => Math.ceil(v / SHAPE_GRID) * SHAPE_GRID;

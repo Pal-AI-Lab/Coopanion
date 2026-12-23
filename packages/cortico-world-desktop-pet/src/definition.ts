@@ -10,6 +10,7 @@ import { CUA_OFF_TOOL_DECLS, CUA_TOOL_DECLS } from './cua/tools.ts';
 import { petToolDecls } from './tools.ts';
 import { ALARM_TOOL_DECLS } from './alarms.ts';
 import { NOTICE_EVENTS } from './companion/notice.ts';
+import { PRESENCE_EVENT } from './companion/presence.ts';
 import { SELF_TYPE } from './chat.ts';
 import { petText } from './i18n/index.ts';
 
@@ -78,6 +79,11 @@ const DESCRIBE: WorldDescribe = {
     { type: NOTICE_EVENTS.updated, description: { zh: '应用升级了,附新版本的更新说明;有开发者的信时附最新一封。', en: 'The app was updated, with the release notes of the new version and the newest letter from the developers, if any.' }, trigger: 'flush' },
     { type: NOTICE_EVENTS.menuChanged, description: { zh: '右键菜单改成只放悬停按钮,对悬停按钮还是默认的旧安装说一次。', en: 'The right-click menu now shows the hover buttons alone; told once to an earlier install whose hover buttons are the default ones.' }, trigger: 'flush' },
     { type: NOTICE_EVENTS.settingsChanged, description: { zh: '使用者改了桌宠的外观或习惯。', en: "The person changed the pet's looks or habits." }, trigger: 'debounce' },
+    {
+      type: PRESENCE_EVENT,
+      description: { zh: '电脑锁了屏,键盘鼠标 5 分钟没动,或又有了动静。只在别的设备上的 App 也连着时才有,随别的事件一起送到。', en: 'The screen was locked, the keyboard and mouse were not touched for 5 minutes, or they are in use again. Only while an app on another device is connected too, along with other events.' },
+      trigger: 'piggyback',
+    },
     {
       type: SELF_TYPE,
       description: { zh: '桌宠自己说的话与做的事,只给对话页显示,不送给 bot。', en: 'What the pet said and did, kept for the chat page and never delivered to the bot.' },

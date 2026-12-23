@@ -22,7 +22,7 @@
  * The tray's words follow the app language the page reports (`petHost.setLanguage`), from the pages'
  * tables (web/i18n); the windows' titles are the pages' own.
  */
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen, session, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, powerMonitor, screen, session, shell, systemPreferences } = require('electron');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createCursorSource } = require('./cursor.cjs');
@@ -64,6 +64,8 @@ const BAR_ON_CURSOR = CURSOR_EVERY_MS <= BAR_EVERY_MS;
  * check for a fullscreen window covering the pet's display.
  */
 const FOREGROUND_EVERY_MS = 200;
+/** Milliseconds between the reports of a locked screen and of how long the keyboard and mouse have been still, while the page asks for them. */
+const PRESENCE_EVERY_MS = 15_000;
 /** Most pixels one backdrop sample returns. */
 const BACKDROP_SAMPLES = 1500;
 /** The Windows message a window gets when the scale of its display changes. */
@@ -512,7 +514,7 @@ function openPet({ url, parentPid = 0, tray: withTray = true }) {
       lastForeground = cur;
       if (cur !== own) win.setAlwaysOnTop(true, level);
     }, FOREGROUND_EVERY_MS);
-    win.on('closed', () => { appStore?.stop(); clearInterval(cursorTimer); clearInterval(foregroundTimer); fastRise(false); watchWindows(false); win = null; });
+    win.on('closed', () => { appStore?.stop(); clearInterval(cursorTimer); clearInterval(foregroundTimer); fastRise(false); watchWindows(false); watchPresence(false); win = null; });
     // page console lines reach the World's log through stdout
     win.webContents.on('console-message', (e) => { if (e.level !== 'debug') console.log(`[page:${e.level}] ${e.message}`); });
     win.webContents.on('did-fail-load', (_e, code, desc, failedUrl) => console.log(`[page:error] 加载失败 ${code} ${desc} ${failedUrl}`));
@@ -557,6 +559,15 @@ function openPet({ url, parentPid = 0, tray: withTray = true }) {
   });
   onPet('pet:hide', () => { releaseAutoHidden(); if (win) win.hide(); });
   onPet('pet:overlayFrame', (_e, rect, at) => overlay.frame(rect, at));
+  let presenceTimer = null;
+  const watchPresence = (on) => {
+    if (on === !!presenceTimer) return;
+    clearInterval(presenceTimer);
+    const report = () => { if (win && !pageGone()) win.webContents.send('pet:presence', { locked: powerMonitor.getSystemIdleState(1) === 'locked', idleSec: powerMonitor.getSystemIdleTime() }); };
+    presenceTimer = on ? setInterval(report, PRESENCE_EVERY_MS) : null;
+    if (on) report();
+  };
+  onPet('pet:watchPresence', (_e, on) => watchPresence(!!on));
   onPet('pet:hideWhenFullscreen', (_e, on) => { hideWhenFullscreen = !!on; });
   onPet('pet:passWhenFullscreen', (_e, on) => { passWhenFullscreen = !!on; });
   onPet('pet:fadeWhenFullscreen', (_e, on) => { fadeWhenFullscreen = !!on; });

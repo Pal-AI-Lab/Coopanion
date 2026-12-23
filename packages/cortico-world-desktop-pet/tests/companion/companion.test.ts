@@ -82,7 +82,7 @@ describe('the default export, which no app lends anything', () => {
     expect(bot(page).buttons).toMatchObject({ pause: true, settings: false, dress: false, worlds: false, chat: false, quit: true });
     expect(bot(page).quitLabel).toBe(petText('en').menu.quit);
     page.send({ t: 'control', action: 'pause' });
-    await expect.poll(() => core.asked.map((a) => [a.path, a.credential])).toEqual([['/api/run/pause', 'Bearer local']]);
+    await expect.poll(() => core.asked.filter((a) => a.path !== '/api/link').map((a) => [a.path, a.credential])).toEqual([['/api/run/pause', 'Bearer local']]);
     host.isPaused = true;
     await page.next((m) => m.t === 'prefs' && (m.bot as { paused?: boolean }).paused === true);
     expect(definition.defaults()).toMatchObject({ telemetry: false });
@@ -100,7 +100,7 @@ describe('the default export, which no app lends anything', () => {
     host.lang = 'ja';
     await page.next((m) => m.t === 'prefs' && m.language === 'ja');
     expect((await world.envPromptVars())['pet.reply']).toContain('Japanese');
-    expect(core.asked).toEqual([]);
+    expect(core.asked.filter(({ path }) => path !== '/api/link')).toEqual([]);
   });
 });
 
@@ -168,6 +168,22 @@ describe('with an app', () => {
     expect(host.refreshed).toBe(0);
     ctx.cfg.cua.enabled = true;
     await expect.poll(() => host.refreshed).toBe(1);
+  });
+
+  it('has the pet window report presence only while another device’s app is on Core, and says it in the receipt', async () => {
+    const linked: { worlds: unknown[] } = { worlds: [{ id: 'handset', appWorld: true }] };
+    const core = await fakeCore({ ...endpoint({ set: true }), '/api/link': () => linked });
+    const dir = mkdtempSync(join(tmpdir(), 'pet-companion-'));
+    writeFileSync(join(dir, 'guide.json'), '{}');
+    const { world, page } = await started({ stateDir: dir }, new CoreHost(core.url), dir);
+    expect(page.init.watchPresence).toBe(false);
+    await page.next((m) => m.t === 'prefs' && m.watchPresence === true);
+    page.send({ t: 'presence', locked: true, idleSec: 30 });
+    const say = world.tools().find((tool) => tool.name === 'pet_say')!;
+    const receipt = async () => (await say.handler({ script: 'hi' }, { role: 'main' } as never) as { text: string }).text;
+    await expect.poll(receipt).toContain('The screen is locked.');
+    page.send({ t: 'presence', locked: false, idleSec: 0 });
+    await expect.poll(receipt).not.toContain('locked');
   });
 
   it('keeps its files where the app says', async () => {
