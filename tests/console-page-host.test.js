@@ -13,7 +13,7 @@ it('keeps a page\'s availability note when its panel replaces everything in its 
   const reason = 'Fixture World is not signed in.';
   const host = new ConsolePageHost({
     doc: document, root, overlayHost: document.body,
-    loader: { resolvePanel: async () => ({ mount: (ctx) => { ctx.root.replaceChildren(ctx.ui.h('div', 'fixture-panel', 'Fixture panel')); } }) },
+    loader: { resolvePanel: async () => ({ mount: (ctx) => { ctx.root.replaceChildren(ctx.ui.h('div', 'fixture-panel', 'Fixture panel')); } }), useStyle: () => ({ dispose() {} }) },
     router: { navigate() {}, addLeaveGuard: () => ({ dispose() {} }) },
     fetchManifest: async () => ({
       protocolVersion: CONSOLE_PROTOCOL_VERSION,
@@ -39,7 +39,7 @@ it('keeps a page\'s availability note when its panel replaces everything in its 
 /** A page host over one page whose manifest entry the test rewrites between fetches. */
 const pageHost = (root, page, mount = () => {}) => new ConsolePageHost({
   doc: document, root, overlayHost: document.body,
-  loader: { resolvePanel: async () => ({ mount }) },
+  loader: { resolvePanel: async () => ({ mount }), useStyle: () => ({ dispose() {} }) },
   router: { navigate() {}, addLeaveGuard: () => ({ dispose() {} }) },
   fetchManifest: async () => ({ protocolVersion: CONSOLE_PROTOCOL_VERSION, framework: { capabilities: { config: true } }, providers: [page()] }),
   memo: { get: (_, fallback) => fallback, set() {} },

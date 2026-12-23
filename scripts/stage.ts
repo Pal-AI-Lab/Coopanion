@@ -6,7 +6,10 @@
  *    (`console` stays: core/companion.ts mounts it). Its `src/web/client` is vendor's as it is.
  *    Cortico's own `buildWeb` builds its WebUI and the panel bundles of the Persona and the
  *    built-in Worlds, which the settings window loads through the manifest; its stylesheet is built
- *    with Tailwind;
+ *    with Tailwind. `dist/market-snapshot.json` is the extension market's data as it is now (Cortico's
+ *    `scripts/market-snapshot.ts`), which the market shows on a machine that cannot read it. With
+ *    `COOPANION_MARKET_SNAPSHOT=required`, as the release workflow sets, a build that cannot read it either
+ *    fails; otherwise it goes on without the file;
  * 2. the desktop pet World's panel bundle and Coo Pet Provider's ChatGPT account panel, each built by
  *    its package into its `dist/`, which the settings window loads the same way;
  * 3. `build/console/`: the settings window (`console/index.ts`, `console/index.html`), which the
@@ -54,8 +57,10 @@ cpSync(VENDOR, OUT, {
     return rel === '' || !DROP.has(rel);
   },
 });
-// the staged tree is its own package: ESM, and the runtime dependencies resolve from the app root
-writeFileSync(join(OUT, 'package.json'), JSON.stringify({ name: 'cortico', private: true, type: 'module' }, null, 2));
+// the staged tree is its own package: ESM, and the runtime dependencies resolve from the app root. Cortico compares its
+// version with the one an extension asks for (`engines.cortico`)
+const { version: framework } = JSON.parse(readFileSync(join(VENDOR, 'package.json'), 'utf8')) as { version: string };
+writeFileSync(join(OUT, 'package.json'), JSON.stringify({ name: 'cortico', version: framework, private: true, type: 'module' }, null, 2));
 console.log(`staged Cortico ${Date.now() - t0} ms`);
 
 const { buildWeb } = await import(pathToFileURL(join(VENDOR, 'scripts', 'build-web.ts')).href) as { buildWeb(root: string): Promise<unknown> };
@@ -74,6 +79,14 @@ const cli = join(ROOT, 'node_modules', '@tailwindcss', 'cli', 'dist', 'index.mjs
 const css = spawnSync(process.execPath, [cli, '-i', entry, '-o', join(OUT, 'dist', 'web', 'styles.css'), '--minify'], { cwd: OUT, stdio: 'inherit' });
 if (css.status !== 0) process.exit(css.status ?? 1);
 rmSync(entry);
+
+const { writeMarketSnapshot } = await import(pathToFileURL(join(VENDOR, 'scripts', 'market-snapshot.ts')).href) as { writeMarketSnapshot(root: string): Promise<{ generated: string }> };
+try {
+  console.log(`market snapshot of ${(await writeMarketSnapshot(OUT)).generated}`);
+} catch (err) {
+  if (process.env.COOPANION_MARKET_SNAPSHOT === 'required') throw err;
+  console.warn(`没有带上扩展市场的数据:${(err as Error).message}`);
+}
 
 const pet = join(ROOT, 'packages', 'cortico-world-desktop-pet');
 for (const dir of [pet, join(ROOT, 'packages', 'cortico-provider-coo')]) {
@@ -100,6 +113,9 @@ await esbuild.build({
   minify: true,
   sourcemap: true,
   jsx: 'automatic',
+  // the storefront's built-in fallback hero images: copied as files, imported as their address
+  loader: { '.webp': 'file' },
+  assetNames: 'assets/[name]-[hash]',
   define: {
     COOPANION_VERSION: JSON.stringify(version),
     COOPANION_CHANNEL: JSON.stringify(process.env.COOPANION_CHANNEL === 'steam' ? 'steam' : 'github'),

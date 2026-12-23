@@ -1,0 +1,74 @@
+/*
+ * 市场文章里的公式(浏览器自带的 MathML 画)。改自 Temml 0.14.1 的 Temml-Local.css,只留 Chromium 用得上的部分，
+ * 都收在文章正文里;不带 Temml 的字体(\mathscr 与撇号用系统的数学字体)。
+ * Temml: Copyright (c) 2020 Ron Kok, MIT License, https://github.com/ronkok/Temml
+ */
+.sf-article-body math {
+  font-family: "Cambria Math", "STIX Two Math", "Noto Sans Math", math;
+  font-style: normal;
+  font-weight: normal;
+  line-height: normal;
+  text-indent: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  word-wrap: normal;
+  white-space: normal;
+  direction: ltr;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  /* 行内的公式在加号、等号处折行;拆不开的一段比正文还宽时在自己的框里横着滚，不伸出正文 */
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+}
+.sf-article-body math * { border-color: currentColor }
+.sf-article-body math > mrow { padding: 0.5ex 0 }
+/* 独占一段的公式：居中，太宽时在自己的框里横着滚 */
+.sf-article-math { margin: 0 0 22px; overflow-x: auto; overflow-y: hidden; font-size: 17px; color: var(--ink) }
+.sf-article-math math { display: block math; width: max-content; min-width: 100% }
+.sf-article-body math .mathcal { font-feature-settings: 'ss01' }
+.sf-article-body :is(mfrac > :nth-child(2), msqrt, mover > :first-child) { math-shift: compact }
+.sf-article-body math .tml-sml-pad { padding-left: 0.05em }
+.sf-article-body math .tml-med-pad { padding-left: 0.10em }
+.sf-article-body math .tml-lrg-pad { padding-left: 0.15em }
+.sf-article-body math .chr-sml { transform: translate(0.07em, 0) }
+.sf-article-body math .chr-sml-vec { transform: scale(0.75) translate(0.07em, 0) }
+.sf-article-body math .chr-med { transform: translate(0.14em, 0) }
+.sf-article-body math .chr-med-vec { transform: scale(0.75) translate(0.14em, 0) }
+.sf-article-body math .chr-lrg { transform: translate(0.21em, 0) }
+.sf-article-body math .chr-lrg-vec { transform: scale(0.75) translate(0.21em, 0) }
+.sf-article-body math .tml-shift-left { margin-left: -100% }
+.sf-article-body math menclose { position: relative; padding: 0.5ex 0 }
+.sf-article-body math .menclose { display: inline-block; text-align: left; position: relative }
+.sf-article-body math .tml-overline { padding: 0.1em 0 0 0; border-top: 0.065em solid }
+.sf-article-body math .tml-underline { padding: 0 0 0.1em 0; border-bottom: 0.065em solid }
+.sf-article-body math .tml-cancel { display: inline-block; position: absolute; left: 0.5px; bottom: 0; width: 100%; height: 100%; background-color: currentColor }
+.sf-article-body math .upstrike { clip-path: polygon(0.05em 100%, 0em calc(100% - 0.05em), calc(100% - 0.05em) 0em, 100% 0.05em) }
+.sf-article-body math .downstrike { clip-path: polygon(0em 0.05em, 0.05em 0em, 100% calc(100% - 0.05em), calc(100% - 0.05em) 100%) }
+.sf-article-body math .sout { clip-path: polygon(0em calc(55% + 0.0333em), 0em calc(55% - 0.0333em), 100% calc(55% - 0.0333em), 100% calc(55% + 0.0333em)) }
+.sf-article-body math .tml-xcancel { clip-path: polygon(0.05em 0em, 0em 0.05em, calc(50% - 0.05em) 50%, 0em calc(100% - 0.05em), 0.05em 100%, 50% calc(50% + 0.05em), calc(100% - 0.05em) 100%, 100% calc(100% - 0.05em), calc(50% + 0.05em) 50%, 100% 0.05em, calc(100% - 0.05em) 0%, 50% calc(50% - 0.05em)) }
+.sf-article-body math .longdiv-top { border-top: 0.067em solid; padding: 0.1em 0.2em 0.2em 0.433em }
+.sf-article-body math .longdiv-arc { position: absolute; top: 0; bottom: 0.1em; left: -0.4em; width: 0.7em; border: 0.067em solid; transform: translateY(-0.067em); border-radius: 70%; clip-path: inset(0 0 0 0.4em); box-sizing: border-box }
+.sf-article-body math .phasor-bottom { border-bottom: 0.067em solid; padding: 0.2em 0.2em 0.1em 0.6em }
+.sf-article-body math .phasor-angle { display: inline-block; position: absolute; left: 0.5px; bottom: -0.04em; height: 100%; aspect-ratio: 0.5; background-color: currentColor; clip-path: polygon(0.05em 100%, 0em calc(100% - 0.05em), calc(100% - 0.05em) 0em, 100% 0.05em) }
+.sf-article-body math .tml-fbox { padding: 3pt; border: 1px solid }
+.sf-article-body math .circle-pad { padding: 0.267em }
+.sf-article-body math .textcircle { position: absolute; inset: 0; border: 0.067em solid; border-radius: 50% }
+.sf-article-body math .actuarial { padding: 0.03889em 0.03889em 0 0.03889em; border-width: 0.08em 0.08em 0 0; border-style: solid; margin-right: 0.03889em }
+.sf-article-body math .tml-tilde-2 { transform: scale(2.0, 1.1) }
+.sf-article-body math .tml-tilde-3 { transform: scale(3.0, 1.1) }
+.sf-article-body math .tml-tilde-4 { transform: scale(4.0, 1.1) }
+.sf-article-body math .tml-hat-1 { transform: scale(1.9, 1.0) }
+.sf-article-body math .tml-hat-2 { transform: scale(3.9, 1.0) }
+.sf-article-body math .tml-hat-3 { transform: scale(5.8, 1.0) }
+.sf-article-body math .tml-hat-4 { transform: scale(7.8, 1.0) }
+.sf-article-body math .tml-right { text-align: -webkit-right }
+.sf-article-body math .tml-left { text-align: -webkit-left }
+.sf-article-body math .special-fraction { font-family: 'STIX TWO', 'Times New Roman', Times, serif }
+.sf-article-body math mtable.tml-jot > mtr > mtd { padding-top: 0.7ex; padding-bottom: 0.7ex }
+.sf-article-body math mtable.tml-small mtd { padding-top: 0.35ex; padding-bottom: 0.35ex }
+/* 带编号的公式(\tag 与 equation 环境):每篇文章从 1 数 */
+.sf-article-body { counter-reset: tmlEqnNo }
+.sf-article-body math .tml-eqn::before { counter-increment: tmlEqnNo; content: "(" counter(tmlEqnNo) ")" }
