@@ -35,6 +35,12 @@ export async function currentConnection(call: WebUiCall): Promise<Connection> {
   return { ready: !!mc?.ready, vendor: at?.vendor ?? null, region: at?.region ?? null, model: mc?.model ?? '' };
 }
 
+/** Core has this package's module, without which it takes no endpoint of these services. True when Core did not say. */
+export async function moduleLoaded(call: WebUiCall): Promise<boolean> {
+  const manifest = await call<{ providers: Array<{ id: string }> }>('/api/webui/manifest').catch(() => null);
+  return !manifest || manifest.providers.some((page) => page.id === `llm:${COO_MODULE}`);
+}
+
 /** Tests the endpoint `name` as it is saved. */
 export async function testEndpoint(call: WebUiCall, name: string): Promise<ConnectResult> {
   try {
