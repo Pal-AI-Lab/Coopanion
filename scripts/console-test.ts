@@ -73,7 +73,7 @@ const child = (...args: string[]) => spawn(process.execPath, ['--import', 'tsx',
 });
 const core = child(), pet = child('--pet');
 core.on('message', (msg: { type?: string; port?: number; token?: string | null }) => {
-  if (msg.type === 'cortico:started') pet.send({ type: 'companion:core', core: { port: msg.port, token: msg.token ?? null } });
+  if (msg.type === 'cortico:started') pet.send({ type: 'companion:core', core: { url: `http://127.0.0.1:${msg.port}`, token: msg.token ?? null } });
 });
 for (const [name, one] of [['Core', core], ['The pet', pet]] as const) one.on('exit', (code) => { console.error(`${name} exited (${code})`); process.exit(code ?? 1); });
 // each stops by itself once the channel to it closes
