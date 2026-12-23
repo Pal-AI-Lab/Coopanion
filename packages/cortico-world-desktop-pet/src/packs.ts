@@ -82,7 +82,7 @@ export interface FigureAxis {
   options: Array<{ id: string; name: Names; thumb?: string; accent?: string }>;
 }
 
-/** The settings window's colours for a preset, see core/console-theme.ts in Coopanion. */
+/** The settings window's colours for a preset, see companion/theme.ts. */
 export interface ConsoleHues { a: string; a2: string; on: string; t: string; c3: string; c4: string }
 
 export interface FigurePreset {

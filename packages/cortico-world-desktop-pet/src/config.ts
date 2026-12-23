@@ -259,6 +259,12 @@ export interface DesktopPetConfigSection extends WorldSection {
    * A figure put on takes its own back, unless the size changed along with it.
    */
   figureScales: Record<string, number>;
+  /** Anonymous usage statistics are sent (`companion/telemetry.ts`). */
+  telemetry: boolean;
+  /** The chat page of the settings window shows how far the conversation is from being tidied. */
+  contextRing: boolean;
+  /** The app downloads its updates and installs them on exit; only in an app that does so itself. */
+  autoUpdate?: boolean;
   /** Computer use (src/cua/). */
   cua: CuaConfig;
   touch: {
@@ -335,6 +341,7 @@ export const RECORDING_MINUTES_MIN = 1, RECORDING_MINUTES_MAX = 7, RECORDING_MIN
 /** The range of `asr.segment.thresholdDb`, in dBFS. */
 export const THRESHOLD_DB_MIN = -80, THRESHOLD_DB_MAX = 0;
 
+/** An app that ships the pet turns `telemetry` on and adds `autoUpdate` (`desktopPetDefinition`). */
 export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
   enabled: false,
   port: 7797,
@@ -363,6 +370,8 @@ export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
   },
   looks: [],
   figureScales: {},
+  telemetry: false,
+  contextRing: false,
   cua: CUA_DEFAULTS,
   touch: { enabled: true, wakeOn: 'poke', wakeKinds: ['poke'] },
   asr: {

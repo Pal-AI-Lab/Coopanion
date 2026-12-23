@@ -1,10 +1,10 @@
 /**
- * Serves the Core's own modules from `build/core-modules.json`, which `scripts/core-modules.ts` writes when the app is
- * packed: the compiled source of every module the Core loads, by path in the app directory. A start then reads one file
+ * Serves the modules of the app's two Node processes from `build/core-modules.json`, which `scripts/core-modules.ts` writes when the app is
+ * packed: the compiled source of every module the Core and the desktop pet load, by path in the app directory. A start then reads one file
  * instead of opening and compiling some five hundred. The modules keep their files' URLs, so `import.meta.url` and the
  * module instances extensions share stay what they are. A module the file does not hold is loaded as before.
  *
- * Loaded with `--import` after tsx (app/core-host.cjs): the hook registered last is asked first.
+ * Loaded with `--import` after tsx (app/child-host.cjs): the hook registered last is asked first.
  */
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';

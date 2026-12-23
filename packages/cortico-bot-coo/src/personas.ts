@@ -1,13 +1,13 @@
 /** The self-descriptions Coo ships with, and which of them a workspace holds. */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { LANGUAGES, type Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 import { EARLIER_PERSONAS } from './seed-history.ts';
+import { personaCards, type PersonaCard } from './strings.ts';
 
-const SEED_DIR = fileURLToPath(new URL('../seed/', import.meta.url));
+const SEED_DIR = join(import.meta.dirname, '..', 'seed');
 /** The picture a new deployment gets as the bot's avatar. */
 export const AVATAR_FILE = join(SEED_DIR, 'avatar.png');
 /**
@@ -51,7 +51,29 @@ export function followLanguage(workspace: string, language: Language): void {
   if (id && hashOf(join(workspace, CONSTITUTION)) !== hashOf(personaFile(id, language))) applyPersona(workspace, id, language);
 }
 
+/**
+ * The Persona page's panel whose methods read and choose the self-description, for whoever introduces Coo to the
+ * person. It has a slot nothing mounts, so the page shows nothing of it.
+ */
+export const SELF_PANEL = 'self-description';
+export const SELF_PANEL_DECL = { id: SELF_PANEL, title: 'CONSTITUTION', slot: SELF_PANEL, getMethods: ['list'] };
+
+/** What `list` of SELF_PANEL answers: the ones Coo ships with, and which of them the workspace holds; null for one that was changed. */
+export interface SelfDescriptions { current: PersonaId | null; options: Array<{ id: PersonaId } & PersonaCard> }
+
+/** The methods of SELF_PANEL: `list`, titled in `shown`, and `apply`, which takes an id and writes it in `language`. */
+export function selfPanel(workspace: string, method: string, args: unknown[], language: Language, shown: Language): SelfDescriptions {
+  if (method === 'apply') {
+    const id = PERSONAS.find((p) => p === args[0]);
+    if (!id) throw new Error(`no self-description ${JSON.stringify(args[0])}`);
+    applyPersona(workspace, id, language);
+  } else if (method !== 'list') throw new Error(`no method ${method}`);
+  const cards = personaCards(shown);
+  return { current: personaOf(workspace), options: PERSONAS.map((id) => ({ id, ...cards[id] })) };
+}
+
 /** Gives a workspace without a self-description persona `coo` in `language`. */
 export function seedPersona(workspace: string, language: Language): void {
+  mkdirSync(workspace, { recursive: true });
   if (!existsSync(join(workspace, CONSTITUTION))) copyFileSync(personaFile('coo', language), join(workspace, CONSTITUTION));
 }

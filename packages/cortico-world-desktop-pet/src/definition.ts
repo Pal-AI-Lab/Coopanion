@@ -1,20 +1,19 @@
 import { join } from 'node:path';
-import type { Language } from 'cortico/core/language.ts';
 import { runtimesRoot, modelsRoot } from 'cortico/paths.ts';
 import { describeTools, type WorldDefinition, type WorldDescribe } from 'cortico/world.ts';
-import { DESKTOP_PET_DEFAULTS, DESKTOP_PET_ID, DESKTOP_PET_SECRETS, type DesktopPetConfigSection, type PetSkin } from './config.ts';
-import { DesktopPetWorld, modelsDirFor, type PetBotControls } from './world.ts';
-import type { DescribeTool } from './status.ts';
-import type { ModelLanguage } from './model-text.ts';
-import type { Answer } from './cua/engine-ipc.ts';
+import { DESKTOP_PET_DEFAULTS, DESKTOP_PET_ID, DESKTOP_PET_SECRETS, type DesktopPetConfigSection } from './config.ts';
+import { DesktopPetWorld, modelsDirFor } from './world.ts';
+import type { PetApp } from './companion/app.ts';
+import { petToolDescriber } from './companion/tool-status.ts';
+import { modelLanguage, replyLanguage } from './language.ts';
 import { CUA_OFF_TOOL_DECLS, CUA_TOOL_DECLS } from './cua/tools.ts';
 import { petToolDecls } from './tools.ts';
 import { ALARM_TOOL_DECLS } from './alarms.ts';
-import { NOTICE_EVENTS, type PetAppAssembly } from './notice.ts';
+import { NOTICE_EVENTS } from './companion/notice.ts';
 import { SELF_TYPE } from './chat.ts';
 import { petText } from './i18n/index.ts';
 
-/** Every tool the World can give (the computer-use ones while computer use is on, the way to its switch while it is off, the alarm ones with `DesktopPetAssembly.app`) and every event it pushes. */
+/** Every tool the World can give (the computer-use ones while computer use is on, the way to its switch while it is off and an app can show it) and every event it pushes. */
 const DESCRIBE: WorldDescribe = {
   tools: describeTools([...petToolDecls(), ...CUA_OFF_TOOL_DECLS, ...CUA_TOOL_DECLS, ...ALARM_TOOL_DECLS], {
     pet_say: { zh: '在桌宠头顶的气泡里说话,可在话里穿插表情与动作。', en: 'Speaks in a bubble above the pet, with expressions and motions in between.' },
@@ -86,71 +85,52 @@ const DESCRIBE: WorldDescribe = {
   ],
 };
 
+/** What a host that ships the pet itself lends the World; the package's default export has none of it. */
 export interface DesktopPetAssembly {
-  /** The bot's name as it is now, read at each use, so a rename needs no restart; the name at mount (`ctx.botName`) when absent. */
-  botName?(): string;
-  /** Run controls for the menu header; see `PetBotControls`. */
-  controls?: PetBotControls;
-  /** Called with each World instance Core creates, for an app that calls `confirm` on it. */
+  app?: PetApp;
+  /** Called with each World instance made, for a host that talks to it. */
   onCreate?(world: DesktopPetWorld): void;
-  /** Called after the dressing page saves a look, with that look as saved. */
-  onSkin?(skin: PetSkin): void;
   /** More directories of installed figure packs, besides `figures/` in the data directory. */
   packRoots?(): string[];
-  /** Called after the bot changed its own settings (`pet_set`). */
-  onBotChange?(): void;
   /** Called when the pet window comes onto the desktop or leaves it (`onDesktop` of the pet panel's state). */
   onDesktopChange?(onDesktop: boolean): void;
   /** Called when every click starts or stops passing through the pet, from the tray or the pet's own button. */
   onClickThroughChange?(on: boolean): void;
-  /** What the status bubble shows for a tool call; see `DescribeTool`. */
-  describeTool?: DescribeTool;
-  /** The language of what the bot reads from this World, read at each use; Chinese when absent. */
-  modelLanguage?(): ModelLanguage;
-  /** The language the bot is to talk to the person in; see `DesktopPetWorldOptions.replyLanguage`. */
-  replyLanguage?(): string | null;
-  /** The app language, what the person reads; see `DesktopPetWorldOptions.language`. */
-  language?(): Language;
-  /** Called with each answer to computer use's question in the pet's bubble. */
-  onCuaAnswer?(answer: Answer): void;
-  /** What the app has to tell the bot, and the bot's alarms; see `PetAppAssembly`. */
-  app?: PetAppAssembly;
 }
 
 /** The definition, with what an embedding app lends the World. */
 export function desktopPetDefinition(assembly: DesktopPetAssembly = {}): WorldDefinition<DesktopPetConfigSection> {
+  const { app } = assembly;
   return {
     id: DESKTOP_PET_ID,
     // read when Core assembles the Worlds, in the app language of that moment
-    get label() { return petText(assembly.language?.()).console.label; },
-    defaults: () => structuredClone(DESKTOP_PET_DEFAULTS),
+    get label() { return petText(app?.language()).console.label; },
+    defaults: () => ({ ...structuredClone(DESKTOP_PET_DEFAULTS), ...(app ? { telemetry: true, ...(app.selfUpdate ? { autoUpdate: true } : {}) } : {}) }),
     // ctx.cfg is the live `worlds.desktop-pet` section: hot keys are read at use
     create: (ctx) => {
-      const world = new DesktopPetWorld({
+      /** The app language: what the person reads. Core has the word once the World runs. */
+      const language = () => world?.coreLanguage() ?? app?.language() ?? 'zh';
+      const world: DesktopPetWorld = new DesktopPetWorld({
         cfg: ctx.cfg,
         timezone: ctx.timezone,
         persist: (patch) => {
           ctx.persist(patch);
-          // the whole look as it now is: a patch may carry only the part that changed
-          if (patch.skin) assembly.onSkin?.(ctx.cfg.skin);
+          if (patch.skin) world.companion?.onSkin();
         },
         runtimesRoot,
         modelsDir: () => modelsDirFor(modelsRoot()),
         asrApiKey: () => ctx.secret(DESKTOP_PET_SECRETS.asrApiKey),
         storeAsrApiKey: (key) => ctx.storeSecret(DESKTOP_PET_SECRETS.asrApiKey, key),
-        botName: () => assembly.botName?.() ?? ctx.botName,
-        controls: assembly.controls,
+        botName: () => ctx.botName,
         packRoots: () => [join(ctx.dataDir, 'figures'), ...assembly.packRoots?.() ?? []],
         packDir: () => join(ctx.dataDir, 'figures'),
-        onBotChange: () => assembly.onBotChange?.(),
         onDesktopChange: (on) => assembly.onDesktopChange?.(on),
         onClickThroughChange: (on) => assembly.onClickThroughChange?.(on),
-        describeTool: assembly.describeTool,
-        modelLanguage: () => assembly.modelLanguage?.() ?? 'zh',
-        replyLanguage: () => assembly.replyLanguage?.() ?? null,
-        language: () => assembly.language?.() ?? 'zh',
-        onCuaAnswer: (answer) => assembly.onCuaAnswer?.(answer),
-        app: assembly.app,
+        describeTool: petToolDescriber(language),
+        modelLanguage: () => modelLanguage(language()),
+        replyLanguage: () => replyLanguage(language()),
+        language,
+        companion: { stateDir: app?.stateDir ?? join(ctx.dataDir, DESKTOP_PET_ID), ...(app ? { app } : {}) },
       });
       assembly.onCreate?.(world);
       return world;

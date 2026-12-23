@@ -3,7 +3,7 @@
  *
  * 1. `build/cortico/`: `vendor/cortico` without the built-in platform Worlds (minecraft, qq, bilibili,
  *    websearch, the WebUI fixture), the llamacpp provider, the other bots, and repository tooling
- *    (`console` stays: core/companion.ts mounts it). Its `src/web/client` is vendor's as it is.
+ *    except `bin/web-assets.mjs`, which the launcher imports. Its `src/web/client` is vendor's as it is.
  *    Cortico's own `buildWeb` builds its WebUI and the panel bundles of the Persona and the
  *    built-in Worlds, which the settings window loads through the manifest; its stylesheet is built
  *    with Tailwind. `dist/market-snapshot.json` is the extension market's data as it is now (Cortico's
@@ -39,7 +39,7 @@ if (!existsSync(join(VENDOR, 'src', 'core'))) {
 /** Paths under vendor/cortico that the app does not ship, relative, forward slashes. */
 const DROP = new Set([
   '.git', '.github', 'node_modules', 'dist', 'tests', 'docs', 'scratch', 'deprecated', 'deployments', 'extensions',
-  'runtime', 'templates', 'patches', 'scripts', 'bin', 'CortiV-DataAnalysis', 'assets',
+  'runtime', 'templates', 'patches', 'scripts', 'CortiV-DataAnalysis', 'assets',
   'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json', 'tsconfig.web.json', 'vitest.config.ts', 'start.bat', 'start.sh',
   'AGENTS.md', 'CLAUDE.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md', '.env', '.gitignore', '.gitattributes',
   'src/worlds/minecraft', 'src/worlds/qq', 'src/worlds/bilibili', 'src/worlds/websearch', 'src/worlds/webui-fixture',
@@ -54,7 +54,7 @@ cpSync(VENDOR, OUT, {
   recursive: true,
   filter: (src) => {
     const rel = relative(VENDOR, src).split(sep).join('/');
-    return rel === '' || !DROP.has(rel);
+    return rel === '' || (!DROP.has(rel) && (!rel.startsWith('bin/') || rel === 'bin/web-assets.mjs'));
   },
 });
 // the staged tree is its own package: ESM, and the runtime dependencies resolve from the app root. Cortico compares its

@@ -16,8 +16,8 @@
  * disabled while sounds are off, and pitch and speed are greyed while the speech cannot be heard (sounds,
  * the 说话 kind or the speech itself off), as the kinds are while sounds are off.
  *
- * The first row is the app language (`language` in the `companion` group), listed by the names the
- * Core gives (`/api/config/options/coopanion.language`). A change applies at once: the Core tells the
+ * The first row is the app language (`language` in Core's own group), listed by the names the
+ * Core gives (`/api/config/options/core.language`). A change applies at once: the pet tells the
  * app, which reloads this window in the new language.
  *
  * 「Coo 的名字」 is `displayName` in Core's config, the name the rail shows and renames.
@@ -53,15 +53,15 @@ import { bubblePreview } from './bubble-preview.ts';
 
 const GROUP = 'world:desktop-pet';
 const SOUND_GROUP = 'world:desktop-pet:sound';
-const STATS_GROUP = 'companion';
-const STATS_KEY = 'companion.telemetry';
-const AUTO_UPDATE_KEY = 'companion.autoUpdate';
+const APP_GROUP = 'world:desktop-pet:app';
+const STATS_KEY = 'worlds.desktop-pet.telemetry';
+const AUTO_UPDATE_KEY = 'worlds.desktop-pet.autoUpdate';
 const STATS_DOC = 'https://github.com/Pal-AI-Lab/Coopanion/blob/main/docs/TELEMETRY.md';
 /** Whether the Chat page shows its context ring (features/chat/context.ts), in the `companion` group; off by default. */
-const RING_KEY = 'companion.contextRing';
-/** The app language: a key of the `companion` group, its choices from the Core. */
+const RING_KEY = 'worlds.desktop-pet.contextRing';
+/** The app language: a key of Core's own group, as the bot's name is, its choices from the Core. */
 const LANGUAGE_KEY = 'language';
-const LANGUAGE_OPTIONS = '/api/config/options/coopanion.language';
+const LANGUAGE_OPTIONS = '/api/config/options/core.language';
 /** The bot's name: a key of Core's own group; cleared, it is Coopanion's default (DISPLAY_NAME in packages/cortico-bot-coo). */
 const NAME_GROUP = 'core';
 const NAME_KEY = 'displayName';
@@ -168,7 +168,7 @@ async function mount(ctx: PageContext): Promise<void> {
   const habits = ui.sheet({ title: S.groupGeneral });
   const problem = actionProblem(ui, root.ownerDocument, signal);
 
-  const language = ui.select({ onChange: (v) => void save(LANGUAGE_KEY, v, STATS_GROUP, language) });
+  const language = ui.select({ onChange: (v) => void save(LANGUAGE_KEY, v, NAME_GROUP, language) });
   void get<{ options?: Array<{ value: string; label: string }> }>(LANGUAGE_OPTIONS, opts).then((d) => {
     const current = language.value;
     language.replaceChildren(...(d.options ?? []).map((o) => { const el = ui.h('option', null, o.label); el.value = o.value; return el; }));
@@ -178,7 +178,7 @@ async function mount(ctx: PageContext): Promise<void> {
   void invokePanel<{ defaultUser?: string }>(PET_PAGE, 'pet', 'state', [], opts).then((s) => { if (s?.defaultUser) user.placeholder = s.defaultUser; }).catch(() => {});
   const botName = ui.input();
   botName.placeholder = DEFAULT_NAME;
-  const autoUpdate = ui.checkbox(S.autoUpdate, { onChange: (on) => void save(AUTO_UPDATE_KEY, on, STATS_GROUP, autoUpdate.el) });
+  const autoUpdate = ui.checkbox(S.autoUpdate, { onChange: (on) => void save(AUTO_UPDATE_KEY, on, APP_GROUP, autoUpdate.el) });
   const roam = ui.segmented([
     { value: 'free', label: S.roamFree }, { value: 'calm', label: S.roamCalm }, { value: 'off', label: S.roamOff },
   ], { size: 'sm', onSelect: (v) => void save(KEYS.roam, v, GROUP, roam.el) });
@@ -438,7 +438,7 @@ async function mount(ctx: PageContext): Promise<void> {
   }
   const typeKey = keyRow('setTypeKey', { on: S.typeKey, hint: S.typeKeyHint, capture: S.typeKeyCapture, presses: S.typeKeyPresses });
   const throughPauseKey = keyRow('setThroughPauseKey', { on: S.throughPauseKey, hint: S.throughPauseKeyHint, capture: S.throughPauseKeyCapture, presses: S.throughPauseKeyPresses });
-  const stats = ui.checkbox(S.stats, { onChange: (on) => void save(STATS_KEY, on, STATS_GROUP, stats.el) });
+  const stats = ui.checkbox(S.stats, { onChange: (on) => void save(STATS_KEY, on, APP_GROUP, stats.el) });
   const statsDoc = ui.h('a', 'home-link companion-statsdoc', S.statsDoc);
   statsDoc.href = STATS_DOC;
   statsDoc.target = '_blank';
@@ -673,7 +673,7 @@ async function mount(ctx: PageContext): Promise<void> {
   overlayUrlBox.hidden = true;
   const overlayBox = ui.h('div', 'companion-switchbox');
   overlayBox.append(overlay.el, overlayUrlBox);
-  const ring = ui.checkbox(S.ring, { onChange: (on) => void save(RING_KEY, on, STATS_GROUP, ring.el) });
+  const ring = ui.checkbox(S.ring, { onChange: (on) => void save(RING_KEY, on, APP_GROUP, ring.el) });
   other.body.append(row(S.overlayLabel, overlayBox, S.overlayHint), row(S.ringLabel, ring.el, S.ringHint));
   root.append(other.el);
 
@@ -757,24 +757,24 @@ async function mount(ctx: PageContext): Promise<void> {
     const habitState = invokePanel<HabitState & { overlayUrl?: string | null }>(PET_PAGE, 'pet', 'state', [], opts).catch(() => null);
     let values: Record<string, unknown> = {};
     let soundValues: Record<string, unknown> = {};
-    let statsValues: Record<string, unknown> = {};
+    let appValues: Record<string, unknown> = {};
     let nameValues: Record<string, unknown> = {};
     try {
       const d = await get<{ groups?: ConfigEntry[] }>('/api/config', opts);
       values = d.groups?.find((g) => g.group.id === GROUP)?.values ?? {};
       soundValues = d.groups?.find((g) => g.group.id === SOUND_GROUP)?.values ?? {};
-      statsValues = d.groups?.find((g) => g.group.id === STATS_GROUP)?.values ?? {};
+      appValues = d.groups?.find((g) => g.group.id === APP_GROUP)?.values ?? {};
       nameValues = d.groups?.find((g) => g.group.id === NAME_GROUP)?.values ?? {};
       cua.sync(d.groups?.find((g) => g.group.id === CUA_GROUP)?.values ?? {});
     } catch { return; }
-    if (typeof statsValues[STATS_KEY] === 'boolean') stats.setChecked(statsValues[STATS_KEY] as boolean);
-    autoUpdateRow.hidden = typeof statsValues[AUTO_UPDATE_KEY] !== 'boolean';
-    if (!autoUpdateRow.hidden) autoUpdate.setChecked(statsValues[AUTO_UPDATE_KEY] as boolean);
-    ring.setChecked(statsValues[RING_KEY] === true);
-    if (typeof statsValues[LANGUAGE_KEY] === 'string' && document.activeElement !== language) {
+    if (typeof appValues[STATS_KEY] === 'boolean') stats.setChecked(appValues[STATS_KEY] as boolean);
+    autoUpdateRow.hidden = typeof appValues[AUTO_UPDATE_KEY] !== 'boolean';
+    if (!autoUpdateRow.hidden) autoUpdate.setChecked(appValues[AUTO_UPDATE_KEY] as boolean);
+    ring.setChecked(appValues[RING_KEY] === true);
+    if (typeof nameValues[LANGUAGE_KEY] === 'string' && document.activeElement !== language) {
       // before the choices arrive the select keeps the value as a lone option
-      if (![...language.options].some((o) => o.value === statsValues[LANGUAGE_KEY])) language.append(Object.assign(ui.h('option', null, statsValues[LANGUAGE_KEY] as string), { value: statsValues[LANGUAGE_KEY] as string }));
-      language.value = statsValues[LANGUAGE_KEY] as string;
+      if (![...language.options].some((o) => o.value === nameValues[LANGUAGE_KEY])) language.append(Object.assign(ui.h('option', null, nameValues[LANGUAGE_KEY] as string), { value: nameValues[LANGUAGE_KEY] as string }));
+      language.value = nameValues[LANGUAGE_KEY] as string;
     }
     const active = document.activeElement;
     if (typeof values[KEYS.user] === 'string' && active !== user) {
