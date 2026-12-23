@@ -21,8 +21,8 @@ import { webSocketLink } from 'cortico/link/transport-ws.ts';
 import { deploymentRoot, repoRoot } from 'cortico/paths.ts';
 import { nativePathPicker } from 'cortico/web/path-picker.ts';
 import type { PathPickerOptions } from 'cortico/web/shared/path-picker.ts';
-import { crashFields, desktopPetDefinition, publicExtensionName, type DesktopPetWorld, type PetApp, type ReportedCrash, type ReportedExtension, type UpdateStep } from 'cortico-world-desktop-pet';
-import { isBuiltinPackage } from './builtin-list.ts';
+import { crashFields, desktopPetDefinition, publicExtensionName, startWindowEarly, type DesktopPetWorld, type PetApp, type ReportedCrash, type ReportedExtension, type UpdateStep } from 'cortico-world-desktop-pet';
+import { isBuiltinPackage, PET_WORLD } from './builtin-list.ts';
 import { DEPLOYMENT } from './seed.ts';
 
 /** The program directory; crash reports name files relative to it. */
@@ -53,8 +53,11 @@ export function main(): void {
   const configFile = join(deployDir, 'config.json');
   // before the first start there is no config yet: the Core's process writes it with the system's language
   const config = existsSync(configFile) ? JSON.parse(readTextFile(configFile)) as {
-    language?: unknown; paths?: { data?: string };
+    language?: unknown; paths?: { data?: string }; worlds?: Record<string, { enabled?: boolean; window?: { enabled?: boolean } } | undefined>;
   } : null;
+  // the Core takes longer to start than this process does: meanwhile the window's own process gets ready
+  const petConfig = config?.worlds?.[PET_WORLD];
+  if (petConfig?.enabled !== false && petConfig?.window?.enabled !== false) startWindowEarly();
   const system = process.env.COOPANION_SYSTEM_LANGUAGE;
   const language: Language = config ? (isLanguage(config.language) ? config.language : 'zh') : isLanguage(system) ? system : 'zh';
 

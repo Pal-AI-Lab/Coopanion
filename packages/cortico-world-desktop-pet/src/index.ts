@@ -15,3 +15,4 @@ export { figurePacks, nameIn, type FigureManifest, type FigurePack, type FigureP
 export type { ModelLanguage } from './model-text.ts';
 export type { PetApp, ReportedCrash, ReportedExtension, UpdateStep } from './companion/app.ts';
 export { crashFields, publicExtensionName } from './companion/telemetry.ts';
+export { startWindowEarly } from './window-host.ts';

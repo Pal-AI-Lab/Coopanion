@@ -1078,7 +1078,7 @@ export class DesktopPetWorld implements World {
   openWindow(): void {
     if (!this.windowHost || !this.server.port) return;
     const managed = this.store.electron.executable();
-    this.windowHost.start(resolveHostCommand(this.server.windowUrl, this.cfg.window.electronFile, managed));
+    this.windowHost.start(resolveHostCommand(this.cfg.window.electronFile, managed), this.server.windowUrl);
   }
 
   /* ---------- page protocol ---------- */
