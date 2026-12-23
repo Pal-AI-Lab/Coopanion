@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { holdControls, layBeside, PREVIEW_FILL, previewFit, shrinkToBox } from '../packages/cortico-world-desktop-pet/web/ui.js';
+import { holdControls, layBeside, PREVIEW_FILL, previewFit, shrinkToBox } from '../packages/cortico-world-coopanion/web/ui.js';
 
 const doc = new JSDOM('').window.document;
 /** A grid of buttons `w` wide; jsdom lays nothing out, so the width is given. */
@@ -90,7 +90,7 @@ describe("a body's size in a preview", () => {
 });
 
 it("draws a tail's line as wide as the border is drawn: whole device pixels of the 2.5px border, at least one", async () => {
-  const { BUBBLE_BORDER, tailLine } = await import('../packages/cortico-world-desktop-pet/web/ui.js');
+  const { BUBBLE_BORDER, tailLine } = await import('../packages/cortico-world-coopanion/web/ui.js');
   expect(tailLine(1)).toBe(Math.floor(BUBBLE_BORDER));
   expect(tailLine(2)).toBe(BUBBLE_BORDER);
   expect(tailLine(1.25) * 1.25).toBe(Math.floor(BUBBLE_BORDER * 1.25));
@@ -98,8 +98,8 @@ it("draws a tail's line as wide as the border is drawn: whole device pixels of t
 });
 
 it("keeps a tail's base on a bubble's straight bottom edge, off the rounded corners, at any bubble size", async () => {
-  const { TAIL_EDGE, tailAt } = await import('../packages/cortico-world-desktop-pet/web/ui.js');
-  const css = readFileSync(new URL('../packages/cortico-world-desktop-pet/web/pet.css', import.meta.url), 'utf8');
+  const { TAIL_EDGE, tailAt } = await import('../packages/cortico-world-coopanion/web/ui.js');
+  const css = readFileSync(new URL('../packages/cortico-world-coopanion/web/pet.css', import.meta.url), 'utf8');
   const unit = (re) => Number(css.match(re)?.[1]);
   // pet.css: the corner's radius, the narrowest bubble, and the tail's base either side of its tip, all at size 1
   const radius = unit(/\.bubble\{[^}]*border-radius:calc\((\d+(?:\.\d+)?)px \* var\(--bubble-size/);
@@ -129,7 +129,7 @@ describe('balancedWidth', () => {
     return el;
   }
   it('narrows a wrapped line to the least width that keeps its number of lines, and leaves its width as it was', async () => {
-    const { balancedWidth } = await import('../packages/cortico-world-desktop-pet/web/ui.js');
+    const { balancedWidth } = await import('../packages/cortico-world-coopanion/web/ui.js');
     const el = wrapping(100, 60);
     el.style.width = '7px';
     el.style.maxWidth = '9px';
@@ -140,11 +140,11 @@ describe('balancedWidth', () => {
     expect([el.style.width, el.style.maxWidth]).toEqual(['7px', '9px']);
   });
   it('keeps a line that does not wrap as wide as its text', async () => {
-    const { balancedWidth } = await import('../packages/cortico-world-desktop-pet/web/ui.js');
+    const { balancedWidth } = await import('../packages/cortico-world-coopanion/web/ui.js');
     expect(balancedWidth(wrapping(40, 60))).toBe(40);
   });
   it('holds a line whose width offsetWidth rounds down: checked as a max-width, it grows past the rounded width', async () => {
-    const { balancedWidth } = await import('../packages/cortico-world-desktop-pet/web/ui.js');
+    const { balancedWidth } = await import('../packages/cortico-world-coopanion/web/ui.js');
     // 40.4 wide: offsetWidth says 40, and at 40 the line wraps
     const el = doc.createElement('div');
     const px = (v) => (v ? parseFloat(v) : Infinity);

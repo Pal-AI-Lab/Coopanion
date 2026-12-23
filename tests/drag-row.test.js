@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { setMotionChoice } from '../packages/cortico-world-desktop-pet/web/motion-level.js';
-import { dragRow } from '../packages/cortico-world-desktop-pet/web/drag-row.js';
+import { setMotionChoice } from '../packages/cortico-world-coopanion/web/motion-level.js';
+import { dragRow } from '../packages/cortico-world-coopanion/web/drag-row.js';
 
 /**
  * The dressing page's favourites row in a window at `level`: tiles 80px wide, 8px apart, laid out by their order in

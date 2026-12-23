@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { linked, urlRanges } from '../packages/cortico-world-desktop-pet/web/ui.js';
+import { linked, urlRanges } from '../packages/cortico-world-coopanion/web/ui.js';
 
 const urls = (text) => urlRanges(text).map(([s, e]) => text.slice(s, e));
 const doc = new JSDOM('').window.document;

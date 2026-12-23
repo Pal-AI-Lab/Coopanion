@@ -10,8 +10,8 @@
  * is stepped with it; seeking backwards replays from zero. `window.promo.renderAt(t)` is what the
  * recorder calls frame by frame.
  */
-import { createPet, FACES, STAND, heartD } from '../../packages/cortico-world-desktop-pet/web/kit/body.js';
-import { cooFigure, figure, skinCss, skinVars, normalizeSkin, wear } from '../../packages/cortico-world-desktop-pet/web/coo/coo.js';
+import { createPet, FACES, STAND, heartD } from '../../packages/cortico-world-coopanion/web/kit/body.js';
+import { cooFigure, figure, skinCss, skinVars, normalizeSkin, wear } from '../../packages/cortico-world-coopanion/web/coo/coo.js';
 import { AUDIO_START, BEAT, bar, beat, bump, clamp01, ease, h, lerp, rng, seg, svgEl, f1 } from './util.js';
 import { createArcs } from './arcs.js';
 import { Bubble, Caption, Chip, Cursor } from './widgets.js';

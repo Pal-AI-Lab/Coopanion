@@ -6,9 +6,10 @@
  * model is called. Routes that reach the npm registry (extension search, updates, package details,
  * install, uninstall) or GitHub (the market's sign-in, comments, votes once signed in) and the native path
  * picker's dialog are not called. Coo Pet Provider is registered as the app does, for
- * the layout the endpoint editor draws.
+ * the layout the endpoint editor draws. Another device is a World's code in this process that connects over
+ * Cortico Link to the port for other devices, which listens on 127.0.0.1 here.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,6 +18,8 @@ import { createBot, type Bot, type BotDefinition } from 'cortico/bot.ts';
 import type { CoreConfig, WorldStreamSocket } from 'cortico/core/types.ts';
 import { loadDeployment } from 'cortico/deploy.ts';
 import { loadExtensions } from 'cortico/extensions.ts';
+import { runLinkBody, type LinkBody } from 'cortico/link/body.ts';
+import { webSocketLink } from 'cortico/link/transport-ws.ts';
 import { withWorlds, type WorldDefinition } from 'cortico/world.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { registerProviderModules } from 'cortico/providers/registry.ts';
@@ -81,12 +84,37 @@ beforeAll(async () => {
   const definition = withWorlds({ ...cormini, declares: [...(cormini.declares ?? []), PROBE.id] }, [CONSOLE, PROBE] as WorldDefinition[]);
   const loaded = loadDeployment(definition, dir, CORTICO);
   loaded.config.web.port = 0;
+  loaded.config.link = { enabled: false, port: 0, host: '127.0.0.1' };
   process.env.CORTICO_EXTENSIONS_DIR = join(dir, 'extensions');
   const extensions = await loadExtensions(CORTICO, { reserved: [CONSOLE.id, PROBE.id] });
   bot = createBot(loaded, definition, { extensions });
   bot.core.bus.setPaused(true);
   base = `http://127.0.0.1:${(await bot.start()).port}`;
 }, 30000);
+
+const DEVICE_ICON = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+/** Pairs a device over the port for other devices and serves the World `distant` from it until `stop()`. */
+async function connectDevice(): Promise<{ hub: string; body: LinkBody }> {
+  const { port } = (await json(await post('/api/link/settings', { enabled: true }))).body;
+  const { code } = (await json(await post('/api/link/code'))).body;
+  const remote = `127.0.0.1:${port}`;
+  const paired = await json(await fetch(`http://${remote}/api/link/pair`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, app: { id: 'fixture-app', name: 'Fixture app', version: '1.0.0' }, device: 'Fixture phone' }),
+  }));
+  expect(paired.status).toBe(200);
+  const body = runLinkBody({
+    definition: { ...PROBE, id: 'distant', label: 'Distant', create: () => ({ id: 'distant', envPromptVars: () => null, tools: () => [], start: async () => {}, stop: async () => {} }) },
+    package: { name: 'cortico-world-distant', version: '2.0.0', displayName: 'Distant', description: 'A World on a phone.' },
+    connect: webSocketLink({ url: `ws://${remote}/link/v1` }),
+    token: paired.body.token,
+    assets: { icon: { bytes: new TextEncoder().encode(DEVICE_ICON), mime: 'image/svg+xml' } },
+    pickPath: async () => '/storage/pictures',
+    reconnect: false,
+  });
+  await vi.waitFor(async () => expect((await json(await get('/api/link'))).body.worlds).toEqual([expect.objectContaining({ id: 'distant', connected: true })]), { timeout: 10_000 });
+  return { hub: paired.body.hub, body };
+}
 
 afterAll(async () => {
   await bot?.stop();
@@ -213,6 +241,18 @@ describe('routes the advanced mode uses beyond the public table', () => {
     expect(body.error).toEqual(expect.any(String));
   });
 
+  it('other devices: a World there keeps its icon here, and a path for its page is picked on its device', async () => {
+    const { hub, body } = await connectDevice();
+    const icon = await get('/api/link/worlds/distant/icon?v=2.0.0');
+    expect(icon.headers.get('content-type')).toContain('image/svg+xml');
+    expect(await icon.text()).toBe(DEVICE_ICON);
+    expect((await json(await post('/api/path-picker', { kind: 'directory', page: 'world:distant' }))).body).toEqual({ path: '/storage/pictures' });
+    // the market tells a World on another device from one that comes with Coopanion
+    expect((await json(await get('/api/extensions'))).body.extensions.map((e: { worldId?: string }) => e.worldId)).not.toContain('distant');
+    await body.stop();
+    expect((await post(`/api/link/hubs/${hub}/remove`)).status).toBe(200);
+  });
+
   it('onboarding: the one-time flag goes', async () => {
     expect((await json(await post('/api/onboarding/dismiss'))).body).toEqual({ ok: true });
   });
@@ -248,7 +288,7 @@ describe('the WebUI API the settings window reads', () => {
 
   it('capabilities: a table of booleans with the surfaces the window uses', async () => {
     const { body } = await json(await get('/api/capabilities'));
-    for (const key of ['run', 'shutdown', 'storage', 'prompts']) expect(body.capabilities[key]).toBe(true);
+    for (const key of ['run', 'shutdown', 'storage', 'prompts', 'link']) expect(body.capabilities[key]).toBe(true);
   });
 
   it('config: groups with values, a write by group, and the options of a choice', async () => {
@@ -262,6 +302,38 @@ describe('the WebUI API the settings window reads', () => {
     expect((await json(await post('/api/config', { group: 'no-such-group', values: {} }))).body.error).toEqual(expect.any(String));
     const options = await json(await get(`/api/config/options/${LANGUAGE_KIND}`));
     expect(options.body.options).toEqual([{ value: 'en', label: 'English' }]);
+  });
+
+  it('other devices: the switch, a code that pairs once, the device with its World, and taking both off', async () => {
+    const link = async () => (await json(await get('/api/link'))).body;
+    expect((await json(await post('/api/link/settings', { enabled: false }))).body).toMatchObject({ enabled: false, listening: false, pairing: false, hubs: [], worlds: [] });
+    const closed = await json(await post('/api/link/code'));
+    expect(closed).toMatchObject({ status: 409, body: { error: expect.any(String) } });
+    const opened = (await json(await post('/api/link/settings', { enabled: true }))).body;
+    // no address to give out: here the port is open to this computer only
+    expect(opened).toMatchObject({ enabled: true, listening: true, port: expect.any(Number), addresses: [] });
+    const offer = (await json(await post('/api/link/code'))).body;
+    expect(offer).toEqual({ code: expect.stringMatching(/^\d{6}$/), expiresAt: expect.any(String), addresses: [], uri: null });
+    expect(Date.parse(offer.expiresAt)).toBeGreaterThan(Date.now());
+    expect((await link()).pairing).toBe(true);
+
+    const { hub, body } = await connectDevice();
+    const { hubs, worlds, pairing } = await link();
+    expect(pairing).toBe(false);
+    expect(hubs).toEqual([{ id: hub, app: { id: 'fixture-app', name: 'Fixture app', version: '1.0.0' }, device: 'Fixture phone', pairedAt: expect.any(String), worlds: ['distant'], connected: true }]);
+    expect(worlds).toEqual([{
+      id: 'distant', connected: true, hub: { id: hub, app: 'Fixture app', device: 'Fixture phone' },
+      package: { name: 'cortico-world-distant', version: '2.0.0', displayName: 'Distant', description: 'A World on a phone.' },
+    }]);
+    expect((await json(await get('/api/worlds'))).body.worlds).toContainEqual(expect.objectContaining({ id: 'distant', label: 'Distant' }));
+
+    await body.stop();
+    await vi.waitFor(async () => expect((await link()).worlds).toMatchObject([{ connected: false }]));
+    expect((await post('/api/link/worlds/distant/remove')).status).toBe(200);
+    expect((await link()).worlds).toEqual([]);
+    expect((await json(await post('/api/link/worlds/distant/remove'))).body.error).toEqual(expect.any(String));
+    expect((await post(`/api/link/hubs/${hub}/remove`)).status).toBe(200);
+    expect((await link()).hubs).toEqual([]);
   });
 
   it('theme: no record until one is written, then the record as saved', async () => {

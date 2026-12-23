@@ -14,6 +14,8 @@ export const S: Partial<typeof en> = {
   saveStart: '儲存並開始',
   test: '測試連線',
   otherProvider: '沒找到？手動設定其他模型',
+  noModule: '連接模型服務的擴充套件 Coo Pet Provider 沒有安裝。在進階模式的「模型供應商」頁可以安裝它，也可以設定其他模型。',
+  toProviders: '前往「模型供應商」',
   toAdvancedTitle: '要切換為進階模式嗎？',
   toAdvancedBody: '別的模型服務在進階模式的「模型」頁裡設定。之後可以在左下角切換回一般模式。',
   testing: '正在測試…',

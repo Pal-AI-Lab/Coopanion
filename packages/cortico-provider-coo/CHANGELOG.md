@@ -1,6 +1,7 @@
 ## Unreleased
 
 - Needs Cortico 0.3.0 (`engines.cortico`): `ResponsesProvider` comes from `cortico/providers/transport/responses.ts`.
+- `src/connect.ts` exports `moduleLoaded(call)`: whether Core has this module.
 
 ## 0.4.0
 

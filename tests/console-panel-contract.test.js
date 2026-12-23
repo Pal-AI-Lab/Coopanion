@@ -8,7 +8,7 @@ import { S as PAGES } from '../console/advanced/console-pages/strings.ts';
 import { S as EXTENSIONS } from '../console/advanced/features/extensions/strings.ts';
 import { CONSOLE_PROTOCOL_VERSION } from '../console/base/protocol.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
-import { showDressDialog } from '../packages/cortico-world-desktop-pet/src/webui/dress-dialog.ts';
+import { showDressDialog } from '../packages/cortico-world-coopanion/src/webui/dress-dialog.ts';
 
 const $ = (sel, from = document) => from.querySelector(sel);
 const $$ = (sel, from = document) => [...from.querySelectorAll(sel)];

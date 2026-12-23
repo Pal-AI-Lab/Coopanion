@@ -83,7 +83,7 @@ if (PORTABLE && process.platform !== 'win32') {
   process.exit(1);
 }
 const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as Record<string, unknown> & { version: string };
-const WORKSPACE = ['cortico-world-desktop-pet', 'cortico-provider-coo', 'cortico-bot-coo'];
+const WORKSPACE = ['cortico-world-coopanion', 'cortico-provider-coo', 'cortico-bot-coo'];
 /**
  * Runtime dependencies: Core (express, ws, bonjour-service for finding it from other devices, undici for the per-host system proxy), the TypeScript loader, pnpm for extension installs, the updater
  * (app/updater.cjs, not in the portable build) or for Steam steamworks.js (app/steam.cjs), and the workspace packages' own.
@@ -200,8 +200,9 @@ const list = (name: string) => {
 };
 if (UNIVERSAL) native(OTHER_ARCH).forEach(list);
 for (const name of WORKSPACE) {
-  const from = join(ROOT, 'packages', name);
-  cpSync(from, join(OUT, 'node_modules', name), { recursive: true, filter: skip(from) });
+  const from = join(ROOT, 'packages', name), page = join(from, 'dist', 'console');
+  // the page the pet's npm package carries (pack-extensions.ts); the app has its own in build/console
+  cpSync(from, join(OUT, 'node_modules', name), { recursive: true, filter: (src) => src !== page && skip(from)(src) });
   list(name);
 }
 writeFileSync(join(OUT, 'package.json'), JSON.stringify(manifest, null, 2));

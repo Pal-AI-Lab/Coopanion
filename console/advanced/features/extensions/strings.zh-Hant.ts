@@ -223,4 +223,6 @@ export const S: Partial<typeof en> = {
   activeChosen: '已選',
   activeExcluded: '已排除',
   hiddenByExclusions: (n: number) => `隱藏了 ${n} 個`,
+  onDevice: (device: string) => `裝在「${device}」`,
+  onDeviceNote: '更新和解除安裝請在那台裝置上操作。',
 };

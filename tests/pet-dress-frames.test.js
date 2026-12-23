@@ -1,9 +1,9 @@
 // The dressing page's preview (web/dress.js `frame`): the frame rate it asks the frame loop for, by what the body does.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { RESTING_FPS } from '../packages/cortico-world-desktop-pet/web/frame-loop.js';
+import { RESTING_FPS } from '../packages/cortico-world-coopanion/web/frame-loop.js';
 
-const dress = readFileSync(new URL('../packages/cortico-world-desktop-pet/web/dress.js', import.meta.url), 'utf8');
+const dress = readFileSync(new URL('../packages/cortico-world-coopanion/web/dress.js', import.meta.url), 'utf8');
 const section = dress.slice(dress.indexOf('/* ---------- frames ---------- */'));
 
 /** The page's frame code around a body, with the pet window's frame rate settings; `next(steps)` runs one frame. */

@@ -20,7 +20,7 @@ import { Router, type Route } from './base/router.ts';
 import type { SocketLike } from './base/stream.ts';
 import { wsUrlOf } from './base/websocket.ts';
 import { applyStoredTheme, disposeThemeStudio } from './base/theme/studio.ts';
-import { watchMotion } from 'cortico-world-desktop-pet/web/motion-level.js';
+import { watchMotion } from 'cortico-world-coopanion/web/motion-level.js';
 import { applyCachedMotion, loadMotionChoice } from './base/motion-choice.ts';
 import { fetchTheme } from './base/theme/storage.ts';
 import { createConsoleUi } from './base/ui/index.ts';

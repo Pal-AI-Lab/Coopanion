@@ -11,7 +11,7 @@
  * holds are read when the sample plays.
  */
 
-import { balancedWidth, clamp, ICONS, tailAt, tailLine } from 'cortico-world-desktop-pet/web/ui.js';
+import { balancedWidth, clamp, ICONS, tailAt, tailLine } from 'cortico-world-coopanion/web/ui.js';
 import { motionLevel } from '../../base/motion.ts';
 import { icon } from '../../base/ui/icons.ts';
 import { S } from './strings.ts';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { bindAppearance } from '../packages/cortico-world-desktop-pet/web/appearance.js';
+import { bindAppearance } from '../packages/cortico-world-coopanion/web/appearance.js';
 
 function fixture(referrer = 'http://127.0.0.1:17788/') {
   const dom = new JSDOM('<html data-theme="dark"></html>', { url: 'http://127.0.0.1:7797/dress?appearance=light', ...(referrer ? { referrer } : {}) });

@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { createCursorSource } = require('../packages/cortico-world-desktop-pet/host/cursor.cjs');
+const { createCursorSource } = require('../packages/cortico-world-coopanion/host/cursor.cjs');
 const primary = { nativeOrigin: { x: 0, y: 0 }, scaleFactor: 2, bounds: { x: 0, y: 0, width: 1440, height: 900 } };
 const secondary = { nativeOrigin: { x: 2880, y: 0 }, scaleFactor: 1, bounds: { x: 1440, y: 0, width: 1920, height: 1080 } };
 

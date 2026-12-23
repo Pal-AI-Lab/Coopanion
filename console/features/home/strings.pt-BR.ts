@@ -14,6 +14,8 @@ export const S: Partial<typeof en> = {
   saveStart: 'Salvar e começar',
   test: 'Testar',
   otherProvider: 'Não encontrou? Configure outro modelo manualmente',
+  noModule: 'Para conectar os serviços de modelos é preciso a extensão Coo Pet Provider, que não está instalada. Na página Conexões de modelo do modo avançado você pode instalá-la ou configurar outro modelo.',
+  toProviders: 'Ir para Conexões de modelo',
   toAdvancedTitle: 'Mudar para o modo avançado?',
   toAdvancedBody: 'Outros serviços de modelos são configurados na página Modelo do modo avançado. Você pode voltar ao modo normal no canto inferior esquerdo.',
   testing: 'Testando…',
