@@ -119,7 +119,7 @@ const petPanel: WebUiPanel = {
     const frameWrap = ui.h('div', 'pet-dressframe');
     const frame = ui.h('iframe');
     frame.title = t.dress;
-    hostFrameDressDialogs({ doc: root.ownerDocument, host: root.ownerDocument.body, signal: ctx.signal }, frame);
+    hostFrameDressDialogs({ doc: root.ownerDocument, host: root.ownerDocument.body, signal: ctx.signal, ...ui.dialog ? { dialog: ui.dialog } : {} }, frame);
     frameWrap.append(frame);
     dress.body.append(frameWrap);
 

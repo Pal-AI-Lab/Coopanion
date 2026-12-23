@@ -1,4 +1,6 @@
 /* Pack details and choices; the modal shell comes from shared/ui/modal.css. */
+.figure-dialog-panel{width:min(820px,84vw)}
+.figure-dialog-panel.is-narrow{width:min(420px,84vw)}
 .figure-dialog-lead{margin:0 0 14px;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .figure-dialog-items{display:grid;gap:8px}
 .figure-dialog-item{display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid var(--line);border-radius:8px;min-width:0}
