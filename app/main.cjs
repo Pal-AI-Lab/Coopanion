@@ -2,8 +2,8 @@
  * Coopanion main process.
  *
  * Two modes share this executable:
- * - the app: tray icon, the settings window (Coopanion's own front end, `build/console`, served under
- *   `/coopanion/` on the Core child's console origin in a session of its own, see serveWindow), and two
+ * - the app: tray icon, the settings window (Coopanion's own front end, `build/console`; the window itself is the
+ *   pet package's `host/settings-window.cjs`), and two
  *   child processes, each started again when it exits on its own: the Core (`core-host.cjs`) and the desktop
  *   pet (`pet-host.cjs`), which connects to the Core and stays, with its window, while the Core restarts.
  *   A start shows the pet and the tray icon only; the settings window opens from the tray, the pet's menu, or when the
@@ -37,20 +37,14 @@
  * Text follows the app language (`config.language`, tables in `i18n/`): the deployment config's at
  * start, the system's before the first start, then each one the pet reports (`companion:language`),
  * which rebuilds the tray menu and reloads the settings window. A new install's language is the
- * system's, handed to both processes as `COOPANION_SYSTEM_LANGUAGE`. The settings window's preload keeps the
- * console in the app language (`settings-preload.cjs`).
+ * system's, handed to both processes as `COOPANION_SYSTEM_LANGUAGE`.
  */
-const { app, crashReporter, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, screen, session, shell } = require('electron');
+const { app, crashReporter, Menu, Notification, Tray, dialog, nativeImage, session, shell } = require('electron');
 const { spawn } = require('node:child_process');
-const http = require('node:http');
-const { Readable } = require('node:stream');
 const { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, symlinkSync, writeFileSync } = require('node:fs');
-const { delimiter, dirname, extname, join, resolve, sep } = require('node:path');
+const { delimiter, dirname, join } = require('node:path');
 const { dataDirIn, locateData, readRecord, samePath, writeRecord } = require('./data-dir.cjs');
 const { readTextFile } = require('./read-text.cjs');
-
-const { readSettingsSize, saveSettingsSize } = require('./settings-size.cjs');
-const { settingsChromeOptions, applySettingsTheme } = require('./settings-chrome.cjs');
 const { x11RestartCommand } = require('./x11-restart.cjs');
 
 const MAC = process.platform === 'darwin';
@@ -248,7 +242,7 @@ const { PetHost } = require('./pet-host.cjs');
 const { configuredLanguage, systemLanguage, textOf } = require('./i18n/index.cjs');
 const { RELEASES_URL, canUpdate, relinkAutostart, startUpdater } = require('./updater.cjs');
 const { takeInstallerFailure } = require('./installer-events.cjs');
-const { watchRenderer } = require(require.resolve('cortico-world-desktop-pet/host/renderer-gone.cjs'));
+const { createSettingsWindow } = require(require.resolve('cortico-world-desktop-pet/host/settings-window.cjs'));
 /** Steam updates its build, and the portable one is updated by hand: only the others run the updater. */
 const SELF_UPDATE = !STEAM && !PORTABLE && canUpdate();
 
@@ -311,16 +305,8 @@ const childOptions = {
 const core = new CoreHost(childOptions);
 const pet = new PetHost(childOptions);
 
+/** The settings window (its module in the pet's package), made once the app is ready. */
 let settings = null;
-/** True while a same-port Core restart reload should leave unsaved edits intact. */
-let preserveUnsavedReload = false;
-/** The route the settings window showed when it was last closed, where it opens next unless asked for another. */
-let settingsRoute = '';
-/** The hash route a settings window shows; the loading page, shown until the Core is up, has none. */
-function shownRoute(win) {
-  const page = win.webContents.getURL();
-  return page.startsWith('http://') ? new URL(page).hash : '';
-}
 let tray = null;
 let quitting = false;
 let quittingForInstaller = false;
@@ -329,250 +315,12 @@ let restartAfterUpdate = false;
 let updater = null;
 /** The updater's last step; the pet says it in its bubble. */
 let updateStep = null;
-/** What the settings window's version line shows of the updater (`settings-preload.cjs`). */
-const updateLine = () => updateStep && { phase: updateStep.phase, version: updateStep.version };
-
 /** The app language, set once the app is ready (see the module header). */
 let language = 'en';
 const T = () => textOf(language);
 
-const consoleUrl = (path = '') => (core.port ? `http://127.0.0.1:${core.port}/${path}` : null);
-/** The settings window's page; `path` is a hash route such as `#/dress`. */
-const settingsUrl = (path = '') => consoleUrl(`coopanion/${path}`);
-
-/**
- * The settings window lives in a session of its own (SETTINGS_PARTITION), and serveWindow answers every
- * http request of that session. Its files (scripts/stage.ts builds them) are served for `/coopanion/…` on
- * the Core's WebUI origin, so the page and the WebUI API share one origin and Core's same-origin check
- * applies.
- *
- * Who runs what in that session: the settings page, and the extension panels it loads into its own
- * document, run with the Core's full rights, as in Cortico's own WebUI. The pet's pages (its preview on
- * 开始, the 装扮 page) are frames from the desktop-pet World's own server, and a figure pack's code runs
- * inside them sandboxed: it is not trusted, and must neither read nor write the Core's API.
- *
- * Responses made here skip Chromium's CORS check, so the handler checks instead. A request goes out, through
- * Node's http with its method, headers and body, only to the Core when it comes from the Core's own origin,
- * and only to the pet's server when it comes from the Core's origin or the pet's own, or is a read of the figure
- * frame's files (`/figure-frame`, `/web/…`, `/packs/…`) with no referrer, sent on with Origin `null`; everything
- * else is refused (403). The origin is the request's
- * referrer: Chromium hands this handler neither the Origin
- * header nor cookies, so the Origin sent on is the referrer's and no cookie goes along; in a deployment with a
- * password, a request to the Core carries the token it gave this app (`core.token`). The answer streams back as it
- * arrives; a redirect comes back as it is, unfollowed. WebSockets do not pass through here: withToken gives those to the
- * Core the same token, and keepRemoteOut keeps the session's other traffic on this machine, apart from the release check and
- * the extension market's images, and its frames too.
- */
-const SETTINGS_PARTITION = 'persist:coopanion-settings';
-const WINDOW_DIR = join(APP_ROOT, 'build', 'console');
-const WINDOW_PREFIX = '/coopanion/';
-const WINDOW_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.map': 'application/json', '.webp': 'image/webp' };
-/**
- * The window's own files run only scripts from the Core's origin, which serves the extensions' page bundles too; where its
- * other requests may go is kept by keepRemoteOut.
- */
-const WINDOW_CSP = "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-const refused = () => new Response(null, { status: 403 });
-const coreOrigin = () => (core.port ? `http://127.0.0.1:${core.port}` : null);
-/** What a request to the Core carries in a deployment with a password. */
-const coreCredential = () => (core.token ? { authorization: `Bearer ${core.token}` } : {});
-/** The desktop-pet World's server, as its panel reports it; asked again when a request names another origin. */
-let petOrigin = null;
-async function learnPetOrigin() {
-  const state = await panel('world:desktop-pet', 'pet', 'state').catch(() => null);
-  petOrigin = state?.url ? new URL(state.url).origin : null;
-  return petOrigin;
-}
-
-async function serveWindow(request) {
-  const url = new URL(request.url);
-  const from = request.referrer ? new URL(request.referrer).origin : null;
-  if (url.origin === coreOrigin()) {
-    if (url.pathname.startsWith(WINDOW_PREFIX)) return windowFile(url);
-    if (from !== coreOrigin()) return refused();
-    // a shutdown the console asked for is not a crash
-    if (request.method === 'POST' && url.pathname === '/api/run/shutdown') {
-      core.expectStop();
-      const response = await forward(request, url, from);
-      // a request Core refused leaves it running; a later exit is a crash again
-      if (!response.ok) core.forgetStop();
-      return response;
-    }
-    return forward(request, url, from);
-  }
-  if (url.origin !== petOrigin && url.origin !== await learnPetOrigin()) return refused();
-  if (from === coreOrigin() || from === petOrigin) return forward(request, url, from);
-  // the figure pack's sandboxed frame loads its files with no referrer: it gets those files and nothing else, sent as
-  // the opaque origin it is so the pet server's own rule for it applies
-  const frameFile = url.pathname === '/figure-frame' || /^\/(web|packs)\//.test(url.pathname);
-  return !from && frameFile && (request.method === 'GET' || request.method === 'HEAD') ? forward(request, url, 'null') : refused();
-}
-
-function windowFile(url) {
-  try {
-    const file = resolve(WINDOW_DIR, decodeURIComponent(url.pathname.slice(WINDOW_PREFIX.length)) || 'index.html');
-    if (!file.startsWith(WINDOW_DIR + sep)) return new Response(null, { status: 404 });
-    return new Response(readFileSync(file), { headers: { 'content-type': WINDOW_TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': WINDOW_CSP } });
-  } catch {
-    // a malformed escape, a directory, a file that is not there
-    return new Response(null, { status: 404 });
-  }
-}
-
-function forward(request, url, origin) {
-  const headers = {};
-  for (const [key, value] of request.headers) headers[key] = value;
-  if (url.origin === coreOrigin()) Object.assign(headers, coreCredential());
-  headers.host = url.host;
-  if (origin) headers.origin = origin;
-  return new Promise((done) => {
-    const out = http.request({ host: url.hostname, port: url.port || 80, method: request.method, path: url.pathname + url.search, headers }, (res) => {
-      const back = new Headers();
-      for (const [key, value] of Object.entries(res.headers)) {
-        if (Array.isArray(value)) for (const v of value) back.append(key, v);
-        else if (value !== undefined) back.set(key, value);
-      }
-      const empty = request.method === 'HEAD' || res.statusCode === 204 || res.statusCode === 304;
-      done(new Response(empty ? null : Readable.toWeb(res), { status: res.statusCode, statusText: res.statusMessage, headers: back }));
-    });
-    out.on('error', () => done(new Response(null, { status: 502 })));
-    if (!request.body) { out.end(); return; }
-    // a body that breaks off is not sent as if complete
-    const body = Readable.fromWeb(request.body);
-    body.on('error', (err) => out.destroy(err));
-    body.pipe(out);
-  });
-}
-
-/** The latest Coopanion release, for the update status in the settings window's title bar. */
-const RELEASE_CHECK = 'https://api.github.com/repos/Pal-AI-Lab/Coopanion/releases/latest';
-/** Images of the extension market: package icons and screenshots of the official index, and GitHub avatars. */
-const MARKET_IMAGES = ['https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/', 'https://avatars.githubusercontent.com/'];
-const isLocal = (url) => /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(url);
-/** Requests of the settings session leave the machine only for the release check and the market's images. */
-function keepRemoteOut(ses) {
-  ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, answer) => {
-    const marketImage = details.resourceType === 'image' && MARKET_IMAGES.some((prefix) => details.url.startsWith(prefix));
-    answer({ cancel: !(isLocal(details.url) || details.url === RELEASE_CHECK || marketImage) });
-  });
-}
-
-/** The Core's WebSockets of the settings session: they do not pass through serveWindow. */
-function withToken(ses) {
-  ses.webRequest.onBeforeSendHeaders({ urls: ['ws://127.0.0.1/*'] }, (details, answer) => {
-    const own = details.url.startsWith(`ws://127.0.0.1:${core.port}/`);
-    answer({ requestHeaders: { ...details.requestHeaders, ...own ? coreCredential() : {} } });
-  });
-}
-
-/**
- * Pages of the settings partition stay on Core's console, and their frames on this machine; a link anywhere
- * else opens in the system browser.
- */
-function keepOnConsole(contents) {
-  const ours = (url) => !!core.port && url.startsWith(`${coreOrigin()}/`);
-  contents.setWindowOpenHandler(({ url }) => {
-    if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: WINDOW_ICON } };
-    if (/^https?:/.test(url)) void shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  contents.on('will-navigate', (e, url) => {
-    if (ours(url)) return;
-    e.preventDefault();
-    if (/^https?:/.test(url)) void shell.openExternal(url);
-  });
-  // a frame (the pet's pages and what a figure pack loads in them) stays on this machine and off the Core's
-  // own origin, whose pages would run with its rights
-  contents.on('will-frame-navigate', (e) => {
-    if (e.isMainFrame || /^about:(blank|srcdoc)$/.test(e.url)) return;
-    if (isLocal(e.url) && !e.url.startsWith(`${coreOrigin()}/`)) return;
-    e.preventDefault();
-  });
-  contents.on('did-create-window', (child) => keepOnConsole(child.webContents));
-}
-
-function loadingPage(text) {
-  // with lang set, Chromium takes the system's Chinese, Japanese or Korean font for the language
-  const html = `<!doctype html><html lang="${language}"><meta charset="utf-8"><style>html,body{height:100%;margin:0;display:grid;place-items:center;background:#f4f5f4;color:#5c5c60;font:15px system-ui,-apple-system,"Segoe UI",sans-serif}@media(prefers-color-scheme:dark){html,body{background:#0e1113;color:#9aa0a6}}</style><body>${text}</body></html>`;
-  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
-}
-
-/**
- * Shows the window in front. Windows lets only the process that took the last input come to the
- * front, and a click in the pet's bubble lands in the pet's own process: topmost for a moment brings it forward there.
- */
-function bringForward(win) {
-  if (!MAC) win.setAlwaysOnTop(true);
-  win.show();
-  win.focus();
-  if (!MAC) win.setAlwaysOnTop(false);
-}
-
-function openSettings(path = '') {
-  // a menu-bar app shows in the Dock only while it has a window to switch to
-  if (MAC) void app.dock?.show();
-  if (settings) {
-    if (settings.isMinimized()) settings.restore();
-    bringForward(settings);
-    const url = settingsUrl(path);
-    if (url && path) settings.loadURL(url);
-    return;
-  }
-  const area = screen.getPrimaryDisplay().workAreaSize;
-  settings = new BrowserWindow({
-    ...readSettingsSize(join(userData, 'settings-size.json'), area),
-    title: 'Coopanion', icon: WINDOW_ICON, autoHideMenuBar: true, show: false,
-    ...settingsChromeOptions(process.platform),
-    backgroundColor: '#f4f5f4',
-    webPreferences: { partition: SETTINGS_PARTITION, preload: join(__dirname, 'settings-preload.cjs'), contextIsolation: true, sandbox: true, spellcheck: false },
-  });
-  // the taskbar button takes its icon and relaunch target from the running program, not from a pinned
-  // shortcut to the same app id whose program has moved (a reinstall elsewhere, a new portable folder)
-  if (process.platform === 'win32' && app.isPackaged) {
-    settings.setAppDetails({ appId: APP_ID, appIconPath: process.execPath, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Coopanion' });
-  }
-  settings.once('ready-to-show', () => bringForward(settings));
-  settings.on('page-title-updated', (e) => e.preventDefault());
-  keepOnConsole(settings.webContents);
-  watchRenderer(settings.webContents, { name: '设置窗口', log: (line) => core.warn(line) });
-  const win = settings;
-  let closing = false;
-  win.on('close', () => {
-    try { saveSettingsSize(join(userData, 'settings-size.json'), win.getNormalBounds()); }
-    catch (err) { console.warn('[settings] could not save window size', err); }
-    closing = true;
-    const route = shownRoute(win);
-    if (route) settingsRoute = route;
-  });
-  win.webContents.on('did-start-navigation', (_e, _url, _inPlace, isMainFrame) => {
-    if (isMainFrame) preserveUnsavedReload = false;
-  });
-  // A page with unsaved edits (a leave guard, console/base/router.ts) refuses to unload: closing the window
-  // then hides it with the edits kept, and the reload after a Core restart leaves the page as it is. Other
-  // loads the app starts itself, and a quit, go ahead.
-  win.webContents.on('will-prevent-unload', (e) => {
-    if (quitting) { e.preventDefault(); return; }
-    if (preserveUnsavedReload && !closing) { preserveUnsavedReload = false; return; }
-    if (!closing) { e.preventDefault(); return; }
-    closing = false;
-    win.hide();
-    if (MAC) app.dock?.hide();
-  });
-  win.on('closed', () => {
-    settings = null;
-    if (MAC && !quitting) app.dock?.hide();
-  });
-  const url = settingsUrl(path || settingsRoute);
-  settings.loadURL(url ?? loadingPage(T().starting));
-}
-
 /** Calls a panel method of a World page through the WebUI API. */
-async function panel(pageId, panelId, method, args = []) {
-  const url = consoleUrl(`api/webui/providers/${encodeURIComponent(pageId)}/panels/${panelId}/${method}`);
-  if (!url) return null;
-  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...coreCredential() }, body: JSON.stringify({ args }), signal: AbortSignal.timeout(5000) });
-  return res.ok ? res.json() : null;
-}
+const panel = (...call) => settings.panel(...call);
 
 async function showPet() {
   await panel('world:desktop-pet', 'pet', 'closeWindow');
@@ -648,7 +396,7 @@ pet.on('click-through', (on) => { if (on !== clickThrough) setClickThrough(on); 
 function trayItems() {
   const t = T(), running = core.state === 'running';
   return [
-    { label: t.trayOpenSettings, click: () => openSettings() },
+    { label: t.trayOpenSettings, click: () => settings.open() },
     { label: petOnDesktop ? t.trayHidePet : t.trayShowPet, enabled: running, click: () => void togglePet().catch(() => { /* Core went away meanwhile */ }) },
     { label: clickThrough ? t.trayClickThroughOff : t.trayClickThroughOn, enabled: running, click: () => setClickThrough(!clickThrough) },
     { type: 'separator' },
@@ -686,7 +434,7 @@ function followLanguage(next) {
   if (typeof next !== 'string' || next === language) return;
   language = next;
   refreshTray();
-  if (settings && consoleUrl()) settings.webContents.reload();
+  settings.languageChanged();
 }
 
 function buildTray() {
@@ -700,21 +448,13 @@ function buildTray() {
   core.on('state', () => { if (LINUX) void readPetOnDesktop().then(refreshTray); else refreshTray(); });
   // on macOS a click opens the menu, as every menu-bar icon does
   if (MAC) tray.on('click', () => void popupTray());
-  else tray.on('click', () => openSettings());
+  else tray.on('click', () => settings.open());
   if (WIN) tray.on('right-click', () => void popupTray());
 }
 
 core.on('ready', () => {
   pet.tell({ type: 'companion:core', core: { port: core.port, token: core.token } });
-  // A restarted Core brings the window back to the page it showed (the World page it was restarted from).
-  // On the same port that URL differs from the page's only in its hash, which loadURL would not reload.
-  if (settings) {
-    const next = settingsUrl(shownRoute(settings));
-    if (settings.webContents.getURL().split('#')[0] === next.split('#')[0]) {
-      preserveUnsavedReload = true;
-      settings.webContents.reload();
-    } else settings.loadURL(next);
-  }
+  settings.coreReady();
 });
 core.on('state', (state) => { if (state !== 'running') pet.tell({ type: 'companion:core', core: null }); });
 core.on('exit', (code, signal) => pet.send({ type: 'companion:core-exit', code, signal }));
@@ -730,7 +470,7 @@ pet.on('auto-update', (enabled) => {
     tell: (step) => {
       updateStep = step;
       pet.tell({ type: 'companion:update', step });
-      settings?.webContents.send('settings:update', updateLine());
+      settings.sendUpdate();
     },
   });
 });
@@ -760,9 +500,9 @@ pet.on('state', (state, exit) => {
   if (exit?.kind !== 'incomplete') tellExit((t) => ({ failed: t.petFailed, restarting: t.petRestarting }))(state, exit);
 });
 
-pet.on('open', (path) => openSettings(path));
+pet.on('open', (path) => settings.open(path));
 // the introduction runs again on the desktop, where Coo is
-pet.on('hide', () => settings?.close());
+pet.on('hide', () => settings.close());
 pet.on('quit', () => app.quit());
 const bringBack = () => {
   if (pet.state === 'failed') void pet.start();
@@ -815,23 +555,23 @@ function askRestoreStranded() {
   return true;
 }
 
-// only the settings window's preload sends this, from its main frame
-ipcMain.on('settings:theme', (_e, theme) => applySettingsTheme(settings, theme));
-
-ipcMain.on('settings:language', (e) => { e.returnValue = language; });
-// start at login, shown in the settings window's 通用 section of a packaged app; null where it cannot be set
-ipcMain.on('settings:login-item', (e, on) => {
-  if (!app.isPackaged) { e.returnValue = null; return; }
-  if (typeof on === 'boolean') { loginItem.set(on); noteAutostart(); return; }
-  e.returnValue = loginItem.get();
-});
-ipcMain.on('settings:update', (e) => { e.returnValue = { auto: SELF_UPDATE, step: updateLine() }; });
-
 app.whenReady().then(() => {
-  const settingsSession = session.fromPartition(SETTINGS_PARTITION);
-  settingsSession.protocol.handle('http', serveWindow);
-  keepRemoteOut(settingsSession);
-  withToken(settingsSession);
+  settings = createSettingsWindow({
+    pageDir: join(APP_ROOT, 'build', 'console'),
+    icon: WINDOW_ICON,
+    sizeFile: join(userData, 'settings-size.json'),
+    core: () => (core.port ? { url: `http://127.0.0.1:${core.port}`, headers: core.token ? { authorization: `Bearer ${core.token}` } : {} } : null),
+    language: () => language,
+    starting: () => T().starting,
+    log: (line) => core.warn(line),
+    loginItem: app.isPackaged ? { get: () => loginItem.get(), set: (on) => { loginItem.set(on); noteAutostart(); } } : null,
+    updates: SELF_UPDATE ? { step: () => updateStep && { phase: updateStep.phase, version: updateStep.version } } : null,
+    // the taskbar button takes its icon and relaunch target from the running program, not from a pinned
+    // shortcut to the same app id whose program has moved (a reinstall elsewhere, a new portable folder)
+    ...app.isPackaged ? { appDetails: { appId: APP_ID, appIconPath: process.execPath, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Coopanion' } } : {},
+    // a shutdown the console asked for is not a crash; a request Core refused leaves it running, and a later exit is a crash again
+    shutdown: { asked: () => core.expectStop(), refused: () => core.forgetStop() },
+  });
   app.setAppUserModelId(APP_ID);
   const system = systemLanguage(app);
   childOptions.env.COOPANION_SYSTEM_LANGUAGE = system;

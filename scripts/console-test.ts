@@ -5,7 +5,7 @@
  *    directory (`coopanion-console-test/`, seeded as a new install on the first run and kept
  *    after that), telemetry off, and the desktop pet's process beside it, without its window.
  * 2. `build/console` under `/coopanion/` on port 17791, every other request (HTTP and WebSocket)
- *    forwarded to that Core with the Core's origin, as app/main.cjs `serveWindow` does for the
+ *    forwarded to that Core with the Core's origin, as `serveWindow` of the pet package's host/settings-window.cjs does for the
  *    settings window; the page gets the deployment's language as settings-preload.cjs gives it,
  *    or the one in its `?lang=` query.
  *
