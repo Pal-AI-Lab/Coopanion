@@ -1,8 +1,8 @@
 /**
- * Wake-ups Coo sets for itself (`alarm_set`, `alarm_list`, `alarm_cancel`), run by `AppNotices` (`notice.ts`).
+ * Wake-ups Coo sets for itself (`alarm_set`, `alarm_list`, `alarm_cancel`), run by `AppNotices` (`companion/notice.ts`).
  * When one is due Coo gets an internal event and is woken, as if it had remembered on its own. The
  * World's `alarms` panel lists them, and an alarm the person cancels there is
- * told to Coo. They are kept in the file the app names (`PetAppAssembly.alarmsFile`), so they
+ * told to Coo. They are kept in a file of their own (`NoticeSource.alarmsFile`), so they
  * outlive a restart; one that fell due while the app was closed is delivered at the next start,
  * saying when it was meant for. Daily alarms keep their local clock time across daylight-saving
  * changes. A skipped clock time moves forward by the gap for that occurrence only.

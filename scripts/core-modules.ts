@@ -1,16 +1,20 @@
 /**
- * Writes `build/core-modules.json` into an assembled app directory: the compiled source of the modules the Core loads,
- * which `core/modules.mjs` serves. The list is esbuild's module graph from the Core's entries; CommonJS files and native
+ * Writes `build/core-modules.json` into an assembled app directory: the compiled source of the modules the Core and the
+ * desktop pet load, which `core/modules.mjs` serves. The list is esbuild's module graph from their entries; CommonJS files and native
  * addons stay on disk.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import * as esbuild from 'esbuild';
 
-/** The Core's entries: its own, and the modules it imports by path at run time. */
-const ENTRIES = [
-  'core/boot.ts', 'core/companion.ts', 'core/system-proxy.ts', 'build/cortico/src/extensions/runtime.ts',
-  'build/cortico/bots/cormini/index.ts', 'build/cortico/bots/cormini/persona/persona.ts', 'build/cortico/bots/cormini/persona/config.ts',
+/**
+ * The entry of the app's two Node processes, and the modules imported by path at run time: each process's own, the
+ * built-in World Cortico finds by its directory, and the bot Coo's is built on, which the installed bot package imports.
+ */
+export const ENTRIES = [
+  'core/boot.ts', 'core/prepare.ts', 'core/pet.ts', 'core/system-proxy.ts',
+  'build/cortico/src/extensions/runtime.ts', 'build/cortico/src/launcher.ts', 'build/cortico/src/worlds/console/definition.ts',
+  'build/cortico/bots/cormini/index.ts',
 ];
 
 export async function writeCoreModules(app: string): Promise<{ modules: number; bytes: number }> {
@@ -21,7 +25,10 @@ export async function writeCoreModules(app: string): Promise<{ modules: number; 
     plugins: [{
       name: 'cortico',
       setup(build) {
-        build.onResolve({ filter: /^cortico\// }, ({ path }) => ({ path: join(app, 'build', 'cortico', 'src', path.slice('cortico/'.length)) }));
+        build.onResolve({ filter: /^cortico\// }, ({ path }) => {
+          const within = path.slice('cortico/'.length);
+          return { path: join(app, 'build', 'cortico', within.startsWith('bots/') ? '' : 'src', within) };
+        });
       },
     }],
   });

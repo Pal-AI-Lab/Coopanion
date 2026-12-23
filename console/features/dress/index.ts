@@ -3,8 +3,8 @@
  * frame: the preview across the top, the choices below. The frame is as tall as the page (the page
  * reports its height), so the window scrolls it with the scrollbar every page has. Its address comes
  * from the World's `pet` panel; until the pet's server is up the page says so and asks again every
- * few seconds. Saving a look recolours the settings window (core/console-theme.ts
- * writes the deployment's theme.json); while this page is open it reads that record every
+ * few seconds. Saving a look recolours the settings window (the World's src/companion/theme.ts
+ * writes the deployment's colours); while this page is open it reads that record every
  * `THEME_POLL_MS` and applies it when the scheme or mode differs from what the window shows.
  */
 

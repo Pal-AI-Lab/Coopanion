@@ -3,11 +3,13 @@
  *
  * Two modes share this executable:
  * - the app: tray icon, the settings window (Coopanion's own front end, `build/console`, served under
- *   `/coopanion/` on the Core child's console origin in a session of its own, see serveWindow), and
- *   the Core child process (`core-host.cjs`). A start shows the pet and the tray icon only; the settings window opens from the tray, the pet's menu, or when the pet asks for
- *   a missing model key (`core/companion.ts`). Closing the settings window ends its renderer, unless a page holds unsaved
+ *   `/coopanion/` on the Core child's console origin in a session of its own, see serveWindow), and two
+ *   child processes, each started again when it exits on its own: the Core (`core-host.cjs`) and the desktop
+ *   pet (`pet-host.cjs`), which connects to the Core and stays, with its window, while the Core restarts.
+ *   A start shows the pet and the tray icon only; the settings window opens from the tray, the pet's menu, or when the
+ *   introduction finds no pet to speak through. Closing the settings window ends its renderer, unless a page holds unsaved
  *   edits, which keeps it hidden; it opens again at the route it last showed. Starting the app again while it runs brings the pet back, or starts the
- *   Core again when it stopped retrying (`failed`);
+ *   process again that stopped retrying (`failed`);
  * - `--pet-host --pet-url=… --parent-pid=…`: the desktop pet's transparent window, started by
  *   the desktop-pet World through `CORTICO_DESKTOP_PET_HOST` with the app's own switches. It uses its own profile directory.
  *
@@ -33,9 +35,9 @@
  * while the settings window is open, so it can be reached with Command-Tab.
  *
  * Text follows the app language (`config.language`, tables in `i18n/`): the deployment config's at
- * start, the system's before the first start, then each one the Core reports (`companion:language`),
+ * start, the system's before the first start, then each one the pet reports (`companion:language`),
  * which rebuilds the tray menu and reloads the settings window. A new install's language is the
- * system's, handed to the Core as `COOPANION_SYSTEM_LANGUAGE`. The settings window's preload keeps the
+ * system's, handed to both processes as `COOPANION_SYSTEM_LANGUAGE`. The settings window's preload keeps the
  * console in the app language (`settings-preload.cjs`).
  */
 const { app, crashReporter, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, screen, session, shell } = require('electron');
@@ -242,6 +244,7 @@ if (located) {
 }
 
 const { CoreHost } = require('./core-host.cjs');
+const { PetHost } = require('./pet-host.cjs');
 const { configuredLanguage, systemLanguage, textOf } = require('./i18n/index.cjs');
 const { RELEASES_URL, canUpdate, relinkAutostart, startUpdater } = require('./updater.cjs');
 const { takeInstallerFailure } = require('./installer-events.cjs');
@@ -275,7 +278,8 @@ function dataHoldsLinks() {
 const LINKS = dataHoldsLinks();
 const PNPM_DIR = LINKS ? join(DATA, 'pnpm') : join(process.env.LOCALAPPDATA ?? app.getPath('temp'), 'Coopanion', 'pnpm');
 
-const core = new CoreHost({
+/** Both processes start with the same environment. */
+const childOptions = {
   appRoot: APP_ROOT,
   logDir: join(userData, 'logs'),
   // the default session follows the operating system's proxy settings, PAC scripts included
@@ -285,7 +289,6 @@ const core = new CoreHost({
     CORTICO_HOME: join(userData, 'home'),
     CORTICO_EXTENSIONS_DIR: join(userData, 'extensions'),
     CORTICO_SUPERVISED: '1',
-    CORTICO_START_PAUSED: '0',
     CORTICO_DESKTOP_PET_HOST: JSON.stringify(petHost),
     // pnpm keeps its store and caches in LOCALAPPDATA unless told otherwise; pnpm 11 reads the pnpm_config_ prefix
     pnpm_config_store_dir: join(PNPM_DIR, 'store'),
@@ -300,13 +303,13 @@ const core = new CoreHost({
     PATH: [shimDir, ...existsSync(MINGIT) ? [MINGIT] : [], process.env.PATH ?? ''].join(delimiter),
     CORTICO_NODE_EXE: process.execPath,
     CORTICO_PNPM_CJS: join(APP_ROOT, 'node_modules', 'pnpm', 'bin', 'pnpm.cjs'),
-    // reported with the usage statistics (core/telemetry.ts)
+    // tags the workspace's snapshot (the bot package), and goes with the usage statistics
     COOPANION_VERSION: app.getVersion(),
-    // the introduction offers the whale's persona outside Steam (core/guide.ts)
-    COOPANION_CHANNEL: STEAM ? 'steam' : 'github',
     COOPANION_SELF_UPDATE: SELF_UPDATE ? '1' : '0',
   },
-});
+};
+const core = new CoreHost(childOptions);
+const pet = new PetHost(childOptions);
 
 let settings = null;
 /** True while a same-port Core restart reload should leave unsaved edits intact. */
@@ -324,7 +327,7 @@ let quittingForInstaller = false;
 /** The quit was asked for from the pet's update bubble: the updated app starts once installed. */
 let restartAfterUpdate = false;
 let updater = null;
-/** The updater's last step, told again to a Core that starts after it (`core/companion.ts` says it in the bubble). */
+/** The updater's last step; the pet says it in its bubble. */
 let updateStep = null;
 /** What the settings window's version line shows of the updater (`settings-preload.cjs`). */
 const updateLine = () => updateStep && { phase: updateStep.phase, version: updateStep.version };
@@ -354,10 +357,11 @@ const settingsUrl = (path = '') => consoleUrl(`coopanion/${path}`);
  * frame's files (`/figure-frame`, `/web/…`, `/packs/…`) with no referrer, sent on with Origin `null`; everything
  * else is refused (403). The origin is the request's
  * referrer: Chromium hands this handler neither the Origin
- * header nor cookies, so the Origin sent on is the referrer's and no cookie goes along (a console behind a
- * login password does not open here). The answer streams back as it arrives; a redirect comes back as it
- * is, unfollowed. WebSockets do not pass through here; keepRemoteOut keeps the session's other traffic on
- * this machine, apart from the release check and the extension market's images, and its frames too.
+ * header nor cookies, so the Origin sent on is the referrer's and no cookie goes along; in a deployment with a
+ * password, a request to the Core carries the token it gave this app (`core.token`). The answer streams back as it
+ * arrives; a redirect comes back as it is, unfollowed. WebSockets do not pass through here: withToken gives those to the
+ * Core the same token, and keepRemoteOut keeps the session's other traffic on this machine, apart from the release check and
+ * the extension market's images, and its frames too.
  */
 const SETTINGS_PARTITION = 'persist:coopanion-settings';
 const WINDOW_DIR = join(APP_ROOT, 'build', 'console');
@@ -370,6 +374,8 @@ const WINDOW_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascr
 const WINDOW_CSP = "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const refused = () => new Response(null, { status: 403 });
 const coreOrigin = () => (core.port ? `http://127.0.0.1:${core.port}` : null);
+/** What a request to the Core carries in a deployment with a password. */
+const coreCredential = () => (core.token ? { authorization: `Bearer ${core.token}` } : {});
 /** The desktop-pet World's server, as its panel reports it; asked again when a request names another origin. */
 let petOrigin = null;
 async function learnPetOrigin() {
@@ -416,6 +422,7 @@ function windowFile(url) {
 function forward(request, url, origin) {
   const headers = {};
   for (const [key, value] of request.headers) headers[key] = value;
+  if (url.origin === coreOrigin()) Object.assign(headers, coreCredential());
   headers.host = url.host;
   if (origin) headers.origin = origin;
   return new Promise((done) => {
@@ -447,6 +454,14 @@ function keepRemoteOut(ses) {
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, answer) => {
     const marketImage = details.resourceType === 'image' && MARKET_IMAGES.some((prefix) => details.url.startsWith(prefix));
     answer({ cancel: !(isLocal(details.url) || details.url === RELEASE_CHECK || marketImage) });
+  });
+}
+
+/** The Core's WebSockets of the settings session: they do not pass through serveWindow. */
+function withToken(ses) {
+  ses.webRequest.onBeforeSendHeaders({ urls: ['ws://127.0.0.1/*'] }, (details, answer) => {
+    const own = details.url.startsWith(`ws://127.0.0.1:${core.port}/`);
+    answer({ requestHeaders: { ...details.requestHeaders, ...own ? coreCredential() : {} } });
   });
 }
 
@@ -555,7 +570,7 @@ function openSettings(path = '') {
 async function panel(pageId, panelId, method, args = []) {
   const url = consoleUrl(`api/webui/providers/${encodeURIComponent(pageId)}/panels/${panelId}/${method}`);
   if (!url) return null;
-  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ args }), signal: AbortSignal.timeout(5000) });
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...coreCredential() }, body: JSON.stringify({ args }), signal: AbortSignal.timeout(5000) });
   return res.ok ? res.json() : null;
 }
 
@@ -594,21 +609,21 @@ const loginItem = {
   },
 };
 
-/** The usage statistics report whether the app starts at login; the Core reads it when it (re)starts. */
+/** The usage statistics report whether the app starts at login; the pet's process reads it when it (re)starts. */
 function noteAutostart() {
-  core.opts.env.COOPANION_AUTOSTART = app.isPackaged && loginItem.get() ? '1' : '0';
+  childOptions.env.COOPANION_AUTOSTART = app.isPackaged && loginItem.get() ? '1' : '0';
 }
 
 /**
  * The tray's "click through": every click passes through the pet, which still shows, walks and talks
- * (for a game under it). The pet's own button sets it too, and the Core says so on `click-through`.
- * It lasts for this run of the app and is sent again to a restarted Core.
+ * (for a game under it). The pet's own button sets it too, and the pet says so on `click-through`.
+ * It lasts for this run of the app, a restarted pet included.
  */
 let clickThrough = false;
 function setClickThrough(on) {
   clickThrough = on;
   refreshTray();
-  return panel('world:desktop-pet', 'pet', 'setClickThrough', [on]).catch(() => { /* Core went away meanwhile; sent again when it is back */ });
+  pet.tell({ type: 'companion:click-through', on });
 }
 
 /** Whether the pet is on the desktop, as last read; the tray's show/hide entry follows it. */
@@ -625,21 +640,29 @@ async function togglePet() {
   else await showPet();
 }
 
-// the Core says when the pet window comes onto the desktop or leaves it, from wherever (its menu, the settings
+// the pet says when its window comes onto the desktop or leaves it, from wherever (its menu, the settings
 // window, the tray): the show/hide entry follows, which matters on Linux, where the menu is set beforehand
-core.on('pet-shown', (shown) => { petOnDesktop = shown; refreshTray(); });
-core.on('click-through', (on) => { if (on !== clickThrough) { clickThrough = on; refreshTray(); } });
+pet.on('pet-shown', (shown) => { petOnDesktop = shown; refreshTray(); });
+pet.on('click-through', (on) => { if (on !== clickThrough) setClickThrough(on); });
 
 function trayItems() {
   const t = T(), running = core.state === 'running';
   return [
     { label: t.trayOpenSettings, click: () => openSettings() },
     { label: petOnDesktop ? t.trayHidePet : t.trayShowPet, enabled: running, click: () => void togglePet().catch(() => { /* Core went away meanwhile */ }) },
-    { label: clickThrough ? t.trayClickThroughOff : t.trayClickThroughOn, enabled: running, click: () => void setClickThrough(!clickThrough) },
+    { label: clickThrough ? t.trayClickThroughOff : t.trayClickThroughOn, enabled: running, click: () => setClickThrough(!clickThrough) },
     { type: 'separator' },
-    { label: t.trayRestart, click: () => void core.restart() },
+    { label: t.trayRestart, click: () => void restartAll() },
     { label: t.trayQuit, click: () => app.quit() },
   ];
+}
+
+/** Both processes stop, the pet first (it hands the Core its position), and start again. */
+async function restartAll() {
+  await pet.stop();
+  await core.restart();
+  pet.stopping = false;
+  await pet.start();
 }
 
 /**
@@ -658,7 +681,7 @@ function refreshTray() {
   if (LINUX) tray.setContextMenu(Menu.buildFromTemplate(trayItems()));
 }
 
-/** A language the Core reports: the tray menu is rebuilt, and the settings window reloads to show the console in it. */
+/** A language the pet reports: the tray menu is rebuilt, and the settings window reloads to show the console in it. */
 function followLanguage(next) {
   if (typeof next !== 'string' || next === language) return;
   language = next;
@@ -681,9 +704,8 @@ function buildTray() {
   if (WIN) tray.on('right-click', () => void popupTray());
 }
 
-core.on('ready', ({ language: next }) => {
-  followLanguage(next);
-  if (clickThrough) void setClickThrough(true);
+core.on('ready', () => {
+  pet.tell({ type: 'companion:core', core: { port: core.port, token: core.token } });
   // A restarted Core brings the window back to the page it showed (the World page it was restarted from).
   // On the same port that URL differs from the page's only in its hash, which loadURL would not reload.
   if (settings) {
@@ -693,11 +715,12 @@ core.on('ready', ({ language: next }) => {
       settings.webContents.reload();
     } else settings.loadURL(next);
   }
-  if (updateStep) core.send({ type: 'companion:update', step: updateStep });
 });
-core.on('language', followLanguage);
+core.on('state', (state) => { if (state !== 'running') pet.tell({ type: 'companion:core', core: null }); });
+core.on('exit', (code, signal) => pet.send({ type: 'companion:core-exit', code, signal }));
+pet.on('language', followLanguage);
 // The saved preference reaches the main process before the first update check.
-core.on('auto-update', (enabled) => {
+pet.on('auto-update', (enabled) => {
   if (!SELF_UPDATE) return;
   if (updater) { updater.setEnabled(enabled); return; }
   updater = startUpdater({
@@ -706,35 +729,43 @@ core.on('auto-update', (enabled) => {
     autostart: AUTOSTART,
     tell: (step) => {
       updateStep = step;
-      core.send({ type: 'companion:update', step });
+      pet.tell({ type: 'companion:update', step });
       settings?.webContents.send('settings:update', updateLine());
     },
   });
 });
-// Stop the Core and remove the tray icon before the installer takes over.
-core.on('update-install', () => {
+// Stop both processes and remove the tray icon before the installer takes over.
+pet.on('update-install', () => {
   if (!updater?.hasUpdate()) return;
   restartAfterUpdate = true;
   app.quit();
 });
-core.on('releases', () => void shell.openExternal(RELEASES_URL));
+pet.on('releases', () => void shell.openExternal(RELEASES_URL));
 // the ChatGPT sign-in page the introduction sends to the system browser; no other address is opened
-core.on('browse', (url) => { if (url.startsWith('https://auth.openai.com/')) void shell.openExternal(url); });
-core.on('state', (state, exit) => {
+pet.on('browse', (url) => { if (url.startsWith('https://auth.openai.com/')) void shell.openExternal(url); });
+/** Says why a process exited on its own, in `text`'s words for a restart and for giving up. */
+const tellExit = (text) => (state, exit) => {
   if (!exit) return;
+  const { failed, restarting } = text(T());
   const detail = exit.kind === 'locked' ? T().coreLocked(exit.pid, exit.file)
     : exit.kind === 'ports-busy' ? T().corePortsBusy(exit.from, exit.to)
       : exit.kind === 'incomplete' ? T().coreIncomplete(RELEASES_URL, exit.logFile)
-        : exit.kind === 'failed' ? T().coreFailed(exit.times, exit.code, exit.logFile) : T().coreRestarting(exit.code);
+        : exit.kind === 'failed' ? failed(exit.times, exit.code, exit.logFile) : restarting(exit.code);
   if (Notification.isSupported()) new Notification({ title: 'Coopanion', body: detail, icon: WINDOW_ICON }).show();
   if (state === 'failed') dialog.showErrorBox('Coopanion', detail);
+};
+core.on('state', tellExit((t) => ({ failed: t.coreFailed, restarting: t.coreRestarting })));
+pet.on('state', (state, exit) => {
+  // both processes run the same files: when those are missing, the Core has said so
+  if (exit?.kind !== 'incomplete') tellExit((t) => ({ failed: t.petFailed, restarting: t.petRestarting }))(state, exit);
 });
 
-core.on('open', (path) => openSettings(path));
+pet.on('open', (path) => openSettings(path));
 // the introduction runs again on the desktop, where Coo is
-core.on('hide', () => settings?.close());
-core.on('quit', () => app.quit());
+pet.on('hide', () => settings?.close());
+pet.on('quit', () => app.quit());
 const bringBack = () => {
+  if (pet.state === 'failed') void pet.start();
   if (core.state === 'failed') void core.start();
   else if (core.state === 'running') ensurePet().catch(() => { /* Core went away meanwhile */ });
 };
@@ -757,7 +788,8 @@ app.on('before-quit', (e) => {
   e.preventDefault();
   tray?.destroy();
   tray = null;
-  void core.stop().finally(() => {
+  // the pet first: it hands the Core its position and its last report's figures
+  void pet.stop().then(() => core.stop()).finally(() => {
     // a downloaded update installs now; its quit comes back here with quitting set and goes through
     if (!quittingForInstaller && updater?.installOnQuit(restartAfterUpdate)) setTimeout(() => app.exit(0), 10_000);
     else app.exit(0);
@@ -799,9 +831,10 @@ app.whenReady().then(() => {
   const settingsSession = session.fromPartition(SETTINGS_PARTITION);
   settingsSession.protocol.handle('http', serveWindow);
   keepRemoteOut(settingsSession);
+  withToken(settingsSession);
   app.setAppUserModelId(APP_ID);
   const system = systemLanguage(app);
-  core.opts.env.COOPANION_SYSTEM_LANGUAGE = system;
+  childOptions.env.COOPANION_SYSTEM_LANGUAGE = system;
   language = configuredLanguage(join(userData, 'home')) ?? system;
   if (askStranded && askRestoreStranded()) return;
   if (WINDOWS_INSTALL) {
@@ -810,10 +843,11 @@ app.whenReady().then(() => {
       type: 'warning', title: 'Coopanion', message: T().installUpdateFailed(failure.version), detail: failure.logFile,
     });
   }
-  // figure packs from the Workshop: more pack directories for the desktop-pet World (core/companion.ts)
-  if (STEAM) core.opts.env.COOPANION_PACK_ROOTS = require('./steam.cjs').workshopPackRoots(BUILD.steamAppId, join(userData, 'logs')).join(delimiter);
+  // figure packs from the Workshop: more pack directories for the pet (core/pet.ts)
+  if (STEAM) childOptions.env.COOPANION_PACK_ROOTS = require('./steam.cjs').workshopPackRoots(BUILD.steamAppId, join(userData, 'logs')).join(delimiter);
   buildTray();
   noteAutostart();
   void core.start();
+  void pet.start();
   if (app.isPackaged && process.env.APPIMAGE) relinkAutostart(AUTOSTART, process.env.APPIMAGE);
 });

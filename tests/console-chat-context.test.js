@@ -9,8 +9,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CORMINI_CONTEXT_DEFAULTS, Cormini } from '../vendor/cortico/bots/cormini/persona/persona.ts';
-import { coopanionPersona } from 'cortico-bot-coo/src/persona.ts';
+import { CORMINI_CONTEXT_DEFAULTS } from 'cortico/bots/cormini/persona/persona.ts';
+import { CoopanionPersona } from 'cortico-bot-coo';
 import { Lifecycle } from '../console/base/lifecycle.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 import { contextGauge } from '../console/features/chat/context.ts';
@@ -28,7 +28,7 @@ const statusAt = (estTokens, hardTokens = null) => ({
 it('is full where Coo’s Persona asks for the handoff, or at the model’s input limit when that is lower', () => {
   const dir = mkdtempSync(join(tmpdir(), 'coo-ring-'));
   try {
-    const persona = new (coopanionPersona(Cormini))({ memoryDir: dir, context: () => policy });
+    const persona = new CoopanionPersona({ memoryDir: dir, context: () => policy });
     let estTokens = 0;
     let asked = 0;
     persona.attach({
@@ -79,7 +79,7 @@ beforeEach(() => {
   window.WebSocket = FakeSocket;
   vi.stubGlobal('fetch', async (path) => {
     if (path === '/api/status') return new Response(JSON.stringify(status));
-    if (path === '/api/config') return new Response(JSON.stringify({ groups: [{ group: { id: 'companion' }, values: { 'companion.contextRing': true } }] }));
+    if (path === '/api/config') return new Response(JSON.stringify({ groups: [{ group: { id: 'world:desktop-pet:app' }, values: { 'worlds.desktop-pet.contextRing': true } }] }));
     throw new Error(`Unexpected request: ${path}`);
   });
 });

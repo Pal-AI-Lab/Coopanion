@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HOST_ENV, resolveHostCommand } from '../src/window-host.ts';
+import { nullLogger } from 'cortico/core/util.ts';
+import { HOST_ENV, resolveHostCommand, startWindowEarly, WindowHost } from '../src/window-host.ts';
 
 const URL = 'http://127.0.0.1:7797/pet#key=k';
 
@@ -25,19 +26,40 @@ describe('which command runs the pet window', () => {
 
   it("uses the embedding app's command over a configured Electron program", () => {
     process.env[HOST_ENV] = JSON.stringify(['C:\\App\\Coopanion.exe', '--no-sandbox', '--pet-host']);
-    expect(resolveHostCommand(URL, electron, null)).toEqual({
-      command: 'C:\\App\\Coopanion.exe', args: ['--no-sandbox', '--pet-host', `--pet-url=${URL}`], source: HOST_ENV,
+    expect(resolveHostCommand(electron, null)).toEqual({
+      command: 'C:\\App\\Coopanion.exe', args: ['--no-sandbox', '--pet-host'], source: HOST_ENV,
     });
   });
 
   it('uses the configured Electron program without the embedding command, over the managed runtime', () => {
-    const cmd = resolveHostCommand(URL, electron, join(dir, 'managed.exe'));
-    expect(cmd).toMatchObject({ command: electron, source: electron });
-    expect('args' in cmd && cmd.args.at(-1)).toBe(`--pet-url=${URL}`);
+    expect(resolveHostCommand(electron, join(dir, 'managed.exe'))).toMatchObject({ command: electron, source: electron });
+  });
+
+  it('hands the page to the process started early once, and starts one of its own after that', async () => {
+    const main = join(dir, 'main.cjs');
+    // writes the page it gets into a file named after its process, as a window would load it
+    writeFileSync(main, `
+      const say = (url) => require('node:fs').writeFileSync(__dirname + '/' + process.pid + '.url', url);
+      const given = process.argv.find((a) => a.startsWith('--pet-url=')).slice('--pet-url='.length);
+      if (given === 'later') process.once('message', ({ petUrl }) => say('early ' + petUrl)); else say(given);
+      setInterval(() => {}, 1000);
+    `);
+    process.env[HOST_ENV] = JSON.stringify([process.execPath, main]);
+    const host = new WindowHost(nullLogger());
+    const pages = () => readdirSync(dir).filter((f) => f.endsWith('.url')).map((f) => readFileSync(join(dir, f), 'utf8')).sort();
+    try {
+      startWindowEarly();
+      host.start(resolveHostCommand('', null), URL);
+      await expect.poll(pages).toEqual([`early ${URL}`]);
+      expect(host.state().phase).toBe('running');
+      await host.stop();
+      host.start(resolveHostCommand('', null), URL);
+      await expect.poll(pages).toEqual([`early ${URL}`, URL]);
+    } finally { await host.stop(); }
   });
 
   it('reports a configured Electron program that is not there', () => {
     const missing = join(dir, 'gone.exe');
-    expect(resolveHostCommand(URL, missing, null)).toEqual({ missing: { kind: 'noElectronFile', file: missing } });
+    expect(resolveHostCommand(missing, null)).toEqual({ missing: { kind: 'noElectronFile', file: missing } });
   });
 });

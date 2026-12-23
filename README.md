@@ -1,4 +1,4 @@
-<!-- Owner: app/main.cjs, core/companion.ts, console/index.ts. -->
+<!-- Owner: app/main.cjs, packages/cortico-world-desktop-pet/src/world.ts, console/index.ts. -->
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">

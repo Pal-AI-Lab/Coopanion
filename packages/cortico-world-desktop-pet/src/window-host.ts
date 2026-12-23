@@ -5,7 +5,8 @@
  *
  * Which Electron, in order:
  * 1. `CORTICO_DESKTOP_PET_HOST`: a JSON array command set by an embedding app; it gets
- *    `--pet-url=<url>` appended and must open the window itself.
+ *    `--pet-url=<url>` appended and must open the window itself. Such an app may have it started before the
+ *    World is (`startWindowEarly`): then the argument is `--pet-url=later`, and the URL comes over IPC.
  * 2. `worlds.desktop-pet.window.electronFile`.
  * 3. The managed runtime installed from the panel.
  * 4. An `electron` package resolvable from this package.
@@ -33,29 +34,63 @@ export interface HostState {
   reason: HostReason | null;
 }
 
+/** The command, without the page's URL. */
 export type HostCommand = { command: string; args: string[]; source: string } | { missing: HostReason };
 
-export function resolveHostCommand(url: string, electronFile: string, managed: string | null): HostCommand {
+export function resolveHostCommand(electronFile: string, managed: string | null): HostCommand {
   const env = process.env[HOST_ENV];
   if (env) {
     try {
       const argv = JSON.parse(env) as unknown;
       if (Array.isArray(argv) && argv.length > 0 && argv.every((a) => typeof a === 'string')) {
-        return { command: argv[0], args: [...argv.slice(1), `--pet-url=${url}`], source: HOST_ENV };
+        return { command: argv[0], args: argv.slice(1), source: HOST_ENV };
       }
     } catch { /* fall through to the reason below */ }
     return { missing: { kind: 'badHostEnv', env: HOST_ENV } };
   }
   if (electronFile) {
     if (!existsSync(electronFile)) return { missing: { kind: 'noElectronFile', file: electronFile } };
-    return { command: electronFile, args: [HOST_MAIN, `--pet-url=${url}`], source: electronFile };
+    return { command: electronFile, args: [HOST_MAIN], source: electronFile };
   }
-  if (managed) return { command: managed, args: [HOST_MAIN, `--pet-url=${url}`], source: managed };
+  if (managed) return { command: managed, args: [HOST_MAIN], source: managed };
   try {
     const bin = createRequire(import.meta.url)('electron') as unknown;
-    if (typeof bin === 'string' && existsSync(bin)) return { command: bin, args: [HOST_MAIN, `--pet-url=${url}`], source: bin };
+    if (typeof bin === 'string' && existsSync(bin)) return { command: bin, args: [HOST_MAIN], source: bin };
   } catch { /* not installed */ }
   return { missing: { kind: 'noElectron' } };
+}
+
+/** The window closes by itself if this process dies without stopping it. */
+function spawnHost(cmd: { command: string; args: string[] }, url: string, ipc: 'ipc'[] = []): ChildProcess {
+  const env = { ...process.env };
+  // an embedding Electron app may run this process as Node; the window process must not
+  delete env.ELECTRON_RUN_AS_NODE;
+  return spawn(cmd.command, [...cmd.args, `--pet-url=${url}`, `--parent-pid=${process.pid}`], { env, stdio: ['ignore', 'pipe', 'pipe', ...ipc], windowsHide: false });
+}
+
+/** The embedding app's window process while it waits for the World. */
+let early: ChildProcess | null = null;
+
+/**
+ * Starts the embedding app's window process before the World starts, so the World finds it already up; the first
+ * window opened takes it. It shows nothing meanwhile, and closes with this process.
+ */
+export function startWindowEarly(): void {
+  if (early || !process.env[HOST_ENV]) return;
+  const cmd = resolveHostCommand('', null);
+  if ('missing' in cmd) return;
+  const child = early = spawnHost(cmd, 'later', ['ipc']);
+  const gone = () => { if (early === child) early = null; };
+  child.once('error', gone);
+  child.once('exit', gone);
+}
+
+function takeEarly(cmd: { source: string }, url: string): ChildProcess | null {
+  const child = cmd.source === HOST_ENV ? early : null;
+  early = null;
+  if (!child?.connected) return null;
+  child.send({ petUrl: url });
+  return child;
 }
 
 export class WindowHost {
@@ -68,19 +103,15 @@ export class WindowHost {
     return { ...this.st, pid: this.child?.pid ?? null };
   }
 
-  start(cmd: HostCommand): void {
+  start(cmd: HostCommand, url: string): void {
     if (this.child) return;
     if ('missing' in cmd) {
       this.st = { phase: 'missing', pid: null, source: null, reason: cmd.missing };
       return;
     }
-    const env = { ...process.env };
-    // an embedding Electron app may run this process as Node; the window process must not
-    delete env.ELECTRON_RUN_AS_NODE;
     let child: ChildProcess;
     try {
-      // the window closes by itself if this process dies without stopping it
-      child = spawn(cmd.command, [...cmd.args, `--parent-pid=${process.pid}`], { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: false });
+      child = takeEarly(cmd, url) ?? spawnHost(cmd, url);
     } catch (err) {
       this.st = { phase: 'error', pid: null, source: cmd.source, reason: { kind: 'startFailed', why: (err as Error).message } };
       return;

@@ -3,7 +3,8 @@
  *
  * Run as `electron electron-main.cjs --pet-url=http://127.0.0.1:<port>/pet`, or call
  * `runPetHost({ url, parentPid })` from an app's own main process. With `--parent-pid=<pid>`
- * the window closes once that process exits. The window covers the work area of one display
+ * the window closes once that process exits. With `later` for the URL, the process waits for a message
+ * `{ petUrl }` on its IPC channel, up and ready to open the window. The window covers the work area of one display
  * (the primary one at start), kept off the bars that hide at its edges (screen-bars.cjs), is transparent
  * and always on top, and ignores the mouse until the page reports the pointer is over the figure,
  * a bubble or the menu; in a Wayland session it takes the mouse only over the parts of the page
@@ -259,7 +260,18 @@ function trayIcon() {
   return img;
 }
 
-function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
+function runPetHost(options) {
+  if (options.url !== 'later') { openPet(options); return; }
+  const quit = () => app.quit();
+  process.once('disconnect', quit);
+  process.once('message', ({ petUrl }) => {
+    process.off('disconnect', quit);
+    process.disconnect();
+    openPet({ ...options, url: petUrl });
+  });
+}
+
+function openPet({ url, parentPid = 0, tray: withTray = true }) {
   if (!url) throw new Error('pet host needs --pet-url');
   const origin = new URL(url).origin;
   /** Whether `target` is a page of the World's own server, by its parsed origin. */

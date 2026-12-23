@@ -1,4 +1,4 @@
-<!-- Owner: src/definition.ts, src/notice.ts, src/alarms.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
+<!-- Owner: src/definition.ts, src/companion/index.ts, src/companion/notice.ts, src/alarms.ts, src/window-host.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
 
 <p align="center">
   <picture>
@@ -27,7 +27,7 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `pet_set(…)` | 改自己的外观和习惯,见「自己调整」 | 自己能改的立即返回;要问的等对方回答 |
 | `pet_quiet(minutes, sound, roam)` | 临时安静:默认关音效、站着不动,到点恢复,设置不变 | 立即返回 |
 | `pet_see_self()` | 取一张调用那一刻桌宠身体在屏幕上的图:当前形象、打扮、姿态和表情,灰色底,不含气泡和桌面 | 图和一行形象与打扮的名字;桌宠窗口隐藏、没连接,或桌宠页开在浏览器里时失败并写明原因,见「身体图片」 |
-| `alarm_set(note, at?, in_minutes?, daily?)` `alarm_list()` `alarm_cancel(id)` | 给自己定唤醒、列出、取消;只在内嵌应用借出 `app` 时有,见「给内嵌应用」 | 立即返回;到点以 `desktop-pet.alarm` 事件送达 |
+| `alarm_set(note, at?, in_minutes?, daily?)` `alarm_list()` `alarm_cancel(id)` | 给自己定唤醒、列出、取消,见「通知与闹钟」 | 立即返回;到点以 `desktop-pet.alarm` 事件送达 |
 
 表情和动作的词表是当前形象包的 `vocab`(解析在 `src/script.ts`),词的 id 与各语言的名字都认;环境提示词 `src/ENV_PROMPT.md`(英文版 `src/ENV_PROMPT.en.md`)把它渲染成表格,前缀重建时更新。
 运行中换了形象,`[figure]` 事件或 `pet_set` 的回执写明词表相对 bot 上次得知的变化:用不了的词,以及新增或样子变了的词的表格行。
@@ -54,7 +54,7 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `desktop-pet.settings-changed` | `[设置变化] 对方刚改了这些设置,已经生效:…`(连着改的并成一条;bot 用 `pet_set` 自己改的不报) | debounce |
 | `desktop-pet.guide` | `[启动引导] …`,附引导里的对话 | flush |
 
-表里最后六种只在内嵌应用借出 `app` 时有(`src/notice.ts`),是 `origin: 'internal'` 的事件,正文前不带时间。
+表里最后六种由 `src/companion/notice.ts` 发,是 `origin: 'internal'` 的事件,正文前不带时间;`desktop-pet.updated`、`desktop-pet.menu-changed` 和 `desktop-pet.guide` 只在内嵌应用借出 `app` 时有。
 
 每条事件的正文前是对方那边的本地时间 `[HH:MM]`;一次运行的第一条、换了日期后的第一条带日期和星期 `[MM-DD 周X HH:MM]`。
 表里是中文版;模型文本是英文时,标签是 `[voice]` `[typed]` `[answer]` `[touch]` `[figure]`,星期写 `Sun` 这样的英文缩写。
@@ -151,9 +151,8 @@ Windows 上每 0.8 秒用 GDI 取一小块身体周围的屏幕像素来比,其�
 开启状态气泡后,干活时头顶会冒一个小泡(`src/status.ts`、`web/pet-app.js`)。什么时候显示由 Core 的运行阶段(`onRunPhase`)决定:
 请求模型、等待重试和上下文交接时是想事情,新一轮请求从想事情开始,一批结束(`idle`)时收起。显示什么来自主 session 的
 `outputTap` 流事件里的工具调用,包括其他 World 和 Persona 的工具;参数里的文件名一闭合就显示,不等整份正文流完。
-调用按 item id 和到达顺序记录,连续同类工作合并成「第一个文件 等 N 个」。哪个工具显示成什么由嵌入的应用给出
-(`desktopPetDefinition({ describeTool })`,Coopanion 的在 `core/pet-status.ts`);没给出的工具显示「在忙」,`pet_*` 不显示。
-下表是 Coopanion 给出的样子。
+调用按 item id 和到达顺序记录,连续同类工作合并成「第一个文件 等 N 个」。哪个工具显示成什么在 `src/companion/tool-status.ts`;
+那里没有的工具显示「在忙」,`pet_*` 不显示。
 
 | 类别 | 气泡里的样子与文案 |
 |---|---|
@@ -502,7 +501,7 @@ Coopanion 在 Linux 上固定跑在 X11 上;Wayland 会话里经 XWayland 只看
 
 0.1.20 及之前写下的 `true` 读作 `default`,`false` 读作 `off`。征得同意的气泡有三个按钮:可以、以后都可以、不用了(按应用语言);
 选「以后都可以」时照改,并把 `selfAdjust` 设成 `custom`,`selfAdjustCustom` 取当时的直接改项加上这次问的几项,回执里写明。
-这次写入和改动一样算 bot 自己改的(`onBotChange`)。环境提示词的 `{{pet.self}}` 列出当前直接改的和先征得同意的项。
+这次写入和改动一样算 bot 自己改的。环境提示词的 `{{pet.self}}` 列出当前直接改的和先征得同意的项。
 
 其余设置(语音输入、麦克风、记住位置等)不是 bot 能改的。
 `pet_quiet` 只在内存里覆盖音效和走动,不写配置;对方在这期间自己改了音效或走动,就按对方的来。
@@ -640,24 +639,48 @@ macOS 的辅助功能查询每次最多等待 200ms,超时后仍报告前台程�
 - `core.test.ts`:经过 Cortico Core 的完整一轮(桌宠 World 不开窗口)。一个事件唤醒 bot,脚本扮演的模型先截图,确认工具结果里带着
   `image/jpeg` 附件,再点击、打字、提交;窗口收到的文本与模型发出的一致。除了模型,其余都是真组件。
 
+## 陪伴(`src/companion/`)
+
+桌宠在 bot 之外替使用者做的事都在这个目录。它只经 `host.coreApi()` 给的地址调 Core 公开的 HTTP 接口,读写自述经 bot 自己的面板,所以 World 在 Core 进程里、在自己的进程里、Core 重启前后都一样:Core 没有应答时晚些再问,或这一次不做。
+
+| 文件 | 做什么 | 没有内嵌应用时 |
+|---|---|---|
+| `notice.ts` | 见下面「通知与闹钟」 | 有,没有更新可说 |
+| `failure.ts` | 主对话的模型请求接连失败 5 次后，在气泡里说一次原因 | 有,不带去设置窗口的按钮 |
+| `telemetry.ts` | 匿名使用统计 | 默认关 |
+| `guide.ts` | 首次启动的引导;没有 Key 时来问 | 没有 |
+| `updates.ts` | 应用更新的每一步 | 没有 |
+| `theme.ts` | 设置窗口的配色跟随桌宠的样子(`/api/theme`) | 没有 |
+
+引导里「选 Coo 是谁」那一页的内容由 bot 提供:它的 Persona 页有 `self-description` 面板、现在的自述是面板列出的一份时才有这一页。形象不在本包里的那几份不列出。
+
+### 通知与闹钟
+
+- 应用更新后,把跳过的各版更新说明和开发者的信交给 bot(`desktop-pet.updated`)。引导结束后,把引导里的对话交给 bot(`desktop-pet.guide`)。
+- 使用者改了配置段里的设置,停下 2 秒后告诉 bot 改了什么;设置改了工具表时先让 Core 重建前缀再说。bot 自己用 `pet_set` 改的不说。
+- bot 用 `alarm_set` 等工具给自己定唤醒,到点投递 `desktop-pet.alarm`。闹钟在控制台的 `alarms` 面板里列出、可删除。
+
+状态文件(`notice.json`、`alarms.json`、`guide.json`、`telemetry.json`)放在数据目录的 `desktop-pet/` 下,内嵌应用可以另外指定。
+
 ## 给内嵌应用
 
-`desktopPetDefinition({ controls, onCreate, onSkin, packRoots, onBotChange, language })` 生成定义(`packRoots` 是更多形象包目录,`onBotChange` 在 bot 用 `pet_set` 改了设置之后调用,`language` 见下面「文字」一节):`controls`(`PetBotControls`)给右键菜单借出暂停、设置、退出,
-借了哪个就只画哪个按钮或菜单行(暂停要 `isPaused` 和 `setPaused`,设置要 `openSettings`,退出要 `quit` 与可选的 `quitLabel`,可以是每次开菜单时调用的函数);
-`onCreate` 拿到 World 实例,应用可以调 `world.confirm(问题, [同意, 不同意])` 弹一个两选项气泡(或 `[同意, 以后都同意, 不同意]` 三选项,中间那项答 `always`),
+`desktopPetDefinition({ app, packRoots, onCreate, onDesktopChange, onClickThroughChange })` 生成定义;包的默认导出不带这些。
+
+- `app`(`PetApp`,`src/companion/app.ts`):应用的版本、更新说明目录、状态文件放在哪、界面语言,以及打开设置窗口、退出、更新这些只有应用做得到的事。借出后右键菜单多出设置、「我的 World」和对话页入口,「退出」退出整个应用;没借出时「退出」关掉桌宠窗口,在桌宠面板里可以再打开。
+- `packRoots` 是更多形象包目录。`onCreate` 拿到 World 实例;本体在自己的进程里时会造不止一个,最后造的那个在运行。
+- 环境变量 `CORTICO_DESKTOP_PET_HOST` 指定用应用自己的程序开窗口。应用可以在 World 启动之前先调 `startWindowEarly()`,把窗口的进程起好,World 启动后直接用它。
+- World 在自己的进程里时(清单的 `cortico.link`),连接断开和恢复由应用调 `world.coreConnection(连着没有)` 告诉它:断开时收掉进行中的状态,恢复后接着做上面那些事。
+
+World 实例的 `confirm(问题, [同意, 不同意])` 弹一个两选项气泡(或 `[同意, 以后都同意, 不同意]` 三选项,中间那项答 `always`),
 结果是 `yes` / `no` / `dismissed` / `timeout` / `unavailable`(没有桌宠页),不会作为事件送给 bot。
 确认排在还没放完的台词后面,这些台词改成六倍速打字、不出声、每拍停 1 秒;气泡露面时响一声提醒(`sounds.alert`,只响一次),页面回报 `confirm-shown`,从这时起 60 秒没人答就是 `timeout`,
 一直没露面时从发出起 3 分钟算 `timeout`;超时时 World 发 `ask-close`,页面把这条确认从队列或气泡上收掉。确认气泡停在露面的位置,Coo 走开时不跟着走,确认期间不弹悬停按钮。
 
-应用自己的一问一答(比如首次启动的引导)用 `world.dialog(步骤)`:Coo 在气泡里说一句,下面接一个输入组件,
+引导这样的一问一答用 `dialog(步骤)`:Coo 在气泡里说一句,下面接一个输入组件,
 回答同样只交给调用方。组件有按钮行(可带一个反复演示按法的按键帽)、可试选的卡片(可带图标或一张 `data:image/…` 图,比如服务的标志,名字下可带一行小字 `note`;选中时 Coo 当场演示对应动作:站着、溜达、跑来跑去)、
 文本框(可以是密钥框,带一个外链和一个「以后再说」)、进度条(调用方用 `update({ progress })` 推进,`close()` 收起)。
 `step` 在气泡顶上画步骤点,`closable` 画一个关闭钮,`back` 在步骤点前画一个以它为文字的按钮，点了结果是 `{ back: true }`;页面不在时结果是 `{ unavailable: true }`,页面回来后调用方重发即可。
-`controls.guide` 借出后,控制台的 `pet.guide` 面板方法会调它,应用借此重放引导。
-`app`(`PetAppAssembly`)借出后,World 替应用把事情告诉 bot,并给 bot 闹钟(`src/notice.ts`、`src/alarms.ts`):`version` 和 `notesDir` 用来在更新后转告更新说明,`stateFile` 记上次转告到哪一版,
-`alarmsFile` 存闹钟,`newInstall` 和 `guiding` 说明现在是不是新安装、引导是不是正在跑;引导结束时应用调 `world.guideEnded(记录)` 把引导里的对话交给 bot。闹钟在控制台的 `alarms` 面板里列出、可删除。
-其中两项越过了 World 契约,等 Cortico 给 World 开出「让 Core 重建前缀」的入口后改掉:`read` 按路径读整份运行中的配置(用来发现对方改了设置),`refreshTools` 让 Core 重建系统前缀(设置变化改了工具表时,先重建再转告)。
-没借出 `app` 时没有这些事件、闹钟工具和 `alarms` 面板。
+控制台的 `pet.guide` 面板方法重放引导,没有内嵌应用时报错。
 `/api/config` 写不了列表和对象,所以「习惯」页的两个自定义弹窗经 `pet` 面板方法保存:`setWakeKinds(种类数组)` 把 `touch.wakeOn` 设成 `custom` 并写 `touch.wakeKinds`,
 `setSelfAdjustCustom({ 项: true/false })` 把 `selfAdjust` 设成 `custom` 并写 `selfAdjustCustom`;`pet.state` 的 `wake`、`selfAdjust` 给出当前值(旧的布尔值已按新含义读出)。
 
@@ -670,14 +693,14 @@ macOS 的辅助功能查询每次最多等待 200ms,超时后仍报告前台程�
 - 关了 `asr.recording.transcript` 先投递的录音，识别出文字后记一条 `transcript` 记录(录音事件的游标和文字),向页面推 `transcript { cursor, text }`,页面把那条录音换成文字显示。
 - 页面发出的消息交给 bot 后,World 给桌宠页发 `said`(`via: 'chat'`、文字、图片数、事件游标),桌宠把它留在 Coo 旁边;撤回时发 `said-withdrawn`,桌宠关掉那条。
 - `pet_ask` 在页面上也能回答,回答后桌宠上的气泡关掉。页面还收到 Core 的运行阶段(`phase`)与暂停状态。
-- `controls.openChat` 借出后,打字气泡多一个展开钮,带着草稿打开对话页;环境提示词的 `{{pet.chat}}` 也只在这时说明对话页。
-- `controls.openWorlds` 借出后,悬停按钮多一个可选的「我的 World」,点一下打开应用的 World 列表;没借出时设置里选了它也不显示。
+- 有内嵌应用时,打字气泡多一个展开钮,带着草稿打开对话页;环境提示词的 `{{pet.chat}}` 也只在这时说明对话页。
+- 有内嵌应用时,悬停按钮多一个可选的「我的 World」,点一下打开应用的 World 列表;没有时设置里选了它也不显示。
 
 ### 模型文本的语言
 
-给人看的文字(桌宠页、装扮页、菜单、语音提示、报错、控制台的配置项、面板与对话页)每种语言一个文件:World 与控制台面板在 `src/i18n/<语言>.ts`,页面在 `web/i18n/<语言>.js`。`zh`、`en` 是全的;其余语言只写译好的键(`src/i18n` 按顶层键,一组键要整组给),缺的键繁体读简体,其余读英文。气泡与页面按 `desktopPetDefinition({ language })` 给的应用语言(缺省 `zh`),页面从 snapshot 里拿到并随时切换;控制台按请求的语言。称呼与 `pet_ask` 选项按字形计数,中日韩 20 / 40 字,其他语言加倍,上限写在工具说明里。
+给人看的文字(桌宠页、装扮页、菜单、语音提示、报错、控制台的配置项、面板与对话页)每种语言一个文件:World 与控制台面板在 `src/i18n/<语言>.ts`,页面在 `web/i18n/<语言>.js`。`zh`、`en` 是全的;其余语言只写译好的键(`src/i18n` 按顶层键,一组键要整组给),缺的键繁体读简体,其余读英文。气泡与页面按部署的语言(`host.language()`),页面从 snapshot 里拿到并随时切换;控制台按请求的语言。称呼与 `pet_ask` 选项按字形计数,中日韩 20 / 40 字,其他语言加倍,上限写在工具说明里。
 
-bot 从这个 World 读到的文字(事件、回执、环境提示词和词表)有中文、英文两版(`src/model-text.ts`),由 `desktopPetDefinition({ modelLanguage })` 每次用到时选,缺省中文;用户打的字、说的话和回答原样放进去。工具说明只有英文一版。
+bot 从这个 World 读到的文字(事件、回执、环境提示词和词表)有中文、英文两版(`src/model-text.ts`),每次用到时按部署的语言选:中文(简体、繁体)读中文版,其余读英文版(`src/language.ts`);用户打的字、说的话和回答原样放进去。工具说明只有英文一版。
 `replyLanguage` 返回要 bot 对使用者说的语言的名字(按模型文本的语言写,比如 `Japanese`、`繁体中文`),渲染成环境提示词里的 `{{pet.reply}}` 一句;返回 null 时这句为空。语言变了,环境提示词在下一次前缀重建时换。
 形象包 `about` 和 `vocab` 的 `about` 没有 `en` 时,英文版用中文的;英文词表只列 id 和 `names.en`,名字没有 `en` 的维度、选项和预设在英文版里用 id。
 
@@ -690,7 +713,7 @@ corepack pnpm install
 corepack pnpm build        # 面板产物 dist/,不进版本库
 ```
 
-然后在 Cortico WebUI「扩展」页安装(填本目录的绝对路径),整进程重启。bot 的 `declares` 里加上 `desktop-pet`,或在「World 总览」启用它。
+在 Cortico WebUI「扩展」页安装(填本目录的绝对路径)。清单写了 `"link": "1.0"`,World 跑在自己的进程里,装好就能在「World 总览」启用,不用重启 Core。需要 Cortico 0.3.0。
 
 ## 开发
 

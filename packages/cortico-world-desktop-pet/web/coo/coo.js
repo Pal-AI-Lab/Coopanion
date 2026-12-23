@@ -57,7 +57,7 @@ export const PALETTES = [
   { id: 'fox',       l: ['#26140F', '#DD3526'], d: ['#FFFFFF', '#FF6655'] },
   { id: 'purple',    l: ['#1D1430', '#8B3DF0'], d: ['#FFFFFF', '#B98AFF'] },
   { id: 'lemon',     l: ['#252010', '#D9B300'], d: ['#FFFFFF', '#FFE14F'] },
-  // after principles of Cultist Simulator, offered with the personas of the same names (core/guide.ts): the dark
+  // after principles of Cultist Simulator, offered with the personas of the same names (src/companion/guide.ts): the dark
   // theme's eyes take the principle's colour on the game's wiki, the light theme's a deeper shade of the same hue
   { id: 'lantern',   l: ['#252010', '#C9A000'], d: ['#FFFFFF', '#FFE300'] },
   { id: 'grail',     l: ['#2A120F', '#E0452F'], d: ['#FFFFFF', '#FE6150'] },

@@ -3,7 +3,6 @@ import { createRequire } from 'node:module';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { AUTO_UPDATE_DEFAULT } from '../core/update-settings.ts';
 
 const require = createRequire(import.meta.url);
 const { AppUpdater } = require('electron-updater/out/AppUpdater.js');
@@ -69,7 +68,7 @@ afterEach(() => {
   vi.useRealTimers();
   rmSync(root, { recursive: true, force: true });
 });
-const start = (enabled = AUTO_UPDATE_DEFAULT) => {
+const start = (enabled = true) => {
   controller = manageUpdates(updater, { enabled, tell: (step) => steps.push(step) });
   return controller;
 };

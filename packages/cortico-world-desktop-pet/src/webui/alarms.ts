@@ -5,7 +5,7 @@ import { actionProblem } from '../../../../shared/ui/problem.ts';
  */
 import type { WebUiPanel } from 'cortico/web/shared/client-panel.ts';
 import type { Alarm } from '../alarms.ts';
-import type { AlarmsState } from '../notice.ts';
+import type { AlarmsState } from '../companion/notice.ts';
 import { petText } from '../i18n/index.ts';
 import './alarms.css';
 

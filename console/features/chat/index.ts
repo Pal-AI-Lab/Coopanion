@@ -10,7 +10,7 @@
  *
  * Everything shown comes from the World's stream (packages/cortico-world-desktop-pet/src/chat.ts);
  * the phase line is Core's RunPhase as the World passes it on. The ring in the composer shows while
- * `companion.contextRing` is on (the 「习惯」 page, read when the page opens) and reads `/api/status`
+ * `worlds.desktop-pet.contextRing` is on (the 「习惯」 page, read when the page opens) and reads `/api/status`
  * (context.ts) then, at each phase change and every few seconds.
  */
 import type { WebUiImageAttachment } from 'cortico/web/shared/client-panel.ts';
@@ -33,9 +33,9 @@ import { contextGauge, contextRing, type ContextGauge, type ContextStatus } from
 import { S, STEP } from './strings.ts';
 
 const PET_PAGE = 'world:desktop-pet';
-/** The switch for the context ring, a key of the `companion` config group. */
-const RING_GROUP = 'companion';
-const RING_KEY = 'companion.contextRing';
+/** The switch for the context ring, a key of the desktop-pet World's group for what goes with the app. */
+const RING_GROUP = 'world:desktop-pet:app';
+const RING_KEY = 'worlds.desktop-pet.contextRing';
 /** How often the context ring reads `/api/status` while the window is visible, besides each phase change. */
 const CONTEXT_POLL_MS = 5000;
 /** Consecutive step rows, or touch and figure notes, past this many fold into one row. */
