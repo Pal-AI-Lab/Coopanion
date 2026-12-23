@@ -85,7 +85,7 @@ Cortico 是内核,Coopanion 是用它做的一个产品。使用者看到的界�
 
 `core/builtin-list.ts` 列出随应用预装的扩展包，Core 和设置窗口都读它：Coo Pet Provider(`cortico-provider-coo`)和 Coo 的 bot 包(`cortico-bot-coo`)。部署的 `deployment.json` 写的就是这个 bot 包，所以应用用 Cortico 自己的启动器(`src/launcher.ts`)启动它。
 
-- **构建**:`scripts/stage.ts` 把名单上的包(`pnpm pack`)和它们依赖的每个包打成 npm 包文件，连同 `index.json` 写进 `build/builtin-packages`,`scripts/pack.ts` 把这个目录带进应用。
+- **构建**:`scripts/stage.ts` 把名单上的包(`pnpm pack`)和它们依赖的每个包打成 npm 包文件，连同 `index.json` 写进 `build/builtin-packages`,`scripts/pack.ts` 把这个目录带进应用。这些包的版本还没发到 npm 时(试用的 beta),设 `COOPANION_BUILTIN_PACKAGES=embedded` 构建:不带这个目录，应用直接用自带的那一份;否则使用者装别的扩展时,pnpm 会去 npm 找不存在的版本而失败。
 - **启动**:`core/prepare.ts` 在装配 Core 之前检查扩展目录。`extensions/package.json` 里这个包写的是应用所带的版本号，并且装着的文件和应用带的一致，就不做别的;检查只读这个包自己的文件。不一致(首次启动、应用升级后带了别的版本、包被删掉或换掉)就用应用自带的 pnpm 安装:
   - 扩展目录里没有装别的扩展时,Core 在 127.0.0.1 上临时起一个只含这些包文件的 npm 源，让 pnpm 从它安装，不访问别的主机。
   - 装了别的扩展时,pnpm 从扩展目录配置的 npm 源安装同一个版本。pnpm 每次 `add` 都重新解析已列出的每个依赖，元数据按源缓存，临时源答不出别的扩展。

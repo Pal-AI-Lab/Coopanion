@@ -163,7 +163,9 @@ cpSync(join(ROOT, 'build', 'cortico'), join(OUT, 'build', 'cortico'), { recursiv
 // the settings window (app/main.cjs serves it)
 cpSync(join(ROOT, 'build', 'console'), join(OUT, 'build', 'console'), { recursive: true, filter: (src) => !src.endsWith('.map') });
 // the built-in extension packages' tarballs (core/prepare.ts installs them into the extensions directory)
-cpSync(join(ROOT, 'build', 'builtin-packages'), join(OUT, 'build', 'builtin-packages'), { recursive: true });
+const payload = join(ROOT, 'build', 'builtin-packages');
+if (existsSync(payload)) cpSync(payload, join(OUT, 'build', 'builtin-packages'), { recursive: true });
+else console.log('no built-in packages to install: the app runs its own copies');
 writeFileSync(join(OUT, 'package.json'), JSON.stringify({
   name: rootPkg.name, productName: rootPkg.productName, version: rootPkg.version, description: rootPkg.description,
   license: rootPkg.license, author: rootPkg.author, homepage: rootPkg.homepage, type: 'module', main: 'app/main.cjs',

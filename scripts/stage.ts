@@ -15,7 +15,9 @@
  * 3. `build/console/`: the settings window (`console/index.ts`, `console/index.html`), which the
  *    Electron main process serves under `/coopanion/` on Core's origin;
  * 4. `build/builtin-packages/`: the tarballs the Core installs the built-in extension packages from
- *    (`builtin-payload.ts`), packed after the panels are built.
+ *    (`builtin-payload.ts`), packed after the panels are built. With `COOPANION_BUILTIN_PACKAGES=embedded` it is left
+ *    out and the app runs its own copies: a build to try out before those packages are on npm needs it, since pnpm
+ *    asks the registry for every package the extensions directory lists each time it installs one.
  *
  * Run: `pnpm run build:cortico`. Idempotent; the previous output is replaced.
  */
@@ -136,6 +138,8 @@ const windowCss = spawnSync(process.execPath, [cli, '-i', windowEntry, '-o', joi
 if (windowCss.status !== 0) process.exit(windowCss.status ?? 1);
 rmSync(windowEntry);
 
-await buildBuiltinPayload(ROOT, join(ROOT, 'build', 'builtin-packages'));
+const payload = join(ROOT, 'build', 'builtin-packages');
+if (process.env.COOPANION_BUILTIN_PACKAGES === 'embedded') rmSync(payload, { recursive: true, force: true });
+else await buildBuiltinPayload(ROOT, payload);
 
 console.log(`stage done in ${((Date.now() - t0) / 1000).toFixed(1)} s → ${relative(ROOT, OUT)}, ${relative(ROOT, WINDOW_OUT)}`);
