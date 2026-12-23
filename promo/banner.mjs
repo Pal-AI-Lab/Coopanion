@@ -7,8 +7,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FACES, STAND } from '../packages/cortico-world-desktop-pet/web/kit/body.js';
-import { figure, normalizeSkin, wear } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
+import { FACES, STAND } from '../packages/cortico-world-coopanion/web/kit/body.js';
+import { figure, normalizeSkin, wear } from '../packages/cortico-world-coopanion/web/coo/coo.js';
 import { lettering, LETTER_BOX } from './src/wordmark.js';
 
 // strokes at the Cortico banner's weight
@@ -19,7 +19,7 @@ const THEMES = {
 };
 const BANNERS = {
   companion: { label: 'Coopanion', lines: [['Coopanion', 1]], max: 1.1, face: 'happy', skin: {} },
-  'desktop-pet': { label: 'cortico-world-desktop-pet', lines: [['cortico world', .52, 'dim'], ['desktop pet', 1]], max: .92, face: 'wink', skin: { head: 'cat' } },
+  'desktop-pet': { label: 'cortico-world-coopanion', lines: [['cortico world', .52, 'dim'], ['desktop pet', 1]], max: .92, face: 'wink', skin: { head: 'cat' } },
 };
 const f = (n) => Math.round(n * 10) / 10;
 

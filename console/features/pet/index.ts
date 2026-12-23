@@ -34,9 +34,9 @@
  */
 
 import { actionProblem } from '../../base/ui/problem.ts';
-import { ICONS } from 'cortico-world-desktop-pet/web/ui.js';
-import { SOUND_KINDS as PAGE_SOUND_KINDS } from 'cortico-world-desktop-pet/web/sound.js';
-import { captureKey, PRESSES, splitTaps, withTaps } from 'cortico-world-desktop-pet/webui/key-capture.ts';
+import { ICONS } from 'cortico-world-coopanion/web/ui.js';
+import { SOUND_KINDS as PAGE_SOUND_KINDS } from 'cortico-world-coopanion/web/sound.js';
+import { captureKey, PRESSES, splitTaps, withTaps } from 'cortico-world-coopanion/webui/key-capture.ts';
 import { get, invokePanel, setConfig } from '../../base/api.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { intro } from '../intro.ts';
@@ -46,11 +46,11 @@ import { S as CUA } from '../cua/strings.ts';
 import { devicesSection } from '../devices/index.ts';
 import { S as DEVICES } from '../devices/strings.ts';
 import { announceName } from '../bot-name.ts';
-import { scaleSlider } from 'cortico-world-desktop-pet/web/scale-slider.js';
+import { scaleSlider } from 'cortico-world-coopanion/web/scale-slider.js';
 import { S } from './strings.ts';
 import { motionLevel } from '../../base/motion.ts';
 import { MOTION_GROUP, MOTION_KEY, useMotionChoice } from '../../base/motion-choice.ts';
-import type { MotionChoice } from 'cortico-world-desktop-pet/web/motion-level.js';
+import type { MotionChoice } from 'cortico-world-coopanion/web/motion-level.js';
 import { bubblePreview } from './bubble-preview.ts';
 
 const GROUP = 'world:desktop-pet';

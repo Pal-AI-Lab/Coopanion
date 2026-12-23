@@ -25,7 +25,7 @@ import { foldText, searchTerms } from '../extensions/search.ts';
 import { mountStorefront } from '../extensions/storefront/index.ts';
 import { pageSheet } from '../extensions/storefront/sheet.ts';
 import { pendingCart, type PendingCart } from './cart.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { recalledRoute, rememberRoute } from '../../../base/places.ts';
 
 /** Where the 扩展市场 tab was left (base/places.ts). */

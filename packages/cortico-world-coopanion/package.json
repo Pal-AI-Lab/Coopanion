@@ -1,5 +1,5 @@
 {
-  "name": "cortico-world-desktop-pet",
+  "name": "cortico-world-coopanion",
   "version": "0.2.0",
   "type": "module",
   "description": "Cortico World: a desktop pet that talks in bubbles, asks with options, walks, emotes, hears you through FunASR's SenseVoice or Whisper on sherpa-onnx, and can operate the computer (screenshots, mouse, keyboard and windows), yielding whenever you touch the machine",
@@ -8,9 +8,9 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Pal-AI-Lab/Coopanion.git",
-    "directory": "packages/cortico-world-desktop-pet"
+    "directory": "packages/cortico-world-coopanion"
   },
-  "homepage": "https://github.com/Pal-AI-Lab/Coopanion/tree/main/packages/cortico-world-desktop-pet#readme",
+  "homepage": "https://github.com/Pal-AI-Lab/Coopanion/tree/main/packages/cortico-world-coopanion#readme",
   "bugs": {
     "url": "https://github.com/Pal-AI-Lab/Coopanion/issues"
   },

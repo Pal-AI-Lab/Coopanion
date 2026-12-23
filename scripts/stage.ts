@@ -86,7 +86,7 @@ try {
   console.warn(`没有带上扩展市场的数据:${(err as Error).message}`);
 }
 
-for (const dir of [join(ROOT, 'packages', 'cortico-world-desktop-pet'), join(ROOT, 'packages', 'cortico-provider-coo')]) {
+for (const dir of [join(ROOT, 'packages', 'cortico-world-coopanion'), join(ROOT, 'packages', 'cortico-provider-coo')]) {
   const panel = spawnSync(process.execPath, [join(dir, 'scripts', 'build-webui.mjs')], { cwd: dir, stdio: 'inherit' });
   if (panel.status !== 0) process.exit(panel.status ?? 1);
 }

@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { createWindowSource, ledgesFrom, windowsFrom } = require('../packages/cortico-world-desktop-pet/host/windows.cjs');
+const { createWindowSource, ledgesFrom, windowsFrom } = require('../packages/cortico-world-coopanion/host/windows.cjs');
 
 describe('window tops', () => {
   it('keeps only the parts of a top edge no window in front covers, and only tops on the page above the floor', () => {

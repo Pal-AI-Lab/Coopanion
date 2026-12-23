@@ -85,4 +85,4 @@ UNICODE LICENSE V3,全文见 [`src/speech/data/UNICODE-LICENSE`](src/speech/data
 ## 本包的许可
 
 AGPL-3.0-or-later,见 [`LICENSE`](LICENSE);`web/whale/` 和 `web/kitten/` 的贴图除外,见上。
-并入 Coopanion 之前的版本(独立仓库 `Pal-AI-Lab/cortico-world-desktop-pet` 里的历史)是 MIT。
+并入 Coopanion 之前的版本(独立仓库 `Pal-AI-Lab/cortico-world-coopanion` 里的历史)是 MIT。

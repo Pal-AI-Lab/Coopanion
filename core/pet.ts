@@ -21,13 +21,13 @@ import { webSocketLink } from 'cortico/link/transport-ws.ts';
 import { deploymentRoot, repoRoot } from 'cortico/paths.ts';
 import { nativePathPicker } from 'cortico/web/path-picker.ts';
 import type { PathPickerOptions } from 'cortico/web/shared/path-picker.ts';
-import { crashFields, desktopPetDefinition, publicExtensionName, startWindowEarly, type DesktopPetWorld, type PetApp, type ReportedCrash, type ReportedExtension, type UpdateStep } from 'cortico-world-desktop-pet';
+import { crashFields, desktopPetDefinition, publicExtensionName, startWindowEarly, type DesktopPetWorld, type PetApp, type ReportedCrash, type ReportedExtension, type UpdateStep } from 'cortico-world-coopanion';
 import { isBuiltinPackage, PET_WORLD } from './builtin-list.ts';
 import { DEPLOYMENT } from './seed.ts';
 
 /** The program directory; crash reports name files relative to it. */
 const APP_ROOT = fileURLToPath(new URL('../', import.meta.url));
-const PACKAGE_DIR = join(APP_ROOT, 'node_modules', 'cortico-world-desktop-pet');
+const PACKAGE_DIR = join(APP_ROOT, 'node_modules', 'cortico-world-coopanion');
 /** After an uncaught error, how long the World gets to stop. */
 const FATAL_STOP_MS = 15_000;
 

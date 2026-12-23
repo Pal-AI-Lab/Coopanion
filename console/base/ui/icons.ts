@@ -479,7 +479,7 @@ export function christmasHat(doc: Document): SVGGElement {
 
 /**
  * 内置形象 Coo 站着的样子：两条腿、C 形身子和一张脸。坐标与线宽照桌宠的画法
- * (packages/cortico-world-desktop-pet/web/coo/coo.js、web/kit/body.js):腿从髋 (104,212)、(150,212) 落到地面，线宽 30;
+ * (packages/cortico-world-coopanion/web/coo/coo.js、web/kit/body.js):腿从髋 (104,212)、(150,212) 落到地面，线宽 30;
  * 身子半径 84、线宽 36,开口随脸变;眼睛在 (113,117)、(163,117),线宽 12。
  */
 const COO_LEGS: readonly Shape[] = [

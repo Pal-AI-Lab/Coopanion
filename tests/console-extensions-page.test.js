@@ -291,7 +291,7 @@ it('opens the details of a World on another device from its own page', async () 
   expect(document.querySelector('.extension-detail .extension-device').textContent).toContain(extensionStrings.onDevice('客厅的平板'));
 });
 it('shows the desktop pet as built in, with its description, though no extension list holds it', async () => {
-  stub({ list: { extensions: [] }, linked: [{ id: 'desktop-pet', package: { name: 'cortico-world-desktop-pet', version: '1.0.0', description: '住在桌面上的 Coo' }, connected: true, hub: { id: 'local', app: '', device: '' } }] });
+  stub({ list: { extensions: [] }, linked: [{ id: 'desktop-pet', package: { name: 'cortico-world-coopanion', version: '1.0.0', description: '住在桌面上的 Coo' }, connected: true, hub: { id: 'local', app: '', device: '' } }] });
   await openInfo({ id: 'world:desktop-pet', label: '桌宠' });
   expect(document.querySelector('.extension-detail').textContent).toContain('住在桌面上的 Coo');
   expect(document.querySelector('.extension-detail-sub').textContent).toBe(extensionStrings.builtin);
@@ -2248,7 +2248,7 @@ describe('World library and catalog', () => {
     });
 
     it('treats the desktop pet, which the app runs beside Core, as part of the app', async () => {
-      const pet = { id: 'desktop-pet', package: { name: 'cortico-world-desktop-pet', version: '1.0.0' }, connected: false, hub: { id: 'local', app: '', device: '' } };
+      const pet = { id: 'desktop-pet', package: { name: 'cortico-world-coopanion', version: '1.0.0' }, connected: false, hub: { id: 'local', app: '', device: '' } };
       const { root, ctx } = await openWorlds({ list: { extensions: [] }, worlds: [{ id: 'desktop-pet', label: '桌宠', status: 'active', visible: true }], linked: [pet] }, LINKED);
       await go(ctx);
       const row = root.querySelector('.world-blade[data-world="desktop-pet"]');

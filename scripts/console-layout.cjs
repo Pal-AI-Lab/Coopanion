@@ -36,7 +36,7 @@ const { mkdirSync, openSync, readFileSync, writeFileSync } = require('node:fs');
 const { rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
-const { DEFAULT_SIZE } = require('../packages/cortico-world-desktop-pet/host/settings-size.cjs');
+const { DEFAULT_SIZE } = require('../packages/cortico-world-coopanion/host/settings-size.cjs');
 const { LANGUAGES } = require('../app/i18n/index.cjs');
 
 const ROOT = resolve(__dirname, '..');

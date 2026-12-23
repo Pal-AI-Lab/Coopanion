@@ -3,7 +3,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img src="assets/banner.svg" alt="cortico-world-desktop-pet" width="806">
+    <img src="assets/banner.svg" alt="cortico-world-coopanion" width="806">
   </picture>
 </p>
 
@@ -156,7 +156,7 @@ Windows 上每 0.8 秒用 GDI 取一小块身体周围的屏幕像素来比,其�
 用哪个 Electron,依次是:
 
 1. 环境变量 `CORTICO_DESKTOP_PET_HOST`:内嵌应用给的 JSON 数组命令,末尾追加 `--pet-url=<url>`。
-   应用在自己的主进程里调 `require('cortico-world-desktop-pet/host/electron-main.cjs').runPetHost({ url, parentPid })`;
+   应用在自己的主进程里调 `require('cortico-world-coopanion/host/electron-main.cjs').runPetHost({ url, parentPid })`;
 2. 配置 `worlds.desktop-pet.window.electronFile`;
 3. 「桌宠」面板安装的托管运行时(Electron 44.4.4,装到 `<运行时根>/electron/44.4.4/`);
 4. 本包能解析到的 `electron` 包。

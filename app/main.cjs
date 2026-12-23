@@ -231,7 +231,7 @@ mkdirSync(process.env.TEMP, { recursive: true });
 if (PET_HOST) {
   app.setPath('userData', join(app.getPath('userData'), 'pet-window'));
   if (MAC) app.dock?.hide();
-  const { runPetHost } = require(require.resolve('cortico-world-desktop-pet/host/electron-main.cjs'));
+  const { runPetHost } = require(require.resolve('cortico-world-coopanion/host/electron-main.cjs'));
   runPetHost({ url: argument('pet-url'), parentPid: Number(argument('parent-pid')) || 0, tray: false });
   return;
 }
@@ -253,7 +253,7 @@ const { PetHost } = require('./pet-host.cjs');
 const { configuredLanguage, systemLanguage, textOf } = require('./i18n/index.cjs');
 const { RELEASES_URL, canUpdate, relinkAutostart, startUpdater } = require('./updater.cjs');
 const { takeInstallerFailure } = require('./installer-events.cjs');
-const { createSettingsWindow } = require(require.resolve('cortico-world-desktop-pet/host/settings-window.cjs'));
+const { createSettingsWindow } = require(require.resolve('cortico-world-coopanion/host/settings-window.cjs'));
 /** Steam updates its build, and the portable one is updated by hand: only the others run the updater, and not beside a remote Core. */
 const SELF_UPDATE = !STEAM && !PORTABLE && !REMOTE && canUpdate();
 

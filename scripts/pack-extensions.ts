@@ -1,5 +1,5 @@
 /**
- * Packs what someone who has only Cortico installs to get the desktop pet: `cortico-world-desktop-pet`, with the
+ * Packs what someone who has only Cortico installs to get the desktop pet: `cortico-world-coopanion`, with the
  * settings window's page in its `dist/console`, and `cortico-provider-coo`, which it depends on, as the npm tarballs a
  * publish would send (`build/extensions/`). `pnpm pack` writes each other's version in place of `workspace:`.
  *
@@ -14,7 +14,7 @@ import { buildConsolePage } from './console-page.ts';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const OUT = join(ROOT, 'build', 'extensions');
-const PET = join(ROOT, 'packages', 'cortico-world-desktop-pet');
+const PET = join(ROOT, 'packages', 'cortico-world-coopanion');
 const PROVIDER = join(ROOT, 'packages', 'cortico-provider-coo');
 const manifest = (dir: string) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { name: string; version: string };
 

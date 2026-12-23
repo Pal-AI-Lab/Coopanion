@@ -4,7 +4,7 @@
  */
 import { icon } from '../../../../base/ui/icons.ts';
 import { motionLevel } from '../../../../base/motion.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { S } from './strings.ts';
 
 /**

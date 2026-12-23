@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { scaleSlider } from '../packages/cortico-world-desktop-pet/web/scale-slider.js';
+import { scaleSlider } from '../packages/cortico-world-coopanion/web/scale-slider.js';
 
 /** The slider as the pet's pages make it, and as the settings window does: its own root class, the same parts. */
 const pages = [

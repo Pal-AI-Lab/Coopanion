@@ -8,14 +8,14 @@
  * Messages the bot has not taken in yet wait above the composer, where they can be sent at once
  * (`interrupt`) or taken back.
  *
- * Everything shown comes from the World's stream (packages/cortico-world-desktop-pet/src/chat.ts);
+ * Everything shown comes from the World's stream (packages/cortico-world-coopanion/src/chat.ts);
  * the phase line is Core's RunPhase as the World passes it on. The ring in the composer shows while
  * `worlds.desktop-pet.contextRing` is on (the 「习惯」 page, read when the page opens) and reads `/api/status`
  * (context.ts) then, at each phase change and every few seconds.
  */
 import type { WebUiImageAttachment } from 'cortico/web/shared/client-panel.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
-import { ICONS, linked } from 'cortico-world-desktop-pet/web/ui.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
+import { ICONS, linked } from 'cortico-world-coopanion/web/ui.js';
 import { get } from '../../base/api.ts';
 import { fold } from '../../base/motion.ts';
 import { baseLanguage, LANGUAGE } from '../../base/language.ts';

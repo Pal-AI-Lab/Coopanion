@@ -2,9 +2,9 @@
 // their messages. jsdom loads no images, so the test ends each one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { loadBody } from '../packages/cortico-world-desktop-pet/web/body-host.js';
+import { loadBody } from '../packages/cortico-world-coopanion/web/body-host.js';
 
-const FRAME = new URL('../packages/cortico-world-desktop-pet/web/figure-frame.js', import.meta.url).href;
+const FRAME = new URL('../packages/cortico-world-coopanion/web/figure-frame.js', import.meta.url).href;
 const PACK = { id: 'late', base: '/packs/late/', entry: 'figure.js', export: 'createBody', model: null, axes: [], presets: [], vocab: [], intrinsicScale: 1 };
 
 let layer, frameRoot, images;

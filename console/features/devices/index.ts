@@ -14,7 +14,7 @@ import type { PageContext } from '../../base/page.ts';
 import { confirm } from '../../base/ui/overlay.ts';
 import { actionProblem } from '../../base/ui/problem.ts';
 import { qrCode } from '../../base/ui/qr.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { S } from './strings.ts';
 
 /** `POST /api/link/code`; `uri` is null when there is no address to put in it. */
