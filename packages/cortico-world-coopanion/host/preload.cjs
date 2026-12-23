@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('petHost', {
   hide: () => ipcRenderer.send('pet:hide'),
   /** Whether the window is shown, each time it is shown or hidden (by the menu, the tray or a fullscreen window). */
   onShown: (cb) => ipcRenderer.on('pet:shown', (_e, shown) => cb(!!shown)),
+  /** Whether the window process reports whether the screen is locked and how long the keyboard and mouse have been still. */
+  watchPresence: (on) => ipcRenderer.send('pet:watchPresence', !!on),
+  onPresence: (cb) => ipcRenderer.on('pet:presence', (_e, p) => cb({ locked: !!p?.locked, idleSec: Number(p?.idleSec) || 0 })),
   /** Whether the window hides itself while a fullscreen window covers its display. */
   hideWhenFullscreen: (on) => ipcRenderer.send('pet:hideWhenFullscreen', !!on),
   /** Whether every click passes through the window while a fullscreen window covers its display. */

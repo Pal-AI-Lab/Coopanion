@@ -214,6 +214,22 @@ describe('with an app', () => {
     await expect.poll(() => host.refreshed).toBe(1);
   });
 
+  it('has the pet window report presence only while another device’s app is on Core, and says it in the receipt', async () => {
+    const linked: { worlds: unknown[] } = { worlds: [{ id: 'handset', appWorld: true }] };
+    const core = await fakeCore({ ...endpoint({ set: true }), '/api/link': () => linked });
+    const dir = mkdtempSync(join(tmpdir(), 'pet-companion-'));
+    writeFileSync(join(dir, 'guide.json'), '{}');
+    const { world, page } = await started({ stateDir: dir }, new CoreHost(core.url), dir);
+    expect(page.init.watchPresence).toBe(false);
+    await page.next((m) => m.t === 'prefs' && m.watchPresence === true);
+    page.send({ t: 'presence', locked: true, idleSec: 30 });
+    const say = world.tools().find((tool) => tool.name === 'pet_say')!;
+    const receipt = async () => (await say.handler({ script: 'hi' }, { role: 'main' } as never) as { text: string }).text;
+    await expect.poll(receipt).toContain('The screen is locked.');
+    page.send({ t: 'presence', locked: false, idleSec: 0 });
+    await expect.poll(receipt).not.toContain('locked');
+  });
+
   it('keeps its files where the app says', async () => {
     const core = await fakeCore(endpoint({ set: true }));
     const { dir } = await started({ version: '0.3.0' }, new CoreHost(core.url));
