@@ -3,6 +3,7 @@ import type { LinkedWorldInfo } from 'cortico/link/host.ts';
 import type { WebAppLinkHub } from 'cortico/web/server.ts';
 import { get } from './api.ts';
 import type { PageLifecycle } from './page.ts';
+import { PET_WORLD } from '../../core/builtin-list.ts';
 import { S } from './strings.ts';
 
 /** A paired device. */
@@ -25,8 +26,9 @@ export interface LinkStateView {
   worlds: LinkWorldView[];
 }
 
+/** The desktop pet's World is left out: the app runs it beside Core on this computer, and it comes with the app. */
 export const remoteWorlds = (state: LinkStateView): RemoteWorldView[] =>
-  state.worlds.filter((world): world is RemoteWorldView => world.hub !== undefined);
+  state.worlds.filter((world): world is RemoteWorldView => world.hub !== undefined && world.id !== PET_WORLD);
 
 /** A device's name in the window. An app connected through the local port, without pairing, is on this computer; its id is `local`. */
 export function deviceName(hub: { id: string; device: string; app: string }): string {

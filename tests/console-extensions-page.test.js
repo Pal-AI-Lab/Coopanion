@@ -2225,6 +2225,15 @@ describe('World library and catalog', () => {
       expect(document.querySelector('.confirm-card')).toBeNull();
     });
 
+    it('treats the desktop pet, which the app runs beside Core, as part of the app', async () => {
+      const pet = { id: 'desktop-pet', package: { name: 'cortico-world-desktop-pet', version: '1.0.0' }, connected: false, hub: { id: 'local', app: '', device: '' } };
+      const { root, ctx } = await openWorlds({ list: { extensions: [] }, worlds: [{ id: 'desktop-pet', label: '桌宠', status: 'active', visible: true }], linked: [pet] }, LINKED);
+      await go(ctx);
+      const row = root.querySelector('.world-blade[data-world="desktop-pet"]');
+      expect(row.querySelector('.world-place')).toBeNull();
+      for (const slot of ['remove', 'visibility', 'power']) expect(row.querySelector(`[data-slot="${slot}"]`).getAttribute('aria-disabled')).toBe('true');
+    });
+
     it('takes the World of an unconnected device off after asking, and says why when that fails', async () => {
       const worlds = [{ ...HANDSET, status: 'inactive' }];
       const over = { list: { extensions: [] }, worlds, linked: [linked({ connected: false })], takeOffStatus: 500, onTakeOff: () => { worlds.length = 0; over.linked = []; } };
