@@ -89,6 +89,8 @@ export default {
   'dress.size': '大小',
   'dress.notSaved': '沒有儲存',
   'dress.offline': '沒有儲存：連不上桌寵服務',
+  'dress.body': '身體',
+  'dress.bodyColour': '身體顏色',
   'dress.main': '主色',
   'dress.accent': '點綴',
   'dress.colorOf': '{channel}：{color}',
@@ -104,6 +106,10 @@ export default {
   'color.purple': '虛式茈',
   'color.navigator': '領航員',
   'color.holo': '全像藍',
+  'color.palette': '跟隨配色',
+  'color.custom': '自訂顏色',
+  'color.shade': '飽和度和明度',
+  'color.hue': '色相',
 
   // the dressing page: importing figure packs
   'import.button': '匯入',
@@ -134,7 +140,6 @@ export default {
   'import.lead': '選擇 figure.json 所在的資料夾，或包含它的 zip 壓縮檔。',
   'import.pickZip': '選擇 zip 檔',
   'import.pickDir': '選擇資料夾',
-  'import.dropNote': '也可以直接拖入。',
   'import.cannot': '無法匯入',
   'import.dropOne': '每次只能拖入一個 zip，或拖入資料夾。',
   'import.readFailed': '無法讀取',

@@ -89,6 +89,8 @@ export default {
   'dress.size': 'サイズ',
   'dress.notSaved': '保存されていません',
   'dress.offline': '保存されていません：ペットのサービスに接続できません',
+  'dress.body': '体',
+  'dress.bodyColour': '体の色',
   'dress.main': 'メイン',
   'dress.accent': 'アクセント',
   'dress.colorOf': '{channel}：{color}',
@@ -104,6 +106,10 @@ export default {
   'color.purple': '虚式「茈」',
   'color.navigator': 'ナビゲーター',
   'color.holo': 'ホロブルー',
+  'color.palette': 'カラーに合わせる',
+  'color.custom': 'カスタムカラー',
+  'color.shade': '彩度と明度',
+  'color.hue': '色相',
 
   // the dressing page: importing figure packs
   'import.button': 'インポート',
@@ -134,7 +140,6 @@ export default {
   'import.lead': 'figure.json が入ったフォルダー、またはそれを含む zip を選んでください。',
   'import.pickZip': 'zip ファイルを選ぶ',
   'import.pickDir': 'フォルダーを選ぶ',
-  'import.dropNote': 'ドラッグして追加することもできます。',
   'import.cannot': 'インポートできません',
   'import.dropOne': 'zip は一度に 1 つずつ、またはフォルダーをドラッグしてください。',
   'import.readFailed': 'ファイルを読み込めませんでした',

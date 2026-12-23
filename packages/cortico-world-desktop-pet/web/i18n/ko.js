@@ -89,6 +89,8 @@ export default {
   'dress.size': '크기',
   'dress.notSaved': '저장 안 됨',
   'dress.offline': '저장 안 됨: 펫 서비스에 연결할 수 없음',
+  'dress.body': '몸',
+  'dress.bodyColour': '몸 색',
   'dress.main': '메인',
   'dress.accent': '포인트',
   'dress.colorOf': '{channel}: {color}',
@@ -104,6 +106,10 @@ export default {
   'color.purple': '허식 「자」',
   'color.navigator': '내비게이터',
   'color.holo': '홀로 블루',
+  'color.palette': '색상 따라가기',
+  'color.custom': '사용자 지정 색',
+  'color.shade': '채도와 명도',
+  'color.hue': '색조',
 
   // the dressing page: importing figure packs
   'import.button': '가져오기',
@@ -134,7 +140,6 @@ export default {
   'import.lead': 'figure.json이 들어 있는 폴더나 그 폴더를 담은 zip 파일을 선택하세요.',
   'import.pickZip': 'zip 파일 선택',
   'import.pickDir': '폴더 선택',
-  'import.dropNote': '끌어다 놓아도 됩니다.',
   'import.cannot': '가져올 수 없음',
   'import.dropOne': 'zip 파일은 한 번에 하나만, 또는 폴더를 끌어다 놓으세요.',
   'import.readFailed': '파일을 읽지 못했습니다',

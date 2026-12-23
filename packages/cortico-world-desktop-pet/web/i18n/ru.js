@@ -89,6 +89,8 @@ export default {
   'dress.size': 'Размер',
   'dress.notSaved': 'Не сохранено',
   'dress.offline': 'Не сохранено: нет связи со службой питомца',
+  'dress.body': 'Тело',
+  'dress.bodyColour': 'Цвет тела',
   'dress.main': 'Основной',
   'dress.accent': 'Акцент',
   'dress.colorOf': '{channel}: {color}',
@@ -104,6 +106,10 @@ export default {
   'color.purple': 'Полый пурпур',
   'color.navigator': 'Штурман',
   'color.holo': 'Голографический синий',
+  'color.palette': 'Как в цветах',
+  'color.custom': 'Свой цвет',
+  'color.shade': 'Насыщенность и яркость',
+  'color.hue': 'Оттенок',
 
   // the dressing page: importing figure packs
   'import.button': 'Импорт',
@@ -134,7 +140,6 @@ export default {
   'import.lead': 'Выберите папку с figure.json или zip-архив с ней.',
   'import.pickZip': 'Выбрать zip-файл',
   'import.pickDir': 'Выбрать папку',
-  'import.dropNote': 'Также можно перетащить.',
   'import.cannot': 'Импорт невозможен',
   'import.dropOne': 'Перетаскивайте по одному zip за раз или папки.',
   'import.readFailed': 'Не удалось прочитать файлы',

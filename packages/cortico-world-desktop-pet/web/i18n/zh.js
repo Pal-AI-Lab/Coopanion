@@ -93,6 +93,8 @@ export default {
   'dress.notSaved': '保存失败',
   'dress.offline': '保存失败：无法连接桌宠服务',
   /** 配件的两个颜色通道 */
+  'dress.body': '身体',
+  'dress.bodyColour': '身体颜色',
   'dress.main': '主色',
   'dress.accent': '点缀',
   'dress.colorOf': '{channel}：{color}',
@@ -108,6 +110,10 @@ export default {
   'color.purple': '虚式茈',
   'color.navigator': '领航员',
   'color.holo': '全息蓝',
+  'color.palette': '跟随配色',
+  'color.custom': '自定义颜色',
+  'color.shade': '饱和度和明度',
+  'color.hue': '色相',
 
   // 装扮页:导入形象包
   'import.button': '导入',
@@ -139,7 +145,6 @@ export default {
   'import.lead': '选择 figure.json 所在的文件夹，或包含它的 zip 压缩文件。',
   'import.pickZip': '选择 zip 文件',
   'import.pickDir': '选择文件夹',
-  'import.dropNote': '也可以直接拖入。',
   'import.cannot': '无法导入',
   'import.dropOne': '每次只能拖入一个 zip，或拖入文件夹。',
   'import.readFailed': '读取失败',

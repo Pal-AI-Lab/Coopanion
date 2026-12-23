@@ -89,6 +89,8 @@ export default {
   'dress.size': 'Tamanho',
   'dress.notSaved': 'Não foi salvo',
   'dress.offline': 'Não foi salvo: sem conexão com o serviço do pet',
+  'dress.body': 'Corpo',
+  'dress.bodyColour': 'Cor do corpo',
   'dress.main': 'Principal',
   'dress.accent': 'Destaque',
   'dress.colorOf': '{channel}: {color}',
@@ -104,6 +106,10 @@ export default {
   'color.purple': 'Roxo Vazio',
   'color.navigator': 'Navegante',
   'color.holo': 'Azul holográfico',
+  'color.palette': 'Igual às cores',
+  'color.custom': 'Cor personalizada',
+  'color.shade': 'Saturação e brilho',
+  'color.hue': 'Matiz',
 
   // the dressing page: importing figure packs
   'import.button': 'Importar',
@@ -134,7 +140,6 @@ export default {
   'import.lead': 'Escolha a pasta com figure.json ou um zip que a contenha.',
   'import.pickZip': 'Escolher um arquivo zip',
   'import.pickDir': 'Escolher uma pasta',
-  'import.dropNote': 'Você também pode arrastar e soltar.',
   'import.cannot': 'Não é possível importar',
   'import.dropOne': 'Arraste um zip por vez, ou pastas.',
   'import.readFailed': 'Não foi possível ler os arquivos',

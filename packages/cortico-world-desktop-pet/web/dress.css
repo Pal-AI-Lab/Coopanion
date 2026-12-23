@@ -258,9 +258,28 @@ html.is-list-dragging, html.is-list-dragging *{cursor:none !important; user-sele
 .colour-row{display:flex; flex-wrap:wrap; align-items:center; gap:5px}
 .colour-label{flex:none; width:100%; font-size:var(--t-small); color:var(--muted)}
 .dot{width:24px; height:24px; border-radius:50%; padding:0; cursor:pointer; border:0; background:light-dark(var(--dl), var(--dd)); box-shadow:0 0 0 1px var(--line)}
-.dot.linked{background:transparent; border:5px solid var(--skin-ink); box-shadow:none}
+.dot.linked{background:transparent; border:5px solid var(--c-body, var(--skin-ink)); box-shadow:none}
 .dot.linked.eye{border-color:var(--skin-eye)}
+.dot.linked.palette{border-color:light-dark(var(--dl), var(--dd))}
+/* any colour: a ring of hues around the one picked */
+.dot.custom{background:radial-gradient(circle, var(--own) 0 7px, transparent 7.5px), conic-gradient(#f44, #fc3, #4c5, #3cc, #46f, #c4e, #f44)}
 .dot[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--text)}
+
+.head-size{gap:5px 0}
+.head-size > .size-value{margin-left:18px}
+/* any colour (colour-picker.js): the field, the hues and the numbers, on the panel itself */
+.picker{display:flex; flex-direction:column; gap:12px; width:100%; max-width:404px; padding:2px 0 4px}
+.picker-shade, .picker-hue{position:relative; cursor:pointer; touch-action:none; outline:none}
+.picker-shade{height:132px; border-radius:10px; background:linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent), var(--hue)}
+.picker-hue{height:12px; margin:2px 0; border-radius:6px; background:linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)}
+.picker-knob{position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border:3px solid #fff; border-radius:50%; background:var(--picked); box-shadow:0 0 0 1px rgba(0,0,0,.28), 0 1px 4px rgba(0,0,0,.35); pointer-events:none}
+.picker-hue > .picker-knob{top:50%; background:var(--hue)}
+:is(.picker-shade, .picker-hue):focus-visible > .picker-knob{outline:2px solid var(--accent); outline-offset:2px}
+.picker-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px}
+.picker-numbers{display:flex; gap:10px}
+.picker-number{display:flex; align-items:center; gap:5px; font-size:var(--t-small); color:var(--muted)}
+.picker-input{width:42px; min-height:30px; font:inherit; font-size:var(--t-text); line-height:1.4; padding:4px 6px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--text); text-align:center; font-variant-numeric:tabular-nums}
+.picker-input.is-hex{width:92px}
 
 /* the installed figures */
 .library-bar{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px}

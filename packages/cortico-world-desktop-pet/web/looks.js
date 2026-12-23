@@ -2,7 +2,7 @@
  * Saved looks (src/config.ts `SavedLook`): read at `GET /api/looks` and written whole through `POST /api/looks`.
  * The dressing page saves, renames and removes them; the look wheel over the pet switches between them.
  */
-import { mini, normalizeSkin, skinVars } from './coo/coo.js';
+import { headTop, mini, normalizeSkin, skinVars } from './coo/coo.js';
 import { picksOf } from './picks.js';
 
 /** Resolves to the saved looks, or null when they could not be read. */
@@ -12,12 +12,12 @@ export const fetchLooks = () => fetch('/api/looks').then((r) => (r.ok ? r.json()
 export const writeLooks = (looks) => fetch('/api/looks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ looks }) })
   .then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
-/** What tells two skins apart: a pack and its pick, or Coo's palette, accessories and their colors. */
+/** What tells two skins apart: a pack and its pick, or Coo's palette, body colour, accessories, their colors and the head piece's size. */
 function lookKey(raw) {
   const s = normalizeSkin(raw);
   return s.figure && s.figure !== 'coo'
     ? JSON.stringify([s.figure, s.scheme ?? ''])
-    : JSON.stringify(['coo', s.palette, s.head, s.side, s.glasses, s.neck, s.colors]);
+    : JSON.stringify(['coo', s.palette, s.head, s.side, s.glasses, s.neck, s.colors, s.body, s.head === 'none' ? 1 : s.headScale]);
 }
 export const sameLook = (a, b) => lookKey(a) === lookKey(b);
 
@@ -50,7 +50,9 @@ export function lookPicture(skin, packs, dark, scale) {
   const s = normalizeSkin(skin);
   let pic = '';
   if (!s.figure || s.figure === 'coo') {
-    pic = `<svg viewBox="18 18 220 220" aria-hidden="true" style="${skinVars(s, dark)}">${mini('neutral', s)}</svg>`;
+    // drawn smaller where a tall head piece would stand out of the tile
+    const wide = Math.max(220, (238 - headTop(s)) * pictureFill(scale));
+    pic = `<svg viewBox="${128 - wide / 2} ${238 - wide} ${wide} ${wide}" aria-hidden="true" style="${skinVars(s, dark)}">${mini('neutral', s)}</svg>`;
   } else {
     const pack = packs?.find((p) => p.id === s.figure);
     const thumb = pack && packThumb(pack, s.scheme);

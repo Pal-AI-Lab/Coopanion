@@ -109,19 +109,36 @@ function draftChanged() {
   sizer.set(draft.now.scale);
   showSize();
   // a size alone changes nothing in the choices, and a drag of the slider sends many
-  if (choicesOf() === chosen) { void showFigure(); drawActs(); drawShelf(); } else dressPage();
+  if (choicesOf() === chosen) { void showFigure(); drawActs(); drawShelf(); }
+  else if (adjusting) {
+    chosen = choicesOf();
+    skinStyle.textContent = skinCss(draft.now.skin);
+    void showFigure();
+    drawActs();
+    drawShelf();
+    slots.refresh();
+    parts.querySelector('[data-key="library"] > .bubble-pic')?.replaceWith(library.bubble(packOf(draft.now.skin)).pic);
+  } else dressPage();
 }
 
 /** Edits the draft; one that is a favourite as it stands becomes an edit of that favourite. */
 const edit = (look, drag) => draft.edit({ ...look, from: favourites.saved()?.id ?? draft.now.from }, drag);
-/** Whether a piece in the panel is being put on. */
-let picking = false;
+/** What in the panel to bring into view once it is drawn: the colours of a piece just put on, a picker just opened. */
+let reveal = null;
+/** Whether a control in the panel is being moved: its elements then stay, and only what shows the look follows. */
+let adjusting = false;
+function adjust(skin, drag) {
+  say('');
+  adjusting = true;
+  edit({ skin }, drag);
+  adjusting = false;
+}
 /** A change to the draft, with the sound and the hop that go with it. */
 function change(skin, sound = 'sparkle') {
   say('');
-  picking = panel.contains(document.activeElement);
+  reveal = panel.contains(document.activeElement) ? '.colours' : null;
   edit({ skin });
-  picking = false;
+  reveal = null;
   sfx[sound]();
   body?.cue('cheer');
   body?.cue('bounce');
@@ -394,7 +411,7 @@ async function showFigure() {
     if (look === shownLook) return;
     shownLook = look;
     body.set({ skin });
-    restyle(body, spot);
+    if (!adjusting) restyle(body, spot);
     smoothFor(RESTYLE_MS);
     if (pack.id !== 'coo') await body.setScheme(skin.scheme, { fade: .4 }).catch((err) => previewFailed(pack.id, err));
     return;
@@ -533,13 +550,16 @@ const leaveBtn = button('pop-close', '', () => { const shown = library.leave(); 
 leaveBtn.innerHTML = ICONS.close;
 pop.append(leaveBtn);
 pop.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !leaveBtn.hidden) leaveBtn.click(); });
+/** A change within the panel, which then eases to its new height. */
+const easePanel = (change) => reshape(() => { change(); lightBubble(); });
 const slots = createSlots({
-  pack: () => packOf(draft.now.skin), skin: () => draft.now.skin, pick: change,
+  pack: () => packOf(draft.now.skin), skin: () => draft.now.skin, dark: () => theme === 'dark', pick: change, adjust, reshape: easePanel,
+  reveal(selector) { sfx.tick(); reveal = selector; drawChoices(); reveal = null; },
 });
 const library = createLibrary({
   packs: () => packs, status: () => packStatus, skin: () => draft.now.skin, worn: () => draft.worn.skin.figure,
   tryOn, import: () => importer.choose(), remove: (pack) => importer.remove(pack),
-  redraw: () => drawChoices(), reshape: (change) => reshape(() => { change(); lightBubble(); }),
+  redraw: () => drawChoices(), reshape: easePanel,
   opened: () => { panel.scrollTop = 0; panel.focus({ preventScroll: true }); },
 });
 /** Pixels kept clear above and below the bubbles and the panel; and from the panel's corners to the middle of its tail. */
@@ -821,8 +841,8 @@ function drawChoices() {
     panel.replaceChildren(...(inLibrary ? library.view() : slots.view(at)));
     arrange();
     fitChips();
-    // the colours of a piece just put on come up under it; before the panel starts to grow, while it has its full height
-    if (picking) panel.querySelector('.colours')?.scrollIntoView({ block: 'nearest' });
+    // before the panel starts to grow, while it has its full height
+    if (reveal) panel.querySelector(reveal)?.scrollIntoView({ block: 'nearest' });
   });
   leaveBtn.hidden = !(inLibrary && library.inDetail());
   leaveBtn.title = t('bubble.close');

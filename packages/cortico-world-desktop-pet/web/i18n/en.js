@@ -95,6 +95,8 @@ export default {
   'dress.notSaved': 'Not saved',
   'dress.offline': 'Not saved: cannot reach the pet service',
   /** The two colour channels of an accessory. */
+  'dress.body': 'Body',
+  'dress.bodyColour': 'Body colour',
   'dress.main': 'Main',
   'dress.accent': 'Accent',
   'dress.colorOf': '{channel}: {color}',
@@ -110,6 +112,10 @@ export default {
   'color.purple': 'Hollow Purple',
   'color.navigator': 'Navigator',
   'color.holo': 'Holo blue',
+  'color.palette': 'Match colours',
+  'color.custom': 'Custom colour',
+  'color.shade': 'Saturation and brightness',
+  'color.hue': 'Hue',
 
   // the dressing page: importing figure packs
   'import.button': 'Import',
@@ -141,7 +147,6 @@ export default {
   'import.lead': 'Pick the folder with figure.json in it, or a zip that contains it.',
   'import.pickZip': 'Choose a zip file',
   'import.pickDir': 'Choose a folder',
-  'import.dropNote': 'You can also drag it in.',
   'import.cannot': 'Cannot import',
   'import.dropOne': 'Drag one zip at a time, or folders.',
   'import.readFailed': 'Could not read the files',

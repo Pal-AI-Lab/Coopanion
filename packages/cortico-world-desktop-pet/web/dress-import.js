@@ -154,7 +154,7 @@ export function createImporter({ dialogs, stop, status, installed, removed }) {
     choose() {
       if (working) return;
       close();
-      show({ title: t('import.title'), body: t('import.lead', { depth: status().depth }) + '\n' + t('import.dropNote'),
+      show({ title: t('import.title'), body: t('import.lead', { depth: status().depth }),
         actions: [cancel(), { key: 'directory', label: t('import.pickDir'), file: 'directory' }, { key: 'zip', label: t('import.pickZip'), kind: 'primary', file: 'zip' }],
       }, result => {
         if (result.action === 'zip' && result.files?.length === 1) void send(result.files[0].file, 'application/zip');
