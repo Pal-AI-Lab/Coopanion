@@ -55,6 +55,8 @@ Coopanion 是一只住在屏幕底边的桌宠，名叫 Coo。它在底边走来
 
 ## 安装
 
+如果想在下载桌面端前先体验对话和流程，可以直接在浏览器中[在线试用 Coopanion](https://socialistic.ai/zh/skill/coopanion-d170bd?utm_source=github&utm_medium=readme&utm_campaign=20261213-recent-fortune-companion-apps&utm_content=hyperlink)，无需本地安装或配置 API Key。
+
 你需要：
 
 - Windows 10 或 11（x64）、Windows 11（Arm64）、macOS 13 及以上（Apple 芯片和 Intel 都行），或者 64 位 Linux 桌面（X11；Wayland 会话里经 XWayland 运行，有[Linux](#linux)一节写的限制；语音识别要 glibc 2.32 及以上，也就是 Ubuntu 22.04、Debian 12 及更新的版本）；
