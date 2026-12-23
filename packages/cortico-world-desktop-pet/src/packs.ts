@@ -12,7 +12,9 @@
  * effects reach past its box (`effects`) and its bubbles' colours (`bubble`).
  *
  * The embedding app names directories whose subdirectories are more packs (`packRoots`). A built-in
- * id wins over an installed pack with the same id, and `coo` is only ever the built-in one.
+ * id wins over an installed pack with the same id, and `coo` is only ever the built-in one. A pack from the
+ * Steam Workshop (`workshopRoots`, one directory per item, named by the item's id) goes by `ws-<item id>`
+ * whatever its manifest says: authors do not agree on ids among themselves.
  *
  * `skin.figure` is the pack id, `skin.scheme` the picked option of each axis joined by `-` in the
  * manifest's axis order (one axis: the option id), or a preset id. Coo keeps its picks in the skin's
@@ -26,6 +28,7 @@ import { readTextFile } from 'cortico/core/util.ts';
 import type { ModelLanguage } from './model-text.ts';
 import { INLINE_TAG_MAX, type VocabWord } from './script.ts';
 import { petText, type PetText } from './i18n/index.ts';
+import { tagsIn, TAG_LIMITS, type WorkshopTag } from './workshop/tags.ts';
 
 type PackText = PetText['packs'];
 
@@ -76,9 +79,14 @@ export type Names = Record<string, string>;
 /** A part of the body a touch may land on: the id the body reports and its name by language, which the bot reads. */
 export interface PackPart { id: string; name: Names }
 
+/** What an axis changes, for the Workshop's feature tags; the pack behaves the same without it. */
+export const AXIS_KINDS = ['color', 'outfit', 'hair', 'head', 'glasses', 'neck', 'prop'] as const;
+export type AxisKind = typeof AXIS_KINDS[number];
+
 export interface FigureAxis {
   id: string;
   name: Names;
+  kind?: AxisKind;
   options: Array<{ id: string; name: Names; thumb?: string; accent?: string }>;
 }
 
@@ -133,6 +141,9 @@ export interface MoveTarget {
   params: MoveParam[];
 }
 
+/** The Workshop tags the author picked, one list per group (workshop/tags.ts). */
+export type PackTags = Partial<Record<keyof typeof TAG_LIMITS, WorkshopTag[]>>;
+
 export interface FigureManifest {
   manifest: number;
   api: number;
@@ -143,6 +154,13 @@ export interface FigureManifest {
   about: Names;
   /** One line for the person who picks a figure; the bot does not read it. */
   summary?: Names;
+  /** The work the character is from and the character's name, which a search should find it by. */
+  series?: Names;
+  character?: Names;
+  tags?: PackTags;
+  /** The picture on a Workshop card, and more pictures, relative to the pack. */
+  cover?: string;
+  screenshots?: string[];
   author?: string;
   license?: string;
   credits?: Array<{ role: string; name: string; url?: string }>;
@@ -179,6 +197,8 @@ export interface FigurePack {
   /** URL path the pages load the pack's files from, ending in `/`. */
   base: string;
   builtin: boolean;
+  /** The Steam Workshop item it came from. */
+  item?: string;
   manifest: FigureManifest;
 }
 
@@ -318,6 +338,28 @@ function readNeeds(raw: unknown, skipped: string[], t: PackText): FigureManifest
   return out;
 }
 
+/** The tags in `raw`, each group cut to what the Workshop takes; undefined when none is left. */
+function readTags(raw: unknown): PackTags | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: PackTags = {};
+  for (const group of Object.keys(TAG_LIMITS) as Array<keyof typeof TAG_LIMITS>) {
+    const picked = (raw as Record<string, unknown>)[group];
+    const tags = tagsIn(group, Array.isArray(picked) ? picked : [picked]).slice(0, TAG_LIMITS[group].max);
+    if (tags.length) out[group] = tags;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** What the pages show about a pack beyond its name; a field that is not usable is left out, as an unknown one is. */
+function readListing(raw: Record<string, unknown>): Pick<FigureManifest, 'summary' | 'series' | 'character' | 'tags' | 'cover' | 'screenshots'> {
+  const summary = namesOf(raw.summary), series = namesOf(raw.series), character = namesOf(raw.character), tags = readTags(raw.tags);
+  const screenshots = Array.isArray(raw.screenshots) ? raw.screenshots.filter(inside) : [];
+  return {
+    ...(summary ? { summary } : {}), ...(series ? { series } : {}), ...(character ? { character } : {}), ...(tags ? { tags } : {}),
+    ...(inside(raw.cover) ? { cover: raw.cover } : {}), ...(screenshots.length ? { screenshots } : {}),
+  };
+}
+
 /**
  * The manifest at `dir`, checked; a string says what is wrong with it. `builtin`: one of the package's own
  * (only those may be `coo`). What a newer version may add, and this one does not know (a word's kind, a sound's
@@ -352,9 +394,8 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
       if (typeof o?.id !== 'string' || !OPTION_ID.test(o.id) || !on || (o.thumb !== undefined && !inside(o.thumb))) return t.badOption(a.id, JSON.stringify(o?.id));
       options.push({ id: o.id, name: on, ...(o.thumb ? { thumb: o.thumb as string } : {}), ...(typeof o.accent === 'string' ? { accent: o.accent } : {}) });
     }
-    axes.push({ id: a.id, name: an, options });
+    axes.push({ id: a.id, name: an, ...((AXIS_KINDS as readonly unknown[]).includes(a.kind) ? { kind: a.kind as AxisKind } : {}), options });
   }
-  const summary = namesOf(raw.summary);
   const presets: FigurePreset[] = [];
   for (const p of Array.isArray(raw.presets) ? raw.presets as Array<Record<string, unknown>> : []) {
     const pick = p?.pick as Record<string, unknown> | undefined;
@@ -388,7 +429,7 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
     manifest: MANIFEST_VERSION, api: raw.api as number, id: raw.id, version: typeof raw.version === 'string' ? raw.version : '0.0.0',
     name, about, entry: raw.entry, export: raw.export, axes, presets, vocab, parts, sounds, can: { walk: can.walk !== false }, moves, needs, voice, effects, intrinsicScale,
     ...(bubble ? { bubble } : {}),
-    ...(summary ? { summary } : {}),
+    ...readListing(raw),
     ...(typeof raw.author === 'string' ? { author: raw.author } : {}),
     ...(typeof raw.license === 'string' ? { license: raw.license } : {}),
     ...(Array.isArray(raw.credits) ? { credits: raw.credits as FigureManifest['credits'] } : {}),
@@ -409,8 +450,8 @@ export function glimpse(dir: string): { name?: Names; author?: string; thumb?: s
   };
 }
 
-/** What a scan found wrong in a pack directory: `loaded` false when the pack was left out, true for a part of it left out. */
-export interface PackProblem { dir: string; reason: string; loaded: boolean }
+/** What a scan found wrong in a pack directory: `loaded` false when the pack was left out, true for a part of it left out; `item` the Workshop item it is. */
+export interface PackProblem { dir: string; reason: string; loaded: boolean; item?: string }
 export interface PackScan { packs: FigurePack[]; problems: PackProblem[] }
 
 /** The packs that ship with the World: directory and the URL path the pages load it from. */
@@ -420,35 +461,44 @@ export const BUILTIN_PACKS: ReadonlyArray<{ dir: string; base: string }> = [
   { dir: fileURLToPath(new URL('../web/kitten/', import.meta.url)), base: '/web/kitten/' },
 ];
 
-/** The built-in packs and those installed under `roots` (each subdirectory one pack); problems are worded in `language`. */
-export function figurePacks(roots: readonly string[], language: Language = 'zh'): PackScan {
-  return scanPacks(BUILTIN_PACKS, roots, petText(language).packs);
+/** The built-in packs, those installed under `roots` (each subdirectory one pack) and the Workshop's under `workshopRoots`; problems are worded in `language`. */
+export function figurePacks(roots: readonly string[], language: Language = 'zh', workshopRoots: readonly string[] = []): PackScan {
+  return scanPacks(BUILTIN_PACKS, roots, petText(language).packs, workshopRoots);
 }
+
+/**
+ * Pal AI Lab's own Workshop items by the id their pack has when it ships with the app, so that a look saved there
+ * keeps its figure. Filled in once they are published.
+ */
+const OWN_ITEMS: Readonly<Record<string, string>> = {};
+/** The pack id of a Workshop item. */
+export const workshopPackId = (item: string): string => OWN_ITEMS[item] ?? `ws-${item}`;
+const ITEM_ID = /^\d{1,20}$/;
 
 /**
  * The built-in packs (`builtin`: directory → URL path), then each pack directory under `roots`. An app may
  * ship the World without a built-in pack's directory (the whale's): that pack is not there, and one
  * installed with its id loads in its place.
  */
-export function scanPacks(builtin: ReadonlyArray<{ dir: string; base: string }>, roots: readonly string[], t: PackText = petText().packs): PackScan {
+export function scanPacks(builtin: ReadonlyArray<{ dir: string; base: string }>, roots: readonly string[], t: PackText = petText().packs, workshopRoots: readonly string[] = []): PackScan {
   const packs: FigurePack[] = [];
   const problems: PackProblem[] = [];
-  const add = (dir: string, base: (id: string) => string, isBuiltin: boolean) => {
+  const add = (dir: string, base: (id: string) => string, isBuiltin: boolean, item?: string) => {
     const skipped: string[] = [];
     const m = readManifest(dir, isBuiltin, skipped, t);
-    if (typeof m === 'string') { problems.push({ dir, reason: m, loaded: false }); return; }
-    const taken = packs.find((p) => p.id === m.id);
-    if (taken) { problems.push({ dir, reason: t.idTaken(m.id, taken.builtin), loaded: false }); return; }
-    for (const reason of skipped) problems.push({ dir, reason, loaded: true });
-    packs.push({ id: m.id, dir, base: base(m.id), builtin: isBuiltin, manifest: m });
+    const from = item === undefined ? {} : { item };
+    if (typeof m === 'string') { problems.push({ dir, reason: m, loaded: false, ...from }); return; }
+    const id = item === undefined ? m.id : workshopPackId(item);
+    const taken = packs.find((p) => p.id === id);
+    if (taken) { problems.push({ dir, reason: t.idTaken(id, taken.builtin), loaded: false, ...from }); return; }
+    for (const reason of skipped) problems.push({ dir, reason, loaded: true, ...from });
+    packs.push({ id, dir, base: base(id), builtin: isBuiltin, ...from, manifest: m });
   };
   for (const b of builtin) if (existsSync(b.dir)) add(b.dir, () => b.base, true);
-  for (const root of roots) {
-    if (!existsSync(root)) continue;
-    for (const e of readdirSync(root, { withFileTypes: true })) {
-      if (e.isDirectory()) add(join(root, e.name), (id) => `/packs/${id}/`, false);
-    }
-  }
+  const installed = (id: string) => `/packs/${id}/`;
+  const directories = (root: string) => (existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : []);
+  for (const root of roots) for (const name of directories(root)) add(join(root, name), installed, false);
+  for (const root of workshopRoots) for (const name of directories(root)) if (ITEM_ID.test(name)) add(join(root, name), installed, false, name);
   return { packs, problems };
 }
 

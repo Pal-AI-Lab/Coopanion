@@ -32,7 +32,7 @@ import { strip, wheelTurns } from './strip.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
 import { HALO_STRENGTH, announcePainted, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
-import { bindAppearance, hostDressDialogs } from './appearance.js';
+import { bindAppearance, hostDressDialogs, hostWorkshop } from './appearance.js';
 import { localDressDialogs, problemPopover } from './dist/dress-dialog.js';
 import { mountHints } from './hints.js';
 import { approachShare, cssMs, growFrom, motionTiming } from './motion-frames.js';
@@ -572,7 +572,7 @@ const slots = createSlots({
 const library = createLibrary({
   packs: () => packs, status: () => packStatus, skin: () => draft.now.skin, worn: () => draft.worn.skin.figure,
   tryOn, import: () => importer.choose(), remove: (pack) => importer.remove(pack),
-  redraw: () => drawChoices(), reshape: easePanel,
+  host: hostWorkshop(document, window), redraw: () => drawChoices(), reshape: easePanel,
   opened: () => { panel.scrollTop = 0; panel.focus({ preventScroll: true }); },
 });
 /** Pixels kept clear above and below the bubbles and the panel; and from the panel's corners to the middle of its tail. */

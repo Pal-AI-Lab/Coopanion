@@ -1,0 +1,87 @@
+/**
+ * What the desktop-pet World needs from a Workshop: finding figure packs others published, subscribing to them,
+ * and publishing one. The embedding app lends it (`DesktopPetAssembly.workshop`); without one the settings window has
+ * no Workshop. The Steam build's is to be built on steamworks.js (docs/STEAM.md); `scripts/fake-workshop.ts` is a
+ * stand-in with made-up items for development and tests.
+ *
+ * A method rejects with a sentence for the person when the Workshop cannot be reached or refuses. This module holds
+ * types only: the settings window reads them too.
+ */
+
+export type WorkshopVisibility = 'public' | 'friends' | 'unlisted' | 'private';
+
+export interface WorkshopItem {
+  id: string;
+  title: string;
+  description: string;
+  author: { id: string; name: string };
+  /** Image addresses: the card's, then the author's other pictures. */
+  preview: string | null;
+  screenshots: string[];
+  tags: string[];
+  /** Milliseconds since the epoch. */
+  created: number;
+  updated: number;
+  subscribers: number;
+  votesUp: number;
+  votesDown: number;
+  /** The download's size; null when the Workshop does not say. */
+  bytes: number | null;
+  /** The item's page on Steam. */
+  url: string;
+  visibility: WorkshopVisibility;
+}
+
+export type WorkshopSort = 'trend' | 'subscribed' | 'rating' | 'newest' | 'updated' | 'relevance';
+
+export interface WorkshopQuery {
+  sort: WorkshopSort;
+  /** Tags an item must all have. */
+  tags?: string[];
+  text?: string;
+  /** Only items the person's friends favourited, or those of the authors they follow. */
+  from?: 'friends' | 'followed';
+  /** Counted from 1, `WORKSHOP_PAGE` items each. */
+  page?: number;
+}
+export const WORKSHOP_PAGE = 50;
+
+export interface WorkshopPage { items: WorkshopItem[]; total: number }
+
+/** An item the person subscribes to: on its way (`done` of `total` bytes, 0 of 0 before it starts), here, or not coming (`problem`). */
+export interface WorkshopSubscription {
+  id: string;
+  state: 'downloading' | 'ready' | 'failed';
+  done: number;
+  total: number;
+  problem?: string;
+}
+
+/** What is published: a new item, or with `item` an update of that one. */
+export interface WorkshopSubmission {
+  item?: string;
+  /** The directory whose files become the item's, `figure.json` at its root. */
+  contentDir: string;
+  /** The card's picture, a file under 1 MB; an update may leave it out to keep the item's. */
+  previewFile?: string;
+  title: string;
+  description: string;
+  tags: string[];
+  visibility: WorkshopVisibility;
+  changeNote?: string;
+}
+
+export interface FigureWorkshop {
+  query(query: WorkshopQuery): Promise<WorkshopPage>;
+  /** The items with these ids, those that are gone left out. */
+  items(ids: readonly string[]): Promise<WorkshopItem[]>;
+  subscriptions(): Promise<WorkshopSubscription[]>;
+  subscribe(id: string): Promise<void>;
+  unsubscribe(id: string): Promise<void>;
+  /** The directory with an item's files, downloaded first when they are not here; subscribing is not needed. */
+  contents(id: string): Promise<string>;
+  /** The items the person published, private ones included. */
+  mine(): Promise<WorkshopItem[]>;
+  /** `progress` hears 0–1 while the files upload. `agreementUrl`: Steam's terms are to be accepted there before others see the item. */
+  publish(submission: WorkshopSubmission, progress: (share: number) => void): Promise<{ id: string; agreementUrl?: string }>;
+}

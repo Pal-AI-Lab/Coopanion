@@ -192,6 +192,7 @@ const ru: Translation<PetText> = {
     named: (name: string, about: string) => `${name}: ${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
     sep: ', ',
+    item: 'предмет Мастерской',
     version: 'Версия',
     format: 'Версия формата',
     author: 'Автор',
@@ -202,6 +203,19 @@ const ru: Translation<PetText> = {
     needs: 'Какие данные рабочего стола читает',
     needsWindows: 'Положение и размер других окон',
     needsNothing: 'Никакие',
+  },
+
+  workshop: {
+    gone: 'Этого образа больше нет',
+    noPack: 'В предмете нет пакета образа',
+    oneLanguage: 'Опишите внешность на китайском и английском: если Coo говорит на другом языке, доступен только написанный текст',
+    noLicense: 'Лицензия не указана: другим неизвестно, можно ли менять и публиковать образ',
+    busy: 'Другой образ ещё загружается',
+    noTitle: 'Нужно название',
+    longTitle: 'Название слишком длинное: не более 128 байт',
+    longDescription: 'Описание слишком длинное: не более 8000 байт',
+    badTags: 'Теги выбраны не полностью',
+    noCover: 'Нужна обложка PNG, JPG или GIF меньше 1 МБ',
   },
 
   consent: {

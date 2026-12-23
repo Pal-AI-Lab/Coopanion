@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { bindAppearance } from '../packages/cortico-world-desktop-pet/web/appearance.js';
+import { bindAppearance, hostWorkshop } from '../packages/cortico-world-desktop-pet/web/appearance.js';
 
 function fixture(referrer = 'http://127.0.0.1:17788/') {
   const dom = new JSDOM('<html data-theme="dark"></html>', { url: 'http://127.0.0.1:7797/dress', ...(referrer ? { referrer } : {}) });
@@ -49,5 +49,22 @@ describe('embedded dressing appearance', () => {
     alone.send('http://127.0.0.1:17788', '#112233');
     expect(alone.accent()).toBe('');
     alone.dom.window.close();
+  });
+});
+
+describe('the way to the settings window\'s Workshop', () => {
+  /** The page in a frame of the settings window; `address` is its own. */
+  const framed = (address) => {
+    const sent = [], parent = { postMessage: (message, origin) => sent.push([message, origin]) };
+    return { sent, host: hostWorkshop({ referrer: 'http://127.0.0.1:17788/' }, { parent, location: new URL(address) }) };
+  };
+  it('asks the window that embeds the page, and only that one', () => {
+    const { host, sent } = framed('http://127.0.0.1:7797/dress?workshop=1');
+    host.item('31');
+    host.publish('robot');
+    expect(sent).toEqual([[{ type: 'companion:workshop-item', item: '31' }, 'http://127.0.0.1:17788'], [{ type: 'companion:workshop-publish', pack: 'robot' }, 'http://127.0.0.1:17788']]);
+  });
+  it('is not there without a Workshop', () => {
+    expect(framed('http://127.0.0.1:7797/dress').host).toBeNull();
   });
 });

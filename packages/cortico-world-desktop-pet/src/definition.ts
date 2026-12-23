@@ -4,6 +4,7 @@ import { runtimesRoot, modelsRoot } from 'cortico/paths.ts';
 import { describeTools, type WorldDefinition, type WorldDescribe } from 'cortico/world.ts';
 import { DESKTOP_PET_DEFAULTS, DESKTOP_PET_ID, DESKTOP_PET_SECRETS, type DesktopPetConfigSection, type PetSkin } from './config.ts';
 import { DesktopPetWorld, modelsDirFor, type PetBotControls } from './world.ts';
+import type { FigureWorkshop } from './workshop/source.ts';
 import type { DescribeTool } from './status.ts';
 import type { ModelLanguage } from './model-text.ts';
 import type { Answer } from './cua/engine-ipc.ts';
@@ -97,6 +98,10 @@ export interface DesktopPetAssembly {
   onSkin?(skin: PetSkin): void;
   /** More directories of installed figure packs, besides `figures/` in the data directory. */
   packRoots?(): string[];
+  /** The Steam Workshop's content folders: a directory per item, named by the item's id, with a pack at its root. */
+  workshopRoots?(): string[];
+  /** The Workshop the settings window's 创意工坊 shows; without one it has no such page. */
+  workshop?: FigureWorkshop;
   /** Called after the bot changed its own settings (`pet_set`). */
   onBotChange?(): void;
   /** Called when the pet window comes onto the desktop or leaves it (`onDesktop` of the pet panel's state). */
@@ -142,6 +147,9 @@ export function desktopPetDefinition(assembly: DesktopPetAssembly = {}): WorldDe
         controls: assembly.controls,
         packRoots: () => [join(ctx.dataDir, 'figures'), ...assembly.packRoots?.() ?? []],
         packDir: () => join(ctx.dataDir, 'figures'),
+        workshopRoots: () => assembly.workshopRoots?.() ?? [],
+        workshop: assembly.workshop,
+        workshopState: join(ctx.dataDir, 'desktop-pet-workshop.json'),
         onBotChange: () => assembly.onBotChange?.(),
         onDesktopChange: (on) => assembly.onDesktopChange?.(on),
         onClickThroughChange: (on) => assembly.onClickThroughChange?.(on),

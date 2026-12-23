@@ -186,6 +186,7 @@ const ptBR: Translation<PetText> = {
     named: (name: string, about: string) => `${name}: ${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
     sep: ', ',
+    item: 'item da Oficina',
     version: 'Versão',
     format: 'Versão do formato',
     author: 'Autor',
@@ -196,6 +197,19 @@ const ptBR: Translation<PetText> = {
     needs: 'Dados da área de trabalho lidos',
     needsWindows: 'Posição e tamanho de outras janelas',
     needsNothing: 'Nenhum',
+  },
+
+  workshop: {
+    gone: 'Este personagem não existe mais',
+    noPack: 'O item não contém um pacote de personagem',
+    oneLanguage: 'Descreva a aparência em chinês e em inglês: quando o Coo usa o outro idioma, só consegue ler o que você escreveu',
+    noLicense: 'Nenhuma licença informada: ninguém sabe se pode modificar ou republicar',
+    busy: 'Outro personagem ainda está sendo enviado',
+    noTitle: 'Falta o título',
+    longTitle: 'Título longo demais: no máximo 128 bytes',
+    longDescription: 'Descrição longa demais: no máximo 8000 bytes',
+    badTags: 'As tags não estão completas',
+    noCover: 'É necessária uma capa PNG, JPG ou GIF com menos de 1 MB',
   },
 
   consent: {

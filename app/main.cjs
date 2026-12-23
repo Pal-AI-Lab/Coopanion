@@ -439,10 +439,10 @@ function forward(request, url, origin) {
 
 /** The latest Coopanion release, for the update status in the settings window's title bar. */
 const RELEASE_CHECK = 'https://api.github.com/repos/Pal-AI-Lab/Coopanion/releases/latest';
-/** Images of the extension market: package icons and screenshots of the official index, and GitHub avatars. */
-const MARKET_IMAGES = ['https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/', 'https://avatars.githubusercontent.com/'];
+/** Images of the extension market (package icons and screenshots of the official index, GitHub avatars) and, in the Steam build, of Workshop items. */
+const MARKET_IMAGES = ['https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/', 'https://avatars.githubusercontent.com/', ...STEAM ? ['https://images.steamusercontent.com/'] : []];
 const isLocal = (url) => /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(url);
-/** Requests of the settings session leave the machine only for the release check and the market's images. */
+/** Requests of the settings session leave the machine only for the release check and the images of the market and the Workshop. */
 function keepRemoteOut(ses) {
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, answer) => {
     const marketImage = details.resourceType === 'image' && MARKET_IMAGES.some((prefix) => details.url.startsWith(prefix));
@@ -811,7 +811,7 @@ app.whenReady().then(() => {
     });
   }
   // figure packs from the Workshop: more pack directories for the desktop-pet World (core/companion.ts)
-  if (STEAM) core.opts.env.COOPANION_PACK_ROOTS = require('./steam.cjs').workshopPackRoots(BUILD.steamAppId, join(userData, 'logs')).join(delimiter);
+  if (STEAM) core.opts.env.COOPANION_WORKSHOP_ROOTS = require('./steam.cjs').workshopPackRoots(BUILD.steamAppId, join(userData, 'logs')).join(delimiter);
   buildTray();
   noteAutostart();
   void core.start();

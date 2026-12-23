@@ -1,0 +1,290 @@
+/**
+ * The Workshop as the settings window uses it: the embedding app's `FigureWorkshop` with answers kept for a while,
+ * the items here matched to the packs the World loaded, and packs prepared for publishing.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { cp, mkdir, mkdtemp, readFile, rm, stat, readdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, dirname, extname, join } from 'node:path';
+import type { Language } from 'cortico/core/language.ts';
+import { readTextFile } from 'cortico/core/util.ts';
+import { petText } from '../i18n/index.ts';
+import { packInfo, type PackInfo } from '../pack-info.ts';
+import { nameIn, readManifest, type FigureManifest, type FigurePack, type Names, type PackProblem } from '../packs.ts';
+import type { PublishDraft, PublishPack, WorkshopBrowse, WorkshopItemState, WorkshopListing, WorkshopPublishing, WorkshopStatus } from './api.ts';
+import { discoverShelves, votesRank, type WorkshopShelf } from './shelves.ts';
+import { WORKSHOP_PAGE, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription } from './source.ts';
+import { TAG_LIMITS, tagsIn, type TagGroup, type WorkshopTag } from './tags.ts';
+
+/** How long an answer of the Workshop is shown again without asking. */
+const KEEP_MS = 15 * 60_000;
+/** Steam's limits: a title and a description in bytes of UTF-8, and the size and types of a card's picture. */
+const TITLE_MAX = 128;
+const DESCRIPTION_MAX = 8000;
+const COVER_MAX = 1024 * 1024;
+const COVER_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif' };
+
+export interface WorkshopServiceOptions {
+  source: FigureWorkshop;
+  /** The packs as the World scans them, those of unsubscribed items included, and why packs did not load. */
+  packs(): FigurePack[];
+  problems(): PackProblem[];
+  /** The figure the pet wears. */
+  worn(): string;
+  language(): Language;
+  /** Where what the person last saw of each item, and which item each pack was published as, is kept. */
+  stateFile?: string;
+  now?(): number;
+}
+
+interface Saved { told: Record<string, string>; published: Record<string, string> }
+
+/** The Workshop's feature tags of a pack. */
+export function featureTags(m: FigureManifest): WorkshopTag[] {
+  const choice = m.axes.filter((a) => a.options.length > 1);
+  // an axis that does not say what it changes: colour when its options are given by a colour and no picture
+  const colour = (a: typeof choice[number]) => (a.kind ? a.kind === 'color' : a.options.every((o) => o.accent && !o.thumb));
+  return [
+    ...(choice.some((a) => !colour(a)) ? ['Outfits' as const] : []),
+    ...(choice.some(colour) ? ['Colours' as const] : []),
+    ...(Object.keys(m.sounds).length ? ['Sounds' as const] : []),
+    ...(m.moves.length ? ['Special Moves' as const] : []),
+    ...(m.needs.includes('windows') ? ['Window Play' as const] : []),
+  ];
+}
+
+export class WorkshopService {
+  private readonly answers = new Map<string, { at: number; value: Promise<unknown> }>();
+  /** Items unsubscribed in this run: Steam deletes their files once the app has quit. */
+  private readonly dropped = new Set<string>();
+  private publishing: WorkshopPublishing | null = null;
+  private saved: Saved | null = null;
+
+  constructor(private readonly opts: WorkshopServiceOptions) {}
+
+  private get source(): FigureWorkshop { return this.opts.source; }
+  private get t() { return petText(this.opts.language()).workshop; }
+  private now(): number { return this.opts.now?.() ?? Date.now(); }
+
+  /** Whether the person unsubscribed from `item` since the app started. */
+  isDropped(item: string | undefined): boolean {
+    return item !== undefined && this.dropped.has(item);
+  }
+
+  /** `ask`'s answer, or the one it gave under `key` within KEEP_MS; a failure is not kept. */
+  private keep<T>(key: string, ask: () => Promise<T>): Promise<T> {
+    const had = this.answers.get(key);
+    if (had && this.now() - had.at < KEEP_MS) return had.value as Promise<T>;
+    const value = ask();
+    const entry = { at: this.now(), value };
+    this.answers.set(key, entry);
+    value.catch(() => { if (this.answers.get(key) === entry) this.answers.delete(key); });
+    return value;
+  }
+
+  /** Forgets the kept answers: the person asked for the list again, or changed what is in it. */
+  refresh(): void { this.answers.clear(); }
+
+  private query(q: WorkshopQuery, mature: boolean): Promise<WorkshopListing> {
+    const asked: WorkshopQuery = { ...q, tags: [...(q.tags ?? []), ...(mature ? [] : ['Everyone'])] };
+    return this.keep(JSON.stringify(asked), () => this.source.query(asked));
+  }
+
+  /** The shelves of 发现, of items for everyone only. */
+  async discover(): Promise<{ shelves: WorkshopShelf[] }> {
+    return { shelves: await discoverShelves((q) => this.query(q, false), this.now()) };
+  }
+
+  async browse({ mature = false, subscribed, ...q }: WorkshopBrowse): Promise<WorkshopListing> {
+    if (subscribed === undefined) return this.query(q, mature);
+    const ids = (await this.source.subscriptions()).map((s) => s.id);
+    if (!subscribed) {
+      const page = await this.query(q, mature);
+      return { ...page, items: page.items.filter((i) => !ids.includes(i.id)) };
+    }
+    const text = q.text?.trim().toLowerCase();
+    const items = (ids.length ? await this.keep(`items ${[...ids].sort().join(' ')}`, () => this.source.items(ids)) : [])
+      .filter((i) => (q.tags ?? []).every((t) => i.tags.includes(t)) && (!text || `${i.title}\n${i.description}\n${i.author.name}`.toLowerCase().includes(text)));
+    // the Workshop does not sort this list: the numbers of the items do
+    const value: Record<string, (i: WorkshopItem) => number> = {
+      newest: (i) => i.created, updated: (i) => i.updated, rating: (i) => votesRank(i.votesUp, i.votesDown),
+    };
+    const by = value[q.sort] ?? ((i: WorkshopItem) => i.subscribers);
+    const from = ((q.page ?? 1) - 1) * WORKSHOP_PAGE;
+    return { items: [...items].sort((a, b) => by(b) - by(a)).slice(from, from + WORKSHOP_PAGE), total: items.length };
+  }
+
+  async item(id: string): Promise<WorkshopItem> {
+    const [item] = await this.keep(`items ${id}`, () => this.source.items([id]));
+    if (!item) throw new Error(this.t.gone);
+    return item;
+  }
+
+  mine(): Promise<WorkshopItem[]> {
+    return this.keep('mine', () => this.source.mine());
+  }
+
+  async status(): Promise<WorkshopStatus> {
+    const packs = this.opts.packs(), problems = this.opts.problems(), worn = this.opts.worn();
+    const items: WorkshopStatus['items'] = {};
+    for (const sub of await this.source.subscriptions()) {
+      // subscribed to again, on Steam's own page too
+      this.dropped.delete(sub.id);
+      items[sub.id] = this.stateOf(sub, packs, problems, worn);
+    }
+    return { items, publishing: this.publishing };
+  }
+
+  private stateOf(sub: WorkshopSubscription, packs: FigurePack[], problems: PackProblem[], worn: string): WorkshopItemState {
+    const { id: _, ...state } = sub;
+    if (sub.state !== 'ready') return state;
+    const pack = packs.find((p) => p.item === sub.id);
+    if (!pack) return { ...state, state: 'failed', problem: problems.find((p) => p.item === sub.id)?.reason ?? this.t.noPack };
+    const hash = toldHash(pack.manifest), seen = this.memory().told[sub.id];
+    if (seen === undefined) this.remember((s) => { s.told[sub.id] = hash; });
+    return { ...state, pack: pack.id, ...(pack.id === worn ? { worn: true } : {}), ...(seen !== undefined && seen !== hash ? { changed: true } : {}) };
+  }
+
+  async subscribe(id: string): Promise<void> {
+    await this.source.subscribe(id);
+    this.dropped.delete(id);
+  }
+
+  async unsubscribe(id: string): Promise<void> {
+    await this.source.unsubscribe(id);
+    this.dropped.add(id);
+    this.remember((s) => { delete s.told[id]; });
+  }
+
+  /** What the item's pack holds, read from its own files; the person has then seen what it tells the bot. */
+  async info(id: string): Promise<PackInfo> {
+    const read = readManifest(await this.source.contents(id), false, [], petText(this.opts.language()).packs);
+    if (typeof read === 'string') throw new Error(read);
+    if (this.memory().told[id] !== undefined) this.remember((s) => { s.told[id] = toldHash(read); });
+    return packInfo(read, this.opts.language(), id);
+  }
+
+  /* ---------- publishing ---------- */
+
+  /** The packs the person may publish: imported ones, not built-in ones and not other people's items. */
+  async publishable(): Promise<PublishPack[]> {
+    return Promise.all(this.opts.packs().filter((p) => !p.builtin && p.item === undefined).map(async (p): Promise<PublishPack> => {
+      const m = p.manifest, language = this.opts.language();
+      const skipped: string[] = [];
+      readManifest(p.dir, false, skipped, petText(language).packs);
+      const every = (n: Names | undefined) => [...new Set(Object.values(n ?? {}))].join(' / ');
+      const found = [every(m.series), every(m.character)].filter(Boolean);
+      const cover = await this.coverOf(p);
+      const item = this.memory().published[p.id];
+      return {
+        id: p.id, name: nameIn(m.name, language), version: m.version, bytes: await sizeOf(p.dir),
+        title: nameIn(m.name, language),
+        description: [m.summary ? nameIn(m.summary, language) : '', ...found].filter(Boolean).join('\n\n'),
+        tags: Object.values(m.tags ?? {}).flat(), features: featureTags(m),
+        cover,
+        notes: [
+          ...(m.about.zh && m.about.en ? [] : [this.t.oneLanguage]),
+          ...(m.license ? [] : [this.t.noLicense]),
+          ...skipped,
+        ],
+        ...(item === undefined ? {} : { item }),
+      };
+    }));
+  }
+
+  private async coverOf(p: FigurePack): Promise<string | null> {
+    for (const file of [p.manifest.cover, p.manifest.thumb]) {
+      const type = file ? COVER_TYPES[extname(file).toLowerCase()] : undefined;
+      if (!file || !type) continue;
+      const bytes = await readFile(join(p.dir, file)).catch(() => null);
+      if (bytes && bytes.length < COVER_MAX) return `data:${type};base64,${bytes.toString('base64')}`;
+    }
+    return null;
+  }
+
+  /** Checks `draft` and starts the upload; `status` tells how it goes. */
+  async publish(draft: PublishDraft): Promise<void> {
+    if (this.publishing?.state === 'uploading') throw new Error(this.t.busy);
+    const pack = this.opts.packs().find((p) => p.id === draft.pack && !p.builtin && p.item === undefined);
+    if (!pack) throw new Error(this.t.gone);
+    const title = draft.title.trim(), description = draft.description.trim();
+    if (!title) throw new Error(this.t.noTitle);
+    if (Buffer.byteLength(title) > TITLE_MAX) throw new Error(this.t.longTitle);
+    if (Buffer.byteLength(description) > DESCRIPTION_MAX) throw new Error(this.t.longDescription);
+    const tags = (Object.keys(TAG_LIMITS) as Array<Exclude<TagGroup, 'feature'>>).flatMap((group) => {
+      const picked = tagsIn(group, draft.tags), { min, max } = TAG_LIMITS[group];
+      if (picked.length < min || picked.length > max) throw new Error(this.t.badTags);
+      return picked;
+    });
+    const picture = /^data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+/=]+)$/.exec(draft.cover ?? '');
+    const bytes = picture ? Buffer.from(picture[2]!, 'base64') : null;
+    // an update without a picture leaves the item the one it has
+    if (bytes ? bytes.length >= COVER_MAX : draft.item === undefined || draft.cover !== undefined) throw new Error(this.t.noCover);
+
+    const state: WorkshopPublishing = { title, state: 'uploading', share: 0 };
+    this.publishing = state;
+    void (async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'figure-publish-'));
+      try {
+        const contentDir = join(dir, 'content'), previewFile = picture && join(dir, `preview.${picture[1] === 'jpeg' ? 'jpg' : picture[1]}`);
+        // hidden files (.git, .DS_Store, an editor's folder) are the author's own business
+        await mkdir(contentDir);
+        await cp(pack.dir, contentDir, { recursive: true, filter: (from) => from === pack.dir || !basename(from).startsWith('.') });
+        if (previewFile) await writeFile(previewFile, bytes!);
+        const done = await this.source.publish({
+          ...(draft.item === undefined ? {} : { item: draft.item }), contentDir, ...(previewFile ? { previewFile } : {}), title, description,
+          tags: [...tags, ...featureTags(pack.manifest)], visibility: draft.visibility, ...(draft.changeNote?.trim() ? { changeNote: draft.changeNote.trim() } : {}),
+        }, (share) => { state.share = share; });
+        this.remember((s) => { s.published[pack.id] = done.id; });
+        this.refresh();
+        Object.assign(state, done, { state: 'done', share: 1 });
+      } catch (err) {
+        Object.assign(state, { state: 'failed', problem: (err as Error).message });
+      } finally {
+        await rm(dir, { recursive: true, force: true }).catch(() => {});
+      }
+    })();
+  }
+
+  /** The person has read how the last upload ended. */
+  dismissPublishing(): void {
+    if (this.publishing?.state !== 'uploading') this.publishing = null;
+  }
+
+  /* ---------- what is remembered ---------- */
+
+  private memory(): Saved {
+    if (this.saved) return this.saved;
+    let raw: Partial<Saved> = {};
+    const file = this.opts.stateFile;
+    // nothing here is the person's work: a file that cannot be read starts over
+    if (file && existsSync(file)) try { raw = JSON.parse(readTextFile(file)) as Partial<Saved>; } catch { raw = {}; }
+    const texts = (v: unknown) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter((e): e is [string, string] => typeof e[1] === 'string'));
+    return this.saved = { told: texts(raw?.told), published: texts(raw?.published) };
+  }
+
+  private writes: Promise<unknown> = Promise.resolve();
+  private remember(change: (saved: Saved) => void): void {
+    const saved = this.memory();
+    change(saved);
+    const file = this.opts.stateFile;
+    if (!file) return;
+    const text = JSON.stringify(saved, null, 2) + '\n';
+    this.writes = this.writes.then(() => mkdir(dirname(file), { recursive: true })).then(() => writeFile(file, text)).catch(() => {});
+  }
+}
+
+/** A digest of everything `m` tells the bot. */
+const toldHash = (m: FigureManifest): string =>
+  createHash('sha256').update(JSON.stringify([m.name, m.about, m.vocab, m.moves, m.parts, m.axes.map((a) => [a.name, a.options.map((o) => o.name)])])).digest('hex').slice(0, 16);
+
+async function sizeOf(dir: string): Promise<number> {
+  let sum = 0;
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.')) continue;
+    const full = join(dir, e.name);
+    sum += e.isDirectory() ? await sizeOf(full) : (await stat(full)).size;
+  }
+  return sum;
+}

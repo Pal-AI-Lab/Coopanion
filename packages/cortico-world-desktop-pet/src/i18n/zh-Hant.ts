@@ -186,6 +186,7 @@ const zhHant: Translation<PetText> = {
     named: (name: string, about: string) => `${name}：${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id}（${min}–${max}）：${about}`,
     sep: '、',
+    item: '工作坊物品',
     version: '版本',
     format: '格式版本',
     author: '作者',
@@ -196,6 +197,19 @@ const zhHant: Translation<PetText> = {
     needs: '讀取的桌面資訊',
     needsWindows: '其他視窗的位置和大小',
     needsNothing: '無',
+  },
+
+  workshop: {
+    gone: '這個形象已經不在了',
+    noPack: '物品裡沒有形象包',
+    oneLanguage: '長相描述最好中文和英文都有：Coo 使用另一種語言時只能讀到現有的這一種',
+    noLicense: '沒有寫授權條款，別人不知道能否修改和再發布',
+    busy: '上一個形象還在上傳',
+    noTitle: '需要填寫標題',
+    longTitle: '標題太長：最多 128 位元組，約 40 個漢字',
+    longDescription: '介紹太長：最多 8000 位元組，約 2600 個漢字',
+    badTags: '標籤沒有選對',
+    noCover: '需要一張小於 1 MB 的 PNG、JPG 或 GIF 封面',
   },
 
   consent: {

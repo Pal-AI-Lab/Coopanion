@@ -1,0 +1,194 @@
+// @vitest-environment jsdom
+/** The dress page's Workshop tab against a faked desktop-pet World. The window language is set before the modules load. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+localStorage.setItem('cortico.console.language', 'zh');
+const { createConsoleUi } = await import('../console/base/ui/index.ts');
+const { Lifecycle } = await import('../console/base/lifecycle.ts');
+const { Router } = await import('../console/base/router.ts');
+const { dressPage } = await import('../console/features/dress/index.ts');
+const { disposeThemeStudio, getThemeStudio } = await import('../console/base/theme/studio.ts');
+const { S } = await import('../console/features/dress/workshop/strings.ts');
+const { S: COMMON } = await import('../console/base/ui/strings.ts');
+
+const item = (id, over = {}) => ({
+  id, title: `T${id}`, description: '', author: { id: '1', name: 'A' }, preview: null, screenshots: [], tags: ['Girl', 'Everyone'],
+  created: 1, updated: 2, subscribers: 3, votesUp: 4, votesDown: 1, bytes: 1000, url: `https://steam.test/${id}`, visibility: 'public', ...over,
+});
+const PACK = { id: 'robot', name: '机器人', version: '1.0.0', bytes: 2048, title: '机器人', description: '', tags: ['Robot'], features: ['Sounds'], cover: null, notes: [] };
+let lives, calls, world;
+
+/** Opens the dress page at `address`; `world` answers the World's methods, and may be changed as the test goes. */
+async function open(address, over = {}) {
+  calls = [];
+  world = {
+    state: () => ({ dressUrl: 'http://127.0.0.1:7797/dress', workshop: true }),
+    'workshop.status': () => ({ items: {}, publishing: null }),
+    'workshop.discover': () => ({ shelves: [{ kind: 'trend', items: [item('31')], more: { sort: 'trend' } }] }),
+    'workshop.browse': () => ({ items: [item('31'), item('32')], total: 2 }),
+    'workshop.item': ({ id }) => item(id),
+    'workshop.mine': () => [],
+    'workshop.publishable': () => [PACK],
+    ...over,
+  };
+  vi.stubGlobal('fetch', async (url, init) => {
+    const method = Object.keys(world).find((m) => decodeURIComponent(String(url)).endsWith(`/${m}`));
+    if (!method) return new Response('null');
+    const [arg] = JSON.parse(init.body ?? '{"args":[]}').args;
+    calls.push([method, arg]);
+    try { return new Response(JSON.stringify(await world[method](arg) ?? null)); }
+    catch (err) { return new Response(JSON.stringify({ error: String(err) }), { status: 500 }); }
+  });
+  window.history.replaceState(null, '', address);
+  const root = document.createElement('div');
+  document.body.append(root);
+  const lifecycle = new Lifecycle(() => {});
+  lives.push(lifecycle);
+  const ui = createConsoleUi({ memo: { get: () => null, set() {} }, overlayHost: document.body, signal: lifecycle.signal, doc: document });
+  const router = new Router({ win: window, confirmLeave: async () => false, onError: (err) => { throw err; } });
+  lifecycle.own(router.start());
+  await dressPage.mount({ ui, root, lifecycle, signal: lifecycle.signal, router, route: router.route, capabilities: {}, onError() {} });
+  const find = (sel, text) => [...root.querySelectorAll(sel)].find((el) => !el.closest('[hidden]') && (text === undefined || (el.classList.contains('ws-act') ? el.getAttribute('aria-label').split(' · ')[0] : el.textContent.trim()) === text));
+  const see = (sel, text) => vi.waitFor(() => { const el = find(sel, text); expect(el, `${sel} ${text ?? ''}`).toBeTruthy(); return el; });
+  return { root, router, find, see, asked: (method) => calls.filter(([m]) => m === method).map(([, arg]) => arg) };
+}
+beforeEach(() => {
+  lives = [];
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  HTMLElement.prototype.scrollTo = vi.fn();
+});
+afterEach(() => { lives.forEach((l) => l.dispose()); vi.unstubAllGlobals(); document.body.replaceChildren(); });
+
+describe('the dress page', () => {
+  it('has no Workshop tab when the app lends the World none, whatever the address says', async () => {
+    const p = await open('#/dress/workshop', { state: () => ({ dressUrl: 'http://127.0.0.1:7797/dress', workshop: false }) });
+    expect(p.root.querySelector('.dress-workshop').hidden).toBe(true);
+    expect(p.find('iframe').src).not.toContain('workshop=1');
+    expect(calls.map(([m]) => m)).toEqual(['state']);
+  });
+});
+
+describe('the window\'s colours on the dress page', () => {
+  it('follow the record when it changes, not while a choice made here is still being saved', async () => {
+    const record = (mode) => ({ defaultScheme: 'coo', theme: { version: 1, selectedId: 'coo', mode, customThemes: [] } });
+    let mode = 'light';
+    await open('#/dress', { theme: () => record(mode) });
+    const reads = () => calls.filter(([m]) => m === 'theme').length;
+    const next = async () => { const n = reads(); await vi.waitFor(() => expect(reads()).toBeGreaterThan(n), { timeout: 3000 }); await new Promise((ok) => setTimeout(ok, 20)); };
+    await next();
+    disposeThemeStudio();
+    getThemeStudio({ save: () => new Promise(() => {}) }).setMode('dark');
+    await next();
+    expect(getThemeStudio().snapshot().mode).toBe('dark');
+    mode = 'dark';
+    await next();
+    mode = 'light';
+    await next();
+    expect(getThemeStudio().snapshot().mode).toBe('light');
+  }, 15000);
+});
+
+describe('the Workshop', () => {
+  it('subscribes and then offers to wear the item', async () => {
+    let state;
+    const p = await open('#/dress/workshop', {
+      'workshop.status': () => ({ items: state ? { 31: { state, done: 1, total: 4 } } : {}, publishing: null }),
+      'workshop.subscribe': () => { state = 'downloading'; return world['workshop.status'](); },
+    });
+    (await p.see('.ws-act', S.subscribe)).click();
+    expect((await p.see('.ws-act', S.downloadingShare(25))).disabled).toBe(true);
+    state = 'ready';
+    await vi.waitFor(() => expect(p.find('.ws-act', S.wear)).toBeTruthy(), { timeout: 3000 });
+  });
+
+  it('lets a retry that failed the same way be tried again', async () => {
+    const p = await open('#/dress/workshop', {
+      'workshop.status': () => ({ items: { 31: { state: 'failed', done: 0, total: 0, problem: 'P' } }, publishing: null }),
+      'workshop.subscribe': () => world['workshop.status'](),
+    });
+    const retry = await p.see('.ws-act', COMMON.retry);
+    retry.click();
+    await vi.waitFor(() => { expect(p.asked('workshop.subscribe')).toHaveLength(1); expect(retry.disabled).toBe(false); });
+  });
+
+  it('does not let a state read before an action undo what the action answered', async () => {
+    let answer;
+    const slow = new Promise((ok) => { answer = ok; });
+    const p = await open('#/dress/workshop', {
+      'workshop.status': () => slow,
+      'workshop.subscribe': () => ({ items: { 31: { state: 'ready', done: 1, total: 1 } }, publishing: null }),
+    });
+    (await p.see('.ws-act', S.subscribe)).click();
+    await p.see('.ws-act', S.wear);
+    answer({ items: {}, publishing: null });
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(p.find('.ws-act', S.wear)).toBeTruthy();
+  });
+
+  it('asks for one tag of a group at a time, and for features together', async () => {
+    const p = await open('#/dress/workshop?section=all');
+    for (const tag of ['Girl', 'Robot', 'Sounds', 'Outfits']) {
+      (await p.see('button', S.tags[tag])).click();
+      await vi.waitFor(() => expect(p.find('button', S.tags[tag]).getAttribute('aria-pressed')).toBe('true'));
+    }
+    await vi.waitFor(() => expect(p.asked('workshop.browse').at(-1).tags).toEqual(['Robot', 'Outfits', 'Sounds']));
+    expect(p.router.route.query).toMatchObject({ section: 'all' });
+  });
+
+  it('names what is picked over the list, and drops one or all of it there', async () => {
+    const p = await open('#/dress/workshop?section=all&tag=Robot,Pixel&subscribed=no');
+    const chosen = () => [...p.root.querySelectorAll('.extension-active-item')].map((b) => b.textContent);
+    await vi.waitFor(() => expect(chosen()).toEqual([S.notSubscribed, S.tags.Robot, S.tags.Pixel]));
+    p.find('.extension-active-item', S.tags.Pixel).click();
+    await vi.waitFor(() => expect(chosen()).toEqual([S.notSubscribed, S.tags.Robot]));
+    p.find('.extension-active-filters .sf-more').click();
+    await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'all' }));
+    expect(p.root.querySelector('.extension-active-filters').hidden).toBe(true);
+  });
+
+  it('opens the others with a tag from an item\'s page', async () => {
+    const p = await open('#/dress/workshop?item=31');
+    (await p.see('.ws-detail .extension-tag', S.tags.Girl)).click();
+    await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'all', tag: 'Girl' }));
+  });
+
+  it('says why a list did not come, and reads it again', async () => {
+    let down = true;
+    const p = await open('#/dress/workshop?section=all', { 'workshop.browse': () => { if (down) throw new Error('offline'); return { items: [item('31')], total: 1 }; } });
+    await vi.waitFor(() => expect(p.root.querySelector('.ws-foot').textContent).toBe(`offline${COMMON.retry}`));
+    down = false;
+    p.find('button', COMMON.retry).click();
+    await p.see('.ws-card');
+  });
+
+  it('publishes once what Steam needs is there, and keeps an unsent form from being left', async () => {
+    const p = await open('#/dress/workshop?section=mine&publish=robot', {
+      'workshop.publishable': () => [{ ...PACK, cover: 'data:image/png;base64,AA==' }],
+      'workshop.publish': () => ({ items: {}, publishing: { title: '机器人', state: 'uploading', share: 0 } }),
+    });
+    const send = await p.see('button', S.send);
+    expect(send.disabled).toBe(true);
+    for (const tag of ['Cartoon', 'Original']) p.find('.ws-pick button', S.tags[tag]).click();
+    expect(send.disabled).toBe(false);
+    p.router.navigate(['dress', 'workshop'], {});
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(p.router.route.query.publish).toBe('robot');
+    send.click();
+    await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'mine' }));
+    expect(p.asked('workshop.publish')).toEqual([{ pack: 'robot', title: '机器人', description: '', tags: expect.arrayContaining(['Robot', 'Cartoon', 'Original', 'Everyone']), visibility: 'private', cover: 'data:image/png;base64,AA==' }]);
+  });
+
+  it('lists the person\'s items again each time the section is entered, not when a sheet over it closes', async () => {
+    const p = await open('#/dress/workshop?section=mine', { 'workshop.mine': () => [item('31', { visibility: 'private' })] });
+    (await p.see('.ws-mine-row .sf-lockup-main')).click();
+    await vi.waitFor(() => expect(p.router.route.query.item).toBe('31'));
+    p.router.navigate(['dress', 'workshop'], { section: 'mine' });
+    await vi.waitFor(() => expect(p.router.route.query.item).toBeUndefined());
+    expect(p.asked('workshop.mine')).toHaveLength(1);
+    p.router.navigate(['dress', 'workshop'], {});
+    await p.see('.sf-discover .ws-card');
+    p.router.navigate(['dress', 'workshop'], { section: 'mine' });
+    await vi.waitFor(() => expect(p.asked('workshop.mine')).toHaveLength(2));
+  });
+});

@@ -1,9 +1,89 @@
-/* 「装扮」: both tabs fill the page. */
+/* 「装扮」: both tabs fill the page; the Workshop (workshop/) wears the extension market's looks (storefront.css, console/styles.css). */
 .featureslot-dress{scrollbar-gutter:auto;padding:0}
 .featureslot-dress>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + 10px));margin-bottom:0}
 .dress-mine,.dress-workshop{--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));display:flex;flex:1;flex-direction:column;max-width:none;padding-top:16px}
 /* 28px wider than the content on both sides, where the page keeps its shelf's arrows (packages/cortico-world-desktop-pet/web/dress.css main) */
 .companion-dressframe{flex:0 1 clamp(600px,74vh,790px);width:calc(100% + 56px);margin-inline:-28px;min-height:0;border:0;background:transparent}
-.dress-workshop{min-height:0;align-items:center;justify-content:center}
+.dress-workshop{position:relative;min-height:0;container:console-content/inline-size}
+.dress-workshop>.ws-sheet{top:0}
 /* a window too low for the stage, its picker and the shelf scrolls */
 .dress-mine{container:console-content/inline-size;min-height:560px;padding-inline:var(--world-inset);padding-bottom:24px}
+
+/* An item: a square picture, as Steam's cards are, over its name and button */
+.ws-card .sf-tile-img{aspect-ratio:1}
+.ws-card .sf-tile-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:10px 10px 10px 12px}
+.ws-card .sf-lockup-text{display:contents}
+.ws-card .sf-lockup-name{grid-column:1/-1}
+.ws-act.extension-get{--spinner:32px;position:static;flex:none;width:32px;height:32px;margin:0;pointer-events:auto}
+.ws-act .icon{width:16px;height:16px}
+.ws-act[data-act=wear],.ws-act[data-act=wear]:hover{background:var(--accent);color:var(--on-fill)}
+.ws-act[data-act=failed],.ws-act[data-act=failed]:hover:not(:disabled){background:color-mix(in srgb,var(--danger) 8%,transparent);color:var(--danger)}
+.sf-lockup>.ws-act{margin-left:auto}
+/* How far a download is: the spinner's ring, filled that far */
+@property --ws-share{syntax:'<percentage>';inherits:false;initial-value:0%}
+.ws-share{width:var(--spinner);height:var(--spinner);border-radius:50%;background:conic-gradient(var(--accent) var(--ws-share),color-mix(in srgb,var(--accent) 14%,transparent) 0);mask:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));transition:--ws-share var(--motion-slow) linear}
+.ws-row-img{flex:none;width:44px;height:44px;border-radius:var(--radius-md)}
+.ws-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}
+.ws-bone{aspect-ratio:7/10;border-radius:var(--radius-lg)}
+/* 发现: four large cards to a view, or six small ones; the ranking close together, all of it in one view */
+.ws-small .sf-shelf-row{--shelf-cols:6;--gap:12px}
+.ws-chart .sf-shelf-row{--shelf-cols:4}
+.ws-chart .sf-lockup{gap:8px;padding:6px 0}
+.ws-large .sf-tile-foot{padding:12px 12px 12px 16px}
+.ws-large .ws-bone{aspect-ratio:4/5}
+@container sf-discover (max-width:960px){.ws-large .sf-shelf-row{--shelf-cols:4}.ws-chart .sf-shelf-row{--shelf-cols:3}}
+@container sf-discover (max-width:720px){.ws-large .sf-shelf-row{--shelf-cols:3}.ws-small .sf-shelf-row{--shelf-cols:4}.ws-chart .sf-shelf-row{--shelf-cols:2}}
+@container sf-discover (max-width:560px){.ws-large .sf-shelf-row{--shelf-cols:2}.ws-small .sf-shelf-row{--shelf-cols:3}}
+
+/* 全部 */
+.dress-workshop .world-catalog-filters .check{padding:0 10px}
+
+/* An item's page: the market's (.extension-detail-page), with its picture in the icon's place */
+.ws-detail-head{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) auto;gap:24px;align-items:center}
+.ws-detail-img{aspect-ratio:1;border-radius:var(--radius-xl)}
+.ws-author{margin:6px 0 0;font-size:var(--text-detail);color:var(--ink-dim)}
+/* the link follows the title's last word */
+.ws-detail-title{line-height:1.3;word-spacing:10px}
+.ws-detail-title>*{word-spacing:normal}
+.ws-detail-title>h1{display:inline}
+.ws-detail-title>a{font-size:var(--text-detail);white-space:nowrap}
+.ws-detail-text .msgline{margin:10px 0 0}
+.ws-detail-head>.extension-detail-control{align-items:center}
+.ws-description{margin:0;white-space:pre-wrap;color:var(--ink)}
+/* 技术信息: laid out as the market's (.extension-page-technical), what is picked in a frame */
+.ws-tech-title>.pill{margin-left:10px;vertical-align:3px}
+.ws-tech-about{display:inline-grid;margin-left:8px;vertical-align:-1px;color:var(--ink-dim)}
+.ws-tech-about[hidden]{display:none}
+.ws-tech-about:hover{color:var(--ink)}
+.ws-tech-about .icon{width:16px;height:16px}
+.ws-tech-tabs{min-width:0;max-width:100%}
+.ws-tech-tabs>.segwrap{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.ws-tech-tabs>.sf-edge-arrow{height:32px;margin-top:-16px}
+.ws-tech-frame{padding:8px 16px;border:1px solid var(--line);border-radius:var(--radius-lg)}
+.ws-tech-frame>ul{margin:0;padding:0;list-style:none;font-size:var(--text-detail);line-height:1.65;color:var(--ink)}
+.ws-tech-frame li{padding:4px 0;overflow-wrap:anywhere}
+
+/* 我发布的 and the publishing form */
+.ws-upload{margin-bottom:20px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--sheet)}
+.ws-upload[hidden]{display:none}
+.ws-upload .progress{margin:0}
+.ws-total{margin:0;font-size:12px;color:var(--ink-dim)}
+.ws-mine{display:grid;gap:4px}
+.ws-mine>.ws-bone{height:64px;aspect-ratio:auto}
+.ws-mine-row{display:flex;align-items:center;gap:12px;padding:10px 0}
+.ws-mine-row+.ws-mine-row{border-top:1px solid var(--line)}
+.ws-form{display:grid;gap:20px}
+.ws-form-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:32px;align-items:start}
+.ws-form-fields>.btn{margin-top:12px}
+.ws-form-side{position:sticky;top:0;display:grid;gap:10px;justify-items:start}
+.ws-form-side>.fieldrow{width:100%}
+.ws-form-side>.field-note{margin:0}
+.ws-notes{padding-left:0}
+.ws-pick{min-width:0;padding:0;border:0}
+.ws-pick>legend{padding:0}
+.ws-pick>.world-catalog-categories{flex-wrap:wrap}
+@container console-content (max-width:720px){
+  .ws-form-layout{grid-template-columns:minmax(0,1fr)}
+  .ws-detail-head{grid-template-columns:120px minmax(0,1fr) auto;gap:16px}
+  .ws-form-side{position:static;max-width:260px}
+}

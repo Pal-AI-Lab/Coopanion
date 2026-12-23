@@ -50,7 +50,7 @@
  */
 import { readdirSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { BotDefinition } from 'cortico/bot.ts';
 import { createBot } from 'cortico/bot.ts';
 import { announceDataDir, consumeBootFlags } from 'cortico/boot.ts';
@@ -68,7 +68,7 @@ import { providerModules, registerProviderModules } from 'cortico/providers/regi
 import { withWorlds, type WorldDefinition, type WorldSection } from 'cortico/world.ts';
 import { InstanceLockedError } from 'cortico/core/instance-lock.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
-import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialogHandle } from 'cortico-world-desktop-pet';
+import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type FigureWorkshop, type PetDialogHandle } from 'cortico-world-desktop-pet';
 import COO, { CHATGPT, moveChatGPTAccounts, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
 import { isBuiltinPackage } from './builtin-list.ts';
 import { installBuiltinPackages } from './builtin-packages.ts';
@@ -434,14 +434,18 @@ export async function main(): Promise<void> {
   };
   /** The app language as the live config has it, Chinese before the config is loaded. */
   const language = () => appLanguage(config?.language);
-  /** Figure pack directories besides the data directory's `figures/`, from the main process (the Steam Workshop's, app/steam.cjs). */
-  const packRoots = (process.env.COOPANION_PACK_ROOTS ?? '').split(delimiter).filter(Boolean);
+  /** The Steam Workshop's content folders, from the main process (app/steam.cjs). */
+  const workshopRoots = (process.env.COOPANION_WORKSHOP_ROOTS ?? '').split(delimiter).filter(Boolean);
+  /** The module whose `createWorkshop()` gives the 创意工坊 page its Workshop (docs/STEAM.md); without one there is no such page. */
+  const workshopModule = process.env.COOPANION_WORKSHOP_MODULE;
+  const workshop = workshopModule ? ((await import(pathToFileURL(workshopModule).href)) as { createWorkshop(): FigureWorkshop }).createWorkshop() : undefined;
   const home = deploymentRoot();
   const deployDir = join(home, DEPLOYMENT);
   const DESKTOP_PET = desktopPetDefinition({
     // `displayName` of the live config: a rename reaches the menu header, the chat page and computer use's question without a restart
     botName: () => config?.displayName ?? DISPLAY_NAME,
-    packRoots: () => packRoots,
+    workshopRoots: () => workshopRoots,
+    workshop,
     describeTool: petToolDescriber(language),
     // the menu's header lends pause/resume, settings and quit; its dress tile opens the settings window's dress page, the 「我的 World」 hover button its World list, the typing bubble's expand button its chat page
     controls: {
@@ -551,7 +555,7 @@ export async function main(): Promise<void> {
   });
   announceDataDir(loaded.dataDir);
   refreshFigureSchemes(deployDir, getByPath(loaded.config as unknown as Record<string, unknown>, 'worlds.desktop-pet.skin') as { figure?: string; scheme?: string } | undefined,
-    figurePacks([join(loaded.dataDir, 'figures'), ...packRoots]).packs, language());
+    figurePacks([join(loaded.dataDir, 'figures')], language(), workshopRoots).packs, language());
   consumeBootFlags(loaded.dataDir);
 
   const bot = createBot(loaded, definition, { extensions });

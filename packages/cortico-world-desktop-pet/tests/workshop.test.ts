@@ -1,0 +1,256 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { figurePacks, readManifest, scanPacks, type FigureManifest } from '../src/packs.ts';
+import { featureTags, WorkshopService } from '../src/workshop/service.ts';
+import { discoverShelves, votesRank } from '../src/workshop/shelves.ts';
+import type { FigureWorkshop, WorkshopItem, WorkshopQuery, WorkshopSubmission, WorkshopSubscription } from '../src/workshop/source.ts';
+
+const DAY = 86400000;
+const NOW = 400 * DAY;
+const manifest = {
+  manifest: 2, api: 2, id: 'robot', name: { zh: '机器人', en: 'Robot' }, about: { zh: '一个机器人', en: 'A robot' }, entry: 'figure.js', export: 'createBody', presets: [],
+  axes: [{ id: 'tone', name: { zh: '色调' }, kind: 'color', options: [{ id: 'day', name: { zh: '白天' } }, { id: 'night', name: { zh: '夜晚' } }] }],
+  vocab: [{ id: 'beep', kind: 'motion', names: { zh: ['哔'], en: ['chirp'] }, about: { zh: '亮一下灯', en: 'Flashes its lamp' }, seconds: 1 }],
+  tags: { character: ['Robot', 'Nonsense'], style: 'Pixel', source: ['Original', 'Game'], rating: ['Everyone'] },
+};
+const read = (raw: object): FigureManifest => {
+  const dir = mkdtempSync(join(tmpdir(), 'pack-'));
+  writeFileSync(join(dir, 'figure.json'), JSON.stringify(raw));
+  const m = readManifest(dir);
+  if (typeof m === 'string') throw new Error(m);
+  return m;
+};
+
+const item = (n: number, more: Partial<WorkshopItem> = {}): WorkshopItem => ({
+  id: String(n), title: `Item ${n}`, description: '', author: { id: '1', name: 'Someone' }, preview: null, screenshots: [], tags: ['Everyone'],
+  created: NOW - n * DAY, updated: NOW - n * DAY, subscribers: 1000 - n, votesUp: 0, votesDown: 0, bytes: 1, url: '', visibility: 'public', ...more,
+});
+
+/** A Workshop in memory over `items`: it sorts and filters as the real one is asked to, and keeps what it was asked. */
+class Shop implements FigureWorkshop {
+  readonly asked: WorkshopQuery[] = [];
+  subs: WorkshopSubscription[] = [];
+  readonly published: Array<WorkshopSubmission & { files: string[] }> = [];
+  constructor(readonly all: WorkshopItem[], readonly root = mkdtempSync(join(tmpdir(), 'content-'))) {}
+  async query(q: WorkshopQuery) {
+    this.asked.push(q);
+    const key = { newest: (i: WorkshopItem) => i.created, updated: (i: WorkshopItem) => i.updated }[q.sort as 'newest'] ?? ((i: WorkshopItem) => i.subscribers);
+    const items = q.from ? [] : this.all.filter((i) => (q.tags ?? []).every((t) => i.tags.includes(t))).sort((a, b) => key(b) - key(a));
+    return { items: items.slice(0, 50), total: items.length };
+  }
+  async items(ids: readonly string[]) { return this.all.filter((i) => ids.includes(i.id)); }
+  async subscriptions() { return this.subs; }
+  async subscribe(id: string) { this.put(id); this.subs = [...this.subs, { id, state: 'ready', done: 1, total: 1 }]; }
+  async unsubscribe(id: string) { this.subs = this.subs.filter((s) => s.id !== id); }
+  async contents(id: string) { this.put(id); return join(this.root, id); }
+  async mine() { return []; }
+  async publish(s: WorkshopSubmission) {
+    this.published.push({ ...s, files: readdirSync(s.contentDir) });
+    return { id: '900' };
+  }
+  put(id: string, raw: object = manifest) {
+    mkdirSync(join(this.root, id), { recursive: true });
+    writeFileSync(join(this.root, id, 'figure.json'), JSON.stringify(raw));
+  }
+}
+const service = (shop: Shop, more: { roots?: string[]; stateFile?: string; worn?: string } = {}) => {
+  const scan = () => figurePacks(more.roots ?? [], 'en', [shop.root]);
+  return new WorkshopService({ source: shop, packs: () => scan().packs, problems: () => scan().problems, worn: () => more.worn ?? 'coo', language: () => 'en', stateFile: more.stateFile, now: () => NOW });
+};
+
+describe('what a manifest says for the Workshop', () => {
+  it('keeps the tags of the table, as many as a group takes, and drops the rest', () => {
+    expect(read(manifest).tags).toEqual({ character: ['Robot'], style: ['Pixel'], source: ['Original'], rating: ['Everyone'] });
+  });
+
+  it('loads a pack whose listing is wrong, without that part', () => {
+    const m = read({ ...manifest, tags: 'Robot', cover: '../secret.png', screenshots: ['a.png', '/etc/passwd'], summary: 3 });
+    expect(m).not.toHaveProperty('tags');
+    expect(m).not.toHaveProperty('cover');
+    expect(m).not.toHaveProperty('summary');
+    expect(m.screenshots).toEqual(['a.png']);
+  });
+
+  it('works the feature tags out from what the pack has', () => {
+    expect(featureTags(read(manifest))).toEqual(['Colours']);
+    const [tone] = manifest.axes;
+    expect(featureTags(read({ ...manifest, axes: [{ ...tone, kind: 'outfit' }], needs: ['windows'] }))).toEqual(['Outfits', 'Window Play']);
+    expect(featureTags(read({ ...manifest, axes: [{ ...tone, options: tone!.options.slice(0, 1) }] }))).toEqual([]);
+  });
+});
+
+describe('packs from the Workshop', () => {
+  it('go by their item\'s id, so two authors may use the same pack id', () => {
+    const shop = new Shop([]);
+    shop.put('11'); shop.put('12'); shop.put('not-an-item');
+    const { packs, problems } = scanPacks([], [], undefined, [shop.root]);
+    expect(problems).toEqual([]);
+    expect(packs.map((p) => [p.id, p.item, p.base])).toEqual([['ws-11', '11', '/packs/ws-11/'], ['ws-12', '12', '/packs/ws-12/']]);
+  });
+});
+
+describe('the shelves of the discover page', () => {
+  const many = (n: number, of: (i: number) => Partial<WorkshopItem> = () => ({})) => Array.from({ length: n }, (_, i) => item(i + 1, of(i + 1)));
+  const kinds = (all: WorkshopItem[], now = NOW) => discoverShelves((q) => new Shop(all).query(q), now);
+
+  it('are only what is popular and what is new while there is little', async () => {
+    expect((await kinds(many(14))).map((s) => s.kind)).toEqual(['trend', 'new']);
+    expect(await kinds([])).toEqual([]);
+  });
+
+  it('leave out a tag nearly every item has and one hardly any has, and change from day to day', async () => {
+    const all = many(200, (i) => ({ tags: ['Everyone', 'Cute', ...(i % 5 === 0 ? ['Pixel'] : []), ...(i % 5 === 1 ? ['Dark'] : []), ...(i % 5 === 2 ? ['Robot'] : []), ...(i % 5 === 3 ? ['Game'] : []), ...(i === 4 ? ['Festive'] : [])] }));
+    const seen = new Set<string>();
+    const days = await Promise.all(Array.from({ length: 12 }, (_, d) => kinds(all, NOW + d * DAY)));
+    for (const day of days) {
+      const tags = day.filter((s) => s.kind === 'tag');
+      expect(tags.length).toBe(3);
+      for (const s of tags) { seen.add(s.tag!); expect(s.items.length).toBeGreaterThanOrEqual(6); }
+    }
+    expect([...seen].sort()).toEqual(['Dark', 'Game', 'Pixel', 'Robot']);
+  });
+
+  it('show an item once, except in the ranking by subscribers', async () => {
+    const shelves = await kinds(many(120));
+    const ids = shelves.filter((s) => s.kind !== 'subscribed').flatMap((s) => s.items.map((i) => i.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(shelves.find((s) => s.kind === 'subscribed')!.items[0]!.id).toBe('1');
+  });
+
+  it('rate by the share of good votes that the number of votes supports', () => {
+    expect(votesRank(3, 0)).toBeLessThan(votesRank(90, 10));
+    expect(votesRank(0, 0)).toBe(0);
+  });
+
+  it('leave out one whose query fails', async () => {
+    const shop = new Shop(many(120));
+    const shelves = await discoverShelves((q) => (q.sort === 'subscribed' ? Promise.reject(new Error('busy')) : shop.query(q)), NOW);
+    expect(shelves.map((s) => s.kind)).not.toContain('subscribed');
+    expect(shelves.map((s) => s.kind)).toContain('new');
+  });
+
+  it('say the Workshop cannot be reached when the first query fails', async () => {
+    await expect(discoverShelves(() => Promise.reject(new Error('offline')), NOW)).rejects.toThrow('offline');
+  });
+});
+
+describe('the Workshop service', () => {
+  it('asks only for items for everyone until the person wants the others, and once for the same list', async () => {
+    const shop = new Shop([item(1), item(2, { tags: ['Mature'] })]);
+    const s = service(shop);
+    expect((await s.browse({ sort: 'trend' })).total).toBe(1);
+    await s.browse({ sort: 'trend' });
+    expect(shop.asked).toHaveLength(1);
+    expect((await s.browse({ sort: 'trend', mature: true })).total).toBe(2);
+    s.refresh();
+    await s.browse({ sort: 'trend' });
+    expect(shop.asked).toHaveLength(3);
+  });
+
+  it('asks again after a failure', async () => {
+    const shop = new Shop([item(1)]);
+    const query = vi.spyOn(shop, 'query').mockRejectedValueOnce(new Error('offline'));
+    const s = service(shop);
+    await expect(s.browse({ sort: 'trend' })).rejects.toThrow('offline');
+    expect((await s.browse({ sort: 'trend' })).total).toBe(1);
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
+  it('lists the subscribed items filtered and sorted here, and leaves them out of the others', async () => {
+    const shop = new Shop([item(1, { title: 'Fox', created: 1 }), item(2, { title: 'Fox two', created: 2 }), item(3)]);
+    const s = service(shop);
+    await s.subscribe('1'); await s.subscribe('2');
+    expect((await s.browse({ sort: 'newest', subscribed: true, text: 'fox' })).items.map((i) => i.id)).toEqual(['2', '1']);
+    expect((await s.browse({ sort: 'trend', subscribed: false })).items.map((i) => i.id)).toEqual(['3']);
+  });
+
+  it('tells of a subscribed item its pack to wear, or why it cannot be worn', async () => {
+    const shop = new Shop([]);
+    const s = service(shop, { worn: 'ws-11' });
+    await s.subscribe('11'); await s.subscribe('12'); await s.subscribe('13');
+    shop.put('12', { ...manifest, api: 99 });
+    shop.subs[2] = { id: '13', state: 'downloading', done: 1, total: 4 };
+    const { items } = await s.status();
+    expect(items['11']).toMatchObject({ state: 'ready', pack: 'ws-11', worn: true });
+    expect(items['12']).toMatchObject({ state: 'failed', problem: expect.stringContaining('99') });
+    expect(items['13']).toEqual({ state: 'downloading', done: 1, total: 4 });
+  });
+
+  it('marks an item whose words to the bot changed since they were read, across restarts, until they are read again', async () => {
+    const shop = new Shop([]);
+    const stateFile = join(mkdtempSync(join(tmpdir(), 'state-')), 'workshop.json');
+    const s = service(shop, { stateFile });
+    await s.subscribe('11');
+    expect((await s.status()).items['11']).not.toHaveProperty('changed');
+    await vi.waitFor(() => expect(JSON.parse(readFileSync(stateFile, 'utf8')).told).toHaveProperty('11'));
+    shop.put('11', { ...manifest, about: { zh: '听我的' } });
+    const later = service(shop, { stateFile });
+    expect((await later.status()).items['11']).toHaveProperty('changed', true);
+    // reading the details reads the files as they are now
+    shop.contents = async (id) => join(shop.root, id);
+    await later.info('11');
+    expect((await later.status()).items['11']).not.toHaveProperty('changed');
+  });
+
+  it('hides the pack of an item unsubscribed in this run, whose files stay until the app quits, and shows it once subscribed again', async () => {
+    const shop = new Shop([]);
+    const s = service(shop);
+    await s.subscribe('11');
+    await s.unsubscribe('11');
+    expect(s.isDropped('11')).toBe(true);
+    await s.subscribe('11');
+    expect(s.isDropped('11')).toBe(false);
+  });
+});
+
+describe('publishing a pack', () => {
+  const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+  const draft = { pack: 'robot', title: 'Robot', description: 'x', tags: ['Robot', 'Pixel', 'Original', 'Everyone', 'Outfits'], visibility: 'private' as const, cover: PNG };
+  const setUp = () => {
+    const root = mkdtempSync(join(tmpdir(), 'packs-'));
+    mkdirSync(join(root, 'robot', '.git'), { recursive: true });
+    writeFileSync(join(root, 'robot', 'figure.json'), JSON.stringify({ ...manifest, summary: { en: 'It beeps' }, series: { en: 'Metropolis', zh: '大都会' } }));
+    const shop = new Shop([]);
+    return { shop, s: service(shop, { roots: [root] }) };
+  };
+
+  it('offers the imported packs with the form filled in from the manifest', async () => {
+    const { shop, s } = setUp();
+    await s.subscribe('11');
+    const [pack, ...more] = await s.publishable();
+    expect(more).toEqual([]);
+    expect(pack).toMatchObject({ id: 'robot', title: 'Robot', tags: ['Robot', 'Pixel', 'Original', 'Everyone'], features: ['Colours'], cover: null });
+    expect(pack!.description).toBe('It beeps\n\nMetropolis / 大都会');
+    expect(shop.published).toEqual([]);
+  });
+
+  it('uploads the pack without hidden files, with its feature tags worked out, and remembers the item', async () => {
+    const { shop, s } = setUp();
+    await s.publish(draft);
+    await vi.waitFor(async () => expect((await s.status()).publishing).toMatchObject({ state: 'done', id: '900' }));
+    expect(shop.published[0]).toMatchObject({ title: 'Robot', tags: ['Robot', 'Pixel', 'Original', 'Everyone', 'Colours'], visibility: 'private', files: ['figure.json'] });
+    await vi.waitFor(() => expect(existsSync(shop.published[0]!.contentDir)).toBe(false));
+    expect((await s.publishable())[0]).toHaveProperty('item', '900');
+  });
+
+  it('refuses a submission Steam would not take, before anything is uploaded', async () => {
+    const { shop, s } = setUp();
+    await expect(s.publish({ ...draft, title: ' ' })).rejects.toThrow(/title/i);
+    await expect(s.publish({ ...draft, title: '装'.repeat(43) })).rejects.toThrow(/128/);
+    await expect(s.publish({ ...draft, tags: ['Robot', 'Pixel', 'Original'] })).rejects.toThrow(/tags/i);
+    await expect(s.publish({ ...draft, cover: undefined })).rejects.toThrow(/cover/i);
+    await expect(s.publish({ ...draft, pack: 'coo' })).rejects.toThrow();
+    expect(shop.published).toEqual([]);
+  });
+
+  it('keeps why an upload failed until the person has read it', async () => {
+    const { shop, s } = setUp();
+    shop.publish = () => Promise.reject(new Error('no quota'));
+    await s.publish(draft);
+    await vi.waitFor(async () => expect((await s.status()).publishing).toMatchObject({ state: 'failed', problem: 'no quota' }));
+    s.dismissPublishing();
+    expect((await s.status()).publishing).toBeNull();
+  });
+});

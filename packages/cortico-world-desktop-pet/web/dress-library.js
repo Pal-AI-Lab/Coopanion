@@ -5,18 +5,21 @@
 import { matchesText } from './search.js';
 import { button, node, quietButton, textButton } from './dress-parts.js';
 import { cooPicture } from './dress-slots.js';
+import { removeWords } from './dress-import.js';
 import { language, nameIn, t } from './i18n.js';
 import { ICONS } from './ui.js';
 
 /** From how many figures on the library has a search field. */
 const SEARCH_FROM = 12;
 /** The sources the list can be narrowed to; the built-in figures are under 「全部」 only. */
-const SOURCES = ['imported'];
+const SOURCES = ['imported', 'workshop'];
+const fromWorkshop = (p) => p.source === 'workshop';
 
 /**
  * `page`: { packs(), status(), skin() (the draft's), worn() (the id of the figure the pet wears), tryOn(pack), import(),
- * remove(pack), redraw(), reshape(change) (runs a change of what the panel shows and eases it to its new height), opened()
- * (the page of one figure took the list's place) }.
+ * remove(pack), host (what the settings window around the page can show, appearance.js `hostWorkshop`; null without one), redraw(),
+ * reshape(change) (runs a change of what the panel shows and eases it to its new height), opened() (the page of one figure took
+ * the list's place) }.
  */
 export function createLibrary(page) {
   /** `source`: the one of SOURCES the list shows alone, or null. */
@@ -49,6 +52,13 @@ export function createLibrary(page) {
     page.redraw();
   }
 
+  /** The mark on a figure from the Workshop, which opens the item's page where the settings window can show it. */
+  function workshopMark(item) {
+    const mark = page.host ? quietButton('tile-act at-foot', t('library.openItem'), () => page.host.item(item)) : node('span', 'tile-act at-foot');
+    mark.innerHTML = ICONS.steam;
+    return mark;
+  }
+
   function card(pack) {
     const box = node('div', 'figure-card');
     const b = textButton('tile figure', '', () => page.tryOn(pack));
@@ -65,6 +75,7 @@ export function createLibrary(page) {
     const more = quietButton('tile-act at-top', t('library.details', { name }), () => show(pack));
     more.innerHTML = ICONS.info;
     box.append(b, more);
+    if (fromWorkshop(pack)) box.append(workshopMark(pack.item));
     return box;
   }
 
@@ -79,6 +90,7 @@ export function createLibrary(page) {
     b.append(picture({ base: '', thumb: p.thumb }), node('span', 'tile-name', name));
     const box = node('div', 'figure-card');
     box.append(b);
+    if (fromWorkshop(p)) box.append(workshopMark(p.dir));
     return box;
   }
 
@@ -154,7 +166,9 @@ export function createLibrary(page) {
     const title = text.appendChild(node('div', 'figure-detail-title')), acts = node('div', 'figure-detail-acts');
     title.append(node('h2', '', nameIn(pack.name)), acts);
     const act = (icon, label, go, cls = '') => { const b = button(`tile-act ${cls}`, label, go); b.innerHTML = icon; acts.append(b); };
-    if (pack.removable) act(ICONS.trash, t('remove.go'), () => page.remove(pack), 'danger');
+    if (pack.item && page.host) act(ICONS.steam, t('library.openItem'), () => page.host.item(pack.item));
+    if (pack.source === 'imported' && page.host) act(ICONS.upload, t('library.publish'), () => page.host.publish(pack.id));
+    if (pack.removable) act(ICONS.trash, t(`${removeWords(pack)}.go`), () => page.remove(pack), 'danger');
     text.append(node('p', 'tile-note', [pack.author, pack.version].filter(Boolean).join(' · ')));
     if (pack.summary) text.append(node('p', 'figure-detail-summary', nameIn(pack.summary)));
     const facts = node('dl', 'facts');

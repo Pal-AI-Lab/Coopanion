@@ -122,7 +122,7 @@ describe('figure import confirmation', () => {
   });
 
   it('provides the replacement and uninstall prompts in every app language', async () => {
-    const keys = ['import.replaceTitle', 'import.replaceText', 'import.replace', ...['title', 'lead', 'go', 'failed'].map((k) => `remove.${k}`)];
+    const keys = ['import.replaceTitle', 'import.replaceText', 'import.replace', ...['remove', 'unsubscribe'].flatMap((what) => ['title', 'lead', 'go', 'failed'].map((k) => `${what}.${k}`))];
     for (const language of LANGUAGES) {
       const { default: text } = await import(`../packages/cortico-world-desktop-pet/web/i18n/${language}.js`);
       for (const key of keys) expect(text[key], `${language}: ${key}`).toEqual(expect.any(String));

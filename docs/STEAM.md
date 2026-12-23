@@ -84,9 +84,24 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 
 ## 创意工坊里的形象包
 
-物品根目录就是一个形象包的目录，`figure.json` 必须在根目录下。Steam 把每个已订阅物品放在应用所在 Steam 库的 `steamapps/workshop/content/<App ID>/<物品 ID>/`，应用把这个目录当作形象包目录之一，规则和数据目录下的 `figures/` 相同：内置包的 id 优先，`coo` 只能是内置的。
+物品根目录就是一个形象包的目录，`figure.json` 必须在根目录下。Steam 把每个已订阅物品放在应用所在 Steam 库的 `steamapps/workshop/content/<App ID>/<物品 ID>/`，主进程经 `COOPANION_WORKSHOP_ROOTS` 把它交给 Core（多个目录用系统的路径分隔符隔开）。物品目录名是物品 ID，这里的包在应用里的 id 是 `ws-<物品 ID>`，不看 `figure.json` 的 `id`。
 
-用 SteamCMD 发布或更新一个物品，先写一个 vdf 文件（路径都要写绝对路径）：
+### 接入设置窗口的「创意工坊」（未完成）
+
+设置窗口「装扮」页的「创意工坊」已经做好，接口是 `packages/cortico-world-desktop-pet/src/workshop/source.ts` 的 `FigureWorkshop`：查询、订阅、取消订阅、下载进度、读物品文件、发布。现在还没有 Steam 的实现，Steam 版也不显示这一栏。接入时：
+
+1. 写一个模块，导出 `createWorkshop(): FigureWorkshop`，用 steamworks.js 实现。
+2. 主进程在 `COOPANION_WORKSHOP_ROOTS` 旁边设 `COOPANION_WORKSHOP_MODULE`，值是这个模块的绝对路径；Core 启动时加载它（`core/companion.ts`）。
+3. 在 Steamworks 后台按 `src/workshop/tags.ts` 建标签，名字用那里的英文名。
+4. 用真实的 App ID 核对：查询的频率限制、`DownloadItem` 对没订阅物品是否可用、标题和介绍的长度限制、按作品名搜索的结果。
+
+「全部」页同一组标签只能选一个（「功能」除外）。同组多选要用 Steam 的 `AddRequiredTagGroup`（组内有任意一个即可，各组都要满足），steamworks.js 0.4.0 和它底层的 Rust 库都没有这个接口；它的 `matchAnyTag` 对所有必带标签一起生效，不能代替。要开放同组多选，先给 steamworks.js 补上这个接口。
+
+没有 Steam 时用 `pnpm run console:test --workshop` 看界面：`scripts/fake-workshop.ts` 是同一接口的假实现，物品全是编的。在 `<数据目录>/workshop/` 下建一个名为 `offline` 的文件，之后的请求都失败，删掉就恢复。
+
+### 用 SteamCMD 发布
+
+发布或更新一个物品，先写一个 vdf 文件（路径都要写绝对路径）：
 
 ```
 "workshopitem"
@@ -104,4 +119,4 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 
 然后运行 `steamcmd +login <账号> +workshop_build_item <vdf 的绝对路径> +quit`。第一次发布时 `publishedfileid` 填 `0`，成功后 SteamCMD 会输出物品 ID，把它填回 vdf，以后更新这个物品就用它。`visibility` 的取值：`0` 公开，`1` 仅好友，`2` 隐藏，`3` 不公开列出。
 
-大肥鱼的形象包目录是 `packages/cortico-world-desktop-pet/web/whale`，预览图可以用其中的 `thumbs/deepseek.png`。形象包的 id 保持 `whale`，和 GitHub 版内置的那份一致，装扮设置（`skin.figure`）在两个版本之间通用。
+大肥鱼的形象包目录是 `packages/cortico-world-desktop-pet/web/whale`，预览图可以用其中的 `thumbs/deepseek.png`。第一次发布后把物品 ID 填进 `packages/cortico-world-desktop-pet/src/packs.ts` 的 `OWN_ITEMS`（`'<物品 ID>': 'whale'`），它在应用里的 id 才是 `whale`，和 GitHub 版内置的那份一致，装扮设置（`skin.figure`）在两个版本之间通用。这一步要在物品公开前完成。

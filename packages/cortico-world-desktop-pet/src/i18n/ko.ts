@@ -186,6 +186,7 @@ const ko: Translation<PetText> = {
     named: (name: string, about: string) => `${name}: ${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
     sep: ', ',
+    item: '창작마당 아이템',
     version: '버전',
     format: '형식 버전',
     author: '제작자',
@@ -196,6 +197,19 @@ const ko: Translation<PetText> = {
     needs: '읽는 바탕 화면 정보',
     needsWindows: '다른 창의 위치와 크기',
     needsNothing: '없음',
+  },
+
+  workshop: {
+    gone: '이 캐릭터는 더 이상 없습니다',
+    noPack: '아이템에 캐릭터 팩이 없습니다',
+    oneLanguage: '생김새 설명은 중국어와 영어로 모두 쓰는 것이 좋습니다. Coo가 다른 언어를 쓸 때는 적힌 언어만 읽을 수 있습니다',
+    noLicense: '라이선스가 없어 다른 사람이 수정하거나 다시 배포해도 되는지 알 수 없습니다',
+    busy: '다른 캐릭터를 업로드하는 중입니다',
+    noTitle: '제목을 입력하세요',
+    longTitle: '제목이 너무 깁니다(최대 128바이트)',
+    longDescription: '설명이 너무 깁니다(최대 8000바이트)',
+    badTags: '태그를 올바르게 선택하세요',
+    noCover: '1 MB 미만의 PNG, JPG 또는 GIF 표지가 필요합니다',
   },
 
   consent: {

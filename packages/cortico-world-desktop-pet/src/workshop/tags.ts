@@ -1,0 +1,31 @@
+/**
+ * The Workshop's tags, by group. They are stored on Steam and in manifests by these English names, which never change:
+ * a tag that items carry cannot be taken away, and an item gets a new one only when its author updates it. The pages
+ * name them in the app language. This module has no imports: the settings window loads it too.
+ */
+export const WORKSHOP_TAGS = {
+  character: ['Girl', 'Boy', 'Animal Ears', 'Animal', 'Creature', 'Robot', 'Object', 'Other Character'],
+  style: ['Anime', 'Chibi', 'Cartoon', 'Pixel', 'Hand-drawn', 'Realistic', 'Minimal', '3D'],
+  source: ['Original', 'Game', 'Anime and Manga', 'Virtual Artist', 'Film and TV', 'Meme', 'Other Source'],
+  theme: ['Cute', 'Cool', 'Funny', 'Elegant', 'Dark', 'Fantasy', 'Sci-Fi', 'Traditional', 'Everyday', 'Festive'],
+  feature: ['Outfits', 'Colours', 'Sounds', 'Special Moves', 'Window Play'],
+  rating: ['Everyone', 'Mature'],
+} as const;
+
+export type TagGroup = keyof typeof WORKSHOP_TAGS;
+export type WorkshopTag = typeof WORKSHOP_TAGS[TagGroup][number];
+export const TAG_GROUPS = Object.keys(WORKSHOP_TAGS) as TagGroup[];
+
+/** How many tags of each group an item takes. `feature` is worked out from the manifest and never picked. */
+export const TAG_LIMITS: Record<Exclude<TagGroup, 'feature'>, { min: number; max: number }> = {
+  character: { min: 1, max: 2 },
+  style: { min: 1, max: 2 },
+  source: { min: 1, max: 1 },
+  theme: { min: 0, max: 3 },
+  rating: { min: 1, max: 1 },
+};
+
+/** The tags of `group` in `tags`, in the table's order; what is not in the table is left out. */
+export function tagsIn(group: TagGroup, tags: readonly unknown[]): WorkshopTag[] {
+  return WORKSHOP_TAGS[group].filter((t) => tags.includes(t));
+}

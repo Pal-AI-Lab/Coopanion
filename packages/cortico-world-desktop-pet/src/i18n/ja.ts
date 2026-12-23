@@ -186,6 +186,7 @@ const ja: Translation<PetText> = {
     named: (name: string, about: string) => `${name}：${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id}（${min}–${max}）：${about}`,
     sep: '、',
+    item: 'ワークショップのアイテム',
     version: 'バージョン',
     format: '形式のバージョン',
     author: '作者',
@@ -196,6 +197,19 @@ const ja: Translation<PetText> = {
     needs: '読み取るデスクトップ情報',
     needsWindows: 'ほかのウィンドウの位置と大きさ',
     needsNothing: 'なし',
+  },
+
+  workshop: {
+    gone: 'このキャラクターはもうありません',
+    noPack: 'アイテムにキャラクターパックがありません',
+    oneLanguage: '見た目の説明は中国語と英語の両方があると安心です。Coo が別の言語を使うときは、書かれているほうしか読めません',
+    noLicense: 'ライセンスが書かれていないため、改変や再配布の可否がほかの人にわかりません',
+    busy: '別のキャラクターをアップロード中です',
+    noTitle: 'タイトルを入力してください',
+    longTitle: 'タイトルが長すぎます（128 バイトまで）',
+    longDescription: '説明が長すぎます（8000 バイトまで）',
+    badTags: 'タグの選択が正しくありません',
+    noCover: '1 MB 未満の PNG、JPG、GIF のカバー画像が必要です',
   },
 
   consent: {
