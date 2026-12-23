@@ -7,7 +7,7 @@ import {
 } from '@codemirror/commands';
 import { selectNextOccurrence } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { createFind, findExtension, findUnits, REPLACE_KEY } from './find.ts';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';

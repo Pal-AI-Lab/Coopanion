@@ -1,6 +1,6 @@
-# 匿名使用统计（`packages/cortico-world-desktop-pet/src/companion/telemetry.ts`、`index.ts`）
+# 匿名使用统计（`packages/cortico-world-coopanion/src/companion/telemetry.ts`、`index.ts`）
 
-从 v0.1.10 起，Coopanion 会向项目自己的服务器 `https://survey.palailab.org` 发送匿名使用统计，用来了解有多少人在用、用得多久、哪些功能有人用。本页列出发送的全部字段。客户端代码在桌宠 World 的 [`src/companion/`](../packages/cortico-world-desktop-pet/src/companion/)（`telemetry.ts` 计数和发送，`index.ts` 读设置），服务端代码在 [`telemetry-server/`](../telemetry-server/)。
+从 v0.1.10 起，Coopanion 会向项目自己的服务器 `https://survey.palailab.org` 发送匿名使用统计，用来了解有多少人在用、用得多久、哪些功能有人用。本页列出发送的全部字段。客户端代码在桌宠 World 的 [`src/companion/`](../packages/cortico-world-coopanion/src/companion/)（`telemetry.ts` 计数和发送，`index.ts` 读设置），服务端代码在 [`telemetry-server/`](../telemetry-server/)。
 
 **关掉**：设置窗口「习惯」页「通用」一节的「使用统计」，取消勾选「发送匿名使用统计」。关掉时会发最后一条 `telemetry_disabled`，没发出去的记录随即清空，之后不再计数也不再发送。重新勾上后沿用原来的安装编号。
 

@@ -60,7 +60,7 @@ export async function buildConsolePage({ out, version, channel, sourcemap }: Con
   writeFileSync(entry, [
     ...['styles.css', 'features/home/home.css', 'features/chat/chat.css', 'companion.css'].map((f) => `@import "${slash(join(WINDOW, f))}";`),
     `@source "${slash(WINDOW)}";`,
-    `@source "${slash(join(ROOT, 'packages', 'cortico-world-desktop-pet', 'src', 'webui'))}";`,
+    `@source "${slash(join(ROOT, 'packages', 'cortico-world-coopanion', 'src', 'webui'))}";`,
     '',
   ].join('\n'));
   tailwind(entry, join(out, 'styles.css'), out);

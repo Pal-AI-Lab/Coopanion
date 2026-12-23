@@ -83,7 +83,7 @@ if (PORTABLE && process.platform !== 'win32') {
   process.exit(1);
 }
 const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as Record<string, unknown> & { version: string };
-const WORKSPACE = ['cortico-world-desktop-pet', 'cortico-provider-coo', 'cortico-bot-coo'];
+const WORKSPACE = ['cortico-world-coopanion', 'cortico-provider-coo', 'cortico-bot-coo'];
 /**
  * Runtime dependencies: Core (express, ws, bonjour-service for finding it from other devices, undici for the per-host system proxy), the TypeScript loader, pnpm for extension installs, the updater
  * (app/updater.cjs, not in the portable build) or for Steam steamworks.js (app/steam.cjs), and the workspace packages' own.

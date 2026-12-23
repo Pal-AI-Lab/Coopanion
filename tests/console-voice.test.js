@@ -3,12 +3,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
-import { DESKTOP_PET_DEFAULTS } from '../packages/cortico-world-desktop-pet/src/config.ts';
-import { DesktopPetWorld } from '../packages/cortico-world-desktop-pet/src/world.ts';
-import { petText } from '../packages/cortico-world-desktop-pet/src/i18n/index.ts';
-import bundle from '../packages/cortico-world-desktop-pet/src/webui/client.ts';
-import { FakeHost } from '../packages/cortico-world-desktop-pet/tests/helpers/fake-host.ts';
-import { FakePage } from '../packages/cortico-world-desktop-pet/tests/helpers/page.ts';
+import { DESKTOP_PET_DEFAULTS } from '../packages/cortico-world-coopanion/src/config.ts';
+import { DesktopPetWorld } from '../packages/cortico-world-coopanion/src/world.ts';
+import { petText } from '../packages/cortico-world-coopanion/src/i18n/index.ts';
+import bundle from '../packages/cortico-world-coopanion/src/webui/client.ts';
+import { FakeHost } from '../packages/cortico-world-coopanion/tests/helpers/fake-host.ts';
+import { FakePage } from '../packages/cortico-world-coopanion/tests/helpers/page.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 
 // Node environment with a window of its own: under the jsdom environment Vite rewrites the World's

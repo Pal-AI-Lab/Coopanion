@@ -1,5 +1,5 @@
 /** Motion helpers shared by the settings window's pages. */
-import { motionLevel } from 'cortico-world-desktop-pet/web/motion-level.js';
+import { motionLevel } from 'cortico-world-coopanion/web/motion-level.js';
 
 export { motionLevel };
 

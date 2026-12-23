@@ -6,13 +6,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { strToU8, zipSync } from 'fflate';
 import { LANGUAGES } from 'cortico/core/language.ts';
-import { PetServer } from '../packages/cortico-world-desktop-pet/src/server.ts';
-import { PackImporter } from '../packages/cortico-world-desktop-pet/src/pack-import.ts';
-import { figurePacks } from '../packages/cortico-world-desktop-pet/src/packs.ts';
-import { localDressDialogs } from '../packages/cortico-world-desktop-pet/src/webui/dress-dialog.ts';
-import { nameIn, t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
+import { PetServer } from '../packages/cortico-world-coopanion/src/server.ts';
+import { PackImporter } from '../packages/cortico-world-coopanion/src/pack-import.ts';
+import { figurePacks } from '../packages/cortico-world-coopanion/src/packs.ts';
+import { localDressDialogs } from '../packages/cortico-world-coopanion/src/webui/dress-dialog.ts';
+import { nameIn, t } from '../packages/cortico-world-coopanion/web/i18n.js';
 
-const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
+const PKG = new URL('../packages/cortico-world-coopanion/', import.meta.url);
 const FIXTURE = fileURLToPath(new URL('tests/fixtures/api2-pack/', PKG));
 const dress = readFileSync(new URL('web/dress.js', PKG), 'utf8');
 const importing = dress.slice(dress.indexOf('const MB ='), dress.indexOf('// a zip or folders dragged onto the page'));
@@ -129,7 +129,7 @@ describe('figure import confirmation', () => {
   it('provides the replacement and uninstall prompts in every app language', async () => {
     const keys = ['import.replaceTitle', 'import.replaceText', 'import.replace', ...['label', 'title', 'lead', 'go', 'failed', 'done'].map((k) => `remove.${k}`)];
     for (const language of LANGUAGES) {
-      const { default: text } = await import(`../packages/cortico-world-desktop-pet/web/i18n/${language}.js`);
+      const { default: text } = await import(`../packages/cortico-world-coopanion/web/i18n/${language}.js`);
       for (const key of keys) expect(text[key], `${language}: ${key}`).toEqual(expect.any(String));
     }
   });

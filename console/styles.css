@@ -5,7 +5,7 @@
 @import "./features/cost/cost.css";
 @import "../shared/ui/problem.css";
 @import "../shared/ui/modal.css";
-@import "../packages/cortico-world-desktop-pet/src/webui/dress-dialog.css";
+@import "../packages/cortico-world-coopanion/src/webui/dress-dialog.css";
 
 @theme inline {
   --color-background: var(--background);

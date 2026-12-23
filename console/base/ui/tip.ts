@@ -3,8 +3,8 @@
  * fades out over `--tip-out` when hidden (`.u-tip.leaving`); shown again while fading out, it stays. With low
  * motion it goes at once. The timing is the pet's show-hide.js, as its hover hints use it.
  */
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
-import { showHide, type ShowHide } from 'cortico-world-desktop-pet/web/show-hide.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
+import { showHide, type ShowHide } from 'cortico-world-coopanion/web/show-hide.js';
 
 /** How long a box fades out where the stylesheet does not say. */
 export const LEAVE_MS = 120;

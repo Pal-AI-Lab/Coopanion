@@ -17,7 +17,7 @@ import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInt
 import { fold, measureReflow, motionLevel, resize } from '../../../base/motion.ts';
 import { rise } from './storefront/sheet.ts';
 import { edgeArrows } from './storefront/edges.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { keepScroll, type ScrollKeeper } from '../../../base/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
 import { hideTip, showTip } from '../../../base/ui/tip.ts';

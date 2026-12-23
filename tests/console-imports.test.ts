@@ -10,7 +10,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const CONSOLE = join(ROOT, 'console');
-const PET_PANELS = join(ROOT, 'packages', 'cortico-world-desktop-pet', 'src', 'webui');
+const PET_PANELS = join(ROOT, 'packages', 'cortico-world-coopanion', 'src', 'webui');
 const CORTICO_SRC = join(ROOT, 'vendor', 'cortico', 'src');
 
 function sources(dir: string): string[] {

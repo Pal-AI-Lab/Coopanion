@@ -6,7 +6,7 @@
  * losing focus cancels; a drag the page is left in the middle of just ends, so the pointer shows again. The list
  * decides where things land and what a drop means.
  */
-import { dragItems, moveGap as moveGapAlong, settledBox as settled } from 'cortico-world-desktop-pet/web/drag.js';
+import { dragItems, moveGap as moveGapAlong, settledBox as settled } from 'cortico-world-coopanion/web/drag.js';
 
 export interface DragListOptions {
   /** The element a press on `target` lifts, or null when this press does not drag (a control, a filtered view). */

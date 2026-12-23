@@ -68,7 +68,7 @@ describe('coverArea', () => {
 // The CoreGraphics, CoreFoundation and libproc calls are declared by hand, and one declared wrongly ends the process
 // instead of throwing: this is where they run against the real libraries.
 describe.skipIf(process.platform !== 'darwin')('dockNative', () => {
-  const domain = 'cortico-world-desktop-pet.screen-bars-test';
+  const domain = 'cortico-world-coopanion.screen-bars-test';
   // made once, on macOS only: koffi keeps the struct it declares for the process
   let made: Dock | null = null;
   const dock = () => (made ??= dockNative(domain)!);

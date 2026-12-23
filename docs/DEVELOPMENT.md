@@ -1,7 +1,7 @@
 # 开发文档（scripts/stage.ts、app/main.cjs、app/child-host.cjs、app/updater.cjs、core/boot.ts、core/pet.ts、installer/setup.nsi）
 
 Coopanion 是用 [Cortico](https://github.com/Pal-AI-Lab/Cortico) 组装的 Electron 桌面应用:Cortico Core + Cormini Persona +
-[桌宠 World](../packages/cortico-world-desktop-pet)(含电脑操作),
+[桌宠 World](../packages/cortico-world-coopanion)(含电脑操作),
 模型经 Coo Pet Provider(`packages/cortico-provider-coo`)接 DeepSeek、通义千问、Kimi 等几家服务,默认 DeepSeek。每家一个端点,名字就是它在 `src/vendors.ts` 里的 id。
 
 ## 从源码构建
@@ -57,7 +57,7 @@ Electron 主进程 ─┬─ Core            core/boot.ts        → Cortico 的
 | 目录 | 内容 |
 |---|---|
 | `vendor/cortico` | Cortico 本体(子模块) |
-| `packages/cortico-world-desktop-pet` | 桌宠 World,电脑操作在其中的 `src/cua/`,引导、更新与失败提示、给 Coo 的通知、匿名使用统计(字段见 [TELEMETRY.md](TELEMETRY.md))在 `src/companion/`;源码由本仓库直接管理 |
+| `packages/cortico-world-coopanion` | 桌宠 World,电脑操作在其中的 `src/cua/`,引导、更新与失败提示、给 Coo 的通知、匿名使用统计(字段见 [TELEMETRY.md](TELEMETRY.md))在 `src/companion/`;源码由本仓库直接管理 |
 | `packages/cortico-provider-coo` | Coo Pet Provider:DeepSeek、千问、Kimi 等几家模型服务的 provider,DeepSeek 排第一 |
 | `packages/cortico-bot-coo` | Coo 的 bot 包:Persona(Cormini 的子类)、默认配置与轮数上限的设置、随包带的六份自述和头像，自述跟随应用语言,说明见它的 README |
 | `core/` | 两个 Node 进程共用的入口 `boot.ts`。不带参数时是 Core:先跑 `prepare.ts`(首次运行的文件与旧版本数据的迁移 `seed.ts`、内置扩展包、ChatGPT 账号的位置),没填 Key 时先暂停事件投递，再交给 Cortico 自己的启动器;没装好的内置扩展包用应用自带的那一份(`--extension=`)。带 `--pet` 时是桌宠(`pet.ts`):给桌宠 World 借出应用做得到的事(`PetApp`:打开设置窗口、退出、更新、版本与更新说明目录),把它连到 Core。带 `--hub` 时是 Cortico 的 Hub,用在连别的机器上的 Core 时。带 `--prepare` 时做完准备就退出，内置扩展包没装好时退出码为 1 |
@@ -96,7 +96,7 @@ Cortico 是内核,Coopanion 是用它做的一个产品。使用者看到的界�
 
 pnpm 11 在使用者之后每次安装扩展时，都会向 npm 源重新解析 `extensions/package.json` 里的每个依赖，内置扩展包也在内。所以应用带的版本必须已经发布到 npm,并且内容相同:没发布时，使用者安装任何扩展都会失败(`ERR_PNPM_NO_MATCHING_VERSION`);内容不同时,pnpm 会换成 npm 上的那一份，下次启动 Core 发现文件不一致，改用应用里的那一份。
 
-## 动画与动态效果（`packages/cortico-world-desktop-pet/web/motion-level.js`、`console/base/motion.ts`）
+## 动画与动态效果（`packages/cortico-world-coopanion/web/motion-level.js`、`console/base/motion.ts`）
 
 设置窗口和桌宠页的界面动画分高、中、低三档，用户在「习惯 → 显示 → 动态效果」里选，存在桌宠 World 的 `window.motion`(默认 `system`,跟随系统的减少动态效果)。档位写在页面根元素的 `data-motion` 上，样式表按它写规则，脚本问 `motionLevel(win)`;不要再直接读 `prefers-reduced-motion`。
 
@@ -116,8 +116,8 @@ pnpm 11 在使用者之后每次安装扩展时，都会向 npm 源重新解析 
 - **脚本动画**用现成的函数，档位由它们处理：
   - 展开收起：`fold()`(设置窗口)、`growFrom()`(桌宠);
   - 位置变化：`slideFrom()`(中档可选继续滑、直接到位或淡入)、`measureReflow()`;
-  - 出现与离开：`showHide()`(`packages/cortico-world-desktop-pet/web/show-hide.js`);
-  - 拖动排序：`dragItems()`(`packages/cortico-world-desktop-pet/web/drag.js`,设置窗口经 `console/base/drag.ts`);
+  - 出现与离开：`showHide()`(`packages/cortico-world-coopanion/web/show-hide.js`);
+  - 拖动排序：`dragItems()`(`packages/cortico-world-coopanion/web/drag.js`,设置窗口经 `console/base/drag.ts`);
   - 逐帧补间：`tween()`、`progress()`、`approachShare()`、`typeOut()`(`motion-frames.js`),按经过的时间算，不按帧数。
 
   其余直接写的 `Element.animate`、平滑滚动和逐帧代码，先问 `motionLevel(win)`:低档跳过，中档去掉过冲。
@@ -152,9 +152,9 @@ AppImage 的文件名带版本号，安装更新会删掉旧文件、留下新�
 ## World 源码来源
 
 两个 World 从子模块转为本仓库的 workspace 包时，保留了原目录和包名;许可随本仓库改为 AGPL-3.0-or-later,原仓库里的历史版本仍是 MIT。源码快照分别取自桌宠
-[`7ce70c271add681cbcb19cfebb07c40ac03215e3`](https://github.com/Pal-AI-Lab/cortico-world-desktop-pet/commit/7ce70c271add681cbcb19cfebb07c40ac03215e3)
+[`7ce70c271add681cbcb19cfebb07c40ac03215e3`](https://github.com/Pal-AI-Lab/cortico-world-coopanion/commit/7ce70c271add681cbcb19cfebb07c40ac03215e3)
 和 CUA [`ce44ed7fed92ec06b60df2609808110a73824fe5`](https://github.com/Pal-AI-Lab/cortico-world-cua/commit/ce44ed7fed92ec06b60df2609808110a73824fe5)。
-各包原有 Git 历史仍可从对应仓库查看；此后修改直接提交到 Coopanion。电脑操作后来并进桌宠 World,在 `packages/cortico-world-desktop-pet/src/cua/`。包内独立 lockfile 和 workspace 配置已移除，
+各包原有 Git 历史仍可从对应仓库查看；此后修改直接提交到 Coopanion。电脑操作后来并进桌宠 World,在 `packages/cortico-world-coopanion/src/cua/`。包内独立 lockfile 和 workspace 配置已移除，
 依赖统一由仓库根目录管理。`vendor/cortico` 仍是子模块。
 
 ## 代理、主题与字标

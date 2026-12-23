@@ -11,7 +11,7 @@ import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { shouldStick } from '../../../base/ui/index.ts';
 import { estTok } from './context.ts';
-import { cssMs, typeOut } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs, typeOut } from 'cortico-world-coopanion/web/motion-frames.js';
 import { fold } from '../../../base/motion.ts';
 import { S } from './strings.ts';
 import type { ContextRecord, Item } from 'cortico/protocol/open-responses/context.ts';
