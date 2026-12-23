@@ -14,7 +14,8 @@
  * - a touch carries on only the fields a touch has (readTouch): the page sends it to the World as a message of
  *   its own, and a pack cannot put another message's type or text into it;
  * - the bubble's spot and the hover buttons' point stay on the stage;
- * - the windows on the desktop go only to a pack whose manifest `needs` them.
+ * - the windows on the desktop, and where the displays lie, go only to a pack whose manifest `needs` them, and only
+ *   a pack that `needs` `displays` may ask for the pet to be moved to one.
  *
  * `onError(err)` is called when the pack's code fails after it was ready; before that the returned
  * promise rejects. Either way the frame is gone.
@@ -169,8 +170,10 @@ export function knownScheme(pack, scheme) {
  * `pack`: the entry of `/api/figures`; `start`: { x, facing, enter, skin }; `bounds`: { W, H, floorY, S };
  * `theme`: 'dark' | 'light'. Resolves to the body once it has drawn a frame with none of its `loadImage` calls under way, or
  * after READY_MS; until then it is not visible. `signal` cancels the load, which then resolves to null.
+ * `onDisplay(id)`: the body asks to be moved to that display; resolves to `{ dx, dy }` once the stage has the new
+ * bounds, or to null when it stays. `settled` below says when the body has drawn there.
  */
-export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, onError, signal }) {
+export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, onError, onDisplay, signal }) {
   return new Promise((resolve, reject) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
@@ -189,6 +192,8 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
     let layout = null, z = null, words = null;
     const touches = touchGate();
     const waits = new Map();
+    /** Ticks sent and answered (one `frame` each, in order), and what `settled` waits for: the answer to tick `at`, the first one drawn after the call. */
+    let ticks = 0, frames = 0, drawn = null;
     const post = (m) => { if (!gone) frame.contentWindow?.postMessage(m, '*'); };
     const timer = setTimeout(() => { if (ready) show(); else fail(new Error(t('figure.notReady', { seconds: READY_MS / 1000 }))); }, READY_MS);
     signal.addEventListener('abort', () => { close(); resolve(null); });
@@ -209,6 +214,8 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
       clip.remove();
       for (const done of waits.values()) done();
       waits.clear();
+      drawn?.done();
+      drawn = null;
     }
     function fail(err) {
       if (gone) return;
@@ -227,7 +234,12 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
       /** Whether stage point `p` is on the body. */
       hit: (p) => onBody(layout, p),
       /** Advances the body `dt` seconds; with `draw` false (the pet window is hidden) it need not draw. */
-      tick(dt, draw = true) { if (ready) post({ t: 'tick', dt, draw }); },
+      tick(dt, draw = true) {
+        if (!ready) return;
+        ticks++;
+        if (drawn && draw) drawn.at ??= ticks;
+        post({ t: 'tick', dt, draw });
+      },
       do: (word) => post({ t: 'do', word }),
       walk: (x, run, id) => post({ t: 'walk', x, run, id }),
       /** One of the pack's own targets, `{ to, run, params }` as the World checked it. */
@@ -236,6 +248,14 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
       needsWindows: Array.isArray(pack.needs) && pack.needs.includes('windows'),
       /** The windows (`{ ledges, windows }` in stage pixels, or null), passed on only when the pack asked for them. */
       setWindows(desk) { if (body.needsWindows) post({ t: 'windows', ledges: desk?.ledges ?? null, windows: desk?.windows ?? null }); },
+      /** Whether the pack asked for the displays (`setDisplays`, `onDisplay`). */
+      needsDisplays: Array.isArray(pack.needs) && pack.needs.includes('displays'),
+      /** The displays (host/displays.cjs), passed on only when the pack asked for them. */
+      setDisplays(displays) { if (body.needsDisplays) post({ t: 'displays', displays }); },
+      /** Resolves once the body has drawn with all it was told before this call, or is gone. */
+      settled() {
+        return gone ? Promise.resolve() : new Promise((done) => { drawn = { at: null, done }; });
+      },
       stopWalk: (id) => post({ t: 'stop-walk', id }),
       /** `type`: down, move, up, cancel, leave; `p` in stage pixels with `t` (ms). */
       pointer(type, p) { if (type !== 'leave') touches.input(performance.now()); post({ t: 'pointer', type, p }); },
@@ -299,6 +319,7 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
       } else if (m.t === 'frame' && shown) {
         layout = readLayout(m.layout, size, pack.intrinsicScale);
         z = typeof m.z === 'string' ? m.z : null;
+        if (++frames === drawn?.at) { drawn.done(); drawn = null; }
         for (const s of Array.isArray(m.sounds) ? m.sounds : []) {
           if (typeof s?.name === 'string') onSound?.(s.name.slice(0, 64), typeof s.kind === 'string' ? s.kind : '', ...(Array.isArray(s.args) ? s.args.filter((a) => typeof a === 'number' || typeof a === 'boolean') : []));
         }
@@ -309,6 +330,9 @@ export function loadBody({ layer, pack, start, theme, bounds, onEvent, onSound, 
           if (ev.kind === 'touch' && !touches.take(d.kind, performance.now())) continue;
           onEvent?.(ev.kind, ev.kind === 'touch' ? readTouch(d) : d);
         }
+      } else if (m.t === 'display') {
+        const to = shown && body.needsDisplays ? await onDisplay?.(String(m.id)) : null;
+        post({ t: 'display-moved', seq: m.seq, to: to ? { dx: to.dx, dy: to.dy } : null });
       } else if (m.t === 'scheme') {
         z = typeof m.z === 'string' ? m.z : null;
         waits.get(m.seq)?.();
