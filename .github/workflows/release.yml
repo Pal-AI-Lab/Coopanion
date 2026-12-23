@@ -9,6 +9,8 @@ name: release
 # it goes to everyone when set live in Steamworks.
 # The macOS builds are signed ad hoc until the repository has the Apple secrets (docs/STEAM.md); with them they are
 # signed with the Developer ID certificate and notarized.
+# A version with a pre-release part (v0.3.0-beta.1) is published as a GitHub pre-release. GitHub leaves those out of
+# releases/latest, the only place a build of a plain version looks for updates.
 on:
   push:
     tags: ['v*']
@@ -142,6 +144,18 @@ jobs:
           cd release-artifacts
           files=("Coopanion-Setup-${version}.exe" "Coopanion-Setup-${version}-arm64.exe" "Coopanion-${version}-win-x64-portable.zip" "Coopanion-${version}-win-arm64-portable.zip" "Coopanion-${version}-mac-arm64.dmg" "Coopanion-${version}-mac-arm64.zip" "Coopanion-${version}-mac-x64.dmg" "Coopanion-${version}-mac-x64.zip" "Coopanion-${version}-linux-x64.AppImage" "Coopanion-${version}-linux-x64.deb")
           for file in "${files[@]}" latest.yml latest-arm64.yml latest-linux.yml; do test -s "$file"; done
+          flags=(--latest)
+          if [[ "$version" == *-* ]]; then
+            flags=(--prerelease --latest=false)
+            # A pre-release build's updater reads the file named after the first word of that part (beta.yml), on both
+            # Windows architectures, and takes the installer whose name has its architecture, else the first one
+            channel="${version#*-}"
+            {
+              sed '/^path:/,$d' latest.yml
+              sed -n '/^files:/,/^path:/{//!p}' latest-arm64.yml
+              sed -n '/^path:/,$p' latest.yml
+            } > "${channel%%.*}.yml"
+          fi
           sha256sum "${files[@]}" > SHA256SUMS.txt
           cd ..
           notes="docs/releases/${GITHUB_REF_NAME}.md"
@@ -150,7 +164,7 @@ jobs:
           # a published release keeps its files; only a draft (a rerun after a failed upload) is overwritten
           test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
           gh release upload "$GITHUB_REF_NAME" release-artifacts/* --clobber
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest --notes-file "$notes"
+          gh release edit "$GITHUB_REF_NAME" --draft=false "${flags[@]}" --notes-file "$notes"
 
   steam-build:
     if: vars.STEAM_APP_ID != ''
