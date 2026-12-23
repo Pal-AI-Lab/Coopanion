@@ -1,3 +1,7 @@
+## Unreleased
+
+- Needs Cortico 0.3.0 (`engines.cortico`): `ResponsesProvider` comes from `cortico/providers/transport/responses.ts`.
+
 ## 0.4.0
 
 - The Anthropic SDK is loaded by the first request that uses it, not with the package.
