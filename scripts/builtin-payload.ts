@@ -114,7 +114,7 @@ export async function describeTarball(tarball: Buffer): Promise<Omit<PayloadPack
 }
 
 /** `pnpm pack` of the package at `dir`. */
-function packed(dir: string): Buffer {
+export function packed(dir: string): Buffer {
   const out = mkdtempSync(join(tmpdir(), 'coopanion-pack-'));
   try {
     const run = spawnSync(process.execPath, [PNPM, 'pack', '--pack-destination', out], { cwd: dir, encoding: 'utf8' });

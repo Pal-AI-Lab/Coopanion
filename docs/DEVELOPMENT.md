@@ -26,6 +26,7 @@ git submodule update --init --recursive
 | `pnpm run dev` | 生成 `build/cortico` 与 `build/console` 并启动应用 |
 | `pnpm run start` | 直接启动应用(不重新生成) |
 | `pnpm run build:cortico` | 只生成 `build/cortico` 与设置窗口 `build/console`(改了 `console/` 后重跑，再重新打开设置窗口) |
+| `pnpm run pack:extensions` | 把桌宠包(连同设置窗口的页面)和它依赖的 `cortico-provider-coo` 打成可以发到 npm 的包文件,在 `build/extensions`;不发布 |
 | `pnpm run test` | 主仓库单元测试 |
 | `pnpm run test:worlds` | 桌宠 World(含电脑操作)的单元测试（使用本仓库锁定的 Cortico） |
 | `pnpm run typecheck:worlds` | 桌宠 World(含电脑操作)的类型检查 |
@@ -60,9 +61,10 @@ Electron 主进程 ─┬─ Core            core/boot.ts        → Cortico 的
 | `packages/cortico-provider-coo` | Coo Pet Provider:DeepSeek、千问、Kimi 等几家模型服务的 provider,DeepSeek 排第一 |
 | `packages/cortico-bot-coo` | Coo 的 bot 包:Persona(Cormini 的子类)、默认配置与轮数上限的设置、随包带的六份自述和头像，自述跟随应用语言,说明见它的 README |
 | `core/` | 两个 Node 进程共用的入口 `boot.ts`。不带参数时是 Core:先跑 `prepare.ts`(首次运行的文件与旧版本数据的迁移 `seed.ts`、内置扩展包、ChatGPT 账号的位置),没填 Key 时先暂停事件投递，再交给 Cortico 自己的启动器;没装好的内置扩展包用应用自带的那一份(`--extension=`)。带 `--pet` 时是桌宠(`pet.ts`):给桌宠 World 借出应用做得到的事(`PetApp`:打开设置窗口、退出、更新、版本与更新说明目录),把它连到 Core。带 `--prepare` 时做完准备就退出，内置扩展包没装好时退出码为 1 |
-| `console/` | 设置窗口：Coopanion 自己的前端，只经 Core 的 WebUI HTTP API 读写状态。`base/` 是请求、语言、流、路由、主题、UI 原语与面板宿主;`rail/` 是左栏;「开始」「习惯」(电脑操作是其中一节)「装扮」「语音输入」「用量与成本」「对话」各页在 `features/`,「系统提示词」(完整的系统提示词与「清空对话并重开」)两种模式共用 `advanced/` 里的那一页;普通/高级两种模式见 `features/mode.ts`;高级模式的页面(模型供应商、扩展、控制台、Core、World 总览)与按 manifest 挂 World、Persona、Memory 页的页面宿主是从 Cortico WebUI 复制来的，在 `advanced/`,归 Coopanion 维护;标题栏的版本与更新提示在 `features/release.ts`(版本号与渠道由 `scripts/stage.ts` 构建时写入) |
+| `console/` | 设置窗口：Coopanion 自己的前端，只经 Core 的 WebUI HTTP API 读写状态。`base/` 是请求、语言、流、路由、主题、UI 原语与面板宿主;`rail/` 是左栏;「开始」「习惯」(电脑操作是其中一节)「装扮」「语音输入」「用量与成本」「对话」各页在 `features/`,「系统提示词」(完整的系统提示词与「清空对话并重开」)两种模式共用 `advanced/` 里的那一页;普通/高级两种模式见 `features/mode.ts`;高级模式的页面(模型供应商、扩展、控制台、Core、World 总览)与按 manifest 挂 World、Persona、Memory 页的页面宿主是从 Cortico WebUI 复制来的，在 `advanced/`,归 Coopanion 维护;标题栏的版本与更新提示在 `features/release.ts`(版本号与渠道由 `scripts/console-page.ts` 构建时写入) |
 | `app/` | Electron 主进程:托盘(Mac 上是菜单栏图标)、设置窗口(启动时不打开;窗口本身在桌宠包的 `host/settings-window.cjs`:用自己的 session,在 Core WebUI 的源下以 `/coopanion/` 应答 `build/console` 的文件;只把来自 Core 自己的源的请求转给 Core,桌宠服务器只接来自 Core 或它自己的源的请求和无 referrer 的帧文件读取(`/figure-frame`、`/web/`、`/packs/`,以 Origin `null` 转发),其余一律 403;发往本机和 Core 以外的请求只放行新版本查询与扩展市场的图片(官方索引里的包图标与截图、GitHub 头像),子 frame 只能留在本机;离开 Core WebUI 的链接交给系统浏览器;信任模型见它的文件头)、Core 与桌宠两个子进程的看管(`child-host.cjs`、`core-host.cjs`、`pet-host.cjs`)、桌宠窗口模式、自动更新(`updater.cjs`)、Steam 版读创意工坊(`steam.cjs`);`app/shims/` 是扩展安装用的 corepack 与 node 替身 |
 | `scripts/stage.ts` | 从 `vendor/cortico` 生成应用使用的 `build/cortico`(去掉内建的平台 World 与 llamacpp,`src/web/client` 原样),构建 Cortico WebUI、桌宠面板与设置窗口 `build/console`,打出内置扩展包的包文件 `build/builtin-packages` |
+| `scripts/console-page.ts` | 把 `console/` 构建成设置窗口的页面,`stage.ts` 和 `pack-extensions.ts` 共用;版本号和渠道在这时写入:应用的 `github`、`steam`,桌宠包的 `market`(版本是桌宠包的，不查 GitHub 上的新版本) |
 | `scripts/pack.ts` | 组装扁平的 `build/app` 并以它为项目目录调用 electron-builder,应用带的 node_modules 是 `build/app` 里 npm 装的那份;打完检查应用里有目标平台和架构的 esbuild、koffi、sherpa-onnx 原生包，缺了就失败;把 Core 和桌宠要加载的模块编译好合成 `build/core-modules.json`(`scripts/core-modules.ts`),启动时由 `core/modules.mjs` 按原来的文件地址提供，所以改安装目录里的这些 `.ts` 不会生效，从源码运行没有这个文件，照旧由 tsx 逐个转译;Mac 包是临时签名(ad hoc)的 dmg 与 zip |
 | `scripts/make-icons.cjs` | 用 Electron 把 Coo 的造型(`web/coo/coo.js`)画成 `app/icons` 与 `packages/cortico-bot-coo/seed/avatar.png` |
 | `installer/setup.nsi` | Windows 完整安装与静默更新共用 `installer/update.nsh`。程序文件暂存在安装盘，按打包时生成的 SHA-256 清单校验。再次运行安装包时恢复未提交的文件替换，或补完已提交的安装登记。卸载按程序文件清单清理并保留 `data`。 |
