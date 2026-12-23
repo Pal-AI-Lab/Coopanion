@@ -22,6 +22,17 @@
 .home-vendor.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--foreground); }
 .home-vendormark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: #fff; }
 .home-vendormark svg { width: 17px; height: 17px; display: block; color: #1b1a1e; }
+/* ChatGPT 账号:与 Key 一栏同样的小标题和框,退出在框内右端 */
+.home-accountfield { flex: 1; min-width: 0; }
+.home-account { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 40px; min-width: 0; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--sheet-2); font-size: 13px; }
+.home-account.signed-out { padding-left: 11px; color: var(--ink-dim); }
+.home-accountmark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.home-accountname, .home-accountemail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-accountemail { color: var(--ink-dim); }
+.home-accountemail:empty { display: none; }
+.home-account > .btn { flex: none; margin-left: auto; }
+.home-accountfield[hidden], .home-account > [hidden] { display: none; }
+.home-links > .home-note { margin: 0; }
 /* 「我的桌宠」标题与预览之间留出距离 */
 .home-petframe { display: block; width: 100%; height: var(--fit, 420px); margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; background: transparent; }
 .home-petactions { margin: 12px 0 0; gap: 8px; }

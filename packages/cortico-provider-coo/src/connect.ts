@@ -1,12 +1,14 @@
 /**
- * Connecting a service through the provider routes of Cortico's WebUI, as the app's guide and its
- * Start page do: each service gets its own endpoint for each of its platforms (`endpointName`), so
- * switching back and forth keeps each key. A ChatGPT plan is signed in instead (`connectChatGPT`),
- * through the module's WebUI panel methods. `call` is the caller's way to reach the WebUI routes (fetch in the Core, the
- * settings window's own api in the browser); nothing here imports Node or the DOM.
+ * Connecting a service through the provider routes of Cortico's WebUI, as the app's guide and its Start
+ * page do: each service gets one endpoint of theirs for each of its platforms, so switching back and
+ * forth keeps each key. They write only those (`ofStartPage`); an endpoint made or saved in the endpoint
+ * editor stays as it is, and a new one beside it takes a free name (`freeName`). A ChatGPT plan is signed
+ * in instead (`connectChatGPT`), through the module's WebUI panel methods. `call` is the caller's way to
+ * reach the WebUI routes (fetch in the Core, the settings window's own api in the browser); nothing here
+ * imports Node or the DOM.
  */
 import type { ConnectionLayoutItem } from 'cortico/web/shared/webui-protocol.ts';
-import { CHATGPT, COO_MODULE, chatgptEntry, endpointName, isChatGPT, locate, vendorEntry, type Region, type Vendor } from './vendors.ts';
+import { CHATGPT, COO_MODULE, chatgptEntry, endpointName, isChatGPT, locate, ofStartPage, vendorEntry, type Region, type Vendor } from './vendors.ts';
 
 /** GET when `body` is left out, POST otherwise; throws on an error status. */
 export type WebUiCall = <T>(path: string, body?: unknown) => Promise<T>;
@@ -23,8 +25,58 @@ export interface Connection {
 
 export interface ConnectResult { ok: boolean; why: string | null; ms: number | null }
 
-interface Status { modelConnection?: { ready: boolean; model: string | null; baseUrl?: string } | null }
-interface Detail { name: string; entry: Record<string, unknown>; revision: string }
+interface Status { modelConnection?: { name: string; ready: boolean; model: string | null; module: string; baseUrl?: string } | null }
+interface Entry { kind: string; baseUrl: string; spec?: { model?: string }; options?: Record<string, unknown>; [field: string]: unknown }
+interface Detail { name: string; entry: Entry; revision: string }
+interface Listed { name: string; module: string; model: string | null; baseUrl: string; readiness: { state: string } }
+
+/** An endpoint the Start page and the guide may write. */
+export interface OwnEndpoint {
+  name: string;
+  /** The service and platform it is for, as `endpointName` writes them. */
+  service: string;
+  model: string;
+  /** It has its key, or its account signed in. */
+  ready: boolean;
+}
+
+export interface Endpoints {
+  /** Every endpoint's name. */
+  names: string[];
+  own: OwnEndpoint[];
+  /** The ChatGPT endpoints whose account is signed in, whoever made them. */
+  signedIn: string[];
+}
+
+/** The saved endpoints. One whose settings cannot be read is not the Start page's. */
+export async function readEndpoints(call: WebUiCall): Promise<Endpoints> {
+  const { providers } = await call<{ providers: Listed[] }>('/api/providers');
+  const own = await Promise.all(providers.map(async (p): Promise<OwnEndpoint | null> => {
+    const at = p.module === COO_MODULE ? locate(p.baseUrl) : null;
+    if (!at) return null;
+    const entry = await call<Detail>(endpointRoute(p.name)).then((d) => d.entry, () => null);
+    return entry && ofStartPage(p.name, entry) ? { name: p.name, service: endpointName(at.vendor, at.region ?? 'cn'), model: p.model ?? '', ready: p.readiness.state === 'ready' } : null;
+  }));
+  return {
+    names: providers.map((p) => p.name),
+    own: own.filter((p) => p !== null),
+    signedIn: providers.filter((p) => isChatGPT(p.module, p.baseUrl) && p.readiness.state === 'ready').map((p) => p.name),
+  };
+}
+
+/** The one of `own` for `vendor` on `region`. */
+export const ownEndpoint = (own: readonly OwnEndpoint[], vendor: Vendor, region: Region): OwnEndpoint | null =>
+  own.find((e) => e.service === endpointName(vendor, region)) ?? null;
+
+/** `base`, or `base-2`, `base-3`… when `names` has it; endpoint names are compared without case, as Cortico does. */
+export function freeName(base: string, names: readonly string[]): string {
+  const used = new Set(names.map((name) => name.toLowerCase()));
+  let name = base;
+  for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base}-${n}`;
+  return name;
+}
+
+const endpointRoute = (name: string) => `/api/providers/${encodeURIComponent(name)}`;
 interface TestReply { ok?: boolean; elapsedMs?: number; error?: string; status?: number; hint?: string }
 
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -38,7 +90,7 @@ export async function currentConnection(call: WebUiCall): Promise<Connection> {
 /** Tests the endpoint `name` as it is saved. */
 export async function testEndpoint(call: WebUiCall, name: string): Promise<ConnectResult> {
   try {
-    const r = await call<TestReply>(`/api/providers/${encodeURIComponent(name)}/test`, {});
+    const r = await call<TestReply>(`${endpointRoute(name)}/test`, {});
     const ok = r?.ok !== false && !r?.error;
     return { ok, ms: typeof r?.elapsedMs === 'number' ? Math.round(r.elapsedMs) : null, why: ok ? null : r?.hint ?? r?.error ?? `HTTP ${r?.status ?? '?'}` };
   } catch (err) {
@@ -47,27 +99,30 @@ export async function testEndpoint(call: WebUiCall, name: string): Promise<Conne
 }
 
 /**
- * Saves `key` and `model` for `vendor` on `region` (creating its endpoint the first time), tests it,
- * and once the test passes makes it the active endpoint and resumes the run, which starts paused
- * without a key. An empty `key` keeps the one the endpoint has; a new endpoint needs one. An empty
+ * Saves `key` and `model` in the Start page's endpoint for `vendor` on `region` (creating it when there
+ * is none), tests it, and once the test passes makes it the active endpoint and resumes the run, which
+ * starts paused without a key. An empty `key` keeps the one the endpoint has; a new endpoint needs one. An empty
  * `model` keeps the endpoint's model, or takes the service's default for a new endpoint. `region`
  * matters only for a service with a platform per region.
  */
 export async function connectVendor(call: WebUiCall, vendor: Vendor, key: string, model = '', region: Region = 'cn'): Promise<ConnectResult> {
   const secretValue = key.trim() || undefined;
   const typed = model.trim();
-  const name = endpointName(vendor, region);
+  let name: string;
   try {
-    const list = await call<{ providers: Array<{ name: string }> }>('/api/providers');
-    if (list.providers.some((p) => p.name === name)) {
-      const d = await call<Detail>(`/api/providers/${encodeURIComponent(name)}`);
+    const { names, own } = await readEndpoints(call);
+    const mine = ownEndpoint(own, vendor, region);
+    if (mine) {
+      name = mine.name;
+      const d = await call<Detail>(endpointRoute(name));
       const entry = { ...d.entry };
       if (typed) {
-        entry.spec = { ...(d.entry.spec as Record<string, unknown> | undefined), model: typed };
+        entry.spec = { ...d.entry.spec, model: typed };
         entry.multimodal = (vendor.vision ?? []).includes(typed);
       }
-      await call(`/api/providers/${encodeURIComponent(name)}/save`, { name: d.name, entry, expectedRevision: d.revision, secretValue });
+      await call(`${endpointRoute(name)}/save`, { name, entry, expectedRevision: d.revision, secretValue });
     } else {
+      name = freeName(endpointName(vendor, region), names);
       await call('/api/providers', { name, entry: vendorEntry(vendor, typed || vendor.model, region), secretValue });
     }
   } catch (err) {
@@ -81,7 +136,7 @@ async function testAndStart(call: WebUiCall, name: string): Promise<ConnectResul
   const r = await testEndpoint(call, name);
   if (!r.ok) return r;
   try {
-    await call(`/api/providers/${encodeURIComponent(name)}/activate`, {});
+    await call(`${endpointRoute(name)}/activate`, {});
     await call('/api/run/resume', {});
   } catch (err) {
     return { ok: false, ms: r.ms, why: errText(err) };
@@ -149,17 +204,42 @@ export async function signInChatGPT(call: WebUiCall, name: string, open: (url: s
 }
 
 /**
- * Signs the ChatGPT endpoint `name` in (`signInChatGPT`), creating the app's endpoint the first time,
- * and once it is in and its test passes makes it active and resumes the run. The sign-in itself gives
+ * The ChatGPT endpoint the Start page and the guide use: the active one, else a signed-in one (their own
+ * first), else their own; null when there is none. Connecting only signs it in and makes it active, so it may be the editor's.
+ */
+async function chatgptEndpoint(call: WebUiCall, { own, signedIn }: Endpoints): Promise<string | null> {
+  const active = (await call<Status>('/api/status')).modelConnection;
+  if (active && isChatGPT(active.module, active.baseUrl)) return active.name;
+  const mine = ownEndpoint(own, CHATGPT, 'cn');
+  return (mine?.ready ? mine.name : signedIn[0] ?? mine?.name) ?? null;
+}
+
+/** The account of `chatgptEndpoint`; null when there is no endpoint. */
+export async function chatgptAccount(call: WebUiCall, endpoints: Endpoints): Promise<{ name: string; state: SignInState } | null> {
+  const name = await chatgptEndpoint(call, endpoints);
+  return name === null ? null : { name, state: await chatgptState(call, name) };
+}
+
+export const signOutChatGPT = (call: WebUiCall, name: string) => call<SignInState>(signInRoute('signOut'), { args: [name] });
+
+/**
+ * Connects `chatgptEndpoint`, creating one when there is none: signs it in unless it already is
+ * (`signInChatGPT`), and once its test passes makes it active and resumes the run. The sign-in itself gives
  * the endpoint the plan's first model when the plan leaves its model out (`chatgpt/index.ts`).
  */
-export async function connectChatGPT(call: WebUiCall, open: (url: string) => void, opts: SignInOptions & { name?: string } = {}): Promise<ConnectResult> {
-  const name = opts.name ?? endpointName(CHATGPT, 'cn');
+export async function connectChatGPT(call: WebUiCall, open: (url: string) => void, opts: SignInOptions = {}): Promise<ConnectResult> {
+  let name: string | null;
   try {
-    const list = await call<{ providers: Array<{ name: string }> }>('/api/providers');
-    if (!list.providers.some((p) => p.name === name)) await call('/api/providers', { name, entry: chatgptEntry() });
-    const state = await signInChatGPT(call, name, open, opts);
-    if (state.phase !== 'done' || !state.signedIn) return { ok: false, ms: null, why: state.reason ?? state.phase };
+    const endpoints = await readEndpoints(call);
+    name = await chatgptEndpoint(call, endpoints);
+    if (name === null) {
+      name = freeName(endpointName(CHATGPT, 'cn'), endpoints.names);
+      await call('/api/providers', { name, entry: chatgptEntry() });
+    }
+    if (!(await chatgptState(call, name)).signedIn) {
+      const state = await signInChatGPT(call, name, open, opts);
+      if (state.phase !== 'done' || !state.signedIn) return { ok: false, ms: null, why: state.reason ?? state.phase };
+    }
   } catch (err) {
     return { ok: false, ms: null, why: errText(err) };
   }

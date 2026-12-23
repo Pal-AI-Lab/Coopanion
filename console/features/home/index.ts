@@ -5,11 +5,13 @@
  * the service in use on the first row (with 「测试连接」), every other one on the second (in the order
  * for the console's language; outside Chinese the services that take mainland China accounts only
  * behind a More button); the picked one's model and key boxes are below, and 「保存并开始」 saves the
- * key to that service's own endpoint on the platform for the language unless switched, tests it,
- * makes the endpoint active and resumes the run. ChatGPT is signed in instead: its pick hides the model
- * and key boxes, and the button opens the sign-in in the system browser (features/chatgpt), then
- * connects the plan the same way. The link to other model services asks, in the
- * normal mode, before it switches to the advanced mode, where the model pages are. 「我的桌宠」 says
+ * key to this page's endpoint for that service (`ownEndpoint`) on the platform for the language unless
+ * switched, tests it, makes the endpoint active and resumes the run. An endpoint in use that was made or
+ * saved in the endpoint editor is shown and tested here and never written. ChatGPT is signed in instead:
+ * its pick shows the account in place of the model and key boxes, with a way to sign out, and the button
+ * opens the sign-in in the system browser (features/chatgpt) unless an account is signed in already, then
+ * connects the plan the same way. The link to other model services asks, in the normal mode, before it
+ * switches to the advanced mode, where the model pages are. 「我的桌宠」 says
  * whether the pet is on the desktop, shows it live (the pet page in a tab, which draws its own wall,
  * floor and night/day button), and under it hides it, shows it and opens the dressing page. Voice
  * input and computer use have their own pages (features/voice, features/cua); 「使用向导」 at the top
@@ -29,8 +31,8 @@ import { CHATGPT_TEXT, openInBrowser } from '../chatgpt/index.ts';
 import { signInReason } from 'cortico-provider-coo/src/strings.ts';
 import { readMode, requestMode } from '../mode.ts';
 import {
-  connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, readStatus, regionsOf, siteOf, testEndpoint, VENDOR_ICONS, vendorName, vendorsFor,
-  type ConnectResult, type Region, type Status, type Vendor,
+  chatgptAccount, connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, ownEndpoint, readEndpoints, readStatus, regionsOf, signOutChatGPT, siteOf,
+  testEndpoint, VENDOR_ICONS, vendorName, vendorsFor, type ConnectResult, type OwnEndpoint, type Region, type SignInState, type Status, type Vendor,
 } from './model.ts';
 import { S } from './strings.ts';
 
@@ -120,20 +122,37 @@ async function mount(ctx: PageContext): Promise<void> {
   keyRow.append(modelField, keyField, modelList, save);
   /** The active endpoint's service, platform and model, once the status is read. */
   let active: { vendor: Vendor | null; region: Region | null; model: string } = { vendor: null, region: null, model: '' };
-  /** The active endpoint when it is none of the listed services (set up by hand on the Model page). */
+  /** The active endpoint when it is none of the listed services (set up by hand in the endpoint editor). */
   let elsewhere: { title: string; model: string } | null = null;
-  /** The key box is for the endpoint in use, whose saved key an empty box keeps. */
-  const inUse = () => active.vendor === vendor && (active.region ?? region) === region;
+  /** The endpoints this page may write, one for each service's platform. */
+  let own: OwnEndpoint[] = [];
+  /** This page's endpoint for the pick, when it has its key: an empty key box keeps that key. */
+  const keyed = () => { const mine = ownEndpoint(own, vendor, region); return mine?.ready ? mine : null; };
   const getKey = ui.h('a', 'home-link', '');
   getKey.target = '_blank'; getKey.rel = 'noopener';
   const regionLink = ui.h('a', 'home-link', '');
   regionLink.href = '#';
   // a ChatGPT plan's quota is the person's to watch
   const quota = ui.h('p', 'home-note', CHATGPT_TEXT.quota);
+  /** The ChatGPT account signed in on the endpoint the pick would use. */
+  let account: { name: string; state: SignInState } | null = null;
+  // laid out as the key field is: a caption over a box the height of an input
+  const accountField = ui.h('div', 'fieldrow home-accountfield');
+  const accountBox = ui.h('div', 'home-account');
+  const accountMark = ui.h('span', 'home-accountmark');
+  accountMark.setAttribute('aria-hidden', 'true');
+  const accountName = ui.h('span', 'home-accountname');
+  const accountEmail = ui.h('span', 'home-accountemail');
+  const signOut = ui.button(CHATGPT_TEXT.signOut, { size: 'sm' });
+  accountBox.append(accountMark, accountName, accountEmail, signOut);
+  accountField.append(ui.h('span', 'fieldlabel', CHATGPT_TEXT.panel), accountBox);
+  keyRow.prepend(accountField);
   regionLink.addEventListener('click', (e) => {
     e.preventDefault();
     pickVendor(vendor, region === 'cn' ? 'intl' : 'cn');
   }, opts);
+  /** The wait for a sign-in in the browser; picking another service ends it, which frees the button. */
+  let signingIn: AbortController | null = null;
   /** Puts the service in use on the first row and the rest on the second; the picked one is lit. */
   const placeVendors = () => {
     const current = active.vendor;
@@ -156,11 +175,11 @@ async function mount(ctx: PageContext): Promise<void> {
   };
   /** The service in use starts on its own platform, another one on the platform for the language. */
   const pickVendor = (v: Vendor, r?: Region) => {
+    if (v !== vendor) signingIn?.abort();
     vendor = v;
     region = r ?? (active.vendor === v ? active.region : null) ?? defaultRegion(LANGUAGE);
     placeVendors();
-    keyInput.placeholder = inUse() ? S.keepKey : localized(v.keyHint, LANGUAGE);
-    modelInput.value = inUse() && active.model ? active.model : v.model;
+    modelInput.value = keyed()?.model || v.model;
     modelList.replaceChildren(...[v.model, ...(v.models ?? [])].map((m) => Object.assign(document.createElement('option'), { value: m })));
     const label = keyField.querySelector('.fieldlabel');
     if (label) label.textContent = S.keyLabel(vendorName(v, LANGUAGE));
@@ -172,10 +191,26 @@ async function mount(ctx: PageContext): Promise<void> {
     keyField.hidden = modelField.hidden = getKey.hidden = !!v.signIn;
     quota.hidden = !v.signIn;
     save.textContent = v.signIn ? CHATGPT_TEXT.go : S.saveStart;
+    showOwn();
+  };
+  /** What depends on the endpoints there are: the key box's hint and ChatGPT's account. */
+  const showOwn = () => {
+    const using = active.vendor === vendor && (active.region ?? region) === region;
+    keyInput.placeholder = keyed() ? S.keepKey : localized(vendor.keyHint, LANGUAGE);
+    const state = vendor.signIn && account?.state.signedIn ? account.state : null;
+    accountField.hidden = !vendor.signIn;
+    accountBox.classList.toggle('signed-out', !state);
+    accountMark.hidden = signOut.hidden = !state;
+    const email = state?.email ?? '', name = state?.name ?? email;
+    accountMark.textContent = (name[0] ?? '?').toUpperCase();
+    accountName.textContent = state ? name : CHATGPT_TEXT.signedOut;
+    accountEmail.textContent = state?.name ? email : '';
+    // signed in and in use: nothing left to connect
+    save.hidden = !!state && using;
   };
   pickVendor(vendor);
   const need = ui.h('p', 'home-note', S.modelNeed(vendorName(shown[0]!, LANGUAGE)));
-  // in the normal mode it asks before switching to the advanced mode, where the Model page is
+  // in the normal mode it asks before switching to the advanced mode, where the endpoint editor is
   const otherLink = ui.h('a', 'home-link', S.otherProvider);
   otherLink.href = '#/providers';
   otherLink.addEventListener('click', async (e) => {
@@ -187,8 +222,8 @@ async function mount(ctx: PageContext): Promise<void> {
   }, opts);
   const links = ui.rowbar();
   links.classList.add('home-links');
-  links.append(getKey, regionLink, ui.h('span', 'grow'), otherLink);
-  model.body.append(need, picker, keyRow, quota, links, modelMsg);
+  links.append(quota, getKey, regionLink, ui.h('span', 'grow'), otherLink);
+  model.body.append(need, picker, keyRow, links, modelMsg);
   root.append(model.el);
 
   /* ---------- pet ---------- */
@@ -244,11 +279,27 @@ async function mount(ctx: PageContext): Promise<void> {
     elsewhere = ready && !current && mc ? { title: mc.moduleTitle, model: mc.model ?? '' } : null;
     // the boxes start on the service in use, once
     if (!vendorShown && current) { vendorShown = true; pickVendor(current); }
-    else placeVendors();
+    else { placeVendors(); showOwn(); }
   };
 
-  const refreshModel = async () => {
-    renderStatus(await readStatus(signal));
+  /** The endpoint in use when the endpoints were last read, and whether it was ready. */
+  let readAt: string | null = null;
+  /**
+   * Reads the status, and the endpoints and the account with it at the start, after this page changes one
+   * (`changed`) and when the endpoint in use is another or its readiness changed: the guide connects services too.
+   */
+  const refreshModel = async (changed = false) => {
+    const st = await readStatus(signal);
+    const at = `${st.modelConnection?.name} ${st.modelConnection?.ready}`;
+    if (changed || at !== readAt) {
+      readAt = at;
+      try {
+        const endpoints = await readEndpoints(call);
+        account = await chatgptAccount(call, endpoints);
+        own = endpoints.own;
+      } catch (err) { problem(null, errText(err)); }
+    }
+    renderStatus(st);
   };
 
   const showTest = (r: ConnectResult, line = modelMsg) => {
@@ -266,19 +317,20 @@ async function mount(ctx: PageContext): Promise<void> {
       save.disabled = true;
       modelMsg.textContent = CHATGPT_TEXT.waiting;
       modelMsg.classList.remove('bad');
+      const stop = signingIn = new AbortController();
       try {
-        const r = await connectChatGPT(call, openInBrowser, { signal });
+        const r = await connectChatGPT(call, openInBrowser, { signal: AbortSignal.any([signal, stop.signal]) });
         if (signal.aborted) return;
+        if (stop.signal.aborted) { modelMsg.textContent = ''; return; }
         showTest({ ...r, why: r.why && signInReason(r.why, LANGUAGE) });
         if (r.ok) modelMsg.textContent = S.started;
-        await refreshModel();
+        await refreshModel(true);
       } catch (err) { modelMsg.textContent = ''; problem(save, errText(err)); }
-      finally { save.disabled = false; }
+      finally { save.disabled = false; signingIn = null; }
       return;
     }
     const key = keyInput.value.trim();
-    // only the endpoint in use has a key saved to keep
-    if (!key && !inUse()) { keyInput.focus(); return; }
+    if (!key && !keyed()) { keyInput.focus(); return; }
     save.disabled = true;
     try {
       testing();
@@ -286,13 +338,23 @@ async function mount(ctx: PageContext): Promise<void> {
       if (r.ok) keyInput.value = '';
       showTest(r);
       if (r.ok) modelMsg.textContent = S.started;
-      await refreshModel();
+      await refreshModel(true);
     } catch (err) {
       modelMsg.textContent = '';
       problem(save, errText(err));
     } finally {
       save.disabled = false;
     }
+  });
+  signOut.addEventListener('click', async () => {
+    if (!account) return;
+    signOut.disabled = true;
+    try {
+      await signOutChatGPT(call, account.name);
+      modelMsg.textContent = testMsg.textContent = '';
+      await refreshModel(true);
+    } catch (err) { problem(signOut, errText(err)); }
+    finally { signOut.disabled = false; }
   });
   test.addEventListener('click', async () => {
     const name = status?.modelConnection?.name;
@@ -337,6 +399,8 @@ async function mount(ctx: PageContext): Promise<void> {
   root.append(schemesCard(ctx, S.schemeTitle));
 
   await Promise.all([refreshModel(), refreshPet()]);
+  // with none of the services in use, the boxes take the first one's saved model
+  if (!active.vendor) pickVendor(vendor, region);
   ctx.lifecycle.interval(() => { void refreshModel(); void refreshPet(); }, 2000);
 }
 

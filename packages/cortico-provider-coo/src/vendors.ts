@@ -298,6 +298,22 @@ export const siteOf = (v: Vendor, region: Region): Site => ('global' in v.sites 
 /** The name of the app's endpoint for `v` on `region`: the id, with `-intl` for an international platform. */
 export const endpointName = (v: Vendor, region: Region): string => ('global' in v.sites || region === 'cn' ? v.id : `${v.id}-intl`);
 
+/**
+ * Whether the Start page and the guide may write the endpoint `name`: `options.startPage`, true on the ones
+ * they create and false once the endpoint editor has saved it (`editedEntry`). An endpoint from before the
+ * mark counts when it has the name they give (`endpointName`).
+ */
+export function ofStartPage(name: string, entry: { kind: string; baseUrl: string; options?: Record<string, unknown> }): boolean {
+  const at = entry.kind === COO_MODULE ? locate(entry.baseUrl) : null;
+  if (!at) return false;
+  const mark = entry.options?.startPage;
+  return mark === undefined ? name.toLowerCase() === endpointName(at.vendor, at.region ?? 'cn') : mark === true;
+}
+
+/** `entry` as the endpoint editor saves it: no longer the Start page's to write. */
+export const editedEntry = <E extends { kind: string; options?: Record<string, unknown> }>(entry: E): E =>
+  (entry.kind === COO_MODULE ? { ...entry, options: { ...entry.options, startPage: false } } : entry);
+
 /** The effort values `v` takes for `model` on `site`. */
 export const effortOf = (v: Vendor, site: Site, model: string): EffortMap | undefined => v.modelEffort?.[model] ?? site.effort ?? v.effort;
 
@@ -357,7 +373,7 @@ export function chatgptEntry(model = CHATGPT.model) {
     spec: { model, thinking: true, reasoningEffort: 'high', maxTokens: 8192 },
     multimodal: (CHATGPT.vision ?? []).includes(model),
     pricing: [],
-    options: {},
+    options: { startPage: true },
   };
 }
 
@@ -370,6 +386,6 @@ export function vendorEntry(v: Vendor, model = v.model, region: Region = 'cn') {
     spec: { model, thinking: true, reasoningEffort: v.defaultEffort ?? 'high', maxTokens: 8192 },
     multimodal: (v.vision ?? []).includes(model),
     pricing: [],
-    options: {},
+    options: { startPage: true },
   };
 }

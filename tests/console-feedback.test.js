@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 import { actionProblem, listProblem } from '../console/base/ui/problem.ts';
+import { DONE_MS } from '../shared/ui/problem.ts';
 import { ERROR_TOAST_MS, TOAST_MS } from '../console/base/ui/overlay.ts';
 
 let life;
@@ -52,6 +53,21 @@ it('keeps an operation error at its captured control after focus moves and remov
   expect(document.activeElement).toBe(other);
   life.abort(); expect(popup.isConnected).toBe(false);
   report(save, 'Late response'); expect(document.querySelector('[role=alert]:not(.hidden)')).toBeNull();
+});
+
+it('shows a success at its control for a while, and an error that replaces it stays', () => {
+  vi.useFakeTimers();
+  const { report } = setup();
+  const button = document.createElement('button'); document.body.append(button);
+  vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(bounds(250, 100, 100, 30));
+  const shown = () => document.querySelector('.extension-problem:not(.hidden)');
+  report(button, 'Works', 'ok');
+  expect(shown().getAttribute('role')).toBe('status');
+  vi.advanceTimersByTime(DONE_MS); expect(shown()).toBeNull();
+  report(button, 'Works', 'ok'); report(button, 'Failed');
+  vi.advanceTimersByTime(DONE_MS);
+  expect(shown().getAttribute('role')).toBe('alert');
+  expect(shown().textContent).toBe('Failed');
 });
 
 it('pauses a timed error notification while hovered and expires it after reading', () => {

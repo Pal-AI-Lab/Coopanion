@@ -928,7 +928,7 @@ describe('provider connection cards', () => {
     expect(mark('b').getAttribute('aria-label')).toBe(`${providerStrings.readiness['needs-setup']} · API Key is required.`);
     expect(root.querySelector('.connection-status')).toBeNull();
   });
-  it('copies a connection from its card into one new card under a free name, and the new card has nothing to copy', async () => {
+  it('copies a connection into a new card under a free name each time, the newest on top, and a new card has nothing to copy', async () => {
     window.localStorage.clear();
     const { root } = await openConnections({ providers: ['a', 'a-Copy'].map(connection) });
     const copy = (name) => root.querySelector(`.connection-card[data-provider="${name}"] .connection-copy`);
@@ -938,10 +938,28 @@ describe('provider connection cards', () => {
     // the copy's type: the stub lists no modules, so it shows by id
     expect(card.querySelector('.connection-kind').textContent).toBe('openai');
     expect(card.querySelector('.connection-copy').hidden).toBe(true);
-    // a second copy opens the new card already there
-    copy('a-Copy').click(); await flush(60);
-    expect(root.querySelectorAll('.connection-card[data-provider="/new"]')).toHaveLength(1);
-    expect(card.querySelector('.connection-name').textContent).toBe('a-Copy-2');
+    copy('a').click(); await flush(60);
+    const names = (page) => [...page.querySelectorAll('.connection-cards .connection-name')].map(node => node.textContent);
+    expect(names(root)).toEqual(['a-Copy-3', 'a-Copy-2', 'a', 'a-Copy']);
+    // both are there on the next visit, and discarding one leaves the other
+    lives.splice(0).forEach(life => life.dispose()); document.body.replaceChildren();
+    const again = await openConnections({ providers: ['a', 'a-Copy'].map(connection) });
+    expect(names(again.root)).toEqual(['a-Copy-3', 'a-Copy-2', 'a', 'a-Copy']);
+    again.root.querySelector('.connection-card[data-provider="/new"] .connection-erase').click(); await flush();
+    answer(true); await flush(60);
+    expect(names(again.root)).toEqual(['a-Copy-3', 'a', 'a-Copy']);
+  });
+  it('opens the new card nothing was entered in, and makes another beside one that has a name', async () => {
+    window.localStorage.clear();
+    const { root } = await openConnections();
+    const create = () => root.querySelector('.connection-create button').click();
+    const fresh = () => order(root).filter(id => id.startsWith('/new'));
+    create(); await flush(60); create(); await flush(60);
+    expect(fresh()).toEqual(['/new']);
+    const name = root.querySelector(`.connection-detail [aria-label="${providerStrings.name}"]`);
+    name.value = 'mine'; name.dispatchEvent(new Event('input'));
+    create(); await flush(60);
+    expect(fresh()).toEqual(['/new-2', '/new']);
   });
   it('reorders the cards by dragging and keeps the order for the next visit', async () => {
     window.localStorage.clear();
@@ -2198,7 +2216,8 @@ describe('World library and catalog', () => {
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     button(root.querySelector('.world-library-tools'), '新建分组').click(); await flush();
     expect(lastLayout()).toBeUndefined();
-    expect(document.querySelector('.toast.bad').textContent).toContain('Unexpected token');
+    expect(root.querySelector('.world-list-feedback').textContent).toContain('Unexpected token');
+    expect(document.querySelector('.toast')).toBeNull();
   });
   it('reports a save the deployment refused', async () => {
     await openWorlds({ layoutSaveStatus: 500, layoutStored: { top: [], groups: {} } });
