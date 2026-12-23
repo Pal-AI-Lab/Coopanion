@@ -1,8 +1,10 @@
-# 匿名使用统计（`core/telemetry.ts`）
+# 匿名使用统计（`packages/cortico-world-desktop-pet/src/companion/telemetry.ts`、`index.ts`）
 
-从 v0.1.10 起，Coopanion 会向项目自己的服务器 `https://survey.palailab.org` 发送匿名使用统计，用来了解有多少人在用、用得多久、哪些功能有人用。本页列出发送的全部字段。客户端代码在 [`core/telemetry.ts`](../core/telemetry.ts)，服务端代码在 [`telemetry-server/`](../telemetry-server/)。
+从 v0.1.10 起，Coopanion 会向项目自己的服务器 `https://survey.palailab.org` 发送匿名使用统计，用来了解有多少人在用、用得多久、哪些功能有人用。本页列出发送的全部字段。客户端代码在桌宠 World 的 [`src/companion/`](../packages/cortico-world-desktop-pet/src/companion/)（`telemetry.ts` 计数和发送，`index.ts` 读设置），服务端代码在 [`telemetry-server/`](../telemetry-server/)。
 
 **关掉**：设置窗口「习惯」页「通用」一节的「使用统计」，取消勾选「发送匿名使用统计」。关掉时会发最后一条 `telemetry_disabled`，没发出去的记录随即清空，之后不再计数也不再发送。重新勾上后沿用原来的安装编号。
+
+桌宠 World 单独装进别的 Cortico 部署时统计默认关着，打开后发送同样的字段，没有 `autostart` 和 `extensions` 的内容，`version` 是 `world-<包版本>`。
 
 ## 不发送的内容
 
@@ -47,8 +49,8 @@
 | `petReplies` | Coo 在气泡里说话的次数 |
 | `cuaActions` | Coo 操作电脑的动作数（截屏、点击、打字等） |
 | `cuaAsked` / `cuaGranted` | 电脑操作前问你的次数和你同意的次数 |
-| `providerErrors` | 失败的模型请求数：一次请求连同它的自动重试都没拿到回复才算一次；被新输入打断或因退出中止的不算 |
-| `models` | 按请求实际发往的模型分：`calls`（HTTP 请求数，每次重试各算一次）、`failed`（失败的请求数，算法同 `providerErrors`）、`failedStatus`（`failed` 按最后一次尝试的 HTTP 状态码分开计数，如 `{"400": 3}`；`200` 表示回复到一半出错，`none` 表示没拿到状态码，比如连不上或超时）、`aborted`（被新输入打断或因退出中止的尝试数）、输入/输出/缓存命中 token 数、`durations`（成功的尝试按从发出到收完用了多久分档计数：`<=2`、`<=5`、`<=10`、`<=20`、`<=40` 秒和 `more`）；每项带 `vendor`（内置服务的 id，或 `kind:<模块>`）、`model`（内置服务的模型名，其他为 `custom`）、`endpointKind`（`builtin` / `custom-remote` / `custom-local`） |
+| `providerErrors` | 主对话里失败的模型请求数：一次请求连同它的自动重试都没拿到回复才算一次；被新输入打断或因退出中止的不算 |
+| `models` | 当天的模型请求，按端点分，数字来自 Core 的用量记录：`calls`（HTTP 请求数，每次重试各算一次）、输入/输出/缓存命中 token 数；每项带 `vendor`（内置服务的 id，或 `kind:<模块>`）、`model`（内置服务是这个端点发送时选着的模型，其他为 `custom`）、`endpointKind`（`builtin` / `custom-remote` / `custom-local`） |
 | `vendor` / `model` / `endpointKind` | 当前使用的模型服务，规则同上 |
 | `language` | 界面语言 |
 | `autostart` | 是否开机自动启动 |
@@ -60,9 +62,7 @@
 | `hoverButtons` / `doubleClickChat` / `rememberPosition` | 悬停按钮、双击打字是否打开、是否记住位置 |
 | `userNamed` | 「称呼」是否改过默认值，只报是或否，不报名字 |
 | `cuaEnabled` / `cuaLevel` | 电脑操作是否启用、询问档位 |
-| `persona` / `personaChanged` | Coo 的人设（CONSTITUTION.md）和应用带的哪一份人设（任一语言）一字不差：`coo`、`grail`、`forge`、`heart`、`winter`、`whale`，改过就是 `custom`；`personaChanged` 是它是否为 `custom`。人设的内容不发送 |
-| `gitAvailable` | 这台电脑上能不能运行 git，也就是 Coo 的工作区有没有版本历史 |
-| `memoryFiles` | Coo 工作区（记忆）里的文件个数 |
+| `persona` / `personaChanged` | Coo 的人设（CONSTITUTION.md）和应用带的哪一份人设（任一语言）一字不差：`coo`、`grail`、`forge`、`heart`、`winter`、`whale`，改过就是 `custom`；`personaChanged` 是它是否为 `custom`。人设的内容不发送。bot 不提供人设列表时没有这两项 |
 | `chatDays` | 安装以来和 Coo 说过话的天数 |
 | `extensions` | 装了的扩展：包名（本地或网址安装的报 `private`）、版本、类别 |
 | `ramGB` / `cpuCores` | 内存大小（取整到 GB）和 CPU 核数 |
@@ -74,7 +74,7 @@
 | 事件 | 附带字段 | 什么时候发 |
 |---|---|---|
 | `first_launch` | | 第一次启动 |
-| `pet_shown` / `pet_missing` | `ms`（只有 `pet_shown` 带） | 引导还没走过的那次启动里，桌宠窗口连上了（`ms` 是 Core 启动后多少毫秒连上的），或 60 秒内没连上 |
+| `pet_shown` / `pet_missing` | `ms`（只有 `pet_shown` 带） | 引导还没走过的那次启动里，桌宠窗口连上了（`ms` 是桌宠进程启动后多少毫秒连上的），或 60 秒内没连上 |
 | `guide_step` | `step` | 启动引导走到第几步（1–7；0.1.27 及之前是 1–6，第 2 步「选人设」之后的步号各加了 1；0.1.20 及之前是 1–5，第 3 步「回应模式」之后的步号各加了 1；开头选语言的那一页不计步，步号不变） |
 | `source` | `answer` | 引导里「你是从哪里认识我的？」的回答：`bilibili` / `xiaohongshu` / `douyin`(仅中文)、`youtube` / `reddit` / `x` / `instagram` / `tiktok`(中文以外)、`steam` / `github` / `friend` / `other` / `skip` |
 | `persona` | `id` | 引导里选定的人设：`coo`、`grail`、`forge`、`heart`、`winter`、`whale` |
@@ -85,7 +85,7 @@
 | `key_prompt` | `answer` | 没连模型时跟 Coo 说话，它问「要去接通模型吗？」的回答：`connect` / `later` |
 | `voice_model` | `result` | 引导里语音识别模型的下载：`ready`（下好了）、`failed`（没下下来）、`later`（选了先不用） |
 | `extension_installed` / `extension_removed` | `name`、`version`、`kind` | 启动时发现扩展比上次多了或少了 |
-| `crash` | `where`，其余见下表 | Core 出错。`where` 是来源：`core`（未捕获的异常，Core 随后退出）、`core-rejection`（未处理的 promise 拒绝，Core 继续运行；同样的一条在一次运行里只报一次）、`core-loop`（主循环异常退出，Core 随后关机并由应用重启）、`core-exit`（Core 进程意外退出后被重启，由重启后的 Core 报告） |
+| `crash` | `where`，其余见下表 | 应用的进程出错。`where` 是来源：`pet`（桌宠进程里未捕获的异常，进程随后重启）、`pet-rejection`（桌宠进程里未处理的 promise 拒绝，进程继续运行；同样的一条在一次运行里只报一次）、`core-exit` 和 `pet-exit`（Core 进程、桌宠进程意外退出后被重启） |
 | `telemetry_disabled` / `telemetry_enabled` | | 关掉或重新打开统计 |
 | `uninstalled` | | Windows 上卸载（升级时不算）；由卸载程序发出，统计关着时不发 |
 
@@ -95,7 +95,7 @@
 
 | 字段 | 例子 | 说明 |
 |---|---|---|
-| `error` | `TypeError` | 错误类名；抛出的不是错误对象时是它的类型（如 `string`）。`core`、`core-rejection` 和 `core-loop` 才有 |
+| `error` | `TypeError` | 错误类名；抛出的不是错误对象时是它的类型（如 `string`）。`pet` 和 `pet-rejection` 才有 |
 | `code` | `ENOENT` | 错误自带的错误码，没有就不发 |
-| `frames` | `["core/guide.ts:212", "build/cortico/src/core/loop.ts:1043"]` | 调用栈最上面 3 处在程序目录里的位置：相对程序目录的文件路径和行号。程序目录以外的位置（你的文件、装的扩展、Node 自身）跳过 |
-| `exitCode` / `signal` | `1` / `null` | 只在 `core-exit`：上一个 Core 进程的退出码，或结束它的信号名 |
+| `frames` | `["core/pet.ts:112", "build/cortico/src/link/body.ts:643"]` | 调用栈最上面 3 处在程序目录里的位置：相对程序目录的文件路径和行号。程序目录以外的位置（你的文件、装的扩展、Node 自身）跳过 |
+| `exitCode` / `signal` | `1` / `null` | 只在 `core-exit` 和 `pet-exit`：那个进程的退出码，或结束它的信号名 |

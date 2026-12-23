@@ -24,7 +24,8 @@
     "desktop-automation"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "cortico": ">=0.3.0"
   },
   "packageManager": "pnpm@11.28.6",
   "main": "./src/index.ts",
@@ -32,12 +33,15 @@
     ".": "./src/index.ts",
     "./web/*": "./web/*",
     "./webui/key-capture.ts": "./src/webui/key-capture.ts",
-    "./state-file.ts": "./src/state-file.ts",
     "./host/*": "./host/*"
   },
   "cortico": {
     "kind": "world",
     "api": 6,
+    "link": "1.0",
+    "secrets": [
+      "DESKTOP_PET_ASR_API_KEY"
+    ],
     "webUiClient": "dist/webui.js",
     "webUiStyle": "dist/webui.css",
     "describe": "describe.json"

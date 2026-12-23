@@ -24,12 +24,13 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type {
-  BlobInput, EventEnvelope, Logger, OutputTap, RunPhase, ToolCallContext, ToolDef, ToolOutcome, TriggerMode, World, WorldWebUiDecl,
+  BlobInput, EventEnvelope, EventRangeQuery, Logger, OutputTap, RunPhase, ToolCallContext, ToolDef, ToolOutcome, TriggerMode, World, WorldWebUiDecl,
   WorldHost, WorldLamp, WorldPanelDecl, WorldStreamSocket,
 } from 'cortico/core/types.ts';
 import { nowIso, shortTime } from 'cortico/core/util.ts';
 import type { Language } from 'cortico/core/language.ts';
 import type { DeepPartial } from 'cortico/world.ts';
+import { modelLanguage } from './language.ts';
 import {
   DESKTOP_PET_ID, MAX_HOVER_BUTTONS, MAX_LOOK_NAME, MAX_SAVED_LOOKS, PET_ACTIONS, RECORDING_MINUTES_MAX, RECORDING_MINUTES_MIN, SELF_KEYS, THRESHOLD_DB_MAX,
   THRESHOLD_DB_MIN, TOUCH_KINDS, USER_MAX, asrEngineFor,
@@ -51,7 +52,7 @@ import { comboLabel, hotkeyBadge, hotkeyLabel, parseHotkey, splitTaps, TAP_MAX_M
 import { joinSpeech, looksHallucinated } from './asr/result.ts';
 import { toSimplified } from './asr/simplify.ts';
 import { estimateSeconds, parseActions, parseScript, vocabChange, vocabTable, type VocabWord } from './script.ts';
-import { AppNotices, type GuideRecord, type PetAppAssembly } from './notice.ts';
+import { Companion, companionConfigGroup, type CompanionOptions } from './companion/index.ts';
 import { ActivityGroup, ChatSockets, SELF_TYPE, chatHistory, chatItem, chatRefs, type ChatFigure } from './chat.ts';
 import { ASK_OPTION_MAX, petToolDecls } from './tools.ts';
 import { COO, figurePacks, lookOf, modelName, nameIn, packFor, type FigurePack, type MoveTarget, type PackProblem, type PackScan } from './packs.ts';
@@ -63,7 +64,7 @@ import { PackImporter } from './pack-import.ts';
 import { dressTable, planSettings, sayScale, type SettingChange } from './self.ts';
 import { FIREWORKS_WORD, MODEL_TEXT, type ModelLanguage, type ModelText, type NoPortrait } from './model-text.ts';
 
-/** The console panels, titled in `language`; `alarms` with what the app lends for it. */
+/** The console panels, titled in `language`; `alarms` when there are alarms. */
 function desktopPetPanelDecls(language: Language = 'zh', alarms = false): WorldPanelDecl[] {
   const p = petText(language).console.panels;
   return [
@@ -262,8 +263,6 @@ export interface DesktopPetWorldOptions {
   packRoots?: () => string[];
   /** The one of them the dressing page installs packs into (src/pack-import.ts); without it the page offers no import. */
   packDir?: () => string;
-  /** Called after the bot changed settings itself (`pet_set`), so an app watching the config knows it was not the person. */
-  onBotChange?: () => void;
   /** Called when the pet window comes onto the desktop or leaves it: shown or hidden, opened or closed. */
   onDesktopChange?: (onDesktop: boolean) => void;
   /** Called when click-through is turned on or off, by the pet panel's `setClickThrough` or the pet's own button. */
@@ -280,10 +279,8 @@ export interface DesktopPetWorldOptions {
    * or absent: no such line.
    */
   replyLanguage?: () => string | null;
-  /** Called with each answer to computer use's question, asked in the pet's bubble. */
-  onCuaAnswer?: (answer: Answer) => void;
-  /** What the embedding app lends for its notices to the bot and the bot's alarms (`notice.ts`); without it the World has neither. */
-  app?: PetAppAssembly;
+  /** What the pet does beside the bot, and the bot's alarms (`companion/`); without it the World has neither. */
+  companion?: CompanionOptions;
 }
 
 type SherpaEngine = Exclude<AsrEngine, 'system' | 'api'>;
@@ -466,6 +463,8 @@ export class DesktopPetWorld implements World {
   /** The New Year event reached the bot in this turn and the fireworks are not lit yet. */
   private fireworksOffered = false;
   private holidayTimer: NodeJS.Timeout | null = null;
+  /** The holiday and day last told: the store may not have the event yet at the next look. */
+  private holidayTold = '';
   /** The local date of the last event's time stamp; the next event on another date names its date again. */
   private stampDay = '';
   private prefsKey = '';
@@ -525,10 +524,12 @@ export class DesktopPetWorld implements World {
 
   /** Installs packs the dressing page sends, when the app named a directory for them. */
   private readonly importer: PackImporter | null;
-  /** The app's notices to the bot and the bot's alarms, when the app lends what they need and their files can be read. */
-  private readonly notices: AppNotices | null;
-  /** Why `notices` could not be made, for the log once there is one. */
-  private noticesError: unknown = null;
+  /** What the pet does beside the bot. */
+  readonly companion: Companion | null;
+  /** The menu's run controls: the ones given, else the companion's. */
+  private readonly controls: PetBotControls | undefined;
+  /** The names of the tools Core's prompt was last built with. */
+  private promptTools = '';
 
   constructor(private readonly opts: DesktopPetWorldOptions) {
     this.cfg = opts.cfg;
@@ -542,15 +543,25 @@ export class DesktopPetWorld implements World {
         const answer = await this.confirm(question, choices);
         if (answer === 'unavailable') return null;
         const said: Answer = answer === 'yes' || answer === 'timeout' ? answer : 'no';
-        opts.onCuaAnswer?.(said);
+        this.companion?.onCuaAnswer(said);
         return said;
       },
     });
-    let notices: AppNotices | null = null;
-    // an alarms file that cannot be read stays as it is, and the pet runs without the alarms and the app's notices
-    try { if (opts.app) notices = new AppNotices(opts.app, { timezone: opts.timezone, language: () => this.language, petConnected: () => this.server.petConnected }); }
-    catch (err) { this.noticesError = err; }
-    this.notices = notices;
+    this.companion = opts.companion ? new Companion(opts.companion, {
+      cfg: this.cfg,
+      timezone: opts.timezone,
+      language: () => this.appLanguage,
+      modelLanguage: () => this.language,
+      packs: () => this.packs(),
+      refreshTools: () => this.refreshTools(),
+      closeWindow: () => { void this.windowHost?.stop(); },
+      petState: () => this.petState(),
+      voiceState: () => this.voiceState(),
+      installVoice: () => this.installVoice(),
+      dialog: (d) => this.dialog(d),
+      dress: (patch) => this.dress(patch),
+    }) : null;
+    this.controls = opts.controls ?? this.companion?.controls();
     this.importer = opts.packDir ? new PackImporter({ packDir: opts.packDir, packs: () => this.packs(), text: () => this.ui }) : null;
     this.status = new StatusTracker((status) => this.server.sendPet({ t: 'status', status }), opts.describeTool, () => this.ui.busy);
     this.segmenter = new Segmenter(this.segmentConfig(), FRAME_MS);
@@ -671,9 +682,33 @@ export class DesktopPetWorld implements World {
     return this.cfg.asr.simplified && this.appLanguage === 'zh';
   }
 
-  /** Sends the pages what changed in the config now, without waiting for the next look; an app calls it after it changes the app language. */
-  refresh(): void {
-    this.syncPrefs();
+  /** The app language as Core has it, null while the World does not run or its host does not say. */
+  coreLanguage(): Language | null {
+    return this.host?.language?.() ?? null;
+  }
+
+  /**
+   * The connection to Core, for a World that runs in a process of its own: what the pet showed of a turn ends when
+   * the connection does, and what waits for Core goes on when it is back.
+   */
+  coreConnection(connected: boolean): void {
+    if (!this.host) return;
+    if (connected) { this.companion?.coreBack(); return; }
+    this.phase = null;
+    this.status.clear();
+    void this.closeActivity();
+  }
+
+  /** Has Core rebuild the prompt when the tools are no longer the ones it was built with. */
+  private async refreshTools(): Promise<void> {
+    const now = this.toolNames();
+    if (now === this.promptTools) return;
+    this.promptTools = now;
+    await this.host?.refreshPrefix?.();
+  }
+
+  private toolNames(): string {
+    return this.tools().map((t) => t.name).join();
   }
 
   /**
@@ -761,7 +796,7 @@ export class DesktopPetWorld implements World {
 
   async start(host: WorldHost): Promise<void> {
     this.host = host;
-    this.startCursor = host.store.latestCursor() + 1;
+    this.startCursor = await this.latestCursor() + 1;
     this.log = host.log;
     this.cua.start(host);
     // the words and targets the prompt is rendered with, until the bot is told otherwise
@@ -805,15 +840,14 @@ export class DesktopPetWorld implements World {
     await this.syncThroughPauseKey();
     this.prefsKey = this.prefsSignature();
     this.prefsTimer = setInterval(() => this.syncPrefs(), PREFS_SYNC_MS);
-    this.holidayTimer = setInterval(() => { if (this.desktopTold) this.tellHoliday(); }, HOLIDAY_CHECK_MS);
-    if (this.noticesError) host.log.warn(`闹钟文件读不了,这次运行没有闹钟和应用通知:${(this.noticesError as Error).message}`);
-    // a state file that cannot be read: nothing is told about the update this run
-    try { this.notices?.start(host); }
-    catch (err) { host.log.warn(`应用通知的状态文件读不了,这次运行不转告更新:${(err as Error).message}`); }
+    this.holidayTimer = setInterval(() => { if (this.desktopTold) void this.tellHoliday(); }, HOLIDAY_CHECK_MS);
+    this.promptTools = this.toolNames();
+    this.companion?.start(host);
   }
 
   async stop(): Promise<void> {
-    this.notices?.stop();
+    // its last report goes out beside the rest of the stop
+    const companion = this.companion?.stop();
     this.discardSpeech();
     this.voiceGeneration++;
     this.runningEngine = null;
@@ -860,12 +894,20 @@ export class DesktopPetWorld implements World {
     await this.api?.stop();
     await this.server.stop();
     await this.cua.stop();
+    await companion;
     this.host = null;
   }
 
-  /** Hands the bot the introduction's record, delivered at once (held, like everything, while events are paused). */
-  guideEnded(end: GuideRecord): void {
-    this.notices?.guideEnded(end);
+  /** The cursor of the last event in Core's store. */
+  private async latestCursor(): Promise<number> {
+    const { store, storeAsync } = this.host!;
+    return storeAsync ? storeAsync.latestCursor() : store.latestCursor();
+  }
+
+  /** Events of this World from Core's store. */
+  private async storedEvents(query: Omit<EventRangeQuery, 'source'>): Promise<EventEnvelope[]> {
+    const { store, storeAsync } = this.host!;
+    return (storeAsync ?? store).range({ source: this.id, ...query });
   }
 
   onTurnEnded(): void {
@@ -881,24 +923,24 @@ export class DesktopPetWorld implements World {
 
   /** Computer use is off on a system that runs it, and the app can show its switch. */
   private get cuaCanOpen(): boolean {
-    return !this.cfg.cua.enabled && this.cua.unsupported() === null && !!this.opts.controls?.openCuaSettings;
+    return !this.cfg.cua.enabled && this.cua.unsupported() === null && !!this.controls?.openCuaSettings;
   }
 
   private openCuaSettings(): ToolOutcome {
-    this.opts.controls?.openCuaSettings?.();
+    this.controls?.openCuaSettings?.();
     return { text: this.t.cuaSettingsOpened(this.userName) };
   }
 
-  outputTap(): OutputTap | undefined {
-    if (!this.server.petConnected) return undefined;
+  outputTap(): OutputTap {
     return {
       // the pet shows nothing of the stream itself; its tools act when they run
-      externalizes: () => false,
+      silent: true,
       onEvent: (event) => this.status.onEvent(event),
     };
   }
 
   onRunPhase(phase: RunPhase): void {
+    this.companion?.onPhase(phase);
     this.phase = phase;
     this.status.onPhase(phase);
     if (this.activity.observe(phase, Date.now())) this.chat.broadcast({ t: 'activity', steps: this.activity.steps, startedAt: this.activity.startedAt });
@@ -918,7 +960,7 @@ export class DesktopPetWorld implements World {
     if (!cursors.length) return;
     void (async () => {
       await this.closeActivity();
-      const later = (this.host?.store.latestCursor() ?? 0) > Math.max(...cursors);
+      const later = this.host !== null && await this.latestCursor() > Math.max(...cursors);
       const at = outcome === 'delivered' && later
         ? await this.record({ kind: 'delivered', cursors }, `送达了 ${cursors.map((c) => `#${c}`).join('、')}`)
         : null;
@@ -953,11 +995,11 @@ export class DesktopPetWorld implements World {
     const s = petText(language).chat;
     switch (msg.t) {
       case 'hello': {
-        const page = host ? this.chatPage() : { items: [], more: false };
+        const page = host ? await this.chatPage() : { items: [], more: false };
         this.chat.send(socket, {
           t: 'init', ...page, pending: [...this.pendingChat], askId: this.ask?.id ?? null, phase: this.phase,
           activity: this.activity.steps.length ? { steps: this.activity.steps, startedAt: this.activity.startedAt } : null,
-          paused: this.opts.controls?.isPaused?.() ?? false, user: this.userName, bot: this.botName(),
+          paused: this.controls?.isPaused?.() ?? false, user: this.userName, bot: this.botName(),
           imagesSeen: host?.modelFacts.accepts('image/jpeg') ?? false,
           textMax: CHAT_TEXT_MAX, answerMax: ANSWER_TEXT_MAX,
         });
@@ -966,7 +1008,7 @@ export class DesktopPetWorld implements World {
       }
       case 'more': {
         if (!host || typeof msg.before !== 'number') return;
-        this.chat.send(socket, { t: 'older', ...this.chatPage(msg.before) });
+        this.chat.send(socket, { t: 'older', ...await this.chatPage(msg.before) });
         return;
       }
       case 'send': {
@@ -1009,8 +1051,8 @@ export class DesktopPetWorld implements World {
    * The chat items of the last CHAT_PAGE_EVENTS events of this World, or of those before `before`,
    * and the records among them about messages further back.
    */
-  private chatPage(before?: number): { items: ReturnType<typeof chatHistory>; refs: ReturnType<typeof chatRefs>; more: boolean; before: number | null } {
-    const events = this.host!.store.range({ source: this.id, limit: CHAT_PAGE_EVENTS, ...(before !== undefined ? { toCursor: before - 1 } : {}) });
+  private async chatPage(before?: number): Promise<{ items: ReturnType<typeof chatHistory>; refs: ReturnType<typeof chatRefs>; more: boolean; before: number | null }> {
+    const events = await this.storedEvents({ limit: CHAT_PAGE_EVENTS, ...(before !== undefined ? { toCursor: before - 1 } : {}) });
     const more = events.length === CHAT_PAGE_EVENTS;
     const first = events[0]?.cursor ?? 0;
     const refs = chatRefs(events);
@@ -1091,7 +1133,7 @@ export class DesktopPetWorld implements World {
   /** The computer use button: it switches computer use off, and on once the risks were confirmed, else through the settings window's switch. */
   private cuaButton(): { on: boolean; confirmed: boolean; canOpen: boolean } {
     const runs = this.cua.unsupported() === null;
-    return { on: this.cuaOn, confirmed: runs && this.cfg.cua.risksConfirmed === true, canOpen: runs && !!this.opts.controls?.openCuaSettings };
+    return { on: this.cuaOn, confirmed: runs && this.cfg.cua.risksConfirmed === true, canOpen: runs && !!this.controls?.openCuaSettings };
   }
 
   private botName(): string {
@@ -1099,7 +1141,7 @@ export class DesktopPetWorld implements World {
   }
 
   private botInfo(): Record<string, unknown> {
-    const c = this.opts.controls;
+    const c = this.controls;
     const pause = !!(c?.isPaused && c.setPaused);
     const label = typeof c?.quitLabel === 'function' ? c.quitLabel() : c?.quitLabel;
     const quitLabel = c?.quit ? label || this.ui.menu.quit : '';
@@ -1157,7 +1199,8 @@ export class DesktopPetWorld implements World {
     // the person changed what a quiet holds back: theirs wins
     if (this.quiet && (this.cfg.sound !== this.quiet.base.sound || this.cfg.roam !== this.quiet.base.roam)) this.endQuiet();
     this.server.syncOverlay();
-    const paused = this.opts.controls?.isPaused?.() ?? false;
+    this.companion?.sync();
+    const paused = this.controls?.isPaused?.() ?? false;
     if (paused !== this.pausedShown) { this.pausedShown = paused; this.chat.broadcast({ t: 'paused', paused }); }
     const bot = this.botName();
     if (bot !== this.botShown) { this.botShown = bot; this.chat.broadcast({ t: 'bot', bot }); }
@@ -1260,7 +1303,7 @@ export class DesktopPetWorld implements World {
   }
 
   /** Click-through lasts for the run and is not saved; the page enforces it and `onClickThroughChange` hears each change. */
-  private setClickThrough(on: boolean): void {
+  setClickThrough(on: boolean): void {
     const changed = on !== this.clickThrough;
     this.clickThrough = on;
     this.server.sendPet({ t: 'prefs', clickThrough: on });
@@ -1366,7 +1409,7 @@ export class DesktopPetWorld implements World {
         const images = draftImages(msg.images);
         this.draft = { text, images };
         if (this.chat.size) { this.chat.broadcast({ t: 'draft', text, images }); this.draft = null; }
-        this.opts.controls?.openChat?.();
+        this.controls?.openChat?.();
         return;
       }
       case 'touch': return this.onTouch(msg);
@@ -1435,7 +1478,7 @@ export class DesktopPetWorld implements World {
   }
 
   private onControl(action: string): void {
-    const c = this.opts.controls;
+    const c = this.controls;
     if (!c) return;
     if (action === 'pause' || action === 'resume') c.setPaused?.(action === 'pause');
     else if (action === 'settings') c.openSettings?.();
@@ -1521,11 +1564,11 @@ export class DesktopPetWorld implements World {
     if (on === this.desktopTold) return;
     this.desktopTold = on;
     this.opts.onDesktopChange?.(on);
-    if (on) this.tellHoliday();
+    if (on) void this.tellHoliday();
   }
 
   /** Tells the bot of today's holiday once that day; a reconnect or a restart finds the event already stored. */
-  private tellHoliday(): void {
+  private async tellHoliday(): Promise<void> {
     const host = this.host;
     if (!host) return;
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: this.opts.timezone }).format(new Date());
@@ -1534,7 +1577,10 @@ export class DesktopPetWorld implements World {
     const senderKey = `${HOLIDAY_TYPE}.${id}`;
     // today's event is less than a day old: the bound keeps the lookup off the older history
     const since = new Date(Date.now() - 86_400_000).toISOString();
-    if (host.store.range({ source: this.id, senderKey, fromTs: since, limit: 1 }).length) return;
+    const told = await this.storedEvents({ senderKey, fromTs: since, limit: 1 }).catch(() => null);
+    // not read: asked again at the next look
+    if (!told || told.length || this.holidayTold === senderKey + today) return;
+    this.holidayTold = senderKey + today;
     void this.push(HOLIDAY_TYPE, senderKey, this.t.holiday[id], 'debounce');
   }
 
@@ -1645,6 +1691,7 @@ export class DesktopPetWorld implements World {
   ): Promise<EventEnvelope | null> {
     const host = this.host;
     if (!host) return null;
+    this.companion?.onEvent(type);
     try {
       const e = await host.pushEvent({ type, source: this.id, senderKey, ts: nowIso(this.opts.timezone), text: this.stamp() + text, ...extra }, { trigger });
       const item = chatItem(e);
@@ -2351,9 +2398,9 @@ export class DesktopPetWorld implements World {
       pet_cua_open_settings: async () => this.openCuaSettings(),
     };
     const own = petToolDecls(this.appLanguage).map((decl) => ({ ...decl, handler: handlers[decl.name], ...(decl.name === 'pet_move_to' ? { interruptible: true } : {}) }));
-    const alarms = this.notices?.tools() ?? [];
-    if (this.cuaOn) return [...own, ...this.cua.tools(), ...alarms];
-    return this.cuaCanOpen ? [...own, ...CUA_OFF_TOOL_DECLS.map((decl) => ({ ...decl, handler: handlers[decl.name] })), ...alarms] : [...own, ...alarms];
+    const cua = this.cuaOn ? this.cua.tools() : this.cuaCanOpen ? CUA_OFF_TOOL_DECLS.map((decl) => ({ ...decl, handler: handlers[decl.name] })) : [];
+    return [...own, ...cua, ...this.companion?.tools() ?? []]
+      .map((tool) => ({ ...tool, handler: (args, ctx) => { this.companion?.onTool(tool.name); return tool.handler(args, ctx); } }));
   }
 
   private notConnected(tool: string): ToolOutcome {
@@ -2364,7 +2411,7 @@ export class DesktopPetWorld implements World {
 
   private async say(args: Record<string, unknown>): Promise<ToolOutcome> {
     const script = typeof args.script === 'string' ? args.script : '';
-    const shown = this.shownImages(args.images);
+    const shown = await this.shownImages(args.images);
     if (!shown.ok) return { text: shown.reason, failed: true };
     const { beats, dropped } = parseScript(script, this.vocab());
     const spoken = beats.some((b) => b.text || b.actions.length || b.anchors.length);
@@ -2389,13 +2436,13 @@ export class DesktopPetWorld implements World {
    * The images of a `pet_say`: each handle is read through the host and attached again as bytes,
    * so the stored line keeps the picture it showed after a Memory file changes.
    */
-  private shownImages(raw: unknown): { ok: true; blobs: BlobInput[] } | { ok: false; reason: string } {
+  private async shownImages(raw: unknown): Promise<{ ok: true; blobs: BlobInput[] } | { ok: false; reason: string }> {
     if (raw === undefined) return { ok: true, blobs: [] };
     if (!Array.isArray(raw) || raw.some((h) => typeof h !== 'string')) return { ok: false, reason: this.t.imagesNotHandles };
     if (raw.length > IMAGES_MAX) return { ok: false, reason: this.t.tooManyImages(IMAGES_MAX) };
     const blobs: BlobInput[] = [];
     for (const [i, handle] of (raw as string[]).entries()) {
-      const got = this.host?.blob(handle);
+      const got = await (this.host?.blobAsync?.(handle) ?? this.host?.blob(handle));
       if (!got) return { ok: false, reason: this.t.imageMissing(handle) };
       if (!got.mime.startsWith('image/')) return { ok: false, reason: this.t.imageNotImage(handle, got.mime) };
       blobs.push({ bytes: got.bytes, mime: got.mime, fallbackText: this.t.shownImage(i + 1, raw.length) });
@@ -2479,8 +2526,7 @@ export class DesktopPetWorld implements World {
       if (list.some((c) => c.key === 'figure' || c.key === 'scheme')) this.botLook = (skin.figure ?? COO) === COO ? COO : `${skin.figure}:${skin.scheme ?? ''}`;
       this.syncPrefs();
       // the settings as they are now are the bot's own doing: nothing to tell it
-      this.notices?.acceptCurrent();
-      this.opts.onBotChange?.();
+      this.companion?.notices?.acceptCurrent();
       const after = this.cfg.window.scale;
       return !given && after !== before ? [sayScale(before, after, this.language)] : [];
     };
@@ -2588,7 +2634,7 @@ export class DesktopPetWorld implements World {
       'pet.body': this.bodyText(this.currentPack()),
       'pet.dress': dressTable(this.packs(), language),
       'pet.self': this.selfText(),
-      'pet.chat': this.opts.controls?.openChat ? t.chatPage(user) : '',
+      'pet.chat': this.controls?.openChat ? t.chatPage(user) : '',
       'pet.reply': reply ? t.reply(user, reply) : '',
     };
   }
@@ -2601,15 +2647,20 @@ export class DesktopPetWorld implements World {
     return t.selfTiers(this.userName, SELF_KEYS.filter((k) => direct[k]).map((k) => t.settingNames[k]), SELF_KEYS.filter((k) => !direct[k]).map((k) => t.settingNames[k]));
   }
 
-  /** The environment prompt template of the model-text language. */
-  private envPromptFile(): string {
-    const file = ENV_PROMPT_FILES[this.language];
+  /** The environment prompt template of a model-text language. */
+  private envPromptFile(language: ModelLanguage): string {
+    const file = ENV_PROMPT_FILES[language];
     return existsSync(file) ? file : ENV_PROMPT_FILES.zh;
   }
 
   /* ---------- WebUI ---------- */
 
-  webUi(language: Language = 'zh'): WorldWebUiDecl {
+  /**
+   * Core reads the prompt template from here without a language of its own, for the deployment's; a World in a
+   * process of its own declares it once for every language.
+   */
+  webUi(asked?: Language): WorldWebUiDecl {
+    const language = asked ?? 'zh';
     const w = this.windowHost?.state();
     const v = this.backendState();
     const c = petText(language).console;
@@ -2632,7 +2683,7 @@ export class DesktopPetWorld implements World {
     return {
       label: c.label,
       lamps,
-      panels: desktopPetPanelDecls(language, this.notices !== null),
+      panels: desktopPetPanelDecls(language, !!this.companion?.notices),
       invoke: (panel, method, args) => this.invoke(panel, method, args),
       stream: (panel, socket) => {
         // `chat` has no panel: the embedding app draws its chat page from this stream
@@ -2642,11 +2693,11 @@ export class DesktopPetWorld implements World {
         socket.onClose(() => this.voiceSockets.delete(socket));
       },
       links: this.server.port ? [{ label: c.viewInBrowser, href: this.petUrl }, { label: c.dress, href: `${this.server.origin}/dress` }] : [],
-      config: desktopPetConfigGroups(language),
+      config: [...desktopPetConfigGroups(language), ...(this.opts.companion ? [companionConfigGroup(language, this.opts.companion.app?.selfUpdate === true)] : [])],
       promptDocs: [{
         key: `worlds.${DESKTOP_PET_ID}.envPrompt`,
         ...c.envPrompt,
-        path: this.envPromptFile(),
+        path: this.envPromptFile(asked ? modelLanguage(asked) : this.language),
         role: 'envPrompt',
         vars: ['pet.user', 'pet.vocab', 'pet.moves', 'pet.voice', 'pet.body', 'pet.dress', 'pet.self', 'pet.chat', 'pet.reply', 'pet.cua']
           .map((name) => ({ name, description: c.vars[name] ?? name, ...(name === 'pet.vocab' || name === 'pet.moves' || name === 'pet.dress' || name === 'pet.cua' ? { multiline: true } : {}) })),
@@ -2701,8 +2752,8 @@ export class DesktopPetWorld implements World {
           return this.petState();
         }
         case 'guide': {
-          if (!this.opts.controls?.guide) throw new Error(this.ui.console.noGuide);
-          this.opts.controls.guide();
+          if (!this.controls?.guide) throw new Error(this.ui.console.noGuide);
+          this.controls.guide();
           return this.petState();
         }
       }
@@ -2759,7 +2810,7 @@ export class DesktopPetWorld implements World {
         }
       }
     }
-    if (panel === 'alarms' && this.notices) return this.notices.invoke(method, args);
+    if (panel === 'alarms' && this.companion?.notices) return this.companion.notices.invoke(method, args);
     throw new Error(this.ui.console.unknownMethod(`${panel}.${method}`));
   }
 

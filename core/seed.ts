@@ -5,15 +5,12 @@ import { AVATAR_FILE, CONSOLE_PORT, DISPLAY_NAME } from 'cortico-bot-coo';
 import { chatgptEntry, defaultRegion, endpointName, firstVendor, vendorEntry } from 'cortico-provider-coo/src/vendors.ts';
 import { isLanguage, type Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
-import { BOT_PACKAGE } from './builtin-list.ts';
-import { appLanguage } from './language.ts';
+import { BOT_PACKAGE, MERGED_WORLD } from './builtin-list.ts';
 
 export const DEPLOYMENT = 'companion';
 /** When computer use asks first (`worlds.desktop-pet.cua.permission`): new installs get it written out, so a config without it is from before and keeps the default it had. */
 const CUA_ASK = 'ask-once';
 const OLD_CUA_ASK = 'ask-each-turn';
-/** The id of the World that told Coo the app's news and kept its alarms, up to 0.2.28: both are the desktop-pet World's now. No extension takes the id, since `seed` removes its section. */
-export const MERGED_WORLD = 'coopanion';
 
 /** The bot `deployment.json` named up to 0.2.30, when the app started Coo without reading it. */
 const OLD_BOT = 'cormini';
@@ -23,12 +20,12 @@ const OLD_BOT = 'cormini';
  * endpoint without a key: the first model service listed for that language, on its platform for that
  * language (vendors.ts). The workspace is the bot package's to fill, when the bot is built. Existing files are
  * left as the operator made them, except the bot `deployment.json` named before Coo's was a package
- * (`nameBot`), a config without a valid `language`, which gets the one it is read as (`appLanguage`), a config of
+ * (`nameBot`), a config without a valid `language`, which gets Chinese, a config of
  * computer use as its own World (`worlds.cua`), whose section, whether
  * it was on included, moves to `worlds.desktop-pet.cua`, a config without a computer-use `permission`, which
  * keeps the `ask-each-turn` it had before new installs got `ask-once`, the keys Cortico 0.2.0 renamed
  * (`moveTerminalToConsole`), the cat girl's pack id from 0.2.26 and 0.2.27 (`renameKitten`), the section of
- * the `coopanion` World (`dropMergedWorld`), and the endpoints of the `chatgpt` provider module (`chatgptIntoCoo`).
+ * the `coopanion` World (`dropMergedWorld`), the app's own settings (`moveSettingsIntoPet`), and the endpoints of the `chatgpt` provider module (`chatgptIntoCoo`).
  */
 export function seed(home: string, language: Language): void {
   const deploy = join(home, DEPLOYMENT);
@@ -60,6 +57,7 @@ export function seed(home: string, language: Language): void {
     moveTerminalToConsole(deploy, config);
     renameKitten(config);
     dropMergedWorld(config);
+    moveSettingsIntoPet(config);
   }
   chatgptIntoCoo(join(home, 'providers'));
 }
@@ -79,7 +77,7 @@ function nameBot(file: string): void {
 function writeLanguage(file: string): void {
   const config = JSON.parse(readTextFile(file)) as Section;
   if (isLanguage(config.language)) return;
-  writeFileSync(file, JSON.stringify({ ...config, language: appLanguage(config.language) }, null, 2) + '\n');
+  writeFileSync(file, JSON.stringify({ ...config, language: 'zh' }, null, 2) + '\n');
 }
 
 /** The `kind` of a ChatGPT plan's endpoint up to 0.2.28, when Coo Pet Provider had a second module for it. */
@@ -149,6 +147,19 @@ function dropMergedWorld(file: string): void {
   const config = JSON.parse(readTextFile(file)) as WorldSections;
   if (!config.worlds || !(MERGED_WORLD in config.worlds)) return;
   delete config.worlds[MERGED_WORLD];
+  writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
+}
+
+/**
+ * The app's own settings, in a `companion` section up to 0.2.30, are the desktop-pet World's: each one it does not have
+ * yet is copied. The old section stays for a version before 0.3.0 that is put back, so statistics switched off stay off there.
+ */
+function moveSettingsIntoPet(file: string): void {
+  const config = JSON.parse(readTextFile(file)) as WorldSections & { companion?: Section };
+  const pet = config.worlds?.['desktop-pet'] ?? {};
+  const moved = Object.fromEntries(['telemetry', 'contextRing', 'autoUpdate'].filter((key) => typeof config.companion?.[key] === 'boolean' && !(key in pet)).map((key) => [key, config.companion![key]]));
+  if (!Object.keys(moved).length) return;
+  config.worlds = { ...config.worlds, 'desktop-pet': { ...pet, ...moved } };
   writeFileSync(file, JSON.stringify(config, null, 2) + '\n');
 }
 

@@ -7,8 +7,8 @@ import { chatgptEntry, defaultRegion, endpointName, firstVendor } from 'cortico-
 import { PLAN_SCOPE } from 'cortico-provider-coo/src/chatgpt/auth.ts';
 import type { LLMProviderEntry } from 'cortico/core/types.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
-import { BOT_PACKAGE } from '../core/builtin-list.ts';
-import { DEPLOYMENT, MERGED_WORLD, seed } from '../core/seed.ts';
+import { BOT_PACKAGE, MERGED_WORLD } from '../core/builtin-list.ts';
+import { DEPLOYMENT, seed } from '../core/seed.ts';
 
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
 
@@ -143,6 +143,18 @@ describe('first-run seed', () => {
       seed(home, 'zh');
       expect(readFileSync(cfg, 'utf8')).toBe(written);
     }
+  });
+  it('copies the app\'s own settings into the desktop pet\'s, where one changed since stays, and keeps the old section for an earlier version', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cc-seed-'));
+    seed(home, 'zh');
+    const cfg = join(home, DEPLOYMENT, 'config.json');
+    const pet = { cua: { permission: 'ask-once' } }, companion = { telemetry: false, contextRing: true };
+    writeFileSync(cfg, JSON.stringify({ language: 'zh', companion, worlds: { 'desktop-pet': pet } }));
+    seed(home, 'zh');
+    expect(read(cfg)).toEqual({ language: 'zh', companion, worlds: { 'desktop-pet': { ...pet, ...companion } } });
+    writeFileSync(cfg, JSON.stringify({ language: 'zh', companion, worlds: { 'desktop-pet': { ...pet, telemetry: true, contextRing: false } } }));
+    seed(home, 'zh');
+    expect(read(cfg)).toEqual({ language: 'zh', companion, worlds: { 'desktop-pet': { ...pet, telemetry: true, contextRing: false } } });
   });
   it('moves the cat girl pack id from 0.2.26 to kitten in skin, saved looks and figureScales', () => {
     const home = mkdtempSync(join(tmpdir(), 'cc-seed-'));

@@ -1,5 +1,6 @@
 /** JSON state owned by one process, with invalid content retained beside its replacement. */
-import { closeSync, fsyncSync, openSync, renameSync, writeFileSync } from 'node:fs';
+import { closeSync, fsyncSync, mkdirSync, openSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { retryBusy } from 'cortico/core/fs-busy.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 
@@ -52,7 +53,9 @@ export function readState<T>(file: string, restore: (value: unknown) => T): T | 
   return null;
 }
 
+/** Replaces `file` in one step, making its directory when there is none. */
 export function writeState(file: string, text: string): void {
+  mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
   const fd = retryBusy(() => openSync(tmp, 'w'));
   try { writeFileSync(fd, text); fsyncSync(fd); }

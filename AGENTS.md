@@ -24,10 +24,10 @@ given memory or handed context:
 
 | Unit | Directory | Commit scope |
 |---|---|---|
-| Electron main process: tray, settings window, Core child process, updater | `app/` | `app` |
-| Core child process entry: assembly, seed files, telemetry | `core/` | `core` |
+| Electron main process: tray, settings window, updater, and the two child processes it keeps running, the Core and the desktop pet | `app/` | `app` |
+| Entry of the two child processes: seed files and built-in packages before Cortico's launcher, and what the app lends the desktop pet | `core/` | `core` |
 | Settings window: Coopanion's own front end over the WebUI HTTP API | `console/` | `console` |
-| Desktop pet World, with computer use (`src/cua/`), the app's notices to Coo (`src/notice.ts`) and Coo's alarms (`src/alarms.ts`) | `packages/cortico-world-desktop-pet/` | `desktop-pet` |
+| Desktop pet World, with computer use (`src/cua/`), Coo's alarms (`src/alarms.ts`) and what the pet does beside the bot (`src/companion/`): the introduction, the notices to Coo, the failure and update bubbles, the statistics | `packages/cortico-world-desktop-pet/` | `desktop-pet` |
 | Model provider | `packages/cortico-provider-coo/` | `provider-coo` |
 | Coo's bot: its Persona, defaults and the self-descriptions it starts from | `packages/cortico-bot-coo/` | `bot-coo` |
 | Build, staging and packing | `scripts/`, `installer/`, `electron-builder.yml` | `scripts`, `installer` |
@@ -120,7 +120,8 @@ that cannot be inferred from the code.
 - [ ] **Accuracy after editing**: Verify retained behavior, conditions, units and boundaries.
   Necessary consequences, error causes and recovery steps must remain accurate and specific.
 
-Coo's own lines (the guide, update and failure bubbles in `core/i18n/`) speak in Coo's voice and
+Coo's own lines (the guide, update and failure bubbles in the desktop pet's
+`src/companion/i18n/`) speak in Coo's voice and
 keep it; the checklist still applies to what they say.
 
 ## 5. Tests

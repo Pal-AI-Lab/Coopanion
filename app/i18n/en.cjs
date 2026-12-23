@@ -21,6 +21,8 @@ module.exports = {
   /** The Core's entry or tsx is still missing after every wait (the install did not finish), so the Core is not restarted; shown as a notification and in an error box. */
   coreIncomplete: (url, logFile) => `Coopanion's program files are incomplete, so the Core cannot start. Download the full installer from ${url} and install it into the same folder; your settings, API keys, prompts and memory are kept. Log: ${logFile}`,
   coreRestarting: (code) => `The Core exited unexpectedly (exit code ${code}); restarting in 3 seconds`,
+  petFailed: (times, code, logFile) => `The desktop pet exited ${times} times within 5 minutes (exit code ${code}) and is no longer restarted. Open Coopanion again to start it. Log: ${logFile}`,
+  petRestarting: (code) => `The desktop pet exited unexpectedly (exit code ${code}); restarting in 3 seconds`,
   /** Another process holds the data directory's instance lock, so the Core did not start; shown as a notification and in an error box. */
   coreLocked: (pid, file) => `Another process${pid ? ` (PID ${pid})` : ''} is using Coopanion's data, so the Core did not start. Wait for it to exit or end it, then choose Restart in the tray menu. Lock file: ${file}`,
   /** None of the console ports could be listened on, so the Core did not start; shown as a notification and in an error box. */

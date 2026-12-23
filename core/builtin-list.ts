@@ -25,4 +25,9 @@ export const BUILTIN_PACKAGES: readonly BuiltinPackage[] = [
   { name: BOT_PACKAGE, kind: 'bot', id: 'coo' },
 ];
 
+/** The id of the desktop pet's World, which the app runs itself (pet.ts). */
+export const PET_WORLD = 'desktop-pet';
+/** The id of the World that told Coo the app's news and kept its alarms, up to 0.2.28: both are the desktop-pet World's now. No extension takes the id, since `seed` removes its section. */
+export const MERGED_WORLD = 'coopanion';
+
 export const isBuiltinPackage = (name: string): boolean => BUILTIN_PACKAGES.some((pkg) => pkg.name === name);

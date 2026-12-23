@@ -107,10 +107,6 @@ describe('English model text', () => {
 });
 
 describe('tools without a page', () => {
-  it('does not install an output tap without a connected pet page', async () => {
-    const { world } = await mounted();
-    expect(world.outputTap()).toBeUndefined();
-  });
   it('fail and say the window is not connected', async () => {
     const { world } = await mounted();
     const out = await tool(world, 'pet_say').handler({ script: '你好' }, ctx);
@@ -723,9 +719,8 @@ describe('with a pet page', () => {
     }
   });
 
-  it('pet_set: 「以后都可以」 applies the change and stops asking about it, as the bot\'s own change', async () => {
-    let botChanges = 0;
-    const { world, persisted } = await mounted(undefined, { onBotChange: () => { botChanges++; } });
+  it('pet_set: 「以后都可以」 applies the change and stops asking about it', async () => {
+    const { world, persisted } = await mounted();
     const page = await FakePage.open(origin(world));
     cleanup.push(() => page.close());
     const set = tool(world, 'pet_set').handler({ sound: false }, ctx) as Promise<{ text: string }>;
@@ -735,7 +730,6 @@ describe('with a pet page', () => {
     expect((await set).text).toContain('音效(sound)以后不用再问');
     expect(persisted).toContainEqual({ sound: false });
     expect(persisted).toContainEqual({ selfAdjust: 'custom', selfAdjustCustom: { ...SELF_DEFAULT, sound: true } });
-    expect(botChanges).toBe(1);
   });
 
   it('dialog steps resolve from the bubble without an event to the bot', async () => {
@@ -1069,8 +1063,8 @@ describe('chat page', () => {
 describe("the bot's name", () => {
   it('is read at each use: a rename reaches the menu header and an open chat page without a restart', async () => {
     let name = 'Coo';
-    const def = desktopPetDefinition({ botName: () => name });
-    const wctx = fakeWorldContext(def, { scratchDir: mkdtempSync(join(tmpdir(), 'pet-name-')) });
+    const def = desktopPetDefinition();
+    const wctx = Object.defineProperty(fakeWorldContext(def, { scratchDir: mkdtempSync(join(tmpdir(), 'pet-name-')) }), 'botName', { get: () => name });
     Object.assign(wctx.cfg, { enabled: true, port: 0 });
     wctx.cfg.window.enabled = false;
     wctx.cfg.asr.enabled = false;

@@ -79,7 +79,7 @@ beforeEach(() => {
   window.WebSocket = FakeSocket;
   vi.stubGlobal('fetch', async (path) => {
     if (path === '/api/status') return new Response(JSON.stringify(status));
-    if (path === '/api/config') return new Response(JSON.stringify({ groups: [{ group: { id: 'companion' }, values: { 'companion.contextRing': true } }] }));
+    if (path === '/api/config') return new Response(JSON.stringify({ groups: [{ group: { id: 'world:desktop-pet:app' }, values: { 'worlds.desktop-pet.contextRing': true } }] }));
     throw new Error(`Unexpected request: ${path}`);
   });
 });
