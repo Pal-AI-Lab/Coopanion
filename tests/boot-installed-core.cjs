@@ -53,7 +53,7 @@ for (const [name, host] of [['Core', core], ['pet', pet]]) {
   });
 }
 core.once('ready', async () => {
-  pet.tell({ type: 'companion:core', core: { port: core.port, token: core.token } });
+  pet.tell({ type: 'companion:core', core: core.address });
   // answered by the pet's process, once it has connected
   const panel = `http://127.0.0.1:${core.port}/api/webui/providers/${encodeURIComponent('world:desktop-pet')}/panels/pet/state`;
   const ask = () => fetch(panel, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"args":[]}' }).then((res) => res.ok, () => false);

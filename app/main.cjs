@@ -13,6 +13,10 @@
  * - `--pet-host --pet-url=… --parent-pid=…`: the desktop pet's transparent window, started by
  *   the desktop-pet World through `CORTICO_DESKTOP_PET_HOST` with the app's own switches. It uses its own profile directory.
  *
+ * With `--core=<address>` the app uses a Core on another machine instead of its own (`hub-host.cjs`): the first time with
+ * `--pair=<code>`, a pairing code from that Core. It keeps what belongs to that under `remote/` in the data directory, so it
+ * runs beside an app with its own Core, and neither updates itself nor starts at login.
+ *
  * A build is for one channel, `coopanion.channel` in the app's package.json (scripts/pack.ts): `github`
  * (the default) updates itself from the GitHub releases; `steam` is installed and updated by Steam, does
  * not run the updater, and reads figure packs from the Steam Workshop (`steam.cjs`); `portable` is the
@@ -81,9 +85,16 @@ const PROGRAM_DIR = dirname(process.execPath);
 const BESIDE = join(PROGRAM_DIR, 'data');
 const DATA_RECORD = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Coopanion', 'data-location.json') : null;
 const located = INSTALLED && DATA_RECORD ? locateData({ programDir: PROGRAM_DIR, record: readRecord(DATA_RECORD) }) : null;
-const DATA = process.env.CORTICO_COMPANION_DATA
+const argument = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3).trim() ?? '';
+/** The Core on another machine the app uses, as given; empty for its own. */
+const REMOTE = argument('core');
+const DATA_ROOT = process.env.CORTICO_COMPANION_DATA
   || (!app.isPackaged ? join(APP_ROOT, 'build', 'data')
     : MAC || LINUX || STEAM ? join(app.getPath('appData'), 'Coopanion') : located?.use ?? BESIDE);
+
+const DATA = REMOTE ? join(DATA_ROOT, 'remote') : DATA_ROOT;
+// the settings window's page has that Core's address, and what a browser keeps for local or encrypted pages (the clipboard) works there too
+if (REMOTE && !/^https:/i.test(REMOTE)) app.commandLine.appendSwitch('unsafely-treat-insecure-origin-as-secure', `http://${REMOTE.replace(/^http:\/\//i, '').replace(/\/+$/, '')}`);
 
 if (WINDOWS_INSTALL && process.argv.includes('--quit-for-installer')) {
   app.setPath('userData', DATA);
@@ -218,11 +229,10 @@ mkdirSync(process.env.TEMP, { recursive: true });
 
 /* ---------- pet window mode ---------- */
 if (PET_HOST) {
-  const arg = (name) => { const hit = process.argv.find((a) => a.startsWith(`--${name}=`)); return hit ? hit.slice(name.length + 3) : ''; };
   app.setPath('userData', join(app.getPath('userData'), 'pet-window'));
   if (MAC) app.dock?.hide();
   const { runPetHost } = require(require.resolve('cortico-world-desktop-pet/host/electron-main.cjs'));
-  runPetHost({ url: arg('pet-url'), parentPid: Number(arg('parent-pid')) || 0, tray: false });
+  runPetHost({ url: argument('pet-url'), parentPid: Number(argument('parent-pid')) || 0, tray: false });
   return;
 }
 
@@ -231,27 +241,28 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
   return;
 }
-if (located) {
+if (located && !REMOTE) {
   try {
     writeRecord(DATA_RECORD, { data: DATA, program: PROGRAM_DIR, startedAt: new Date().toISOString() });
   } catch { /* the app runs without the record; a later move of the program then finds no data to offer */ }
 }
 
 const { CoreHost } = require('./core-host.cjs');
+const { HubHost } = require('./hub-host.cjs');
 const { PetHost } = require('./pet-host.cjs');
 const { configuredLanguage, systemLanguage, textOf } = require('./i18n/index.cjs');
 const { RELEASES_URL, canUpdate, relinkAutostart, startUpdater } = require('./updater.cjs');
 const { takeInstallerFailure } = require('./installer-events.cjs');
 const { createSettingsWindow } = require(require.resolve('cortico-world-desktop-pet/host/settings-window.cjs'));
-/** Steam updates its build, and the portable one is updated by hand: only the others run the updater. */
-const SELF_UPDATE = !STEAM && !PORTABLE && canUpdate();
+/** Steam updates its build, and the portable one is updated by hand: only the others run the updater, and not beside a remote Core. */
+const SELF_UPDATE = !STEAM && !PORTABLE && !REMOTE && canUpdate();
 
 const userData = app.getPath('userData');
 const shimDir = join(__dirname, 'shims');
 /** MinGit's command directory in the Windows build (scripts/pack.ts). */
 const MINGIT = join(APP_ROOT, 'mingit', 'cmd');
 /** The pet window's command: it gets the switches the app was started with, so a Chromium switch on the shortcut reaches it too. */
-const petHost = [process.execPath, ...app.isPackaged ? [] : [APP_ROOT], ...process.argv.slice(app.isPackaged ? 1 : 2).filter((a) => a.startsWith('--')), '--pet-host'];
+const petHost = [process.execPath, ...app.isPackaged ? [] : [APP_ROOT], ...process.argv.slice(app.isPackaged ? 1 : 2).filter((a) => a.startsWith('--') && !a.startsWith('--pair=')), '--pet-host'];
 
 /**
  * Whether the data directory's volume holds junctions; FAT, exFAT and most network shares do not. pnpm registers each
@@ -281,7 +292,7 @@ const childOptions = {
   env: {
     ...process.env,
     CORTICO_HOME: join(userData, 'home'),
-    CORTICO_EXTENSIONS_DIR: join(userData, 'extensions'),
+    CORTICO_EXTENSIONS_DIR: REMOTE ? join(userData, 'hub', 'extensions') : join(userData, 'extensions'),
     CORTICO_SUPERVISED: '1',
     CORTICO_DESKTOP_PET_HOST: JSON.stringify(petHost),
     // pnpm keeps its store and caches in LOCALAPPDATA unless told otherwise; pnpm 11 reads the pnpm_config_ prefix
@@ -302,7 +313,10 @@ const childOptions = {
     COOPANION_SELF_UPDATE: SELF_UPDATE ? '1' : '0',
   },
 };
-const core = new CoreHost(childOptions);
+/** The Core this app runs, or the Hub in its place that connects to the one at REMOTE. */
+const core = REMOTE
+  ? new HubHost(childOptions, { dir: join(userData, 'hub'), core: REMOTE, code: argument('pair'), version: app.getVersion(), language: () => language, text: () => T() })
+  : new CoreHost(childOptions);
 const pet = new PetHost(childOptions);
 
 /** The settings window (its module in the pet's package), made once the app is ready. */
@@ -425,7 +439,7 @@ async function popupTray() {
 
 function refreshTray() {
   if (!tray) return;
-  tray.setToolTip(clickThrough ? T().trayClickThroughTip : 'Coopanion');
+  tray.setToolTip(clickThrough ? T().trayClickThroughTip : REMOTE ? `Coopanion (${REMOTE})` : 'Coopanion');
   if (LINUX) tray.setContextMenu(Menu.buildFromTemplate(trayItems()));
 }
 
@@ -453,11 +467,23 @@ function buildTray() {
 }
 
 core.on('ready', () => {
-  pet.tell({ type: 'companion:core', core: { port: core.port, token: core.token } });
+  pet.tell({ type: 'companion:core', core: core.address });
   settings.coreReady();
 });
 core.on('state', (state) => { if (state !== 'running') pet.tell({ type: 'companion:core', core: null }); });
 core.on('exit', (code, signal) => pet.send({ type: 'companion:core-exit', code, signal }));
+if (REMOTE) {
+  const giveUp = (why) => {
+    if (quitting) return;
+    dialog.showErrorBox('Coopanion', why);
+    app.quit();
+  };
+  core.on('refused', giveUp);
+  // the pairing was removed over there, or the two speak different versions of Cortico Link: starting the pet again changes nothing
+  pet.on('refused', (why) => giveUp(T().remoteRefused(REMOTE, why)));
+  pet.on('online', () => void core.noteOnline());
+  core.on('core-restarted', () => settings.coreReady());
+}
 pet.on('language', followLanguage);
 // The saved preference reaches the main process before the first update check.
 pet.on('auto-update', (enabled) => {
@@ -560,11 +586,13 @@ app.whenReady().then(() => {
     pageDir: join(APP_ROOT, 'build', 'console'),
     icon: WINDOW_ICON,
     sizeFile: join(userData, 'settings-size.json'),
-    core: () => (core.port ? { url: `http://127.0.0.1:${core.port}`, headers: core.token ? { authorization: `Bearer ${core.token}` } : {} } : null),
+    core: () => core.address && { url: core.address.url, headers: core.address.token ? { authorization: `Bearer ${core.address.token}` } : {} },
+    // both machines' extensions: a World that supports Cortico Link goes on this one
+    ...REMOTE ? { reroute: (path) => (/^\/api\/extensions(\/|$)/.test(path) ? core.control : null) } : {},
     language: () => language,
     starting: () => T().starting,
     log: (line) => core.warn(line),
-    loginItem: app.isPackaged ? { get: () => loginItem.get(), set: (on) => { loginItem.set(on); noteAutostart(); } } : null,
+    loginItem: app.isPackaged && !REMOTE ? { get: () => loginItem.get(), set: (on) => { loginItem.set(on); noteAutostart(); } } : null,
     updates: SELF_UPDATE ? { step: () => updateStep && { phase: updateStep.phase, version: updateStep.version } } : null,
     // the taskbar button takes its icon and relaunch target from the running program, not from a pinned
     // shortcut to the same app id whose program has moved (a reinstall elsewhere, a new portable folder)

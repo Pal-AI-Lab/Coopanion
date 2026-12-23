@@ -17,6 +17,8 @@ module.exports = {
   coreRestarting: (code) => `Core가 예기치 않게 종료되었습니다(종료 코드 ${code}). 3초 뒤 다시 시작합니다`,
   petFailed: (times, code, logFile) => `데스크톱 펫이 5분 안에 ${times}번 종료되어(종료 코드 ${code}) 더 이상 다시 시작하지 않습니다. Coopanion을 다시 열면 시작됩니다. 로그: ${logFile}`,
   petRestarting: (code) => `데스크톱 펫이 예기치 않게 종료되었습니다(종료 코드 ${code}). 3초 뒤 다시 시작합니다`,
+  remoteUnpaired: (core) => `${core}의 Core와 아직 페어링하지 않았습니다. 그 Core의 「다른 기기」 페이지에서 페어링 코드를 만든 다음 이렇게 Coopanion을 시작하세요:\n--core=${core} --pair=<코드>`,
+  remoteRefused: (core, detail) => `${core}의 Core에 연결하지 못했습니다: ${detail}`,
   coreLocked: (pid, file) => `다른 프로세스${pid ? `(PID ${pid})` : ''}가 Coopanion 데이터를 사용 중이라 Core가 시작되지 않았습니다. 그 프로세스가 끝나기를 기다리거나 직접 종료한 뒤 트레이 메뉴에서 '다시 시작'을 선택하세요. 잠금 파일: ${file}`,
   corePortsBusy: (from, to) => `콘솔 포트 ${from}–${to}가 모두 사용 중이라 Core가 시작되지 않았습니다. Coopanion이 이미 ${to - from + 1}개 실행 중이거나 다른 프로그램이 이 포트를 쓰고 있습니다. 그중 하나를 종료한 뒤 트레이 메뉴에서 '다시 시작'을 선택하세요.`,
 

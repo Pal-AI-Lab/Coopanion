@@ -2,12 +2,12 @@
  * The desktop pet's process: `core/boot.ts --pet`, which runs the desktop-pet World and connects it to the Core
  * (Cortico Link). It keeps running, its window with it, while the Core restarts, and connects again by itself.
  *
- * It gets `companion:core` with the Core's port and token, or null while there is none, `companion:update` with the
+ * It gets `companion:core` with the Core's address and token, or null while there is none, `companion:update` with the
  * updater's step, `companion:click-through`, and `companion:core-exit`, for the statistics, when the Core exited unasked. What it
  * asks of the app is emitted: `open` (show the settings window at a console route), `hide` (put it away), `language` when
  * the app language changes, `pet-shown` when the pet window comes onto the desktop or leaves it, `click-through` when that
  * is turned on or off, `browse` (open the ChatGPT sign-in page in the system browser), `quit`, `update-install`,
- * `releases` and `auto-update` (the saved boolean preference).
+ * `releases` and `auto-update` (the saved boolean preference). `online`: it is connected to the Core, for the first time or again; `refused`: the Core turned it away, with why, and it exits.
  */
 const { ChildHost } = require('./child-host.cjs');
 
@@ -45,6 +45,8 @@ class PetHost extends ChildHost {
         this.ready();
         for (const told of this.told.values()) this.send(told);
         return;
+      case 'companion:online': this.emit('online'); return;
+      case 'companion:refused': this.emit('refused', String(msg.why)); return;
       case 'companion:language': this.emit('language', msg.language); return;
       case 'companion:auto-update': if (typeof msg.enabled === 'boolean') this.emit('auto-update', msg.enabled); return;
       case 'companion:open': this.emit('open', typeof msg.path === 'string' ? msg.path : ''); return;
