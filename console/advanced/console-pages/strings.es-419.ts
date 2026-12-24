@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   toolsTab: 'Herramientas',
   memoryTitle: 'Memoria',
   personaTitle: 'Persona',
-  reloadTitle: '¿Recargar el prefijo del sistema?',
+  reloadTitle: '¿Recargar el prefijo?',
   reloadBody: 'Vuelve a leer el prompt del sistema y reemplaza con él el prefijo de la sesión actual. Los mensajes existentes de la conversación se conservan.',
   prefixReloaded: 'Prefijo recargado',
   noBundle: (pageId: string) =>

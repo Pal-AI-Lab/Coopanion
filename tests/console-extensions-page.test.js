@@ -2264,6 +2264,34 @@ describe('World library and catalog', () => {
     expect(lastLayout()).toBeDefined();
     await vi.waitFor(() => expect(document.querySelector('.toast.bad')?.textContent).toContain('磁盘已满'));
   });
+  it('takes back only the new name when renaming a group fails, and still saves what was changed meanwhile', async () => {
+    const over = { layoutStored: { version: 1, top: ['group:g'], groups: { g: { id: 'g', name: '旧名', collapsed: false, items: ['alpha-mod'] } } } };
+    const { root, ctx } = await openWorlds(over);
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(100);
+    const sent = () => calls.filter(call => call.url === '/api/worlds/layout' && call.method === 'POST');
+    const before = sent().length;
+    root.querySelector(`.world-group-action[aria-label="${worldStrings.renameGroup}"]`).click();
+    const input = root.querySelector('.world-group-rename');
+    over.layoutSaveStatus = 500;
+    input.value = '新名'; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    root.querySelector('.world-group-toggle').click();
+    expect(sent()).toHaveLength(before + 1);
+    over.layoutSaveStatus = 200; // read as the first reply is made: see `stub`
+    await flush(100);
+    expect(lastLayout().groups.g).toMatchObject({ name: '旧名', collapsed: true });
+    expect(root.querySelector('.world-group-name').textContent).toBe('旧名');
+  });
+  it('importing groups ends the notice that the stored ones could not be read', async () => {
+    const { root, ctx } = await openWorlds({ layoutReadError: 'Unexpected token' });
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    let picker; const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () { picker = this; });
+    root.querySelector('.world-group-menu-button').click(); button(document.querySelector('.world-group-menu'), '导入分组').click(); pick.mockRestore();
+    const imported = { version: 1, top: ['group:chat'], groups: { chat: { id: 'chat', name: '聊天', collapsed: false, items: ['alpha-mod'] } } };
+    Object.defineProperty(picker, 'files', { configurable: true, value: [new File([JSON.stringify(imported)], 'world-layout.json')] });
+    picker.dispatchEvent(new Event('change')); await vi.waitFor(() => expect(document.querySelector('.modal')).not.toBeNull()); answer(true);
+    await vi.waitFor(() => expect(root.querySelector('.world-group-name')?.textContent).toBe('聊天'));
+    expect(root.querySelector('.world-list-feedback').textContent).toBe('');
+  });
   it('still sends a change made just before the page is left', async () => {
     const { root, ctx, lifecycle } = await openWorlds();
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();

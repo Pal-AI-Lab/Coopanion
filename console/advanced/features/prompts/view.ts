@@ -8,6 +8,7 @@ import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get, post } from '../../../base/api.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { S } from './strings.ts';
+import { savePrompt } from './tools.ts';
 import { sharedTemplate } from './titles.ts';
 import type { EnvPromptOrigin } from 'cortico/core/prefix.ts';
 
@@ -164,14 +165,10 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       const off = ui.disable(saveBtn, area);
       state.textContent = COMMON.saving;
       try {
-        const out = await post<{ error?: string; result?: string; revision?: string }>(
-          '/api/prompts',
-          { key: doc.key, content: area.value, baseRevision: revision },
-          { signal: deps.signal },
-        );
-        if (out?.error) throw new Error(out.error);
+        const out = await savePrompt(ui, doc, area.value, revision, deps.signal);
+        if (!out) { state.textContent = COMMON.unsaved; return; }
         doc.content = area.value;
-        revision = out?.revision;
+        revision = out.revision;
         // 保存永远写部署层,所以存过一次之后这份就来自部署层了。
         if (doc.origin && doc.origin !== 'deployment') {
           doc.origin = 'deployment';
@@ -189,7 +186,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       }
     }
 
-    /** 删掉 bot 侧覆盖文件,整页重载:这份模板回到 World 自带的版本。 */
+    /** 删掉 bot 侧覆盖文件,只重建这一张:这份模板回到 World 自带的版本,别的模板不动。 */
     async function reset(): Promise<void> {
       const yes = await ui.confirm({
         title: S.resetTitle(doc.title),
@@ -206,11 +203,11 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
           { signal: deps.signal },
         );
         if (out?.error) throw new Error(out.error);
+        const fresh = (await get<{ prompts: PromptDoc[] }>('/api/prompts', { signal: deps.signal })).prompts.find((p) => p.key === doc.key);
+        if (!fresh) throw new Error(S.noTemplatesScoped);
         dirty.set(doc.title, false);
-        const result = out?.result ?? S.resetDone;
-        resetResults.set(doc.key, result);
-        state.textContent = result;
-        await load();
+        resetResults.set(doc.key, out?.result ?? S.resetDone);
+        sheet.el.replaceWith(card(fresh));
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);

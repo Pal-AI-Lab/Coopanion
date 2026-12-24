@@ -91,3 +91,15 @@ it('frees the button when another service is picked during a sign-in', async () 
   await vi.waitFor(() => expect(go.disabled).toBe(false));
   expect(document.querySelector('.toast')).toBeNull();
 });
+
+it('reading the status again leaves the buttons where they are, and clears the key when another service is picked', async () => {
+  const page = await mount({ kimi: vendorEntry(kimi, 'kimi-x', region) }, 'kimi');
+  const other = page.button(vendorName(VENDORS.find((v) => v.id === 'deepseek'), LANGUAGE));
+  other.focus();
+  const reads = () => fetch.mock.calls.filter(([path]) => path === '/api/status').length, before = reads();
+  await vi.waitFor(() => expect(reads()).toBeGreaterThan(before + 1), { timeout: 8000 });
+  expect(document.activeElement).toBe(other);
+  page.key.value = 'sk-kimi';
+  other.click();
+  expect(page.key.value).toBe('');
+}, 10_000);

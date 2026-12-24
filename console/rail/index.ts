@@ -451,7 +451,8 @@ export function createRail(deps: RailDeps): Rail {
   onNameSaved(setName, signal);
   void get<{ displayName?: unknown; loop?: { paused?: unknown } } | null>('/api/status', { signal }).then((st) => {
     setName(st?.displayName);
-    rememberName(shownName);
+    // another name than this window kept: the page open by now shows that one
+    if (shownName !== botName()) announceName(shownName);
     paused = st?.loop?.paused === true;
     renderRun();
   }).catch(() => { /* the name stays the default */ });

@@ -109,6 +109,7 @@ export function createForkView(deps: ForkDeps): ForkView {
     return bar;
   };
 
+  let missed = false;
   const refresh = async (force: boolean): Promise<void> => {
     const asked = id;
     if (asked === MAIN_ID) return;
@@ -118,6 +119,7 @@ export function createForkView(deps: ForkDeps): ForkView {
         { signal: deps.signal },
       );
       if (id !== asked) return; // 期间用户又切了,这份回应已经过期
+      missed = false;
       const messages = Array.isArray(data?.messages) ? data.messages : [];
       const revision = messageRevision(messages);
       if (!force && revision === lastRevision) {
@@ -135,6 +137,12 @@ export function createForkView(deps: ForkDeps): ForkView {
       if (isAbort(err)) return; // 页面走了,不是失败
       if (id !== asked) return;
       deps.onError(err);
+      if (lastRevision) {
+        // what was read stays; the next poll tries again, and one run of failures is said once
+        if (!missed) ui.toast(S.forkFetchFailed(errText(err)), 'bad');
+        missed = true;
+        return;
+      }
       timeline.rebuild([], {
         banner: banner(0, 0),
         empty: listProblem(deps.doc, S.forkFetchFailed(errText(err)), undefined, async () => { startPolling(); await refresh(true); }),

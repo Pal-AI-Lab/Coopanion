@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   toolsTab: 'ツール',
   memoryTitle: '記憶',
   personaTitle: 'ペルソナ',
-  reloadTitle: 'システムプレフィックスを再読み込みしますか？',
+  reloadTitle: 'プレフィックスを再読み込みしますか？',
   reloadBody: 'システムプロンプトを読み直し、現在のセッションのプレフィックスを置き換えます。既存の会話は保持されます。',
   prefixReloaded: 'プレフィックスを再読み込みしました',
   noBundle: (pageId: string) =>

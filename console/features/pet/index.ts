@@ -382,7 +382,6 @@ async function mount(ctx: PageContext): Promise<void> {
   const hoverBtns = ACTIONS.map(([id, iconName]) => {
     const b = ui.h('button', 'companion-hoverbtn');
     b.type = 'button';
-    b.setAttribute('aria-label', b.title);
     b.innerHTML = ICONS[iconName] ?? '';
     b.append(ui.h('span', 'companion-hoverlbl', S.actions[id] ?? id));
     b.addEventListener('click', async () => {
@@ -618,10 +617,12 @@ async function mount(ctx: PageContext): Promise<void> {
     try {
       await setConfig(group, values, opts);
       known.groups[group] = { ...known.groups[group], ...values };
+      if (known.habits?.wake && typeof values[KEYS.wakeOn] === 'string') known.habits.wake = { ...known.habits.wake, wakeOn: values[KEYS.wakeOn] as string };
+      if (known.habits?.selfAdjust && typeof values[KEYS.selfAdjust] === 'string') known.habits.selfAdjust = { ...known.habits.selfAdjust, mode: values[KEYS.selfAdjust] as string };
       return true;
     } catch (err) {
       if (signal.aborted) return false;
-      showKnown(true);
+      showKnown(anchor);
       problem(anchor, S.saveFailed(errText(err)));
       return false;
     }
@@ -634,7 +635,7 @@ async function mount(ctx: PageContext): Promise<void> {
       takeHabits(state);
     } catch (err) {
       if (signal.aborted) return;
-      showKnown(true);
+      showKnown(anchor);
       problem(anchor, S.saveFailed(errText(err)));
     }
   };
@@ -682,11 +683,12 @@ async function mount(ctx: PageContext): Promise<void> {
   /** What was last read or saved: each config group's values, and the pet panel's state with the OBS overlay's address. */
   const known: { groups: Record<string, Record<string, unknown>>; habits: Kept | null } = { groups: {}, habits: null };
   const keepHabits = (state: Kept | null) => { if (state) known.habits = { ...known.habits, ...state }; };
-  /** Shows what is kept; a field being typed in or dragged is left alone unless `all`. */
-  function showKnown(all = false): void {
+  /** Shows what is kept. A field being typed in or dragged is left alone, unless it is in `failed`, whose change was not saved. */
+  function showKnown(failed?: HTMLElement): void {
     const values = known.groups[GROUP] ?? {}, soundValues = known.groups[SOUND_GROUP] ?? {};
     const statsValues = known.groups[STATS_GROUP] ?? {}, nameValues = known.groups[NAME_GROUP] ?? {};
-    const active = all ? null : document.activeElement;
+    const active = failed?.contains(document.activeElement) ? null : document.activeElement;
+    const reset = (box: HTMLElement) => !!failed && box.contains(failed);
     if (typeof statsValues[STATS_KEY] === 'boolean') stats.setChecked(statsValues[STATS_KEY] as boolean);
     autoUpdateRow.hidden = typeof statsValues[AUTO_UPDATE_KEY] !== 'boolean';
     if (!autoUpdateRow.hidden) autoUpdate.setChecked(statsValues[AUTO_UPDATE_KEY] as boolean);
@@ -723,8 +725,8 @@ async function mount(ctx: PageContext): Promise<void> {
     if (typeof soundValues[KEYS.volume] === 'number' && !volume.active && active !== volume.el) { volume.set(soundValues[KEYS.volume] as number); }
     renderKinds();
     if (typeof soundValues[KEYS.speech] === 'boolean') speech.setChecked(soundValues[KEYS.speech] as boolean);
-    pitch.sync(soundValues, all);
-    speed.sync(soundValues, all);
+    pitch.sync(soundValues, reset(pitch.box));
+    speed.sync(soundValues, reset(speed.box));
     renderSpeech();
     if (typeof soundValues[KEYS.snoreSeconds] === 'number' && active !== snore) {
       snore.value = String(soundValues[KEYS.snoreSeconds]);
@@ -743,8 +745,8 @@ async function mount(ctx: PageContext): Promise<void> {
     if (typeof values[KEYS.statusBubble] === 'boolean') statusBubble.setChecked(values[KEYS.statusBubble] as boolean);
     if (typeof values[KEYS.saidBubbles] === 'boolean') saidBubbles.setChecked(values[KEYS.saidBubbles] as boolean);
     saidHold.setEnabled(saidBubbles.checked);
-    sayHold.sync(values[KEYS.sayBubbleHoldSec], all);
-    saidHold.sync(values[KEYS.saidBubbleHoldSec], all);
+    sayHold.sync(values[KEYS.sayBubbleHoldSec], reset(sayHold.box));
+    saidHold.sync(values[KEYS.saidBubbleHoldSec], reset(saidHold.box));
     if (typeof values[KEYS.overlay] === 'boolean') overlay.setChecked(values[KEYS.overlay] as boolean);
     // a popup open over the page keeps the rows as they are until it is saved or closed
     if (!root.ownerDocument.querySelector('.companion-popup')) takeHabits(known.habits);

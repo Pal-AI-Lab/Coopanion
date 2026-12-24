@@ -14,7 +14,7 @@ import { get, post } from '../../../base/api.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { createPrefixEditor } from './editor.ts';
 import { S } from './strings.ts';
-import { promptToolbar, toolButton, variableColumn, variablePopups, variableTool } from './tools.ts';
+import { promptToolbar, savePrompt, toolButton, variableColumn, variablePopups, variableTool } from './tools.ts';
 import type { PromptDoc, PromptsView } from './view.ts';
 
 export interface TemplateViewDeps {
@@ -39,14 +39,16 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   const wanted = new Set(deps.keys);
   /** Titles of the templates with unsaved edits. */
   const dirty = new Set<string>();
-  let editors: Disposable[] = [];
+  /** What the page shows, by template. */
+  const editors = new Map<string, { el: HTMLElement; dispose(): void }>();
 
   deps.lifecycle.own(deps.addLeaveGuard(() => (dirty.size ? S.leaveUnsavedNamed([...dirty].join(S.listSep)) : null)));
-  deps.lifecycle.own({ dispose: () => { for (const e of editors) e.dispose(); editors = []; } });
+  deps.lifecycle.own({ dispose: () => { for (const e of editors.values()) e.dispose(); editors.clear(); } });
 
   const popups = variablePopups(ui, doc, signal);
 
-  function editorFor(source: PromptDoc, titled: boolean): { el: HTMLElement; dispose(): void } {
+  /** `pendingApply`: saved since the conversation last took the prompt. */
+  function editorFor(source: PromptDoc, titled: boolean, pendingApply = false): { el: HTMLElement; dispose(): void } {
     const wrap = ui.h('div', 'template-edit');
     if (titled) wrap.append(ui.section(source.title));
     const status = ui.h('span', 'inline-status');
@@ -63,8 +65,6 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
     let revision = source.revision;
     let text = source.content;
     let saving = false;
-    /** Saved since the conversation last took the prompt. */
-    let pendingApply = false;
     const loadedText = (): string => source.origin === 'deployment'
       ? S.loadedFromDeployment
       : source.origin === 'package'
@@ -141,14 +141,10 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       bar.say(COMMON.saving);
       const content = text;
       try {
-        const out = await post<{ error?: string; result?: string; revision?: string }>(
-          '/api/prompts',
-          { key: source.key, content, baseRevision: revision },
-          { signal },
-        );
-        if (out?.error) throw new Error(out.error);
+        const out = await savePrompt(ui, source, content, revision, signal);
+        if (!out) { bar.say(idleText()); return false; }
         source.content = content;
-        revision = out?.revision;
+        revision = out.revision;
         source.origin = 'deployment';
         pendingApply = !!deps.capabilities?.sessionControl;
         bar.say(idleText());
@@ -166,15 +162,21 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       }
     }
 
-    /** Deletes the deployment's copy and loads the template again: the World's own version comes back. */
+    /** Deletes the deployment's copy and loads this template again: the World's own version comes back, and the page's other templates stay as they are. */
     async function restoreDefault(): Promise<void> {
       if (!await ui.confirm({ title: S.resetTitle(source.title), body: S.resetBody, danger: true })) return;
       bar.say(S.resetting);
       try {
         const out = await post<{ error?: string; result?: string }>('/api/prompts/reset', { key: source.key }, { signal });
         if (out?.error) throw new Error(out.error);
+        const fresh = (await get<{ prompts: PromptDoc[] }>('/api/prompts', { signal })).prompts.find((p) => p.key === source.key);
+        if (!fresh) throw new Error(S.noTemplatesScoped);
         dirty.delete(source.title);
-        await load();
+        popups.close();
+        const next = editorFor(fresh, titled, !!deps.capabilities?.sessionControl);
+        wrap.replaceWith(next.el);
+        editors.get(source.key)?.dispose();
+        editors.set(source.key, next);
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
@@ -198,8 +200,8 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       const data = await get<{ prompts?: PromptDoc[] }>('/api/prompts', { signal });
       if (signal.aborted) return;
       reading.ok();
-      for (const e of editors) e.dispose();
-      editors = [];
+      for (const e of editors.values()) e.dispose();
+      editors.clear();
       el.replaceChildren();
       el.append(reading.el);
       dirty.clear();
@@ -208,7 +210,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       if (!docs.length) { el.appendChild(ui.placeholder(S.noTemplatesScoped)); return; }
       for (const source of docs) {
         const editor = editorFor(source, docs.length > 1);
-        editors.push(editor);
+        editors.set(source.key, editor);
         el.appendChild(editor.el);
       }
     } catch (err) {

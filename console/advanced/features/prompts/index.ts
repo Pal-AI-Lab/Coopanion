@@ -14,7 +14,7 @@ import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { createPrefixEditor, type PrefixBlock } from './editor.ts';
 import { S } from './strings.ts';
 import { sharedTemplate } from './titles.ts';
-import { promptToolbar, setTool, toolButton, variableColumn, variablePopups, variableTool, type VariableColumn } from './tools.ts';
+import { promptToolbar, savePrompt, setTool, toolButton, variableColumn, variablePopups, variableTool, type VariableColumn } from './tools.ts';
 import type { PromptDoc } from './view.ts';
 import { motionLevel, motionTiming } from '../../../base/motion.ts';
 
@@ -166,8 +166,9 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
     for (const [key, content] of [...dirty]) {
       const doc = docs.get(key)!;
       try {
-        const out = await post<{ revision: string }>('/api/prompts', { key, content, baseRevision: doc.revision }, { signal });
+        const out = await savePrompt(ui, doc, content, doc.revision, signal);
         if (signal.aborted) return false;
+        if (!out) { state(); return false; }
         doc.content = content;
         doc.revision = out.revision;
         const current = editor.text(key);

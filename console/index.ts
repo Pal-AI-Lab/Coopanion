@@ -177,11 +177,7 @@ export function boot(doc: Document = document): Disposable {
   let mounted: { route: string; lifecycle: Lifecycle } | null = null;
   let generation = 0;
   // 习惯 and 开始 hold only this window's own text; the other pages take the new name when next opened
-  let shownName = botName();
-  onNameSaved((name) => {
-    if (mounted?.route === 'pet' || mounted?.route === 'home') renameShown(slotHost, shownName, name);
-    shownName = name;
-  }, life.signal);
+  onNameSaved(() => { if (mounted?.route === 'pet' || mounted?.route === 'home') renameShown(slotHost); }, life.signal);
   const unmount = (): void => {
     const cur = mounted;
     mounted = null;

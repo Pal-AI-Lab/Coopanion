@@ -74,7 +74,7 @@ export const en: typeof zh = {
   toolsTab: 'Tools',
   memoryTitle: 'Memory',
   personaTitle: 'Persona',
-  reloadTitle: 'Reload the system prefix?',
+  reloadTitle: 'Reload the prefix?',
   reloadBody: "Reads the system prompt again and replaces the current session's prefix with it. Existing conversation messages are kept.",
   prefixReloaded: 'Prefix reloaded',
   noBundle: (pageId: string) =>

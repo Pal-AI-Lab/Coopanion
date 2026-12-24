@@ -20,8 +20,13 @@ describe('the name in UI text', () => {
   });
 
   it('rewrites a page that is open when the name changes', () => {
-    document.body.innerHTML = '<p title="Coo">Coo 的名字 · Coopanion</p>';
-    renameShown(document.body, 'Coo', 'Mimi');
-    expect(document.body.innerHTML).toBe('<p title="Mimi">Mimi 的名字 · Coopanion</p>');
+    rememberName('音');
+    const S = named({ title: 'Coo 的名字', hint: (what) => `Coo 播放${what}`, effects: '音效' });
+    document.body.innerHTML = `<p title="${S.title}">${S.title} · Coopanion</p><p>${S.effects}</p><p>${S.hint('Coo 之歌')}</p>`;
+    for (const name of ['小花', 'Mimi']) {
+      rememberName(name);
+      renameShown(document.body);
+      expect(document.body.innerHTML).toBe(`<p title="${name} 的名字">${name} 的名字 · Coopanion</p><p>音效</p><p>${name} 播放Coo 之歌</p>`);
+    }
   });
 });

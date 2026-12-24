@@ -11,6 +11,9 @@ import { stayBottom } from './stay-bottom.ts';
 /** 缺省上限。四百行足够翻一阵子，又不至于让布局开始喘。 */
 const LOG_MAX_LINES = 400;
 
+/** 缺省贴底容差,与 client-panel.ts 的约定一致。 */
+const LOG_STICK_PX = 24;
+
 /** 缺省高度。给了限高才会滚，粘滞也才有意义。 */
 const LOG_MAX_HEIGHT = '240px';
 
@@ -39,7 +42,7 @@ export function log(doc: Document, signal: AbortSignal, opts?: WebUiLogOptions):
   };
   showEmpty();
 
-  const end = stayBottom(el, signal, { threshold: o.stickThreshold });
+  const end = stayBottom(el, signal, { threshold: o.stickThreshold ?? LOG_STICK_PX });
 
   return {
     el,

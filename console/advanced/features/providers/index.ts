@@ -14,7 +14,7 @@ import { get, post } from '../../../base/api.ts';
 import { validateProviderName } from '../../lib/providers/name.ts';
 import { S } from './strings.ts';
 import { connectionPath, type HubState, type Connection, type Module, type Detail, type Editing } from './types.ts';
-import { mountDetail, typeName, type DetailController } from './detail.ts';
+import { mountDetail, sameEntry, typeName, type DetailController } from './detail.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { measureReflow, motionTiming, slideFrom } from '../../../base/motion.ts';
 
@@ -95,6 +95,9 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   /** The new cards not saved yet, by id, oldest first; a key typed in one is kept here only. */
   const newDrafts = new Map<string, Editing>();
   for (const id of drafts.newIds()) { const draft = drafts.get(id); if (draft) newDrafts.set(id, draft); }
+  /** Keys typed for saved connections and not saved yet, by name; like a new card's, they are kept here only. */
+  const typedKeys = new Map<string, string>();
+  const draftOf = (name: string): Editing | null => { const draft = drafts.get(name); return draft && { ...draft, secretValue: typedKeys.get(name) ?? '' }; };
   const invalid = new Set<string>();
   let controller: DetailController | null = null;
   let renderId = 0;
@@ -233,7 +236,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     const source = await get<Detail>(connectionPath(identity), opts);
     const used = [...state.providers, ...newDrafts.values()].map(item => item.name);
     const name = freeName(((validateProviderName(source.name) ? 'Connection' : source.name) + '-Copy').slice(0, 56), used);
-    await addNew({ original: null, copyFrom: { name: source.name, revision: source.revision }, name, entry: structuredClone(source.entry), secretValue: '', raw: {} });
+    await addNew({ original: null, copyFrom: { name: source.name, revision: source.revision, keyed: source.secretConfigured !== 'none' }, name, entry: structuredClone(source.entry), secretValue: '', raw: {} });
   }
   /** Puts a new card on top and opens it. */
   async function addNew(draft: Editing): Promise<void> {
@@ -242,7 +245,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     await select(id, true);
   }
   /** Forgets a card's unsaved edits, and a new card with them. */
-  function drop(identity: string) { drafts.remove(identity); invalid.delete(identity); newDrafts.delete(identity); }
+  function drop(identity: string) { drafts.remove(identity); typedKeys.delete(identity); invalid.delete(identity); newDrafts.delete(identity); }
   async function remove(identity: string): Promise<void> {
     if (isNewDraft(identity)) {
       drop(identity);
@@ -279,15 +282,23 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     const saved = isNewDraft(identity) ? null : await get<Detail>(connectionPath(identity), opts);
     if (gen !== renderId || ctx.signal.aborted) return;
     const detailView = ui.h('div');
-    const mounted = await mountDetail({ ctx, root: detailView, modules, saved, restartNotice, draft: newDrafts.get(identity) ?? drafts.get(identity),
+    const mounted = await mountDetail({ ctx, root: detailView, modules, saved, restartNotice, draft: newDrafts.get(identity) ?? draftOf(identity),
       // Edits persist as a browser draft as they happen; a form back at its saved state drops the draft.
       changed: (editing, hasErrors, dirty) => {
         if (hasErrors) invalid.add(identity); else invalid.delete(identity);
         if (isNewDraft(identity)) { newDrafts.set(identity, editing); drafts.set(identity, editing); }
-        else if (dirty) drafts.set(identity, editing); else drafts.remove(identity);
+        else if (dirty) { drafts.set(identity, editing); typedKeys.set(identity, editing.secretValue); }
+        else { drafts.remove(identity); typedKeys.delete(identity); }
         paint();
       },
-      onSaved: async (name, show = true) => { keepPlace(identity, name); drop(identity); await refresh(); if (show) await select(name, true); },
+      onSaved: async (name, entry, show) => {
+        // the card was left while it saved: edits made to it since, once open again, stay a draft
+        const since = show || isNewDraft(identity) ? null : drafts.get(identity);
+        keepPlace(identity, name);
+        if (!since || sameEntry(since.entry, entry)) drop(identity);
+        await refresh();
+        if (show || selected === identity && isNewDraft(identity)) await select(name, true);
+      },
       cancelled: async () => { drop(identity); await select(isNewDraft(identity) ? fallback() : identity, true); },
     });
     if (gen !== renderId || ctx.signal.aborted) mounted.dispose();

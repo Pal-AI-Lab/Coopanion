@@ -54,12 +54,6 @@ export const THEME_MODE_LABELS: Readonly<Record<ThemeMode, string>> = {
   system: S.modeSystem,
 };
 
-/** 提示语里的"当前变体"。`light`/`dark` 两个词全站只在这儿定义一次。 */
-export const THEME_APPEARANCE_LABELS: Readonly<Record<ThemeAppearance, string>> = {
-  light: S.appearanceLight,
-  dark: S.appearanceDark,
-};
-
 const GROUP_TITLES: Readonly<Record<string, string>> = {
   paper: S.groupPaper,
   ink: S.groupInk,

@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   toolsTab: 'Инструменты',
   memoryTitle: 'Память',
   personaTitle: 'Персона',
-  reloadTitle: 'Перезагрузить системный префикс?',
+  reloadTitle: 'Перезагрузить префикс?',
   reloadBody: 'Заново читает системный промпт и заменяет им префикс текущей сессии. Существующие сообщения разговора сохраняются.',
   prefixReloaded: 'Префикс перезагружен',
   noBundle: (pageId: string) =>

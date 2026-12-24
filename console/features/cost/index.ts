@@ -24,6 +24,7 @@ import { S } from './strings.ts';
 import { createUsageTip } from './tooltip.ts';
 import type { UsageAccum, UsageAggregate, UsageBucketOption, UsageDailyTokens, UsageDim, UsageGroupStat, UsageMetric, UsageRateSource } from './types.ts';
 import { foldTo, resize } from '../../base/motion.ts';
+import { LANGUAGE } from '../../base/language.ts';
 
 /** 自动刷新的周期。 */
 const LIVE_MS = 15_000;
@@ -309,6 +310,8 @@ export function mountUsage(ctx: PageContext): void {
     mainNote.textContent = state.metric === 'cost' && unpriced > 0 ? S.compUnpriced(unpriced) : '';
   }
 
+  /** A count in full, for the hint of one shown short. */
+  const exact = (n: number): string => n.toLocaleString(LANGUAGE);
   function renderCards(d: UsageAggregate): void {
     const cur = d.currency || 'USD';
     const t: Partial<UsageGroupStat> = d.totals || {};
@@ -340,13 +343,13 @@ export function mountUsage(ctx: PageContext): void {
         unit: unpriced > 0 ? S.unpriced(unpriced) : `${S.cardCoverage} ${t.pricedCalls || 0} / ${calls}`,
       },
       {
-        k: S.cardCalls, v: consoleFormat.count(calls),
+        k: S.cardCalls, v: consoleFormat.count(calls), full: exact(calls),
         unit: failed > 0
           ? `${S.cardFailed} ${S.failedCalls(consoleFormat.count(failed))} · ${S.burned(consoleFormat.count((f.promptTokens || 0) + (f.completionTokens || 0)))}`
           : '',
       },
-      { k: S.cardInput, v: consoleFormat.count(t.promptTokens || 0), unit: S.hitRate(consoleFormat.percent(t.cacheHitRate)) },
-      { k: S.cardOutput, v: consoleFormat.count(t.completionTokens || 0), unit: S.reasoningShare(consoleFormat.percent(rShare)) },
+      { k: S.cardInput, v: consoleFormat.count(t.promptTokens || 0), full: exact(t.promptTokens || 0), unit: S.hitRate(consoleFormat.percent(t.cacheHitRate)) },
+      { k: S.cardOutput, v: consoleFormat.count(t.completionTokens || 0), full: exact(t.completionTokens || 0), unit: S.reasoningShare(consoleFormat.percent(rShare)) },
       { k: S.cardAvgCost, v: okCalls ? costValue(ui, avgCost, successful, cur, 3) : '—', full: okCalls ? costText(avgCost, successful, cur, 3) : '', unit: okCalls ? S.approxTok(consoleFormat.count(Math.round(avgTok))) : '' },
       { k: S.cardPeak, v: peak ? costValue(ui, peak.cost || 0, peak, cur) : '—', full: peak ? costText(peak.cost || 0, peak, cur) : '', unit: peak ? bucketLabel(peak.bucket, d.bucket || 'day') : '' },
     ];
@@ -423,7 +426,7 @@ export function mountUsage(ctx: PageContext): void {
       if (g.label && g.label !== g.key) name.appendChild(ui.h('span', 'data-extra', ` ${g.key}`));
       table.addRow([
         name,
-        { text: g.calls || 0, cls: 'mono' },
+        { text: exact(g.calls || 0), cls: 'mono' },
         { text: consoleFormat.count(g.promptTokens), cls: 'mono' },
         { text: consoleFormat.count(g.completionTokens), cls: 'mono' },
         { text: consoleFormat.percent(g.cacheHitRate), cls: 'mono' },

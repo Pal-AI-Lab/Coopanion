@@ -67,6 +67,8 @@ const REMOVED_EVENT = 'coopanion:world-extension-removed';
 
 
 /** What the World list is read from; each failure shows above it on its own. */
+/** Takes a change out of a layout, and says why it was not saved. */
+interface LayoutUndo { takeBack(layout: WorldLayout): void; say(why: string): void }
 type ListSource = 'worlds' | 'extensions' | 'layout';
 
 export function mountWorlds(ctx: FeatureContext): void {
@@ -438,7 +440,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     reorder(); renameGroup(id);
   }
   /** Layout changes to take back if the next save fails. */
-  let undos: ((why: string) => void)[] = [];
+  let undos: LayoutUndo[] = [];
   function renameGroup(id: string) {
     const group = layout?.groups[id], node = groupNodes.get(id);
     if (!group || !node) return;
@@ -453,7 +455,10 @@ export function mountWorlds(ctx: FeatureContext): void {
       close: () => { input.replaceWith(node.name); paintGroup(live()); },
       save: (name) => {
         paint(name);
-        void saveLayout((why) => { if (live().name === name) paint(was); problems.show(node.name, why); });
+        void saveLayout({
+          takeBack: (from) => { const own = from.groups[id]; if (own?.name === name) own.name = was; },
+          say: (why) => { paintGroup(live()); problems.show(node.name, why); },
+        });
       },
     });
   }
@@ -752,10 +757,10 @@ export function mountWorlds(ctx: FeatureContext): void {
   }
   /**
    * Sends the layout when it differs from what the deployment holds, one request at a time. A save
-   * outlives the page, so a drop just before leaving still lands.
+   * outlives the page, so a drop just before leaving still lands. `undo` takes back the change this save is for and
+   * says why, when it fails; without one a notification says it.
    */
-  /** `undo` takes back the change this save is for and says why, when it fails; without one a notification says it. */
-  async function saveLayout(undo?: (why: string) => void): Promise<void> {
+  async function saveLayout(undo?: LayoutUndo): Promise<void> {
     if (undo) undos.push(undo);
     if (saving || !layout || savedText === undefined) return;
     const text = JSON.stringify(layout), mine = undos;
@@ -768,8 +773,12 @@ export function mountWorlds(ctx: FeatureContext): void {
     } catch (error) {
       if (!signal.aborted) {
         const why = S.layoutSaveFailed(errText(error));
-        if (mine.length) { for (const back of mine) back(why); kept = JSON.stringify(layout); }
-        else ui.toast(why, 'bad');
+        if (mine.length) {
+          // what changed since this was sent is still to be saved
+          const sent = JSON.parse(text) as WorldLayout;
+          for (const { takeBack, say } of mine) { takeBack(sent); if (layout) takeBack(layout); say(why); }
+          kept = JSON.stringify(sent);
+        } else ui.toast(why, 'bad');
       }
     } finally {
       // A failed save is not retried until the layout changes again.
@@ -811,6 +820,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       const out = await post<{ layout: WorldLayout }>('/api/worlds/layout', value, { signal });
       if (signal.aborted) return;
       layout = out.layout; savedText = JSON.stringify(out.layout);
+      listError('layout', '');
       const installed = installedKeys();
       const missing = layoutKeys(layout).filter(key => !installed.has(key)).length;
       reorder();

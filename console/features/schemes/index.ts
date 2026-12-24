@@ -39,6 +39,21 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     if (error !== null) problem(find(), S.saveFailed(error));
   };
 
+  /** As `outcome`, for a save of the palette: one that failed keeps the colours and the name as an unsaved draft. */
+  const draftOutcome = (find: () => Element | null | undefined): ThemeSaved => {
+    const unsaved = { ...draft }, name = nameInput.value, id = studio.snapshot().scheme.id;
+    return (error) => {
+      if (error !== null && !signal.aborted && studio.snapshot().scheme.id === id) {
+        draft = unsaved;
+        nameInput.value = name;
+        syncPalette(draft);
+        studio.preview(draft);
+        state.textContent = S.previewing;
+      }
+      outcome(find)(error);
+    };
+  };
+
   // 最先登记 = 最后释放:等订阅摘掉之后再撤预览,免得回调打在一个正在拆的页面上。
   ctx.lifecycle.add(() => studio.resetPreview());
 
@@ -148,7 +163,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     onClick: () => {
       const snap = studio.snapshot();
       const base = nameInput.value.trim() || snap.scheme.name;
-      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, outcome(() => copyBtn));
+      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, draftOutcome(() => copyBtn));
     },
   });
   const saveBtn = ui.button(S.saveScheme, {
@@ -157,9 +172,9 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
       const snap = studio.snapshot();
       const raw = nameInput.value.trim();
       if (snap.scheme.custom) {
-        studio.saveCurrent(raw || snap.scheme.name, draft, outcome(() => saveBtn));
+        studio.saveCurrent(raw || snap.scheme.name, draft, draftOutcome(() => saveBtn));
       } else {
-        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, outcome(() => saveBtn));
+        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, draftOutcome(() => saveBtn));
       }
     },
   });

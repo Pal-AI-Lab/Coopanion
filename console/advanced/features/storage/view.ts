@@ -53,8 +53,6 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
   el.append(reading.el, body, bar);
   bar.classList.add('hidden');
 
-  const partKey = (p: StoragePartView) => `${p.owner}/${p.key}`;
-
   function row(p: StoragePartView): HTMLDivElement {
     const item = ui.h('div', 'strow');
     const info = ui.h('div', 'stinfo');
@@ -67,7 +65,6 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
       variant: p.danger ? 'danger' : 'plain',
       onClick: () => void clearOne(p, btn),
     });
-    btn.dataset.part = partKey(p);
     item.append(info, stat, btn);
     return item;
   }
@@ -81,13 +78,15 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
     if (!ok || signal.aborted) return;
     const lock = ui.disable(btn);
     try {
-      await post(
+      const out = await post<{ result?: string }>(
         `/api/storage/clear?owner=${encodeURIComponent(p.owner)}&key=${encodeURIComponent(p.key)}`,
         undefined,
         { signal },
       );
       if (signal.aborted) return;
       await load();
+      // a part without a figure shows nothing of having been cleared
+      if (!p.stat && out?.result) ui.toast(out.result);
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       problem(btn, S.clearFailed(errText(err)));

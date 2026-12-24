@@ -35,7 +35,7 @@ import {
   chatgptAccount, connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, ownEndpoint, readEndpoints, readStatus, regionsOf, signOutChatGPT, siteOf,
   testEndpoint, VENDOR_ICONS, vendorName, vendorsFor, type OwnEndpoint, type Region, type SignInState, type Status, type Vendor,
 } from './model.ts';
-import { connectionTest } from '../../base/ui/connection-test.ts';
+import { connectionTest, type TestResult } from '../../base/ui/connection-test.ts';
 import { accountBox } from 'cortico-provider-coo/src/webui/account.ts';
 import { S } from './strings.ts';
 import { resize, foldTo } from '../../base/motion.ts';
@@ -148,6 +148,13 @@ async function mount(ctx: PageContext): Promise<void> {
   }, opts);
   /** The wait for a sign-in in the browser; picking another service ends it, which frees the button. */
   let signingIn: AbortController | null = null;
+  /** The button of a service in use that is none of the listed ones. */
+  let elsewhereButton: HTMLButtonElement | null = null;
+  const nothing = ui.h('span', 'empty-line home-none', S.notConnected);
+  /** Leaves a row that already holds `nodes` as it is: putting them in again would take the keyboard's focus from them. */
+  const fill = (box: HTMLElement, nodes: HTMLElement[]) => {
+    if (nodes.length !== box.children.length || nodes.some((node, i) => box.children[i] !== node)) box.replaceChildren(...nodes);
+  };
   /** Puts the service in use on the first row and the rest on the second; the picked one is lit. */
   const placeVendors = () => {
     const current = active.vendor;
@@ -158,19 +165,21 @@ async function mount(ctx: PageContext): Promise<void> {
       if (name) name.textContent = label(v);
       b.classList.toggle('on', v === vendor);
     });
-    if (current) currentBox.replaceChildren(vendorButtons[listed.indexOf(current)]!, test, tested.status);
+    if (current) fill(currentBox, [vendorButtons[listed.indexOf(current)]!, test, tested.status]);
     else if (elsewhere) {
-      const b = vendorButton('', elsewhere.model ? `${elsewhere.title} · ${elsewhere.model}` : elsewhere.title);
+      const b = elsewhereButton ??= vendorButton('', '');
+      b.lastElementChild!.textContent = elsewhere.model ? `${elsewhere.title} · ${elsewhere.model}` : elsewhere.title;
       b.classList.add('on');
       b.disabled = true;
-      currentBox.replaceChildren(b, test, tested.status);
-    } else currentBox.replaceChildren(ui.h('span', 'empty-line home-none', S.notConnected));
+      fill(currentBox, [b, test, tested.status]);
+    } else fill(currentBox, [nothing]);
     const rest = listed.filter((v) => v !== current && (unfolded || !more.includes(v) || v === vendor));
-    otherBox.replaceChildren(...rest.map((v) => vendorButtons[listed.indexOf(v)]!), ...(unfolded ? [] : [moreButton]));
+    fill(otherBox, [...rest.map((v) => vendorButtons[listed.indexOf(v)]!), ...(unfolded ? [] : [moreButton])]);
   };
   /** The service in use starts on its own platform, another one on the platform for the language. */
   const pickVendor = (v: Vendor, r?: Region) => {
-    if (v !== vendor) signingIn?.abort();
+    // a key belongs to the service it was typed for
+    if (v !== vendor) { signingIn?.abort(); keyInput.value = ''; }
     vendor = v;
     region = r ?? (active.vendor === v ? active.region : null) ?? defaultRegion(LANGUAGE);
     placeVendors();
@@ -249,8 +258,10 @@ async function mount(ctx: PageContext): Promise<void> {
   let vendorShown = false;
 
   const renderStatus = (st: Status) => {
+    const mc = st.modelConnection, was = status?.modelConnection;
+    // a test says nothing about the service that replaced the one it was for
+    if (was && (mc?.name !== was.name || mc?.model !== was.model)) tested.clear();
     status = st;
-    const mc = st.modelConnection;
     const ready = !!mc?.ready;
     foldTo(need, !ready);
     const at = ready ? locate(mc?.baseUrl) : null;
@@ -272,35 +283,45 @@ async function mount(ctx: PageContext): Promise<void> {
     try {
       const st = await readStatus(signal);
       const at = `${st.modelConnection?.name} ${st.modelConnection?.ready}`;
+      /** Why the ChatGPT account could not be read: the other services stay usable, and picking ChatGPT says it. */
+      let unread: unknown = null;
       if (changed || at !== readAt) {
         // a read that fails is tried again at the next one
         readAt = null;
         const endpoints = await readEndpoints(call);
-        account = await chatgptAccount(call, endpoints);
         own = endpoints.own;
-        readAt = at;
+        try { account = await chatgptAccount(call, endpoints); readAt = at; }
+        catch (err) { if (signal.aborted) return; unread = err; }
       }
       renderStatus(st);
-      reading.ok();
+      if (unread && vendor.signIn) reading.say(errText(unread)); else reading.ok();
       model.body.classList.remove('is-unread');
     } catch (err) { model.body.classList.toggle('is-unread', reading.failed(err) && !reading.loaded); }
   };
 
   save.addEventListener('click', async () => {
+    let result: TestResult | null;
     if (vendor.signIn) {
       const stop = signingIn = new AbortController();
-      await started.run(save, async () => {
+      // what to do in the browser takes the note's place while it waits
+      quota.hidden = true;
+      result = await started.run(save, async () => {
         const r = await connectChatGPT(call, openInBrowser, { signal: AbortSignal.any([signal, stop.signal]) });
         return { ...r, why: r.why && signInReason(r.why, LANGUAGE) };
-      }, { busy: CHATGPT_TEXT.waiting, done: S.started, signal: stop.signal });
-      signingIn = null;
+      }, { busy: CHATGPT_TEXT.waiting, quiet: true, signal: stop.signal });
+      if (signingIn === stop) signingIn = null;
+      quota.hidden = !vendor.signIn;
     } else {
       const key = keyInput.value.trim();
       if (!key && !keyed()) { keyInput.focus(); return; }
-      const r = await started.run(save, () => connectVendor(call, vendor, key, modelInput.value, region), { done: S.started });
-      if (r?.ok) keyInput.value = '';
+      const sent = vendor;
+      result = await started.run(save, () => connectVendor(call, sent, key, modelInput.value, region), { quiet: true });
+      if (result?.ok && vendor === sent) keyInput.value = '';
     }
-    if (!signal.aborted) await refreshModel(true);
+    if (signal.aborted) return;
+    await refreshModel(true);
+    // connected with a ChatGPT account, the button is gone: the service in use is where it shows
+    if (result?.ok && !signal.aborted) problem(save.hidden ? test : save, S.started, 'ok');
   });
   signOut.addEventListener('click', async () => {
     if (!account) return;
@@ -315,7 +336,7 @@ async function mount(ctx: PageContext): Promise<void> {
   test.addEventListener('click', async () => {
     const name = status?.modelConnection?.name;
     if (!name) return;
-    await tested.run(test, () => testEndpoint(call, name));
+    await tested.run(test, () => testEndpoint(call, name, active.vendor?.signIn ? CHATGPT_TEXT.signedOut : undefined));
   });
 
   /* pet */

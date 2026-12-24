@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   toolsTab: '도구',
   memoryTitle: '기억',
   personaTitle: '페르소나',
-  reloadTitle: '시스템 프리픽스를 다시 불러오시겠습니까?',
+  reloadTitle: '프리픽스를 다시 불러오시겠습니까?',
   reloadBody: '시스템 프롬프트를 다시 읽어 현재 세션의 프리픽스를 교체합니다. 기존 대화는 유지됩니다.',
   prefixReloaded: '프리픽스를 다시 불러왔습니다',
   noBundle: (pageId: string) =>

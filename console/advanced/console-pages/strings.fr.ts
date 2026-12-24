@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   toolsTab: 'Outils',
   memoryTitle: 'Mémoire',
   personaTitle: 'Persona',
-  reloadTitle: 'Recharger le préfixe système ?',
+  reloadTitle: 'Recharger le préfixe ?',
   reloadBody: 'Relit le prompt système et remplace le préfixe de la session actuelle. Les messages de conversation existants sont conservés.',
   prefixReloaded: 'Préfixe rechargé',
   noBundle: (pageId: string) =>

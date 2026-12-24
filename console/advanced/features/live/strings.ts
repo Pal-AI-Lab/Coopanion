@@ -260,7 +260,7 @@ export const en: typeof zh = {
   groupTools: 'Tools',
   groupDialogue: 'Conversation',
   catOrient: 'ORIENTATION',
-  catConstitution: 'CONSTITUTION',
+  catConstitution: 'Identity & behavior',
   catEnv: 'Environment · World',
   catToolsUsage: 'Tool usage notes',
   catMemory: 'MEMORY',

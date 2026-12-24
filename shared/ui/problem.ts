@@ -50,13 +50,13 @@ export function problemAnchorVisible(anchor: Element | null | undefined): anchor
 /** A failed list read stays with that list; retry never repeats a mutation. */
 export function listProblem(doc: Document, text: string, label: string | undefined = undefined, retry?: () => Promise<unknown>): HTMLElement {
   const box = doc.createElement('div'); box.className = 'extension-list-problem'; box.setAttribute('role', 'status');
-  const message = doc.createElement('span'); message.textContent = readable(text, doc.documentElement.lang);
+  const message = doc.createElement('span'); message.textContent = readable(text, doc.documentElement.lang, true);
   if (!retry) { box.append(message); return box; }
   const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn secondary sm'; button.textContent = label ?? retryLabel(doc.documentElement.lang);
   button.addEventListener('click', async () => {
     button.disabled = true;
     try { await retry(); }
-    catch (error) { message.textContent = readable(errText(error), doc.documentElement.lang); }
+    catch (error) { message.textContent = readable(errText(error), doc.documentElement.lang, true); }
     finally { button.disabled = false; }
   });
   box.append(message, button); return box;
@@ -235,7 +235,8 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
   }, { passive: false, signal });
   doc.addEventListener('pointerdown', event => { if (anchor && !box.contains(event.target as Node)) hide(); }, { signal });
   doc.addEventListener('click', event => { if (anchor?.contains(event.target as Node)) hide(); }, { capture: true, signal });
-  doc.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); }, { signal });
+  // closes this alone, not the window under it, which leaves a key already taken (modal.ts)
+  doc.addEventListener('keydown', event => { if (event.key !== 'Escape' || !anchor) return; if (!box.classList.contains('is-done')) event.preventDefault(); hide(); }, { capture: true, signal });
   doc.addEventListener('scroll', () => { if (anchor) place(); }, { capture: true, passive: true, signal });
   win.addEventListener('resize', () => { if (anchor) place(); }, { signal });
   const observer = new win.MutationObserver(records => {

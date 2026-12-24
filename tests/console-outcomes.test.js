@@ -29,13 +29,13 @@ const said = () => {
 };
 const button = (text) => [...document.querySelectorAll('button')].find((el) => el.textContent === text);
 
-it('a test with nothing to show beside it says that it passed in a popover, and one without says it beside the button', async () => {
+it('says beside the button that a test passed, unless the caller says it', async () => {
   const at = document.createElement('button');
   const test = connectionTest(ui, document, life.signal);
   root.append(at, test.status);
   const passed = async () => ({ ok: true, ms: 12, why: null });
-  await test.run(at, passed, { done: 'Running now' });
-  expect(said()).toEqual({ text: 'Running now', ok: true });
+  await test.run(at, passed, { quiet: true });
+  expect(said()).toBeNull();
   expect(test.status.textContent).toBe('');
   await test.run(at, passed);
   expect(test.status.textContent).toBe(COMMON.testOk(12));

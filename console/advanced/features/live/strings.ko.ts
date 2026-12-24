@@ -104,7 +104,7 @@ export const S: Partial<typeof en> = {
   groupTools: '도구',
   groupDialogue: '대화',
   catOrient: 'ORIENTATION',
-  catConstitution: '헌법 CONSTITUTION',
+  catConstitution: '정체성과 행동 원칙',
   catEnv: '환경 설명 · World',
   catToolsUsage: '도구 사용법 설명',
   catMemory: '기억 MEMORY',

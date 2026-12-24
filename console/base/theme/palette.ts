@@ -80,7 +80,7 @@ export interface Hsl {
 
 /** 将 #rrggbb 或 #rgb 转为 HSL。 */
 export function hexToHsl(hex: string): Hsl {
-  const [h, s, l] = hsvToHsl(rgbToHsv(rgbOf(parseHex(hex) ?? '#000000')));
+  const [h, s, l] = hsvToHsl(rgbToHsv(rgbOf(parseHex(hex) ?? '#000000')!));
   return { h, s: s * 100, l: l * 100 };
 }
 

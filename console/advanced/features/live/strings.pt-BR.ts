@@ -104,7 +104,7 @@ export const S: Partial<typeof en> = {
   groupTools: 'Ferramentas',
   groupDialogue: 'Conversa',
   catOrient: 'ORIENTATION',
-  catConstitution: 'Constituição (CONSTITUTION)',
+  catConstitution: 'Identidade e comportamento',
   catEnv: 'Ambiente · World',
   catToolsUsage: 'Notas de uso das ferramentas',
   catMemory: 'Memória (MEMORY)',

@@ -12,13 +12,21 @@ const failed: Record<string, (raw: string) => string> = {
   de: (raw) => `Das hat nicht geklappt: ${raw}`, 'es-419': (raw) => `La operación falló: ${raw}`, 'pt-BR': (raw) => `A operação falhou: ${raw}`,
   it: (raw) => `L’operazione non è riuscita: ${raw}`, ru: (raw) => `Действие не выполнено: ${raw}`,
 };
+const unread: Record<string, (raw: string) => string> = {
+  zh: (raw) => `没有读取到：${raw}`, en: (raw) => `This could not be read: ${raw}`, 'zh-Hant': (raw) => `沒有讀取到：${raw}`,
+  ja: (raw) => `読み込めませんでした：${raw}`, ko: (raw) => `읽어오지 못했습니다: ${raw}`, fr: (raw) => `Lecture impossible : ${raw}`,
+  de: (raw) => `Das ließ sich nicht laden: ${raw}`, 'es-419': (raw) => `No se pudo leer: ${raw}`, 'pt-BR': (raw) => `Não foi possível ler: ${raw}`,
+  it: (raw) => `Lettura non riuscita: ${raw}`, ru: (raw) => `Не удалось загрузить: ${raw}`,
+};
 /** A program's own message, a code or an untranslated line: what a person can read comes first, the original after it. */
-const RAW = /^(HTTP \d|E[A-Z]{3,}\b|\w*(Error|Exception)\b|fetch failed|spawn |connect |request to |getaddrinfo )/;
+const RAW = /^(HTTP \d|E[A-Z]{3,}\b|\w*(Error|Exception)(:|$)|fetch failed|(spawn|connect|listen|read|write) E[A-Z]|(spawn|request to|getaddrinfo) |npm (ERR|error)|Revision conflict|Unexpected (token|end|identifier|non-whitespace|string|number)|Cannot (read|set) propert|signal (timed out|is aborted)|The (operation was|user) aborted|This operation was aborted|socket hang up|[\w.]+ is not (defined|a function|iterable)$)/;
 const LATIN = new Set(['en', 'fr', 'de', 'es-419', 'pt-BR', 'it']);
-export function readable(text: string, language: string): string {
+/** `reading`: the text says why something could not be read, not why what the person did failed. */
+export function readable(text: string, language: string, reading = false): string {
   const own = language === 'zh-CN' ? 'zh' : language;
   const raw = RAW.test(text) || (own in failed && !LATIN.has(own) && !/[^\x00-\x7f]/.test(text) && /\w/.test(text));
-  return raw ? (failed[own] ?? failed.en!)(text) : text;
+  const words = reading ? unread : failed;
+  return raw ? (words[own] ?? words.en!)(text) : text;
 }
 export const retryLabel = (language: string): string => retry[language === 'zh-CN' ? 'zh' : language] ?? retry.en;
 export const closeLabel = (language: string): string => close[language === 'zh-CN' ? 'zh' : language] ?? close.en;

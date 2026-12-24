@@ -1978,10 +1978,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function search(owner: Category) { return refreshed(searchMarket(owner)); }
   async function searchMarket(owner: Category) {
     const state = states[owner], generation = ++state.generation;
-    message(owner, 'market', '');
     try {
       const data = await get<{ hits: SearchHitView[]; partial?: boolean; registry?: string; index?: MarketIndexView }>(`/api/extensions/search?kind=${owner}`, { signal });
       if (signal.aborted || state.generation !== generation) return;
+      message(owner, 'market', '');
       registry = data.registry ?? ''; marketIndex = data.index ?? { tags: {} }; state.hits = data.hits; state.fetched = true;
       // 记着的类别(上次会话的，或从分类页点进来的)索引里没有了时回到全部
       if (!catalogCategoryIds(marketIndex.categories).includes(state.catalogCategory)) state.catalogCategory = 'all';
@@ -2390,6 +2390,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const info = box.querySelector('.extension-detail-information')!;
     const note = listProblem(doc, text, undefined, retry);
     const heading = info.querySelector('h4');
+    info.querySelector(':scope > .extension-list-problem')?.remove();
     if (unavailable) {
       info.replaceChildren(...heading ? [heading] : [], note);
       box.querySelector('.extension-releases')?.remove();

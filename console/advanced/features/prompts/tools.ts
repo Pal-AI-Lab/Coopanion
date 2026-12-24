@@ -7,6 +7,7 @@ import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { get, post } from '../../../base/api.ts';
+import { ConsoleInvokeError } from '../../../base/protocol.ts';
 import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { dismissable, placeNear } from '../../../base/ui/popover.ts';
 import type { actionProblem } from '../../../base/ui/problem.ts';
@@ -18,6 +19,27 @@ import type { PromptDoc, PromptVar } from './view.ts';
 
 type Editor = ReturnType<typeof createPrefixEditor>;
 type Problem = ReturnType<typeof actionProblem>;
+
+/**
+ * Saves a template. When it was changed elsewhere since `revision`, asks whether to write over that; null when the person
+ * leaves the edit unsaved.
+ */
+export async function savePrompt(ui: WebUi, doc: Pick<PromptDoc, 'key' | 'title'>, content: string, revision: string | undefined, signal: AbortSignal): Promise<{ revision?: string } | null> {
+  const send = async (baseRevision: string | undefined): Promise<{ revision?: string }> => {
+    const out = await post<{ error?: string; revision?: string } | null>('/api/prompts', { key: doc.key, content, baseRevision }, { signal });
+    if (out?.error) throw new Error(out.error);
+    return out ?? {};
+  };
+  try { return await send(revision); }
+  catch (error) {
+    if (!(error instanceof ConsoleInvokeError) || error.status !== 409) throw error;
+    const { prompts } = await get<{ prompts: PromptDoc[] }>('/api/prompts', { signal });
+    const current = prompts.find((other) => other.key === doc.key);
+    if (!current || current.revision === revision) throw error;
+    if (!await ui.confirm({ title: S.conflictTitle(doc.title), body: S.conflictBody })) return null;
+    return send(current.revision);
+  }
+}
 
 export interface PromptToolbar {
   el: HTMLElement;

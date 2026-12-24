@@ -16,7 +16,8 @@ import type { ConnectionField } from 'cortico/providers/webui/types.ts';
 import { layoutOf, type Group } from './layout.ts';
 import { S } from './strings.ts';
 import { CHATGPT, COO_MODULE, chatgptEntry, editedEntry, isChatGPT, vendorName } from 'cortico-provider-coo/src/vendors.ts';
-import { inEditor } from 'cortico-provider-coo/src/connect.ts';
+import { failedTest, inEditor } from 'cortico-provider-coo/src/connect.ts';
+import { cooText } from 'cortico-provider-coo/src/strings.ts';
 import { LANGUAGE } from '../../../base/language.ts';
 
 type Property = NonNullable<ConfigGroup['schema']['properties']>[string];
@@ -29,11 +30,12 @@ interface Options {
   restartNotice?: HTMLElement;
   /** Every edit; `dirty` is false when the form again equals the saved connection. */
   changed(editing: Editing, invalid: boolean, dirty: boolean): void;
-  onSaved(name: string, select?: boolean): Promise<void>; cancelled(): Promise<void>;
+  /** Saved as `name` with `entry`; `select` opens it. */
+  onSaved(name: string, entry: Detail['entry'], select: boolean): Promise<void>; cancelled(): Promise<void>;
 }
 type Check = () => { el: HTMLElement; message: string } | null;
 type Spec = NonNullable<Detail['entry']['spec']>;
-const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a save would write; `raw` only carries field text and never reaches the server. */
 const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
 /** Numbers the model inputs' suggestion lists, whose ids must be unique in the document. */
@@ -62,6 +64,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   if (persisted) (persisted.entry.spec ??= { model: '', thinking: false });
   const dirty = () => !persisted || snapshot(editing) !== snapshot(persisted);
   const problem = actionProblem(ui, root.ownerDocument, lifecycle.signal);
+  const tested = connectionTest(ui, root.ownerDocument, lifecycle.signal);
   const form = ui.h('div');
   root.append(form);
   /** Each field's check: null when valid, else the control the error popover points at and its message. */
@@ -107,6 +110,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   let cancel: HTMLButtonElement | null = null;
   let saveButton: HTMLButtonElement | null = null;
   const change = () => {
+    tested.clear();
     if (cancel) cancel.hidden = !!saved && !dirty();
     options.changed(editing, !!form.querySelector('[aria-invalid="true"]'), dirty());
   };
@@ -115,6 +119,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   };
   /** Preview name for an unsaved connection; the server resolves secrets by it. */
   const identity = saved?.name ?? 'draft';
+  /** Whose key the probe and the model list take: a copy has its source's until a key is typed. */
+  const keyOwner = () => (!saved && editing.copyFrom && editing.entry.secret && !editing.secretValue ? editing.copyFrom.name : identity);
   const prefix = `providers.${identity}.`;
   /** The probe, the model list and the module's panels run on what the form holds, key included, before anything is saved. */
   const draftBody = () => ({ entry: editing.entry, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
@@ -203,7 +209,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     }, opts);
     const fetch = ui.button(S.fetchModels, { onClick: () => void (async () => {
       fetch.disabled = true;
-      try { const result = await post<{ models: ListedModel[] }>(connectionPath(identity) + '/models', draftBody(), opts);
+      try { const result = await post<{ models: ListedModel[] }>(connectionPath(keyOwner()) + '/models', draftBody(), opts);
         if (lifecycle.disposed) return;
         listedModels = result.models;
         suggestions.replaceChildren(...listedModels.map(item => Object.assign(ui.h('option', null, item.displayName ?? item.id), { value: item.id })));
@@ -263,7 +269,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         return;
       case 'key': {
         const key = field(body, 'key', S.key, editing.secretValue, value => { editing.secretValue = value; }, undefined, 'password');
-        key.placeholder = saved?.secretConfigured !== 'none' && saved ? '••••••••' : S.keyEmpty;
+        const kept = saved ? saved.secretConfigured !== 'none' : editing.copyFrom?.keyed;
+        key.placeholder = kept ? '••••••••' : S.keyEmpty;
         return;
       }
       case 'secret':
@@ -331,15 +338,14 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     body.append(ui.field(label + (unit ? ` (${unit})` : ''), control.node));
     if (property.description) body.append(ui.h('p', 'tdesc', property.description));
   }
-  const tested = connectionTest(ui, root.ownerDocument, lifecycle.signal);
   /** The probe sends one request with what the form holds; an address, when the form has one, and a model must be there first. */
   async function test(button: HTMLButtonElement) {
     const model = form.querySelector<HTMLInputElement>('.connection-model-row input');
     const failed = errors.get('baseUrl')?.() ?? (model && !model.value.trim() ? { el: model, message: S.required } : null);
     if (failed) { const fold = failed.el.closest('details'); if (fold) fold.open = true; failed.el.focus(); problem(failed.el, failed.message); return; }
     await tested.run(button, async () => {
-      const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(identity) + '/test', draftBody(), opts);
-      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.hint ?? result.error ?? null, detail: [`HTTP ${result.status ?? '—'}`, result.model].filter(Boolean).join(' · ') };
+      const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(keyOwner()) + '/test', draftBody(), opts);
+      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.ok ? null : failedTest(result, isChatGPT(editing.entry.kind, editing.entry.baseUrl) ? cooText(LANGUAGE).chatgpt.signedOut : undefined), detail: [`HTTP ${result.status ?? '—'}`, result.model].filter(Boolean).join(' · ') };
     });
   }
   /** Each group by its type and id: after a type change the old groups leave and the new ones come in, as the lists do. */
@@ -463,18 +469,28 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       first.el.focus(); problem(first.el, first.message); return false;
     }
     saving = true;
-    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editedEntry(editing.entry), expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) }, opts);
+    // the source of a copy only gives it its key; a typed key needs none
+    const keySource = () => (editing.copyFrom && !editing.secretValue ? { copyFrom: { name: editing.copyFrom.name, revision: editing.copyFrom.revision } } : {});
+    // goes on when the editor is left meanwhile, so what the server saved does not stay a draft here
+    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editedEntry(editing.entry), expectedRevision: editing.revision, ...keySource(), ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
     try {
       let result: Detail;
       try { result = await send(); } catch (error) {
-        // refused because the saved connection moved on since this edit began
-        const current = saved ? await get<Detail>(connectionPath(saved.name), opts).catch(() => null) : null;
-        if (!current || current.revision === editing.revision) throw error;
-        if (!(editing.base && sameEntry(editing.base, current.entry)) && !await ui.confirm({ title: S.changedElsewhere, body: S.overwrite })) return false;
-        editing.revision = current.revision; editing.base = current.entry; change();
+        if (lifecycle.disposed) throw error;
+        // refused because the saved connection, or the one a copy takes its key from, moved on since this edit began
+        const copied = keySource().copyFrom;
+        const from = saved?.name ?? copied?.name;
+        const current = from ? await get<Detail>(connectionPath(from), opts).catch(() => null) : null;
+        if (!current || lifecycle.disposed || current.revision === (copied ?? editing).revision) throw error;
+        if (copied) editing.copyFrom!.revision = current.revision;
+        else {
+          if (!(editing.base && sameEntry(editing.base, current.entry)) && !await ui.confirm({ title: S.changedElsewhere, body: S.overwrite })) return false;
+          editing.revision = current.revision; editing.base = current.entry;
+        }
+        change();
         result = await send();
       }
-      await options.onSaved(result.name, select); return true;
+      await options.onSaved(result.name, editing.entry, select && !lifecycle.disposed); return true;
     } catch (error) { if (!lifecycle.disposed) problem(source, errText(error)); return false; }
     finally { saving = false; }
   }

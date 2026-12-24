@@ -97,6 +97,8 @@ export class ThemeStudio {
   private readonly defaultSchemeId: string;
   private readonly listeners = new Set<ThemeChangeListener>();
   private state: StoredTheme;
+  /** What the deployment holds, as far as this window knows. */
+  private saved: StoredTheme;
   private previewPalette: ThemePalette | null = null;
   private closed = false;
 
@@ -113,6 +115,7 @@ export class ThemeStudio {
     const injected = deps.injected ?? readCachedTheme();
     this.defaultSchemeId = resolveDefaultSchemeId(injected.defaultScheme);
     this.state = injected.theme ?? { ...defaultStoredTheme(), selectedId: this.defaultSchemeId };
+    this.saved = copyOf(this.state);
     this.media?.addEventListener('change', this.onMediaChange);
   }
 
@@ -162,7 +165,7 @@ export class ThemeStudio {
     // 选中的方案没了（记录里指向一个已删的自定义方案）→ 把纠正结果落回部署
     if (scheme.id !== this.state.selectedId) {
       this.state.selectedId = scheme.id;
-      this.persist();
+      this.persist(undefined, false);
     }
     const appearance = this.appearance;
     applyPalette(
@@ -272,10 +275,16 @@ export class ThemeStudio {
     this.listeners.clear();
   }
 
-  /** How the save went returns to the initiating operation; the local selection remains applied either way. */
-  private persist(onSaved?: ThemeSaved): void {
-    const sending = JSON.parse(JSON.stringify(this.state)) as StoredTheme;
-    void this.save(sending).then(() => onSaved?.(null), (err: unknown) => onSaved?.(errText(err)));
+  /** Saves the choice and tells `onSaved` how it went. One that could not be saved goes back to what is, unless it was changed again meanwhile. */
+  private persist(onSaved?: ThemeSaved, goBack = true): void {
+    const sending = copyOf(this.state);
+    void this.save(sending).then(() => { this.saved = sending; onSaved?.(null); }, (err: unknown) => {
+      if (goBack && !this.closed && JSON.stringify(this.state) === JSON.stringify(sending)) {
+        this.state = copyOf(this.saved);
+        this.apply();
+      }
+      onSaved?.(errText(err));
+    });
   }
 
   /** 逐个通知订阅者；单个回调失败不阻止其他回调。 */
@@ -291,6 +300,8 @@ export class ThemeStudio {
     }
   }
 }
+
+const copyOf = (state: StoredTheme): StoredTheme => JSON.parse(JSON.stringify(state)) as StoredTheme;
 
 function info(scheme: ThemeScheme): ThemeSchemeInfo {
   const text = schemeText(scheme);

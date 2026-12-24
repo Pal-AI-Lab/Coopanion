@@ -9,7 +9,6 @@
  */
 import { consoleFormat } from './format.ts';
 import { errText } from '../../../shared/ui/errors.ts';
-import {  } from '../../../shared/ui/errors.ts';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';

@@ -48,6 +48,7 @@ export function createAvatarControl(opts: {
   picker.type = 'file';
   picker.accept = 'image/png,image/jpeg,image/webp,image/svg+xml';
   picker.className = 'visually-hidden';
+  picker.tabIndex = -1;
   picker.setAttribute('aria-hidden', 'true');
   button.addEventListener('click', () => picker.click(), { signal });
   picker.addEventListener('change', () => {

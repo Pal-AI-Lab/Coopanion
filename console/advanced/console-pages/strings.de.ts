@@ -24,7 +24,7 @@ export const S: Partial<typeof en> = {
   toolsTab: 'Tool-Tabelle',
   memoryTitle: 'Gedächtnis',
   personaTitle: 'Persona',
-  reloadTitle: 'Systempräfix neu laden?',
+  reloadTitle: 'Präfix neu laden?',
   reloadBody: 'Liest den System-Prompt neu ein und ersetzt damit das Präfix der aktuellen Session. Bestehende Gesprächsnachrichten bleiben erhalten.',
   prefixReloaded: 'Präfix neu geladen',
   noBundle: (pageId: string) =>

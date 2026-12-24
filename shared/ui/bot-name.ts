@@ -30,6 +30,15 @@ export function onNameSaved(cb: (name: string) => void, signal: AbortSignal): vo
 const WORD = /\bCoo(?=s?\b)/g;
 const HELD = '\uE000';
 
+/** Texts of the tables with the name in them, as they were last shown: what each says for `Coo`. */
+const shown = new Map<string, string>();
+/** `raw` with the name in use, kept for a change of the name; words of a caller are held back from it. */
+function show(raw: string): string {
+  const text = withName(raw).replaceAll(HELD, DEFAULT_NAME);
+  if (raw.search(WORD) >= 0) shown.set(text, raw);
+  return text;
+}
+
 /** `text` with the name in use. */
 export function withName(text: string): string {
   const name = botName();
@@ -42,11 +51,11 @@ export function named<T extends object>(table: T, keep: ReadonlyArray<keyof T> =
     get(target, key, receiver) {
       const value: unknown = Reflect.get(target, key, receiver);
       if ((keep as readonly unknown[]).includes(key)) return value;
-      if (typeof value === 'string') return withName(value);
+      if (typeof value === 'string') return show(value);
       if (typeof value === 'function' && Object.hasOwn(target, key)) {
         return (...args: unknown[]) => {
           const out: unknown = value(...args.map((arg) => (typeof arg === 'string' ? arg.replace(WORD, HELD) : arg)));
-          return typeof out === 'string' ? withName(out).replaceAll(HELD, DEFAULT_NAME) : out;
+          return typeof out === 'string' ? show(out) : out;
         };
       }
       return typeof value === 'object' && value !== null ? named(value) : value;
@@ -54,20 +63,25 @@ export function named<T extends object>(table: T, keep: ReadonlyArray<keyof T> =
   });
 }
 
-/** Writes `to` for the name `from` in what `root` already shows: its text, hover names and labels. */
-export function renameShown(root: Element, from: string, to: string): void {
-  if (!from || from === to) return;
-  const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const word = /^[\w ]+$/.test(from) ? new RegExp(`\\b${escaped}(?=s?\\b)`, 'g') : new RegExp(escaped, 'g');
+/** Writes the name in use into what `root` shows from the tables: its text, hover names and labels. Other words that look like the old name stay. */
+export function renameShown(root: Element): void {
+  const texts = [...shown].map(([was, raw]) => ({ was, now: withName(raw).replaceAll(HELD, DEFAULT_NAME), raw }))
+    .filter(({ was, now }) => was !== now).sort((a, b) => b.was.length - a.was.length);
+  if (!texts.length) return;
+  const renamed = (text: string): string => {
+    const found = texts.find(({ was }) => text.includes(was));
+    return found ? text.split(found.was).map(renamed).join(found.now) : text;
+  };
   const walker = root.ownerDocument.createTreeWalker(root, 4 /* NodeFilter.SHOW_TEXT */);
   while (walker.nextNode()) {
-    const node = walker.currentNode as Text;
-    if (node.data.includes(from)) node.data = node.data.replace(word, () => to);
+    const node = walker.currentNode as Text, text = renamed(node.data);
+    if (text !== node.data) node.data = text;
   }
-  for (const el of root.querySelectorAll('[title], [aria-label]')) {
-    for (const attr of ['title', 'aria-label']) {
-      const text = el.getAttribute(attr);
-      if (text?.includes(from)) el.setAttribute(attr, text.replace(word, () => to));
+  for (const attr of ['title', 'aria-label', 'data-tip', 'placeholder']) {
+    for (const el of root.querySelectorAll(`[${attr}]`)) {
+      const was = el.getAttribute(attr)!, text = renamed(was);
+      if (text !== was) el.setAttribute(attr, text);
     }
   }
+  for (const { was, now, raw } of texts) { shown.delete(was); shown.set(now, raw); }
 }
