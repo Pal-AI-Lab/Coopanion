@@ -547,7 +547,7 @@ describe('installation feedback', () => {
     button(root, '从本机目录安装').click();
     await flush();
     const path = root.querySelector('input[aria-label="扩展项目目录"]');
-    expect(root.textContent).toContain('运行 Cortico 的电脑');
+    expect(root.textContent).toContain('运行 Coopanion 的电脑');
     path.value = 'C:/work/my-world';
     path.dispatchEvent(new Event('input'));
     button(root, '安装').click();

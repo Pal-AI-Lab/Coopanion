@@ -1,3 +1,4 @@
+import { named } from '../../../../shared/ui/bot-name.ts';
 import { pick } from '../../../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
@@ -11,7 +12,7 @@ import { S as ru } from './strings.ru.ts';
 const zh = {
   settingsTab: '设置', marketTab: '扩展市场',
   pageTitle: '模型供应商', navLabel: '模型供应商', navGroup: 'Core', create: '新建供应商卡片', newName: '未命名供应商',
-  empty: '还没有模型供应商', emptyHint: '添加一个模型供应商后，Cortico 才能进行模型推理。',
+  empty: '还没有模型供应商', emptyHint: '添加一个模型供应商后，Coo 才能回复。',
   activate: '设为当前供应商', active: '当前模型', missing: '当前模型供应商不存在，配置中引用：',
   readiness: { ready: '可连接', 'needs-setup': '需要完善配置', 'runtime-unavailable': '运行环境未就绪', invalid: '配置错误', 'module-missing': '模块不可用', draft: '草稿' } as Record<string, string>,
   basic: '基本信息', connection: '连接', modelSection: '模型', pricing: '成本与计价', advanced: '高级设置',
@@ -48,7 +49,7 @@ const zh = {
 export const en: typeof zh = {
   settingsTab: 'Settings', marketTab: 'Extension market',
   pageTitle: 'Model providers', navLabel: 'Model providers', navGroup: 'Core', create: 'New provider card', newName: 'Unnamed provider',
-  empty: 'No model providers yet', emptyHint: 'Add a model provider to enable inference.',
+  empty: 'No model providers yet', emptyHint: 'Add a model provider so Coo can reply.',
   activate: 'Set as current provider', active: 'Current model', missing: 'Current model provider is missing: ',
   readiness: { ready: 'Ready to connect', 'needs-setup': 'Needs setup', 'runtime-unavailable': 'Runtime unavailable', invalid: 'Invalid configuration', 'module-missing': 'Module unavailable', draft: 'Draft' },
   basic: 'Basic information', connection: 'Connection', modelSection: 'Model', pricing: 'Pricing', advanced: 'Advanced settings',
@@ -82,6 +83,6 @@ export const en: typeof zh = {
   currencyField: 'Currency',
   currencyRequired: 'Enter a currency to save this quote.',
 };
-export const S = pick({
+export const S = named(pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,
-});
+}));

@@ -3,7 +3,7 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   settingsTab: 'Einstellungen', marketTab: 'Erweiterungsmarkt',
   pageTitle: 'Modellanbieter', navLabel: 'Modellanbieter', navGroup: 'Core', create: 'Neue Anbieterkarte', newName: 'Unbenannter Anbieter',
-  empty: 'Noch keine Modellanbieter', emptyHint: 'Füge einen Modellanbieter hinzu, um Inferenz zu ermöglichen.',
+  empty: 'Noch keine Modellanbieter', emptyHint: 'Füge einen Modellanbieter hinzu, damit Coo antworten kann.',
   activate: 'Als aktuellen Anbieter festlegen', active: 'Aktuelles Modell', missing: 'Aktueller Modellanbieter fehlt: ',
   readiness: { ready: 'Verbindungsbereit', 'needs-setup': 'Einrichtung nötig', 'runtime-unavailable': 'Laufzeitumgebung nicht verfügbar', invalid: 'Ungültige Konfiguration', 'module-missing': 'Modul nicht verfügbar', draft: 'Entwurf' },
   basic: 'Grundinformationen', connection: 'Verbindung', modelSection: 'Modell', pricing: 'Preise', advanced: 'Erweiterte Einstellungen',

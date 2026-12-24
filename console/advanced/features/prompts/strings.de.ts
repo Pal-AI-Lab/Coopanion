@@ -45,7 +45,7 @@ export const S: Partial<typeof en> = {
   varUnreported: 'Variable nicht bereitgestellt; ihr Platzhalter bleibt unverändert.',
   listSep: ', ',
   warnSep: '; ',
-  prefixEmpty: 'Das Präfix ist gerade leer',
+  prefixEmpty: 'Der System-Prompt ist gerade leer',
   loadFailed: (msg: string) => `Laden fehlgeschlagen: ${msg}`,
 
   // view.ts

@@ -21,7 +21,7 @@ import { icon, type ConsoleIconName } from '../base/ui/icons.ts';
 import { notice } from '../base/ui/index.ts';
 import { countLamps, lampRow, paintLamps } from '../base/ui/lamp.ts';
 import type { ConsoleMode } from '../features/mode.ts';
-import { onNameSaved } from '../features/bot-name.ts';
+import { announceName, botName, onNameSaved, rememberName } from '../../shared/ui/bot-name.ts';
 import { sidebarBrand } from './brand.ts';
 import { L } from '../strings.ts';
 import { createAvatarControl } from './avatar.ts';
@@ -30,7 +30,6 @@ import { fold, motionLevel, motionTiming, slideFrom, steadiest } from '../base/m
 import { cssMs, tween } from 'cortico-world-desktop-pet/web/motion-frames.js';
 
 const COLLAPSED_KEY = 'companion.sidebar.collapsed';
-const DEFAULT_NAME = 'bot';
 
 /** One entry: where it goes, and the page whose lamps it shows (a page from the manifest). */
 export interface NavItem {
@@ -323,7 +322,7 @@ export function createRail(deps: RailDeps): Rail {
   const name = ui.h('button', 'rail-name');
   name.type = 'button';
   name.setAttribute('aria-description', S.renameTitle);
-  const nameText = ui.h('span', 'rail-name-text', DEFAULT_NAME);
+  const nameText = ui.h('span', 'rail-name-text', botName());
   const nameEdit = ui.h('span', 'rail-name-edit');
   nameEdit.setAttribute('aria-hidden', 'true');
   nameEdit.append(icon(doc, 'pencil'));
@@ -422,9 +421,9 @@ export function createRail(deps: RailDeps): Rail {
   })(), { signal });
 
   /* ---------- the bot's name ---------- */
-  let shownName = DEFAULT_NAME;
+  let shownName = botName();
   const setName = (next: unknown): void => {
-    shownName = typeof next === 'string' && next.trim() !== '' ? next.trim() : DEFAULT_NAME;
+    shownName = typeof next === 'string' && next.trim() !== '' ? next.trim() : botName();
     nameText.textContent = shownName;
     avatar.setLabel(shownName);
     doc.title = S.docTitle(shownName);
@@ -441,7 +440,7 @@ export function createRail(deps: RailDeps): Rail {
       save: (next) => {
         setName(next);
         name.disabled = true;
-        void setConfig('core', { displayName: next }).catch((err) => {
+        void setConfig('core', { displayName: next }).then(() => announceName(next), (err) => {
           if (shownName === next) setName(was);
           problem(name, S.renameFailed(errText(err)));
           onError(err);
@@ -452,6 +451,7 @@ export function createRail(deps: RailDeps): Rail {
   onNameSaved(setName, signal);
   void get<{ displayName?: unknown; loop?: { paused?: unknown } } | null>('/api/status', { signal }).then((st) => {
     setName(st?.displayName);
+    rememberName(shownName);
     paused = st?.loop?.paused === true;
     renderRun();
   }).catch(() => { /* the name stays the default */ });

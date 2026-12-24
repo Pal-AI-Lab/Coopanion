@@ -51,7 +51,7 @@ export const S: Partial<typeof en> = {
   varUnreported: 'Переменная не передана; её заполнитель остаётся без изменений.',
   listSep: ', ',
   warnSep: '; ',
-  prefixEmpty: 'Сейчас префикс пуст',
+  prefixEmpty: 'Сейчас системный промпт пуст',
   loadFailed: (msg: string) => `Ошибка загрузки: ${msg}`,
 
   // view.ts

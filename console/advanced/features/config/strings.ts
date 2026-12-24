@@ -11,7 +11,7 @@ import { S as ru } from './strings.ru.ts';
 
 const zh = {
   optionCurrent: '(当前)',
-  ownerPersona: 'Persona',
+  ownerPersona: '人格',
   chooseFile: '选择文件',
   chooseDirectory: '选择目录',
   recommendedDir: (dir: string) => `推荐目录：${dir}`,
@@ -21,7 +21,7 @@ const zh = {
   saved: '已保存。',
   worldRestartPending: '有改动需重启 World 后生效。',
   leaveBlank: '留空',
-  saveFailed: (err: string) => '失败：' + err,
+  saveFailed: (err: string) => '保存失败：' + err,
   emptyDefault: "此页没有配置项。",
   noSchema: "未提供配置项。",
   restartWorld: '重启 World 生效',

@@ -3,7 +3,7 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   ioGroup: (name: string | undefined) => `World 工具 · ${name}`,
   groupCore: '原生動作 · core',
-  groupPersona: '記憶 / 檔案工具 · Persona',
+  groupPersona: '記憶 / 檔案工具 · 人格',
   noDescription: '（未填寫工具說明）',
   paramCount: (n: number) => `${n} 個參數`,
   paramHeadPath: '參數路徑',

@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   memoryTitle: 'Memória',
   personaTitle: 'Persona',
   reloadTitle: 'Recarregar o prefixo de sistema?',
-  reloadBody: 'Relê todas as fontes do prefixo e substitui o prefixo de sistema da sessão atual. As mensagens existentes da conversa são mantidas.',
+  reloadBody: 'Relê o prompt de sistema e substitui com ele o prefixo da sessão atual. As mensagens existentes da conversa são mantidas.',
   prefixReloaded: 'Prefixo recarregado',
   noBundle: (pageId: string) =>
     `Falta o pacote de painéis de “${pageId}”. Para páginas do repositório, pare o bot primeiro e depois execute pnpm build:web;`

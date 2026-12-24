@@ -45,7 +45,7 @@ export const S: Partial<typeof en> = {
   varUnreported: 'この変数は提供されていません。プレースホルダーはそのまま残ります。',
   listSep: '、',
   warnSep: '。',
-  prefixEmpty: 'プレフィックスは現在空です',
+  prefixEmpty: 'システムプロンプトは現在空です',
   loadFailed: (msg: string) => `読み込みに失敗しました：${msg}`,
 
   // view.ts

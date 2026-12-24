@@ -100,7 +100,7 @@ export const S: Partial<typeof en> = {
   sessionEmpty: 'セッションは空です',
 
   // context.ts
-  groupPrefix: 'システムプレフィックス',
+  groupPrefix: 'システムプロンプト',
   groupTools: 'ツール',
   groupDialogue: '会話',
   catOrient: 'ORIENTATION',
@@ -132,8 +132,8 @@ export const S: Partial<typeof en> = {
   footSoftPost: (max: string) => `。段階予算 ${max}。`,
 
   // onboarding.ts
-  obWho: 'Cortico',
-  obWelcome: 'Cortico へようこそ！最初の Cortico ボットをデプロイしましょう。',
+  obWho: 'Coopanion',
+  obWelcome: 'Coopanion へようこそ！最初のボットをデプロイしましょう。',
   obProvider: 'まず、モデルプロバイダーを設定してください：',
   obProviderNone: '利用できるモデルプロバイダーがまだ設定されていません',
   obProviderReady: 'モデルプロバイダーを設定しました',

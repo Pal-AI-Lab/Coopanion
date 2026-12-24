@@ -30,6 +30,6 @@ export function describeHostReason(t: HostReasonText, reason: HostReason): strin
     case 'startFailed': return t.startFailed(reason.why);
     case 'closed': return t.closed;
     case 'exited': return t.exited(reason.code);
-    case 'error': return reason.message;
+    case 'error': return t.startFailed(reason.message);
   }
 }

@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   optionCurrent: '(目前)',
-  ownerPersona: 'Persona',
+  ownerPersona: '人格',
   chooseFile: '選擇檔案',
   chooseDirectory: '選擇目錄',
   recommendedDir: (dir: string) => `建議目錄：${dir}`,
@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   saved: '已儲存。',
   worldRestartPending: '有變更需重新啟動 World 後生效。',
   leaveBlank: '留空',
-  saveFailed: (err: string) => '失敗：' + err,
+  saveFailed: (err: string) => '儲存失敗：' + err,
   emptyDefault: '此頁沒有設定項目。',
   noSchema: '未提供設定項目。',
   restartWorld: '重新啟動 World 生效',

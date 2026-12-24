@@ -1,3 +1,4 @@
+import { named } from '../../../../shared/ui/bot-name.ts';
 import { pick } from '../../../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
@@ -34,7 +35,7 @@ const zh = {
 
   restartConfirmTitle: '重启进程？',
   restartNoLoopTitle: '需要手动启动',
-  restartConfirmBody: '扩展只在进程启动时加载，新装、更新或删除的扩展要重启后才生效。\n重启会打断正在进行的回复，各 World 的连接会断开并重新连接，期间 Coo 暂时离开桌面。会话、Memory 和配置都会保留。',
+  restartConfirmBody: '扩展只在进程启动时加载，新装、更新或删除的扩展要重启后才生效。\n重启会打断正在进行的回复，各 World 的连接会断开并重新连接，期间 Coo 暂时离开桌面。会话、记忆和配置都会保留。',
   restartNoLoopBody: '进程将退出，需要手动重新启动。继续？',
   stepIncomplete: '未完成',
   doneRestartSupervised: '已退出，等待重新启动',
@@ -52,7 +53,7 @@ const zh = {
   remove: '删除扩展',
   removeInUse: 'Coo 正在使用，停用后才能删除。',
   removeInUseProvider: '还有模型供应商卡片在用这个扩展，请先删除这些卡片。',
-  removeBody: '将从共享扩展目录移除此扩展包，重启进程后生效。使用它的其他 Bot 也会受到影响。不会删除 Memory、已有配置或本地扩展源码。',
+  removeBody: '将从共享扩展目录移除此扩展包，重启进程后生效。使用它的其他 Bot 也会受到影响。不会删除记忆、已有配置或本地扩展源码。',
   builtin: '内置扩展',
   builtinNote: '随 Coopanion 提供，版本跟随 Coopanion，不能单独删除或更换版本。',
 
@@ -120,7 +121,7 @@ const zh = {
   installVersion: '安装此版本',
   localVersionNote: '本机链接不能切换 npm 版本。',
   versionConfirmTitle: '安装此版本？',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '未安装'} → ${target}\n将修改共享安装包，使用它的其他 Bot 也会受到影响。重启进程后生效。配置和 Memory 保留。`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '未安装'} → ${target}\n将修改共享安装包，使用它的其他 Bot 也会受到影响。重启进程后生效。配置和记忆保留。`,
   linkNames: { npm: 'npm 包页面', repository: '源代码仓库', homepage: '项目主页', bugs: '问题反馈' },
   install: '安装',
   alreadyInstalled: '已安装',
@@ -129,7 +130,7 @@ const zh = {
   npm: '从 npm 安装',
   local: '从本机目录安装',
   npmHelp: '输入 npm 包名，可附带 @版本或标签；不要填写网页链接。',
-  localHelp: '选择运行 Cortico 的电脑上包含 package.json 的扩展目录。',
+  localHelp: '选择运行 Coopanion 的电脑上包含 package.json 的扩展目录。',
   folder: '选择文件夹',
   pathLabel: '扩展项目目录',
   packageLabel: '包名与版本',
@@ -347,7 +348,7 @@ export const en: typeof zh = {
   npm: 'From npm',
   local: 'From a local directory',
   npmHelp: 'Enter an npm package name, optionally followed by @version or a tag. Do not enter a website URL.',
-  localHelp: 'Pick an extension directory with a package.json on the Cortico host.',
+  localHelp: 'Pick an extension directory with a package.json on the Coopanion host.',
   folder: 'Choose folder',
   pathLabel: 'Extension directory',
   packageLabel: 'Package and version',
@@ -444,6 +445,6 @@ export const en: typeof zh = {
   installWarningOk: (world: boolean): string => world ? 'Add anyway' : 'Install anyway',
 };
 
-export const S = pick({
+export const S = named(pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,
-});
+}), ['noHitLines']);

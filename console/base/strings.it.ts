@@ -3,5 +3,5 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   noReply: 'Core non risponde',
   httpStatus: (status: number, snippet: string) => `HTTP ${status}: ${snippet}`,
-  notJson: (status: number, snippet: string) => `La risposta non è JSON valido (HTTP ${status}): ${snippet}`,
+  notJson: (status: number, snippet: string) => `Impossibile leggere la risposta di Core (HTTP ${status}): ${snippet}`,
 };

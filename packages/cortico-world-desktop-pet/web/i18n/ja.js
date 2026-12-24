@@ -1,7 +1,7 @@
 // 日本語: text of the pet page and the dressing page. Keys as in en.js; a key left out reads en.js.
 export default {
   // the pet page
-  'pet.title': 'Cortico ペット',
+  'pet.title': 'Coopanion ペット',
   'bubble.close': '閉じる',
   'bubble.skip': 'スキップ',
   'bubble.ownPlaceholder': '回答を入力…',

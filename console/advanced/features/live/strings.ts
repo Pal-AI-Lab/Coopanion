@@ -1,3 +1,4 @@
+import { named } from '../../../../shared/ui/bot-name.ts';
 import { pick } from '../../../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
@@ -109,11 +110,11 @@ const zh = {
   sessionEmpty: '会话为空',
 
   // context.ts
-  groupPrefix: '系统前缀',
+  groupPrefix: '系统提示词',
   groupTools: '工具',
   groupDialogue: '对话',
   catOrient: 'ORIENTATION',
-  catConstitution: '宪法 CONSTITUTION',
+  catConstitution: '人设 CONSTITUTION',
   catEnv: '环境描述 · World',
   catToolsUsage: '工具用法说明',
   catMemory: '记忆 MEMORY',
@@ -137,18 +138,18 @@ const zh = {
   footStrippedPost: " token，不发送。",
   footHardPre: '越过 ',
   footHardPost: '（模型输入上限：上下文窗口减去输出预留）由 core 强制交接。',
-  footSoftPre: 'Persona 软阈值：',
+  footSoftPre: '人格软阈值：',
   footSoftPost: (max: string) => `；阶段预算 ${max}。`,
 
   // onboarding.ts
-  obWho: 'Cortico',
-  obWelcome: '欢迎使用 Cortico！现在，让我们开始部署你的第一个 Cortico Bot。',
+  obWho: 'Coopanion',
+  obWelcome: '欢迎使用 Coopanion！现在，让我们开始部署你的第一个 Bot。',
   obProvider: '首先，请配置模型提供商：',
   obProviderNone: '尚未配置可用的模型提供商',
   obProviderReady: '模型提供商已配置',
   obWorlds: '接下来，请启用并配置你的 Bot 接入的外部环境模组（Cortico World）。也可以先仅启用控制台对话。',
   obWorldsState: (labels: readonly string[]) => `当前已经启用了 ${labels.length} 个外部环境：${labels.join('、')}`,
-  obPrompts: '最后，你可以在这里方便地编辑系统提示词，来提供人格描述、行为规范、语言风格等定制化内容！',
+  obPrompts: '最后，你可以在这里方便地编辑系统提示词，来提供人设、行为规范、语言风格等定制化内容！',
   obReady: '准备就绪！',
   obGoConfigure: '前往配置',
   obGoEdit: '开始编辑',
@@ -255,7 +256,7 @@ export const en: typeof zh = {
   sessionEmpty: 'session is empty',
 
   // context.ts
-  groupPrefix: 'System prefix',
+  groupPrefix: 'System prompt',
   groupTools: 'Tools',
   groupDialogue: 'Conversation',
   catOrient: 'ORIENTATION',
@@ -287,8 +288,8 @@ export const en: typeof zh = {
   footSoftPost: (max: string) => `; stage budget ${max}.`,
 
   // onboarding.ts
-  obWho: 'Cortico',
-  obWelcome: "Welcome to Cortico! Let's set up your first Cortico Bot.",
+  obWho: 'Coopanion',
+  obWelcome: "Welcome to Coopanion! Let's set up your first bot.",
   obProvider: 'First, configure a model provider:',
   obProviderNone: 'No usable model provider yet',
   obProviderReady: 'Model provider configured',
@@ -302,6 +303,6 @@ export const en: typeof zh = {
   obStart: 'Say hello?',
 };
 
-export const S = pick({
+export const S = named(pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,
-});
+}));

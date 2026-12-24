@@ -3,7 +3,7 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   settingsTab: 'Configuration', marketTab: 'Marché des extensions',
   pageTitle: 'Fournisseurs de modèles', navLabel: 'Fournisseurs de modèles', navGroup: 'Core', create: 'Nouvelle carte de fournisseur', newName: 'Fournisseur sans nom',
-  empty: 'Aucun fournisseur de modèles', emptyHint: "Ajoutez un fournisseur de modèles pour activer l'inférence.",
+  empty: 'Aucun fournisseur de modèles', emptyHint: "Ajoutez un fournisseur de modèles pour que Coo puisse répondre.",
   activate: 'Définir comme fournisseur actuel', active: 'Modèle actuel', missing: 'Fournisseur de modèles actuel introuvable : ',
   readiness: { ready: 'Prête à connecter', 'needs-setup': 'Configuration requise', 'runtime-unavailable': "Environnement d'exécution indisponible", invalid: 'Configuration invalide', 'module-missing': 'Module indisponible', draft: 'Brouillon' },
   basic: 'Informations de base', connection: 'Connexion', modelSection: 'Modèle', pricing: 'Tarification', advanced: 'Paramètres avancés',

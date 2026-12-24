@@ -1,3 +1,4 @@
+import { named } from '../../shared/ui/bot-name.ts';
 import { pick } from '../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
@@ -13,7 +14,7 @@ const zh = {
   // advanced/features/prompts/index.ts
   button: "清空对话并重开",
   title: "清空当前对话并重开？",
-  body: "将先保存本页修改，再清空 Coo 当前对话的上下文，使用更新后的系统提示词重新开始。清空无法撤销；Memory 和人设保留。",
+  body: "将先保存本页修改，再清空 Coo 当前对话的上下文，使用更新后的系统提示词重新开始。清空无法撤销；记忆和人设保留。",
   hint: "保存修改并清空当前对话，无法撤销",
   clearing: "正在开始新对话…",
   cleared: "已开始新对话",
@@ -49,6 +50,6 @@ export const en: typeof zh = {
   updateFailed: (version: string) => `Coopanion ${version} did not download: download it by hand`,
 };
 
-export const S = pick({
+export const S = named(pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,
-});
+}));

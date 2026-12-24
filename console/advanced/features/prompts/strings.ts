@@ -1,3 +1,4 @@
+import { named } from '../../../../shared/ui/bot-name.ts';
 import { pick } from '../../../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
@@ -13,14 +14,14 @@ const zh = {
   outsidePrefix: "未纳入前缀",
   editable: "可编辑",
   readOnly: "只读",
-  constitutionTitle: "人设与行为原则",
+  constitutionTitle: '人设',
   constitutionDesc: "定义 Coo 的身份、性格、说话方式和做事原则。Coo 也可以修改这份内容。",
   orientationTitle: "基础运行约定",
   orientationDesc: "说明记忆如何延续、外部消息如何进入，以及何时可以保持沉默。",
-  workspaceTitle: "工作区文件清单",
-  workspaceDesc: "自动列出 Memory 中的文件，帮助 Coo 找到可读取的记忆。",
+  workspaceTitle: '记忆文件清单',
+  workspaceDesc: '自动列出记忆文件，帮助 Coo 找到可读取的内容。',
   memoryTitle: "记忆使用约定",
-  memoryDesc: "说明 Memory 的组织方式和读取约定。",
+  memoryDesc: '说明记忆的组织方式和读取约定。',
   partnerTitle: "使用者档案",
   partnerDesc: '提供与你有关的长期信息。',
   generatedDesc: "由运行状态生成，作为系统提示词的一部分发送。",
@@ -54,7 +55,7 @@ const zh = {
   varUnreported: "未提供此变量；占位符将原样保留。",
   listSep: '、',
   warnSep: '；',
-  prefixEmpty: '前缀现在是空的',
+  prefixEmpty: '系统提示词现在是空的',
   loadFailed: (msg: string) => `加载失败：${msg}`,
 
   // view.ts
@@ -65,7 +66,7 @@ const zh = {
   varUnreportedShort: "未提供此变量",
   varEmptyShort: '（此刻为空，使用默认文案）',
   leaveUnsavedNamed: (names: string) => `“${names}”的修改还没有保存，离开后会丢失。`,
-  cardDescDefault: '保存到源文件；重载系统前缀后对当前会话生效。',
+  cardDescDefault: '保存到源文件；重载前缀后对当前会话生效。',
   loadedFromDeployment: '你修改过的版本',
   loadedFromPackage: 'Coo 自带的版本',
   loadedFromWorld: '默认版本',
@@ -146,7 +147,7 @@ export const en: typeof zh = {
   varUnreported: "Variable not provided; its placeholder remains unchanged.",
   listSep: ', ',
   warnSep: '; ',
-  prefixEmpty: 'The prefix is empty right now',
+  prefixEmpty: 'The system prompt is empty right now',
   loadFailed: (msg: string) => `Load failed: ${msg}`,
 
   // view.ts
@@ -193,6 +194,6 @@ export const en: typeof zh = {
   editorPhrases: { Completions: 'Completions' } as Record<string, string>,
 };
 
-export const S = pick({
+export const S = named(pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,
-});
+}));

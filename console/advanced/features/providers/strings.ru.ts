@@ -3,7 +3,7 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   settingsTab: 'Настройки', marketTab: 'Магазин расширений',
   pageTitle: 'Провайдеры моделей', navLabel: 'Провайдеры моделей', navGroup: 'Core', create: 'Новая карточка провайдера', newName: 'Безымянный провайдер',
-  empty: 'Провайдеров моделей пока нет', emptyHint: 'Добавьте провайдера моделей, чтобы включить инференс.',
+  empty: 'Провайдеров моделей пока нет', emptyHint: 'Добавьте провайдера моделей, чтобы Coo мог отвечать.',
   activate: 'Сделать текущим провайдером', active: 'Текущая модель', missing: 'Текущий провайдер моделей отсутствует: ',
   readiness: { ready: 'Готово к подключению', 'needs-setup': 'Требуется настройка', 'runtime-unavailable': 'Среда выполнения недоступна', invalid: 'Неверная конфигурация', 'module-missing': 'Модуль недоступен', draft: 'Черновик' },
   basic: 'Основные сведения', connection: 'Подключение', modelSection: 'Модель', pricing: 'Цены', advanced: 'Дополнительные настройки',

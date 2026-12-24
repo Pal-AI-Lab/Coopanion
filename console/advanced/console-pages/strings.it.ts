@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   memoryTitle: 'Memoria',
   personaTitle: 'Persona',
   reloadTitle: 'Ricaricare il prefisso di sistema?',
-  reloadBody: 'Rilegge tutte le fonti del prefisso e sostituisce il prefisso di sistema della sessione attuale. I messaggi della conversazione esistenti vengono conservati.',
+  reloadBody: 'Rilegge il prompt di sistema e lo usa come nuovo prefisso della sessione attuale. I messaggi della conversazione esistenti vengono conservati.',
   prefixReloaded: 'Prefisso ricaricato',
   noBundle: (pageId: string) =>
     `Bundle dei pannelli mancante per «${pageId}». Per le pagine del repository, arresta prima il bot, poi esegui pnpm build:web;`

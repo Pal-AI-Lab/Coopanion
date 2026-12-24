@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   memoryTitle: 'Gedächtnis',
   personaTitle: 'Persona',
   reloadTitle: 'Systempräfix neu laden?',
-  reloadBody: 'Liest alle Präfixquellen neu ein und ersetzt das Systempräfix der aktuellen Session. Bestehende Gesprächsnachrichten bleiben erhalten.',
+  reloadBody: 'Liest den System-Prompt neu ein und ersetzt damit das Präfix der aktuellen Session. Bestehende Gesprächsnachrichten bleiben erhalten.',
   prefixReloaded: 'Präfix neu geladen',
   noBundle: (pageId: string) =>
     `Panel-Bundle für „${pageId}“ fehlt. Bei Seiten aus dem Repository stoppe zuerst den Bot und führe dann pnpm build:web aus;`

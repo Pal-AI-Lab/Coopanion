@@ -1,7 +1,7 @@
 // Italiano: text of the pet page and the dressing page. Keys as in en.js; a key left out reads en.js.
 export default {
   // the pet page
-  'pet.title': 'Animaletto Cortico',
+  'pet.title': 'Animaletto Coopanion',
   'bubble.close': 'Chiudi',
   'bubble.skip': 'Salta',
   'bubble.ownPlaceholder': 'Scrivi la tua risposta…',

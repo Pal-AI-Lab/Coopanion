@@ -3,7 +3,7 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   settingsTab: '설정', marketTab: '확장 마켓',
   pageTitle: '모델 공급자', navLabel: '모델 공급자', navGroup: 'Core', create: '새 공급자 카드', newName: '이름 없는 공급자',
-  empty: '아직 모델 공급자가 없습니다', emptyHint: '모델 공급자를 추가해야 추론할 수 있습니다.',
+  empty: '아직 모델 공급자가 없습니다', emptyHint: '모델 공급자를 추가해야 Coo가 답할 수 있습니다.',
   activate: '현재 공급자로 설정', active: '현재 모델', missing: '현재 모델 공급자가 없습니다. 설정에서 참조: ',
   readiness: { ready: '연결 가능', 'needs-setup': '설정 필요', 'runtime-unavailable': '실행 환경 준비 안 됨', invalid: '잘못된 설정', 'module-missing': '모듈을 사용할 수 없음', draft: '초안' },
   basic: '기본 정보', connection: '연결', modelSection: '모델', pricing: '가격', advanced: '고급 설정',

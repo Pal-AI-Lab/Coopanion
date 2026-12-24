@@ -113,7 +113,7 @@ export const S: Partial<typeof en> = {
   npm: 'Von npm',
   local: 'Aus lokalem Verzeichnis',
   npmHelp: 'Gib einen npm-Paketnamen ein, optional gefolgt von @Version oder einem Tag. Keine Website-URL eingeben.',
-  localHelp: 'Wähle auf dem Cortico-Host ein Erweiterungsverzeichnis mit package.json.',
+  localHelp: 'Wähle auf dem Coopanion-Host ein Erweiterungsverzeichnis mit package.json.',
   folder: 'Ordner wählen',
   pathLabel: 'Erweiterungsverzeichnis',
   packageLabel: 'Paket und Version',

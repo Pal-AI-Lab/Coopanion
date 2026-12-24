@@ -46,7 +46,7 @@ import { intro } from '../intro.ts';
 import { sectionTabs } from '../../base/ui/section-tabs.ts';
 import { CUA_GROUP, cuaSection } from '../cua/index.ts';
 import { S as CUA } from '../cua/strings.ts';
-import { announceName } from '../bot-name.ts';
+import { announceName, DEFAULT_NAME } from '../../../shared/ui/bot-name.ts';
 import { valueSlider, type ValueSlider } from 'cortico-world-desktop-pet/web/scale-slider.js';
 import { S } from './strings.ts';
 import { foldTo, motionLevel } from '../../base/motion.ts';
@@ -68,7 +68,6 @@ const LANGUAGE_OPTIONS = '/api/config/options/coopanion.language';
 /** The bot's name: a key of Core's own group; cleared, it is Coopanion's default (DISPLAY_NAME in packages/cortico-bot-coo). */
 const NAME_GROUP = 'core';
 const NAME_KEY = 'displayName';
-const DEFAULT_NAME = 'Coo';
 /** The pet panel's page: its `state` gives the default name for the person in the app language and the two rows below. */
 const PET_PAGE = 'world:desktop-pet';
 const K = 'worlds.desktop-pet';

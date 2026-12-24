@@ -481,7 +481,7 @@ async function mount(ctx: PageContext): Promise<void> {
         const key = `n:${it.cursor}`;
         const [note] = keep(key, text, () => {
           const n = ui.h('div', 'chat-note');
-          n.append(icon(doc, it.kind === 'touch' ? 'tap' : mine ? 'shirt' : 'warning'), ui.h('span', null, text));
+          n.append(icon(doc, it.kind === 'touch' ? 'tap' : mine ? 'shirt' : 'alert'), ui.h('span', null, text));
           return [n];
         });
         if (!mine) { flushRun(); aside(key, note); continue; }

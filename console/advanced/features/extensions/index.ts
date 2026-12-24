@@ -507,7 +507,7 @@ export const iconUrl = (name: string, version: string | null | undefined): strin
 /** Coopanion 的 Persona 固定是 Coo，只管理 World 与供应商扩展。 */
 type Category = Exclude<ExtensionKindView, 'bot'>;
 const categories: Category[] = ['world', 'provider'];
-const LINK_ICONS = { npm: 'package', repository: 'code', homepage: 'home', bugs: 'alert' } as const;
+const LINK_ICONS = { npm: 'package', repository: 'code', homepage: 'home', bugs: 'message' } as const;
 const stateLabels = { loaded: S.disabled, failed: S.stateFailed, 'pending-restart': S.stateInstalledPendingRestart, removed: S.stateRemoved, idle: S.template };
 export function removalBlockReason(item: ExtensionView | undefined, active = item?.enabled): string {
   if (!item || item.builtin) return S.builtinNote;

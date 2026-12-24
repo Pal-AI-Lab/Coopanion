@@ -45,7 +45,7 @@ export const S: Partial<typeof en> = {
   varUnreported: '이 변수는 제공되지 않았습니다. 자리 표시자는 그대로 남습니다.',
   listSep: ', ',
   warnSep: '; ',
-  prefixEmpty: '프리픽스가 지금 비어 있습니다',
+  prefixEmpty: '시스템 프롬프트가 지금 비어 있습니다',
   loadFailed: (msg: string) => `불러오지 못했습니다: ${msg}`,
 
   // view.ts

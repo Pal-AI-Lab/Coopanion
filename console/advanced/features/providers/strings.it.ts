@@ -3,7 +3,7 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   settingsTab: 'Impostazioni', marketTab: 'Mercato estensioni',
   pageTitle: 'Provider di modelli', navLabel: 'Provider di modelli', navGroup: 'Core', create: 'Nuova scheda del provider', newName: 'Provider senza nome',
-  empty: 'Ancora nessun provider di modelli', emptyHint: "Aggiungi un provider di modelli per abilitare l'inferenza.",
+  empty: 'Ancora nessun provider di modelli', emptyHint: "Aggiungi un provider di modelli perché Coo possa rispondere.",
   activate: 'Imposta come provider attuale', active: 'Modello attuale', missing: 'Provider di modelli attuale mancante: ',
   readiness: { ready: 'Pronta per la connessione', 'needs-setup': 'Da configurare', 'runtime-unavailable': 'Runtime non disponibile', invalid: 'Configurazione non valida', 'module-missing': 'Modulo non disponibile', draft: 'Bozza' },
   basic: 'Informazioni di base', connection: 'Connessione', modelSection: 'Modello', pricing: 'Prezzi', advanced: 'Impostazioni avanzate',

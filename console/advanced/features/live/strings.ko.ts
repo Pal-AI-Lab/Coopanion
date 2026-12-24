@@ -100,7 +100,7 @@ export const S: Partial<typeof en> = {
   sessionEmpty: '세션이 비어 있습니다',
 
   // context.ts
-  groupPrefix: '시스템 프리픽스',
+  groupPrefix: '시스템 프롬프트',
   groupTools: '도구',
   groupDialogue: '대화',
   catOrient: 'ORIENTATION',
@@ -132,8 +132,8 @@ export const S: Partial<typeof en> = {
   footSoftPost: (max: string) => `; 단계 예산 ${max}.`,
 
   // onboarding.ts
-  obWho: 'Cortico',
-  obWelcome: 'Cortico에 오신 것을 환영합니다! 이제 첫 번째 Cortico 봇을 배포해 봅시다.',
+  obWho: 'Coopanion',
+  obWelcome: 'Coopanion에 오신 것을 환영합니다! 이제 첫 번째 봇을 배포해 봅시다.',
   obProvider: '먼저 모델 공급자를 설정하세요:',
   obProviderNone: '아직 사용할 수 있는 모델 공급자가 없습니다',
   obProviderReady: '모델 공급자 설정 완료',

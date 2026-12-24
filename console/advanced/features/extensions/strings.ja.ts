@@ -113,7 +113,7 @@ export const S: Partial<typeof en> = {
   npm: 'npm からインストール',
   local: 'ローカルディレクトリからインストール',
   npmHelp: 'npm パッケージ名を入力してください。@バージョンまたはタグを付けられます。Web ページの URL は入力しないでください。',
-  localHelp: 'Cortico を実行しているコンピューター上の、package.json を含む拡張ディレクトリを選択します。',
+  localHelp: 'Coopanion を実行しているコンピューター上の、package.json を含む拡張ディレクトリを選択します。',
   folder: 'フォルダーを選択',
   pathLabel: '拡張機能のプロジェクトディレクトリ',
   packageLabel: 'パッケージ名とバージョン',

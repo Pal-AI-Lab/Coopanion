@@ -119,7 +119,7 @@ export const S: Partial<typeof en> = {
   npm: 'Из npm',
   local: 'Из локальной папки',
   npmHelp: 'Введите имя пакета npm, при необходимости с @версией или тегом. Не вводите URL сайта.',
-  localHelp: 'Выберите на хосте Cortico папку расширения с package.json.',
+  localHelp: 'Выберите на хосте Coopanion папку расширения с package.json.',
   folder: 'Выбрать папку',
   pathLabel: 'Папка расширения',
   packageLabel: 'Пакет и версия',

@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   memoryTitle: '기억',
   personaTitle: '페르소나',
   reloadTitle: '시스템 프리픽스를 다시 불러오시겠습니까?',
-  reloadBody: '모든 프리픽스 소스를 다시 읽어 현재 세션의 시스템 프리픽스를 교체합니다. 기존 대화는 유지됩니다.',
+  reloadBody: '시스템 프롬프트를 다시 읽어 현재 세션의 프리픽스를 교체합니다. 기존 대화는 유지됩니다.',
   prefixReloaded: '프리픽스를 다시 불러왔습니다',
   noBundle: (pageId: string) =>
     `"${pageId}"의 패널 빌드 결과물이 없습니다. 저장소 안의 페이지는 먼저 봇을 중지한 뒤 pnpm build:web을 실행하세요.`

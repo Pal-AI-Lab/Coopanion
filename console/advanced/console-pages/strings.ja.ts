@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   memoryTitle: '記憶',
   personaTitle: 'ペルソナ',
   reloadTitle: 'システムプレフィックスを再読み込みしますか？',
-  reloadBody: 'すべてのプレフィックスのソースを読み直し、現在のセッションのシステムプレフィックスを置き換えます。既存の会話は保持されます。',
+  reloadBody: 'システムプロンプトを読み直し、現在のセッションのプレフィックスを置き換えます。既存の会話は保持されます。',
   prefixReloaded: 'プレフィックスを再読み込みしました',
   noBundle: (pageId: string) =>
     `「${pageId}」のパネルのビルド成果物がありません。リポジトリ内のページは、先にボットを停止してから pnpm build:web を実行してください。`

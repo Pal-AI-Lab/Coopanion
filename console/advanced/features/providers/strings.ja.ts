@@ -3,7 +3,7 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   settingsTab: '設定', marketTab: '拡張マーケット',
   pageTitle: 'モデルプロバイダー', navLabel: 'モデルプロバイダー', navGroup: 'Core', create: '新しいプロバイダーカード', newName: '名前のないプロバイダー',
-  empty: 'モデルプロバイダーはまだありません', emptyHint: 'モデルプロバイダーを追加すると推論できるようになります。',
+  empty: 'モデルプロバイダーはまだありません', emptyHint: 'モデルプロバイダーを追加すると Coo が返答できるようになります。',
   activate: '現在のプロバイダーに設定', active: '現在のモデル', missing: '現在のモデルプロバイダーが存在しません。設定での参照：',
   readiness: { ready: '接続可能', 'needs-setup': '設定が必要', 'runtime-unavailable': '実行環境が未準備', invalid: '設定エラー', 'module-missing': 'モジュールを利用できません', draft: '下書き' },
   basic: '基本情報', connection: '接続', modelSection: 'モデル', pricing: '料金', advanced: '詳細設定',

@@ -5,13 +5,13 @@
  */
 import { errText, isAbort } from './errors.ts';
 import './problem.css';
-import { closeLabel, retryLabel } from './strings.ts';
+import { closeLabel, readable, retryLabel } from './strings.ts';
 function icon(doc: Document, name: 'close' | 'alert' | 'check', cls = 'icon'): SVGSVGElement {
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', cls); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.75'); svg.setAttribute('aria-hidden', 'true');
   const path = doc.createElementNS(svg.namespaceURI, 'path');
-  path.setAttribute('d', name === 'close' ? 'M6 6l12 12M18 6L6 18' : name === 'check' ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 8v5m0 3h.01M10.3 3.9L1.8 18.5A1 1 0 0 0 2.7 20h18.6a1 1 0 0 0 .9-1.5L13.7 3.9a2 2 0 0 0-3.4 0');
+  path.setAttribute('d', name === 'close' ? 'M6 6l12 12M18 6L6 18' : name === 'check' ? 'M5 12.5l4.5 4.5L19 7.5' : 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 8v5m0 3h.01');
   svg.append(path); return svg;
 }
 import type { Disposable, WebUi } from 'cortico/web/shared/client-panel.ts';
@@ -36,7 +36,7 @@ export function actionProblem(ui: WebUi, doc: Document, signal: AbortSignal, lan
     const scroller = anchor ? scrollerOf(anchor)?.getBoundingClientRect() : null;
     if (problemAnchorVisible(anchor) && rect && rect.bottom > Math.max(0, scroller?.top ?? 0)
       && rect.top < Math.min(doc.documentElement.clientHeight, scroller?.bottom ?? Infinity)) popup.show(anchor, text, tone);
-    else { popup.hide(); notification = ui.toast(text, tone); }
+    else { popup.hide(); notification = ui.toast(tone === 'bad' ? readable(text, language ?? doc.documentElement.lang) : text, tone); }
   };
 }
 
@@ -56,13 +56,13 @@ export function problemAnchorVisible(anchor: Element | null | undefined): anchor
 /** A failed list read stays with that list; retry never repeats a mutation. */
 export function listProblem(doc: Document, text: string, label: string | undefined = undefined, retry?: () => Promise<unknown>): HTMLElement {
   const box = doc.createElement('div'); box.className = 'extension-list-problem'; box.setAttribute('role', 'status');
-  const message = doc.createElement('span'); message.textContent = text;
+  const message = doc.createElement('span'); message.textContent = readable(text, doc.documentElement.lang);
   if (!retry) { box.append(message); return box; }
   const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn secondary sm'; button.textContent = label ?? retryLabel(doc.documentElement.lang);
   button.addEventListener('click', async () => {
     button.disabled = true;
     try { await retry(); }
-    catch (error) { message.textContent = errText(error); }
+    catch (error) { message.textContent = readable(errText(error), doc.documentElement.lang); }
     finally { button.disabled = false; }
   });
   box.append(message, button); return box;
@@ -260,7 +260,7 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
       const close = doc.createElement('button'); close.type = 'button'; close.className = 'extension-problem-close';
       close.setAttribute('aria-label', closeLabel(language)); close.append(icon(doc, 'close'));
       close.addEventListener('click', hide, { signal });
-      const message = doc.createElement('span'); message.className = 'extension-problem-text'; message.textContent = text;
+      const message = doc.createElement('span'); message.className = 'extension-problem-text'; message.textContent = done ? text : readable(text, language);
       box.replaceChildren(icon(doc, done ? 'check' : 'alert', 'icon extension-problem-mark'), message, close);
       if (typeof target === 'function') { find = target; anchor = target() ?? null; } else { find = null; anchor = target; }
       box.classList.remove('hidden'); place();

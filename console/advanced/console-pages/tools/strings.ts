@@ -12,7 +12,7 @@ import { S as ru } from './strings.ru.ts';
 const zh = {
   ioGroup: (name: string | undefined) => `World 工具 · ${name}`,
   groupCore: '原生动作 · core',
-  groupPersona: '记忆 / 文件工具 · Persona',
+  groupPersona: '记忆 / 文件工具 · 人格',
   noDescription: '（未填写工具说明）',
   paramCount: (n: number) => `${n} 个参数`,
   paramHeadPath: '参数路径',

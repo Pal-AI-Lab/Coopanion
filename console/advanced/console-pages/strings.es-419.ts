@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   memoryTitle: 'Memoria',
   personaTitle: 'Persona',
   reloadTitle: '¿Recargar el prefijo del sistema?',
-  reloadBody: 'Vuelve a leer todas las fuentes del prefijo y reemplaza el prefijo del sistema de la sesión actual. Los mensajes existentes de la conversación se conservan.',
+  reloadBody: 'Vuelve a leer el prompt del sistema y reemplaza con él el prefijo de la sesión actual. Los mensajes existentes de la conversación se conservan.',
   prefixReloaded: 'Prefijo recargado',
   noBundle: (pageId: string) =>
     `Falta el paquete de paneles de “${pageId}”. Para páginas del repositorio, detén primero el bot y luego ejecuta pnpm build:web;`

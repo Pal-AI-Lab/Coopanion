@@ -32,8 +32,8 @@ const zh = {
   toolsTab: '工具表',
   memoryTitle: '记忆',
   personaTitle: '人格',
-  reloadTitle: '重载 system 前缀？',
-  reloadBody: '重读全部前缀源并替换当前会话的系统前缀，保留已有对话。',
+  reloadTitle: '重载前缀？',
+  reloadBody: '重新读取系统提示词并替换当前会话的前缀，保留已有对话。',
   prefixReloaded: '前缀已重载',
   noBundle: (pageId: string) =>
     `“${pageId}”缺少面板构建产物。仓内页面请先停止 bot，再运行 pnpm build:web；`
@@ -75,7 +75,7 @@ export const en: typeof zh = {
   memoryTitle: 'Memory',
   personaTitle: 'Persona',
   reloadTitle: 'Reload the system prefix?',
-  reloadBody: 'Re-reads all prefix sources and replaces the current session\'s system prefix. Existing conversation messages are kept.',
+  reloadBody: "Reads the system prompt again and replaces the current session's prefix with it. Existing conversation messages are kept.",
   prefixReloaded: 'Prefix reloaded',
   noBundle: (pageId: string) =>
     `Panel bundle missing for "${pageId}". For repository pages, stop the bot first, then run pnpm build:web;`

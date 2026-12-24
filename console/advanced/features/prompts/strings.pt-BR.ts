@@ -45,7 +45,7 @@ export const S: Partial<typeof en> = {
   varUnreported: 'Variável não fornecida; o marcador de posição fica inalterado.',
   listSep: ', ',
   warnSep: '; ',
-  prefixEmpty: 'O prefixo está vazio neste momento',
+  prefixEmpty: 'O prompt de sistema está vazio neste momento',
   loadFailed: (msg: string) => `Falha ao carregar: ${msg}`,
 
   // view.ts

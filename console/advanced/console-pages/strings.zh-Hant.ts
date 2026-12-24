@@ -23,8 +23,8 @@ export const S: Partial<typeof en> = {
   toolsTab: '工具表',
   memoryTitle: '記憶',
   personaTitle: '人格',
-  reloadTitle: '重新載入 system 前綴？',
-  reloadBody: '重新讀取全部前綴來源並取代目前會話的系統前綴，保留既有對話。',
+  reloadTitle: '重新載入前綴？',
+  reloadBody: '重新讀取系統提示詞並取代目前會話的前綴，保留既有對話。',
   prefixReloaded: '前綴已重新載入',
   noBundle: (pageId: string) =>
     `「${pageId}」缺少面板建置產物。儲存庫內頁面請先停止 bot，再執行 pnpm build:web；`

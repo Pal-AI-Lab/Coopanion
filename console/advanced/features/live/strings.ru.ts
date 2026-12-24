@@ -100,7 +100,7 @@ export const S: Partial<typeof en> = {
   sessionEmpty: 'сессия пуста',
 
   // context.ts
-  groupPrefix: 'Системный префикс',
+  groupPrefix: 'Системный промпт',
   groupTools: 'Инструменты',
   groupDialogue: 'Разговор',
   catOrient: 'ORIENTATION',
@@ -132,8 +132,8 @@ export const S: Partial<typeof en> = {
   footSoftPost: (max: string) => `; бюджет этапа ${max}.`,
 
   // onboarding.ts
-  obWho: 'Cortico',
-  obWelcome: 'Добро пожаловать в Cortico! Давайте настроим ваш первый Cortico Bot.',
+  obWho: 'Coopanion',
+  obWelcome: 'Добро пожаловать в Coopanion! Давайте настроим вашего первого бота.',
   obProvider: 'Сначала настройте провайдера модели:',
   obProviderNone: 'Доступного провайдера модели пока нет',
   obProviderReady: 'Провайдер модели настроен',
