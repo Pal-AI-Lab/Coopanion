@@ -2927,7 +2927,7 @@ describe('risk warning before adding', () => {
     control().click(); await flush();
     expect(calls.filter(call => call.url === '/api/extensions/check')).toHaveLength(1);
     expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
-    expect(dialog().textContent).toContain('「搜到的扩展」');
+    expect(dialog().textContent).toContain('“搜到的扩展”');
     // Each warning tag with what it means; then the official note.
     expect([...dialog().querySelectorAll('.extension-risk-tags li')].map(row => row.textContent)).toEqual(['不安全模型能借它执行任意命令。']);
     expect([...dialog().querySelectorAll('.extension-risk-note > *')].map(node => node.textContent)).toEqual(['官方注释', '能读写任意文件']);

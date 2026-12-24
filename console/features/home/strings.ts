@@ -24,7 +24,7 @@ const zh = {
   test: '测试连接',
   otherProvider: '没找到？手动设置其他模型',
   toAdvancedTitle: '是否切换为高级模式？',
-  toAdvancedBody: '其他模型服务需在高级模式的「模型供应商」页中设置。之后可在左下角切换回普通模式。',
+  toAdvancedBody: '其他模型服务需在高级模式的“模型供应商”页中设置。之后可在左下角切换回普通模式。',
   started: '已连接，Coo 开始运行。',
   petTitle: '我的桌宠',
   petShown: '在桌面上',

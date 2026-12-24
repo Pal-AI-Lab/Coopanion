@@ -38,14 +38,14 @@ const zh = {
   introTitle: 'World 扩展',
   prefixReloadFailed: (msg: string) => `前缀重载失败: ${msg}`,
   toggleFailed: (msg: string) => `切换失败: ${msg}`,
-  visibilityTitle: (name: string, visible: boolean) => visible ? `对 Coo 显示「${name}」？` : `对 Coo 隐藏「${name}」？`,
+  visibilityTitle: (name: string, visible: boolean) => visible ? `对 Coo 显示“${name}”？` : `对 Coo 隐藏“${name}”？`,
   visibilityBody: (visible: boolean): string => visible
     ? "显示后，Coo 可以使用这个 World 提供的工具和信息，并收到它发来的消息。更改会立即用于当前对话，聊天记录不受影响。"
     : "隐藏后，Coo 将看不到这个 World 提供的工具和信息，也不再收到它发来的消息；这个 World 本身仍会继续运行。更改会立即用于当前对话，聊天记录不受影响。",
-  deactivateTitle: (name: string) => `停用「${name}」?`,
+  deactivateTitle: (name: string) => `停用“${name}”?`,
   deactivateBody: "停用后，该 World 会立即停止运行，它提供的工具和环境信息将不再提供给 Coo。",
-  restartTitle: (name: string) => `重启「${name}」?`,
-  restartBody: "停止并重建 World，应用标有「重启 World 生效」的配置。托管进程与连接会停止后重新启动。",
+  restartTitle: (name: string) => `重启“${name}”?`,
+  restartBody: "停止并重建 World，应用标有“重启 World 生效”的配置。托管进程与连接会停止后重新启动。",
   missingReasonDefault: "无法加载这个 World。",
   activateWorld: '激活 World',
   hideFromAgent: '对 Coo 隐藏',

@@ -25,7 +25,7 @@ const zh = {
   grant: '同意有效期',
   grantSuffix: '分钟',
   grantBad: (min: number, max: number) => `请填写 ${min} 到 ${max} 之间的整数`,
-  more: '更多配置在高级模式「桌宠」页的「配置」页签。由其他 World 扩展补充的功能不受这里的设置影响，请在对应 World 页面设置。',
+  more: '更多配置在高级模式“桌宠”页的“配置”页签。由其他 World 扩展补充的功能不受这里的设置影响，请在对应 World 页面设置。',
   saveFailed: (why: string) => `保存失败：${why}`,
   enabledLabel: '使用电脑',
   controlLabel: '鼠标与键盘',

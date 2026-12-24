@@ -3,7 +3,7 @@
  * Text is folded first: full width to half, one case, Latin letters without their accents, separators such as
  * `- _ . / @` as spaces.
  */
-const SEPARATORS = /[\s\-_./\\@:+,;|()[\]{}'"`~!?#&*=<>，。、；：！？（）【】《》「」『』·]/u;
+const SEPARATORS = /[\s\-_./\\@:+,;|()[\]{}'"`~!?#&*=<>，。、；：！？（）【】《》「」『』“”‘’·]/u;
 
 /** Folds text code point by code point, noting where in the original each resulting character came from (`[from, to)`). */
 export function foldMapped(text) {

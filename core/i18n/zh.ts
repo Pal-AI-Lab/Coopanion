@@ -22,8 +22,8 @@ export default {
     reasoningReplay: (n: number) => `我连着 ${n} 次没能从模型那里拿到回复：这家服务商要求每次调用工具前都回传思考内容，Coopanion 对它关掉了这一项。请把这件事反馈给开发者：https://github.com/Pal-AI-Lab/Coopanion/issues`,
     /** 按状态码选一句接在原因后面;没有对应建议的状态码只说原因 */
     advice: {
-      key: '请在设置的「开始」页检查 API Key，那里可以测试连接。',
-      model: '请在设置的「开始」页检查模型名，那里可以测试连接。',
+      key: '请在设置的“开始”页检查 API Key，那里可以测试连接。',
+      model: '请在设置的“开始”页检查模型名，那里可以测试连接。',
       later: '这是模型服务那边出了问题或者在限流，等一会儿再试试吧。',
     },
     open: '打开设置',
@@ -49,14 +49,14 @@ export default {
     move: '在移动鼠标', drag: '在拖动', mouseDown: '在按下鼠标', mouseUp: '在松开鼠标', scroll: '在滚动', focus: '在切换窗口', type: '在打字', key: '在按键', wait: '在等待',
     alarmSet: '在设定闹钟', alarmList: '在查看闹钟', alarmCancel: '在取消闹钟',
     /** 在搜的关键词 */
-    quoted: (text: string) => `「${text}」`,
+    quoted: (text: string) => `“${text}”`,
     minutesLater: (n: number) => `${n} 分钟后`,
   },
 
   /** 设置窗口「开始」页「配色方案」里跟着桌宠形象的配色方案 */
   scheme: {
     name: (figure: string, preset: string) => `${figure} · ${preset}`,
-    note: (figure: string, preset: string) => `桌宠更换为${figure}的「${preset}」时自动换上`,
+    note: (figure: string, preset: string) => `桌宠更换为${figure}的“${preset}”时自动换上`,
   },
 
   /** 启动引导:第一次启动时 Coo 在气泡里一步步说的话 */
@@ -125,15 +125,15 @@ export default {
     notNow: '先不用',
     downloading: '正在下载语音模型，库...',
     downloaded: '下好了，现在我听得懂你说话啦！',
-    downloadFail: (why: string) => `没下载下来：${why}。之后在设置的「语音输入」页可以再试。`,
-    modelLater: '好，之后在设置的「语音输入」页一键就能下。',
+    downloadFail: (why: string) => `没下载下来：${why}。之后在设置的“语音输入”页可以再试。`,
+    modelLater: '好，之后在设置的“语音输入”页一键就能下。',
     talk: (hint: string) => `想和我说话：${hint}。`,
-    talkOff: '语音输入现在关着，可以在设置的「语音输入」页打开。',
+    talkOff: '语音输入现在关着，可以在设置的“语音输入”页打开。',
     talkType: '也可以把鼠标停在我身上，点旁边的气泡按钮打字。',
     gotIt: '知道了',
     buttons: '鼠标停在我身上，旁边会冒出几个按钮；右键我也是这几个，再加上设置、暂停和退出。挑几个你常用的吧，以后在设置里也能改。',
     ok: '好',
-    persona: '我是什么性子、怎么说话，都写在设置窗口的「系统提示词」页里。想让我换个样子，可以去那里改；直接告诉我也行，我自己来改。',
+    persona: '我是什么性子、怎么说话，都写在设置窗口的“系统提示词”页里。想让我换个样子，可以去那里改；直接告诉我也行，我自己来改。',
     /** persona 那句里用主题色标出的词 */
     personaMark: '系统提示词',
     personaOk: '明白了',
@@ -147,7 +147,7 @@ export default {
     /** 每一步气泡顶上的返回按钮;语音模型在引导里下好之后，回到那一页时的按钮 */
     back: '上一步',
     next: '下一步',
-    closed: '好，那先到这儿。想再听我介绍，打开设置，在「开始」页点「使用向导」。',
+    closed: '好，那先到这儿。想再听我介绍，打开设置，在“开始”页点“使用向导”。',
 
     askFirst: '我还没连上模型，填好 API Key 我才能和你说话。用哪一家的？',
     askAgain: '还是没连上模型呢，填好 API Key 我才能陪你聊天。用哪一家的？',

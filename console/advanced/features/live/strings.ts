@@ -30,7 +30,7 @@ const zh = {
   exportConfirmTitle: '导出诊断包',
   exportConfirmBody: '诊断包包含对话、提示词、事件、工具调用、用量和运行日志。配置里的密钥已脱敏，其余内容原样写出。分享前请检查其中的私人信息。',
   composerFork: '正在查看后台会话；这里发出的消息仍送到主会话',
-  composerNoProvider: '当前模型供应商不可用，请前往「模型供应商」页设置',
+  composerNoProvider: '当前模型供应商不可用，请前往“模型供应商”页设置',
   composerQueued: '控制台通道正在重连，消息已排队',
   emptyConnecting: '连接调试通道中…',
   ctxTitle: (total: string, max: string | null) =>
