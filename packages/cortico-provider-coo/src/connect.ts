@@ -185,23 +185,28 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((done, fail
   signal?.addEventListener('abort', () => { clearTimeout(timer); fail(new Error('cancelled')); }, { once: true });
 });
 
-interface SignInOptions { signal?: AbortSignal; pollMs?: number }
+/** `pause` waits between two looks at the sign-in; by default a timer that `signal` ends. */
+interface SignInOptions { signal?: AbortSignal; pollMs?: number; pause?(ms: number): Promise<void> }
 
 /**
  * Signs the saved ChatGPT endpoint `name` in: `open` takes the authorization URL to the system
  * browser, and the sign-in is looked at until the browser comes back, it fails or times out
- * (`SIGN_IN_MS` in chatgpt/auth.ts), or `signal` aborts the wait (which throws).
+ * (`SIGN_IN_MS` in chatgpt/auth.ts), or `signal` aborts the wait (which throws). `invoke` calls a method of `SIGN_IN_PANEL`.
  */
-export async function signInChatGPT(call: WebUiCall, name: string, open: (url: string) => void, opts: SignInOptions = {}): Promise<SignInState> {
-  const { url } = await call<{ url: string }>(signInRoute('signIn'), { args: [name] });
+export async function signInWith<State extends SignInState>(invoke: <T>(method: string, args: unknown[]) => Promise<T>, name: string, open: (url: string) => void, opts: SignInOptions = {}): Promise<State> {
+  const { url } = await invoke<{ url: string }>('signIn', [name]);
   open(url);
-  let state: SignInState;
+  let state: State;
   do {
-    await wait(opts.pollMs ?? SIGN_IN_POLL_MS, opts.signal);
-    state = await chatgptState(call, name);
+    await (opts.pause ?? ((ms) => wait(ms, opts.signal)))(opts.pollMs ?? SIGN_IN_POLL_MS);
+    state = await invoke<State>('state', [name]);
   } while (state.phase === 'waiting');
   return state;
 }
+
+/** `signInWith` over the WebUI routes. */
+export const signInChatGPT = (call: WebUiCall, name: string, open: (url: string) => void, opts?: SignInOptions): Promise<SignInState> =>
+  signInWith((method, args) => call(signInRoute(method), { args }), name, open, opts);
 
 /**
  * The ChatGPT endpoint the Start page and the guide use: the active one, else a signed-in one (their own
