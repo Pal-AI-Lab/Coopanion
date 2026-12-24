@@ -97,6 +97,19 @@ describe('fold', () => {
     const above = played.find(([el]) => el === head)[1];
     expect(above.frames).toEqual([{ marginBottom: '2px' }, { marginBottom: '-6px' }]);
   });
+  it('measures the size it moves with, its content\'s margins held inside', () => {
+    const { list, values } = grid();
+    list.style.overflow = 'visible';
+    const held = { opacity: '1', transform: 'none' };
+    Object.defineProperty(held, 'height', { get: () => list.style.overflow === 'hidden' ? '46px' : '40px' });
+    values.set(list, held);
+    vi.mocked(window.getComputedStyle).mockImplementation((el) => new Proxy(values.get(el) ?? {}, {
+      get: (own, name) => name === 'getPropertyValue' ? (key) => own[key] ?? (/^--/.test(key) ? '' : '0px') : own[name] ?? (name === 'display' ? 'block' : '0px'),
+    }));
+    fold(list, true);
+    const opened = played.filter(([el]) => el === list).at(-1)[1];
+    expect(opened.frames[1]).toMatchObject({ height: '46px' });
+  });
   it('carries on from the size it had reached when it is turned round halfway', () => {
     const { list, values } = grid();
     fold(list, false);

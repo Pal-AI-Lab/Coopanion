@@ -48,6 +48,9 @@ export function fold(el, open, opts = {}) {
   folding.delete(el);
   if (motionLevel(win) === 'low' || !el.animate) { if (hide) el.hidden = !open; return undefined; }
   el.hidden = false;
+  // Clipped, `el` holds its content's outer margins; unclipped they may reach past it. Measured as it will move, both ends agree.
+  const overflow = el.style.overflow;
+  if (clip) el.style.overflow = 'hidden';
   const style = win.getComputedStyle(el);
   const sides = axis === 'y' ? ['top', 'bottom'] : ['left', 'right'];
   /** @type {Keyframe} */
@@ -60,6 +63,7 @@ export function fold(el, open, opts = {}) {
     const value = style.getPropertyValue(property);
     full[key] = value === 'auto' ? '0px' : value; none[key] = '0px';
   }
+  if (clip) el.style.overflow = overflow;
   const borders = sides.reduce((sum, side) => sum + (parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0), 0);
   const back = borders + (hide ? gapBeside(el, win, axis) : 0);
   if (back) none[axis === 'y' ? 'marginBottom' : 'marginRight'] = `${-back}px`;
