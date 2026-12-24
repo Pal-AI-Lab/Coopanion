@@ -135,49 +135,15 @@
   .hidden { display: none !important; }
   a { color: var(--ink-blue); text-decoration: none; }
   a:hover { text-decoration: underline; }
-
-  #rail {
-    display: flex; flex-direction: column; min-height: 0;
-  }
-  /* 字标是一整块笔画,颜色由 currentColor 取,所以只需要给高度。 */
-  .brand .wordmark { display: block; width: auto; height: 30px; color: var(--ink); }
   /* 两只眼睛与两个字母 o 跟主题的强调色走,横幅上它们本来就是另一个颜色。 */
   .wordmark .accent, .brandmark .accent { stroke: var(--accent); }
 
-  nav.stack { flex: 1; min-height: 0; }
-  .stacklabel { text-transform: uppercase; }
-
-  .navitem { display: flex; align-items: center; cursor: pointer; border-radius: var(--radius-sm); font-size: 14px; user-select: none;
-  }
-  .navitem .tag { position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: var(--radius-xs); background: var(--line-2); transition: background var(--motion-fast), top var(--motion-fast), bottom var(--motion-fast); }
-
-  .navitem .lbl { text-overflow: ellipsis;
-  }
-  .navitem:hover { background: var(--sheet-2); color: var(--ink); }
-  .navitem.active { background: var(--sheet); }
-  .navitem.active .tag { background: var(--accent); top: 4px; bottom: 4px; }
-  /* 状态灯。灰(本体色)=关着,三色是 online/loading/error。 */
-  .navdot { border-radius: 50%; background: var(--ink-dim); flex: none; }
-  /* 一排灯(一条链路一颗,至多七颗)。导航行里推到行尾,别处贴着自己那行文字。 */
-  .navlamps { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-  .navitem > .navlamps { margin-left: auto; padding-left: 8px; }
+  /* 状态灯。灰(本体色)=关着,三色是 online/loading/error;一排里一条链路一颗。 */
+  .navdot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-dim); }
   .navdot.on { background: var(--ok); }
   .navdot.warn { background: var(--warn); }
   .navdot.bad { background: var(--danger); }
-
-  /* 头像、名字、那几个键在同一行:名字吃掉中间的余量,放不下就省略号。 */
-  .railfoot { font-size: 12px; color: var(--ink-dim); align-items: center; }
-  .rail-who { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
-  .rail-name {
-    display: flex; align-items: center; gap: 6px; min-width: 0;
-    padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; cursor: pointer; text-align: left;
-  }
-  .rail-name-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  /* 铅笔平时不占视线,悬停/聚焦才露出来——名字可点这件事只在那时才需要说。 */
-  .rail-name-edit { display: grid; place-items: center; flex: none; opacity: 0; transition: opacity var(--motion-fast) var(--motion-out); }
-  .rail-name-edit .icon { width: 14px; height: 14px; }
-  .rail-name:hover .rail-name-edit, .rail-name:focus-visible .rail-name-edit { opacity: .7; }
-  .rail-rename { flex: 1; min-width: 0; }
+  .navlamps { display: inline-flex; flex: none; align-items: center; gap: 4px; }
 
   .scroll { flex: 1; min-height: 0; overflow-y: auto; }
   .measure { max-width: var(--content-width); }
@@ -552,8 +518,6 @@
   .u-tip .tt-extra { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font: 11px var(--mono); color: var(--ink-dim); }
   .u-tip .tt-cur { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: start; gap: 6px; font: 600 12px var(--sans); color: var(--accent); margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px dashed var(--line-2); }
   .u-tip .tt-row.cur { background: var(--sheet-3); border-radius: var(--radius-sm); margin: 2px -4px; padding: 1px 4px; font-weight: 600; color: var(--ink); }
-  #rail { background: var(--paper-2); }
-  .navitem.active { box-shadow: none; }
 
   .btn {
     transition: background-color var(--motion-fast) var(--motion-out), color var(--motion-fast) var(--motion-out), border-color var(--motion-fast) var(--motion-out), opacity var(--motion-fast) var(--motion-out);
@@ -613,10 +577,6 @@
   .theme-chart-preview span { flex: 1; min-width: 12px; border-radius: var(--radius-sm); transition: height var(--motion-base) var(--motion-out), background var(--motion-base) var(--motion-out); }
 
   @media (max-width: 720px) {
-    #rail { width: 100%; height: auto; position: sticky; top: 0; z-index: var(--z-nav); border-right: 0; border-bottom: 1px solid var(--line); }
-    nav.stack { gap: 6px; }
-    .navitem { flex: none; }
-    .navitem .tag { display: none; }
     .theme-color-grid { grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)); }
   }
 
@@ -669,109 +629,6 @@
     color: var(--ink);
     font: 14px/1.65 var(--sans);
   }
-
-  #rail {
-    background: var(--paper-2);
-    border: 0;
-    box-shadow: none;
-  }
-  .brand { border: 0; }
-  .brand .wordmark { height: 26px; color: var(--ink); }
-  .navgroup { flex-direction: column; gap: 1px; }
-  .navgroup + .navgroup {
-    margin-top: 12px;
-  }
-  .stacklabel {
-    color: var(--ink-soft);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: .06em;
-  }
-  .navitem {
-    margin: 0;
-    gap: 10px;
-  }
-  .navicon { flex: none; color: color-mix(in srgb, currentColor 82%, transparent); }
-  .navitem .lbl { font: 400 14px/1.3 var(--sans); letter-spacing: 0; }
-  .navitem:hover { background: var(--hover); color: var(--ink); }
-  .navitem.active { background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--ink); }
-  .navitem.active .navicon { color: var(--accent); }
-  .navitem.active .lbl { color: inherit; font-weight: 600; }
-
-  .navgroup-provider .navitem { padding-block: 6px; }
-  .navgroup-provider .navitem .lbl { font-size: 14px; font-weight: 500; }
-  .navgroup-world-tree {
-    position: relative;
-  }
-  .navmodule-list {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    margin: 1px 0 0 16px;
-    padding: 4px 0 2px 12px;
-  }
-  .navmodule-list::before {
-    position: absolute;
-    top: 0;
-    bottom: 6px;
-    left: 0;
-    width: 1px;
-    content: '';
-    background: color-mix(in srgb, var(--line) 80%, transparent);
-  }
-  .navmodule-list .navitem {
-    padding-block: 6px;
-  }
-  .navmodule-list .navitem::before {
-    position: absolute;
-    top: 50%;
-    left: -11px;
-    width: 7px;
-    height: 1px;
-    content: '';
-    background: color-mix(in srgb, var(--line) 80%, transparent);
-  }
-  .navdot { width: 6px; height: 6px; }
-  .railfoot { min-height: 62px; border: 0; gap: 8px; }
-  .rail-avatar-wrap {
-    display: grid;
-    flex: none;
-    place-items: center;
-    padding: 2px;
-    border: 1px solid color-mix(in srgb, var(--line-2) 80%, transparent);
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--sheet) 80%, transparent);
-  }
-  .rail-avatar {
-    position: relative;
-    width: 34px;
-    height: 34px;
-    flex: none;
-    overflow: hidden;
-    border: 0;
-    border-radius: 50%;
-    background: var(--sheet);
-    color: var(--ink);
-    cursor: pointer;
-  }
-  .rail-avatar-image { width: 100%; height: 100%; object-fit: cover; }
-  .rail-avatar-fallback { display: grid; width: 100%; height: 100%; place-items: center; font: 600 14px/1 var(--sans); }
-  .rail-avatar-edit {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: color-mix(in srgb, var(--ink) 45%, transparent);
-    color: var(--sheet);
-    opacity: 0;
-    transition: opacity var(--motion-fast) var(--motion-out);
-  }
-  .rail-avatar-edit .icon { width: 16px; height: 16px; }
-  .rail-avatar:hover .rail-avatar-edit { opacity: 1; }
-  .rail-actions { display: flex; flex: none; }
-  .rail-name { color: var(--ink); font: 600 14px/1.3 var(--sans); }
-  .rail-name:hover { background: var(--hover); }
   .rail-action, .iobtn {
     width: 32px;
     height: 32px;
@@ -1181,10 +1038,7 @@
   }
 
   @media (max-width: 720px) {
-    #rail { width: 100%; border-bottom: 1px solid var(--line); }
     #kernel-root { height: calc(100dvh - 54px); margin: 0; border-radius: 0; }
-    nav.stack { padding: 8px 8px; }
-    .navitem { min-height: 36px; }
     .pagehead { padding-top: 24px; }
     .sheet { padding-block: 20px; }
   }
@@ -1457,8 +1311,6 @@
 .connection-copy:hover { color:var(--ink); background:var(--hover); }
 .connection-erase:hover { color:var(--danger,#b43c38); background:var(--hover); }
 .required-mark { color:var(--danger); }
-/* Extension categories own their scrolling, pagination and action feedback. */
-.brand .wordmark { height: 36px; }
 /* 扩展页分区 */
 /* Rows keep their own height, however few cards a page has. */
 .extension-grid { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:10px; border:0; }

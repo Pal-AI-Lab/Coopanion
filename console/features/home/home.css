@@ -79,12 +79,6 @@
 
 /* 左栏分组之间不画分隔线,只留间距 */
 .navgroup + .navgroup { border-top: 0; padding-top: 0; }
-
-/* 左栏底部的模式开关 */
-.companion-mode {
-  display: flex; align-items: center; border-radius: var(--radius-md); font-size: 14px; cursor: pointer; text-align: left;
-}
-.companion-mode:hover { color: var(--ink); background: var(--sheet-2); }
 /* 「回应模式」「自主配置权限」的自定义弹窗:一项一行 */
 .companion-popup { min-width: min(320px, 80vw); }
 .companion-popup .companion-checks { flex-direction: column; gap: 8px; padding: 4px 0 12px; }
