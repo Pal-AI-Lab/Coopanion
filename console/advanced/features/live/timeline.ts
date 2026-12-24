@@ -10,7 +10,7 @@
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
-import { foldButton } from '../../../base/ui/fold-button.ts';
+import { fold } from '../../../base/motion.ts';
 import { openLightbox } from '../../../base/ui/lightbox.ts';
 import { stayBottom } from '../../../base/ui/stay-bottom.ts';
 import { estTok } from './context.ts';
@@ -178,28 +178,26 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
   };
 
 
-  /** 折叠卡的头:一颗按钮,开合正文,箭头跟着转(styles.css 的 .chev 看按钮的 aria-expanded)。 */
-  const foldCard = (cls: string, content: HTMLElement, open: boolean): { head: HTMLButtonElement; box: HTMLElement; chev: HTMLElement } => {
-    const head = ui.h('button', `fold-bare ${cls}`);
-    const chev = ui.h('span', 'chev');
-    const box = ui.h('div');
-    box.append(content);
-    foldButton(head, box, { open, signal });
-    return { head, box, chev };
+  /** 点标题展开正文的一块:`<details>`,开合的动画和箭头由 styles.css 管。 */
+  const foldCard = (cls: string, content: HTMLElement, open: boolean): { head: HTMLElement; box: HTMLDetailsElement; chev: HTMLElement } => {
+    const box = ui.h('details');
+    const head = ui.h('summary', `fold-bare ${cls}`);
+    box.open = open;
+    box.append(head, content);
+    return { head, box, chev: ui.h('span', 'chev') };
   };
 
   /** 短的直接铺,长的折起来,折叠行上只印字数。 */
   const foldedPre = (content: string): HTMLElement => {
-    const box = ui.h('div');
+    const pre = ui.h('pre', 'mono', content);
     if ((content || '').length <= FOLD_CHARS) {
-      box.appendChild(ui.h('pre', 'mono', content));
-      return box;
+      const plain = ui.h('div');
+      plain.append(pre);
+      return plain;
     }
-    const head = ui.h('button', 'fold-bare foldhead', S.foldHead(false, content.length));
-    const wrap = ui.h('div');
-    wrap.append(ui.h('pre', 'mono', content));
-    foldButton(head, wrap, { open: false, signal, toggled: (open) => { head.textContent = S.foldHead(open, content.length); } });
-    box.append(head, wrap);
+    const { head, box } = foldCard('foldhead', pre, false);
+    head.textContent = S.foldHead(false, content.length);
+    box.addEventListener('toggle', () => { head.textContent = S.foldHead(box.open, content.length); }, { signal });
     return box;
   };
 
@@ -280,7 +278,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       ui.h('span', 'meta', `~${ui.fmt.count(estTok(text))} ${COMMON.tokens}`),
       chev,
     );
-    card.append(head, box);
+    card.append(box);
     return card;
   };
 
@@ -366,7 +364,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
     }
     const { head, box, chev } = foldCard('think-head', content, true);
     head.append(...labels, chev);
-    block.append(head, box);
+    block.append(box);
     if (live) typewriter(main, body);
     else main.textContent = body;
     return block;
@@ -479,14 +477,20 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
     head.appendChild(rawToggle);
     const body = ui.h('div', 'turnbody');
     const rawPre = ui.h('pre', 'mono');
+    rawToggle.type = 'button';
+    rawToggle.setAttribute('aria-expanded', 'false');
     const rawBox = ui.h('div', 'turnraw');
+    rawBox.hidden = true;
     rawBox.append(rawPre);
     col.append(head, body, rawBox);
     const next: Turn = { responseId, grp, body, status, entries: [] };
-    foldButton(rawToggle, rawBox, {
-      open: false, signal,
-      toggled: (open) => { if (open) rawPre.textContent = JSON.stringify(next.entries.map((e) => e.item), null, 2); },
-    });
+    // 按钮在组头里,正文在整组末尾,两者不相邻,用不了 <details>
+    rawToggle.addEventListener('click', () => {
+      const open = rawToggle.getAttribute('aria-expanded') !== 'true';
+      rawToggle.setAttribute('aria-expanded', String(open));
+      if (open) rawPre.textContent = JSON.stringify(next.entries.map((e) => e.item), null, 2);
+      fold(rawBox, open, { fade: false });
+    }, { signal });
     inner.appendChild(grp);
     turn = next;
     return next;

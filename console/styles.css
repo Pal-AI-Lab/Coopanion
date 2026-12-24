@@ -252,14 +252,14 @@
   .anim-in { animation: rise-in var(--motion-base) var(--motion-out); }
   .slide-in { animation: slidein var(--motion-slow) var(--motion-out); }
   @keyframes slidein { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
-  /* 整行是折叠按钮的头:不带按钮自己的样子 */
-  .fold-bare { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+  /* 点整行标题展开正文:去掉浏览器自带的三角 */
+  .fold-bare { list-style: none; cursor: pointer; user-select: none; }
   /* what folds: a chevron to the right while closed, down while open */
   :is(.chev, .toolgroup-sign), details.sheet.fold > summary::after, .tool-schema-summary::before, .extension-releases > summary::after {
     content: ''; display: inline-block; flex: none; width: 6px; height: 6px; margin: 0 4px; color: var(--ink-dim);
     border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--motion-fast);
   }
-  .open > .chev, .open > .fold-head > .chev, .toolgroup:not(.is-collapsed) .toolgroup-sign, .world-group:not(.is-collapsed) .chev, [aria-expanded="true"] > .chev,
+  details[open] > summary > .chev, .toolgroup[open] .toolgroup-sign, .world-group:not(.is-collapsed) .chev, [aria-expanded="true"] > .chev,
   details.sheet.fold[open] > summary::after, .extension-releases[open] > summary::after, .tool-schema-card[open] > .tool-schema-summary::before { transform: translateY(-1px) rotate(45deg); }
   .badge { display: inline-block; font: 11px/1 var(--mono); letter-spacing: .06em; padding: 4px 8px; border-radius: var(--radius-sm); border: 1px solid var(--line-2); color: var(--ink-soft); flex: none; }
   .meta { color: var(--ink-dim); font: 11px var(--sans); }
@@ -370,7 +370,6 @@
   .toolgroup { margin-bottom: 16px; }
   .toolgroup .gt { font: 600 13px var(--sans); color: var(--ink-soft); }
   .schema-groups { margin-top: 16px; }
-  .schema-group { display: grid; gap: 8px; }
   .tool-schema-card {
     border: 1px solid var(--line); background: var(--sheet-2); overflow: clip;
     transition: transform var(--motion-base) var(--motion-out), border-color var(--motion-base) var(--motion-out), box-shadow var(--motion-base) var(--motion-out);
@@ -1158,11 +1157,11 @@
 :where(:root[data-motion="low"]) { .pagetabs[data-line]::after { animation: none; } }
 
 .schema-toolbar > input.field { width: 70%; min-width: 0; }
-.toolgroup-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.toolgroup-head { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; user-select: none; }
 .toolgroup-head .gt { margin: 0; }
 .toolgroup-count { font-size: 13px; color: var(--ink-dim); }
 .toolgroup-head:hover :is(.gt, .toolgroup-sign) { color: var(--ink); }
-.toolgroup-list { display: grid; gap: 8px; }
+.toolgroup-list { display: grid; gap: 8px; padding-top: 8px; }
 .configview > .actionbar { justify-content: flex-start; margin-top: 0; padding-top: 10px; }
 .configview > .actionbar > .msgline.is-hint { color: var(--ink-dim); }
 /* On a World page the bar stays at the bottom of the scroll area; long errors scroll inside it. */
@@ -1269,22 +1268,26 @@ mark.extension-hit { color: inherit; background: color-mix(in srgb, var(--accent
 /* 右边一栏按最宽的那个胶囊定宽(subgrid)，安装此版本、当前版本、不兼容一样宽、文字居中 */
 .extension-history { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-content: start; gap: 2px 0; }
 .extension-history-empty { padding: 12px 16px; }
-.extension-history > div { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; column-gap: 12px; min-height: 52px; box-sizing: border-box; padding: 6px 8px 6px 10px; border-radius: var(--radius-sm); transition: background-color var(--motion-fast); }
+.extension-history > div { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; align-content: center; column-gap: 12px; min-height: 52px; box-sizing: border-box; padding: 6px 8px 6px 10px; border-radius: var(--radius-sm); transition: background-color var(--motion-fast); }
 .extension-history > div:hover, .extension-history > div:focus-within { background: var(--sheet-2); }
 .extension-history-main { display: grid; justify-items: start; gap: 1px; min-width: 0; }
 .extension-history-main code { font: 600 13px/1.3 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
 .extension-history-date { font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
-.extension-history-version { display: inline-flex; align-items: center; gap: 6px; min-width: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
-.extension-history-version::after { content: ''; flex: none; width: 5px; height: 5px; border-right: 1.5px solid var(--ink-dim); border-bottom: 1.5px solid var(--ink-dim); transform: translateY(-1px) rotate(-45deg); transition: transform var(--motion-fast), border-color var(--motion-fast); }
-.extension-history-version:hover code { color: var(--accent); }
-.extension-history-version:hover::after { border-color: var(--accent); }
-.extension-history-version[aria-expanded="true"]::after { transform: translateY(-2px) rotate(45deg); }
-.extension-history-notes { grid-column: 1 / -1; margin: 6px 0 2px; font-size: 13px; line-height: 1.65; color: var(--ink-soft); overflow-wrap: anywhere; }
+/* the version folds its notes open below it, over the whole row: `contents` puts the head and the body into the row's own grid */
+.extension-history-fold { display: contents; }
+.extension-history-fold::details-content { grid-area: 3 / 1 / auto / -1; }
+summary.extension-history-main { grid-template-columns: minmax(0, max-content) 1fr; list-style: none; cursor: pointer; }
+summary.extension-history-main > .extension-history-date { grid-column: 1 / -1; }
+summary.extension-history-main::after { content: ''; grid-area: 1 / 2; align-self: center; width: 5px; height: 5px; margin-left: 6px; border-right: 1.5px solid var(--ink-dim); border-bottom: 1.5px solid var(--ink-dim); transform: translateY(-1px) rotate(-45deg); transition: transform var(--motion-fast), border-color var(--motion-fast); }
+summary.extension-history-main:hover code { color: var(--accent); }
+summary.extension-history-main:hover::after { border-color: var(--accent); }
+.extension-history-fold[open] > summary::after { transform: translateY(-2px) rotate(45deg); }
+.extension-history-notes { margin: 6px 0 2px; font-size: 13px; line-height: 1.65; color: var(--ink-soft); overflow-wrap: anywhere; }
 .extension-history-notes > :last-child { margin-bottom: 0; }
 .extension-history-notes p, .extension-history-notes ul, .extension-history-notes ol, .extension-history-notes pre { margin: 0 0 6px; }
 .extension-history-notes ul, .extension-history-notes ol { padding-left: 20px; }
 .extension-history-notes h5, .extension-history-notes h6 { margin: 8px 0 4px; font-size: 13px; }
-.extension-history .extension-version-action { justify-self: stretch; justify-content: center; text-align: center; min-height: 24px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--sheet); color: var(--ink); font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: none; }
+.extension-history .extension-version-action { grid-area: 1 / 2; justify-self: stretch; justify-content: center; text-align: center; min-height: 24px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-full); background: var(--sheet); color: var(--ink); font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: none; }
 .extension-history .extension-version-action:not(:disabled):hover { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--sheet)); }
 .extension-history .extension-version-action:disabled { opacity: .45; cursor: default; }
 .extension-history .extension-version-action:is(.is-current, .is-incompatible):disabled { opacity: 1; border-color: transparent; }
@@ -1524,7 +1527,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .extension-os { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-dim); white-space: nowrap; }
 .extension-os svg { width: 14px; height: 14px; }
 .extension-os.is-unsupported { color: var(--extension-alert); }
-.extension-history > div .extension-history-problem { grid-column: 1 / -1; margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--danger); }
+.extension-history > div .extension-history-problem { grid-area: 2 / 1 / auto / -1; margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--danger); }
 /* 已安装卡片 */
 
 /* 配置里同一父键下的一串数字项(config/view.ts 的 FieldRun) */
@@ -2005,16 +2008,17 @@ select.field:has(> option:first-child:disabled:checked){color:var(--ink-dim)}
   .toast { animation-name: toast-fade !important; animation-duration: var(--toast-duration, 2000ms) !important; }
 }
 
-/* every <details> opens and closes by its own height; a list laid over the page (.extension-releases) has none to change.
+/* every <details> opens and closes by its own height, uncovering what stands there; a list laid over the page (.extension-releases) has none to change.
    Open, its content is not clipped, so focus rings and popovers reach past it. As a flow root it holds its content's
-   margins: outside its height they would stay until the end of the close and then go at once. */
+   margins: outside its height they would stay until the end of the close and then go at once. The min size lets it shrink
+   where the <details> is a flex or grid box. */
 :root:not([data-motion="low"]) { interpolate-size: allow-keywords; }
 details:not(.extension-releases)::details-content {
-  display: flow-root; block-size: 0; overflow: clip; opacity: 0;
-  transition: block-size var(--motion-slow) var(--motion-out), opacity var(--motion-slow) var(--motion-out), content-visibility var(--motion-slow) allow-discrete, overflow 0s;
+  display: flow-root; block-size: 0; min-block-size: 0; overflow: clip;
+  transition: block-size var(--motion-base) var(--motion-out), content-visibility var(--motion-base) allow-discrete, overflow 0s;
 }
 details:not(.extension-releases)[open]::details-content {
-  block-size: auto; overflow: visible; opacity: 1;
-  transition: block-size var(--motion-slow) var(--motion-out), opacity var(--motion-slow) var(--motion-out), content-visibility var(--motion-slow) allow-discrete, overflow var(--motion-slow) step-end allow-discrete;
+  block-size: auto; overflow: visible;
+  transition: block-size var(--motion-base) var(--motion-out), content-visibility var(--motion-base) allow-discrete, overflow var(--motion-base) step-end allow-discrete;
 }
 :root[data-motion="low"] details::details-content { transition: none !important; }

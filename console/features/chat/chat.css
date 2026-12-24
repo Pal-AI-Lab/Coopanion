@@ -63,7 +63,7 @@
 .pet-bubble .b-own.over button { opacity: .45; }
 .pet-bubble .b-opt.dim, .pet-bubble .b-own.dim { opacity: .45; }
 
-/* 两句话之间做过的事:一行小字,宽度随内容,展开是缩进的步骤列表;展开收起由 fold() 按高度过渡 */
+/* 两句话之间做过的事:一行小字,宽度随内容,展开是缩进的步骤列表 */
 .chat-activity { align-self: flex-start; max-width: 100%; font-size: 13px; color: var(--ink-dim); }
 .chat-activity > .fold-head { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px 2px 4px; border: 0; border-radius: var(--radius-md); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .chat-activity > .fold-head:hover { background: var(--hover); color: var(--ink-soft); }

@@ -8,7 +8,6 @@ import type { ToolSchemaDoc } from '../../features/live/protocol.ts';
 import { estimateTokens } from '../../lib/protocol/open-responses/tokens.ts';
 import { foldText, searchTerms } from 'cortico-world-desktop-pet/web/search.js';
 import { S } from './strings.ts';
-import { fold } from '../../../base/motion.ts';
 
 /** schema 节点的类型名。联合/枚举/组合都给一个能读的词,不返回空。 */
 function schemaTypeLabel(node: unknown): string {
@@ -210,20 +209,12 @@ export function createToolsView(ui: WebUi): ToolsView {
       }
       for (const [name, tools] of groupTools(schemas)) {
         if (!tools.length) continue;
-        // 分栏标题可点:收起或展开这一栏的全部工具,右侧 + / − 表示当前状态。
-        const section = ui.h('section', 'toolgroup schema-group');
-        const head = ui.h('button', 'toolgroup-head');
-        head.type = 'button';
-        head.setAttribute('aria-expanded', 'true');
+        const section = ui.h('details', 'toolgroup');
+        section.open = true;
+        const head = ui.h('summary', 'toolgroup-head');
         const count = ui.h('span', 'toolgroup-count');
         head.append(ui.h('span', 'gt', name), count, ui.h('span', 'grow'), ui.h('span', 'toolgroup-sign'));
         const list = ui.h('div', 'toolgroup-list');
-        head.addEventListener('click', () => {
-          const open = head.getAttribute('aria-expanded') !== 'true';
-          head.setAttribute('aria-expanded', String(open));
-          section.classList.toggle('is-collapsed', !open);
-          fold(list, open);
-        });
         const cards = tools.map((t) => toolSchemaCard(ui, t));
         for (const c of cards) list.appendChild(c.el);
         section.append(head, list);

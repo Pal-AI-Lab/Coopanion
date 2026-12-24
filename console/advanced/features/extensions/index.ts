@@ -2256,21 +2256,17 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
           button.disabled = same || incompatible || linked || busy.has(data.name);
           if (linked) button.title = S.localVersionNote;
           const notes = data.changelog?.[release.version];
-          let label: HTMLElement = ui.h('code', '', release.version), body: HTMLElement | null = null;
-          if (notes) {
-            body = ui.h('div', 'extension-history-notes'); body.hidden = true; body.append(renderMarkdown(doc, notes));
-            const toggle = ui.h('button', 'extension-history-version') as HTMLButtonElement; toggle.type = 'button'; toggle.setAttribute('aria-expanded', 'false');
-            toggle.append(ui.h('code', '', release.version));
-            toggle.addEventListener('click', () => { const open = toggle.getAttribute('aria-expanded') !== 'true'; fold(body!, open, { duration: cssMs(body!, '--motion-base', 200) }); toggle.setAttribute('aria-expanded', String(open)); }, { signal });
-            label = toggle;
-          }
           // Left the version over its date; right what can be done with it (or its state: current, incompatible).
-          const main = ui.h('div', 'extension-history-main');
-          main.append(label, ui.h('time', 'extension-history-date', release.date.slice(0, 10) || '—'));
+          const main = ui.h(notes ? 'summary' : 'div', 'extension-history-main');
+          main.append(ui.h('code', '', release.version), ui.h('time', 'extension-history-date', release.date.slice(0, 10) || '—'));
+          let left: HTMLElement = main;
+          if (notes) {
+            const body = ui.h('div', 'extension-history-notes'); body.append(renderMarkdown(doc, notes));
+            left = ui.h('details', 'extension-history-fold'); left.append(main, body);
+          }
           if (same) button.classList.add('is-current'); else if (incompatible) button.classList.add('is-incompatible');
-          row.append(main, ...local?.builtin ? [] : [button]);
+          row.append(left, ...local?.builtin ? [] : [button]);
           if (incompatible) row.append(ui.h('p', 'extension-history-problem', release.problems!.join(' ')));
-          if (body) row.append(body);
           history.append(row);
         }
         releases.append(data.history.length ? history : ui.h('p', 'empty-line extension-history-empty', S.noHistory)); below.append(releases);

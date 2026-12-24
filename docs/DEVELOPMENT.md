@@ -129,7 +129,7 @@ pnpm 11 在使用者之后每次安装扩展时，都会向 npm 源重新解析 
 
 | 动作 | 用什么 |
 |---|---|
-| 展开收起 | `<details>` 由 `console/styles.css` 处理；其余用 `fold()`/`foldTo()`(`web/fold.js`，设置窗口经 `console/base/motion.ts`)；桌宠气泡用 `growFrom()` |
+| 展开收起 | 点标题展开正文用 `<details>`，动画在 `console/styles.css`，不用写脚本；一项出现或消失、横向收起、标题和正文不相邻时用 `fold()`/`foldTo()`(`web/fold.js`，设置窗口经 `console/base/motion.ts`)；桌宠气泡用 `growFrom()` |
 | 位置变化 | `slideFrom()`(中档可选继续滑、直接到位或淡入)、`measureReflow()` |
 | 出现与离开 | `showHide()`(`web/show-hide.js`) |
 | 拖动排序 | `dragItems()`(`web/drag.js`，设置窗口经 `console/base/drag.ts`) |

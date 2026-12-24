@@ -15,7 +15,6 @@
  */
 import { timeOfDay } from '../../base/ui/format.ts';
 import { S as COMMON } from '../../base/ui/strings.ts';
-import { foldButton } from '../../base/ui/fold-button.ts';
 import { openLightbox } from '../../base/ui/lightbox.ts';
 import { stayBottom } from '../../base/ui/stay-bottom.ts';
 import type { WebUiImageAttachment } from 'cortico/web/shared/client-panel.ts';
@@ -312,19 +311,15 @@ async function mount(ctx: PageContext): Promise<void> {
   };
 
   /**
-   * A row whose head opens `body` below it. The body opens and closes by its own height (`fold`), so
-   * the rows below move with it; `key` keeps it open across re-renders.
+   * A row whose head opens `body` below it; `key` keeps it open across re-renders.
    */
   const foldRow = (cls: string, key: string, head: readonly Node[], body: HTMLElement): HTMLElement => {
-    const row = ui.h('div', cls);
-    const btn = ui.h('button', 'fold-head');
-    btn.append(...head);
-    row.classList.toggle('open', expanded.has(key));
-    foldButton(btn, body, {
-      open: expanded.has(key), signal: ctx.signal,
-      toggled: (open) => { row.classList.toggle('open', open); if (open) expanded.add(key); else expanded.delete(key); },
-    });
-    row.append(btn, body);
+    const row = ui.h('details', cls);
+    const top = ui.h('summary', 'fold-head');
+    top.append(...head);
+    row.open = expanded.has(key);
+    row.addEventListener('toggle', () => { if (row.open) expanded.add(key); else expanded.delete(key); }, { signal: ctx.signal });
+    row.append(top, body);
     return row;
   };
 

@@ -32,6 +32,7 @@
 - 分隔线只画在两组之间，表格首尾不画。
 - 普通按钮不加外框和底色。不用左竖边装饰卡片和输入框；表示归属、层级或当前位置的竖线可以用。
 - 能折叠的地方都用同一个箭头：收起时朝右，展开时朝下。
+- 点标题展开正文的地方，展开收起的速度都一样，正文不淡入淡出。
 
 **宽窄和多少**
 
@@ -188,7 +189,7 @@ Coo 的身体和形象包不归这三档管。
 |---|---|---|
 | 设置窗口、扩展面板 | `shared/ui/` | 设置行和开关 `settingRow`/`asSwitch`(`setting-row.ts`)、读取失败和重试 `readFeedback`(`problem.ts`)、对话框 `modal.ts`、翻页按钮 `pageStep` 和页数 `.page-of`(`page-step.ts`)、出错文字 `errText`(`errors.ts`) |
 | 设置窗口、桌宠页、装扮页 | `packages/cortico-world-desktop-pet/web/` | 改名输入框 `rename.js`、横排滚动和两端箭头 `strip.js`、选颜色 `colour-picker.js`、颜色换算 `colour.js`、滑杆 `scale-slider.js` 和 `slider.css`、弹层定位 `place.js`、悬停提示 `hints.js`、图片压缩 `fit-image.js`、搜索 `search.js` |
-| 设置窗口 | `console/base/ui/` | 页签 `page-tabs.ts`、弹层 `popover.ts`、看大图 `lightbox.ts`、折叠按钮 `fold-button.ts`、停在底部 `stay-bottom.ts`、测试连接 `connection-test.ts`、数字和时间 `format.ts`、通用的按钮词 `strings.ts` |
+| 设置窗口 | `console/base/ui/` | 页签 `page-tabs.ts`、弹层 `popover.ts`、看大图 `lightbox.ts`、停在底部 `stay-bottom.ts`、测试连接 `connection-test.ts`、数字和时间 `format.ts`、通用的按钮词 `strings.ts` |
 
 ## 检查
 
