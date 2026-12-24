@@ -53,7 +53,6 @@ const EXCEPTIONS: Record<string, string[]> = {
   'console/styles.css': [
     'border-radius:14px 4px 14px 14px',
     'border-radius:4px 14px 14px 14px',
-    'font-size:10px',
     'font:10px var(--mono)',
     'font:700 10px/1 var(--mono)',
     'margin-bottom:-4.5px',
@@ -107,4 +106,9 @@ it('every stylesheet keeps to the scales, apart from the listed exceptions', () 
   expect(sheets.length).toBeGreaterThan(0);
   const off = Object.fromEntries(sheets.map((file) => [file, [...new Set(offScale(file))].sort()]).filter(([, list]) => list!.length));
   expect(off).toEqual(EXCEPTIONS);
+});
+
+it('the settings window imports every stylesheet of shared/ui, whose own imports it does not load', () => {
+  const entry = readFileSync('console/styles.css', 'utf8');
+  expect(sheets.filter((file) => file.startsWith('shared/ui/') && !entry.includes(`@import "../${file}";`))).toEqual([]);
 });

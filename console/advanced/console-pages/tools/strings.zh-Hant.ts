@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   copySchema: '複製 schema',
   fullSchema: '完整 JSON Schema',
   toolsTitle: '工具庫',
-  toolsDesc: '目前提供給模型的工具定義，唯讀。',
   toolCount: (n: number) => `${n} 個`,
   toolTokens: (n: string) => `估算 ${n} token`,
   toolsFilter: '篩選工具名稱或說明…',

@@ -337,7 +337,10 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     layer: cards, scroller: cards, copyClass: 'drag-copy',
   }, ctx.signal);
   const creator = ui.h('div', 'connection-create');
-  creator.append(ui.button(S.create, { variant: 'primary', onClick: () => run(create) }));
+  const creating = ui.button(S.create, { variant: 'primary', onClick: () => run(create) });
+  creating.classList.add('btn-ico');
+  creating.prepend(icon(doc, 'plus'));
+  creator.append(creating);
   index.append(creator, report, cards);
   ctx.lifecycle.own({ dispose: () => { renderId++; controller?.dispose(); } });
   let routeName = ctx.route.segments[1];

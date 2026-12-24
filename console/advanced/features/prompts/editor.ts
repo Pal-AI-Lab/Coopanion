@@ -8,6 +8,7 @@ import {
 import { selectNextOccurrence } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { icon } from '../../../base/ui/icons.ts';
 import { createFind, findExtension, findUnits, REPLACE_KEY } from './find.ts';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';
@@ -97,7 +98,7 @@ class VariableWidget extends WidgetType {
     const remove = doc.createElement('button');
     remove.type = 'button';
     remove.className = 'prompt-reference-remove';
-    remove.textContent = '×';
+    remove.append(icon(doc, 'close'));
     remove.title = S.removeReference;
     remove.setAttribute('aria-label', `${S.removeReference}: ${this.variable.name}`);
     const range = () => {
@@ -139,11 +140,10 @@ class SectionHeader extends WidgetType {
     const text = view.dom.ownerDocument.createElement('span');
     text.className = 'prefix-comment-text';
     text.textContent = this.description;
-    text.title = this.description;
     const status = view.dom.ownerDocument.createElement('button');
     status.type = 'button';
     status.className = `prefix-fold-status ${this.collapsed ? 'is-collapsed' : 'is-expanded'}`;
-    status.textContent = this.collapsed ? '+' : '−';
+    status.append(Object.assign(view.dom.ownerDocument.createElement('span'), { className: 'chev' }));
     status.setAttribute('aria-label', this.collapsed ? S.collapsed : S.expanded);
     status.setAttribute('aria-expanded', String(!this.collapsed));
     status.title = this.collapsed ? S.collapsed : S.expanded;

@@ -4,7 +4,7 @@
 .home-link:hover { text-decoration: underline; }
 /* 供应商:两行带标志的按钮。左列是行名,第二行折行后与冒号右边第一个按钮的左端对齐;选中的点亮 */
 .home-picker { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px 12px; align-items: start; margin: 4px 0 16px; }
-.home-pickerlabel { padding-top: 8px; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+.home-pickerlabel { padding-top: 6px; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
 .home-vendors { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .home-none { padding-top: 8px; }
 .home-vendor:disabled { cursor: default; }
@@ -16,7 +16,7 @@
 .home-keyrow input { width: 100%; }
 .home-keyrow > .btn { flex: none; height: 40px; }
 @media (max-width: 640px) { .home-picker { grid-template-columns: 1fr; } .home-pickerlabel { padding-top: 0; } .home-keyrow { flex-wrap: wrap; } }
-.home-vendor { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); background: transparent; color: var(--ink-soft); font: inherit; font-size: 13px; cursor: pointer; transition: border-color var(--motion-fast), background var(--motion-fast), color var(--motion-fast); }
+.home-vendor { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); background: transparent; color: var(--ink-soft); font: inherit; font-size: 13px; cursor: pointer; transition: border-color var(--motion-fast), background var(--motion-fast), color var(--motion-fast); }
 .home-vendor:hover { border-color: var(--line-strong); color: var(--foreground); }
 .home-vendor.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--foreground); }
 .home-vendormark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); background: #fff; }

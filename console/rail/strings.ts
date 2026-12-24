@@ -21,9 +21,7 @@ const zh = {
   finishing: '正在关闭…',
   shutdownTitle: '关机',
   shutdownBody: '进程将退出，连接将断开。',
-  confirmShutdownTitle: '⚠ 关机',
-  confirmShutdownAgainTitle: '⚠⚠ 确认关机？',
-  confirmShutdownAgainBody: '停止运行并退出进程？',
+  confirmShutdownTitle: '确认关机？',
   stepIncomplete: '未完成',
   doneShutdown: '已关机',
   resultLocalIncomplete: '本地关闭步骤未全部完成',
@@ -33,7 +31,7 @@ const zh = {
   noReceipt: (msg: string) =>
     `未收到关闭结果（${msg}）；进程可能已退出。`,
   docTitle: (name: string) => `设置 · ${name}`,
-  renameTitle: '点击重新命名',
+  renameTitle: '重新命名',
   renameFailed: (msg: string) => `展示名没保存成：${msg}`,
   // avatar.ts
   changeAvatar: '更换 Coo 的头像',
@@ -61,9 +59,7 @@ export const en: typeof zh = {
   finishing: 'Shutting down…',
   shutdownTitle: 'Shut down',
   shutdownBody: 'The process will exit and the connection will close.',
-  confirmShutdownTitle: '⚠ Shut down',
-  confirmShutdownAgainTitle: '⚠⚠ Confirm shutdown?',
-  confirmShutdownAgainBody: 'Stop running and exit the process?',
+  confirmShutdownTitle: 'Shut down?',
   stepIncomplete: 'incomplete',
   doneShutdown: 'Shut down',
   resultLocalIncomplete: 'Local shutdown steps incomplete',
@@ -73,7 +69,7 @@ export const en: typeof zh = {
   noReceipt: (msg: string) =>
     `No shutdown result received (${msg}); the process may have exited.`,
   docTitle: (name: string) => `Settings · ${name}`,
-  renameTitle: 'Click to rename',
+  renameTitle: 'Rename',
   renameFailed: (msg: string) => `Display name not saved: ${msg}`,
   // avatar.ts
   changeAvatar: "Change Coo's avatar",

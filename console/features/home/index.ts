@@ -328,6 +328,7 @@ async function mount(ctx: PageContext): Promise<void> {
     petPill.textContent = onDesktop ? S.petShown : S.petHidden;
     petPill.className = `pill ${onDesktop ? 'on' : 'off'}`;
     hidePet.disabled = !onDesktop;
+    hidePet.title = onDesktop ? '' : S.petHiddenAlready;
     if (petState?.url) page.open(petState.url);
   };
   const petCall = async (method: string, anchor: HTMLElement) => {

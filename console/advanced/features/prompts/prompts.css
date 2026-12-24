@@ -1,11 +1,11 @@
 .featureslot.featureslot-prompts > .featureintro { position:static; margin-bottom:0; }
 /* 第一次没读到时工具条不显示，标题栏底下没有间距，由说明自己留 */
 .featureslot-prompts > .prompt-toolbar.hidden + .read-feedback:not(:empty) { margin-top:24px; }
-/* the line is there before the prompt is read */
-.featureslot-prompts > .featureintro .prompt-status { min-height:1lh; }
 .prompt-toolbar { position:sticky; top:0; z-index:var(--z-sticky); display:flex; align-items:center; gap:12px; padding:8px 0; background:var(--background); border-bottom:1px solid var(--border); }
 .prompt-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:4px; margin-inline-start:auto; }
 .prompt-toolbar > .prompt-status { flex:1 1 0; min-width:0; font-size:var(--text-detail); color:var(--muted-foreground); }
+.prompt-tool { display:grid; place-items:center; flex:none; width:32px; height:32px; padding:0; }
+.prompt-tool .icon { width:16px; height:16px; }
 .prompt-toolbar .btn.danger { background:var(--danger); color:#fff; }
 .prompt-toolbar .btn.danger:hover { background:color-mix(in srgb,var(--danger) 80%,#000); }
 .prompt-help { margin:0; color:var(--ink-dim); font-size:11px; line-height:1.65; }
@@ -176,11 +176,13 @@ details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
 .prefix-fold-status:focus-visible { outline:1px solid currentColor; outline-offset:2px; }
 .prefix-fold-status.is-expanded { color:var(--accent-2); }
 .prefix-fold-status.is-collapsed { color:var(--accent); }
+.prefix-fold-status > .chev { color:inherit; vertical-align:2px; }
 .prompt-reference { display:inline-flex; align-items:baseline; vertical-align:baseline; max-width:100%; margin:0 2px; border:1px solid color-mix(in srgb,var(--section-color) 28%,var(--border)); border-radius:var(--radius-xs); color:var(--section-color); background:color-mix(in srgb,var(--section-color) 8%,var(--sheet)); }
 .prompt-reference-label { min-width:0; border:0; background:none; color:inherit; padding:0 4px; font:11px/1.5 var(--mono); text-align:left; cursor:grab; overflow-wrap:anywhere; }
 .prompt-reference.is-preview { color:var(--ink); }
 .prompt-reference.is-preview .prompt-reference-label { white-space:pre-wrap; font:inherit; }
 .prompt-reference-remove { flex:none; align-self:center; border:0; padding:0 4px 0 1px; color:var(--section-color); background:none; font:13px/1 var(--sans); cursor:pointer; }
+.prompt-reference-remove .icon { display:block; width:12px; height:12px; }
 .reference-arrive { animation:reference-arrive var(--motion-base) var(--motion-out); }
 @keyframes reference-arrive { from { transform:translateX(10px); background:color-mix(in srgb,var(--section-color) 32%,var(--sheet)); } to { transform:translateX(0); } }
 :where(:root[data-motion="low"]) {

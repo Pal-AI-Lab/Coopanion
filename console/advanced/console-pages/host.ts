@@ -694,7 +694,6 @@ export class ConsolePageHost {
       if (below) below.update(now);
       else beside.replaceChildren(...now);
     };
-    if (page.kind === 'memory') head.appendChild(ui.h('p', 'pagedesc', S.memoryDesc));
     chrome.append(head);
 
     let bar: PageTabs | undefined;

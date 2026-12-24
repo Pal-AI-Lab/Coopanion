@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   copySchema: 'schema をコピー',
   fullSchema: '完全な JSON Schema',
   toolsTitle: 'ツールライブラリ',
-  toolsDesc: '現在モデルに提供しているツール定義です。読み取り専用です。',
   toolCount: (n: number) => `${n} 個`,
   toolTokens: (n: string) => `推定 ${n} token`,
   toolsFilter: 'ツール名や説明で絞り込み…',

@@ -6,6 +6,7 @@
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
+import { pageStep } from '../../../../shared/ui/page-step.ts';
 import { S } from './strings.ts';
 
 export interface Pager {
@@ -60,8 +61,8 @@ export function createPager(ui: WebUi, opts: PagerOptions): Pager {
       },
     }),
   );
-  const prev = ui.button(COMMON.prevPage, { size: 'sm', onClick: () => { page = Math.max(0, page - 1); opts.onChange(false); } });
-  const pageOf = ui.h('span', 'core-pager-of');
+  const prev = pageStep(ui.button(COMMON.prevPage, { size: 'sm', onClick: () => { page = Math.max(0, page - 1); opts.onChange(false); } }), 'prev');
+  const pageOf = ui.h('span', 'core-pager-of page-of');
   const next = ui.button(COMMON.nextPage, {
     size: 'sm',
     onClick: () => {
@@ -74,6 +75,7 @@ export function createPager(ui: WebUi, opts: PagerOptions): Pager {
       }
     },
   });
+  pageStep(next, 'next');
   el.append(shown, ui.h('span', 'grow'), sizeLabel, prev, pageOf, next);
 
   return {

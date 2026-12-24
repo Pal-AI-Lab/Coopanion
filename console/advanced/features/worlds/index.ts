@@ -164,7 +164,9 @@ export function mountWorlds(ctx: FeatureContext): void {
   function openGroupMenu() {
     // A layout that could not be read has nothing to export; importing one replaces it. Without both
     // lists, what is installed is unknown.
-    exportItem.disabled = savedText === undefined || !worldsReady || !extensionsListed || listErrors.has('worlds') || listErrors.has('extensions');
+    const listFailed = listErrors.has('layout') || listErrors.has('worlds') || listErrors.has('extensions');
+    exportItem.disabled = savedText === undefined || !worldsReady || !extensionsListed || listFailed;
+    exportItem.title = !exportItem.disabled ? '' : listFailed ? S.exportListFailed : S.exportReading;
     groupMenu.hidden = false; menuButton.setAttribute('aria-expanded', 'true');
     placeNear(groupMenu, menuButton, { align: 'end' });
     groupMenu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
@@ -369,7 +371,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       const head = ui.h('div', 'world-group-head');
       const toggle = ui.h('button', 'world-group-toggle') as HTMLButtonElement; toggle.type = 'button';
       const name = ui.h('span', 'world-group-name'), count = ui.h('span', 'world-group-count');
-      toggle.append(ui.h('span', 'world-group-chevron'), name, count);
+      toggle.append(ui.h('span', 'chev'), name, count);
       toggle.addEventListener('click', () => { const own = layout?.groups[group.id]; if (!own || !layout) return; own.collapsed = !own.collapsed; void saveLayout(); paintGroup(own, true); syncDraggable(); }, { signal });
       head.append(toggle,
         iconButton('pencil', S.renameGroup, 'world-group-action', () => renameGroup(group.id)),
@@ -812,7 +814,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       const installed = installedKeys();
       const missing = layoutKeys(layout).filter(key => !installed.has(key)).length;
       reorder();
-      importResult(menuButton, missing ? S.importedMissing(missing) : S.imported, 'ok');
+      if (missing) importResult(menuButton, S.importedMissing(missing), 'ok');
     } catch (error) {
       if (!isAbort(error) && !signal.aborted) importResult(menuButton, S.importFailed(errText(error)));
     }

@@ -18,9 +18,6 @@ export const S: Partial<typeof en> = {
   subConfig: 'Configurazione',
   configEmpty: 'Il Core non ha impostazioni regolabili.',
   netOffline: "Diagnostica in tempo reale disconnessa; riconnessione…",
-
-  // events.ts
-  eventsDesc: "Record degli eventi, consultabili dall'agente.",
   allSources: 'Tutte le fonti',
   sourceTitle: 'Filtra per fonte. Le opzioni provengono dagli eventi caricati.',
   showArchive: "Mostra l'archivio grezzo",
@@ -48,9 +45,9 @@ export const S: Partial<typeof en> = {
   sessionsDesc: 'Uso dei token e hit della cache per ogni sessione in questo processo. I conteggi ripartono da zero al riavvio e vengono conservate solo le 8 sessioni temporanee terminate più recenti. Per la cronologia tra i riavvii, vedi «Uso e costi».',
   sesHeadStatus: 'Stato',
   sesHeadCalls: 'Chiamate',
-  sesHeadInput: 'tok in ingresso',
+  sesHeadInput: 'Token in ingresso',
   sesHeadCache: 'Hit della cache',
-  sesHeadOutput: 'tok in uscita',
+  sesHeadOutput: 'Token in uscita',
   sesHeadMsgs: 'Messaggi',
   noSessions: 'Ancora nessuna sessione',
   running: 'non terminata',

@@ -12,7 +12,6 @@
 .coo-alarm-bar .coo-alarm-search { flex: 0 1 560px; width: auto; min-width: 0; }
 .coo-alarm-pagesize { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-dim); white-space: nowrap; }
 .coo-alarm-pagesize select.field { width: auto; }
-.coo-alarm-pager { gap: 8px; min-height: 32px; }
+.coo-alarm-pager { align-items: center; gap: 8px; min-height: 32px; line-height: 16px; }
 .coo-alarm-pager:empty { display: none; }
 .coo-alarm-dim { font-size: 12px; color: var(--ink-dim); }
-.coo-alarm-pageof { font: 12px var(--mono); color: var(--ink-soft); }

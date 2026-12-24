@@ -2,8 +2,9 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   retry: 'Reintentar',
-  nextPage: 'Siguiente ›',
-  prevPage: '‹ Anterior',
+  nextPage: 'Siguiente',
+  prevPage: 'Anterior',
+  tokens: 'tokens',
   perPage: 'Por página',
   jumpBottom: '↓ Volver al final',
   loading: 'Cargando…',
@@ -41,7 +42,7 @@ export const S: Partial<typeof en> = {
   unsavedTitle: 'Cambios sin guardar',
   confirm: 'Confirmar',
   gotIt: 'Entendido',
-  close: '✕ Cerrar (Esc)',
+  close: 'Cerrar',
   tooManyImages: (max: number) => `Máximo ${max} ${max === 1 ? 'imagen' : 'imágenes'} por mensaje`,
   messageInput: 'Entrada de mensaje',
   typeMessage: 'Escribe un mensaje…',

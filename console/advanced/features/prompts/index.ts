@@ -14,7 +14,7 @@ import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { createPrefixEditor, type PrefixBlock } from './editor.ts';
 import { S } from './strings.ts';
 import { sharedTemplate } from './titles.ts';
-import { promptToolbar, variableColumn, variablePopups, variableTool, type VariableColumn } from './tools.ts';
+import { promptToolbar, setTool, toolButton, variableColumn, variablePopups, variableTool, type VariableColumn } from './tools.ts';
 import type { PromptDoc } from './view.ts';
 import { motionLevel, motionTiming } from '../../../base/motion.ts';
 
@@ -78,13 +78,11 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
   function state(): void {
     bar.controls();
     bar.say(dirty.size ? S.dirtyCount(dirty.size) : pendingApply ? S.pendingApply : S.prefixStats(segments.length, ui.fmt.count(estTok(segments.map((s) => s.text).join('')))));
-    for (const { doc, toggle, badge } of sections) {
+    for (const { doc, badge } of sections) {
       const changed = !!doc && dirty.has(doc.key);
       badge.textContent = changed ? COMMON.unsaved : doc ? S.editable : S.readOnly;
       if (doc && !segments.some((s) => s.sourceKey === doc.key)) badge.textContent += ` · ${S.outsidePrefix}`;
       badge.classList.toggle('is-dirty', changed);
-      // a narrow label column cuts the title, key and badge short; the tooltip carries them whole
-      toggle.title = [...toggle.querySelectorAll('.prefix-flag-title, .prefix-flag-key, .prompt-section-badge')].map((part) => part.textContent).join('\n');
     }
   }
   function open(section: Section, expanded: boolean): void {
@@ -100,13 +98,16 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       target.animate([{ opacity: 0.35 }, { opacity: 1 }], motionTiming(target, 'fast'));
     }
   }
-  const expand = ui.button(S.expandAll, { size: 'sm', onClick: () => {
+  const expand = toolButton(ui, 'expand-all', S.expandAll, () => {
     const expanded = sections.some((s) => s.collapsed);
     for (const section of sections) open(section, expanded);
-  } });
+  });
+  const nameExpand = (): void => {
+    const all = sections.every((s) => !s.collapsed);
+    setTool(expand, all ? 'collapse-all' : 'expand-all', all ? S.collapseAll : S.expandAll);
+  };
   const intro = pageIntro(ui, S.title);
-  const status = ui.h('p', 'pagedesc');
-  intro.append(status);
+  const status = ui.h('span');
   const bar = promptToolbar({
     ui, signal, problem, status, capabilities: ctx.capabilities, first: [expand],
     editor: () => editor,
@@ -124,6 +125,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
     idle: state,
   });
   const toolbar = bar.el;
+  toolbar.prepend(status);
   for (const el of [stage, preview.el, toolbar]) el.classList.add('hidden');
   root.append(intro, toolbar, reading.el, stage, preview.el);
   bar.keys(root);
@@ -221,7 +223,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       section.toggle.setAttribute('aria-expanded', String(!collapsed));
       section.cell.hidden = collapsed;
       popups.close();
-      expand.textContent = sections.every((s) => !s.collapsed) ? S.collapseAll : S.expandAll;
+      nameExpand();
       // placed before this frame is drawn: a frame later the page would move twice
       queueMicrotask(() => { if (!signal.aborted) { positionLabels(); animateSection(section, index); } });
       scheduleGeometry();
@@ -345,7 +347,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       text: doc ? dirty.get(doc.key) ?? doc.content : segment.text, vars: doc?.vars, collapsed,
     })));
     full.textContent = segments.length ? segments.map((s) => s.text).join('') : S.prefixEmpty;
-    expand.textContent = sections.every((s) => !s.collapsed) ? S.collapseAll : S.expandAll;
+    nameExpand();
     for (const section of sections) updateVariables(section);
     if (created.length) void addSettings(created);
   }

@@ -389,7 +389,6 @@ export function createRail(deps: RailDeps): Rail {
   shutdown.addEventListener('click', () => void (async () => {
     if (shuttingDown || capabilities.shutdown !== true) return;
     if (!await ui.confirm({ title: S.confirmShutdownTitle, body: S.shutdownBody, danger: true }) || signal.aborted) return;
-    if (!await ui.confirm({ title: S.confirmShutdownAgainTitle, body: S.confirmShutdownAgainBody, danger: true }) || signal.aborted) return;
     shuttingDown = true;
     renderPower();
     shutdown.classList.add('is-working');
@@ -403,7 +402,7 @@ export function createRail(deps: RailDeps): Rail {
       const steps = out?.steps ?? [];
       const localComplete = out?.localComplete ?? steps.every((step) => step.ok);
       const externalUnverified = (out?.externalChecks ?? []).some((check) => check.status !== 'verified-ended');
-      const lines = steps.map((s) => `${s.ok ? '✓' : '✗'} ${s.label} · ${(s.elapsedMs / 1000).toFixed(1)}s${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
+      const lines = steps.map((s) => `${s.label} · ${(s.elapsedMs / 1000).toFixed(1)}s${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
       void notice(ui, {
         title: !localComplete ? S.resultLocalIncomplete
           : externalUnverified ? S.resultExternalUnverified

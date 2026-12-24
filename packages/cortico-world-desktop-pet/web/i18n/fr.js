@@ -44,8 +44,8 @@ export default {
   'action.voiceAlways': 'écoute continue',
   'action.voiceKey': 'touche de parole',
   'action.roam': 'Déplacements : {name} · cliquez pour passer à « {next} »',
-  'action.themeDark': 'Mode nuit : activé · cliquez pour désactiver',
-  'action.themeLight': 'Mode nuit : désactivé · cliquez pour activer',
+  'action.themeDark': 'Mode sombre : activé · cliquez pour désactiver',
+  'action.themeLight': 'Mode sombre : désactivé · cliquez pour activer',
   'action.soundOn': 'Sons : activés · cliquez pour désactiver',
   'action.soundOff': 'Sons : désactivés · cliquez pour activer',
   'action.size': 'Taille : {pct} %',
@@ -66,8 +66,8 @@ export default {
   'menu.resume': 'Reprendre',
   'menu.pause': 'Pause',
   'menu.settings': 'Ouvrir les paramètres',
-  'theme.toLight': 'Passer en mode jour',
-  'theme.toDark': 'Passer en mode nuit',
+  'theme.toLight': 'Passer en mode clair',
+  'theme.toDark': 'Passer en mode sombre',
 
   // the tray icon's menu while the pet window runs on its own
   'host.show': 'Afficher le compagnon',

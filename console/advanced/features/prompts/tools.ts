@@ -30,6 +30,19 @@ export interface PromptToolbar {
   keys(area: HTMLElement): void;
 }
 
+/** A toolbar button that shows a picture; its name, and the keys that do the same, show on hover. */
+export function toolButton(ui: WebUi, mark: ConsoleIconName, name: string, onClick: () => void, keys?: string): HTMLButtonElement {
+  const button = ui.button('', { size: 'sm', onClick });
+  button.classList.add('prompt-tool');
+  setTool(button, mark, name, keys);
+  return button;
+}
+export function setTool(button: HTMLButtonElement, mark: ConsoleIconName, name: string, keys?: string): void {
+  button.replaceChildren(icon(button.ownerDocument, mark));
+  button.setAttribute('aria-label', name);
+  button.title = keys ? `${name} · ${keys}` : name;
+}
+
 export function promptToolbar(deps: {
   ui: WebUi;
   signal: AbortSignal;
@@ -58,19 +71,16 @@ export function promptToolbar(deps: {
   status.setAttribute('role', 'status');
   let busy = false;
 
-  const undo = ui.button(S.undo, { size: 'sm', onClick: () => editor().undo() });
-  undo.title = 'Ctrl / ⌘ + Z';
+  const undo = toolButton(ui, 'undo', S.undo, () => editor().undo(), 'Ctrl / ⌘ + Z');
   undo.disabled = true;
-  const revert = ui.button(S.undoAll, { size: 'sm', onClick: () => deps.revert() });
-  revert.title = S.undoAllHint;
+  const revert = toolButton(ui, 'undo-all', S.undoAll, () => deps.revert());
   revert.disabled = true;
-  const save = ui.button(COMMON.save, { size: 'sm', onClick: () => void deps.save(save) });
-  save.title = 'Ctrl / ⌘ + S';
+  const save = toolButton(ui, 'save', COMMON.save, () => void deps.save(save), 'Ctrl / ⌘ + S');
   save.disabled = true;
   actions.append(...deps.first ?? [], undo, revert, ...deps.beforeSave ?? [], save);
   if (deps.capabilities?.storage) {
     const restart = ui.button(sessionText.button, { size: 'sm', variant: 'danger', onClick: () => void run(restart, true) });
-    restart.title = sessionText.body;
+    restart.title = sessionText.hint;
     actions.append(restart);
   }
   if (deps.capabilities?.sessionControl) {
@@ -245,7 +255,6 @@ export function variableColumn(deps: {
     let caret = 0;
     const chip = ui.button(variable.name, { size: 'sm', onClick: () => popups.toggle(chip, current(variable.name) ?? variable) });
     chip.className += ' varchip mono';
-    chip.title = variable.name;
     chip.replaceChildren(ui.h('span', 'varchip-name', variable.name));
     chip.draggable = true;
     chip.setAttribute('aria-expanded', 'false');

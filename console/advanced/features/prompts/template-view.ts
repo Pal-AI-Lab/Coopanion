@@ -152,7 +152,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
         source.origin = 'deployment';
         pendingApply = !!deps.capabilities?.sessionControl;
         bar.say(idleText());
-        if (!pendingApply) problem(anchor, S.savedResult(out?.result ?? S.saved), 'ok');
+        if (!pendingApply) problem(anchor, S.afterReload, 'ok');
         return !changed();
       } catch (err) {
         if (isAbort(err)) return false;
@@ -175,7 +175,6 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
         if (out?.error) throw new Error(out.error);
         dirty.delete(source.title);
         await load();
-        problem(reset, out?.result ?? S.resetDone, 'ok');
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);

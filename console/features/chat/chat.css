@@ -67,8 +67,6 @@
 .chat-activity { align-self: flex-start; max-width: 100%; font-size: 13px; color: var(--ink-dim); }
 .chat-activity > .fold-head { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px 2px 4px; border: 0; border-radius: var(--radius-md); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .chat-activity > .fold-head:hover { background: var(--hover); color: var(--ink-soft); }
-.chat-activity .chev { width: 6px; height: 6px; flex: none; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--motion-fast); margin: 0 4px 0 2px; }
-.chat-activity.open > .fold-head .chev { transform: rotate(45deg); }
 .chat-activity .meta::before { content: '· '; }
 .chat-activity .meta:empty { display: none; }
 .chat-activity ol { margin: 0; padding: 2px 0 2px 20px; list-style: none; font-size: 13px; line-height: 1.65; }

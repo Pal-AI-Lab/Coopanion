@@ -1395,7 +1395,7 @@ describe('World library and catalog', () => {
     const { root } = await openWorlds({ list, worldStatus: 500 });
     const row = root.querySelector('.world-blade');
     expect(row.dataset.state).toBe('attached');
-    expect(row.querySelector('.world-state').textContent).toBe('已接入');
+    expect(row.querySelector('.world-state').textContent).toBe('已启用');
     expect(row.querySelector('.world-blade-note')).toBeNull();
     expect(row.querySelector('.iobtn-remove').getAttribute('aria-disabled')).toBe('true');
     expect(root.textContent).toContain('Environment file missing');
@@ -1434,7 +1434,7 @@ describe('World library and catalog', () => {
     const pending = root.querySelector('.world-blade');
     expect(pending.dataset.state).toBe('pending');
     expect(pending.textContent).toContain(extensionStrings.stateInstalledPendingRestart);
-    expect(buttons(pending).some(item => item.textContent === '激活 World')).toBe(false);
+    expect(buttons(pending).some(item => item.textContent === '启用 World')).toBe(false);
     root.querySelector('.world-blade button.world-name').click(); await flush();
     expect(document.querySelector('.extension-detail').textContent).toContain('found-mod');
   });
@@ -2447,7 +2447,7 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.world-workspace').dataset.view).toBe('mine');
     expect(root.querySelectorAll('.pagetab')).toHaveLength(1);
     expect(root.querySelector('.world-blade').classList.contains('is-configurable')).toBe(true);
-    root.querySelector('[aria-label="激活 World"]').click(); await flush();
+    root.querySelector('[aria-label="启用 World"]').click(); await flush();
     expect(calls.find(call => call.url === '/api/worlds/activation').body).toEqual({ id: 'builtin', enabled: true });
     expect(calls.some(call => call.url.startsWith('/api/extensions'))).toBe(false);
   });
@@ -2835,12 +2835,12 @@ describe('comment replies', () => {
     const press = label => buttons(nav).find(node => node.textContent.trim() === label).click();
     expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
     // Before the last page has come, only the page shows.
-    expect(nav.hidden).toBe(false); expect(nav.textContent).toContain('‹ 上一页1下一页 ›');
-    press('下一页 ›'); await flush();
+    expect(nav.hidden).toBe(false); expect(nav.textContent).toContain('上一页1下一页');
+    press('下一页'); await flush();
     expect(authors()).toEqual(['a6', 'a7']);
     expect(nav.textContent).toContain('2 / 2');
-    expect(buttons(nav).find(node => node.textContent.trim() === '下一页 ›').disabled).toBe(true);
-    press('‹ 上一页'); await flush();
+    expect(buttons(nav).find(node => node.textContent.trim() === '下一页').disabled).toBe(true);
+    press('上一页'); await flush();
     expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
     expect(asked).toEqual([null, 'p2']);
   });
@@ -2857,9 +2857,9 @@ describe('comment replies', () => {
     const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
     const nav = document.querySelector('.extension-comment-pager');
     expect(nav.textContent).toContain('1 / 3');
-    buttons(nav).find(node => node.textContent.trim() === '下一页 ›').click(); await flush();
+    buttons(nav).find(node => node.textContent.trim() === '下一页').click(); await flush();
     expect(nav.textContent).toContain('2 / 3');
-    expect(buttons(nav).find(node => node.textContent.trim() === '下一页 ›').disabled).toBe(false);
+    expect(buttons(nav).find(node => node.textContent.trim() === '下一页').disabled).toBe(false);
   });
   it('offers a retry when the first page fails to load, and shows the comments once it reads', async () => {
     stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 1 } }], index: { tags: { sample: { label: 'Sample' } } } } });
@@ -2896,15 +2896,15 @@ describe('comment replies', () => {
     const section = document.querySelector('.extension-comments'), nav = section.querySelector('.extension-comment-pager');
     const authors = () => [...section.querySelectorAll('.extension-comment-list > .extension-comment .extension-comment-head b')].map(node => node.textContent);
     const button = label => buttons(nav).find(node => node.textContent.trim() === label);
-    button('下一页 ›').click(); await flush();
+    button('下一页').click(); await flush();
     expect(authors()[0]).toBe('a6');
-    button('下一页 ›').click(); await flush();
+    button('下一页').click(); await flush();
     // Page 3 is reading: 下一页 stays off on page 2, and having turned meanwhile, page 3 coming does not take over.
-    button('‹ 上一页').click(); await flush();
+    button('上一页').click(); await flush();
     expect(authors()[0]).toBe('a1');
-    button('下一页 ›').click(); await flush();
+    button('下一页').click(); await flush();
     expect(authors()[0]).toBe('a6');
-    expect(button('下一页 ›').disabled).toBe(true);
+    expect(button('下一页').disabled).toBe(true);
     release(); await flush();
     expect(authors()[0]).toBe('a6');
     expect(nav.textContent).toContain('2 / 3');

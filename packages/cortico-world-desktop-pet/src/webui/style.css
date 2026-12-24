@@ -9,6 +9,7 @@
 /* the talk key, written as a key in the box of the select beside it (console styles.css select.field) */
 .pet-key{display:inline-flex; align-items:center; box-sizing:border-box; min-height:40px; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius-md, 10px); background:var(--surface); font-size:13px; color:var(--foreground); white-space:nowrap}
 .pet-key.bad{border-color:var(--danger, #d14343); color:var(--danger, #d14343)}
+.pet-line:has(> :is(input.pet-field, select, .pet-key)) > .btn{min-height:40px}
 .pet-line > select{width:auto; max-width:100%}
 .pet-line > input.pet-field{flex:1; width:auto; min-width:0; max-width:320px}
 /* notes under the controls and beside them (rows.ts): what the setting does in grey, a setting that cannot take effect now in the warning color, a failure in red */

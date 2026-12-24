@@ -12,9 +12,7 @@ export const S: Partial<typeof en> = {
   finishing: '종료하는 중…',
   shutdownTitle: '종료',
   shutdownBody: '프로세스가 종료되고 연결이 끊어집니다.',
-  confirmShutdownTitle: '⚠ 종료',
-  confirmShutdownAgainTitle: '⚠⚠ 종료하시겠습니까?',
-  confirmShutdownAgainBody: '실행을 중지하고 프로세스를 종료하시겠습니까?',
+  confirmShutdownTitle: '종료하시겠습니까?',
   stepIncomplete: '미완료',
   doneShutdown: '종료됨',
   resultLocalIncomplete: '로컬 종료 단계 중 일부가 완료되지 않음',
@@ -24,7 +22,7 @@ export const S: Partial<typeof en> = {
   noReceipt: (msg: string) =>
     `종료 결과를 받지 못했습니다(${msg}). 프로세스가 이미 종료되었을 수 있습니다.`,
   docTitle: (name: string) => `설정 · ${name}`,
-  renameTitle: '클릭하여 이름 변경',
+  renameTitle: '이름 변경',
   renameFailed: (msg: string) => `표시 이름을 저장하지 못했습니다: ${msg}`,
   // avatar.ts
   changeAvatar: 'Coo 아바타 변경',

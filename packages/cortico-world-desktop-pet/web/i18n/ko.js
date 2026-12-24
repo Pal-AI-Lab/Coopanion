@@ -44,8 +44,8 @@ export default {
   'action.voiceAlways': '항상 듣기',
   'action.voiceKey': '말하기 키',
   'action.roam': '걷기: {name} · 클릭하면 "{next}" 모드로',
-  'action.themeDark': '야간 모드: 켜짐 · 클릭하여 끄기',
-  'action.themeLight': '야간 모드: 꺼짐 · 클릭하여 켜기',
+  'action.themeDark': '다크 모드: 켜짐 · 클릭하여 끄기',
+  'action.themeLight': '다크 모드: 꺼짐 · 클릭하여 켜기',
   'action.soundOn': '효과음: 켜짐 · 클릭하여 끄기',
   'action.soundOff': '효과음: 꺼짐 · 클릭하여 켜기',
   'action.size': '크기: {pct}%',
@@ -66,8 +66,8 @@ export default {
   'menu.resume': '재개',
   'menu.pause': '일시 중지',
   'menu.settings': '설정 열기',
-  'theme.toLight': '주간 모드로 전환',
-  'theme.toDark': '야간 모드로 전환',
+  'theme.toLight': '라이트 모드로 전환',
+  'theme.toDark': '다크 모드로 전환',
 
   // the tray icon's menu while the pet window runs on its own
   'host.show': '펫 표시',

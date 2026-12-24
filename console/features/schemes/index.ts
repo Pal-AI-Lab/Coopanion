@@ -5,7 +5,6 @@
  */
 import type { PageContext } from '../../base/page.ts';
 import {
-  THEME_APPEARANCE_LABELS,
   THEME_MODES,
   THEME_MODE_LABELS,
   groupedThemeTokens,
@@ -15,6 +14,7 @@ import {
 import { getThemeStudio, type ThemeSaved, type ThemeSnapshot } from '../../base/theme/studio.ts';
 import { colourPicker } from 'cortico-world-desktop-pet/web/colour-picker.js';
 import { dismissable, placeNear } from '../../base/ui/popover.ts';
+import { icon, type ConsoleIconName } from '../../base/ui/icons.ts';
 import { S } from './strings.ts';
 import { actionProblem } from '../../base/ui/problem.ts';
 
@@ -34,10 +34,9 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   const studio = getThemeStudio();
   const doc = ctx.root.ownerDocument;
   const problem = actionProblem(ui, doc, signal);
-  /** Says at `find`'s control how a save ended: why it failed, or `done` where the page does not show it by itself. */
-  const outcome = (find: () => Element | null | undefined, done?: () => string): ThemeSaved => (error) => {
+  /** Says at `find`'s control why a save failed; a success shows on the page by itself. */
+  const outcome = (find: () => Element | null | undefined): ThemeSaved => (error) => {
     if (error !== null) problem(find(), S.saveFailed(error));
-    else if (done) problem(find(), done(), 'ok');
   };
 
   // 最先登记 = 最后释放:等订阅摘掉之后再撤预览,免得回调打在一个正在拆的页面上。
@@ -60,6 +59,8 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
       },
     },
   );
+  const modeIcons: Record<ThemeMode, ConsoleIconName> = { light: 'sun', dark: 'moon', system: 'monitor' };
+  THEME_MODES.forEach((mode, i) => modes.el.children[i]!.prepend(icon(doc, modeIcons[mode])));
   const modeBar = ui.rowbar();
   modeBar.append(modes.el);
   const schemesBox = ui.h('div', 'theme-schemes');
@@ -78,7 +79,6 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   const paletteFold = ui.foldSheet('appearance-palette', {
     title: S.paletteSheetTitle,
     en: 'palette',
-    desc: S.paletteSheetDesc,
   });
   paletteFold.el.classList.add('fold-plain');
   const nameInput = ui.input({ cls: 'mono', placeholder: S.schemeName });
@@ -132,10 +132,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   state.setAttribute('role', 'status');
 
   const resetBtn = ui.button(S.resetPreview, {
-    onClick: () => {
-      studio.resetPreview();
-      problem(resetBtn, S.previewReset, 'ok');
-    },
+    onClick: () => studio.resetPreview(),
   });
   const deleteBtn = ui.button(S.deleteScheme, {
     variant: 'danger',
@@ -144,14 +141,14 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
       if (!scheme.custom || !await ui.confirm({ title: S.deleteTitle(scheme.name), body: S.deleteBody, danger: true })) return;
       // another one may have been picked elsewhere while it asked
       if (signal.aborted || studio.snapshot().scheme.id !== scheme.id) return;
-      studio.removeCurrent(outcome(() => deleteBtn, () => S.deleted(studio.snapshot().scheme.name)));
+      studio.removeCurrent(outcome(() => deleteBtn));
     },
   });
   const copyBtn = ui.button(S.copyAsNew, {
     onClick: () => {
       const snap = studio.snapshot();
       const base = nameInput.value.trim() || snap.scheme.name;
-      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, outcome(() => copyBtn, () => S.copied));
+      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, outcome(() => copyBtn));
     },
   });
   const saveBtn = ui.button(S.saveScheme, {
@@ -160,9 +157,9 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
       const snap = studio.snapshot();
       const raw = nameInput.value.trim();
       if (snap.scheme.custom) {
-        studio.saveCurrent(raw || snap.scheme.name, draft, outcome(() => saveBtn, () => S.savedVariant(THEME_APPEARANCE_LABELS[snap.appearance])));
+        studio.saveCurrent(raw || snap.scheme.name, draft, outcome(() => saveBtn));
       } else {
-        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, outcome(() => saveBtn, () => S.savedAsCustom));
+        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, outcome(() => saveBtn));
       }
     },
   });

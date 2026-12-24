@@ -178,13 +178,13 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
   };
 
 
-  /** 折叠卡的头:一颗按钮,开合正文,箭头跟着转。 */
+  /** 折叠卡的头:一颗按钮,开合正文,箭头跟着转(styles.css 的 .chev 看按钮的 aria-expanded)。 */
   const foldCard = (cls: string, content: HTMLElement, open: boolean): { head: HTMLButtonElement; box: HTMLElement; chev: HTMLElement } => {
     const head = ui.h('button', `fold-bare ${cls}`);
-    const chev = ui.h('span', open ? 'chev up' : 'chev', '▼');
+    const chev = ui.h('span', 'chev');
     const box = ui.h('div');
     box.append(content);
-    foldButton(head, box, { open, signal, toggled: (now) => toggleClass(chev, 'up', now) });
+    foldButton(head, box, { open, signal });
     return { head, box, chev };
   };
 
@@ -277,7 +277,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
     head.append(
       ui.h('span', 'badge', item.role.toUpperCase()),
       ui.h('span', 'headtxt', firstLine),
-      ui.h('span', 'meta', `~${ui.fmt.count(estTok(text))} tok`),
+      ui.h('span', 'meta', `~${ui.fmt.count(estTok(text))} ${COMMON.tokens}`),
       chev,
     );
     card.append(head, box);

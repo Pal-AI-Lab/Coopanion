@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   copySchema: 'schema 복사',
   fullSchema: '전체 JSON Schema',
   toolsTitle: '도구 라이브러리',
-  toolsDesc: '현재 모델에 제공하는 도구 정의이며 읽기 전용입니다.',
   toolCount: (n: number) => `${n}개`,
   toolTokens: (n: string) => `추정 ${n} token`,
   toolsFilter: '도구 이름이나 설명으로 필터…',

@@ -44,8 +44,8 @@ export default {
   'action.voiceAlways': 'hört immer zu',
   'action.voiceKey': 'Sprechtaste',
   'action.roam': 'Herumlaufen: {name} · klicken für „{next}“',
-  'action.themeDark': 'Nachtmodus: an · klicken zum Ausschalten',
-  'action.themeLight': 'Nachtmodus: aus · klicken zum Einschalten',
+  'action.themeDark': 'Dunkelmodus: an · klicken zum Ausschalten',
+  'action.themeLight': 'Dunkelmodus: aus · klicken zum Einschalten',
   'action.soundOn': 'Töne: an · klicken zum Ausschalten',
   'action.soundOff': 'Töne: aus · klicken zum Einschalten',
   'action.size': 'Größe: {pct} %',
@@ -66,8 +66,8 @@ export default {
   'menu.resume': 'Fortsetzen',
   'menu.pause': 'Pausieren',
   'menu.settings': 'Einstellungen öffnen',
-  'theme.toLight': 'Zum Tagmodus wechseln',
-  'theme.toDark': 'Zum Nachtmodus wechseln',
+  'theme.toLight': 'Zum Hellmodus wechseln',
+  'theme.toDark': 'Zum Dunkelmodus wechseln',
 
   // the tray icon's menu while the pet window runs on its own
   'host.show': 'Haustier anzeigen',

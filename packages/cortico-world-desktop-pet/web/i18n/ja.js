@@ -44,8 +44,8 @@ export default {
   'action.voiceAlways': '常に聞き取り',
   'action.voiceKey': '発話キー',
   'action.roam': '歩き回り：{name} · クリックで「{next}」に切り替え',
-  'action.themeDark': 'ナイトモード：オン · クリックでオフ',
-  'action.themeLight': 'ナイトモード：オフ · クリックでオン',
+  'action.themeDark': 'ダークモード：オン · クリックでオフ',
+  'action.themeLight': 'ダークモード：オフ · クリックでオン',
   'action.soundOn': 'サウンド：オン · クリックでオフ',
   'action.soundOff': 'サウンド：オフ · クリックでオン',
   'action.size': 'サイズ：{pct}%',
@@ -66,8 +66,8 @@ export default {
   'menu.resume': '再開',
   'menu.pause': '一時停止',
   'menu.settings': '設定を開く',
-  'theme.toLight': 'デイモードに切り替え',
-  'theme.toDark': 'ナイトモードに切り替え',
+  'theme.toLight': 'ライトモードに切り替え',
+  'theme.toDark': 'ダークモードに切り替え',
 
   // the tray icon's menu while the pet window runs on its own
   'host.show': 'ペットを表示',

@@ -26,8 +26,6 @@ export type ConsoleIconName =
   | 'vote-down'
   | 'close'
   | 'calendar'
-  | 'wrench'
-  | 'zap'
   | 'package'
   | 'code'
   | 'home'
@@ -50,6 +48,11 @@ export type ConsoleIconName =
   | 'sidebar'
   | 'update'
   | 'warning'
+  | 'undo'
+  | 'undo-all'
+  | 'save'
+  | 'expand-all'
+  | 'collapse-all'
   | 'arrow-up'
   | 'arrow-down'
   | 'replace'
@@ -76,7 +79,9 @@ export type ConsoleIconName =
   | 'external'
   | 'tap'
   | 'footprints'
-  | 'moon';
+  | 'moon'
+  | 'sun'
+  | 'hourglass';
 
 type Shape = readonly [tag: 'path' | 'circle' | 'rect' | 'line', attrs: Readonly<Record<string, string>>];
 
@@ -176,8 +181,6 @@ const SHAPES: Readonly<Record<ConsoleIconName, readonly Shape[]>> = {
     ['path', { d: 'M18 6 6 18' }],
     ['path', { d: 'm6 6 12 12' }],
   ],
-  wrench: [['path', { d: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z' }]],
-  zap: [['path', { d: 'M13 2 3 14h9l-1 8 10-12h-9l1-8z' }]],
   package: [
     ['path', { d: 'm7.5 4.3 9 5.1' }],
     ['path', { d: 'M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z' }],
@@ -317,6 +320,12 @@ const SHAPES: Readonly<Record<ConsoleIconName, readonly Shape[]>> = {
     ['path', { d: 'M4 13h4' }],
   ],
   moon: [['path', { d: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' }]],
+  // sun and hourglass: the pet's drawings (desktop-pet web/ui.js)
+  sun: [
+    ['circle', { cx: '12', cy: '12', r: '4' }],
+    ['path', { d: 'M12 2.8v1.6M12 19.6v1.6M2.8 12h1.6M19.6 12h1.6M5.5 5.5l1.1 1.1M17.4 17.4l1.1 1.1M5.5 18.5l1.1-1.1M17.4 6.6l1.1-1.1' }],
+  ],
+  hourglass: [['path', { d: 'M5 3h14M5 21h14M7 3v4l10 10v4M17 3v4L7 17v4M9 6h6M9 19h6' }]],
   plus: [
     ['path', { d: 'M12 5v14' }],
     ['path', { d: 'M5 12h14' }],
@@ -326,6 +335,15 @@ const SHAPES: Readonly<Record<ConsoleIconName, readonly Shape[]>> = {
     ['circle', { cx: '12', cy: '12', r: '1' }],
     ['circle', { cx: '19', cy: '12', r: '1' }],
   ],
+  // the same drawing as the pet pages' `undo` (web/ui.js)
+  undo: [['path', { d: 'M9 14.5 4 9.5l5-5M4 9.5h9.5a6 6 0 0 1 0 12H11' }]],
+  'undo-all': [['path', { d: 'M7 14.5 2 9.5l5-5M12.5 14.5l-5-5 5-5M7.5 9.5H15a6 6 0 0 1 0 12h-2.5' }]],
+  save: [
+    ['path', { d: 'M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z' }],
+    ['path', { d: 'M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7' }],
+  ],
+  'expand-all': [['path', { d: 'm7 15 5 5 5-5M7 9l5-5 5 5' }]],
+  'collapse-all': [['path', { d: 'm7 20 5-5 5 5M7 4l5 5 5-5' }]],
   'arrow-up': [['path', { d: 'm5 12 7-7 7 7M12 19V5' }]],
   /** 外链：在新窗口打开 */
   external: [['path', { d: 'M7 17 17 7M8 7h9v9' }]],

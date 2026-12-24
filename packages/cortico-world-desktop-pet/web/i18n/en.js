@@ -49,8 +49,8 @@ export default {
   'action.voiceAlways': 'always listening',
   'action.voiceKey': 'talk key',
   'action.roam': 'Walking: {name} · click to switch to "{next}"',
-  'action.themeDark': 'Night mode: on · click to turn off',
-  'action.themeLight': 'Night mode: off · click to turn on',
+  'action.themeDark': 'Dark mode: on · click to turn off',
+  'action.themeLight': 'Dark mode: off · click to turn on',
   'action.soundOn': 'Sounds: on · click to turn off',
   'action.soundOff': 'Sounds: off · click to turn on',
   'action.size': 'Size: {pct}%',
@@ -71,8 +71,8 @@ export default {
   'menu.resume': 'Resume',
   'menu.pause': 'Pause',
   'menu.settings': 'Open settings',
-  'theme.toLight': 'Switch to day mode',
-  'theme.toDark': 'Switch to night mode',
+  'theme.toLight': 'Switch to light mode',
+  'theme.toDark': 'Switch to dark mode',
 
   // the tray icon's menu while the pet window runs on its own
   'host.show': 'Show pet',

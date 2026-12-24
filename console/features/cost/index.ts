@@ -298,7 +298,7 @@ export function mountUsage(ctx: PageContext): void {
 
   function renderMain(): void {
     const calls = state.metric === 'calls';
-    for (const { dim, btn } of splitBtns) if (dim === 'type' || dim === 'world') btn.disabled = calls;
+    for (const { dim, btn } of splitBtns) if (dim === 'type' || dim === 'world') { btn.disabled = calls; btn.title = calls ? S.splitNotForCalls : ''; }
     if (!state.data) return;
     renderChart(
       { doc, ui, box: mainBox, legend: mainLegend, tip, color },

@@ -81,15 +81,13 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
     if (!ok || signal.aborted) return;
     const lock = ui.disable(btn);
     try {
-      const out = await post<{ result?: string }>(
+      await post(
         `/api/storage/clear?owner=${encodeURIComponent(p.owner)}&key=${encodeURIComponent(p.key)}`,
         undefined,
         { signal },
       );
       if (signal.aborted) return;
       await load();
-      // the list was drawn anew
-      problem([...body.querySelectorAll<HTMLElement>('[data-part]')].find((el) => el.dataset.part === partKey(p)), out.result || S.cleared, 'ok');
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       problem(btn, S.clearFailed(errText(err)));

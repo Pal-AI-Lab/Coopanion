@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   copySchema: 'Schema kopieren',
   fullSchema: 'Vollständiges JSON-Schema',
   toolsTitle: 'Tool-Bibliothek',
-  toolsDesc: 'Aktuelle Tool-Definitionen, die dem Modell bereitgestellt werden. Schreibgeschützt.',
   toolCount: (n: number) => `${n} ${n === 1 ? 'Tool' : 'Tools'}`,
   toolTokens: (n: string) => `geschätzt ${n} Token`,
   toolsFilter: 'Nach Tool-Name oder Beschreibung filtern…',

@@ -7,6 +7,7 @@ import type { ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get } from '../../../base/api.ts';
+import { icon } from '../../../base/ui/icons.ts';
 import { listProblem } from '../../../base/ui/problem.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import type { SessionStat } from './protocol.ts';
@@ -87,7 +88,7 @@ export function createForkView(deps: ForkDeps): ForkView {
     const st = deps.sessions().find((x) => x.id === id);
     const ended = !!st && st.endedAt != null;
     const info = ui.h('span');
-    info.appendChild(ui.h('span', null, S.forkViewing));
+    info.append(icon(bar.ownerDocument, 'eye'), ui.h('span', null, S.forkViewing));
     info.appendChild(ui.h('b', null, label));
     info.appendChild(ui.h('span', 'meta2', ` (${id})`));
     info.appendChild(
@@ -102,6 +103,8 @@ export function createForkView(deps: ForkDeps): ForkView {
       size: 'sm',
       onClick: () => view.switchTo(MAIN_ID, MAIN_LABEL),
     });
+    back.classList.add('btn-ico');
+    back.prepend(icon(bar.ownerDocument, 'chevron-left'));
     bar.append(info, back);
     return bar;
   };

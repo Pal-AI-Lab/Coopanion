@@ -22,7 +22,6 @@ export const S: Partial<typeof en> = {
   copySchema: 'Копировать схему',
   fullSchema: 'Полный JSON Schema',
   toolsTitle: 'Библиотека инструментов',
-  toolsDesc: 'Определения инструментов, которые сейчас доступны модели. Только для чтения.',
   toolCount: (n: number) => `${n} ${plural(n, 'инструмент', 'инструмента', 'инструментов')}`,
   toolTokens: (n: string) => `оценка: ${n} token`,
   toolsFilter: 'Фильтр по имени или описанию инструмента…',

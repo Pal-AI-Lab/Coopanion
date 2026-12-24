@@ -18,9 +18,6 @@ export const S: Partial<typeof en> = {
   subConfig: 'Конфигурация',
   configEmpty: 'У Core нет настраиваемых параметров.',
   netOffline: "Соединение диагностики потеряно; переподключение…",
-
-  // events.ts
-  eventsDesc: 'Записи событий, доступные агенту для запросов.',
   allSources: 'Все источники',
   sourceTitle: 'Фильтр по источнику. Варианты берутся из загруженных событий.',
   showArchive: 'Показать сырой архив',
@@ -48,9 +45,9 @@ export const S: Partial<typeof en> = {
   sessionsDesc: 'Расход token и попадания в кэш по каждой сессии этого процесса. После перезапуска счёт начинается с нуля; из завершённых временных сессий хранятся только 8 последних. Историю между перезапусками см. в разделе «Расход и затраты».',
   sesHeadStatus: 'Состояние',
   sesHeadCalls: 'Вызовы',
-  sesHeadInput: 'Вход, tok',
+  sesHeadInput: 'Входные token',
   sesHeadCache: 'Попадания в кэш',
-  sesHeadOutput: 'Выход, tok',
+  sesHeadOutput: 'Выходные token',
   sesHeadMsgs: 'Сообщения',
   noSessions: 'Сессий пока нет',
   running: 'не завершена',

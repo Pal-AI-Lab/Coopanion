@@ -428,7 +428,6 @@ async function mount(ctx: PageContext): Promise<void> {
   const hoverBtns = ACTIONS.map(([id, iconName]) => {
     const b = ui.h('button', 'companion-hoverbtn');
     b.type = 'button';
-    b.title = S.actions[id] ?? id;
     b.setAttribute('aria-label', b.title);
     b.innerHTML = ICONS[iconName] ?? '';
     b.append(ui.h('span', 'companion-hoverlbl', S.actions[id] ?? id));
@@ -546,8 +545,9 @@ async function mount(ctx: PageContext): Promise<void> {
   const volumeRow = row(S.volume, volume.box);
   // the kinds, the volume and the panning only matter while sounds play at all
   const renderKinds = () => {
-    for (const [, c] of kinds) c.input.disabled = !sound.checked;
+    for (const [kind, c] of kinds) { c.input.disabled = !sound.checked; c.el.title = sound.checked ? S.kinds[kind]?.[1] ?? '' : S.needsSound; }
     pan.input.disabled = !sound.checked;
+    pan.el.title = sound.checked ? '' : S.needsSound;
     volumeRow.classList.toggle('is-off', !sound.checked);
   };
   const snore = ui.input({ type: 'number' });
@@ -612,11 +612,13 @@ async function mount(ctx: PageContext): Promise<void> {
   // the speech only plays while sounds and the 说话 kind are on; pitch and speed only matter while it plays
   const renderSpeech = () => {
     speech.input.disabled = !sound.checked;
+    speech.el.title = sound.checked ? '' : S.needsSound;
     const talk = kinds.find(([kind]) => kind === 'talk')![1];
     const audible = sound.checked && talk.checked && speech.checked;
     for (const [r, picker] of [[pitchRow, pitch], [speedRow, speed]] as const) {
       picker.setEnabled(audible);
       r.classList.toggle('is-off', !audible);
+      picker.box.title = audible ? '' : !sound.checked ? S.needsSound : !speech.checked ? S.needsSpeech : S.needsTalk;
     }
   };
   speechSheet.body.append(

@@ -2,8 +2,9 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   retry: '다시 시도',
-  nextPage: '다음 ›',
-  prevPage: '‹ 이전',
+  nextPage: '다음',
+  prevPage: '이전',
+  tokens: 'token',
   perPage: '페이지당 표시',
   jumpBottom: '↓ 맨 아래로',
   loading: '불러오는 중…',
@@ -41,7 +42,7 @@ export const S: Partial<typeof en> = {
   unsavedTitle: '저장하지 않은 변경 사항',
   confirm: '확인',
   gotIt: '확인했어요',
-  close: '✕ 닫기 (Esc)',
+  close: '닫기',
   tooManyImages: (max: number) => `메시지 하나에 이미지는 최대 ${max}장입니다`,
   messageInput: '메시지 입력',
   typeMessage: '메시지 입력…',

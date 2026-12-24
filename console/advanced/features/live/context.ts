@@ -10,6 +10,7 @@ import {
   type StatusSnapshot,
   type ToolSchemaDoc,
 } from './protocol.ts';
+import { S as COMMON } from '../../../base/ui/strings.ts';
 import { S } from './strings.ts';
 
 /** 将非字符串输入归一后按字符估算 token。 */
@@ -204,7 +205,7 @@ export function buildCtxPanel(ui: WebUi, d: ContextBreakdown | null): HTMLElemen
   head.appendChild(ui.h('div', 'cx-title', S.ctxUsage));
   const total = ui.h('div', 'cx-total');
   total.appendChild(ui.h('b', null, `${d.countedTokens > 0 ? '' : '~'}${ui.fmt.count(d.total)}`));
-  total.appendChild(ui.h('span', null, d.maxTokens === null ? ' tok' : ` / ${ui.fmt.count(d.maxTokens)} tok`));
+  total.appendChild(ui.h('span', null, d.maxTokens === null ? ` ${COMMON.tokens}` : ` / ${ui.fmt.count(d.maxTokens)} ${COMMON.tokens}`));
   head.appendChild(total);
   box.appendChild(head);
   box.appendChild(

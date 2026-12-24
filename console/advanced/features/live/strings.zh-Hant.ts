@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   netConnecting: '連線中…',
   netOnline: '已連線',
   todayCost: (amount: string) => `今日 ${amount}`,
-  todayCostTitle: (calls: number) => `今天 ${calls} 次模型呼叫，點擊查看用量與成本`,
+  todayCostTitle: (calls: number) => `今天 ${calls} 次模型呼叫`,
   netOffline: '已中斷連線',
   composerLabel: '控制台訊息輸入',
   composerPlaceholder: '輸入訊息…',
@@ -20,12 +20,12 @@ export const S: Partial<typeof en> = {
   exportFailed: '無法取得診斷包',
   exportConfirmTitle: '匯出診斷包',
   exportConfirmBody: '診斷包包含對話、提示詞、事件、工具呼叫、用量和執行日誌。設定裡的金鑰已遮蔽，其餘內容原樣寫出。分享前請檢查其中的私人資訊。',
-  composerFork: '正在查看背景工作階段；這裡發出的訊息仍送到主工作階段',
-  composerNoProvider: '目前模型供應商無法使用，請前往「模型供應商」頁設定',
+  composerFork: '正在查看背景會話；這裡發出的訊息仍送到主會話',
+  composerNoProvider: "目前模型供應商無法使用，請前往「模型供應商」頁設定",
   composerQueued: '控制台通道正在重新連線，訊息已排入佇列',
   emptyConnecting: '連線除錯通道中…',
   ctxTitle: (total: string, max: string | null) =>
-    `上下文 ${total}${max !== null ? ` / ${max}` : ''} tok · 點擊查看分類`,
+    `上下文 ${total}${max !== null ? ` / ${max}` : ''} token`,
   ctxWaiting: '等待上下文資料',
   sessionResetNote: 'SESSION 已截斷重建',
   debugUnavailable: '除錯通道無法使用',
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'main 本次執行所有呼叫的快取命中率',
   chipBatchesPre: '累計 ',
   chipBatchesPost: ' 批',
-  chipPaused: '⏸ 已暫停',
+  chipPaused: '已暫停',
   chipBehind: (n: number) => `待投遞 ${n}`,
-  chipScheduleBlocked: '◷ 投遞扣留中',
+  chipScheduleBlocked: '投遞扣留中',
   chipTruncating: '截斷中',
   chipOnline: '在線 ',
   phaseDelivering: '正在把事件寫入上下文',
@@ -57,17 +57,17 @@ export const S: Partial<typeof en> = {
   phaseRunning: (names: string) => `執行中：${names}`,
 
   // fork.ts
-  mainLabel: '主 session',
-  forkViewing: '◉ 正在查看背景工作階段 ',
+  mainLabel: '主會話',
+  forkViewing: "正在查看背景會話 ",
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} 則 · ~${tok} tok · ` + (ended ? '已結束（定格）' : `未結束（每 ${sec} 秒重新整理）`),
-  forkReadOnly: '此檢視唯讀，輸入框發出的訊息仍送到主工作階段。',
-  forkBack: '⏎ 返回主 session',
-  forkEmpty: '（這個 session 還沒有訊息）',
-  forkFetchFailed: (msg: string) => `(擷取失敗: ${msg})`,
+    ` · ${count} 則 · ~${tok} token · ` + (ended ? '已結束（定格）' : `未結束（每 ${sec} 秒重新整理）`),
+  forkReadOnly: '此檢視唯讀，輸入框發出的訊息仍送到主會話。',
+  forkBack: '返回主會話',
+  forkEmpty: '（這個會話還沒有訊息）',
+  forkFetchFailed: (msg: string) => `（擷取失敗：${msg}）`,
 
   // sessions.ts
-  sessionBandTitle: 'Session 本次執行累計用量',
+  sessionBandTitle: '會話本次執行的累計用量',
   sessionCache: (pct: string) => `快取${pct}`,
   sessionCardTitle: (
     label: string,
@@ -84,7 +84,7 @@ export const S: Partial<typeof en> = {
 
   // timeline.ts
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} 字`,
-  ordinalTitle: (index: number) => `session 第 ${index} 條 Item`,
+  ordinalTitle: (index: number) => `會話第 ${index} 條 Item`,
   userGlyphTitle: 'user 訊息',
   empty: '（空）',
   visibleReasoning: (n: number) => `可見思考 ${n} 字`,
@@ -97,7 +97,7 @@ export const S: Partial<typeof en> = {
   rawItems: '原始 Item',
   headStart: '合成開頭 · 不寫入磁碟',
   headEnd: '合成開頭 · 結束',
-  sessionEmpty: 'session 為空',
+  sessionEmpty: '會話為空',
 
   // context.ts
   groupPrefix: '系統前綴',
@@ -125,7 +125,7 @@ export const S: Partial<typeof en> = {
   footSchemaB: '工具表 schema',
   footSchemaPost: ' 作為 tools 參數隨每次呼叫傳送，與訊息分開計算。',
   footStrippedPre: '歷史思維鏈已捨棄約 ',
-  footStrippedPost: ' tok，不傳送。',
+  footStrippedPost: " token，不傳送。",
   footHardPre: '越過 ',
   footHardPost: '（模型輸入上限：上下文視窗減去輸出預留）由 core 強制交接。',
   footSoftPre: 'Persona 軟閾值：',

@@ -9,6 +9,7 @@ import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { LANGUAGE } from '../../base/language.ts';
 import { motionLevel, motionTiming } from '../../base/motion.ts';
 import { groundColor } from './chart.ts';
+import { S as COMMON } from '../../base/ui/strings.ts';
 import { S } from './strings.ts';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import type { UsageTip } from './tooltip.ts';
@@ -171,7 +172,7 @@ export function renderActivity(deps: ActivityDeps, daily: readonly UsageDailyTok
     raise(cell);
     if (!cell) { tip.hide(); return; }
     const value = consoleFormat.count(Number(cell.dataset.value));
-    tip.show(`<div class="tt-h">${cell.dataset.day}</div><div class="tt-tot">${value} token</div>`, cell.dataset.day!);
+    tip.show(`<div class="tt-h">${cell.dataset.day}</div><div class="tt-tot">${value} ${COMMON.tokens}</div>`, cell.dataset.day!);
     tip.move(ev);
   };
   grid.addEventListener('mousemove', point);

@@ -18,9 +18,6 @@ export const S: Partial<typeof en> = {
   subConfig: 'Configuration',
   configEmpty: "Le Core n'a aucun réglage ajustable.",
   netOffline: "Diagnostic en direct déconnecté ; reconnexion…",
-
-  // events.ts
-  eventsDesc: "Enregistrements d'événements, consultables par l'agent.",
   allSources: 'Toutes les sources',
   sourceTitle: 'Filtrer par source. Les choix proviennent des événements chargés.',
   showArchive: "Afficher l'archive brute",
@@ -48,9 +45,9 @@ export const S: Partial<typeof en> = {
   sessionsDesc: "Utilisation des tokens et succès de cache de chaque session dans ce processus. Les compteurs repartent de zéro au redémarrage, et seules les 8 dernières sessions temporaires terminées sont conservées. Pour l'historique entre redémarrages, voir « Utilisation et coûts ».",
   sesHeadStatus: 'État',
   sesHeadCalls: 'Appels',
-  sesHeadInput: 'tok entrée',
+  sesHeadInput: 'Tokens d’entrée',
   sesHeadCache: 'Succès de cache',
-  sesHeadOutput: 'tok sortie',
+  sesHeadOutput: 'Tokens de sortie',
   sesHeadMsgs: 'Messages',
   noSessions: "Aucune session pour l'instant",
   running: 'non terminée',

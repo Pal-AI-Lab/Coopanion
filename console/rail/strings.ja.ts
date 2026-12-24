@@ -12,9 +12,7 @@ export const S: Partial<typeof en> = {
   finishing: 'シャットダウン中…',
   shutdownTitle: 'シャットダウン',
   shutdownBody: 'プロセスが終了し、接続が切断されます。',
-  confirmShutdownTitle: '⚠ シャットダウン',
-  confirmShutdownAgainTitle: '⚠⚠ シャットダウンしますか？',
-  confirmShutdownAgainBody: '実行を停止してプロセスを終了しますか？',
+  confirmShutdownTitle: 'シャットダウンしますか？',
   stepIncomplete: '未完了',
   doneShutdown: 'シャットダウン完了',
   resultLocalIncomplete: 'ローカルのシャットダウン手順が一部完了していません',
@@ -24,7 +22,7 @@ export const S: Partial<typeof en> = {
   noReceipt: (msg: string) =>
     `シャットダウンの結果を受信できませんでした（${msg}）。プロセスは既に終了している可能性があります。`,
   docTitle: (name: string) => `設定 · ${name}`,
-  renameTitle: 'クリックして名前を変更',
+  renameTitle: '名前を変更',
   renameFailed: (msg: string) => `表示名を保存できませんでした：${msg}`,
   // avatar.ts
   changeAvatar: 'Coo のアバターを変更',

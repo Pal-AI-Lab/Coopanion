@@ -2,8 +2,9 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   retry: '再試行',
-  nextPage: '次へ ›',
-  prevPage: '‹ 前へ',
+  nextPage: '次へ',
+  prevPage: '前へ',
+  tokens: 'token',
   perPage: '1 ページの表示数',
   jumpBottom: '↓ 一番下へ',
   loading: '読み込み中…',
@@ -41,7 +42,7 @@ export const S: Partial<typeof en> = {
   unsavedTitle: '保存していない変更があります',
   confirm: '確認',
   gotIt: '了解',
-  close: '✕ 閉じる (Esc)',
+  close: '閉じる',
   tooManyImages: (max: number) => `1 件のメッセージに添付できる画像は最大 ${max} 枚です`,
   messageInput: 'メッセージ入力',
   typeMessage: 'メッセージを入力…',

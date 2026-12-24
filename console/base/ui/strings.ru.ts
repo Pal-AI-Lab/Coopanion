@@ -2,8 +2,9 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   retry: 'Повторить',
-  nextPage: 'Далее ›',
-  prevPage: '‹ Назад',
+  nextPage: 'Далее',
+  prevPage: 'Назад',
+  tokens: 'token',
   perPage: 'На странице',
   jumpBottom: '↓ Вниз',
   loading: 'Загрузка…',
@@ -41,7 +42,7 @@ export const S: Partial<typeof en> = {
   unsavedTitle: 'Несохранённые изменения',
   confirm: 'Подтвердить',
   gotIt: 'Понятно',
-  close: '✕ Закрыть (Esc)',
+  close: 'Закрыть',
   tooManyImages: (max: number) => `Максимум изображений в одном сообщении: ${max}`,
   messageInput: 'Ввод сообщения',
   typeMessage: 'Введите сообщение…',

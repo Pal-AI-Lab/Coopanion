@@ -14,6 +14,7 @@ const zh = {
   button: "清空对话并重开",
   title: "清空当前对话并重开？",
   body: "将先保存本页修改，再清空 Coo 当前对话的上下文，使用更新后的系统提示词重新开始。清空无法撤销；Memory 和人设保留。",
+  hint: "保存修改并清空当前对话，无法撤销",
   clearing: "正在开始新对话…",
   cleared: "已开始新对话",
   // release.ts
@@ -33,6 +34,7 @@ export const en: typeof zh = {
   button: "Clear conversation and restart",
   title: "Clear the current conversation and restart?",
   body: "Save edits on this page, then clear Coo’s current conversation context and restart with the updated system prompt. Clearing cannot be undone. Memory and persona are kept.",
+  hint: "Saves edits and clears the current conversation; cannot be undone",
   clearing: "Starting a new conversation…",
   cleared: "New conversation started",
   // release.ts

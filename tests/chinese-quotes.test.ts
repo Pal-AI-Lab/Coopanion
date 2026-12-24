@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
 
-const tables = execFileSync('git', ['ls-files', 'app/i18n', 'core/i18n', 'console', 'packages/*/src', 'packages/*/web/i18n', 'shared'], { encoding: 'utf8' })
+const tables = execFileSync('git', ['ls-files', 'app/i18n', 'core/i18n', 'console', 'packages/*/src/*', 'packages/*/web/i18n/*', 'shared'], { encoding: 'utf8' })
   .split('\n').filter((file) => /(\/strings|\/strings\.zh-Hant|\/i18n\/zh(-Hant)?)\.(ts|js|cjs)$/.test(file));
 
 /** The string literals and template pieces of a file that hold one of `marks`. */

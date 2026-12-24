@@ -44,8 +44,8 @@ export default {
   'action.voiceAlways': '自動收音',
   'action.voiceKey': '按鍵收音',
   'action.roam': '走動：{name} · 點一下換成「{next}」',
-  'action.themeDark': '夜間模式：已開啟 · 點一下關閉',
-  'action.themeLight': '夜間模式：已關閉 · 點一下開啟',
+  'action.themeDark': '深色模式：已開啟 · 點一下關閉',
+  'action.themeLight': '深色模式：已關閉 · 點一下開啟',
   'action.soundOn': '音效：已開啟 · 點一下關閉',
   'action.soundOff': '音效：已關閉 · 點一下開啟',
   'action.size': '大小：{pct}%',
@@ -66,8 +66,8 @@ export default {
   'menu.resume': '繼續',
   'menu.pause': '暫停',
   'menu.settings': '開啟設定',
-  'theme.toLight': '切到白天模式',
-  'theme.toDark': '切到夜間模式',
+  'theme.toLight': '切到淺色模式',
+  'theme.toDark': '切到深色模式',
 
   // the tray icon's menu while the pet window runs on its own
   'host.show': '顯示桌寵',

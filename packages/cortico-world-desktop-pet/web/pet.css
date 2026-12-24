@@ -9,7 +9,6 @@
   --accent:#00A870;
   --skin-ink:#1B1626; --skin-eye:#00A870;
   --wall:#E8E6EE; --dot:#CFCBD9; --shadow:rgba(27,22,38,.12); --shadow-soft:var(--shadow); --shadow-strong:rgba(27,22,38,.34);
-  --sheen-top:rgba(255,255,255,.6); --sheen-bottom:rgba(27,22,38,.035);
   --said-bg:#E6E9E7; --said-ink:#1F2221;
   --blush:#FF8FA8; --tear:#5AAEF0; --anger:#E5484D; --heart:#F0567A; --dust:#A39DB0;
   /* paused, as the settings window's rail shows it */
@@ -22,7 +21,7 @@
     --accent:#2FD59B;
     --skin-ink:#FFFFFF; --skin-eye:#2FD59B;
     --wall:#10151C; --dot:#232B37; --shadow:rgba(0,0,0,.32); --shadow-strong:rgba(0,0,0,.6);
-    --sheen-top:rgba(255,255,255,.09); --sheen-bottom:rgba(0,0,0,.16);
+    --sheen-top:.05; --sheen-bottom:.06;
     --said-bg:#2C3230; --said-ink:#E6EAE8;
     --blush:#FF7F9E; --tear:#6BBDF7; --anger:#FF6369; --heart:#FF6F93; --dust:#5B6472; --warn:#C4A372;
   }
@@ -33,23 +32,23 @@
   --accent:#2FD59B;
   --skin-ink:#FFFFFF; --skin-eye:#2FD59B;
   --wall:#10151C; --dot:#232B37; --shadow:rgba(0,0,0,.32); --shadow-strong:rgba(0,0,0,.6);
-  --sheen-top:rgba(255,255,255,.09); --sheen-bottom:rgba(0,0,0,.16);
+  --sheen-top:.05; --sheen-bottom:.06;
   --said-bg:#2C3230; --said-ink:#E6EAE8;
   --blush:#FF7F9E; --tear:#6BBDF7; --anger:#FF6369; --heart:#FF6F93; --dust:#5B6472; --warn:#C4A372;
 }
 /* the controls and bubbles drawn over the desktop are a little see-through, and the controls lit from above: a control's
    face lets the desktop show through while its ring and icon stay solid; a bubble is one flat colour and fades as a whole
-   (--bubble-alpha), so its tail, which covers the border where it joins, stays seamless. --sheen is the controls' light
-   from above, --lift their two-layer shadow.
+   (--bubble-alpha), so its tail, which covers the border where it joins, stays seamless. --lift is the controls'
+   two-layer shadow.
    --halo, the ring a pointed button gets, is a colour change: it stays at medium motion and comes at once at low. */
 :root{
   --glass:color-mix(in srgb, var(--surface) 90%, transparent);
-  --sheen:linear-gradient(180deg, var(--sheen-top), var(--sheen-bottom));
   --lift:0 1px 2px var(--shadow), 0 6px 16px var(--shadow);
   --halo:0 0 0 4px color-mix(in srgb, var(--skin-eye) 16%, transparent);
   --bubble-alpha:.94;
 }
 *{box-sizing:border-box}
+a, img{-webkit-user-drag:none}
 html,body{margin:0; height:100%; overflow:hidden}
 body{
   font-family:system-ui,-apple-system,"Segoe UI","Noto Sans",sans-serif;

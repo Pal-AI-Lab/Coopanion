@@ -2,6 +2,7 @@
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
+import { pageStep } from '../../../../shared/ui/page-step.ts';
 import { get, post, pickPath } from '../../../base/api.ts';
 import { icon, brandMark, cooFigure, COO_FACE_NAMES, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { dialogEnvironment, notice } from '../../../base/ui/index.ts';
@@ -773,9 +774,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * known yet (a list read page by page): then only the page shows, and 下一页 stays on. Returns 下一页.
    */
   function pageButtons(node: HTMLElement, page: number, last: number | undefined, change: (page: number) => void): HTMLButtonElement {
-    const prev = ui.button(COMMON.prevPage, { onClick: () => change(page - 1) }); prev.disabled = page === 0;
-    const next = ui.button(COMMON.nextPage, { onClick: () => change(page + 1) }); next.disabled = page === last;
-    node.append(prev, ui.h('span', '', last === undefined ? String(page + 1) : S.pageOf(page + 1, last + 1)), next);
+    const prev = pageStep(ui.button(COMMON.prevPage, { onClick: () => change(page - 1) }), 'prev'); prev.disabled = page === 0;
+    const next = pageStep(ui.button(COMMON.nextPage, { onClick: () => change(page + 1) }), 'next'); next.disabled = page === last;
+    node.append(prev, ui.h('span', 'page-of', last === undefined ? String(page + 1) : S.pageOf(page + 1, last + 1)), next);
     return next;
   }
   /** 包文档按 name@version 缓存,失败的也留着:registry 连不上时翻页、筛选不会反复重发。 */
@@ -1313,8 +1314,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       status.append(ui.h('span', 'navdot warn'), word);
       const handle = ui.drawer(S.githubLoginTitle, box);
       const card = box.closest('.modalcard'); card?.classList.add('extension-login-card');
-      const close = card?.querySelector<HTMLButtonElement>('.modalhead .btn');
-      if (close) { const label = (close.textContent ?? '').replace(/^✕\s*/, ''); close.replaceChildren(icon(doc, 'close')); close.classList.add('extension-icon-button'); close.setAttribute('aria-label', label); attachHint(close, label); }
       /** 走一次登录：登上返回 true，对话框关掉返回 false，出错、过期时返回原因。 */
       const attempt = async (): Promise<boolean | string> => {
         word.textContent = S.githubRequesting;
@@ -1766,7 +1765,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const arrange: ArrangeOptions = { filter: state.filter, tagLabel, sort: state.sort, trend: currentTrend(), hideInstalled: state.installation === 'available', page: state.page, pageSize: pageSize(), tags: state.tags, officialOnly: state.officialOnly, certifiedOnly: state.certifiedOnly, newOnly: state.newOnly, platform: state.platform, ...advancedFilters(state) };
     const result = arrangeHits(hits, arrange); if (state.fetched) state.page = result.page;
     if (result.matched) emptyFace = undefined;
-    if (clearButton) clearButton.disabled = !filtersActive(state);
+    if (clearButton) { clearButton.disabled = !filtersActive(state); clearButton.setAttribute('aria-description', clearButton.disabled ? S.noFilters : ''); }
     if (licenseList) licenseList.replaceChildren(...[...new Set(hits.map(h => h.license).filter(Boolean))].sort().map(value => { const option = ui.h('option') as HTMLOptionElement; option.value = value!; return option; }));
     renderTagBar(hits, unexcluded);
     renderActive(state, exclusions.length ? arrangeHits(unexcluded, { ...arrange, page: 0, pageSize: 1 }).matched - result.matched : 0);
@@ -2019,7 +2018,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     message(owner, 'registry', S.registryHelp);
     const button: Anchor = () => panel.querySelector('.extension-registry .btn');
     if (registrySetting.registryError) controlProblem('registry', button, registrySetting.registryError);
-    else if (registrySetting.registry) problems.show(button, S.registrySaved(registrySetting.registry), 'ok');
     void checkUpdates(); void search(owner);
   }
   /** The risk (warning-style) tags the index gives a package that the market lists. */
@@ -2640,9 +2638,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       }
       // The toolbar's secondary actions are icons with name tags, so the row fits beside the search field.
       const refresh = filters.lastElementChild as HTMLButtonElement;
-      for (const [button, mark, label] of [[toggle, 'sidebar', S.filterSidebar], [clear, 'close', S.clearFilters], [refresh, 'refresh', S.refresh.replace(/^↻\s*/, '')]] as const) {
+      for (const [button, mark, label] of [[toggle, 'sidebar', S.filterSidebar], [clear, 'close', S.clearFilters], [refresh, 'refresh', S.refresh]] as const) {
         button.className = 'world-catalog-toggle'; button.replaceChildren(icon(doc, mark));
-        button.setAttribute('aria-label', label); attachHint(button, label);
+        button.setAttribute('aria-label', label); attachHint(button, () => (button === clear && clear.disabled ? S.noFilters : label));
       }
       clear.classList.add('extension-clear');
       refreshControl = refresh; refresh.classList.toggle('is-spinning', refreshing > 0);

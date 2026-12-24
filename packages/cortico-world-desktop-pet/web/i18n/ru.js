@@ -44,8 +44,8 @@ export default {
   'action.voiceAlways': 'слушаю всё время',
   'action.voiceKey': 'по клавише',
   'action.roam': 'Активность: {name} · нажмите, чтобы выбрать «{next}»',
-  'action.themeDark': 'Ночной режим: вкл. · нажмите, чтобы выключить',
-  'action.themeLight': 'Ночной режим: выкл. · нажмите, чтобы включить',
+  'action.themeDark': 'Тёмный режим: вкл. · нажмите, чтобы выключить',
+  'action.themeLight': 'Тёмный режим: выкл. · нажмите, чтобы включить',
   'action.soundOn': 'Звуки: вкл. · нажмите, чтобы выключить',
   'action.soundOff': 'Звуки: выкл. · нажмите, чтобы включить',
   'action.size': 'Размер: {pct} %',
@@ -66,8 +66,8 @@ export default {
   'menu.resume': 'Продолжить',
   'menu.pause': 'Пауза',
   'menu.settings': 'Открыть настройки',
-  'theme.toLight': 'Включить дневной режим',
-  'theme.toDark': 'Включить ночной режим',
+  'theme.toLight': 'Включить светлый режим',
+  'theme.toDark': 'Включить тёмный режим',
 
   // the tray icon's menu while the pet window runs on its own
   'host.show': 'Показать питомца',

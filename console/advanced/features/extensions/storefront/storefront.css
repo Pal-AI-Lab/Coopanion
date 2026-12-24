@@ -237,7 +237,7 @@
 :is(.sf-category,.world-catalog-categories .btn)[data-tone=peach]{--sf-tone-bg:#f8e7da;--sf-tone-1:#ffe2cf;--sf-tone-2:#f09a6c;--sf-tone-3:#c25a2c}
 :is(.sf-category,.world-catalog-categories .btn)[data-tone=yellow]{--sf-tone-bg:#f7f0d6;--sf-tone-1:#fdf2c6;--sf-tone-2:#ebc75a;--sf-tone-3:#a87f12}
 :root[data-color-mode="dark"] .sf-category[data-tone]{--sf-tone-bg:color-mix(in srgb,var(--sf-tone-2) 15%,var(--sheet))}
-.sf-category-art{position:relative;display:block;aspect-ratio:5/3;overflow:hidden;border-radius:var(--radius-lg);background:var(--sf-tone-bg);box-shadow:inset 0 1px 0 rgb(255 255 255/.5),inset 0 0 0 .5px color-mix(in srgb,var(--sf-tone-3) 12%,transparent);transition:transform var(--motion-base) var(--motion-out),box-shadow var(--motion-base) var(--motion-out)}
+.sf-category-art{position:relative;display:block;aspect-ratio:5/3;overflow:hidden;border-radius:var(--radius-lg);background:var(--sf-tone-bg);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--sf-tone-3) 12%,transparent);transition:transform var(--motion-base) var(--motion-out),box-shadow var(--motion-base) var(--motion-out)}
 :root[data-color-mode="dark"] .sf-category-art{box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--sf-tone-2) 22%,transparent)}
 .sf-category-art svg{position:absolute;inset:0;display:block;width:100%;height:100%;isolation:isolate;transform-origin:50% 50%;transition:transform var(--motion-slow) var(--motion-out)}
 /* 构成的颜色：浅、中、深三色和白；叠印(x)用正片叠底，交叠处自然变深；细线和点阵是辅助的构成线 */

@@ -178,7 +178,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
           resetBtn.hidden = false;
         }
         dirty.set(doc.title, false);
-        state.textContent = S.savedResult(out?.result ?? S.saved);
+        state.textContent = S.afterReload;
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);

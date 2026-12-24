@@ -20,6 +20,7 @@ export const S: Partial<typeof en> = {
   petTitle: '我的桌寵',
   petShown: '在桌面上',
   petHidden: '已隱藏',
+  petHiddenAlready: '桌寵已隱藏',
   showPet: '在桌面顯示',
   dress: '裝扮',
   guide: '使用導覽',

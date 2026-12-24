@@ -1,4 +1,5 @@
 import { errText } from '../../../../shared/ui/errors.ts';
+import { pageStep } from '../../../../shared/ui/page-step.ts';
 import { actionProblem, readFeedback } from '../../../../shared/ui/problem.ts';
 /**
  * The `alarms` console panel: the alarms Coo has set for itself, soonest first, each with a button that
@@ -92,11 +93,11 @@ export const alarmsPanel: WebUiPanel = {
       list.replaceChildren(...slice.map((alarm) => row(alarm, at)));
       pager.append(ui.h('span', 'coo-alarm-dim', t.shown(from + 1, from + slice.length, matches.length)), ui.h('span', 'grow'));
       if (pages > 1) {
-        const prev = ui.button(t.prevPage, { size: 'sm', onClick: () => { page -= 1; paint(); } });
-        const next = ui.button(t.nextPage, { size: 'sm', onClick: () => { page += 1; paint(); } });
+        const prev = pageStep(ui.button(t.prevPage, { size: 'sm', onClick: () => { page -= 1; paint(); } }), 'prev');
+        const next = pageStep(ui.button(t.nextPage, { size: 'sm', onClick: () => { page += 1; paint(); } }), 'next');
         prev.disabled = page === 0;
         next.disabled = page === pages - 1;
-        pager.append(prev, ui.h('span', 'coo-alarm-pageof', t.pageOf(page + 1, pages)), next);
+        pager.append(prev, ui.h('span', 'page-of', t.pageOf(page + 1, pages)), next);
       }
     };
     const row = (alarm: Alarm, at: ReturnType<typeof clock>) => {

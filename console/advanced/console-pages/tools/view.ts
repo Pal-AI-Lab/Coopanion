@@ -97,9 +97,7 @@ function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
   const card = ui.h('details', 'tool-schema-card');
   const summary = ui.h('summary', 'tool-schema-summary');
   const rows = schemaParameterRows(schema.parameters);
-  // a name too long for its column ends in an ellipsis (styles.css); the pointer on it shows it whole
   const title = ui.h('span', 'tool-schema-title', schema.name);
-  title.title = schema.name;
   summary.append(
     title,
     ui.h('span', 'tool-schema-short', schema.description || S.noDescription),
@@ -165,9 +163,9 @@ export interface ToolsView {
 export function createToolsView(ui: WebUi): ToolsView {
   const sheet = ui.sheet({
     title: S.toolsTitle,
-    desc: S.toolsDesc,
   });
   const bar = ui.rowbar();
+  bar.classList.add('is-under-title');
   bar.classList.add('schema-toolbar');
   const search = ui.input({
     type: 'search',

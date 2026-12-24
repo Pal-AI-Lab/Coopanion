@@ -18,9 +18,6 @@ export const S: Partial<typeof en> = {
   subConfig: 'Configuración',
   configEmpty: 'Core no tiene ajustes configurables.',
   netOffline: "Diagnóstico en vivo desconectado; reconectando…",
-
-  // events.ts
-  eventsDesc: 'Registros de eventos que el agente puede consultar.',
   allSources: 'Todas las fuentes',
   sourceTitle: 'Filtra por fuente. Las opciones vienen de los eventos cargados.',
   showArchive: 'Mostrar archivo sin procesar',
@@ -48,9 +45,9 @@ export const S: Partial<typeof en> = {
   sessionsDesc: 'Uso de tokens y aciertos de caché de cada sesión en este proceso. Los conteos vuelven a cero al reiniciar y solo se conservan las 8 sesiones temporales terminadas más recientes. Para el historial entre reinicios, consulta “Uso y costo”.',
   sesHeadStatus: 'Estado',
   sesHeadCalls: 'Llamadas',
-  sesHeadInput: 'tok de entrada',
+  sesHeadInput: 'Tokens de entrada',
   sesHeadCache: 'Aciertos de caché',
-  sesHeadOutput: 'tok de salida',
+  sesHeadOutput: 'Tokens de salida',
   sesHeadMsgs: 'Mensajes',
   noSessions: 'Aún no hay sesiones',
   running: 'sin terminar',

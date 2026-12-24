@@ -7,6 +7,7 @@
 @import "../packages/cortico-world-desktop-pet/web/slider.css";
 @import "../packages/cortico-world-desktop-pet/web/colour-picker.css";
 @import "../shared/ui/setting-row.css";
+@import "../shared/ui/page-step.css";
 @import "../shared/ui/problem.css";
 @import "../shared/ui/modal.css";
 @import "../packages/cortico-world-desktop-pet/src/webui/dress-dialog.css";
@@ -113,12 +114,13 @@
     --section-gap: 28px;
     --text-detail: 13px;
   }
-  :root[data-color-mode="dark"] { --overlay: rgb(0 0 0 / .56); }
+  :root[data-color-mode="dark"] { --overlay: rgb(0 0 0 / .56); --sheen-top: .05; --sheen-bottom: .06; }
   /* --sans 以简体中文字体打头;日文、繁体中文、韩文换成各自的字体,汉字字形才对 */
   :root:lang(ja) { --sans: -apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", sans-serif; }
   :root:lang(zh-Hant) { --sans: -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif; }
   :root:lang(ko) { --sans: -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif; }
   * { box-sizing: border-box; }
+  a, img { -webkit-user-drag: none; }
   html, body { height: 100%; }
   body {
     margin: 0; background: var(--paper); color: var(--ink);
@@ -217,8 +219,7 @@
     list-style: none; cursor: pointer; user-select: none;
   }
   details.sheet.fold > summary::-webkit-details-marker { display: none; }
-  details.sheet.fold > summary::after { content: '＋'; flex: none; width: 16px; margin-left: auto; text-align: center; color: var(--ink-dim); font: 13px/1 var(--mono); }
-  details.sheet.fold[open] > summary::after { content: '−'; }
+  details.sheet.fold > summary::after { align-self: center; margin-left: auto; }
   details.sheet.fold > summary:hover:not(:has(.segwrap:hover)) h3 { color: var(--accent); }
   details.sheet.fold > summary h3 { margin: 0; }
   details.sheet.fold .foldnote { margin-left: auto; font: var(--text-detail)/1.5 var(--sans); color: var(--ink-soft); }
@@ -285,6 +286,8 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .chip { font: 12px/1 var(--sans); color: var(--ink-soft); background: var(--sheet-2); border: 1px solid var(--line); border-radius: var(--radius-full); padding: 6px 12px; white-space: nowrap; }
   .chip b { color: var(--ink); font-weight: 600; }
+  .chip:has(> .icon) { display: inline-flex; align-items: center; gap: 4px; }
+  .chip > .icon { width: 12px; height: 12px; }
   .chip.warnc { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
   .chip.dreamc { color: var(--violet); border-color: color-mix(in srgb, var(--violet) 45%, transparent); }
   .sesscards { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-left: auto; }
@@ -349,6 +352,7 @@
     padding: 10px 16px; margin-bottom: 6px; color: var(--violet); font-size: 13px;
   }
   .forkbanner b { color: var(--ink); }
+  .forkbanner > span > .icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
   .forkbanner .meta2 { color: var(--ink-dim); }
 
   .anim-in { animation: rise-in var(--motion-base) var(--motion-out); }
@@ -356,8 +360,13 @@
   @keyframes slidein { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
   /* 整行是折叠按钮的头:不带按钮自己的样子 */
   .fold-bare { width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .chev { display: inline-block; transition: transform var(--motion-base); color: var(--ink-dim); font-size: 10px; }
-  .chev.up { transform: rotate(180deg); }
+  /* what folds: a chevron to the right while closed, down while open */
+  :is(.chev, .toolgroup-sign), details.sheet.fold > summary::after, .tool-schema-summary::before, .extension-releases > summary::after {
+    content: ''; display: inline-block; flex: none; width: 6px; height: 6px; margin: 0 4px; color: var(--ink-dim);
+    border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--motion-fast);
+  }
+  .open > .chev, .open > .fold-head > .chev, .toolgroup:not(.is-collapsed) .toolgroup-sign, .world-group:not(.is-collapsed) .chev, [aria-expanded="true"] > .chev,
+  details.sheet.fold[open] > summary::after, .extension-releases[open] > summary::after, .tool-schema-card[open] > .tool-schema-summary::before { transform: translateY(-1px) rotate(45deg); }
 
   .tcard { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px 16px; }
   .badge { display: inline-block; font: 11px/1 var(--mono); letter-spacing: .06em; padding: 4px 8px; border-radius: var(--radius-sm); border: 1px solid var(--line-2); color: var(--ink-soft); flex: none; }
@@ -378,7 +387,6 @@
   .gcol.r { align-items: flex-end; }
   .ghead { display: flex; align-items: center; gap: 8px; min-height: 32px; min-width: 0; }
   .ghead .headtxt { color: var(--ink-dim); font-size: 12px; }
-  .ordinal { cursor: help; }
 
   .kv { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-sm); border: 1px solid var(--kv-line); font: 11px/1 var(--mono); letter-spacing: .06em; min-width: 0; }
   .kv-k { color: var(--kv-line); flex: none; }
@@ -496,8 +504,7 @@
     gap: 12px; align-items: center; padding: 10px 12px; cursor: pointer; list-style: none;
   }
   .tool-schema-summary::-webkit-details-marker { display: none; }
-  .tool-schema-summary::before { content: '＋'; grid-column: 1; grid-row: 1; width: 18px; color: var(--ink-dim); font: 14px var(--mono); }
-  .tool-schema-card[open] > .tool-schema-summary::before { content: '−'; }
+  .tool-schema-summary::before { grid-column: 1; grid-row: 1; }
   .tool-schema-title { grid-column: 1; grid-row: 1; min-width: 0; padding-left: 24px; color: var(--ink); font: 600 13px/1.5 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tool-schema-short {
     grid-column: 2; color: var(--ink-soft); font-size: 12px; line-height: 1.5;
@@ -545,7 +552,7 @@
   .pathfield { display: grid; gap: 6px; width: 100%; min-width: 0; }
   .pathfield-controls { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .pathfield-controls input.field { flex: 1; width: auto; min-width: 0; }
-  .btn.pathpick { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .btn.pathpick { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .pathpick .icon { width: 16px; height: 16px; flex: none; }
   .pathfield-meta { display: flex; align-items: center; gap: 6px 10px; min-width: 0; flex-wrap: wrap; font-size: 11px; line-height: 1.5; }
   .pathrecommended { min-width: 0; color: var(--ink-dim); overflow-wrap: anywhere; }
@@ -556,6 +563,8 @@
   .segwrap { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--radius-md); overflow: hidden; }
   .seg { background: var(--sheet); border: none; border-right: 1px solid var(--line-2); color: var(--ink-soft); font: 13px var(--sans); padding: 6px 12px; cursor: pointer; }
   .seg:last-child { border-right: none; }
+  .seg:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
+  .seg > .icon { width: 14px; height: 14px; }
   .seg.active { background: var(--accent); color: #fff; }
   .seg:hover:not(.active) { background: var(--hover); }
 
@@ -973,6 +982,7 @@
     padding-top: 0;
     border-top: 0;
   }
+  .sheetbody > .rowbar.is-under-title { margin-top: 12px; }
   .sheetbody > .rowbar:last-child,
   .foldbody > .rowbar:last-child { margin-bottom: 0; }
   /* 为无自有间距的相邻卡片内容补间距；已有间距的标题、操作行和列表行除外。 */
@@ -1322,8 +1332,8 @@
 .extension-catalog-restart{display:flex;align-items:center;gap:12px;flex:none;margin-bottom:12px}
 .extension-catalog-restart:not(:has(.extension-restart:not([hidden]),.msgline:not(:empty))){display:none}
 .connection-hub{display:grid;flex:1;min-height:0;grid-template-columns:minmax(210px,280px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:24px}
-.connection-index{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;padding:0 4px}
-/* The padding holds a selected card's outline (3px outside it), lifted 1px more on hover. */
+.connection-index{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;margin-left:-4px}
+/* 4px of room on each side, given back on the left by the column's margin, for a focus ring and a card lifted on hover. */
 .connection-cards{position:relative;overflow-anchor:none;display:grid;align-content:start;grid-auto-rows:max-content;flex:1;min-height:0;gap:12px;padding:4px 4px 32px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable}
 /* White cards with a quiet border, as the World list's rows. */
 .connection-card{min-width:0;border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px;background:var(--sheet);cursor:pointer;transition:background var(--motion-fast),border-color var(--motion-fast),box-shadow var(--motion-base),transform var(--motion-base) var(--motion-out)}
@@ -1331,12 +1341,12 @@
 .connection-card:hover:not(.is-dragging,.drag-copy){border-color:var(--line-strong);box-shadow:var(--shadow-2);transform:translateY(-2px)}
 :where(:root[data-motion="low"]) {.connection-card:hover{transform:none}}
 .connection-card.is-active{border-color:var(--accent);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 14%,transparent)}
-.connection-card.is-selected{background:color-mix(in srgb,var(--ink) 4%,var(--sheet));outline:2px solid var(--ink-dim);outline-offset:1px}
+.connection-card.is-selected{background:color-mix(in srgb,var(--ink) 4%,var(--sheet));outline:2px solid var(--ink-dim);outline-offset:-3px}
 /* A dragged card leaves an empty place where it would land, and its copy follows the pointer. */
 .connection-card.is-dragging{border-style:dashed;border-color:var(--line-strong);background:transparent;box-shadow:none;outline:none}
 .connection-card.is-dragging>*{visibility:hidden}
 /* Specific enough to win over the card's own position:relative further down. */
-.connection-cards>.connection-card.drag-copy{position:absolute;left:3px;margin:0;transform:none;box-shadow:var(--ring-line), var(--shadow-3);transition:none}
+.connection-cards>.connection-card.drag-copy{position:absolute;left:4px;margin:0;transform:none;box-shadow:var(--ring-line), var(--shadow-3);transition:none}
 .connection-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 2px more room above and below inside its clip, for accents and descenders in every script's font, without moving it */
 .connection-name{font:700 16px/1.3 var(--sans);padding-block:2px;margin-block:-2px}
@@ -1344,7 +1354,7 @@
 .connection-kind,.connection-model{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .connection-kind{font:12px/1.5 var(--sans);color:var(--ink-dim)}
 .connection-model{font:12px/1.5 var(--mono);color:var(--ink-soft)}
-.connection-detail{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;margin-right:calc(-1 * var(--provider-edge));padding:0 calc(4px + var(--provider-edge)) 0 4px;scroll-padding-bottom:84px}.connection-detail .sheet{margin-bottom:0}
+.connection-detail{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable;margin:0 calc(-1 * var(--provider-edge)) 0 -4px;padding:0 calc(var(--provider-edge) - 10px) 0 4px;scroll-padding-bottom:84px}.connection-detail .sheet{margin-bottom:0}
 .connection-identity+.connection-flow{margin-top:12px}
 .connection-flow{counter-reset:step}.connection-step{counter-increment:step;min-width:0}
 .connection-step>.sheet{padding:12px 0 12px;border-top:0}
@@ -1480,9 +1490,7 @@
 .toolgroup-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .toolgroup-head .gt { margin: 0; }
 .toolgroup-count { font-size: 13px; color: var(--ink-dim); }
-.toolgroup-sign::before { content: '−'; font: 16px/1 var(--mono); color: var(--ink-soft); }
-.toolgroup.is-collapsed .toolgroup-sign::before { content: '+'; }
-.toolgroup-head:hover .gt, .toolgroup-head:hover .toolgroup-sign::before { color: var(--ink); }
+.toolgroup-head:hover :is(.gt, .toolgroup-sign) { color: var(--ink); }
 .toolgroup-list { display: grid; gap: 8px; }
 .configview > .actionbar { justify-content: flex-start; margin-top: 0; padding-top: 10px; }
 .configview > .actionbar > .msgline.is-hint { color: var(--ink-dim); }
@@ -1502,8 +1510,8 @@
 /* 页内第一节贴着面板槽的上内边距（与其他页面页头下 24px 一致），节可以包在一两层容器里 */
 .panelslot > .sheet:is(:first-child, .read-feedback:empty:first-child + *), .panelslot > :first-child > .sheet:is(:first-child, .read-feedback:empty:first-child + *), .panelslot > :first-child > :first-child > .sheet:is(:first-child, .read-feedback:empty:first-child + *) { padding-top: 0; }
 
-/* 与下面的卡片同宽,同样留出滚动条的位置;内边距多 1px、外边距收回 1px,按钮的焦点框不被裁掉 */
-.connection-create { flex:none; margin:-1px -1px 12px; padding:4px; overflow:hidden; scrollbar-gutter:stable; }
+/* 与下面的卡片同宽,同样留出滚动条的位置 */
+.connection-create { flex:none; margin:-4px 0 12px; padding:4px; overflow:hidden; scrollbar-gutter:stable; }
 /* 新装或删除的供应商类型等重启:每个供应商的「供应商类型」下面都有这一行,样式同 World 的重启按钮 */
 .connection-restart { display:flex; align-items:center; gap:12px; margin-top:10px; }
 .connection-restart:not(:has(.extension-restart:not([hidden]))) { display:none; }
@@ -1513,7 +1521,7 @@
 .connection-restart-note, .connection-restart-status { font-size:12px; color:var(--ink-dim); }
 .connection-restart-status:empty { display:none; }
 .connection-restart:has(.connection-restart-status:not(:empty)) .connection-restart-note { display:none; }
-.connection-create > .btn { width:100%; }
+.connection-create > .btn { width:100%; justify-content:center; }
 .connection-card { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto 1fr; column-gap:12px; }
 /* 左列名字在上、类型和模型贴底;右列标记在上、复制删除贴底:两列底部对齐 */
 .connection-card > .connection-name { grid-column:1; grid-row:1; }
@@ -1568,7 +1576,8 @@ mark.extension-hit { color: inherit; background: color-mix(in srgb, var(--accent
 .extension-size { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
 .extension-size select { width: auto; min-width: 90px; }
 /* Spaced from the cards above as 运行诊断's pager is from its table: 10px, 32px tall. */
-.extension-pager { font-size: 12px; min-height: 32px; margin-top: 10px; }
+.extension-pager { align-items: center; font-size: 12px; line-height: 16px; min-height: 32px; margin-top: 10px; }
+.extension-pager > .muted { color: var(--ink-dim); }
 .extension-manual-actions { align-items: center; margin-top: 12px; gap: 10px; }
 .extension-install-help{display:grid}
 .extension-install-help>span{grid-area:1/1}
@@ -1585,8 +1594,6 @@ mark.extension-hit { color: inherit; background: color-mix(in srgb, var(--accent
 .extension-releases { position: relative; margin: 0; }
 .extension-releases > summary { display: flex; align-items: center; justify-content: center; gap: 8px; list-style: none; cursor: pointer; padding: 4px 0; font-size: 13px; color: var(--ink-soft); }
 .extension-releases > summary::-webkit-details-marker { display: none; }
-.extension-releases > summary::after { content: ''; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
-.extension-releases[open] > summary::after { transform: translateY(1px) rotate(-135deg); }
 .extension-releases > summary:hover { color: var(--accent); }
 .extension-releases[open] > summary { color: var(--accent); }
 /* 历史版本的下拉，和页签栏的购物车一样的浮窗：一行一个版本，左边版本号压日期，右边能装的是灰框小按钮，
@@ -1787,6 +1794,7 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-comment-reply { display: inline-flex; margin-left: 6px; padding: 2px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-dim); cursor: pointer; }
 .extension-comment-reply svg { width: 14px; height: 14px; }
 .extension-icon-button { padding: 4px 6px; }
+.modal-warning { flex: none; width: 20px; height: 20px; color: var(--danger); }
 .extension-icon-button svg { width: 14px; height: 14px; }
 .extension-comment-reply:hover { color: var(--accent); }
 .extension-comment-replies { margin-left: 32px; }
@@ -1901,10 +1909,9 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .coreview .core-run > .core-summary { padding-bottom: 16px; }
 .coreview .core-run > .sheet { margin-top: 0; }
 .settings-sections > .sheet:first-child { padding-top: 0; }
-.coreview .core-pager { flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; min-height: 32px; font-size: 12px; color: var(--ink-dim); }
+.coreview .core-pager { flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; min-height: 32px; font-size: 12px; line-height: 16px; color: var(--ink-dim); }
 .coreview .core-pager-size { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .coreview .core-pager-size select.field { width: auto; min-width: 72px; height: 32px; min-height: 32px; padding-top: 0; padding-bottom: 0; font-size: 13px; }
-.coreview .core-pager-of { font: 12px var(--mono); color: var(--ink-soft); min-width: 44px; text-align: center; }
 .pagetitle-link, .pagetabs-action { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer; font: 13px/1 var(--sans); color: var(--ink-soft); white-space: nowrap; }
 .pagetabs-action .icon { width: 14px; height: 14px; }
 .pagetitle-link:hover, .pagetabs-action:hover { color: var(--accent); }
@@ -1977,15 +1984,14 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-library-item{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0;padding:0 4px;border:0;border-radius:var(--radius-lg);background:transparent;color:var(--ink-soft);cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* App icons: one rounded tile with a hairline edge, a soft drop shadow and a faint top light. */
 .world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar{--icon-edge:color-mix(in srgb,var(--ink) 13%,transparent);position:relative;border-radius:28%;background:var(--sheet);box-shadow:0 0 0 .5px var(--icon-edge),0 1px 2px color-mix(in srgb,var(--ink) 8%,transparent),0 6px 14px -7px color-mix(in srgb,var(--ink) 28%,transparent)}
-.world-avatar::after,:is(.world-catalog,.sf-stage) .extension-avatar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgb(255 255 255/.16),rgb(255 255 255/0) 42%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.35)}
-/* In dark mode the top light is a hint only, so the tiles stay flat against the dark surface. */
-:root[data-color-mode="dark"] :is(.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar)::after{background:linear-gradient(180deg,rgb(255 255 255/.05),rgb(255 255 255/0) 40%);box-shadow:inset 0 .5px 0 rgb(255 255 255/.08)}
+.world-avatar::after,:is(.world-catalog,.sf-stage) .extension-avatar::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:var(--sheen);box-shadow:inset 0 .5px 0 rgb(255 255 255/.35)}
+:root[data-color-mode="dark"] :is(.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar)::after{box-shadow:inset 0 .5px 0 rgb(255 255 255/.08)}
 :root[data-color-mode="dark"] :is(.world-avatar,:is(.world-catalog,.sf-stage) .extension-avatar){box-shadow:0 0 0 .5px var(--icon-edge),0 2px 6px -3px rgb(0 0 0/.5)}
 /* 图标还在加载的头像什么都不画(没有底、阴影和高光),只占位、能点;加载好再淡入。头像不能拖出去 */
 :is(.extension-avatar,.world-avatar)[data-state=loading]{background:none!important;box-shadow:none!important}
 :is(.extension-avatar,.world-avatar)[data-state=loading]::after{content:none}
 :is(.extension-avatar,.world-avatar)[data-state=loading] img{opacity:0}
-:is(.extension-avatar-image,.world-avatar img){transition:opacity var(--motion-slow) var(--motion-out);-webkit-user-drag:none;user-select:none}
+:is(.extension-avatar-image,.world-avatar img){transition:opacity var(--motion-slow) var(--motion-out);user-select:none}
 .world-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;color:var(--ink-soft);transition:transform var(--motion-fast) var(--motion-out),outline-color var(--motion-fast)}
 .world-avatar img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-fit:cover}
 /* Without its own icon a package shows the Cortico mark on the plain tile, framed like every other icon. */
@@ -2132,7 +2138,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-catalog-filters .extension-tag-eye{position:absolute;top:50%;right:10px;width:14px;height:14px;color:var(--ink-dim);opacity:0;transform:translateY(-50%);transition:opacity var(--motion-fast)}
 .world-catalog-filters .extension-tag.is-exclusion:is(:hover,:focus-visible,.is-excluded) .extension-tag-eye{opacity:1}
 /* Sidebar rows: the question mark beside the name shows while the row is hovered and opens the explanation itself. */
-.world-catalog-filters .extension-tag-help{display:none;place-items:center;width:16px;height:12px;margin-left:2px;vertical-align:-2px;border-radius:50%;color:var(--ink-dim);cursor:help;transition:color var(--motion-fast)}
+.world-catalog-filters .extension-tag-help{display:none;place-items:center;width:16px;height:12px;margin-left:2px;vertical-align:-2px;border-radius:50%;color:var(--ink-dim);transition:color var(--motion-fast)}
 .world-catalog-filters .extension-tag .extension-tag-help .icon{width:12px;height:12px}
 .world-catalog-filters .extension-tag-help:hover{color:var(--ink)}
 /* The name wraps with the mark hidden. Hovered, the mark goes in after the last word and stays on its line; when that
@@ -2247,7 +2253,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-library-tools select{width:auto}
 .world-library-tools>.btn{flex:none;margin-left:auto;white-space:nowrap;min-height:32px;font-size:12px}
 .world-new-group{display:inline-flex;align-items:center;gap:6px}
-.world-new-group .icon{flex:none;width:14px;height:14px}
+.world-new-group .icon{flex:none;width:16px;height:16px}
 .world-group-menu-button{flex:none}
 .world-group-menu{min-width:160px;padding:4px}
 .world-group-menu .combo-option{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left}
@@ -2262,8 +2268,6 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-group-head.is-drop-target{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .world-group-toggle{display:flex;align-items:center;gap:8px;min-width:0;height:100%;padding:0 8px 0 6px;border:0;border-radius:var(--radius-md);background:transparent;font:600 13px/1 var(--sans);color:var(--ink-soft);cursor:pointer}
 .world-group-toggle:hover{color:var(--ink)}
-.world-group-chevron{flex:none;width:6px;height:6px;margin:0 4px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translate(-1px,-1px);transition:transform var(--motion-fast)}
-.world-group.is-collapsed .world-group-chevron{transform:rotate(-45deg)}
 .world-group-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-block:4px;margin-block:-4px}
 .world-group-count{flex:none;min-width:18px;padding:2px 6px;border-radius:var(--radius-md);background:var(--hover);font:500 11px/1.3 var(--sans);color:var(--ink-dim);text-align:center}
 .world-group-action{opacity:0;transition:opacity var(--motion-fast)}

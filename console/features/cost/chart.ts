@@ -9,6 +9,7 @@ import { esc } from '../../base/ui/dom.ts';
 import { motionLevel, motionTiming } from '../../base/motion.ts';
 import { clampNumber, hexToHsl, hslCss } from '../../base/theme/palette.ts';
 import { U_PALETTE, U_TYPES } from './labels.ts';
+import { S as COMMON } from '../../base/ui/strings.ts';
 import { S } from './strings.ts';
 import type {
   ColorResolver,
@@ -271,7 +272,7 @@ export function compositeColors(
 export function fmtMetric(v: number, metric: UsageMetric, cur?: string): string {
   if (metric === 'cost') return consoleFormat.money(v, cur);
   if (metric === 'calls') return consoleFormat.count(Math.round(v)) + S.callsUnit;
-  return consoleFormat.count(Math.round(v)) + ' tok';
+  return consoleFormat.count(Math.round(v)) + ` ${COMMON.tokens}`;
 }
 
 /** 纵轴刻度：比读数短一截，不带单位。 */
@@ -337,7 +338,7 @@ export function uTipHtml(
     if (comp) {
       const v = compVal(p, comp, o.metric);
       s += `<div class="tt-cur"><span class="tt-sw" style="background:${colorOf[o.curId]}"></span>`
-        + `<span class="tt-l">▸ ${esc(compLabel(d, comp))}</span>`
+        + `<span class="tt-l">${esc(compLabel(d, comp))}</span>`
         + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)} · ${pctOf(v)}%</span></div>`;
     }
   }

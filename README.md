@@ -36,7 +36,7 @@ Coopanion is a desktop pet named Coo that lives on the bottom edge of your scree
 
 The interface comes in 11 languages: 简体中文, 繁體中文, English, 日本語, 한국어, Français, Deutsch, Español (Latinoamérica), Português (Brasil), Italiano and Русский. On first start it follows the system language, falling back to English, and you can change it later under **Language** on the Habits page. Coo talks to you in the same language. Translations other than Simplified Chinese and English are machine-made; PRs that fix them are welcome.
 
-<p align="center"><img src="image/README/start-en.png" alt="Coopanion settings: model connections and the Coo preview" width="960"></p>
+<p align="center"><img src="image/README/start-en.png" alt="Coopanion settings: model providers and the Coo preview" width="960"></p>
 
 ## Features
 
@@ -148,7 +148,7 @@ When the current model takes audio (for example, a Gemini or Doubao connection w
 
 ### Pet menus and click-through
 
-Rest the pointer on Coo to see your hover buttons; a click on Coo puts them away until the pointer leaves Coo and comes back. Choose up to six in the guide or under **Habits → Behavior**. The choices are typing, voice input, walking, night mode, sounds, hide, click-through, size, transparency, dress up, computer use and My Worlds. Right-click Coo for the same actions plus settings, pause / resume and quit.
+Rest the pointer on Coo to see your hover buttons; a click on Coo puts them away until the pointer leaves Coo and comes back. Choose up to six in the guide or under **Habits → Behavior**. The choices are typing, voice input, walking, dark mode, sounds, hide, click-through, size, transparency, dress up, computer use and My Worlds. Right-click Coo for the same actions plus settings, pause / resume and quit.
 
 Hover over **Dress up** to see your favourite looks, then scroll or click to switch. Hover over **Size** or **Transparency** to open its slider. Drag the slider or scroll over its button to adjust it. Click the button to pin the slider while you move across the other buttons. Click it again or click elsewhere to close it. When you resize Coo or switch looks, the button stays under the pointer until you move away. Speech and questions wait while you use these controls. Confirmations appear immediately, and the thinking bubble appears once the controls close.
 
@@ -168,7 +168,7 @@ While Coo is on the desktop, the preview shows an imported figure in its default
 
 The star button at the stage's bottom left adds the look in the preview to the row of favourites under it: click one to put it on, drag it to reorder, or click the pen beside its name to rename it. Click the star again to remove the look from the favourites. A look that is not a favourite yet leads the row in a dashed frame, so you can click it to get it back after trying a favourite. A favourite keeps the size it was saved at and puts it back on with the look; its picture is drawn at that size. After you put a favourite on and change it, its size included, a save button appears beside the star that writes the change back.
 
-You can also just ask Coo to change its look. By default it changes its figure, colors, walking and snoring on its own, and asks you first before changing sizes, sounds, night mode or names; **Habits → Self-adjustment** loosens or tightens this. Asked what it looks like right now, Coo can take a picture of its body as it is on the desktop at that moment, without bubbles or the desktop behind it; while the pet is hidden there is none to take.
+You can also just ask Coo to change its look. By default it changes its figure, colors, walking and snoring on its own, and asks you first before changing sizes, sounds, dark mode or names; **Habits → Self-adjustment** loosens or tightens this. Asked what it looks like right now, Coo can take a picture of its body as it is on the desktop at that moment, without bubbles or the desktop behind it; while the pet is hidden there is none to take.
 
 <p align="center"><img src="image/README/dress-en.png" alt="Dress up: Coo palettes, hats and accessories" width="960"></p>
 
@@ -210,7 +210,7 @@ Open the settings window from the tray icon or from Coo's right-click menu.
 | Dress up | Figure, colors and accessories; import or uninstall figure packs |
 | Voice input | Recognition engine or transcription service, model download, talk key, microphone, listening mode, speech threshold |
 | System prompt | Persona and prompt templates; Ctrl+S saves, and **Apply now** puts the new prompt into the current conversation |
-| Usage & cost | Calls, tokens and spending over time, with breakdowns by purpose, model, model connection and World |
+| Usage & cost | Calls, tokens and spending over time, with breakdowns by purpose, model, model provider and World |
 | Chat | Conversation history, typing, images |
 | World extensions | Installed Worlds, groups and order, the extension market |
 
@@ -218,7 +218,7 @@ In **Usage & cost → By World**, a shared request’s tokens and cost are split
 
 **Motion** under Habits → Display sets how much the settings window and the pet animate, both at once: High keeps everything; Medium drops bounces and decorative flourishes, and lists that reorder fade instead of sliding; Low keeps only colour changes and the signs that something is under way (spinners, progress bars, thinking dots), and everything else lands at once. It follows the system's reduce-motion setting by default: Low when the system asks for less motion, High otherwise. Coo's own walking is not affected.
 
-Pause / resume and the switch to **Advanced mode** are at the bottom of the sidebar. Advanced mode adds the **Model connections**, Persona, Memory, **Console** and **Diagnostics** pages. Model connections is where you change models, adjust reasoning effort, add other compatible services, enter prices for services without built-in ones and install provider extensions.
+Pause / resume and the switch to **Advanced mode** are at the bottom of the sidebar. Advanced mode adds the **Model providers**, Persona, Memory, **Console** and **Diagnostics** pages. Model providers is where you change models, adjust reasoning effort, add other compatible services, enter prices for services without built-in ones and install provider extensions.
 
 Settings show operation errors beside the initiating control. If that control is no longer visible, the error uses a bottom notification. Read failures stay in the affected content region; refresh failures preserve loaded data and edits until a successful retry. Diagnostics report connection, event and log failures separately. Saving an avatar or name, pausing Coo and cancelling an alarm use the updated state as confirmation.
 
@@ -238,7 +238,7 @@ A running World can't be deleted; stop it first. A deleted World stays under **A
 
 <p align="center"><img src="image/README/worlds-en.png" alt="World extensions: installed Worlds, status and grouping controls" width="960"></p>
 
-Provider extensions are under **Advanced mode → Model connections → Extension market**, and their details open as a page as World's do; one that a connection still uses can't be deleted until you delete that connection. Installed extensions live in the data folder and survive a reinstall of the app. Coo Pet Provider is built in: its version follows Coopanion's, and it can't be deleted, updated on its own or switched to another version.
+Provider extensions are under **Advanced mode → Model providers → Extension market**, and their details open as a page as World's do; one that a provider card still uses can't be deleted until you delete that connection. Installed extensions live in the data folder and survive a reinstall of the app. Coo Pet Provider is built in: its version follows Coopanion's, and it can't be deleted, updated on its own or switched to another version.
 
 If you quit the app while an extension is being installed or uninstalled, it waits for that install or uninstall to finish before quitting.
 

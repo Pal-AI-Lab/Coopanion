@@ -58,7 +58,7 @@ export function listProblem(doc: Document, text: string, label: string | undefin
   const box = doc.createElement('div'); box.className = 'extension-list-problem'; box.setAttribute('role', 'status');
   const message = doc.createElement('span'); message.textContent = text;
   if (!retry) { box.append(message); return box; }
-  const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn secondary sm'; button.textContent = label ?? '↻';
+  const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn secondary sm'; button.textContent = label ?? retryLabel(doc.documentElement.lang);
   button.addEventListener('click', async () => {
     button.disabled = true;
     try { await retry(); }

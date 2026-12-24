@@ -47,8 +47,8 @@ export default {
   'action.voiceAlways': '自动收音',
   'action.voiceKey': '按键收音',
   'action.roam': '走动：{name} · 点击切换为“{next}”',
-  'action.themeDark': '夜间模式：已开启 · 点击关闭',
-  'action.themeLight': '夜间模式：已关闭 · 点击开启',
+  'action.themeDark': '深色模式：已开启 · 点击关闭',
+  'action.themeLight': '深色模式：已关闭 · 点击开启',
   'action.soundOn': '音效：已开启 · 点击关闭',
   'action.soundOff': '音效：已关闭 · 点击开启',
   'action.size': '大小：{pct}%',
@@ -69,8 +69,8 @@ export default {
   'menu.resume': '继续',
   'menu.pause': '暂停',
   'menu.settings': '打开设置',
-  'theme.toLight': '切换为白天模式',
-  'theme.toDark': '切换为夜间模式',
+  'theme.toLight': '切换为浅色模式',
+  'theme.toDark': '切换为深色模式',
 
   // 桌宠窗口单独运行时托盘图标的菜单
   'host.show': '显示桌宠',
@@ -81,7 +81,7 @@ export default {
   // 形象包加载失败的原因(会告诉 bot)
   'figure.notInstalled': '没有装这个形象',
   'figure.notReady': '形象 {seconds} 秒内没有准备好',
-  'figure.imageFailed': '图片没加载出来:{url}',
+  'figure.imageFailed': '图片没加载出来：{url}',
   'figure.notFunction': '{name} 不是函数',
   'figure.missingMethod': '形象没有 {name}',
 

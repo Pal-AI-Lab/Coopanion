@@ -86,7 +86,7 @@ async function mount(loaded = true) {
   if (!loaded) return { root };
   await vi.waitFor(() => expect(root.querySelector(`[data-source="${worldKey}"]`).textContent).toContain('Fixture World'));
   const view = EditorView.findFromDOM(root.querySelector('.cm-editor'));
-  const button = (label) => [...root.querySelectorAll('.prompt-actions button')].find((el) => el.textContent === label);
+  const button = (label) => [...root.querySelectorAll('.prompt-actions button')].find((el) => (el.getAttribute('aria-label') ?? el.textContent) === label);
   const edit = (text) => view.dispatch({ changes: { from: 0, insert: text }, userEvent: 'input.type' });
   return { root, life, router, view, button, edit };
 }
@@ -383,7 +383,7 @@ it('gives a World template page the toolbar of the prompts page: revert, then ap
   history.replaceState(null, '', '/#/provider/world%3Afixture/~prompts');
   mounted.push(boot());
   await vi.waitFor(() => expect(document.querySelector('.template-edit .cm-editor')).not.toBeNull());
-  const button = (label) => [...document.querySelectorAll('.template-edit .prompt-actions button')].find((el) => el.textContent === label);
+  const button = (label) => [...document.querySelectorAll('.template-edit .prompt-actions button')].find((el) => (el.getAttribute('aria-label') ?? el.textContent) === label);
   const view = EditorView.findFromDOM(document.querySelector('.template-edit .cm-editor'));
   const edit = (text) => view.dispatch({ changes: { from: 0, insert: text }, userEvent: 'input.type' });
   expect(button(S.undoAll).disabled).toBe(true);

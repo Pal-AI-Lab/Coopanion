@@ -12,9 +12,7 @@ export const S: Partial<typeof en> = {
   finishing: '正在關閉…',
   shutdownTitle: '關機',
   shutdownBody: '處理程序將結束，連線將中斷。',
-  confirmShutdownTitle: '⚠ 關機',
-  confirmShutdownAgainTitle: '⚠⚠ 確認關機？',
-  confirmShutdownAgainBody: '停止執行並結束處理程序？',
+  confirmShutdownTitle: '確認關機？',
   stepIncomplete: '未完成',
   doneShutdown: '已關機',
   resultLocalIncomplete: '本機關閉步驟未全部完成',
@@ -24,7 +22,7 @@ export const S: Partial<typeof en> = {
   noReceipt: (msg: string) =>
     `未收到關閉結果（${msg}）；處理程序可能已結束。`,
   docTitle: (name: string) => `設定 · ${name}`,
-  renameTitle: '點擊重新命名',
+  renameTitle: '重新命名',
   renameFailed: (msg: string) => `顯示名稱未能儲存：${msg}`,
   // avatar.ts
   changeAvatar: '更換 Coo 的頭像',

@@ -41,7 +41,7 @@ it('a test with nothing to show beside it says that it passed in a popover, and 
   expect(test.status.textContent).toBe(COMMON.testOk(12));
 });
 
-it('clearing a stored part says what came of it at that part once the list is read again', async () => {
+it('clearing a stored part shows in the list, which is read again, and needs no message', async () => {
   const part = { key: 'log', owner: 'core', label: 'Log', kind: 'disk', stat: '3' };
   vi.stubGlobal('fetch', async (url) => {
     const cleared = String(url).startsWith('/api/storage/clear');
@@ -55,11 +55,11 @@ it('clearing a stored part says what came of it at that part once the list is re
   button(STORAGE.clear).click();
   await vi.waitFor(() => expect(document.querySelector('.modalcard')).not.toBeNull());
   [...document.querySelectorAll('.modalcard .btn')].at(-1).click();
-  await vi.waitFor(() => expect(said()).toEqual({ text: 'Log emptied', ok: true }));
-  expect(view.el.textContent).toBe(text);
+  await vi.waitFor(() => expect(view.el.textContent).toBe(text));
+  expect(said()).toBeNull();
 });
 
-it('saving a colour scheme says that it was saved only once it is, and otherwise only why not', async () => {
+it('saving a colour scheme speaks up only when it fails', async () => {
   let settle;
   getThemeStudio({ doc: document, save: () => new Promise((resolve, reject) => { settle = { resolve, reject }; }) });
   const lifecycle = { signal: life.signal, add() {}, own() {} };
@@ -72,5 +72,5 @@ it('saving a colour scheme says that it was saved only once it is, and otherwise
   await vi.waitFor(() => expect(said()).toEqual({ text: SCHEMES.saveFailed('disk full'), ok: false }));
   button(SCHEMES.copyAsNew).click();
   settle.resolve();
-  await vi.waitFor(() => expect(said()).toEqual({ text: SCHEMES.copied, ok: true }));
+  await vi.waitFor(() => expect(said()).toBeNull());
 });
