@@ -4,16 +4,10 @@
  * while the page scrolls, and long messages scroll inside it. One popover per page; a new one replaces the last.
  */
 import { errText, isAbort } from './errors.ts';
+import { drawIcon } from './icon.ts';
 import './problem.css';
 import { closeLabel, readable, retryLabel } from './strings.ts';
-function icon(doc: Document, name: 'close' | 'alert' | 'check', cls = 'icon'): SVGSVGElement {
-  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', cls); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.75'); svg.setAttribute('aria-hidden', 'true');
-  const path = doc.createElementNS(svg.namespaceURI, 'path');
-  path.setAttribute('d', name === 'close' ? 'M6 6l12 12M18 6L6 18' : name === 'check' ? 'M5 12.5l4.5 4.5L19 7.5' : 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 8v5m0 3h.01');
-  svg.append(path); return svg;
-}
+const icon = (doc: Document, name: 'close' | 'alert' | 'check', cls = 'icon'): SVGSVGElement => drawIcon(doc, name, 1.75, cls);
 import type { Disposable, WebUi } from 'cortico/web/shared/client-panel.ts';
 
 export type Tone = 'ok' | 'bad';
