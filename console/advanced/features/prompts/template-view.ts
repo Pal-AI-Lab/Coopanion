@@ -14,7 +14,7 @@ import { get, post } from '../../../base/api.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { createPrefixEditor } from './editor.ts';
 import { S } from './strings.ts';
-import { promptToolbar, variableColumn, variablePopups, variableTool } from './tools.ts';
+import { promptToolbar, toolButton, variableColumn, variablePopups, variableTool } from './tools.ts';
 import type { PromptDoc, PromptsView } from './view.ts';
 
 export interface TemplateViewDeps {
@@ -74,7 +74,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
           : S.loadedFromSource;
     const changed = (): boolean => text !== source.content;
 
-    const reset = ui.button(S.resetToWorld, { size: 'sm', onClick: () => void restoreDefault() });
+    const reset = toolButton(ui, 'reset', S.resetToWorld, () => void restoreDefault());
     const bar = promptToolbar({
       ui, signal, problem, status, capabilities: deps.capabilities, beforeSave: [reset],
       editor: () => editor, changed, saving: () => saving,

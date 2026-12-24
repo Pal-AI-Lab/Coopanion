@@ -50,6 +50,7 @@ export type ConsoleIconName =
   | 'warning'
   | 'undo'
   | 'undo-all'
+  | 'reset'
   | 'save'
   | 'expand-all'
   | 'collapse-all'
@@ -338,6 +339,7 @@ const SHAPES: Readonly<Record<ConsoleIconName, readonly Shape[]>> = {
   // the same drawing as the pet pages' `undo` (web/ui.js)
   undo: [['path', { d: 'M9 14.5 4 9.5l5-5M4 9.5h9.5a6 6 0 0 1 0 12H11' }]],
   'undo-all': [['path', { d: 'M7 14.5 2 9.5l5-5M12.5 14.5l-5-5 5-5M7.5 9.5H15a6 6 0 0 1 0 12h-2.5' }]],
+  reset: [['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5' }]],
   save: [
     ['path', { d: 'M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z' }],
     ['path', { d: 'M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7' }],

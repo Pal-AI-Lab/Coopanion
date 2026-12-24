@@ -6,6 +6,8 @@
 .prompt-toolbar > .prompt-status { flex:1 1 0; min-width:0; font-size:var(--text-detail); color:var(--muted-foreground); }
 .prompt-tool { display:grid; place-items:center; flex:none; width:32px; height:32px; padding:0; }
 .prompt-tool .icon { width:16px; height:16px; }
+.prompt-actions > :not(.prompt-tool) { margin-inline-start:4px; }
+.prompt-tool + :not(.prompt-tool) { margin-inline-start:12px; }
 .prompt-toolbar .btn.danger { background:var(--danger); color:#fff; }
 .prompt-toolbar .btn.danger:hover { background:color-mix(in srgb,var(--danger) 80%,#000); }
 .prompt-help { margin:0; color:var(--ink-dim); font-size:11px; line-height:1.65; }
