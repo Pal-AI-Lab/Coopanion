@@ -113,7 +113,6 @@ export const S: Partial<typeof en> = {
   selfTitle: '可直接修改的項目',
   selfNote: '未勾選的項目，修改前先徵得你同意。',
   selfItems: { figure: '形象', scheme: '配色', roam: '走動', snoreSeconds: '打呼時長', sound: '音效', scale: '大小', bubbleSize: '氣泡尺寸', fontSize: '字體尺寸', theme: '夜間模式', hoverButtons: '懸停按鈕', user: '稱呼' },
-  popupSave: '儲存',
   popupCancel: '取消',
   actions: { chat: '打字', voice: '語音輸入', roam: '走動', theme: '夜間模式', sound: '音效', through: '滑鼠穿透', size: '大小', fade: "透明度", dress: '裝扮', cua: "電腦操作", hide: '隱藏桌寵', worlds: '我的 World' },
   saveFailed: (why: string) => `沒有儲存：${why}`,

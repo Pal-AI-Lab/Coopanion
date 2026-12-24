@@ -1,8 +1,11 @@
+import { S as COMMON } from '../../../base/ui/strings.ts';
+import { connectionTest } from '../../../base/ui/connection-test.ts';
 import { actionProblem } from '../../../base/ui/problem.ts';
+import { errText } from '../../../../shared/ui/errors.ts';
 import type { FeatureContext } from '../feature.ts';
 import { get, post } from '../../../base/api.ts';
 import { Lifecycle } from '../../../base/lifecycle.ts';
-import { configField, type ConfigGroup } from '../config/view.ts';
+import { configField, nameField, type ConfigGroup } from '../config/view.ts';
 import { validateProviderName } from '../../lib/providers/name.ts';
 import { connectionPath, type Detail, type Editing, type ListedModel, type Module } from './types.ts';
 import { pricingEditor } from './pricing.ts';
@@ -108,12 +111,12 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     options.changed(editing, !!form.querySelector('[aria-invalid="true"]'), dirty());
   };
   const run = (work: () => Promise<unknown>, source?: HTMLElement) => {
-    void work().catch(error => { if (!lifecycle.disposed) problem(source, String(error)); });
+    void work().catch(error => { if (!lifecycle.disposed) problem(source, errText(error)); });
   };
   /** Preview name for an unsaved connection; the server resolves secrets by it. */
   const identity = saved?.name ?? 'draft';
   const prefix = `providers.${identity}.`;
-  /** The probe and the model list run on what the form holds, key included, before anything is saved. */
+  /** The probe, the model list and the module's panels run on what the form holds, key included, before anything is saved. */
   const draftBody = () => ({ entry: editing.entry, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
   /** The module's groups with the entries this connection has: a ChatGPT plan is signed in where the others take an address and a key. */
   const groupsOf = (module: Module, schema: Parameters<typeof layoutOf>[1]) => layoutOf(module, schema)
@@ -125,6 +128,12 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     errors.set(key, check);
     el.addEventListener('change', () => { const failed = check(); if (failed) problem(failed.el, failed.message); }, opts);
     return check;
+  }
+  /** A note beside the field's name. */
+  function labelNote(input: HTMLElement): HTMLElement {
+    const note = ui.h('span', 'connection-label-note inline-status');
+    input.closest('.connection-field')?.querySelector('.fieldlabel')?.append(note);
+    return note;
   }
   function field(body: HTMLElement, key: string, label: string, value: string, set: (value: string) => void, validate?: (value: string) => string | null, type = 'text') {
     const input = ui.input({ value, type: type as 'text' }); input.setAttribute('aria-label', label);
@@ -203,7 +212,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         // the shared dropdown opens a field's suggestions on a click
         modelInput.focus(); modelInput.click();
       } catch (error) {
-        if (!lifecycle.disposed) problem(fetch, String(error));
+        if (!lifecycle.disposed) problem(fetch, errText(error));
       } finally { fetch.disabled = false; }
     })() });
     const modelRow = modelInput.closest('.connection-field')!;
@@ -221,9 +230,9 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       if (!Number.isFinite(number) || !(name === 'temperature' ? number >= 0 && number <= 2 : Number.isInteger(number) && number > 0)) return S.invalidNumber;
       return name === 'contextWindow' && spec.maxTokens !== undefined && number <= spec.maxTokens ? S.contextAboveOutput : null;
     }, 'number');
-    if (name === 'contextWindow') { contextInput = input; windowNote = ui.msgline(); body.append(windowNote); }
+    if (name === 'contextWindow') { contextInput = input; windowNote = labelNote(input); }
     if (name === 'maxTokens') {
-      outputNote = ui.msgline(); body.append(outputNote);
+      outputNote = labelNote(input);
       input.addEventListener('input', () => { errors.get('contextWindow')?.(); change(); }, opts);
     }
   }
@@ -318,24 +327,20 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   function configOption(body: HTMLElement, path: string, at: ReturnType<typeof entryPath>, property: Property) {
     const label = property.title ?? path, unit = property['x-suffix'];
     const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read() ?? undefined); change(); } }, lifecycle.signal);
-    control.node.setAttribute('aria-label', label);
+    nameField(control, label);
     body.append(ui.field(label + (unit ? ` (${unit})` : ''), control.node));
     if (property.description) body.append(ui.h('p', 'tdesc', property.description));
   }
+  const tested = connectionTest(ui, root.ownerDocument, lifecycle.signal);
   /** The probe sends one request with what the form holds; an address, when the form has one, and a model must be there first. */
   async function test(button: HTMLButtonElement) {
     const model = form.querySelector<HTMLInputElement>('.connection-model-row input');
     const failed = errors.get('baseUrl')?.() ?? (model && !model.value.trim() ? { el: model, message: S.required } : null);
     if (failed) { const fold = failed.el.closest('details'); if (fold) fold.open = true; failed.el.focus(); problem(failed.el, failed.message); return; }
-    button.disabled = true;
-    try {
+    await tested.run(button, async () => {
       const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(identity) + '/test', draftBody(), opts);
-      if (lifecycle.disposed) return;
-      if (result.ok) problem(button, `${S.testOk} · HTTP ${result.status ?? '—'} · ${(result.elapsedMs / 1000).toFixed(1)}s${result.model ? ` · ${result.model}` : ''}`, 'ok');
-      else problem(button, `${S.testFailed}: ${result.hint ?? result.error ?? ''}`);
-    } catch (error) {
-      if (!lifecycle.disposed) problem(button, `${S.testFailed}: ${String(error)}`);
-    } finally { button.disabled = false; }
+      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.hint ?? result.error ?? null, detail: [`HTTP ${result.status ?? '—'}`, result.model].filter(Boolean).join(' · ') };
+    });
   }
   /** Each group by its type and id: after a type change the old groups leave and the new ones come in, as the lists do. */
   const stepKey = (el: HTMLElement) => el.dataset.step;
@@ -388,10 +393,10 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     cancel = ui.button(S.cancel, { onClick: () => run(() => options.cancelled()) });
     cancel.hidden = !!saved && !dirty();
     // why the saved connection is not usable, in the server's words
-    const reason = ui.h('span', 'grow connection-reason', saved?.readiness.reason);
-    actions.append(reason, cancel);
+    const reason = ui.h('span', 'connection-reason inline-status', saved?.readiness.reason);
+    actions.append(reason, tested.status, ui.h('span', 'grow'), cancel);
     if (selectedModule) { const probe = ui.button(S.test, { onClick: () => run(() => test(probe), probe) }); actions.append(probe); }
-    saveButton = ui.button(S.save, { variant: 'primary', onClick: ev => run(() => save(ev.currentTarget as HTMLElement), ev.currentTarget as HTMLElement) });
+    saveButton = ui.button(COMMON.save, { variant: 'primary', onClick: ev => run(() => save(ev.currentTarget as HTMLElement), ev.currentTarget as HTMLElement) });
     actions.append(saveButton);
     form.append(actions);
     if (!selectedModule) { reflow?.play(); return; }
@@ -432,9 +437,10 @@ export async function mountDetail(options: Options): Promise<DetailController> {
           change(); return S.unsaved;
         },
         saveConnection: () => save(saveButton ?? host),
+        notice: problem,
         invoke: async <T>(method: string, args?: unknown[]): Promise<T> => {
           const before = JSON.stringify(editing.entry);
-          const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, entry: editing.entry, panel: context.panelId, method, args }, opts);
+          const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, ...draftBody(), panel: context.panelId, method, args }, opts);
           if (before === JSON.stringify(editing.entry) && JSON.stringify(reply.entry) !== before) {
             if (reply.entry.spec) Object.assign(spec, reply.entry.spec);
             editing.entry = { ...reply.entry, spec }; syncSpec?.(); change();
@@ -469,7 +475,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         result = await send();
       }
       await options.onSaved(result.name, select); return true;
-    } catch (error) { if (!lifecycle.disposed) problem(source, String(error)); return false; }
+    } catch (error) { if (!lifecycle.disposed) problem(source, errText(error)); return false; }
     finally { saving = false; }
   }
   const dispose = () => { clearTimeout(pricesTimer); clearTimeout(defaultsTimer); lifecycle.dispose(); disposePanels(); panelHost?.unmount(); };

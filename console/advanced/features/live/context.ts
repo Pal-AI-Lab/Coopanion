@@ -215,7 +215,7 @@ export function buildCtxPanel(ui: WebUi, d: ContextBreakdown | null): HTMLElemen
     ),
   );
 
-  const bar = ui.h('div', 'cx-bar');
+  const bar = ui.h('div', 'sharebar cx-bar');
   for (const c of d.cats) {
     if (c.tok <= 0) continue;
     const sp = ui.h('span');

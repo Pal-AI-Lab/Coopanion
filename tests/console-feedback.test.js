@@ -55,7 +55,7 @@ it('keeps an operation error at its captured control after focus moves and remov
   report(save, 'Late response'); expect(document.querySelector('[role=alert]:not(.hidden)')).toBeNull();
 });
 
-it('shows a success at its control for a while, and an error that replaces it stays', () => {
+it('shows a success at its control for a while, longer under the pointer, and an error that replaces it stays', () => {
   vi.useFakeTimers();
   const { report } = setup();
   const button = document.createElement('button'); document.body.append(button);
@@ -63,6 +63,12 @@ it('shows a success at its control for a while, and an error that replaces it st
   const shown = () => document.querySelector('.extension-problem:not(.hidden)');
   report(button, 'Works', 'ok');
   expect(shown().getAttribute('role')).toBe('status');
+  vi.advanceTimersByTime(DONE_MS); expect(shown()).toBeNull();
+  report(button, 'Works', 'ok');
+  const box = shown();
+  box.dispatchEvent(new Event('pointerenter'));
+  vi.advanceTimersByTime(DONE_MS * 2); expect(shown()).toBe(box);
+  box.dispatchEvent(new Event('pointerleave'));
   vi.advanceTimersByTime(DONE_MS); expect(shown()).toBeNull();
   report(button, 'Works', 'ok'); report(button, 'Failed');
   vi.advanceTimersByTime(DONE_MS);
@@ -150,4 +156,36 @@ it('keeps market toolbar errors within its content padding and scrollbar gutter'
   report(button, 'Market request failed');
   expect(parseFloat(popup.style.left) + 500).toBeLessThanOrEqual(750);
   expect(parseFloat(popup.style.left)).toBeGreaterThanOrEqual(208);
+});
+
+it('moves neither the control nor the popover at low motion', () => {
+  const { report } = setup();
+  const button = document.createElement('button'); document.body.append(button);
+  vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(bounds(250, 100, 100, 30));
+  const moved = [];
+  Element.prototype.animate = function () { moved.push(this); };
+  try {
+    report(button, 'Failed');
+    expect(moved).toContain(button);
+    moved.length = 0;
+    document.documentElement.dataset.motion = 'low';
+    report(button, 'Failed again');
+    expect(moved).toEqual([]);
+  } finally { delete Element.prototype.animate; delete document.documentElement.dataset.motion; }
+});
+
+it('starts a page the same whether or not the place for a failed read stands empty before its first group', () => {
+  setup();
+  const css = readFileSync(join(process.cwd(), 'console', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const style = document.createElement('style');
+  style.textContent = css.match(/[^{}]*\.featureintro \+[^{}]*\.sheet[^{}]*\{[^}]*\}/g).join('\n');
+  document.head.append(style);
+  const first = (between) => {
+    document.body.innerHTML = `<div class="featureslot"><header class="featureintro"></header>${between}<div class="sheet" style="border-top-style:solid"></div></div>`;
+    const { marginTop, paddingTop, borderTopWidth } = getComputedStyle(document.querySelector('.sheet'));
+    return { marginTop, paddingTop, borderTopWidth };
+  };
+  expect(first('')).toMatchObject({ marginTop: '0px', paddingTop: '0px' });
+  expect(first('<div class="read-feedback"></div>')).toEqual(first(''));
+  style.remove();
 });

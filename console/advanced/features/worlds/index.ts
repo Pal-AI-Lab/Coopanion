@@ -1,4 +1,7 @@
 /** Both World views keep the same avatar nodes and row geometry. */
+import { S as COMMON } from '../../../base/ui/strings.ts';
+import { renameIn } from 'cortico-world-desktop-pet/web/rename.js';
+import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import { pageIdFor } from '../../../base/protocol.ts';
 import type { WebUiBadge, WebUiLamp, WebUiLink } from 'cortico/web/shared/webui-protocol.ts';
 import { get, post } from '../../../base/api.ts';
@@ -7,6 +10,7 @@ import { markReturn, navHidden, setNavHidden, setNavOrder } from '../../../base/
 import { actionProblem, problemPopover, listProblem } from '../../../base/ui/problem.ts';
 import { brandMark, icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../../base/ui/lamp.ts';
+import { dismissable, placeNear } from '../../../base/ui/popover.ts';
 import { pageIntro } from '../../../base/ui/page.ts';
 import { pageTabs } from '../../../base/ui/page-tabs.ts';
 import { fitColumn } from '../../../base/ui/fit-column.ts';
@@ -14,11 +18,11 @@ import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { mountExtensionContent, iconUrl, removalBlockReason, type ExtensionView, type ExtensionController } from '../extensions/index.ts';
 import { S as E } from '../extensions/strings.ts';
 import { worldLibrary, needsRestart, updatePending, type WorldLibraryItem } from './library.ts';
-import { addGroup, arrangeLayout, forgetItem, groupToken, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
+import { addGroup, arrangeLayout, forgetItem, groupToken, layoutKeys, layoutOf, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
 import { downloadJson } from '../../../base/download.ts';
 import { S } from './strings.ts';
 import { S as UI } from '../../../base/ui/strings.ts';
-import { fold, measureReflow, motionLevel } from '../../../base/motion.ts';
+import { fold, measureReflow, motionLevel, motionTiming, foldTo } from '../../../base/motion.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { foldText, searchTerms } from '../extensions/search.ts';
 import { mountStorefront } from '../extensions/storefront/index.ts';
@@ -58,13 +62,8 @@ export interface WorldView {
   links?: WebUiLink[];
 }
 
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
-}
+/** Sent on the window when an uninstall ends after its page was left; an open World page takes it by cancelling it. */
+const REMOVED_EVENT = 'coopanion:world-extension-removed';
 
 
 /** What the World list is read from; each failure shows above it on its own. */
@@ -163,11 +162,11 @@ export function mountWorlds(ctx: FeatureContext): void {
   groupMenu.append(exportItem, menuItem('folder-open', S.importGroups, () => picker.click()));
   doc.body.append(groupMenu); lifecycle.add(() => groupMenu.remove());
   function openGroupMenu() {
-    // A layout that could not be read has nothing to export; importing one replaces it.
-    exportItem.disabled = savedText === undefined;
+    // A layout that could not be read has nothing to export; importing one replaces it. Without both
+    // lists, what is installed is unknown.
+    exportItem.disabled = savedText === undefined || !worldsReady || !extensionsListed || listErrors.has('worlds') || listErrors.has('extensions');
     groupMenu.hidden = false; menuButton.setAttribute('aria-expanded', 'true');
-    const at = menuButton.getBoundingClientRect();
-    groupMenu.style.left = `${Math.max(8, at.right - groupMenu.offsetWidth)}px`; groupMenu.style.top = `${at.bottom + 6}px`;
+    placeNear(groupMenu, menuButton, { align: 'end' });
     groupMenu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   }
   function closeGroupMenu(refocus = false) {
@@ -175,15 +174,12 @@ export function mountWorlds(ctx: FeatureContext): void {
     groupMenu.hidden = true; menuButton.setAttribute('aria-expanded', 'false');
     if (refocus) menuButton.focus();
   }
-  doc.addEventListener('pointerdown', event => { const target = event.target as Node; if (!groupMenu.contains(target) && !menuButton.contains(target)) closeGroupMenu(); }, { capture: true, signal });
-  doc.addEventListener('scroll', () => closeGroupMenu(), { capture: true, passive: true, signal });
-  win.addEventListener('resize', () => closeGroupMenu(), { signal });
+  dismissable(doc, signal, { box: () => (groupMenu.hidden ? null : groupMenu), trigger: () => menuButton, close: () => closeGroupMenu() });
   groupMenu.addEventListener('focusout', event => { const next = event.relatedTarget as Node | null; if (next && !groupMenu.contains(next) && !menuButton.contains(next)) closeGroupMenu(); }, { signal });
   groupMenu.addEventListener('keydown', event => {
     const items = [...groupMenu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
     const at = items.indexOf(doc.activeElement as HTMLButtonElement);
-    if (event.key === 'Escape') closeGroupMenu(true);
-    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
     else return;
     event.preventDefault(); event.stopPropagation();
   }, { signal });
@@ -234,7 +230,10 @@ export function mountWorlds(ctx: FeatureContext): void {
     onLoadError: text => { extensionsReady = true; listError('extensions', text); render(); },
     onUpdates: next => { updatable = next; render(); },
     reveal: name => { const item = worldLibrary(worlds, extensions, recent).find(entry => entry.key === name); if (item) reveal(item); },
-    onRemoved: name => { const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1); if (layout) { forgetItem(layout, name); void saveLayout(); } },
+    onRemoved: name => {
+      if (!signal.aborted) forget(name);
+      else if (win.dispatchEvent(new CustomEvent(REMOVED_EVENT, { detail: name, cancelable: true }))) void forgetStored(name);
+    },
     onAdded: name => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name }; railList.scrollTop = 0; },
   }, detailSheet.page);
   if (store && market) store.connect(market.access);
@@ -249,7 +248,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     if ((listErrors.get(source) ?? '') === text) return;
     if (text) listErrors.set(source, text); else listErrors.delete(source);
     const reads = { worlds: load, layout: loadLayout, extensions: () => market!.refresh() };
-    const problem = (source: ListSource, text: string) => listProblem(doc, text, E.refresh, reads[source]);
+    const problem = (source: ListSource, text: string) => listProblem(doc, text, undefined, reads[source]);
     feedback.replaceChildren(...[...listErrors].map(([source, text]) => problem(source, text)));
     // The catalog shows the extension list's failure itself.
     const worldsError = listErrors.get('worlds');
@@ -331,12 +330,12 @@ export function mountWorlds(ctx: FeatureContext): void {
   function land(node: HTMLElement) {
     const entry = node.parentElement!, face = node.querySelector<HTMLElement>('.world-avatar')!;
     const height = entry.getBoundingClientRect().height;
-    entry.animate?.([{ height: '0px', minHeight: '0px', marginBottom: '0px', opacity: 0 }, { height: `${height}px`, minHeight: `${height}px`, opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' });
+    entry.animate?.([{ height: '0px', minHeight: '0px', marginBottom: '0px', opacity: 0 }, { height: `${height}px`, minHeight: `${height}px`, opacity: 1 }], motionTiming(entry, 'fast'));
     // the flight and the pop past full size are full motion only; below it the avatar grows in where it lands
     const full = motionLevel(win) === 'high';
     const pop = () => face.animate?.(full
       ? [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .6 }, { transform: 'scale(1)' }]
-      : [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 270, easing: 'cubic-bezier(.32,.72,0,1)' });
+      : [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], motionTiming(face, 'slow'));
     pop();
   }
   /** An avatar opens its package's extension info, as the name beside it does; a World with no package shows its row. */
@@ -427,7 +426,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     for (const [el, top] of before) {
       if (!el.isConnected) continue;
       const delta = top - el.getBoundingClientRect().top;
-      if (delta) el.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)' });
+      if (delta) el.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], motionTiming(el, 'fast'));
     }
   }
   function createGroup() {
@@ -436,23 +435,25 @@ export function mountWorlds(ctx: FeatureContext): void {
     addGroup(layout, S.groupDefaultName, id); void saveLayout();
     reorder(); renameGroup(id);
   }
+  /** Layout changes to take back if the next save fails. */
+  let undos: ((why: string) => void)[] = [];
   function renameGroup(id: string) {
     const group = layout?.groups[id], node = groupNodes.get(id);
     if (!group || !node) return;
     const input = ui.input({ value: group.name }); input.classList.add('world-group-rename'); input.setAttribute('aria-label', S.renameGroup);
-    let done = false;
-    const finish = (commit: boolean) => {
-      if (done) return; done = true;
-      const name = input.value.trim();
-      // A render while the name was being typed replaces the layout with a copy.
-      const live = layout?.groups[id] ?? group;
-      if (commit && name) { live.name = name; void saveLayout(); }
-      input.replaceWith(node.name); paintGroup(live);
-    };
-    input.addEventListener('keydown', event => { if (event.key === 'Enter') finish(true); else if (event.key === 'Escape') finish(false); event.stopPropagation(); }, { signal });
-    input.addEventListener('blur', () => finish(true), { signal });
-    input.addEventListener('click', event => event.stopPropagation(), { signal });
-    node.name.replaceWith(input); input.focus(); input.select();
+    const was = group.name;
+    // a render while the name was being typed replaces the layout with a copy
+    const live = () => layout?.groups[id] ?? group;
+    const paint = (name: string) => { live().name = name; paintGroup(live()); };
+    node.name.replaceWith(input);
+    renameIn(input, {
+      was, signal,
+      close: () => { input.replaceWith(node.name); paintGroup(live()); },
+      save: (name) => {
+        paint(name);
+        void saveLayout((why) => { if (live().name === name) paint(was); problems.show(node.name, why); });
+      },
+    });
   }
   /** My World's rows, group headers, headings and restart row, for animating what a render or filter changes. */
   const RAIL_ITEMS = '.world-library-entry, .world-group-head, .world-library-heading, .world-restart-row';
@@ -468,7 +469,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       entry.classList.toggle('is-filtered-out', active && !(terms.every(term => entry.dataset.name?.includes(term)) && (filterState === 'all' || entry.dataset.state === filterState)));
     }
     for (const node of groupNodes.values()) node.el.classList.toggle('is-filtered-out', active && !node.list.querySelector('.world-library-entry:not(.is-filtered-out)'));
-    noMatches.hidden = !active || !!readyList.querySelector('.world-library-entry:not(.is-filtered-out)');
+    foldTo(noMatches, active && !readyList.querySelector('.world-library-entry:not(.is-filtered-out)'));
     syncDraggable();
     reflow?.play();
   }
@@ -578,7 +579,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       settleDrag(new Map([[moved, copyTop]]));
     },
     cancel: () => settleDrag(),
-    layer: readyGroup, scroller: railList, copyClass: 'world-drag-copy',
+    layer: readyGroup, scroller: railList, copyClass: 'drag-copy world-drag-copy',
   }, signal);
 
   function renderRail(items: readonly WorldLibraryItem[]) {
@@ -619,7 +620,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     for (const [key, node] of railNodes) {
       const before = positions.get(key), delta = before === undefined ? 0 : before - node.parentElement!.getBoundingClientRect().top;
       if (delta && node.parentElement!.parentElement !== pendingList && node.parentElement!.dataset.state !== 'failed' && !reduceMotion()) {
-        const animation = node.parentElement!.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }], { duration: 340, easing: 'cubic-bezier(.2,.7,.2,1)' });
+        const animation = node.parentElement!.animate?.([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }], motionTiming(node, 'slow'));
         if (animation) { movements.add(animation); void animation.finished.then(() => movements.delete(animation), () => movements.delete(animation)); }
       }
     }
@@ -751,24 +752,50 @@ export function mountWorlds(ctx: FeatureContext): void {
    * Sends the layout when it differs from what the deployment holds, one request at a time. A save
    * outlives the page, so a drop just before leaving still lands.
    */
-  async function saveLayout(): Promise<void> {
+  /** `undo` takes back the change this save is for and says why, when it fails; without one a notification says it. */
+  async function saveLayout(undo?: (why: string) => void): Promise<void> {
+    if (undo) undos.push(undo);
     if (saving || !layout || savedText === undefined) return;
-    const text = JSON.stringify(layout);
+    const text = JSON.stringify(layout), mine = undos;
+    undos = [];
     if (text === savedText) return;
     saving = true;
+    let kept = text;
     try {
       await post('/api/worlds/layout', layout);
     } catch (error) {
-      if (!signal.aborted) ui.toast(S.layoutSaveFailed(errText(error)), 'bad');
+      if (!signal.aborted) {
+        const why = S.layoutSaveFailed(errText(error));
+        if (mine.length) { for (const back of mine) back(why); kept = JSON.stringify(layout); }
+        else ui.toast(why, 'bad');
+      }
     } finally {
       // A failed save is not retried until the layout changes again.
-      savedText = text; saving = false;
+      savedText = kept; saving = false;
     }
     void saveLayout();
   }
-  /** Downloads the layout as the deployment stores it. */
+  function forget(name: string): void {
+    const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1);
+    if (layout) { forgetItem(layout, name); void saveLayout(); }
+  }
+  win.addEventListener(REMOVED_EVENT, event => { event.preventDefault(); forget((event as CustomEvent<string>).detail); void market?.refresh(); }, { signal });
+  /**
+   * Takes an item out of the deployment's layout once this page is gone. The layout is read again:
+   * another page may have changed it since. A failure leaves the item in, with no page to report it on.
+   */
+  async function forgetStored(name: string): Promise<void> {
+    try {
+      const { layout: stored } = await get<{ layout: WorldLayout | null }>('/api/worlds/layout');
+      if (!stored || !layoutKeys(stored).includes(name)) return;
+      forgetItem(stored, name);
+      await post('/api/worlds/layout', stored);
+    } catch { /* No page is left to show it. */ }
+  }
+  const installedKeys = () => new Set(worldLibrary(worlds, extensions, recent).filter(item => item.extension?.state !== 'removed').map(item => item.key));
+  /** Downloads the layout, with the installed extensions only. */
   function exportGroups() {
-    if (layout && savedText !== undefined) downloadJson(doc, LAYOUT_FILE_NAME, { version: LAYOUT_VERSION, ...layout });
+    if (layout && savedText !== undefined) downloadJson(doc, LAYOUT_FILE_NAME, { version: LAYOUT_VERSION, ...layoutOf(layout, installedKeys()) });
   }
   /**
    * Replaces the deployment's layout with the file's, once confirmed. Keys of extensions not installed
@@ -782,8 +809,8 @@ export function mountWorlds(ctx: FeatureContext): void {
       const out = await post<{ layout: WorldLayout }>('/api/worlds/layout', value, { signal });
       if (signal.aborted) return;
       layout = out.layout; savedText = JSON.stringify(out.layout);
-      const installed = new Set(worldLibrary(worlds, extensions, recent).map(item => item.key));
-      const missing = [...layout.top, ...Object.values(layout.groups).flatMap(group => group.items)].filter(key => !key.startsWith('group:') && !installed.has(key)).length;
+      const installed = installedKeys();
+      const missing = layoutKeys(layout).filter(key => !installed.has(key)).length;
       reorder();
       importResult(menuButton, missing ? S.importedMissing(missing) : S.imported, 'ok');
     } catch (error) {
@@ -816,7 +843,7 @@ export function mountWorlds(ctx: FeatureContext): void {
       if (!signal.aborted && own === generation) { worldsReady = true; listError('worlds', S.listLoadFailed(errText(error))); render(); }
     }
   }
-  readyList.append(ui.placeholder(S.loading));
+  readyList.append(ui.placeholder(COMMON.loading));
   void loadLayout();
   void load();
 }

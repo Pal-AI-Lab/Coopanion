@@ -6,7 +6,7 @@
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { consoleFormat } from '../../base/ui/format.ts';
 import { esc } from '../../base/ui/dom.ts';
-import { cssEasing, motionLevel } from '../../base/motion.ts';
+import { motionLevel, motionTiming } from '../../base/motion.ts';
 import { clampNumber, hexToHsl, hslCss } from '../../base/theme/palette.ts';
 import { U_PALETTE, U_TYPES } from './labels.ts';
 import { S } from './strings.ts';
@@ -270,7 +270,7 @@ export function compositeColors(
 /** 读数：成本带币种、调用带"次"、token 带 "tok"。 */
 export function fmtMetric(v: number, metric: UsageMetric, cur?: string): string {
   if (metric === 'cost') return consoleFormat.money(v, cur);
-  if (metric === 'calls') return Math.round(v).toLocaleString() + S.callsUnit;
+  if (metric === 'calls') return consoleFormat.count(Math.round(v)) + S.callsUnit;
   return consoleFormat.count(Math.round(v)) + ' tok';
 }
 
@@ -606,7 +606,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
       const { el, lift } = copy;
       const done = (): void => el.remove();
       if (still) done();
-      else lift.animate([lifted, rest(i !== null)], { duration: 220, easing: 'ease-out', fill: 'forwards' }).finished.then(done, done);
+      else lift.animate([lifted, rest(i !== null)], { ...motionTiming(lift), fill: 'forwards' }).finished.then(done, done);
     }
     copy = undefined;
     const bar = i === null ? undefined : barEls[i];
@@ -621,7 +621,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
     spot.appendChild(el);
     copy = { i, el, lift };
     if (still) { lift.style.transform = 'translateY(-3px)'; lift.style.filter = glow; }
-    else lift.animate([rest(true), lifted], { duration: 260, easing: cssEasing(doc.defaultView, '--motion-pop', 'cubic-bezier(.34, 1.56, .64, 1)'), fill: 'forwards' });
+    else lift.animate([rest(true), lifted], { ...motionTiming(lift, 'base', 'pop'), fill: 'forwards' });
   };
   /** The pointed segment of the lifted copy is lit and the copy's others dim (cost.css). */
   const light = (cid: string | undefined): void => {

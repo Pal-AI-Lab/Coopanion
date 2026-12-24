@@ -57,5 +57,4 @@ export const S: Partial<typeof en> = {
   imported: '그룹을 가져왔습니다',
   importedMissing: (n: number) => `그룹을 가져왔습니다. 확장 ${n}개가 이 컴퓨터에 설치되어 있지 않으며, 설치하면 원래 위치로 돌아갑니다`,
   importFailed: (msg: string) => `그룹을 가져오지 못했습니다: ${msg}`,
-  loading: '불러오는 중…',
 };

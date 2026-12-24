@@ -4,20 +4,20 @@
  * 回执或输入结束当前组。function_call_output 按 call_id 回填，未匹配时单独显示。
  * 原始 Item 包含 phase、status 与加密载荷；明文计字数，加密载荷计字符数。
  * #n 对应 session 记录 index；合成开头不落盘且无序号。
- * 打字机由 lifecycle.frame 管理，监听使用 signal，滚动保持由 shouldStick 判断。
+ * 打字机由 lifecycle.frame 管理，监听使用 signal，滚动保持见 stay-bottom.ts。
  */
 
+import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
-import { shouldStick } from '../../../base/ui/index.ts';
+import { foldButton } from '../../../base/ui/fold-button.ts';
+import { openLightbox } from '../../../base/ui/lightbox.ts';
+import { stayBottom } from '../../../base/ui/stay-bottom.ts';
 import { estTok } from './context.ts';
-import { cssMs, typeOut } from 'cortico-world-desktop-pet/web/motion-frames.js';
-import { fold } from '../../../base/motion.ts';
+import { typeOut } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { S } from './strings.ts';
 import type { ContextRecord, Item } from 'cortico/protocol/open-responses/context.ts';
 
-/** 距底部在此像素阈值以内时保持尾部粘滞。 */
-const STICK_PX = 60;
 /** 超过这个长度的正文折起来,折叠行只印字数。 */
 const FOLD_CHARS = 500;
 /** 打字机每秒推进的字数;按经过的时间推进，不随刷新率变快。 */
@@ -94,7 +94,8 @@ export interface TimelineView {
     opts?: {
       note?: string | null;
       banner?: HTMLElement | null;
-      empty?: string;
+      /** 没有内容时的话，或读取失败的说明框。 */
+      empty?: string | HTMLElement;
       keepScroll?: boolean;
       /** 合成开头显示在开头 system 之后；空数组或未提供时不显示。 */
       head?: readonly ContextRecord[] | null;
@@ -122,14 +123,9 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
   const activity = ui.h('div', 'tlthink hidden');
   const activityText = ui.h('span');
   activity.append(ui.h('span', 'pulse'), activityText);
-  const jump = ui.button(S.jumpBottom, {
-    size: 'sm',
-    onClick: () => {
-      autoScroll = true;
-      stick(true);
-    },
-  });
+  const jump = ui.button(COMMON.jumpBottom, { size: 'sm' });
   jump.className = 'btn sm tljump hidden';
+  const end = stayBottom(scroll, signal, { jump });
   el.append(scroll, activity, jump);
 
   /** call_id → 那颗卡上等结果的槽位。每次重画清空。 */
@@ -142,22 +138,8 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
   let hideSystem = false;
   /** 挂在滚动区顶部的外部内容（开场引导）。 */
   let header: HTMLElement | null = null;
-  let autoScroll = true;
   /** 正在跑的打字机。重画时全部收掉——否则它们会往脱离文档的节点里继续写。 */
   const typing = new Set<Disposable>();
-
-  const stick = (force?: boolean): void => {
-    if (autoScroll || force) scroll.scrollTop = scroll.scrollHeight;
-  };
-
-  scroll.addEventListener(
-    'scroll',
-    () => {
-      autoScroll = shouldStick(scroll.scrollTop, scroll.scrollHeight, scroll.clientHeight, STICK_PX);
-      toggleClass(jump, 'hidden', autoScroll);
-    },
-    { signal },
-  );
 
   const stopTyping = (): void => {
     for (const t of [...typing]) t.dispose();
@@ -178,7 +160,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
         handle.dispose();
         handle = null;
       }
-      stick();
+      end.follow();
     };
     handle = lifecycle.frame(() => {
       // 低档 typeOut 直接给出全文
@@ -188,7 +170,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
         return false;
       }
       target.textContent = text.slice(0, i);
-      stick();
+      end.follow();
       return undefined;
     });
     typing.add(handle);
@@ -196,28 +178,14 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
   };
 
 
-  /** 折叠框:关着时 hidden;开合用 fold() 按自身高度展开收起,只变高度不淡入淡出,时长随 --motion-base。 */
-  const clps = (body: HTMLElement, open: boolean): HTMLElement => {
-    const w = ui.h('div', open ? 'clps open' : 'clps');
-    w.appendChild(body);
-    w.hidden = !open;
-    return w;
-  };
-  const setOpen = (box: HTMLElement, open: boolean): void => {
-    toggleClass(box, 'open', open);
-    fold(box, open, { duration: cssMs(box, '--motion-base', 200), easing: 'ease', fade: false });
-  };
-
-  const bindToggle = (head: HTMLElement, box: HTMLElement, chev?: HTMLElement | null): void => {
-    head.addEventListener(
-      'click',
-      () => {
-        const open = !box.className.split(' ').includes('open');
-        setOpen(box, open);
-        if (chev) toggleClass(chev, 'up', open);
-      },
-      { signal },
-    );
+  /** 折叠卡的头:一颗按钮,开合正文,箭头跟着转。 */
+  const foldCard = (cls: string, content: HTMLElement, open: boolean): { head: HTMLButtonElement; box: HTMLElement; chev: HTMLElement } => {
+    const head = ui.h('button', `fold-bare ${cls}`);
+    const chev = ui.h('span', open ? 'chev up' : 'chev', '▼');
+    const box = ui.h('div');
+    box.append(content);
+    foldButton(head, box, { open, signal, toggled: (now) => toggleClass(chev, 'up', now) });
+    return { head, box, chev };
   };
 
   /** 短的直接铺,长的折起来,折叠行上只印字数。 */
@@ -227,18 +195,10 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       box.appendChild(ui.h('pre', 'mono', content));
       return box;
     }
-    const head = ui.h('div', 'foldhead', S.foldHead(false, content.length));
-    const pre = ui.h('pre', 'mono', content);
-    const wrap = clps(pre, false);
-    head.addEventListener(
-      'click',
-      () => {
-        const open = !wrap.className.split(' ').includes('open');
-        setOpen(wrap, open);
-        head.textContent = S.foldHead(open, content.length);
-      },
-      { signal },
-    );
+    const head = ui.h('button', 'fold-bare foldhead', S.foldHead(false, content.length));
+    const wrap = ui.h('div');
+    wrap.append(ui.h('pre', 'mono', content));
+    foldButton(head, wrap, { open: false, signal, toggled: (open) => { head.textContent = S.foldHead(open, content.length); } });
     box.append(head, wrap);
     return box;
   };
@@ -312,8 +272,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
     const item = entry.item as MessageItem;
     const text = partsText(item.content);
     const card = tag(ui.h('div', live ? 'tcard syscard anim-in' : 'tcard syscard'), entry);
-    const head = ui.h('div', 'cardhead');
-    const chev = ui.h('span', 'chev', '▼');
+    const { head, box, chev } = foldCard('cardhead', ui.h('pre', 'mono', text || S.empty), false);
     const firstLine = text.split('\n').map((l) => l.trim()).find((l) => l !== '') ?? '';
     head.append(
       ui.h('span', 'badge', item.role.toUpperCase()),
@@ -321,8 +280,6 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       ui.h('span', 'meta', `~${ui.fmt.count(estTok(text))} tok`),
       chev,
     );
-    const box = clps(ui.h('pre', 'mono', text || S.empty), false);
-    bindToggle(head, box, chev);
     card.append(head, box);
     return card;
   };
@@ -338,12 +295,13 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       link.title = ref.fallbackText;
       link.addEventListener('click', (ev) => {
         ev.preventDefault();
-        ui.lightbox(link.href, ref.fallbackText);
+        const shown = [...row.querySelectorAll('a')];
+        openLightbox(link.ownerDocument, shown.map((a) => ({ src: a.href, alt: a.title })), shown.indexOf(link), signal);
       }, { signal });
       const image = ui.h('img');
       image.alt = ref.fallbackText;
       // 图到得比卡片晚,撑高时间线后按贴底状态再滚一次
-      image.addEventListener('load', () => stick(), { signal });
+      image.addEventListener('load', () => end.follow(), { signal });
       image.addEventListener('error', () => link.remove(), { signal });
       image.src = blobUrl(ref.handle);
       link.appendChild(image);
@@ -386,18 +344,18 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
     if (!body && item.encrypted_content == null) return null;
     // 头上按字面报长度:明文按字数,加密载荷按字符数(上下文记录里没有逐条 token 数)
     const block = tag(ui.h('div', 'think'), entry);
-    const head = ui.h('div', 'think-head');
-    if (body) head.appendChild(ui.h('span', 'think-label', S.visibleReasoning(body.length)));
+    const labels: HTMLElement[] = [];
+    if (body) labels.push(ui.h('span', 'think-label', S.visibleReasoning(body.length)));
     if (item.encrypted_content != null) {
-      if (body) head.appendChild(ui.h('span', 'meta', '·'));
-      head.appendChild(ui.h('span', 'think-label think-enc', S.encryptedReasoning(item.encrypted_content.length)));
+      if (body) labels.push(ui.h('span', 'meta', '·'));
+      labels.push(ui.h('span', 'think-label think-enc', S.encryptedReasoning(item.encrypted_content.length)));
     }
     if (!body) {
+      const head = ui.h('div', 'think-head');
+      head.append(...labels);
       block.appendChild(head);
       return block;
     }
-    const chev = ui.h('span', 'chev up', '▼');
-    head.appendChild(chev);
     const content = ui.h('div');
     const main = ui.h('div', 'think-body');
     content.appendChild(main);
@@ -406,8 +364,8 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       sub.append(ui.h('span', 'think-label', S.summary), ui.h('div', 'think-body', summary));
       content.appendChild(sub);
     }
-    const box = clps(content, true);
-    bindToggle(head, box, chev);
+    const { head, box, chev } = foldCard('think-head', content, true);
+    head.append(...labels, chev);
     block.append(head, box);
     if (live) typewriter(main, body);
     else main.textContent = body;
@@ -518,19 +476,17 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
     head.appendChild(status);
     head.appendChild(ui.h('span', 'grow'));
     const rawToggle = ui.h('button', 'meta rawtoggle', S.rawItems);
-    rawToggle.type = 'button';
     head.appendChild(rawToggle);
     const body = ui.h('div', 'turnbody');
     const rawPre = ui.h('pre', 'mono');
-    const rawBox = clps(rawPre, false);
-    toggleClass(rawBox, 'turnraw', true);
+    const rawBox = ui.h('div', 'turnraw');
+    rawBox.append(rawPre);
     col.append(head, body, rawBox);
     const next: Turn = { responseId, grp, body, status, entries: [] };
-    rawToggle.addEventListener('click', () => {
-      const open = !rawBox.className.split(' ').includes('open');
-      if (open) rawPre.textContent = JSON.stringify(next.entries.map((e) => e.item), null, 2);
-      setOpen(rawBox, open);
-    }, { signal });
+    foldButton(rawToggle, rawBox, {
+      open: false, signal,
+      toggled: (open) => { if (open) rawPre.textContent = JSON.stringify(next.entries.map((e) => e.item), null, 2); },
+    });
     inner.appendChild(grp);
     turn = next;
     return next;
@@ -574,7 +530,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
   return {
     el,
     rebuild(messages, opts) {
-      const wasStuck = autoScroll;
+      const wasStuck = end.stuck;
       const keepTop = scroll.scrollTop;
       stopTyping();
       toolCalls.clear();
@@ -583,7 +539,8 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       if (opts?.banner) inner.appendChild(opts.banner);
       if (opts?.note) inner.appendChild(ui.h('div', 'divider', opts.note));
       if (!messages.length) {
-        inner.appendChild(ui.placeholder(opts?.empty ?? S.sessionEmpty));
+        const empty = opts?.empty ?? S.sessionEmpty;
+        inner.appendChild(typeof empty === 'string' ? ui.placeholder(empty) : empty);
         return;
       }
       // 合成开头插在开头的 system 卡之后(与请求体里的位置一致)。
@@ -601,18 +558,16 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
         scroll.scrollTop = keepTop;
         return;
       }
-      autoScroll = true;
-      toggleClass(jump, 'hidden', true);
-      stick(true);
+      end.toEnd();
     },
     append(entry, index, live) {
       renderOne(entry, index, live);
-      stick();
+      end.follow();
     },
     setActivity(text) {
       activityText.textContent = text ?? '';
       toggleClass(activity, 'hidden', text === null);
-      if (text !== null) stick();
+      if (text !== null) end.follow();
     },
     setHideSystem(hide) {
       hideSystem = hide;

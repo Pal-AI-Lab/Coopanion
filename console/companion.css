@@ -6,13 +6,13 @@
 
 /* ---------- compact navigation ---------- */
 body.companion-sidebar {
-  --titlebar-height: 36px; --rail-width: 248px; --rail-motion: 260ms var(--motion-enter);
+  --titlebar-height: 36px; --rail-width: 248px; --rail-motion: var(--motion-slow) var(--motion-out);
   display: flex; height: 100dvh; padding-top: var(--titlebar-height); overflow: hidden;
 }
 .companion-titlebar {
-  position: fixed; inset: 0 0 auto; height: var(--titlebar-height); z-index: 110;
+  position: fixed; inset: 0 0 auto; height: var(--titlebar-height); z-index: var(--z-titlebar);
   background: var(--paper-2); color: var(--ink-soft); app-region: drag;
-  box-shadow: inset 0 -1px color-mix(in srgb, var(--border) 50%, transparent);
+  box-shadow: inset 0 -1px color-mix(in srgb, var(--border) 45%, transparent);
 }
 /* The overlay's available area also excludes left-side window controls on Linux. */
 .companion-titlebar { --titlebar-actions-left: max(8px, calc(env(titlebar-area-x, 0px) + 8px)); }
@@ -22,17 +22,16 @@ body.companion-sidebar {
   display: flex; align-items: center; gap: 2px;
 }
 .companion-titlebar button {
-  display: grid; place-items: center; flex: none; width: 32px; height: 28px; padding: 5px; border: 0; border-radius: 6px;
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 6px; border: 0; border-radius: var(--radius-sm);
   background: transparent; color: inherit; cursor: pointer; app-region: no-drag;
 }
 .companion-titlebar button:hover:enabled { background: var(--hover); color: var(--foreground); }
-.companion-titlebar button:disabled { opacity: .3; cursor: default; }
-.companion-titlebar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.companion-titlebar button > svg { width: 18px; height: 18px; }
+.companion-titlebar button:disabled { opacity: .45; cursor: default; }
+.companion-titlebar button > svg { width: 20px; height: 20px; }
 .companion-titlebar-release {
-  display: flex; align-items: center; gap: 14px; min-width: 0; height: 16px;
+  display: flex; align-items: center; gap: 12px; min-width: 0; height: 16px;
   margin-left: 8px; padding-left: 10px; border-left: 1px solid var(--border);
-  font-size: 11px; line-height: 16px; white-space: nowrap;
+  font-size: 11px; line-height: 1.5; white-space: nowrap;
 }
 /* On macOS the divider lines up with the expanded sidebar's border. Where the buttons start depends on
    the window controls, so the space before it is worked out from the same start: four 32px buttons and
@@ -42,12 +41,11 @@ body.companion-sidebar {
    the bar and no overlay reaches them, so the bar stays as it is, still dragging the window. Its own
    buttons wait while one is open. */
 body.companion-sidebar .modal { top: var(--titlebar-height); }
-body.companion-sidebar .extension-lightbox { top: var(--titlebar-height); height: calc(100dvh - var(--titlebar-height)); }
-body.companion-sidebar .extension-lightbox::backdrop { top: var(--titlebar-height, 36px); }
-body.companion-sidebar:has(> .modal, > .extension-lightbox[open]) .companion-titlebar button { pointer-events: none; }
+body.companion-sidebar .lightbox { top: var(--titlebar-height); height: calc(100dvh - var(--titlebar-height)); }
+body.companion-sidebar .lightbox::backdrop { top: var(--titlebar-height, 36px); }
+body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar button { pointer-events: none; }
 .companion-titlebar-release a { text-decoration: none; }
 .companion-titlebar-release a:hover { text-decoration: underline; }
-.companion-titlebar-release a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .companion-version { flex: none; color: var(--ink-dim); app-region: no-drag; }
 .companion-version:hover { color: var(--ink); }
 .companion-update { min-width: 0; }
@@ -57,14 +55,14 @@ body.companion-sidebar:has(> .modal, > .extension-lightbox[open]) .companion-tit
 .companion-sidebar-chevron { transform-origin: 15px 12px; transition: transform var(--rail-motion); }
 .companion-sidebar-toggle[aria-expanded="false"] .companion-sidebar-chevron { transform: rotate(180deg); }
 #rail {
-  width: var(--rail-width); height: 100%; flex: none; position: relative; z-index: 10;
-  border-right: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  width: var(--rail-width); height: 100%; flex: none; position: relative; z-index: var(--z-sticky);
+  border-right: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
   transition: width var(--rail-motion);
 }
 #rail.is-collapsed { width: 72px; }
-#rail .brand { display: block; flex: none; min-width: 0; padding: 20px 18px 10px; overflow: hidden; }
+#rail .brand { display: block; flex: none; min-width: 0; padding: 20px 16px 10px; overflow: hidden; }
 /* open, the C's left edge is on the nav icons'; collapsed, the small C is centred on them (the rail's middle, x=36) */
-.companion-lockup { margin-left: 11px; width: 174px; height: 39px; overflow: visible; clip-path: inset(-16px 0 0 -8px); color: var(--foreground); transition: width var(--rail-motion), margin-left var(--rail-motion); }
+.companion-lockup { margin-left: 12px; width: 174px; height: 39px; overflow: visible; clip-path: inset(-16px 0 0 -8px); color: var(--foreground); transition: width var(--rail-motion), margin-left var(--rail-motion); }
 .is-collapsed .companion-lockup { width: 36px; margin-left: .5px; }
 .companion-brand { display: block; width: 174px; height: auto; overflow: visible; }
 .companion-brand .accent { stroke: var(--accent); }
@@ -93,14 +91,14 @@ body.companion-sidebar:has(> .modal, > .extension-lightbox[open]) .companion-tit
 #rail .navgroup { display: flex; }
 #rail .navgroup-primary + :is(.navgroup-primary, .navgroup-world-tree) { margin-top: 4px; }
 #rail .stacklabel {
-  display: block; height: 16px; margin: 6px 12px 8px; line-height: 16px; white-space: nowrap; overflow: hidden; background: transparent;
-  transition: height var(--rail-motion), margin var(--rail-motion), color var(--motion-fast) ease, background-color var(--rail-motion);
+  display: block; height: 16px; margin: 6px 12px 8px; line-height: 1.5; white-space: nowrap; overflow: hidden; background: transparent;
+  transition: height var(--rail-motion), margin var(--rail-motion), color var(--motion-fast) var(--motion-out), background-color var(--rail-motion);
 }
 #rail .navitem, #rail .companion-mode {
   /* 14px in: the icons' middle is the collapsed rail's, x=36, where the logo, the avatar and the foot's buttons sit too */
-  position: relative; min-height: 40px; padding: 9px 13px 9px 14px; gap: 12px; border: 0; border-radius: 10px;
+  position: relative; min-height: 40px; padding: 10px 12px 10px 12px; gap: 12px; border: 0; border-radius: var(--radius-md);
   background: transparent; color: var(--muted-foreground); text-decoration: none;
-  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+  transition: background-color var(--motion-fast) var(--motion-out), color var(--motion-fast) var(--motion-out);
 }
 #rail .navitem .navicon, #rail .companion-mode .navicon { width: 20px; height: 20px; }
 #rail .navitem .lbl, #rail .companion-mode .lbl { white-space: nowrap; }
@@ -119,19 +117,19 @@ body.companion-sidebar:has(> .modal, > .extension-lightbox[open]) .companion-tit
 }
 #rail.is-collapsed .navitem .lbl { position: absolute; }
 #rail .navitem:hover, #rail .companion-mode:hover { background: var(--hover); color: var(--foreground); }
-#rail .navitem.active { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--foreground); }
+#rail .navitem.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--foreground); }
 #rail .navitem.active::after {
   content: ''; position: absolute; left: 1px; top: 13px; bottom: 13px; width: 3px;
-  border-radius: 3px; background: var(--accent);
+  border-radius: var(--radius-xs); background: var(--accent);
 }
 #rail .navmodule-list .navitem { padding-left: 10px; }
 /* a World's own items have an icon only in the folded rail: it grows in as the lamps do, once the rail has mostly
    moved, and unfolding fades out as fast as the names, out of the row and held where it stood (rail/index.ts) */
 #rail .companion-module-icon {
   display: none; position: absolute; opacity: 0; scale: .6;
-  transition: opacity 100ms ease, scale 100ms ease, display 100ms allow-discrete;
+  transition: opacity var(--motion-fast) var(--motion-out), scale var(--motion-fast) var(--motion-out), display var(--motion-fast) allow-discrete;
 }
-#rail .companion-mode { flex: none; margin: 8px 12px; font: 450 13px/1.35 var(--sans); overflow: hidden; }
+#rail .companion-mode { flex: none; margin: 8px 12px; font: 400 13px/1.3 var(--sans); overflow: hidden; }
 /* the foot's buttons keep one place, 16px in, whether the rail is open, closed or on its way; packed against the
    bottom, so while its height animates (rail/index.ts) they stay put relative to the window's bottom */
 #rail .railfoot { display: flex; flex: none; flex-wrap: wrap; align-content: flex-end; padding: 12px 16px 16px; gap: 10px; border-top: 1px solid var(--border); overflow: hidden; }
@@ -141,29 +139,28 @@ body.companion-sidebar:has(> .modal, > .extension-lightbox[open]) .companion-tit
 #rail .rail-actions { width: 100%; gap: 6px; justify-content: flex-start; }
 #rail .companion-runstate { margin-left: 2px; }
 #rail .rail-action { flex: none; width: 40px; height: 32px; }
-#rail .rail-action[hidden] { display: none; }
 #rail .companion-mode:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 
 /* the words fade out quickly as the rail starts to narrow, and back in once it has mostly widened */
-#rail .lbl, #rail .rail-name, #rail .rail-rename, #rail .companion-runstate { transition: opacity 160ms ease 120ms, visibility 0s linear 0s; }
+#rail .lbl, #rail .rail-name, #rail .rail-rename, #rail .companion-runstate { transition: opacity var(--motion-fast) var(--motion-out) var(--motion-fast), visibility 0s linear 0s; }
 #rail.is-collapsed .lbl, #rail.is-collapsed .rail-name, #rail.is-collapsed .rail-rename,
-#rail.is-collapsed .companion-runstate { opacity: 0; visibility: hidden; transition: opacity 100ms ease, visibility 0s linear 100ms; }
+#rail.is-collapsed .companion-runstate { opacity: 0; visibility: hidden; transition: opacity var(--motion-fast) var(--motion-out), visibility 0s linear var(--motion-fast); }
 #rail.is-collapsed .companion-runstate { position: absolute; }
 #rail.is-collapsed .stacklabel { height: 1px; margin: 8px 10px; background-color: var(--border); color: transparent; }
 #rail.is-collapsed .navmodule-list { margin: 0; padding: 0; gap: 4px; }
 #rail.is-collapsed .navmodule-list::before, #rail.is-collapsed .navmodule-list .navitem::before { display: none; }
-#rail.is-collapsed .companion-module-icon { display: block; position: static; opacity: 1; scale: 1; animation: rail-icon-in 160ms ease 140ms backwards; }
-#rail.is-collapsed .navmodule-list .navitem { padding-left: 14px; }
+#rail.is-collapsed .companion-module-icon { display: block; position: static; opacity: 1; scale: 1; animation: rail-icon-in var(--motion-fast) var(--motion-out) var(--motion-fast) backwards; }
+#rail.is-collapsed .navmodule-list .navitem { padding-left: 12px; }
 /* folded, the lamps sit in one row centred under the icon, clear of it: seven, the most a World has, are 40px wide
    at 4px each and 2px apart, inside the 47px item. Folding or unfolding, they come back in at their new place once
    the rail has mostly moved, as the names do: the two animations' names differ, so each switch plays one afresh. */
 #rail.is-collapsed .navlamps {
   position: absolute; left: 50%; bottom: 4px; padding: 0; gap: 2px; transform: translateX(-50%);
-  flex-wrap: nowrap; max-width: none; animation: rail-icon-in 160ms ease 140ms backwards;
+  flex-wrap: nowrap; max-width: none; animation: rail-icon-in var(--motion-fast) var(--motion-out) var(--motion-fast) backwards;
 }
-#rail:not(.is-collapsed) .navitem > .navlamps { animation: rail-icon-in 160ms ease 120ms backwards; }
+#rail:not(.is-collapsed) .navitem > .navlamps { animation: rail-icon-in var(--motion-fast) var(--motion-out) var(--motion-fast) backwards; }
 @keyframes rail-icon-in { from { opacity: 0; scale: .6; } }
 #rail.is-collapsed .navdot { width: 4px; height: 4px; }
 #rail.is-collapsed .railfoot { flex-direction: column; flex-wrap: nowrap; justify-content: flex-end; align-items: flex-start; }
@@ -174,18 +171,10 @@ body.companion-sidebar:has(> .modal, > .extension-lightbox[open]) .companion-tit
 /* in the normal mode the folded rail has no mode button: it folds away with the rail */
 .companion-normal #rail .companion-mode {
   height: 40px;
-  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, height var(--rail-motion), margin var(--rail-motion), padding var(--rail-motion), opacity var(--motion-fast) ease;
+  transition: background-color var(--motion-fast) var(--motion-out), color var(--motion-fast) var(--motion-out), height var(--rail-motion), margin var(--rail-motion), padding var(--rail-motion), opacity var(--motion-fast) var(--motion-out);
 }
 .companion-normal #rail.is-collapsed .companion-mode { height: 0; min-height: 0; margin-block: 0; padding-block: 0; opacity: 0; visibility: hidden; }
 
-/* 窄屏侧栏的遮罩 101、侧栏 102、提示 103:在页面元素之上,在弹窗(120)与 toast(130)之下 */
-.companion-sidebar-tooltip {
-  position: fixed; z-index: 103; width: max-content; max-width: min(280px, calc(100vw - 100px));
-  padding: 7px 11px; border: 1px solid var(--border); border-radius: 8px;
-  background: var(--foreground); color: var(--background); box-shadow: 0 4px 16px #0002;
-  font: 500 12px/1.5 var(--sans); overflow-wrap: anywhere; pointer-events: none;
-}
-.companion-sidebar-tooltip[hidden], .companion-sidebar-backdrop[hidden] { display: none; }
 .companion-sidebar-backdrop { display: none; }
 
 @media (min-width: 721px) {
@@ -193,16 +182,16 @@ body.companion-sidebar:has(> .modal, > .extension-lightbox[open]) .companion-tit
 }
 @media (max-width: 720px) {
   body.companion-sidebar { padding-left: 72px; }
-  #rail { position: fixed; inset: var(--titlebar-height) auto 0 0; height: calc(100% - var(--titlebar-height)); z-index: 102; border-bottom: 0; }
-  #rail:not(.is-collapsed) { box-shadow: 12px 0 40px #0002; }
-  .companion-sidebar-backdrop { display: block; position: fixed; inset: var(--titlebar-height) 0 0; z-index: 101; border: 0; padding: 0; background: #0003; }
+  #rail { position: fixed; inset: var(--titlebar-height) auto 0 0; height: calc(100% - var(--titlebar-height)); z-index: calc(var(--z-nav) + 1); border-bottom: 0; }
+  #rail:not(.is-collapsed) { box-shadow: var(--shadow-3); }
+  .companion-sidebar-backdrop { display: block; position: fixed; inset: var(--titlebar-height) 0 0; z-index: var(--z-nav); border: 0; padding: 0; background: #0003; }
   .companion-sidebar #kernel-root { height: 100%; }
 }
 
 /* ---------- one heading and one content width on every page ---------- */
 /* A title line also fits the 34px page controls without shifting its text baseline. */
-.featureintro .pagetitle { line-height: 34px; }
-.featureintro .pagedesc { line-height: 22px; }
+.featureintro .pagetitle { line-height: 1.3; }
+.featureintro .pagedesc { line-height: 1.5; }
 /* the page's controls sit at the right of the title row */
 .featureintro:has(> .companion-introacts) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
 .featureintro:has(> .companion-introacts) > :not(.companion-introacts) { grid-column: 1; }
@@ -211,11 +200,11 @@ body.companion-sidebar:has(> .modal, > .extension-lightbox[open]) .companion-tit
 /* 对话: the same heading and width as the other pages; the thread scrolls under it, the scrollbar at the window's edge */
 .featureslot-chat { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
 .featureslot-chat > .chatview { max-width: none; }
-.chatview > .featureintro {
+:is(.chatview, .liveview) > .featureintro {
   flex: none; position: static; overflow: hidden; scrollbar-gutter: stable both-edges;
-  margin: 0; padding: 30px var(--page-gutter) 0; border-bottom: 0;
+  margin: 0; padding: 32px var(--page-gutter) 0; border-bottom: 0;
 }
-.chatview > .featureintro > * { width: 100%; max-width: var(--content-width); margin-inline: auto; }
+:is(.chatview, .liveview) > .featureintro > * { width: 100%; max-width: var(--content-width); margin-inline: auto; }
 .chatview > .featureintro > .pagedesc:last-child { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .chat-note-line { display: flex; align-items: center; gap: 12px; }
 .chat-note-line .chat-trace { margin-left: auto; padding: 0 6px; font-size: inherit; line-height: inherit; }
@@ -243,38 +232,32 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [contentedita
 
 /* 控制台: the heading as on 对话; the live band and the timeline keep the content width */
 .featureslot-live { scrollbar-gutter: auto; }
-.liveview > .featureintro {
-  flex: none; position: static; overflow: hidden; scrollbar-gutter: stable both-edges;
-  margin: 0; padding: 30px var(--page-gutter) 0; border-bottom: 0;
-}
-.liveview > .featureintro > * { width: 100%; max-width: var(--content-width); margin-inline: auto; }
 .liveview > .featureintro > .pagetitle { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .tlscroll { scrollbar-gutter: stable both-edges; padding-left: var(--page-gutter); padding-right: var(--page-gutter); }
 .tlinner, .tlthink { max-width: var(--content-width); }
 
 /* ---------- the rail's foot: the run state in words, both states in color ---------- */
 .rail-actions { align-items: center; }
-.companion-runstate { font: 600 12.5px/1 var(--sans); color: var(--accent); white-space: nowrap; cursor: pointer; }
+.companion-runstate { font: 600 13px/1 var(--sans); color: var(--accent); white-space: nowrap; cursor: pointer; }
 .companion-runstate.paused { color: var(--warn); }
-.companion-runstate[hidden] { display: none; }
 .rail-run.paused { color: var(--warn); }
 .rail-run.paused:hover { color: var(--warn); }
 
 /* ---------- changing modes: entries fade in and out, the button gives a little ---------- */
 @keyframes companion-enter { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
 @keyframes companion-leave { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-6px); } }
-#rail .companion-enter { animation: companion-enter 200ms var(--motion-enter) both; }
+#rail .companion-enter { animation: companion-enter var(--motion-base) var(--motion-out) both; }
 /* A page joining or leaving the sidebar (rail/index.ts `fold`): its label is clipped to the row as it
    opens or closes, while the tree connector to its left stays drawn. */
 #rail :is(.companion-arrive, .companion-depart) { overflow: clip; overflow-clip-margin: 14px; }
 #rail .companion-depart { pointer-events: none; }
 #rail .companion-reorder { position: relative; z-index: 1; }
-#rail .companion-leave { animation: companion-leave 200ms ease both; pointer-events: none; }
+#rail .companion-leave { animation: companion-leave var(--motion-base) var(--motion-out) both; pointer-events: none; }
 @keyframes companion-press { 0% { transform: scale(1); } 40% { transform: scale(.95); } 100% { transform: scale(1); } }
 @keyframes companion-turn { from { transform: rotate(-90deg); opacity: .3; } to { transform: none; opacity: 1; } }
-#rail .companion-mode.companion-pressed { animation: companion-press var(--motion-slow) ease; }
-#rail .companion-mode.companion-pressed .navicon { animation: companion-turn 320ms var(--motion-enter); }
-#rail .companion-mode:active { transform: scale(.97); }
+#rail .companion-mode.companion-pressed { animation: companion-press var(--motion-slow) var(--motion-out); }
+#rail .companion-mode.companion-pressed .navicon { animation: companion-turn var(--motion-slow) var(--motion-out); }
+#rail .companion-mode:active { transform: scale(.95); }
 /* with less motion asked for, the rail folds at once (its width, the logo, the words, the link under the version) and modes change without fading */
 :where(:root[data-motion="low"]) {
   #rail .companion-enter, #rail .companion-leave, #rail .companion-mode.companion-pressed, #rail .companion-mode.companion-pressed .navicon { animation: none; }
@@ -286,14 +269,13 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [contentedita
 }
 
 /* 换模式时只藏起普通模式不列的项(rail/index.ts),导航项自带 display,要显式让 hidden 生效 */
-#rail nav.stack .navitem[hidden], #rail nav.stack .navgroup[hidden] { display: none; }
 
 /* ---------- checkboxes and radio buttons: drawn here, in exactly the switches' green (var(--accent)) in every scheme ----------
    the browser's own boxes (accent-color) pick their own shade and check color; switches are drawn elsewhere and left out.
    Low specificity (one element), so a page's own size for them still wins. */
-input:where([type="checkbox"], [type="radio"]):where(:not(.pet-switch, .companion-control > .check > input, .companion-switchbox > .check > input)) {
+input:where([type="checkbox"], [type="radio"]):where(:not(.switch)) {
   appearance: none; -webkit-appearance: none; flex: none; box-sizing: border-box; width: 16px; height: 16px;
-  border: 1.5px solid var(--line-strong); border-radius: 4px; background: var(--background) center / 12px 12px no-repeat;
+  border: 1.5px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--background) center / 12px 12px no-repeat;
   vertical-align: middle; cursor: pointer; transition: background-color var(--motion-fast), border-color var(--motion-fast);
   &:where([type="radio"]) { border-radius: 50%; }
   &:checked { border-color: var(--accent); background-color: var(--accent); }
@@ -302,12 +284,12 @@ input:where([type="checkbox"], [type="radio"]):where(:not(.pet-switch, .companio
   }
   &:where([type="radio"]):checked { background-image: radial-gradient(circle, #fff 0 2.6px, transparent 3.2px); background-size: 100% 100%; }
   &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  &:disabled { opacity: .5; cursor: default; }
+  &:disabled { opacity: .45; cursor: default; }
   /* Windows high contrast drops background images, the check mark with them: the browser's own boxes there */
   @media (forced-colors: active) { appearance: auto; -webkit-appearance: auto; }
 }
 
 /* the dialog before computer use is turned on (features/cua) */
 .cua-risk-lead { margin: 0 0 10px; color: var(--ink); }
-.cua-risks { margin: 0 0 12px; padding-left: 1.3em; list-style: disc; display: flex; flex-direction: column; gap: 6px; color: var(--danger); line-height: 1.55; }
-.cua-risk-note { margin: 0 0 14px; font-size: 13px; color: var(--ink-soft); }
+.cua-risks { margin: 0 0 12px; padding-left: 1.3em; list-style: disc; display: flex; flex-direction: column; gap: 6px; color: var(--danger); line-height: 1.5; }
+.cua-risk-note { margin: 0 0 12px; }

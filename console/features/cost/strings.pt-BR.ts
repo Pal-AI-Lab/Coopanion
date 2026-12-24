@@ -6,6 +6,7 @@ export const S: Partial<typeof en> = {
   // index.ts
   navLabel: 'Uso e custo',
   pageTitle: 'Uso e custo',
+  rangeFrom: 'Data de início', rangeTo: 'Data de fim', timezone: 'Fuso horário',
   bucketAuto: 'Automático',
   bucketMinute: 'Minuto',
   bucketHour: 'Hora',
@@ -22,7 +23,6 @@ export const S: Partial<typeof en> = {
   metricCost: 'Custo',
   liveRefresh: 'Atualização automática',
   liveRefreshTitle: (sec: number) => `Busca de novo a cada ${sec} s; para ao sair desta página`,
-  refresh: 'Atualizar',
   granularity: 'Granularidade',
   autoCurrency: 'Moeda automática',
   rateBuiltin: (date: string) => `embutido ${date}`,
@@ -84,7 +84,6 @@ export const S: Partial<typeof en> = {
   unknownUsage: (n: number) => ` ${n} ${pl(n, 'requisição tem', 'requisições têm')} um detalhamento de uso ou de cache incompleto.`,
   ledgerError: (pending: number, error: string) => ` Erro no armazenamento do registro, ${pending} ${pl(pending, 'entrada pendente', 'entradas pendentes')}: ${error}`,
   loadFailed: (msg: string) => 'Falha ao carregar o uso: ' + msg,
-  loading: 'Carregando…',
 
   // chart.ts
   total: 'Total',

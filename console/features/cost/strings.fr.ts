@@ -4,6 +4,7 @@ export const S: Partial<typeof en> = {
   // index.ts
   navLabel: 'Utilisation et coûts',
   pageTitle: 'Utilisation et coûts',
+  rangeFrom: 'Date de début', rangeTo: 'Date de fin', timezone: 'Fuseau horaire',
   bucketAuto: 'Automatique',
   bucketMinute: 'Minute',
   bucketHour: 'Heure',
@@ -20,7 +21,6 @@ export const S: Partial<typeof en> = {
   metricCost: 'Coût',
   liveRefresh: 'Actualisation auto',
   liveRefreshTitle: (sec: number) => `Récupère toutes les ${sec} s ; s'arrête quand vous quittez cette page`,
-  refresh: 'Actualiser',
   granularity: 'Granularité',
   autoCurrency: 'Devise auto',
   rateBuiltin: (date: string) => `intégré ${date}`,
@@ -82,7 +82,6 @@ export const S: Partial<typeof en> = {
   unknownUsage: (n: number) => ` ${n} requête${n > 1 ? 's ont' : ' a'} une répartition d'utilisation ou de cache incomplète.`,
   ledgerError: (pending: number, error: string) => ` Erreur de stockage du registre, ${pending} entrée${pending > 1 ? 's' : ''} en attente : ${error}`,
   loadFailed: (msg: string) => "Échec du chargement de l'utilisation : " + msg,
-  loading: 'Chargement…',
 
   // chart.ts
   total: 'Total',

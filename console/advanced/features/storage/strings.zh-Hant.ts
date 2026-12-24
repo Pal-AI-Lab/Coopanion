@@ -18,5 +18,4 @@ export const S: Partial<typeof en> = {
   noList: '(伺服器端未掛載儲存清單)',
   empty: '這一頁沒有儲存項目',
   loadFailed: (err: string) => '儲存清單載入失敗: ' + err,
-  loading: '載入中…',
 };

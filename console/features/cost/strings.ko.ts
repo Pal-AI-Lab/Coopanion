@@ -4,6 +4,7 @@ export const S: Partial<typeof en> = {
   // index.ts
   navLabel: '사용량 및 비용',
   pageTitle: '사용량 및 비용',
+  rangeFrom: '시작 날짜', rangeTo: '종료 날짜', timezone: '시간대',
   bucketAuto: '자동',
   bucketMinute: '분',
   bucketHour: '시간',
@@ -20,7 +21,6 @@ export const S: Partial<typeof en> = {
   metricCost: '비용',
   liveRefresh: '자동 새로 고침',
   liveRefreshTitle: (sec: number) => `${sec}초마다 다시 가져오며, 이 페이지를 떠나면 멈춥니다`,
-  refresh: '새로 고침',
   granularity: '단위',
   autoCurrency: '통화 자동',
   rateBuiltin: (date: string) => `내장 ${date}`,
@@ -82,7 +82,6 @@ export const S: Partial<typeof en> = {
   unknownUsage: (n: number) => ` 요청 ${n}건은 사용량 또는 캐시 구성이 불완전합니다.`,
   ledgerError: (pending: number, error: string) => ` 원장 저장 오류, ${pending}건 기록 대기: ${error}`,
   loadFailed: (msg: string) => '사용량을 불러오지 못했습니다: ' + msg,
-  loading: '불러오는 중…',
 
   // chart.ts
   total: '합계',

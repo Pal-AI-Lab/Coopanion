@@ -4,6 +4,7 @@ export const S: Partial<typeof en> = {
   // index.ts
   navLabel: '用量與成本',
   pageTitle: '用量與成本',
+  rangeFrom: '開始日期', rangeTo: '結束日期', timezone: '時區',
   bucketAuto: '自動',
   bucketMinute: '分',
   bucketHour: '時',
@@ -20,7 +21,6 @@ export const S: Partial<typeof en> = {
   metricCost: '成本',
   liveRefresh: '自動重新整理',
   liveRefreshTitle: (sec: number) => `每 ${sec} 秒重新取得一次；離開本頁自動停止`,
-  refresh: '重新整理',
   granularity: '粒度',
   autoCurrency: '自動幣別',
   rateBuiltin: (date: string) => `內建 ${date}`,
@@ -82,7 +82,6 @@ export const S: Partial<typeof en> = {
   unknownUsage: (n: number) => ` ${n} 次請求的用量或快取分布不完整。`,
   ledgerError: (pending: number, error: string) => ` 帳目儲存異常，${pending} 筆待寫入：${error}`,
   loadFailed: (msg: string) => '用量載入失敗: ' + msg,
-  loading: '載入中…',
 
   // chart.ts
   total: '合計',

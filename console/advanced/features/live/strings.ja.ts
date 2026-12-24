@@ -83,7 +83,6 @@ export const S: Partial<typeof en> = {
     `入力 ${prompt} / 出力 ${completion} / キャッシュヒット ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ 一番下へ',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} 文字`,
   ordinalTitle: (index: number) => `セッションの ${index} 番目の Item`,
   userGlyphTitle: 'user メッセージ',

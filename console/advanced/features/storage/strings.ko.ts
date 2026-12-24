@@ -18,5 +18,4 @@ export const S: Partial<typeof en> = {
   noList: '(서버에 저장소 목록이 마운트되어 있지 않음)',
   empty: '이 페이지에는 저장 항목이 없습니다',
   loadFailed: (err: string) => '저장소 목록을 불러오지 못했습니다: ' + err,
-  loading: '불러오는 중…',
 };

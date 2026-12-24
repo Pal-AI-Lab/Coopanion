@@ -4,6 +4,7 @@ export const S: Partial<typeof en> = {
   // index.ts
   navLabel: '使用量とコスト',
   pageTitle: '使用量とコスト',
+  rangeFrom: '開始日', rangeTo: '終了日', timezone: 'タイムゾーン',
   bucketAuto: '自動',
   bucketMinute: '分',
   bucketHour: '時間',
@@ -20,7 +21,6 @@ export const S: Partial<typeof en> = {
   metricCost: 'コスト',
   liveRefresh: '自動更新',
   liveRefreshTitle: (sec: number) => `${sec} 秒ごとに再取得します。このページを離れると停止します`,
-  refresh: '更新',
   granularity: '粒度',
   autoCurrency: '通貨を自動選択',
   rateBuiltin: (date: string) => `組み込み ${date}`,
@@ -82,7 +82,6 @@ export const S: Partial<typeof en> = {
   unknownUsage: (n: number) => ` ${n} 件のリクエストは使用量またはキャッシュの内訳が不完全です。`,
   ledgerError: (pending: number, error: string) => ` 台帳の保存でエラーが発生し、${pending} 件が書き込み待ちです：${error}`,
   loadFailed: (msg: string) => '使用量を読み込めませんでした：' + msg,
-  loading: '読み込み中…',
 
   // chart.ts
   total: '合計',

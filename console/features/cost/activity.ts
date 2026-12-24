@@ -4,9 +4,10 @@
  * 范围长于一行能放下的周数时格子缩小，不横向滚动。
  */
 
+import { consoleFormat } from '../../base/ui/format.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { LANGUAGE } from '../../base/language.ts';
-import { cssEasing, motionLevel } from '../../base/motion.ts';
+import { motionLevel, motionTiming } from '../../base/motion.ts';
 import { groundColor } from './chart.ts';
 import { S } from './strings.ts';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
@@ -22,10 +23,10 @@ export const ACTIVITY_CONTEXT_DAYS = 371;
 /** 月份标签之间至少隔几列，避免挤在一起。 */
 const MONTH_GAP = 3;
 /** 换范围时着色/褪色依次扫过各列，每列的延迟与整段扫过的上限（ms）。 */
-const SWEEP_STEP_MS = 18;
+const SWEEP_STEP_MS = 20;
 const SWEEP_MAX_MS = 600;
 /** 单个格子着色/褪色的时长：读 cost.css 的 `--sweep-fade`（.ucell 的 opacity / filter 过渡），读不到时用这个。 */
-const SWEEP_FADE_MS = 240;
+const SWEEP_FADE_MS = 200;
 
 export interface ActivityDeps {
   ui: WebUi;
@@ -143,7 +144,7 @@ export function renderActivity(deps: ActivityDeps, daily: readonly UsageDailyTok
       const { el } = lit;
       const done = (): void => el.remove();
       if (still) done();
-      else el.animate([up, down], { duration: 200, easing: 'ease-out', fill: 'forwards' }).finished.then(done, done);
+      else el.animate([up, down], { ...motionTiming(el), fill: 'forwards' }).finished.then(done, done);
     }
     lit = undefined;
     if (!cell) return;
@@ -156,7 +157,7 @@ export function renderActivity(deps: ActivityDeps, daily: readonly UsageDailyTok
     wrap.appendChild(el);
     lit = { cell, el };
     if (still) Object.assign(el.style, up);
-    else el.animate([down, up], { duration: 260, easing: cssEasing(box.ownerDocument.defaultView, '--motion-pop', 'cubic-bezier(.34, 1.56, .64, 1)'), fill: 'forwards' });
+    else el.animate([down, up], { ...motionTiming(el, 'base', 'pop'), fill: 'forwards' });
   };
 
   // The pointed cell comes from the pointer's position, a gap going to the nearer cell, so crossing a gap
@@ -169,7 +170,7 @@ export function renderActivity(deps: ActivityDeps, daily: readonly UsageDailyTok
     const cell = at?.dataset.day ? at : null;
     raise(cell);
     if (!cell) { tip.hide(); return; }
-    const value = Number(cell.dataset.value).toLocaleString();
+    const value = consoleFormat.count(Number(cell.dataset.value));
     tip.show(`<div class="tt-h">${cell.dataset.day}</div><div class="tt-tot">${value} token</div>`, cell.dataset.day!);
     tip.move(ev);
   };

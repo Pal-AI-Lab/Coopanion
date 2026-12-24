@@ -69,7 +69,7 @@ async function mount({ engine = 'funasr', on = false, apiUrl = '', mode = 'alway
   const stop = [...root.querySelectorAll('button')].find((b) => b.textContent === t.stop);
   const enabled = root.querySelector('input[role="switch"]');
   /** The row a name stands on, by its text. */
-  const row = (name) => [...root.querySelectorAll('.pet-row')].find((r) => r.querySelector('.pet-label').textContent === name);
+  const row = (name) => [...root.querySelectorAll('.setting-row')].find((r) => r.querySelector('.setting-label').textContent === name);
   return { start, stop, enabled, row, t, Event: window.Event };
 }
 

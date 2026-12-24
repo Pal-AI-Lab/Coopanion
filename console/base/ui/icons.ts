@@ -504,28 +504,23 @@ const COO_FACES: Readonly<Record<'squint' | 'puzzled' | 'flat', readonly Shape[]
 export type CooFace = keyof typeof COO_FACES;
 export const COO_FACE_NAMES = Object.keys(COO_FACES) as CooFace[];
 
-export function cooFigure(doc: Document, face: CooFace, cls = 'coo-figure'): SVGSVGElement {
+function lineArt(doc: Document, viewBox: string, shapes: Parameters<typeof shapesInto>[2], cls: string): SVGSVGElement {
   const svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '24 4 224 252');
+  svg.setAttribute('viewBox', viewBox);
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('class', cls);
-  shapesInto(doc, svg, [...COO_LEGS, ...COO_FACES[face]]);
+  shapesInto(doc, svg, shapes);
   return svg;
 }
 
+export function cooFigure(doc: Document, face: CooFace, cls = 'coo-figure'): SVGSVGElement {
+  return lineArt(doc, '24 4 224 252', [...COO_LEGS, ...COO_FACES[face]], cls);
+}
+
 export function icon(doc: Document, name: ConsoleIconName, cls = 'icon'): SVGSVGElement {
-  const svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', cls);
-  shapesInto(doc, svg, SHAPES[name]);
-  return svg;
+  return lineArt(doc, '0 0 24 24', SHAPES[name], cls);
 }

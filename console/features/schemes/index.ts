@@ -3,31 +3,20 @@
  * card reads and writes the theme studio (base/theme), which keeps the deployment's record through
  * `/api/theme`; a palette draft only previews and is undone when the page goes.
  */
-import type { Disposable } from 'cortico/web/shared/client-panel.ts';
 import type { PageContext } from '../../base/page.ts';
 import {
   THEME_APPEARANCE_LABELS,
   THEME_MODES,
   THEME_MODE_LABELS,
   groupedThemeTokens,
-  normalizeHex,
   type ThemeMode,
   type ThemePalette,
 } from '../../base/theme/registry.ts';
-import { getThemeStudio, type ThemeSnapshot } from '../../base/theme/studio.ts';
+import { getThemeStudio, type ThemeSaved, type ThemeSnapshot } from '../../base/theme/studio.ts';
+import { colourPicker } from 'cortico-world-desktop-pet/web/colour-picker.js';
+import { dismissable, placeNear } from '../../base/ui/popover.ts';
 import { S } from './strings.ts';
 import { actionProblem } from '../../base/ui/problem.ts';
-
-/** "再点一次确认删除"的解除武装时限。 */
-const DELETE_ARM_MS = 4000;
-const DELETE_LABEL = S.deleteScheme;
-
-/** 一格颜色的三个节点。改值时按 token key 找回来。 */
-interface ColorRow {
-  row: HTMLElement;
-  picker: HTMLInputElement;
-  hex: HTMLInputElement;
-}
 
 function schemeIdAt(target: EventTarget | null, stop: HTMLElement): string | null {
   let node = target as HTMLElement | null;
@@ -45,10 +34,10 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   const studio = getThemeStudio();
   const doc = ctx.root.ownerDocument;
   const problem = actionProblem(ui, doc, signal);
-  const failed = (anchor: Element | null) => (text: string) => {
-    if (signal.aborted) return;
-    setMsg('');
-    problem(anchor, S.saveFailed(text));
+  /** Says at `find`'s control how a save ended: why it failed, or `done` where the page does not show it by itself. */
+  const outcome = (find: () => Element | null | undefined, done?: () => string): ThemeSaved => (error) => {
+    if (error !== null) problem(find(), S.saveFailed(error));
+    else if (done) problem(find(), done(), 'ok');
   };
 
   // 最先登记 = 最后释放:等订阅摘掉之后再撤预览,免得回调打在一个正在拆的页面上。
@@ -56,8 +45,6 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
 
   /** 用户正在调、尚未保存的一份调色板。 */
   let draft: ThemePalette = studio.snapshot().palette;
-  let deleteArmed = false;
-  let disarmTimer: Disposable | null = null;
 
   // ── 方案卡 ─────────────────────────────────────────────────────────
 
@@ -69,8 +56,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
       value: studio.mode,
       size: 'sm',
       onSelect: (value) => {
-        studio.setMode(value as ThemeMode, failed(modes.el.querySelector('.seg.active')));
-        setMsg(S.switchedMode(THEME_MODE_LABELS[value as ThemeMode]));
+        studio.setMode(value as ThemeMode, outcome(() => modes.el.querySelector('.seg.active')));
       },
     },
   );
@@ -81,11 +67,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     'click',
     (ev) => {
       const id = schemeIdAt(ev.target, schemesBox);
-      if (!id || !studio.select(id, text => {
-        const card = [...schemesBox.querySelectorAll<HTMLElement>('[data-scheme-id]')].find(card => card.dataset.schemeId === id);
-        failed(card ?? null)(text);
-      })) return;
-      setMsg(S.switchedScheme(studio.snapshot().scheme.name));
+      if (id) studio.select(id, outcome(() => [...schemesBox.querySelectorAll<HTMLElement>('[data-scheme-id]')].find(card => card.dataset.schemeId === id)));
     },
     { signal },
   );
@@ -102,82 +84,74 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   const nameInput = ui.input({ cls: 'mono', placeholder: S.schemeName });
   nameInput.maxLength = 40;
   const paletteBox = ui.h('div', 'theme-palette');
-  const colorRows = new Map<string, ColorRow>();
+  /** The cell of each colour, showing one. */
+  const cells = new Map<string, (hex: string) => void>();
+  /** The picker of the cell pressed last (web/colour-picker.js), beside it. */
+  let pop: { el: HTMLElement; cell: HTMLElement } | null = null;
+  const closePicker = () => { pop?.el.remove(); pop?.cell.setAttribute('aria-expanded', 'false'); pop = null; };
+  dismissable(doc, signal, { box: () => pop?.el ?? null, trigger: () => pop?.cell ?? null, close: closePicker, follow: () => { if (pop) placeNear(pop.el, pop.cell); } });
+  signal.addEventListener('abort', closePicker, { once: true });
 
   for (const bucket of groupedThemeTokens()) {
     const section = ui.h('section', 'theme-color-group');
     section.appendChild(ui.h('h4', null, bucket.group));
     const grid = ui.h('div', 'theme-color-grid');
     for (const token of bucket.tokens) {
-      const row = ui.h('label', 'theme-color');
-      const picker = ui.h('input');
-      picker.type = 'color';
-      picker.setAttribute('aria-label', S.colorAria(token.label));
-      const hex = ui.h('input');
-      hex.type = 'text';
-      hex.maxLength = 7;
-      hex.spellcheck = false;
-      hex.setAttribute('aria-label', S.hexAria(token.label));
-      const edit = (value: string, from: HTMLInputElement): void => {
-        const normalized = normalizeHex(value);
-        row.classList.toggle('invalid', normalized === null);
-        if (!normalized) return;
-        draft[token.key] = normalized;
-        // 只回填**另一个**控件:回填正在打字的那个会把光标弹到末尾。
-        if (from !== picker) picker.value = normalized;
-        if (from !== hex) hex.value = normalized.toUpperCase();
-        studio.preview(draft);
-        setMsg(S.previewing);
-      };
-      picker.addEventListener('input', () => edit(picker.value, picker), { signal });
-      picker.addEventListener('change', () => { hex.value = picker.value.toUpperCase(); }, { signal });
-      hex.addEventListener('input', () => edit(hex.value, hex), { signal });
-      row.append(picker, ui.h('span', 'theme-color-label', token.label), hex);
-      grid.appendChild(row);
-      colorRows.set(token.key, { row, picker, hex });
+      const cell = ui.h('button', 'theme-color'), swatch = ui.h('span', 'theme-color-swatch'), hex = ui.h('span', 'theme-color-hex');
+      cell.type = 'button';
+      cell.setAttribute('aria-haspopup', 'dialog');
+      cell.setAttribute('aria-expanded', 'false');
+      const show = (value: string) => { swatch.style.background = value; hex.textContent = value.toUpperCase(); };
+      cell.append(swatch, ui.h('span', 'theme-color-label', token.label), hex);
+      cell.addEventListener('click', () => {
+        if (pop?.cell === cell) { closePicker(); return; }
+        closePicker();
+        const el = ui.h('div', 'theme-picker'), label = S.colorAria(token.label);
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-label', label);
+        el.append(colourPicker({
+          hex: draft[token.key] ?? '#000000', label, shadeLabel: S.shade, hueLabel: S.hue,
+          onInput: (value) => { draft[token.key] = value; show(value); studio.preview(draft); state.textContent = S.previewing; },
+        }));
+        doc.body.append(el);
+        pop = { el, cell };
+        cell.setAttribute('aria-expanded', 'true');
+        placeNear(el, cell);
+        el.querySelector<HTMLElement>('[role="slider"]')?.focus({ preventScroll: true });
+      }, { signal });
+      grid.appendChild(cell);
+      cells.set(token.key, show);
     }
     section.appendChild(grid);
     paletteBox.appendChild(section);
   }
 
-  const msg = ui.msgline('');
-  msg.className = 'msgline grow';
-  msg.setAttribute('aria-live', 'polite');
+  /** Whether the scheme can be saved as it is, or that a preview is not saved yet. */
+  const state = ui.msgline();
+  state.classList.add('inline-status');
+  state.setAttribute('role', 'status');
 
   const resetBtn = ui.button(S.resetPreview, {
     onClick: () => {
       studio.resetPreview();
-      setMsg(S.previewReset);
+      problem(resetBtn, S.previewReset, 'ok');
     },
   });
-  const deleteBtn = ui.button(DELETE_LABEL, {
+  const deleteBtn = ui.button(S.deleteScheme, {
     variant: 'danger',
-    onClick: () => {
-      const snap = studio.snapshot();
-      if (!snap.scheme.custom) return;
-      if (!deleteArmed) {
-        deleteArmed = true;
-        deleteBtn.textContent = S.confirmDelete;
-        setMsg(S.aboutToDelete(snap.scheme.name), true);
-        disarmTimer?.dispose();
-        // 计时器走 lifecycle:离开这一页时自动取消,不会在一个已卸载的页面上回调。
-        disarmTimer = ctx.lifecycle.timeout(() => {
-          disarmDelete();
-          setMsg(S.deleteCancelled);
-        }, DELETE_ARM_MS);
-        return;
-      }
-      disarmDelete();
-      studio.removeCurrent(failed(deleteBtn));
-      setMsg(S.deleted(studio.snapshot().scheme.name));
+    onClick: async () => {
+      const { scheme } = studio.snapshot();
+      if (!scheme.custom || !await ui.confirm({ title: S.deleteTitle(scheme.name), body: S.deleteBody, danger: true })) return;
+      // another one may have been picked elsewhere while it asked
+      if (signal.aborted || studio.snapshot().scheme.id !== scheme.id) return;
+      studio.removeCurrent(outcome(() => deleteBtn, () => S.deleted(studio.snapshot().scheme.name)));
     },
   });
   const copyBtn = ui.button(S.copyAsNew, {
     onClick: () => {
       const snap = studio.snapshot();
       const base = nameInput.value.trim() || snap.scheme.name;
-      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, failed(copyBtn));
-      setMsg(S.copied);
+      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, outcome(() => copyBtn, () => S.copied));
     },
   });
   const saveBtn = ui.button(S.saveScheme, {
@@ -186,18 +160,16 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
       const snap = studio.snapshot();
       const raw = nameInput.value.trim();
       if (snap.scheme.custom) {
-        studio.saveCurrent(raw || snap.scheme.name, draft, failed(saveBtn));
-        setMsg(S.savedVariant(THEME_APPEARANCE_LABELS[snap.appearance]));
+        studio.saveCurrent(raw || snap.scheme.name, draft, outcome(() => saveBtn, () => S.savedVariant(THEME_APPEARANCE_LABELS[snap.appearance])));
       } else {
-        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, failed(saveBtn));
-        setMsg(S.savedAsCustom);
+        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, outcome(() => saveBtn, () => S.savedAsCustom));
       }
     },
   });
 
   const actions = ui.actions();
   actions.classList.add('theme-actions');
-  actions.append(msg, resetBtn, deleteBtn, copyBtn, saveBtn);
+  actions.append(state, resetBtn, deleteBtn, copyBtn, saveBtn);
   const colors = ui.h('div', 'theme-bench-colors');
   colors.append(ui.field(S.schemeName, nameInput), paletteBox);
   const bench = ui.h('div', 'theme-bench');
@@ -206,19 +178,6 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   schemeSheet.body.append(paletteFold.el);
 
   // ── 刷新 ───────────────────────────────────────────────────────────
-
-  function setMsg(text: string, bad = false): void {
-    msg.textContent = text;
-    msg.className = `msgline grow${bad ? ' bad' : ''}`;
-  }
-
-  function disarmDelete(): void {
-    disarmTimer?.dispose();
-    disarmTimer = null;
-    if (!deleteArmed) return;
-    deleteArmed = false;
-    deleteBtn.textContent = DELETE_LABEL;
-  }
 
   function renderSchemes(snap: ThemeSnapshot): void {
     schemesBox.textContent = '';
@@ -244,16 +203,11 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   }
 
   function syncPalette(palette: ThemePalette): void {
-    for (const [key, row] of colorRows) {
-      const value = palette[key] ?? '#000000';
-      row.picker.value = value;
-      row.hex.value = value.toUpperCase();
-      row.row.classList.remove('invalid');
-    }
+    for (const [key, show] of cells) show(palette[key] ?? '#000000');
   }
 
   function refresh(): void {
-    disarmDelete();
+    closePicker();
     const snap = studio.snapshot();
     draft = snap.palette;
     nameInput.value = snap.scheme.name;
@@ -262,7 +216,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     saveBtn.textContent = snap.scheme.custom ? S.saveCurrent : S.saveAsCustom;
     renderSchemes(snap);
     syncPalette(snap.palette);
-    setMsg(snap.scheme.builtin ? S.builtinHint : S.customHint);
+    state.textContent = snap.scheme.builtin ? S.builtinHint : S.customHint;
   }
 
   // 预览那一串变化不重画自己:值就是这一页刚写进去的,回填只会打断正在打字的输入框。

@@ -10,33 +10,10 @@
  *   同档之间仍按用户选的排序。
  */
 
-/** 规整后的文本,以及每个规整后字符对应原文的起止,高亮要用。 */
-interface Folded { text: string; from: number[]; to: number[] }
+import { foldMapped, foldText, searchTerms } from 'cortico-world-desktop-pet/web/search.js';
+export { foldText, searchTerms };
 
-const SEPARATORS = /[\s\-_./\\@:+,;|()[\]{}'"`~!?#&*=<>，。、；：！？（）【】《》「」『』·]/u;
 const LATIN = /^[a-z0-9]+$/;
-
-/** 逐个码点规整,记下每个结果字符来自原文哪里。 */
-function foldMapped(text: string): Folded {
-  let out = ''; const from: number[] = [], to: number[] = [];
-  for (let i = 0; i < text.length;) {
-    const ch = String.fromCodePoint(text.codePointAt(i)!), end = i + ch.length;
-    const piece = SEPARATORS.test(ch) ? ' ' : ch.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFKC').toLowerCase();
-    for (let k = 0; k < piece.length; k++) { from.push(i); to.push(end); }
-    out += piece; i = end;
-  }
-  return { text: out, from, to };
-}
-
-/** 规整一段文本,用来比对。 */
-export function foldText(text: string): string {
-  return foldMapped(text).text;
-}
-
-/** 搜索框里的词:规整、按空格切开、去重。 */
-export function searchTerms(query: string): string[] {
-  return [...new Set(foldText(query).split(' ').filter(Boolean))];
-}
 
 /** 两个词的编辑距离(相邻字母对调算一步),超过 `limit` 就提前放弃,返回 `limit + 1`。 */
 export function editDistance(a: string, b: string, limit: number): number {

@@ -83,7 +83,6 @@ export const S: Partial<typeof en> = {
     `entrée ${prompt} / sortie ${completion} / succès de cache ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Retour en bas',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} caractère${n > 1 ? 's' : ''}`,
   ordinalTitle: (index: number) => `Item n° ${index} de la session`,
   userGlyphTitle: 'message user',

@@ -57,5 +57,4 @@ export const S: Partial<typeof en> = {
   imported: '已匯入分組',
   importedMissing: (n: number) => `已匯入分組；其中 ${n} 個擴充在這台電腦上還沒安裝，安裝後會回到原來的位置`,
   importFailed: (msg: string) => `匯入分組失敗: ${msg}`,
-  loading: '載入中…',
 };

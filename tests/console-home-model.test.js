@@ -53,11 +53,11 @@ it('asks for a key when the endpoint in use is the editor\'s', async () => {
 
 it('shows the ChatGPT account in use without the sign-in button, which comes back once signed out', async () => {
   const page = await mount({ ChatGPT: chatgptEntry() }, 'ChatGPT');
-  expect(page.root.querySelector('.home-account').textContent).toContain('ann@example.com');
+  expect(page.root.querySelector('.coo-account').textContent).toContain('ann@example.com');
   expect(page.shown(page.button(CHATGPT_TEXT.go))).toBe(false);
   page.button(CHATGPT_TEXT.signOut).click();
   await vi.waitFor(() => expect(page.shown(page.button(CHATGPT_TEXT.go))).toBe(true));
-  expect(page.root.querySelector('.home-account').textContent).toContain(CHATGPT_TEXT.signedOut);
+  expect(page.root.querySelector('.coo-account').textContent).toContain(CHATGPT_TEXT.signedOut);
   expect(page.shown(page.button(CHATGPT_TEXT.signOut))).toBe(false);
   expect(page.root.textContent).toContain(vendorName(CHATGPT, LANGUAGE));
 });
@@ -65,7 +65,7 @@ it('shows the ChatGPT account in use without the sign-in button, which comes bac
 it('shows an account signed in on an endpoint of the editor that is not in use', async () => {
   const page = await mount({ kimi: vendorEntry(kimi, 'kimi-x', region), plan: editedEntry(chatgptEntry()) }, 'kimi');
   page.button(vendorName(CHATGPT, LANGUAGE)).click();
-  expect(page.root.querySelector('.home-account').textContent).toContain('ann@example.com');
+  expect(page.root.querySelector('.coo-account').textContent).toContain('ann@example.com');
   expect(page.shown(page.button(CHATGPT_TEXT.go))).toBe(true);
 });
 

@@ -18,5 +18,4 @@ export const S: Partial<typeof en> = {
   noList: '(O servidor não tem uma lista de armazenamento montada)',
   empty: 'Esta página não tem itens de armazenamento',
   loadFailed: (err: string) => 'Falha ao carregar a lista de armazenamento: ' + err,
-  loading: 'Carregando…',
 };

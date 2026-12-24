@@ -41,7 +41,7 @@ export function createTitlebar(doc: Document, toggle: HTMLButtonElement, signal:
   const problem = problemPopover(doc, signal);
   const appearance = button('', '', () => {
     const studio = getThemeStudio();
-    studio.setMode(studio.appearance === 'dark' ? 'light' : 'dark', text => problem.show(appearance, SCHEMES.saveFailed(text)));
+    studio.setMode(studio.appearance === 'dark' ? 'light' : 'dark', error => { if (error !== null) problem.show(appearance, SCHEMES.saveFailed(error)); });
   });
   actions.append(back, forward, toggle, appearance);
   const release = doc.createElement('div');

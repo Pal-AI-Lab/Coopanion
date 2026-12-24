@@ -55,8 +55,8 @@ export function createUsageTip(doc: Document, host: HTMLElement): UsageTip {
       const vh = view?.innerHeight ?? 0;
       if (vw && x + r.width > vw - TIP_EDGE) x = ev.clientX - r.width - TIP_PAD;
       if (vh && y + r.height > vh - TIP_EDGE) y = ev.clientY - r.height - TIP_PAD;
-      el.style.left = Math.max(4, x) + 'px';
-      el.style.top = Math.max(4, y) + 'px';
+      el.style.left = Math.max(TIP_EDGE, x) + 'px';
+      el.style.top = Math.max(TIP_EDGE, y) + 'px';
     },
     hide() {
       hideTip(el);

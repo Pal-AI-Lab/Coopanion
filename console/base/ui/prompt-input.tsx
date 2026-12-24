@@ -7,6 +7,9 @@
  *
  * 设了字数上限时,文本(去掉首尾空白后)超出上限后留在框里,发送钮停用,发送钮旁显示字数,提示行写明超出多少。
  */
+import { consoleFormat } from './format.ts';
+import { errText } from '../../../shared/ui/errors.ts';
+import {  } from '../../../shared/ui/errors.ts';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -52,6 +55,8 @@ function writeDraft(key: string, value: string | null): void {
 }
 
 export interface ConsolePromptInput extends WebUiPromptInput {
+  /** The send button, where a message that was not sent says why. */
+  readonly sendButton: HTMLElement | null;
   setFeedback(text: string | null): void;
   setImageWarning(text: string | null): void;
   /** Most characters (UTF-16 code units of the trimmed text) a message may carry; null means no limit. */
@@ -88,9 +93,7 @@ interface Attached {
 }
 
 function sizeCaption(image: WebUiImageAttachment): string {
-  const kb = image.bytes / 1024;
-  const size = kb >= 1024 ? `${(kb / 1024).toFixed(1)}MB` : `${Math.round(kb)}KB`;
-  return `${size} · ${image.width}×${image.height}`;
+  return `${consoleFormat.bytes(image.bytes)} · ${image.width}×${image.height}`;
 }
 
 const FORM_CLASS =
@@ -257,7 +260,7 @@ ${now}` : text));
             const src = `data:${image.mime};base64,${image.base64}`;
             setAttached((now) => [...now, { id, image, src }].sort((a, b) => a.id - b.id));
           },
-          (err: unknown) => setNote(err instanceof Error ? err.message : String(err)),
+          (err: unknown) => setNote(errText(err)),
         ).finally(() => setPending((n) => n - 1));
       }
     };
@@ -350,9 +353,9 @@ ${now}` : text));
           <span className="flex min-w-0 items-center gap-1">
             <span ref={leading} className="flex items-center" />
             <span className={alert
-              ? 'max-h-24 overflow-y-auto whitespace-normal break-words px-1 text-xs text-muted-foreground'
+              ? 'line-clamp-2 break-words px-1 text-xs text-muted-foreground'
               : 'truncate px-1 text-xs text-muted-foreground'}>
-              {alert ? <span role="status" className="text-danger">{alert}</span>
+              {alert ? <span role="status" title={alert} className="text-danger">{alert}</span>
                 : pending > 0 ? S.processingImages(pending)
                 : opts.hint}
             </span>
@@ -422,6 +425,7 @@ export function promptInput(
 
   return {
     el,
+    get sendButton() { return el.querySelector<HTMLElement>('button[type=submit]'); },
     setFeedback: (text) => handle.current?.setFeedback(text),
     setImageWarning: (text) => handle.current?.setImageWarning(text),
     setMaxLength: (max) => handle.current?.setMaxLength(max),

@@ -18,5 +18,4 @@ export const S: Partial<typeof en> = {
   noList: '(Il server non ha montato alcun elenco di archiviazione)',
   empty: 'Questa pagina non ha elementi di archiviazione',
   loadFailed: (err: string) => "Caricamento dell'elenco di archiviazione non riuscito: " + err,
-  loading: 'Caricamento…',
 };

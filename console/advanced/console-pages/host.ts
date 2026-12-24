@@ -2,7 +2,8 @@
  * Console Page Host 根据 manifest 渲染导航与面板，并管理挂载和卸载；不依赖具体页的名称。扩展加载、mount 或面板解析失败仅将对应面板替换为错误卡，不影响其他页与框架。
  */
 
-import { actionProblem, listProblem } from '../../base/ui/problem.ts';
+import { errText, isAbort } from '../../../shared/ui/errors.ts';
+import { actionProblem, listProblem, readFeedback } from '../../base/ui/problem.ts';
 import { CONSOLE_PROTOCOL_VERSION } from '../../base/protocol.ts';
 import type { WebUiManifest, WebUiPageManifest, WebUiStorageRef, WebUiPanelManifest } from 'cortico/web/shared/webui-protocol.ts';
 import type { WebUiMemo, WebUiPanelContext, Disposable } from 'cortico/web/shared/client-panel.ts';
@@ -158,7 +159,7 @@ export class ConsolePageHost {
         const result = await impl.mount(adapt(this.panelContext(pageId, panel.id, root, lifecycle, this.generation, scope)));
         if (result) lifecycle.own(result);
       }
-    } catch (error) { root.textContent = String(error); }
+    } catch (error) { root.replaceChildren(listProblem(this.deps.doc, errText(error))); }
     return lifecycle;
   }
 
@@ -239,7 +240,7 @@ export class ConsolePageHost {
     } catch (err) {
       this.deps.onError(err);
       try {
-        this.renderError(S.pageFailed(pageId), err instanceof Error ? err.message : String(err));
+        this.renderError(S.pageFailed(pageId), errText(err));
       } catch { /* 连错误卡都画不出来:那是 ui 层的事,不再往上抛 */ }
     }
   }
@@ -328,7 +329,7 @@ export class ConsolePageHost {
       this.renderErrorInto(
         slot,
         S.panelFailed(panel.title),
-        err instanceof Error ? err.message : String(err),
+        errText(err),
       );
     }
   }
@@ -395,7 +396,7 @@ export class ConsolePageHost {
         this.renderErrorInto(
           box,
           S.panelFailed(decl.title),
-          err instanceof Error ? err.message : String(err),
+          errText(err),
         );
       }
     }
@@ -445,16 +446,16 @@ export class ConsolePageHost {
     });
     const view = createToolsView(ui);
     slot.appendChild(view.el);
-    try {
-      const out = await get<{ tools?: ToolSchemaDoc[] }>('/api/tool-schemas', { signal: lifecycle.signal });
-      view.render(out?.tools ?? []);
-    } catch (err) {
-      if ((err as { name?: string } | null)?.name !== 'AbortError') {
-        this.deps.onError(err);
-        view.render([]);
-        view.note(TOOLS.loadFailed(err instanceof Error ? err.message : String(err)));
-      }
-    }
+    const load = async () => {
+      try {
+        const out = await get<{ tools?: ToolSchemaDoc[] }>('/api/tool-schemas', { signal: lifecycle.signal });
+        view.render(out?.tools ?? []);
+        reading.ok();
+      } catch (err) { if (reading.failed(err)) this.deps.onError(err); }
+    };
+    const reading = readFeedback(this.deps.doc, { signal: lifecycle.signal, words: TOOLS.loadFailed, retry: load });
+    view.feedback.append(reading.el);
+    await load();
     if (gen !== this.generation) lifecycle.dispose();
   }
 
@@ -553,7 +554,7 @@ export class ConsolePageHost {
       const out = await get<{ segments?: Array<{ sourceKey?: string }> }>('/api/prompts/prefix', { signal: lifecycle.signal });
       inPrefix = new Set((out?.segments ?? []).flatMap((seg) => (seg.sourceKey ? [seg.sourceKey] : [])));
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return;
+      if (isAbort(err)) return;
       this.deps.onError(err); // 取不到前缀就不标同步
     }
     if (gen !== this.generation) { lifecycle.dispose(); return; }
@@ -725,7 +726,7 @@ export class ConsolePageHost {
       anchor.textContent = out?.result || S.prefixReloaded;
       await this.refresh();
     } catch (err) {
-      problem(anchor, err instanceof Error ? err.message : String(err));
+      problem(anchor, errText(err));
     } finally { lock.dispose(); }
   }
 

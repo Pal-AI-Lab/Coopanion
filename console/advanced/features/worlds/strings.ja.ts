@@ -57,5 +57,4 @@ export const S: Partial<typeof en> = {
   imported: 'グループを読み込みました',
   importedMissing: (n: number) => `グループを読み込みました。${n} 個の拡張はこのコンピューターに未インストールです。インストールすると元の位置に戻ります`,
   importFailed: (msg: string) => `グループを読み込めませんでした：${msg}`,
-  loading: '読み込み中…',
 };

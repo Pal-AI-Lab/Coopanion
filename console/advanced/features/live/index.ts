@@ -3,6 +3,8 @@
  * 调试通道不可用时改用 /ws/sessions，只接收 session 列表。
  */
 
+import { isAbort } from '../../../../shared/ui/errors.ts';
+import { dismissable } from '../../../base/ui/popover.ts';
 import { actionProblem } from '../../../base/ui/problem.ts';
 import type { ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 
@@ -134,12 +136,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     ctxAnchor.appendChild(ctxPanel);
     ctxOpen.setAttribute('aria-expanded', 'true');
   }, { signal: ctx.signal });
-  doc.addEventListener('pointerdown', (event) => {
-    if (ctxPanel && !ctxAnchor.contains(event.target as Node)) closeCtx();
-  }, { signal: ctx.signal });
-  doc.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeCtx();
-  }, { signal: ctx.signal });
+  dismissable(doc, ctx.signal, { box: () => ctxPanel, trigger: () => ctxOpen, close: closeCtx, follow() { /* laid out beside the ring, it moves with it */ } });
 
   /** 运行阶段说的是主 session,查看后台会话时不显示。 */
   const syncActivity = (): void => {
@@ -177,7 +174,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
       cost.textContent = S.todayCost(ui.fmt.money(t.cost ?? 0, d.currency || 'USD') + partial);
       cost.title = S.todayCostTitle(t.calls || 0);
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError' || seq !== costSeq) return;
+      if (isAbort(err) || seq !== costSeq) return;
       cost.hidden = true;
     }
   };
@@ -290,6 +287,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
 
   // ── fork 视图 ─────────────────────────────────────────────────────
   const fork = createForkView({
+    doc: ctx.root.ownerDocument,
     ui,
     lifecycle: ctx.lifecycle,
     signal: ctx.signal,
@@ -440,7 +438,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         syncOnboarding();
       },
       (err) => {
-        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        if (isAbort(err)) return;
         setNet(false);
         ctx.onError(err);
       },
@@ -478,7 +476,8 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         }
         const { type, kind, text } = (frame ?? {}) as { type?: unknown; kind?: unknown; text?: unknown };
         if (type !== 'sys' || typeof text !== 'string') return;
-        if (kind === 'rejected' || kind === 'warning') composer.setFeedback(text);
+        if (kind === 'rejected') problem(composer.sendButton, text);
+        else if (kind === 'warning') composer.setFeedback(text);
       },
       close: (willRetry) => {
         if (willRetry) chatStream?.send(hello);

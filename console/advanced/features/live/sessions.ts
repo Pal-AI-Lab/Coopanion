@@ -17,7 +17,7 @@ import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import type { SessionStat } from './protocol.ts';
 import { S } from './strings.ts';
 import { overflowPopover } from '../../../base/ui/overflow-popover.ts';
-import { motionLevel, slideFrom } from '../../../base/motion.ts';
+import { motionLevel, motionTiming, slideFrom } from '../../../base/motion.ts';
 
 export interface SessionBandDeps {
   ui: WebUi;
@@ -191,9 +191,9 @@ export function createSessionBand(deps: SessionBandDeps): SessionBand {
       const from = before.get(x.s.id);
       const to = x.card.getBoundingClientRect().left;
       if (from === undefined) {
-        x.card.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+        x.card.animate?.([{ opacity: 0 }, { opacity: 1 }], motionTiming(x.card));
       } else if (Math.abs(from - to) > 0.5) {
-        slideFrom([[x.card, from - to, 0]], { duration: 260, easing: 'cubic-bezier(.3, .7, .2, 1)', medium: 'fade', axis: 'x' });
+        slideFrom([[x.card, from - to, 0]], { ...motionTiming(x.card), medium: 'fade', axis: 'x' });
       }
     }
   };

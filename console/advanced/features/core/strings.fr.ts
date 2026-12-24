@@ -8,9 +8,6 @@ export const S: Partial<typeof en> = {
   subRun: 'Exécution',
   subRunlog: "Journal d'exécution",
   subData: 'Effacer les données',
-  perPage: 'Par page',
-  prevPage: '‹ Précédent',
-  nextPage: 'Suivant ›',
   shown: (from: number, to: number, total: number, more: boolean) => `${from}–${to} sur ${total}${more ? '+' : ''}`,
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: 'Sessions',
@@ -40,7 +37,6 @@ export const S: Partial<typeof en> = {
   areaPlaceholder: 'Préfixe de zone, par ex. worlds.minecraft', // arch-allow: exemple de préfixe du filtre de zone du journal, texte indicatif seulement
   grepPlaceholder: 'Regex, appliquée au message et à data',
   roundPlaceholder: 'Tour',
-  refresh: 'Actualiser',
   logHeadTime: 'Heure',
   logHeadLevel: 'Niveau',
   logHeadArea: 'Zone',

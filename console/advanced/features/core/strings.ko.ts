@@ -8,9 +8,6 @@ export const S: Partial<typeof en> = {
   subRun: '실행',
   subRunlog: '실행 로그',
   subData: '데이터 정리',
-  perPage: '페이지당 표시',
-  prevPage: '‹ 이전',
-  nextPage: '다음 ›',
   shown: (from: number, to: number, total: number, more: boolean) => `전체 ${total}${more ? '+' : ''}개 중 ${from}–${to} 표시`,
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: '세션',
@@ -40,7 +37,6 @@ export const S: Partial<typeof en> = {
   areaPlaceholder: '영역 접두사, 예: worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀,只是示意文字
   grepPlaceholder: '정규식, 메시지와 data에 일치',
   roundPlaceholder: '라운드',
-  refresh: '새로 고침',
   logHeadTime: '시간',
   logHeadLevel: '수준',
   logHeadArea: '영역',

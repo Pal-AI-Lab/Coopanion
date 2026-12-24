@@ -4,7 +4,8 @@
  */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
-import { actionProblem, listProblem } from '../../../base/ui/problem.ts';
+import { errText, isAbort } from '../../../../shared/ui/errors.ts';
+import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { get, post } from '../../../base/api.ts';
@@ -39,29 +40,20 @@ export interface StorageView {
   load(): Promise<void>;
 }
 
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
-}
-
 export function createStorageView(deps: StorageViewDeps): StorageView {
   const { ui, signal } = deps;
   const el = ui.h('div', 'storageview');
   const problem = actionProblem(ui, el.ownerDocument, signal);
   const body = ui.h('div', 'settings-sections');
-  const readError = ui.h('div', 'read-feedback');
-  let loaded = false;
+  const reading = readFeedback(el.ownerDocument, { signal, body, words: S.loadFailed, retry: () => load() });
   const bar = ui.actions();
-  const result = ui.msgline();
-  bar.append(result);
   bar.append(ui.h('span', 'grow'));
   const nukeBtn = deps.clearAll ? ui.button(S.nukeAll, { variant: 'danger', onClick: () => void nuke() }) : null;
   if (nukeBtn) bar.appendChild(nukeBtn);
-  el.append(readError, body, bar);
+  el.append(reading.el, body, bar);
   bar.classList.add('hidden');
+
+  const partKey = (p: StoragePartView) => `${p.owner}/${p.key}`;
 
   function row(p: StoragePartView): HTMLDivElement {
     const item = ui.h('div', 'strow');
@@ -75,6 +67,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
       variant: p.danger ? 'danger' : 'plain',
       onClick: () => void clearOne(p, btn),
     });
+    btn.dataset.part = partKey(p);
     item.append(info, stat, btn);
     return item;
   }
@@ -86,7 +79,6 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         : { title: S.clearTitle(p.label), body: p.note || '' },
     );
     if (!ok || signal.aborted) return;
-    result.textContent = '';
     const lock = ui.disable(btn);
     try {
       const out = await post<{ result?: string }>(
@@ -95,8 +87,9 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         { signal },
       );
       if (signal.aborted) return;
-      result.textContent = out.result || S.cleared;
       await load();
+      // the list was drawn anew
+      problem([...body.querySelectorAll<HTMLElement>('[data-part]')].find((el) => el.dataset.part === partKey(p)), out.result || S.cleared, 'ok');
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       problem(btn, S.clearFailed(errText(err)));
@@ -113,7 +106,6 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
     const list = everything.map((p) => `· ${p.label} (${p.owner})`).join('\n');
     const ok = await ui.confirm({ title: S.nukeTitle, body: `${S.nukeBody}\n\n${list}`, danger: true });
     if (!ok || signal.aborted) return;
-    result.textContent = '';
     const lock = ui.disable(nukeBtn);
     try {
       const out = await post<{ results?: Array<{ owner: string; key: string; ok: boolean }> }>(
@@ -124,9 +116,9 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
       if (signal.aborted) return;
       const results = out.results || [];
       const bad = results.filter((x) => !x.ok);
-      if (bad.length) problem(nukeBtn, S.partialFailed(bad.map((x) => `${x.owner} ${x.key}`).join(',')));
-      else result.textContent = S.nukedAll(results.length);
       await load();
+      if (bad.length) problem(nukeBtn, S.partialFailed(bad.map((x) => `${x.owner} ${x.key}`).join(',')));
+      else problem(nukeBtn, S.nukedAll(results.length), 'ok');
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       problem(nukeBtn, S.nukeFailed(errText(err)));
@@ -139,11 +131,10 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
     try {
       const data = await get<{ parts?: StoragePartView[] }>('/api/storage', { signal });
       if (signal.aborted) return;
-      loaded = true;
-      readError.replaceChildren();
+      reading.ok();
       const all = data.parts || [];
       everything = all;
-      bar.classList.toggle('hidden', (!nukeBtn || !all.length) && !result.textContent);
+      bar.classList.toggle('hidden', !nukeBtn || !all.length);
       const parts = deps.filter ? all.filter((p) => deps.filter!(p)) : all;
       body.replaceChildren();
       if (!parts.length) {
@@ -158,13 +149,10 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         body.appendChild(card.el);
       }
     } catch (err) {
-      if (isAbort(err) || signal.aborted) return;
-      const text = S.loadFailed(errText(err));
-      if (!loaded) body.replaceChildren();
-      readError.replaceChildren(listProblem(el.ownerDocument, text, COMMON.retry, load));
+      reading.failed(err);
     }
   }
 
-  body.appendChild(ui.placeholder(S.loading));
+  body.appendChild(ui.placeholder(COMMON.loading));
   return { el, load };
 }

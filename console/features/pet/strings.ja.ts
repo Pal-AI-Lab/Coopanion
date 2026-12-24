@@ -113,7 +113,6 @@ export const S: Partial<typeof en> = {
   selfTitle: 'Coo が直接変えられる項目',
   selfNote: 'チェックしていない項目は、変える前にあなたの同意を得ます。',
   selfItems: { figure: 'アバター', scheme: '着せ替え', roam: '歩き回り', snoreSeconds: 'いびきの長さ', sound: 'サウンド', scale: 'サイズ', bubbleSize: '吹き出しのサイズ', fontSize: '文字サイズ', theme: 'ナイトモード', hoverButtons: 'ホバーボタン', user: 'あなたの呼び名' },
-  popupSave: '保存',
   popupCancel: 'キャンセル',
   actions: { chat: '入力', voice: '音声入力', roam: '歩き回り', theme: 'ナイトモード', sound: 'サウンド', through: 'クリックを下に通す', size: 'サイズ', fade: "透明度", dress: '着せ替え', cua: "コンピューター操作", hide: 'ペットを隠す', worlds: '自分の World' },
   saveFailed: (why: string) => `保存できませんでした：${why}`,

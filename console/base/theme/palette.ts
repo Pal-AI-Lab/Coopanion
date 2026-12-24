@@ -1,5 +1,6 @@
 /** 将主题 token 写为 documentElement 的 CSS 变量，并更新明暗标记与 theme-color。 */
 
+import { hsvToHsl, parseHex, rgbOf, rgbToHsv } from 'cortico-world-desktop-pet/web/colour.js';
 import {
   THEME_TOKENS,
   type ThemeAppearance,
@@ -79,22 +80,7 @@ export interface Hsl {
 
 /** 将 #rrggbb 或 #rgb 转为 HSL。 */
 export function hexToHsl(hex: string): Hsl {
-  let x = String(hex).replace('#', '');
-  if (x.length === 3) x = x.split('').map((c) => c + c).join('');
-  const r = parseInt(x.slice(0, 2), 16) / 255;
-  const g = parseInt(x.slice(2, 4), 16) / 255;
-  const b = parseInt(x.slice(4, 6), 16) / 255;
-  const mx = Math.max(r, g, b);
-  const mn = Math.min(r, g, b);
-  let h = 0;
-  let s = 0;
-  const l = (mx + mn) / 2;
-  if (mx !== mn) {
-    const d = mx - mn;
-    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
-    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h *= 60;
-  }
+  const [h, s, l] = hsvToHsl(rgbToHsv(rgbOf(parseHex(hex) ?? '#000000')));
   return { h, s: s * 100, l: l * 100 };
 }
 

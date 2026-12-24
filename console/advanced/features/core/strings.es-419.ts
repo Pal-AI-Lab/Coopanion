@@ -8,9 +8,6 @@ export const S: Partial<typeof en> = {
   subRun: 'Ejecución',
   subRunlog: 'Registro de ejecución',
   subData: 'Borrar datos',
-  perPage: 'Por página',
-  prevPage: '‹ Anterior',
-  nextPage: 'Siguiente ›',
   shown: (from: number, to: number, total: number, more: boolean) => `Mostrando ${from}–${to} de ${total}${more ? '+' : ''}`,
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: 'Sesiones',
@@ -40,7 +37,6 @@ export const S: Partial<typeof en> = {
   areaPlaceholder: 'Prefijo de área, p. ej. worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀,只是示意文字
   grepPlaceholder: 'Regex; coincide con el mensaje y los datos',
   roundPlaceholder: 'Ronda',
-  refresh: 'Actualizar',
   logHeadTime: 'Hora',
   logHeadLevel: 'Nivel',
   logHeadArea: 'Área',

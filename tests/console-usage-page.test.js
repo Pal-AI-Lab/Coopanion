@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { timeOfDay } from '../console/base/ui/format.ts';
+import { S as COMMON } from '../console/base/ui/strings.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mountUsage } from '../console/features/cost/index.ts';
 import { S } from '../console/features/cost/strings.ts';
@@ -48,8 +50,8 @@ function mount() {
 it('keeps refresh failures and their range beside stale results until retry succeeds, without duplicate notifications', async () => {
   const { root, ui } = mount();
   await vi.waitFor(() => expect(root.textContent).toContain(S.noCalls));
-  const stale = S.stale(OFFLINE, ui.fmt.clock(new Date().toISOString()));
-  const refresh = [...root.querySelectorAll('button')].find((el) => el.textContent === S.refresh);
+  const stale = S.stale(OFFLINE, timeOfDay(Date.now()));
+  const refresh = [...root.querySelectorAll('button')].find((el) => el.textContent === COMMON.refresh);
   const notice = root.querySelector('.read-feedback');
   const results = root.querySelector('.uresults');
 

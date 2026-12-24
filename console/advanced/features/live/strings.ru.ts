@@ -83,7 +83,6 @@ export const S: Partial<typeof en> = {
     `вход ${prompt} / выход ${completion} / попадания в кэш ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Вниз',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} симв.`,
   ordinalTitle: (index: number) => `Элемент № ${index} в сессии`,
   userGlyphTitle: 'сообщение пользователя',

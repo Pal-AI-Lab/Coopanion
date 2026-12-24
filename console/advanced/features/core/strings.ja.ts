@@ -8,9 +8,6 @@ export const S: Partial<typeof en> = {
   subRun: '実行',
   subRunlog: '実行ログ',
   subData: 'データの消去',
-  perPage: '1 ページの表示数',
-  prevPage: '‹ 前へ',
-  nextPage: '次へ ›',
   shown: (from: number, to: number, total: number, more: boolean) => `${total}${more ? '+' : ''} 件中 ${from}–${to} 件を表示`,
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: 'セッション',
@@ -40,7 +37,6 @@ export const S: Partial<typeof en> = {
   areaPlaceholder: '領域のプレフィックス（例：worlds.minecraft）', // arch-allow: 日志区域筛选框的示例前缀,只是示意文字
   grepPlaceholder: '正規表現。メッセージと data に一致',
   roundPlaceholder: 'ラウンド',
-  refresh: '更新',
   logHeadTime: '時刻',
   logHeadLevel: 'レベル',
   logHeadArea: '領域',

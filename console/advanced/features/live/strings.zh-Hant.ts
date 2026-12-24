@@ -83,7 +83,6 @@ export const S: Partial<typeof en> = {
     `輸入 ${prompt} / 輸出 ${completion} / 命中 ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ 回到底部',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} 字`,
   ordinalTitle: (index: number) => `session 第 ${index} 條 Item`,
   userGlyphTitle: 'user 訊息',

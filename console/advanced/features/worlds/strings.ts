@@ -66,7 +66,6 @@ const zh = {
   imported: '已导入分组',
   importedMissing: (n: number) => `已导入分组；其中 ${n} 个扩展在这台电脑上还没安装，安装后会回到原来的位置`,
   importFailed: (msg: string) => `导入分组失败: ${msg}`,
-  loading: '加载中…',
 };
 
 export const en: typeof zh = {
@@ -126,7 +125,6 @@ export const en: typeof zh = {
   imported: 'Groups imported',
   importedMissing: (n: number) => `Groups imported; ${n} ${n === 1 ? 'extension is' : 'extensions are'} not installed on this computer and will return to ${n === 1 ? 'its' : 'their'} place once installed`,
   importFailed: (msg: string) => `Failed to import groups: ${msg}`,
-  loading: 'Loading…',
 };
 
 export const S = pick({

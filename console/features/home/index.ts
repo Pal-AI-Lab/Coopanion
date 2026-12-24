@@ -20,21 +20,25 @@
  * the console already uses. Styles are in home.css, which scripts/stage.ts adds to the console stylesheet.
  */
 
-import { actionProblem } from '../../base/ui/problem.ts';
+import { errText } from '../../../shared/ui/errors.ts';
+import { actionProblem, readFeedback } from '../../base/ui/problem.ts';
 import { invokePanel } from '../../base/api.ts';
 import { LANGUAGE } from '../../base/language.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { intro } from '../intro.ts';
-import { revealWhenPainted } from '../frame-reveal.ts';
+import { petFrame } from '../../../packages/cortico-world-desktop-pet/src/webui/pet-frame.ts';
 import { schemesCard } from '../schemes/index.ts';
 import { CHATGPT_TEXT, openInBrowser } from '../chatgpt/index.ts';
 import { signInReason } from 'cortico-provider-coo/src/strings.ts';
 import { readMode, requestMode } from '../mode.ts';
 import {
   chatgptAccount, connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, ownEndpoint, readEndpoints, readStatus, regionsOf, signOutChatGPT, siteOf,
-  testEndpoint, VENDOR_ICONS, vendorName, vendorsFor, type ConnectResult, type OwnEndpoint, type Region, type SignInState, type Status, type Vendor,
+  testEndpoint, VENDOR_ICONS, vendorName, vendorsFor, type OwnEndpoint, type Region, type SignInState, type Status, type Vendor,
 } from './model.ts';
+import { connectionTest } from '../../base/ui/connection-test.ts';
+import { accountBox } from 'cortico-provider-coo/src/webui/account.ts';
 import { S } from './strings.ts';
+import { resize, foldTo } from '../../base/motion.ts';
 
 const PET_PAGE = 'world:desktop-pet';
 
@@ -49,7 +53,6 @@ const PREVIEW_MIN = 180;
 const PREVIEW_MAX = 560;
 const PREVIEW_GAP = 20;
 
-const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 async function mount(ctx: PageContext): Promise<void> {
   const { ui, root, signal } = ctx;
@@ -66,8 +69,8 @@ async function mount(ctx: PageContext): Promise<void> {
   // one view: the service in use on the first row with its test button, the others below it; a pick fills
   // the model and key boxes under them, saved with 「保存并开始」
   const model = ui.sheet({ title: S.modelTitle });
-  const modelMsg = ui.msgline('');
-  modelMsg.classList.add('feedback-status');
+  /** What the test of the service in use says, and what 「保存并开始」 does. */
+  const tested = connectionTest(ui, root.ownerDocument, signal), started = connectionTest(ui, root.ownerDocument, signal);
   const call = consoleCall(signal);
   const { shown, more } = vendorsFor(LANGUAGE);
   const listed = [...shown, ...more];
@@ -86,7 +89,7 @@ async function mount(ctx: PageContext): Promise<void> {
   };
   const vendorButtons = listed.map((v) => {
     const b = vendorButton(VENDOR_ICONS[v.id] ?? '', vendorName(v, LANGUAGE));
-    b.addEventListener('click', () => pickVendor(v), opts);
+    b.addEventListener('click', () => resize(model.body, () => pickVendor(v)), opts);
     return b;
   });
   const moreButton = ui.h('button', 'home-vendor', S.more);
@@ -96,9 +99,6 @@ async function mount(ctx: PageContext): Promise<void> {
   /** The first row: the service in use (a button that picks it) or a line saying none is, and the test. */
   const currentBox = ui.h('div', 'home-vendors home-current');
   const test = ui.button(S.test, { size: 'sm' });
-  // Successful probes keep their elapsed time beside the button.
-  const testMsg = ui.msgline('');
-  testMsg.classList.add('home-testmsg');
   /** The second row: every other service, the ones behind 「更多」 once unfolded. */
   const otherBox = ui.h('div', 'home-vendors');
   const picker = ui.h('div', 'home-picker');
@@ -138,14 +138,9 @@ async function mount(ctx: PageContext): Promise<void> {
   let account: { name: string; state: SignInState } | null = null;
   // laid out as the key field is: a caption over a box the height of an input
   const accountField = ui.h('div', 'fieldrow home-accountfield');
-  const accountBox = ui.h('div', 'home-account');
-  const accountMark = ui.h('span', 'home-accountmark');
-  accountMark.setAttribute('aria-hidden', 'true');
-  const accountName = ui.h('span', 'home-accountname');
-  const accountEmail = ui.h('span', 'home-accountemail');
-  const signOut = ui.button(CHATGPT_TEXT.signOut, { size: 'sm' });
-  accountBox.append(accountMark, accountName, accountEmail, signOut);
-  accountField.append(ui.h('span', 'fieldlabel', CHATGPT_TEXT.panel), accountBox);
+  const accountRow = accountBox(ui, CHATGPT_TEXT, { small: true });
+  const { signOut } = accountRow;
+  accountField.append(ui.h('span', 'fieldlabel', CHATGPT_TEXT.panel), accountRow.el);
   keyRow.prepend(accountField);
   regionLink.addEventListener('click', (e) => {
     e.preventDefault();
@@ -163,13 +158,13 @@ async function mount(ctx: PageContext): Promise<void> {
       if (name) name.textContent = label(v);
       b.classList.toggle('on', v === vendor);
     });
-    if (current) currentBox.replaceChildren(vendorButtons[listed.indexOf(current)]!, test, testMsg);
+    if (current) currentBox.replaceChildren(vendorButtons[listed.indexOf(current)]!, test, tested.status);
     else if (elsewhere) {
       const b = vendorButton('', elsewhere.model ? `${elsewhere.title} · ${elsewhere.model}` : elsewhere.title);
       b.classList.add('on');
       b.disabled = true;
-      currentBox.replaceChildren(b, test, testMsg);
-    } else currentBox.replaceChildren(ui.h('span', 'home-none', S.notConnected));
+      currentBox.replaceChildren(b, test, tested.status);
+    } else currentBox.replaceChildren(ui.h('span', 'empty-line home-none', S.notConnected));
     const rest = listed.filter((v) => v !== current && (unfolded || !more.includes(v) || v === vendor));
     otherBox.replaceChildren(...rest.map((v) => vendorButtons[listed.indexOf(v)]!), ...(unfolded ? [] : [moreButton]));
   };
@@ -199,12 +194,7 @@ async function mount(ctx: PageContext): Promise<void> {
     keyInput.placeholder = keyed() ? S.keepKey : localized(vendor.keyHint, LANGUAGE);
     const state = vendor.signIn && account?.state.signedIn ? account.state : null;
     accountField.hidden = !vendor.signIn;
-    accountBox.classList.toggle('signed-out', !state);
-    accountMark.hidden = signOut.hidden = !state;
-    const email = state?.email ?? '', name = state?.name ?? email;
-    accountMark.textContent = (name[0] ?? '?').toUpperCase();
-    accountName.textContent = state ? name : CHATGPT_TEXT.signedOut;
-    accountEmail.textContent = state?.name ? email : '';
+    accountRow.show(state);
     // signed in and in use: nothing left to connect
     save.hidden = !!state && using;
   };
@@ -222,8 +212,9 @@ async function mount(ctx: PageContext): Promise<void> {
   }, opts);
   const links = ui.rowbar();
   links.classList.add('home-links');
-  links.append(quota, getKey, regionLink, ui.h('span', 'grow'), otherLink);
-  model.body.append(need, picker, keyRow, links, modelMsg);
+  links.append(quota, getKey, regionLink, started.status, ui.h('span', 'grow'), otherLink);
+  const reading = readFeedback(root.ownerDocument, { signal, retry: () => refreshModel(true) });
+  model.body.append(reading.el, need, picker, keyRow, links);
   root.append(model.el);
 
   /* ---------- pet ---------- */
@@ -233,7 +224,7 @@ async function mount(ctx: PageContext): Promise<void> {
   const petPill = ui.pill('—', 'off');
   pet.el.querySelector(':scope > h3')?.append(petPill);
   const preview = ui.h('iframe', 'home-petframe');
-  const reveal = revealWhenPainted(preview, signal);
+  const page = petFrame({ doc: root.ownerDocument, host: root.ownerDocument.body, signal }, preview);
   preview.title = S.petTitle;
   const petLine = ui.rowbar();
   petLine.classList.add('home-petactions');
@@ -248,17 +239,6 @@ async function mount(ctx: PageContext): Promise<void> {
     const below = petLine.getBoundingClientRect().bottom - preview.getBoundingClientRect().bottom;
     preview.style.setProperty('--fit', `${Math.min(PREVIEW_MAX, Math.max(PREVIEW_MIN, root.clientHeight - top - below - PREVIEW_GAP))}px`);
   };
-  // the preview lends the settings window's theme color to its light, as the dressing page does
-  const lendAccent = () => {
-    const origin = preview.dataset.src ? new URL(preview.dataset.src).origin : null;
-    const accent = getComputedStyle(root.ownerDocument.documentElement).getPropertyValue('--accent').trim();
-    const mode = root.ownerDocument.documentElement.dataset.colorMode === 'dark' ? 'dark' : 'light';
-    if (origin) preview.contentWindow?.postMessage({ type: 'companion:appearance', mode, accent }, origin);
-  };
-  preview.addEventListener('load', lendAccent, opts);
-  const themeWatch = new MutationObserver(lendAccent);
-  themeWatch.observe(root.ownerDocument.documentElement, { attributes: true, attributeFilter: ['data-color-mode', 'data-theme-scheme', 'style'] });
-  ctx.lifecycle.add(() => themeWatch.disconnect());
   const fit = new ResizeObserver(fitPreview);
   fit.observe(root);
   fit.observe(model.el);
@@ -272,7 +252,7 @@ async function mount(ctx: PageContext): Promise<void> {
     status = st;
     const mc = st.modelConnection;
     const ready = !!mc?.ready;
-    need.hidden = ready;
+    foldTo(need, !ready);
     const at = ready ? locate(mc?.baseUrl) : null;
     const current = at?.vendor ?? null;
     active = { vendor: current, region: at?.region ?? null, model: mc?.model ?? '' };
@@ -289,69 +269,45 @@ async function mount(ctx: PageContext): Promise<void> {
    * (`changed`) and when the endpoint in use is another or its readiness changed: the guide connects services too.
    */
   const refreshModel = async (changed = false) => {
-    const st = await readStatus(signal);
-    const at = `${st.modelConnection?.name} ${st.modelConnection?.ready}`;
-    if (changed || at !== readAt) {
-      readAt = at;
-      try {
+    try {
+      const st = await readStatus(signal);
+      const at = `${st.modelConnection?.name} ${st.modelConnection?.ready}`;
+      if (changed || at !== readAt) {
+        // a read that fails is tried again at the next one
+        readAt = null;
         const endpoints = await readEndpoints(call);
         account = await chatgptAccount(call, endpoints);
         own = endpoints.own;
-      } catch (err) { problem(null, errText(err)); }
-    }
-    renderStatus(st);
-  };
-
-  const showTest = (r: ConnectResult, line = modelMsg) => {
-    if (signal.aborted) return;
-    line.textContent = r.ok ? S.testOk(r.ms) : '';
-    if (!r.ok) problem(line === testMsg ? test : save, S.testFail(r.why ?? ''));
-  };
-  const testing = (line = modelMsg) => {
-    line.textContent = S.testing;
-    line.classList.remove('bad');
+        readAt = at;
+      }
+      renderStatus(st);
+      reading.ok();
+      model.body.classList.remove('is-unread');
+    } catch (err) { model.body.classList.toggle('is-unread', reading.failed(err) && !reading.loaded); }
   };
 
   save.addEventListener('click', async () => {
     if (vendor.signIn) {
-      save.disabled = true;
-      modelMsg.textContent = CHATGPT_TEXT.waiting;
-      modelMsg.classList.remove('bad');
       const stop = signingIn = new AbortController();
-      try {
+      await started.run(save, async () => {
         const r = await connectChatGPT(call, openInBrowser, { signal: AbortSignal.any([signal, stop.signal]) });
-        if (signal.aborted) return;
-        if (stop.signal.aborted) { modelMsg.textContent = ''; return; }
-        showTest({ ...r, why: r.why && signInReason(r.why, LANGUAGE) });
-        if (r.ok) modelMsg.textContent = S.started;
-        await refreshModel(true);
-      } catch (err) { modelMsg.textContent = ''; problem(save, errText(err)); }
-      finally { save.disabled = false; signingIn = null; }
-      return;
+        return { ...r, why: r.why && signInReason(r.why, LANGUAGE) };
+      }, { busy: CHATGPT_TEXT.waiting, done: S.started, signal: stop.signal });
+      signingIn = null;
+    } else {
+      const key = keyInput.value.trim();
+      if (!key && !keyed()) { keyInput.focus(); return; }
+      const r = await started.run(save, () => connectVendor(call, vendor, key, modelInput.value, region), { done: S.started });
+      if (r?.ok) keyInput.value = '';
     }
-    const key = keyInput.value.trim();
-    if (!key && !keyed()) { keyInput.focus(); return; }
-    save.disabled = true;
-    try {
-      testing();
-      const r = await connectVendor(call, vendor, key, modelInput.value, region);
-      if (r.ok) keyInput.value = '';
-      showTest(r);
-      if (r.ok) modelMsg.textContent = S.started;
-      await refreshModel(true);
-    } catch (err) {
-      modelMsg.textContent = '';
-      problem(save, errText(err));
-    } finally {
-      save.disabled = false;
-    }
+    if (!signal.aborted) await refreshModel(true);
   });
   signOut.addEventListener('click', async () => {
     if (!account) return;
     signOut.disabled = true;
     try {
       await signOutChatGPT(call, account.name);
-      modelMsg.textContent = testMsg.textContent = '';
+      started.clear(); tested.clear();
       await refreshModel(true);
     } catch (err) { problem(signOut, errText(err)); }
     finally { signOut.disabled = false; }
@@ -359,11 +315,7 @@ async function mount(ctx: PageContext): Promise<void> {
   test.addEventListener('click', async () => {
     const name = status?.modelConnection?.name;
     if (!name) return;
-    test.disabled = true;
-    testing(testMsg);
-    try { showTest(await testEndpoint(call, name), testMsg); }
-    catch (err) { testMsg.textContent = ''; problem(test, errText(err)); }
-    finally { test.disabled = false; }
+    await tested.run(test, () => testEndpoint(call, name));
   });
 
   /* pet */
@@ -376,21 +328,20 @@ async function mount(ctx: PageContext): Promise<void> {
     petPill.textContent = onDesktop ? S.petShown : S.petHidden;
     petPill.className = `pill ${onDesktop ? 'on' : 'off'}`;
     hidePet.disabled = !onDesktop;
-    if (petState?.url && preview.dataset.src !== petState.url) {
-      preview.dataset.src = petState.url;
-      reveal.pend();
-      preview.src = petState.url;
-    }
+    if (petState?.url) page.open(petState.url);
   };
-  const petCall = (method: string) => invokePanel(PET_PAGE, 'pet', method, [], opts).catch(() => null);
+  const petCall = async (method: string, anchor: HTMLElement) => {
+    try { await invokePanel(PET_PAGE, 'pet', method, [], opts); }
+    catch (err) { if (!signal.aborted) problem(anchor, errText(err)); }
+  };
   showPet.addEventListener('click', async () => {
     // a hidden window comes back by opening it again
-    await petCall('closeWindow');
-    await petCall('openWindow');
+    await invokePanel(PET_PAGE, 'pet', 'closeWindow', [], opts).catch(() => null);
+    await petCall('openWindow', showPet);
     setTimeout(() => void refreshPet(), 1500);
   });
   hidePet.addEventListener('click', async () => {
-    await petCall('hideWindow');
+    await petCall('hideWindow', hidePet);
     setTimeout(() => void refreshPet(), 400);
   });
   dress.addEventListener('click', () => ctx.router.navigate(['dress']));

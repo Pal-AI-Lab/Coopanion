@@ -1,77 +1,10 @@
 /** Motion helpers shared by the settings window's pages. */
 import { motionLevel } from 'cortico-world-desktop-pet/web/motion-level.js';
 
-export { motionLevel };
+import { clipFor, fold, foldTo } from 'cortico-world-desktop-pet/web/fold.js';
+import { motionTiming } from 'cortico-world-desktop-pet/web/motion-frames.js';
 
-/**
- * An easing the stylesheet defines on the root (`--motion-pop`, `--motion-out`, styles.css), for script animations that
- * should ease as the CSS ones do: below full motion `--motion-pop` is a steady curve there, so a script reading it
- * stops overshooting with the rest. `fallback` where the stylesheet has none (the tests).
- */
-export function cssEasing(win: Window | null | undefined, name: string, fallback: string): string {
-  const value = win?.getComputedStyle?.(win.document.documentElement).getPropertyValue(name).trim();
-  return value || fallback;
-}
-
-export interface FoldOptions {
-  /** Which size opens and closes: the height (default) or the width. */
-  axis?: 'x' | 'y';
-  duration?: number;
-  easing?: string;
-  /** Pixels the content slides in from, or out to, along x. */
-  shift?: number;
-  /** Set `hidden` once a close ends (default). Without it the closed size holds until the caller removes the element. */
-  hide?: boolean;
-  /** Clip the content to the changing size (default). Off when the caller's own style clips it. */
-  clip?: boolean;
-  /** Fade the content with the size (default). Off for a box that only opens and closes. */
-  fade?: boolean;
-}
-
-/**
- * Opens or closes `el` by its own measured size, with a fade alongside, so its neighbours move with
- * it. The size and every padding and margin on the axis go to zero, so the closed frame takes the
- * space `hidden` takes and the open frame the space the element ends at: nothing jumps when the
- * animation hands over to the stylesheet. Borders keep their width (the browser draws any width under
- * a pixel as a whole one), and the far margin gives their width back instead. With low motion it
- * only toggles `hidden`.
- */
-export function fold(el: HTMLElement, open: boolean, opts: FoldOptions = {}): Animation | undefined {
-  const { axis = 'y', duration = 170, easing = 'cubic-bezier(.32,.72,0,1)', shift = 0, hide = true, clip = true, fade = true } = opts;
-  const win = el.ownerDocument.defaultView;
-  for (const running of el.getAnimations?.() ?? []) running.cancel();
-  if (motionLevel(win) === 'low' || !el.animate) { if (hide) el.hidden = !open; return undefined; }
-  el.hidden = false;
-  const style = win!.getComputedStyle(el);
-  const [size, min, sides] = axis === 'y' ? ['height', 'min-height', ['top', 'bottom']] as const : ['width', 'min-width', ['left', 'right']] as const;
-  const full: Keyframe = fade ? { opacity: 1, transform: 'none' } : { transform: 'none' };
-  const none: Keyframe = { ...(fade ? { opacity: 0 } : {}), transform: shift ? `translateX(${shift}px)` : 'none' };
-  for (const property of [size, min, ...sides.flatMap(side => [`padding-${side}`, `margin-${side}`])]) {
-    const key = property.replace(/-./g, part => part[1].toUpperCase());
-    // A min size of auto cannot be interpolated and would flip halfway; from zero it grows with the size.
-    const value = style.getPropertyValue(property);
-    full[key] = value === 'auto' ? '0px' : value; none[key] = '0px';
-  }
-  const borders = sides.reduce((sum, side) => sum + (parseFloat(style.getPropertyValue(`border-${side}-width`)) || 0), 0);
-  if (borders) none[axis === 'y' ? 'marginBottom' : 'marginRight'] = `${-borders}px`;
-  const motion = el.animate(open ? [none, full] : [full, none], { duration, easing, fill: !open && !hide ? 'forwards' : 'none' });
-  if (clip) clipFor(el, motion);
-  void motion.finished.then(() => { if (!open && hide) el.hidden = true; }, () => undefined);
-  return motion;
-}
-
-const clipped = new WeakMap<HTMLElement, { overflow: string; runs: number }>();
-/**
- * Clips `el` while `motion` runs. Its own overflow comes back after the last of motions that overlap (a fold clicked
- * again halfway): each would otherwise keep the clip the one before set as the overflow to restore.
- */
-function clipFor(el: HTMLElement, motion: Animation): void {
-  const entry = clipped.get(el) ?? { overflow: el.style.overflow, runs: 0 };
-  entry.runs++; clipped.set(el, entry);
-  el.style.overflow = 'hidden';
-  const done = () => { if (--entry.runs) return; el.style.overflow = entry.overflow; clipped.delete(el); };
-  void motion.finished.then(done, done);
-}
+export { fold, motionLevel, motionTiming, foldTo };
 
 export interface ResizeOptions {
   duration?: number;
@@ -88,7 +21,8 @@ export interface ResizeOptions {
  * reached. With low motion only `change` runs.
  */
 export function resize(el: HTMLElement, change: () => void, opts: ResizeOptions = {}): void {
-  const { duration = 200, easing = 'cubic-bezier(.32,.72,0,1)', arriving = [] } = opts;
+  const timing = motionTiming(el, 'base', 'out');
+  const { duration = timing.duration, easing = timing.easing, arriving = [] } = opts;
   const win = el.ownerDocument.defaultView;
   const from = el.getBoundingClientRect().height;
   for (const running of el.getAnimations?.() ?? []) if (running.id === 'resize') running.cancel();
@@ -99,7 +33,7 @@ export function resize(el: HTMLElement, change: () => void, opts: ResizeOptions 
     const box = (height: number): Keyframe => ({ height: `${height}px`, minHeight: '0px', maxHeight: 'none' });
     clipFor(el, el.animate([box(from), box(to)], { id: 'resize', duration, easing }));
   }
-  for (const part of arriving) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(.4,0,.2,1)' });
+  for (const part of arriving) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing });
 }
 
 export interface SlideOptions extends KeyframeAnimationOptions {
@@ -134,7 +68,7 @@ export interface Reflow {
   play(container?: HTMLElement): void;
 }
 
-const REFLOW_MS = 200, EXIT_MS = 130, ASIDE = 24, REFLOW_EASING = 'cubic-bezier(.32,.72,0,1)';
+const ASIDE = 24;
 
 /**
  * Measures the items in `container` (those matching `selector`, keyed by `key`) before a change, so
@@ -180,8 +114,9 @@ export function measureReflow(container: HTMLElement, selector: string, key: (el
         const dx = was.rect.left - rect.left, dy = was.rect.top - rect.top;
         if ((Math.abs(dx) > .5 || Math.abs(dy) > .5) && (inView(rect) || inView(was.rect))) moves.push([el, dx, dy]);
       }
-      const exit = gone.length ? EXIT_MS : 0, enter = exit + (slide && moves.length ? REFLOW_MS * .8 : 0);
-      const timing = (delay: number) => ({ id: 'reflow', duration: REFLOW_MS, easing: REFLOW_EASING, delay, fill: 'backwards' as const });
+      const leave = motionTiming(target, 'fast', 'in'), shift = motionTiming(target, 'base', 'out');
+      const exit = gone.length ? leave.duration : 0, enter = exit + (slide && moves.length ? shift.duration * .8 : 0);
+      const timing = (delay: number) => ({ id: 'reflow', ...shift, delay, fill: 'backwards' as const });
       slideFrom(moves, { ...timing(exit), medium: 'jump' });
       for (const el of arrivals) el.animate([{ opacity: 0, transform: slide ? `translateX(${-ASIDE}px)` : 'none' }, { opacity: 1, transform: 'none' }], timing(enter));
       // What went leaves as a copy where it stood: in its own parent while that is still shown, so
@@ -200,7 +135,7 @@ export function measureReflow(container: HTMLElement, selector: string, key: (el
           width: `${was.rect.width}px`, height: `${was.rect.height}px`,
         });
         host.append(ghost);
-        const out = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: slide ? `translateX(${ASIDE}px)` : 'none' }], { duration: EXIT_MS, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+        const out = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: slide ? `translateX(${ASIDE}px)` : 'none' }], { ...leave, fill: 'forwards' });
         void out.finished.then(() => ghost.remove(), () => ghost.remove());
       }
     },

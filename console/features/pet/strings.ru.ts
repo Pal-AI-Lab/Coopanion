@@ -113,7 +113,6 @@ export const S: Partial<typeof en> = {
   selfTitle: 'Можно менять сразу',
   selfNote: 'То, что не отмечено, меняется только с вашего согласия.',
   selfItems: { figure: 'Персонаж', scheme: 'Наряд', roam: 'Активность', snoreSeconds: 'Длительность храпа', sound: 'Звуки', scale: 'Размер', bubbleSize: 'Размер облачков', fontSize: 'Размер текста', theme: 'Ночной режим', hoverButtons: 'Кнопки при наведении', user: 'Как к вам обращаться' },
-  popupSave: 'Сохранить',
   popupCancel: 'Отмена',
   actions: { chat: 'Написать', voice: 'Голосовой ввод', roam: 'Активность', theme: 'Ночной режим', sound: 'Звуки', through: 'Клики сквозь Coo', size: 'Размер', fade: "Прозрачность", dress: 'Гардероб', cua: "Управление компьютером", hide: 'Скрыть питомца', worlds: 'Мои World' },
   saveFailed: (why: string) => `Не сохранено: ${why}`,

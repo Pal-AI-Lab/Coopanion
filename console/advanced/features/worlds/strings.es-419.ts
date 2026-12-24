@@ -57,5 +57,4 @@ export const S: Partial<typeof en> = {
   imported: 'Grupos importados',
   importedMissing: (n: number) => `Grupos importados; ${n} ${n === 1 ? 'extensión no está instalada' : 'extensiones no están instaladas'} en esta computadora y ${n === 1 ? 'volverá a su' : 'volverán a su'} lugar al instalarse`,
   importFailed: (msg: string) => `No se pudieron importar los grupos: ${msg}`,
-  loading: 'Cargando…',
 };

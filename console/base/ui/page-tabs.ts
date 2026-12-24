@@ -2,9 +2,17 @@
  * Page tabs switch between the views of one page; a choice among options inside a view stays `ui.segmented`.
  *
  * The line is the bar's `::after`, placed through `--tab-x` / `--tab-y` / `--tab-w`; the bar carries `data-line` while a
- * current label is laid out. `ready` slides within a row; `appear` reveals the line after a row change.
+ * current label is laid out. It moves by transform alone, which keeps playing while the page behind the tab is being
+ * built. `appear` reveals the line after a row change.
+ * The tabs stand `--tab-gap` apart; a row they do not fit narrows the gap down to `MIN_GAP` before it wraps.
  * A page may append its own controls (a status line, a button) to `el` after the tabs.
  */
+
+import { motionLevel, motionTiming } from '../motion.ts';
+
+/** The gap between two tabs in pixels, with room to spare and at its narrowest. */
+const GAP = 28;
+const MIN_GAP = 16;
 
 export interface PageTabItem {
   value: string;
@@ -47,35 +55,50 @@ export function pageTabs(
     tabs.push({ value: item.value, btn, text });
   }
 
+  const view = doc.defaultView;
   let line: { x: number; y: number; width: number } | undefined;
-  let frame = 0;
+  let glide: Animation | undefined;
+  /** As wide a gap as lets everything in the bar share a row, between the two bounds. */
+  const space = (): void => {
+    const parts = [...el.children].filter((part): part is HTMLElement => (part as HTMLElement).offsetWidth > 0);
+    if (parts.length < 2) return;
+    const widths = parts.reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
+    const gap = Math.max(MIN_GAP, Math.min(GAP, Math.floor((el.clientWidth - widths) / (parts.length - 1))));
+    if (el.style.getPropertyValue('--tab-gap') !== `${gap}px`) el.style.setProperty('--tab-gap', `${gap}px`);
+  };
+  /** Where the line is on screen, a running glide included. */
+  const shown = (from: { x: number; width: number }): { x: number; width: number } => {
+    if (glide?.playState !== 'running' || !view) return from;
+    const at = new view.DOMMatrix(view.getComputedStyle(el, '::after').transform);
+    return { x: at.e, width: from.width * at.a };
+  };
   const place = (): void => {
+    space();
     const text = tabs.find((t) => t.value === current)?.text;
     if (!text?.offsetWidth) {
       el.removeAttribute('data-line');
       line = undefined;
       return;
     }
-    const next = { x: text.offsetLeft, y: text.offsetTop + text.offsetHeight + 6, width: text.offsetWidth };
+    // the line stands 4px inside the label's two ends
+    const next = { x: text.offsetLeft + 4, y: text.offsetTop + text.offsetHeight + 6, width: Math.max(0, text.offsetWidth - 8) };
     if (line && next.x === line.x && next.y === line.y && next.width === line.width) return;
     const changesRow = line && Math.abs(next.y - line.y) > 1;
-    if (changesRow) {
-      el.setAttribute('data-line', '');
-      // Flush the previous animation so consecutive row changes each reveal a new line.
-      void el.offsetWidth;
-    } else if (line) {
-      el.setAttribute('data-line', 'ready');
-    }
+    const from = line && !changesRow ? shown(line) : undefined;
+    glide?.cancel();
+    glide = undefined;
+    el.setAttribute('data-line', '');
+    // flushed, so consecutive row changes each reveal a new line
+    if (changesRow) void el.offsetWidth;
     el.style.setProperty('--tab-x', next.x + 'px');
     el.style.setProperty('--tab-w', next.width + 'px');
     el.style.setProperty('--tab-y', next.y + 'px');
-    if (changesRow) {
-      el.setAttribute('data-line', 'appear');
-    } else if (!line) {
-      el.setAttribute('data-line', '');
-      frame = doc.defaultView?.requestAnimationFrame(() => {
-        if (el.getAttribute('data-line') === '') el.setAttribute('data-line', 'ready');
-      }) ?? 0;
+    if (changesRow) el.setAttribute('data-line', 'appear');
+    else if (from && next.width && el.animate && motionLevel(view) !== 'low') {
+      glide = el.animate([
+        { transform: `translateX(${from.x}px) scaleX(${from.width / next.width})` },
+        { transform: `translateX(${next.x}px) scaleX(1)` },
+      ], { ...motionTiming(el, 'slow', 'out'), pseudoElement: '::after' });
     }
     line = next;
   };
@@ -89,14 +112,12 @@ export function pageTabs(
     place();
   };
   // laid out later, re-wrapped or resized: the line follows
-  const view = doc.defaultView;
   if (view?.ResizeObserver) {
     const size = new view.ResizeObserver(place);
     size.observe(el);
     for (const tab of tabs) size.observe(tab.text);
     signal.addEventListener('abort', () => size.disconnect(), { once: true });
   }
-  signal.addEventListener('abort', () => view?.cancelAnimationFrame(frame), { once: true });
   paint();
 
   return {

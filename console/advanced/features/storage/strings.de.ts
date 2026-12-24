@@ -18,5 +18,4 @@ export const S: Partial<typeof en> = {
   noList: '(Auf dem Server ist keine Speicherliste eingehängt)',
   empty: 'Diese Seite hat keine Speichereinträge',
   loadFailed: (err: string) => 'Speicherliste konnte nicht geladen werden: ' + err,
-  loading: 'Lädt…',
 };

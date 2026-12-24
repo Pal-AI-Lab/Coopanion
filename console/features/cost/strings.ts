@@ -13,6 +13,7 @@ const zh = {
   // index.ts
   navLabel: '用量与成本',
   pageTitle: '用量与成本',
+  rangeFrom: '开始日期', rangeTo: '结束日期', timezone: '时区',
   bucketAuto: '自动',
   bucketMinute: '分',
   bucketHour: '时',
@@ -29,7 +30,6 @@ const zh = {
   metricCost: '成本',
   liveRefresh: '自动刷新',
   liveRefreshTitle: (sec: number) => `每 ${sec} 秒重新获取一次；离开本页自动停止`,
-  refresh: '刷新',
   granularity: '粒度',
   autoCurrency: '自动币种',
   rateBuiltin: (date: string) => `内置 ${date}`,
@@ -92,7 +92,6 @@ const zh = {
   unknownUsage: (n: number) => ` ${n} 次请求的用量或缓存分布不完整。`,
   ledgerError: (pending: number, error: string) => ` 账目存储异常，${pending} 条待写入：${error}`,
   loadFailed: (msg: string) => '用量加载失败: ' + msg,
-  loading: '加载中…',
 
   // chart.ts
   total: '合计',
@@ -118,6 +117,7 @@ export const en: typeof zh = {
   // index.ts
   navLabel: 'Usage & cost',
   pageTitle: 'Usage & cost',
+  rangeFrom: 'Start date', rangeTo: 'End date', timezone: 'Time zone',
   bucketAuto: 'Auto',
   bucketMinute: 'Minute',
   bucketHour: 'Hour',
@@ -134,7 +134,6 @@ export const en: typeof zh = {
   metricCost: 'Cost',
   liveRefresh: 'Auto refresh',
   liveRefreshTitle: (sec: number) => `Refetches every ${sec} s; stops when you leave this page`,
-  refresh: 'Refresh',
   granularity: 'Granularity',
   autoCurrency: 'Auto currency',
   rateBuiltin: (date: string) => `built-in ${date}`,
@@ -196,7 +195,6 @@ export const en: typeof zh = {
   unknownUsage: (n: number) => ` ${n} requests have an incomplete usage or cache breakdown.`,
   ledgerError: (pending: number, error: string) => ` Ledger storage error, ${pending} entries pending: ${error}`,
   loadFailed: (msg: string) => 'Failed to load usage: ' + msg,
-  loading: 'Loading…',
 
   // chart.ts
   total: 'Total',

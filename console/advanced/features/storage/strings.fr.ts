@@ -18,5 +18,4 @@ export const S: Partial<typeof en> = {
   noList: "(Le serveur n'a monté aucune liste de stockage)",
   empty: "Cette page n'a aucun élément de stockage",
   loadFailed: (err: string) => 'Échec du chargement de la liste de stockage : ' + err,
-  loading: 'Chargement…',
 };

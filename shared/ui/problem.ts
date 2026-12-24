@@ -1,10 +1,11 @@
 /**
  * An operation's outcome, shown in a popover beside the control that started it. An error shakes the
- * control and stays until dismissed; a success goes by itself after DONE_MS. The popover follows the control
+ * control and stays until dismissed; a success goes by itself after DONE_MS, counted again once the pointer leaves it. The popover follows the control
  * while the page scrolls, and long messages scroll inside it. One popover per page; a new one replaces the last.
  */
+import { errText, isAbort } from './errors.ts';
 import './problem.css';
-import { closeLabel } from './strings.ts';
+import { closeLabel, retryLabel } from './strings.ts';
 function icon(doc: Document, name: 'close' | 'alert' | 'check', cls = 'icon'): SVGSVGElement {
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', cls); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
@@ -61,10 +62,51 @@ export function listProblem(doc: Document, text: string, label: string | undefin
   button.addEventListener('click', async () => {
     button.disabled = true;
     try { await retry(); }
-    catch (error) { message.textContent = error instanceof Error ? error.message : String(error); }
+    catch (error) { message.textContent = errText(error); }
     finally { button.disabled = false; }
   });
   box.append(message, button); return box;
+}
+
+export interface ReadFeedback {
+  /** Goes above what is read; takes no room while there is nothing to say. */
+  readonly el: HTMLElement;
+  /** It was read: the problem goes. */
+  ok(): void;
+  /** It could not be read: says why with a button to try again. False when the page was left meanwhile and nothing is shown. */
+  failed(err: unknown): boolean;
+  /** Says `text` with the same button. */
+  say(text: string): void;
+  readonly loaded: boolean;
+}
+
+/**
+ * The state of something a page reads and may read again (a list, the settings). `words` makes the sentence of the reason;
+ * `body` is emptied when the first reading fails, as it only holds the note that it is loading, and keeps what was read before
+ * when a later one does.
+ */
+export function readFeedback(doc: Document, opts: {
+  retry: () => Promise<unknown>; signal: AbortSignal; words?: (why: string) => string; body?: HTMLElement; language?: string;
+}): ReadFeedback {
+  const el = doc.createElement('div'); el.className = 'read-feedback';
+  let loaded = false, said = '';
+  const say = (text: string) => {
+    // read again every few seconds, the same problem keeps its button as it is
+    if (text === said && el.firstChild) return;
+    said = text;
+    el.replaceChildren(listProblem(doc, text, retryLabel(opts.language ?? doc.documentElement.lang), opts.retry));
+  };
+  return {
+    el, say,
+    get loaded() { return loaded; },
+    ok() { loaded = true; said = ''; el.replaceChildren(); },
+    failed(err) {
+      if (isAbort(err) || opts.signal.aborted) return false;
+      if (!loaded) opts.body?.replaceChildren();
+      say(opts.words?.(errText(err)) ?? errText(err));
+      return true;
+    },
+  };
 }
 
 /** The nearest ancestor that scrolls vertically. */
@@ -75,6 +117,12 @@ export function scrollerOf(el: Element | null): HTMLElement | null {
     if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) return node;
   }
   return null;
+}
+
+/** The settings window writes its motion level on the root (desktop-pet web/motion-level.js); other pages follow the system. */
+function lowMotion(win: Window): boolean {
+  const level = win.document.documentElement.dataset.motion;
+  return level ? level === 'low' : !!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
 /** One line of a wheel that counts in lines, in pixels. */
@@ -108,9 +156,7 @@ export function wheelInto(target: HTMLElement, event: WheelEvent): void {
   const win = target.ownerDocument.defaultView;
   const max = target.scrollHeight - target.clientHeight;
   const pixels = wheelDelta(event);
-  // the settings window writes its motion level on the root (desktop-pet web/motion-level.js); other pages follow the system
-  const level = win?.document.documentElement.dataset.motion;
-  if (!win || (level ? level === 'low' : win.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) { target.scrollBy({ top: pixels }); return; }
+  if (!win || lowMotion(win)) { target.scrollBy({ top: pixels }); return; }
   let glide = glides.get(target);
   if (!glide) { glide = { to: 0, at: 0, frame: 0, wrote: 0 }; glides.set(target, glide); }
   const g = glide;
@@ -161,6 +207,9 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
   let leaving: ReturnType<typeof setTimeout> | undefined;
   signal.addEventListener('abort', () => clearTimeout(leaving), { once: true });
   const hide = () => { clearTimeout(leaving); box.classList.add('hidden'); anchor = find = null; };
+  const leave = () => { clearTimeout(leaving); if (box.classList.contains('is-done')) leaving = setTimeout(hide, DONE_MS); };
+  box.addEventListener('pointerenter', () => clearTimeout(leaving), { signal });
+  box.addEventListener('pointerleave', leave, { signal });
   const place = () => {
     if (find && !anchor?.isConnected) anchor = find() ?? null;
     if (!problemAnchorVisible(anchor)) { hide(); return; }
@@ -216,9 +265,11 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
       if (typeof target === 'function') { find = target; anchor = target() ?? null; } else { find = null; anchor = target; }
       box.classList.remove('hidden'); place();
       if (!anchor) return;
-      box.animate?.([{ opacity: 0, transform: 'translateY(-4px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 130, easing: 'ease-out' });
-      if (done) { leaving = setTimeout(hide, DONE_MS); return; }
-      anchor.animate?.([0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 290, easing: 'ease-out' });
+      if (done) leave();
+      if (lowMotion(win)) return;
+      box.animate?.([{ opacity: 0, transform: 'translateY(-4px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'cubic-bezier(.32,.72,0,1)' });
+      if (done) return;
+      anchor.animate?.([0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' });
     },
   };
   pagePopovers.set(signal, result);

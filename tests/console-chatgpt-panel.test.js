@@ -29,9 +29,9 @@ function mount(invoke, memo, saveConnection) {
   return { root, button, account, line: () => root.querySelector('.coo-account-sub').textContent };
 }
 
-it('shows a failure Core still holds from an earlier sign-in beside the button, and once signed in the account instead of the button', async () => {
+it('shows a failure Core still holds from an earlier sign-in in a card above the account, and once signed in the account instead of the button', async () => {
   const failed = mount(() => ({ saved: true, editing: false, signedIn: false, email: null, phase: 'failed', reason: 'access_denied' }), new Map());
-  await vi.waitFor(() => expect(failed.line()).toBe(t.failed(signInReason('access_denied', 'en'))));
+  await vi.waitFor(() => expect(failed.root.querySelector('.extension-list-problem')?.textContent).toBe(t.failed(signInReason('access_denied', 'en'))));
   expect(failed.account()).toBeNull();
   expect(failed.root.querySelector('.coo-account-name').textContent).toBe(t.signedOut);
   expect(failed.button(t.signOut).hidden).toBe(true);
@@ -43,6 +43,27 @@ it('shows a failure Core still holds from an earlier sign-in beside the button, 
   expect(signed.button(t.signOut).hidden).toBe(false);
   expect(signed.line()).toBe(t.quota);
   expect(signed.root.querySelector('.coo-account-avatar').textContent).toBe('P');
+});
+
+it('a sign-in that fails says why in the problem popover or its toast, and not in the account; an unreadable account offers to read it again', async () => {
+  vi.spyOn(window, 'open').mockReturnValue(null);
+  const idle = { saved: true, editing: false, signedIn: false, email: null, phase: 'idle' };
+  const panel = mount((method) => { if (method === 'signIn') throw new Error('port in use'); return idle; }, new Map());
+  await vi.waitFor(() => expect(panel.account()).toBeNull());
+  panel.button(t.go).click();
+  await vi.waitFor(() => expect(document.body.textContent).toContain(t.failed('port in use')));
+  expect(panel.root.textContent).not.toContain('port in use');
+
+  document.body.replaceChildren();
+  let broken = true;
+  const unread = mount(() => { if (broken) throw new Error('no reply'); return idle; }, new Map());
+  const card = () => unread.root.querySelector('.extension-list-problem');
+  await vi.waitFor(() => expect(card()?.textContent).toContain('no reply'));
+  expect(unread.root.querySelector('.coo-account').hidden).toBe(true);
+  broken = false;
+  card().querySelector('button').click();
+  await vi.waitFor(() => expect(card()).toBeNull());
+  expect(unread.root.querySelector('.coo-account').hidden).toBe(false);
 });
 
 it('saves a draft first, and the panel of the saved editor starts the sign-in', async () => {

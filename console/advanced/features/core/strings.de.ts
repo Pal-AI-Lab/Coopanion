@@ -8,9 +8,6 @@ export const S: Partial<typeof en> = {
   subRun: 'Lauf',
   subRunlog: 'Laufprotokoll',
   subData: 'Daten löschen',
-  perPage: 'Pro Seite',
-  prevPage: '‹ Zurück',
-  nextPage: 'Weiter ›',
   shown: (from: number, to: number, total: number, more: boolean) => `${from}–${to} von ${total}${more ? '+' : ''}`,
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: 'Sessions',
@@ -40,7 +37,6 @@ export const S: Partial<typeof en> = {
   areaPlaceholder: 'Bereichspräfix, z. B. worlds.minecraft', // arch-allow: Beispielpräfix im Bereichsfilter des Laufprotokolls, nur Platzhaltertext
   grepPlaceholder: 'Regex, prüft Meldung und data',
   roundPlaceholder: 'Runde',
-  refresh: 'Aktualisieren',
   logHeadTime: 'Zeit',
   logHeadLevel: 'Stufe',
   logHeadArea: 'Bereich',

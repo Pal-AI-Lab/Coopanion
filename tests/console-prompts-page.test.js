@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { S as COMMON } from '../console/base/ui/strings.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { EditorView } from '@codemirror/view';
 import { mountPrompts } from '../console/advanced/features/prompts/index.ts';
@@ -108,7 +109,7 @@ it('serializes saves and keeps edits made during an apply unsaved, with usable u
   await vi.waitFor(() => expect(button(S.reloadSession).disabled).toBe(false));
   expect(session[0].text).toBe('First Hello {{fixture.name}}');
   expect(view.state.doc.toString()).toContain('Later First Hello');
-  expect(button(S.saveToFile).disabled).toBe(false);
+  expect(button(COMMON.save).disabled).toBe(false);
   expect(button(S.undo).disabled).toBe(false);
   expect(root.querySelector('[role=status]').textContent).toBe(S.dirtyCount(1));
 });
@@ -119,7 +120,7 @@ it('unsaved edits also hold back unloading the window, until they are saved', as
   expect(unloadHeld()).toBe(false);
   edit('Unsaved ');
   expect(unloadHeld()).toBe(true);
-  button(S.saveToFile).click();
+  button(COMMON.save).click();
   await vi.waitFor(() => expect(unloadHeld()).toBe(false));
 });
 
@@ -131,7 +132,7 @@ it('does not apply when a newer edit arrives during saving, and saves that edit 
   edit('Later '); saveGate.resolve();
   await vi.waitFor(() => expect(button(S.reloadSession).disabled).toBe(false));
   expect(sessionWrites).toHaveLength(0);
-  expect(button(S.saveToFile).disabled).toBe(false);
+  expect(button(COMMON.save).disabled).toBe(false);
   const savedRevision = sources[0].revision;
   button(S.reloadSession).click();
   await vi.waitFor(() => expect(session).toHaveLength(3));
@@ -164,7 +165,7 @@ it('reloads templates changed outside the page when applying, so the next save u
   button(S.reloadSession).click();
   await vi.waitFor(() => expect(view.state.doc.toString()).toContain('Rewritten'));
   edit('New ');
-  button(S.saveToFile).click();
+  button(COMMON.save).click();
   await vi.waitFor(() => expect(root.querySelector('[role=status]').textContent).toBe(S.pendingApply));
   expect(writes).toEqual([expect.objectContaining({ key: 'constitution', content: 'New Rewritten {{fixture.name}}', baseRevision: '2' })]);
 });
@@ -280,7 +281,7 @@ it('restores action availability after cancelling a restart without saving or cl
   root.querySelector('.prompt-actions .danger').click();
   await vi.waitFor(() => expect(document.querySelector('.confirm-card')).not.toBeNull());
   document.querySelector('.confirm-card .btn').click();
-  await vi.waitFor(() => expect(button(S.saveToFile).disabled).toBe(false));
+  await vi.waitFor(() => expect(button(COMMON.save).disabled).toBe(false));
   expect(button(S.undo).disabled).toBe(false);
   expect(writes).toHaveLength(0);
   expect(sessionWrites).toHaveLength(0);
@@ -394,5 +395,6 @@ it('gives a World template page the toolbar of the prompts page: revert, then ap
   await vi.waitFor(() => expect(sessionWrites).toEqual(['/api/session/reload-prefix']));
   expect(writes.map((w) => w.content)).toEqual(['Kept Environment']);
   expect(session.some((segment) => segment.text === 'Kept Environment')).toBe(true);
-  await vi.waitFor(() => expect(document.querySelector('.template-edit .prompt-status').textContent).toBe(S.prefixReloaded));
+  await vi.waitFor(() => expect(document.body.textContent).toContain(S.prefixReloaded));
+  expect(document.querySelector('.template-edit .prompt-status').textContent).toBe(S.loadedFromDeployment);
 });

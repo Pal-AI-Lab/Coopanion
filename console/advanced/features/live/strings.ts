@@ -92,7 +92,6 @@ const zh = {
     `输入 ${prompt} / 输出 ${completion} / 命中 ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ 回到底部',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} 字`,
   ordinalTitle: (index: number) => `session 第 ${index} 条 Item`,
   userGlyphTitle: 'user 消息',
@@ -239,7 +238,6 @@ export const en: typeof zh = {
     `input ${prompt} / output ${completion} / cache hits ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Back to bottom',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} chars`,
   ordinalTitle: (index: number) => `Item #${index} in session`,
   userGlyphTitle: 'user message',

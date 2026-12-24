@@ -113,7 +113,6 @@ export const S: Partial<typeof en> = {
   selfTitle: 'Si possono cambiare direttamente',
   selfNote: 'Le voci non spuntate si cambiano solo dopo il tuo consenso.',
   selfItems: { figure: 'Personaggio', scheme: 'Abiti', roam: 'Movimento', snoreSeconds: 'Durata del russare', sound: 'Suoni', scale: 'Dimensione', bubbleSize: 'Dimensione dei fumetti', fontSize: 'Dimensione del testo', theme: 'Modalità notte', hoverButtons: 'Pulsanti al passaggio', user: 'Come chiamarti' },
-  popupSave: 'Salva',
   popupCancel: 'Annulla',
   actions: { chat: 'Scrivi', voice: 'Input vocale', roam: 'Movimento', theme: 'Modalità notte', sound: 'Suoni', through: 'Clic attraverso', size: 'Dimensione', fade: "Trasparenza", dress: 'Guardaroba', cua: "Controllo del computer", hide: "Nascondi l'animaletto", worlds: 'I miei World' },
   saveFailed: (why: string) => `Non salvato: ${why}`,

@@ -4,6 +4,7 @@ export const S: Partial<typeof en> = {
   // index.ts
   navLabel: 'Verbrauch & Kosten',
   pageTitle: 'Verbrauch & Kosten',
+  rangeFrom: 'Startdatum', rangeTo: 'Enddatum', timezone: 'Zeitzone',
   bucketAuto: 'Automatisch',
   bucketMinute: 'Minute',
   bucketHour: 'Stunde',
@@ -20,7 +21,6 @@ export const S: Partial<typeof en> = {
   metricCost: 'Kosten',
   liveRefresh: 'Auto-Aktualisierung',
   liveRefreshTitle: (sec: number) => `Lädt alle ${sec} s neu; stoppt, wenn du diese Seite verlässt`,
-  refresh: 'Aktualisieren',
   granularity: 'Granularität',
   autoCurrency: 'Währung automatisch',
   rateBuiltin: (date: string) => `eingebaut ${date}`,
@@ -82,7 +82,6 @@ export const S: Partial<typeof en> = {
   unknownUsage: (n: number) => ` ${n} ${n === 1 ? 'Anfrage hat' : 'Anfragen haben'} eine unvollständige Verbrauchs- oder Cache-Aufschlüsselung.`,
   ledgerError: (pending: number, error: string) => ` Speicherfehler im Journal, ${pending} ${pending === 1 ? 'Eintrag' : 'Einträge'} ausstehend: ${error}`,
   loadFailed: (msg: string) => 'Verbrauch konnte nicht geladen werden: ' + msg,
-  loading: 'Lädt…',
 
   // chart.ts
   total: 'Summe',

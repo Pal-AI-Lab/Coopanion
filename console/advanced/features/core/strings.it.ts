@@ -8,9 +8,6 @@ export const S: Partial<typeof en> = {
   subRun: 'Esecuzione',
   subRunlog: 'Log di esecuzione',
   subData: 'Cancella dati',
-  perPage: 'Per pagina',
-  prevPage: '‹ Precedente',
-  nextPage: 'Successiva ›',
   shown: (from: number, to: number, total: number, more: boolean) => `${from}–${to} di ${total}${more ? '+' : ''}`,
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: 'Sessioni',
@@ -40,7 +37,6 @@ export const S: Partial<typeof en> = {
   areaPlaceholder: 'Prefisso di area, ad es. worlds.minecraft', // arch-allow: prefisso di esempio nel filtro per area del log, solo testo indicativo
   grepPlaceholder: 'Regex, confronta messaggio e data',
   roundPlaceholder: 'Turno',
-  refresh: 'Aggiorna',
   logHeadTime: 'Ora',
   logHeadLevel: 'Livello',
   logHeadArea: 'Area',

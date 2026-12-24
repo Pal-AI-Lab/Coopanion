@@ -51,7 +51,7 @@ it('keeps window action errors at the control and read errors with the preserved
   // A failed read does not erase the last known runtime state.
   reading = false;
   tick();
-  await vi.waitFor(() => expect(msg.textContent).toBe('state unavailable'));
+  await vi.waitFor(() => expect(msg.querySelector('span').textContent).toBe('state unavailable'));
   expect(root.textContent).toContain(t.connected);
   reading = true;
   tick();

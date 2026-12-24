@@ -4,6 +4,7 @@ export const S: Partial<typeof en> = {
   // index.ts
   navLabel: 'Расход и затраты',
   pageTitle: 'Расход и затраты',
+  rangeFrom: 'Дата начала', rangeTo: 'Дата окончания', timezone: 'Часовой пояс',
   bucketAuto: 'Авто',
   bucketMinute: 'Минута',
   bucketHour: 'Час',
@@ -20,7 +21,6 @@ export const S: Partial<typeof en> = {
   metricCost: 'Стоимость',
   liveRefresh: 'Автообновление',
   liveRefreshTitle: (sec: number) => `Запрашивает данные каждые ${sec} с; останавливается, когда вы уходите с этой страницы`,
-  refresh: 'Обновить',
   granularity: 'Детализация',
   autoCurrency: 'Валюта автоматически',
   rateBuiltin: (date: string) => `встроенный ${date}`,
@@ -82,7 +82,6 @@ export const S: Partial<typeof en> = {
   unknownUsage: (n: number) => ` Запросов с неполной разбивкой расхода или кэша: ${n}.`,
   ledgerError: (pending: number, error: string) => ` Ошибка хранилища журнала (ожидают записи: ${pending}): ${error}`,
   loadFailed: (msg: string) => 'Не удалось загрузить расход: ' + msg,
-  loading: 'Загрузка…',
 
   // chart.ts
   total: 'Итого',

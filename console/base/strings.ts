@@ -10,10 +10,12 @@ import { S as it } from './strings.it.ts';
 import { S as ru } from './strings.ru.ts';
 
 const zh = {
+  noReply: 'Core 没有回应',
   httpStatus: (status: number, snippet: string) => `HTTP ${status}：${snippet}`,
   notJson: (status: number, snippet: string) => `响应不是合法 JSON（HTTP ${status}）：${snippet}`,
 };
 export const en: typeof zh = {
+  noReply: 'Core did not respond',
   httpStatus: (status: number, snippet: string) => `HTTP ${status}: ${snippet}`,
   notJson: (status: number, snippet: string) => `Response is not valid JSON (HTTP ${status}): ${snippet}`,
 };

@@ -113,7 +113,6 @@ export const S: Partial<typeof en> = {
   selfTitle: 'Itens que podem mudar direto',
   selfNote: 'Os itens não marcados só mudam com seu consentimento.',
   selfItems: { figure: 'Personagem', scheme: 'Visual', roam: 'Passeios', snoreSeconds: 'Duração do ronco', sound: 'Sons', scale: 'Tamanho', bubbleSize: 'Tamanho dos balões', fontSize: 'Tamanho do texto', theme: 'Modo noturno', hoverButtons: 'Botões ao passar o mouse', user: 'Como chamar você' },
-  popupSave: 'Salvar',
   popupCancel: 'Cancelar',
   actions: { chat: 'Digitar', voice: 'Entrada de voz', roam: 'Passeios', theme: 'Modo noturno', sound: 'Sons', through: 'Cliques atravessam', size: 'Tamanho', fade: "Transparência", dress: 'Guarda-roupa', cua: "Uso do computador", hide: 'Ocultar o pet', worlds: 'Meus Worlds' },
   saveFailed: (why: string) => `Não foi salvo: ${why}`,

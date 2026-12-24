@@ -18,5 +18,4 @@ export const S: Partial<typeof en> = {
   noList: '（サーバーにストレージ一覧がマウントされていません）',
   empty: 'このページにはストレージ項目がありません',
   loadFailed: (err: string) => 'ストレージ一覧を読み込めませんでした：' + err,
-  loading: '読み込み中…',
 };

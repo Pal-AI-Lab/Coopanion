@@ -41,7 +41,6 @@ export function pendingCart(
   // Over the page, outside the header's stacking context: the market's pages would cover it.
   doc.body.append(pop); lifecycle.add(() => pop.remove());
   const popover = overflowPopover({ trigger: button, pop, parts: [button, pop], content: () => el.parentElement ?? el, signal });
-  doc.addEventListener('scroll', event => { if (!pop.hidden && !pop.contains(event.target as Node)) popover.show(); }, { capture: true, signal });
 
   let shown: readonly CartItem[] = [];
   const cards = new Map<string, HTMLElement>();
@@ -88,7 +87,7 @@ export function pendingCart(
     }
     const nodes = items.map(item => { let node = cards.get(item.name); if (!node || node.querySelector('.world-cart-name')!.textContent !== item.label) { node?.remove(); node = card(item); cards.set(item.name, node); } return node; });
     // Cards in place stay put: taking a focused one out of the page, even for a moment, closes the popup.
-    if (!nodes.length) list.replaceChildren(ui.h('p', 'world-cart-empty', S.cartEmpty));
+    if (!nodes.length) list.replaceChildren(ui.h('p', 'empty-line world-cart-empty', S.cartEmpty));
     else {
       list.querySelector('.world-cart-empty')?.remove();
       nodes.forEach((node, i) => { if (list.children[i] !== node) list.insertBefore(node, list.children[i] ?? null); });

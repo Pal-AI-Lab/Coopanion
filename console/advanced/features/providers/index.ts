@@ -1,4 +1,5 @@
-import { actionProblem, listProblem } from '../../../base/ui/problem.ts';
+import { errText } from '../../../../shared/ui/errors.ts';
+import { actionProblem, listProblem, readFeedback } from '../../../base/ui/problem.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { pageIntro } from '../../../base/ui/page.ts';
 import { pageTabs } from '../../../base/ui/page-tabs.ts';
@@ -15,7 +16,7 @@ import { S } from './strings.ts';
 import { connectionPath, type HubState, type Connection, type Module, type Detail, type Editing } from './types.ts';
 import { mountDetail, typeName, type DetailController } from './detail.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
-import { measureReflow, slideFrom } from '../../../base/motion.ts';
+import { measureReflow, motionTiming, slideFrom } from '../../../base/motion.ts';
 
 /** How often the card list re-reads other deployments' usage. */
 const USAGE_REFRESH_MS = 5000;
@@ -66,7 +67,7 @@ export function mountProviders(ctx: FeatureContext): void {
       settings.replaceChildren();
       try { await mountConnections(child, restartRow); }
       catch (error) {
-        if (!signal.aborted) settings.replaceChildren(listProblem(root.ownerDocument, error instanceof Error ? error.message : String(error), COMMON.retry, load));
+        if (!signal.aborted) settings.replaceChildren(listProblem(root.ownerDocument, errText(error), COMMON.retry, load));
       }
     };
     void load();
@@ -77,7 +78,7 @@ export function mountProviders(ctx: FeatureContext): void {
 
 async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement): Promise<void> {
   const { ui, root } = ctx;
-  const report = ui.msgline('', true);
+  const report = ui.h('div', 'read-feedback');
   const layout = ui.h('div', 'connection-hub');
   const index = ui.h('div', 'connection-index');
   const cards = ui.h('div', 'connection-cards');
@@ -105,7 +106,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   const nodes = new Map<string, CardNode>();
   const rows = new Map<string, Connection>();
   const doc = root.ownerDocument;
-  const run = (work: () => Promise<unknown>, anchor?: HTMLElement) => { void work().catch(error => problem(anchor, (error instanceof Error ? error.message : String(error)))); };
+  const run = (work: () => Promise<unknown>, anchor?: HTMLElement) => { void work().catch(error => problem(anchor, errText(error))); };
   // 卡片的先后由用户拖动决定，按部署记在本机；没排过时沿用列表本来的顺序。
   const orderKey = `coopanion.provider-order.v1:${state.scope}`;
   const storage = root.ownerDocument.defaultView!.localStorage;
@@ -122,7 +123,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   let dragged: HTMLElement | null = null;
   const fallback = () => state.providers.find(item => item.name === state.active)?.name || state.providers[0]?.name || '';
   /** Cards that appear or go reflow like the World lists (see measureReflow); a card's lifted copy is not a card. */
-  const cardKey = (el: HTMLElement) => el.classList.contains('connection-drag-copy') ? undefined : el.dataset.provider;
+  const cardKey = (el: HTMLElement) => el.classList.contains('drag-copy') ? undefined : el.dataset.provider;
   function paint() {
     const reflow = measureReflow(cards, ':scope > .connection-card', cardKey);
     paintCards(); placeCards();
@@ -133,14 +134,15 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     const order = readOrder();
     if (!order || dragged) return;
     const rank = new Map(order.map((name, index) => [name, index]));
-    const all = [...cards.querySelectorAll<HTMLElement>(':scope > .connection-card:not(.connection-drag-copy)')];
+    const all = [...cards.querySelectorAll<HTMLElement>(':scope > .connection-card:not(.drag-copy)')];
     const sorted = [...all].sort((a, b) => Number(isNewDraft(b.dataset.provider!)) - Number(isNewDraft(a.dataset.provider!))
       || (rank.get(a.dataset.provider!) ?? order.length + all.indexOf(a)) - (rank.get(b.dataset.provider!) ?? order.length + all.indexOf(b)));
     let cursor = cards.firstElementChild;
     for (const el of sorted) { if (el === cursor) { cursor = cursor.nextElementSibling; continue; } cards.insertBefore(el, cursor); }
   }
   function paintCards() {
-    report.textContent = state.active && !state.providers.some(item => item.name === state.active) ? S.missing + state.active : '';
+    const missing = state.active && !state.providers.some(item => item.name === state.active);
+    report.replaceChildren(...missing ? [listProblem(root.ownerDocument, S.missing + state.active)] : []);
     const all: Array<Connection | { name: string; module: string; moduleTitle: string; baseUrl: string; model: string | null; readiness: { state: string; reason?: string } }> = [
       ...[...newDrafts].map(([id, { entry }]) => ({ name: id, module: entry.kind, moduleTitle: moduleName(entry.kind), baseUrl: entry.baseUrl, model: entry.spec?.model ?? null, readiness: { state: 'draft' } })),
       ...state.providers,
@@ -252,7 +254,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     await refresh();
     if (selected === identity) await select(fallback(), true);
   }
-  async function refresh() { state = await get<HubState>('/api/providers', opts); if (ctx.signal.aborted) return; refreshError.replaceChildren(); paint(); }
+  async function refresh() { state = await get<HubState>('/api/providers', opts); if (ctx.signal.aborted) return; reading.ok(); paint(); }
   async function select(identity: string, force = false): Promise<void> {
     if (!force && identity === selected) return;
     const scrollTop = identity === selected ? detailRoot.scrollTop : 0;
@@ -269,7 +271,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     try { await openDetail(identity, gen, scrollTop); } catch (error) {
       if (gen === renderId && !ctx.signal.aborted) {
         detailRoot.toggleAttribute('inert', false);
-        detailRoot.replaceChildren(listProblem(doc, (error instanceof Error ? error.message : String(error)), COMMON.retry, () => select(identity, true)));
+        detailRoot.replaceChildren(listProblem(doc, errText(error), COMMON.retry, () => select(identity, true)));
       }
     }
   }
@@ -304,7 +306,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   }
   const moduleName = (kind: string) => modules.find(module => module.id === kind)?.title ?? kind;
   // Dragging a card up or down sets the order (console/base/drag.ts); new ones stay first.
-  const movable = () => [...cards.querySelectorAll<HTMLElement>(':scope > .connection-card:not(.connection-drag-copy)')].filter(el => !isNewDraft(el.dataset.provider!));
+  const movable = () => [...cards.querySelectorAll<HTMLElement>(':scope > .connection-card:not(.drag-copy)')].filter(el => !isNewDraft(el.dataset.provider!));
   let before: HTMLElement[] = [];
   dragList(cards, {
     pick(target) {
@@ -325,14 +327,14 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       writeOrder(movable().map(card => card.dataset.provider!));
       // The card slides into its place from where its copy was.
       const delta = copyTop - el.getBoundingClientRect().top;
-      slideFrom([[el, 0, delta]], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)', axis: 'y' });
+      slideFrom([[el, 0, delta]], { ...motionTiming(el, 'fast'), axis: 'y' });
     },
     cancel() {
       const gap = dragged; dragged = null;
       // Back where it was: the cards it passed slide back too.
       if (gap) moveGap(gap, cards, before[before.indexOf(gap) + 1] ?? null, movable());
     },
-    layer: cards, scroller: cards, copyClass: 'connection-drag-copy',
+    layer: cards, scroller: cards, copyClass: 'drag-copy',
   }, ctx.signal);
   const creator = ui.h('div', 'connection-create');
   creator.append(ui.button(S.create, { variant: 'primary', onClick: () => run(create) }));
@@ -347,13 +349,11 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
   }));
   // Other deployments' selections and liveness change without this page; the detail form is left alone.
   let refreshing = false;
-  const refreshError = ui.h('div', 'read-feedback'); index.insertBefore(refreshError, cards);
+  const reading = readFeedback(doc, { signal: ctx.signal, retry: refresh }); index.insertBefore(reading.el, cards);
   ctx.lifecycle.interval(() => {
     if (refreshing) return;
     refreshing = true;
-    void refresh().catch(error => {
-      if (!ctx.signal.aborted) refreshError.replaceChildren(listProblem(doc, error instanceof Error ? error.message : String(error), COMMON.retry, refresh));
-    }).finally(() => { refreshing = false; });
+    void refresh().then(reading.ok, reading.failed).finally(() => { refreshing = false; });
   }, USAGE_REFRESH_MS);
   paint();
   const wanted = ctx.route.segments[1] ?? [...newDrafts.keys()].at(-1);

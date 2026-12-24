@@ -33,7 +33,10 @@
  * language and says why they cannot be read.
  */
 
-import { actionProblem } from '../../base/ui/problem.ts';
+import { S as COMMON } from '../../base/ui/strings.ts';
+import { asSwitch, settingRow } from '../../../shared/ui/setting-row.ts';
+import { errText } from '../../../shared/ui/errors.ts';
+import { actionProblem, readFeedback } from '../../base/ui/problem.ts';
 import { ICONS } from 'cortico-world-desktop-pet/web/ui.js';
 import { SOUND_KINDS as PAGE_SOUND_KINDS } from 'cortico-world-desktop-pet/web/sound.js';
 import { captureKey, PRESSES, splitTaps, withTaps } from 'cortico-world-desktop-pet/webui/key-capture.ts';
@@ -44,9 +47,9 @@ import { sectionTabs } from '../../base/ui/section-tabs.ts';
 import { CUA_GROUP, cuaSection } from '../cua/index.ts';
 import { S as CUA } from '../cua/strings.ts';
 import { announceName } from '../bot-name.ts';
-import { scaleSlider } from 'cortico-world-desktop-pet/web/scale-slider.js';
+import { valueSlider, type ValueSlider } from 'cortico-world-desktop-pet/web/scale-slider.js';
 import { S } from './strings.ts';
-import { motionLevel } from '../../base/motion.ts';
+import { foldTo, motionLevel } from '../../base/motion.ts';
 import { MOTION_GROUP, MOTION_KEY, useMotionChoice } from '../../base/motion-choice.ts';
 import type { MotionChoice } from 'cortico-world-desktop-pet/web/motion-level.js';
 import { bubblePreview } from './bubble-preview.ts';
@@ -157,7 +160,6 @@ const FADE_MAX = 95, FADE_STEP = 5;
 /** While the size slider moves, at most one save per this many milliseconds. */
 const SCALE_SEND_MS = 80;
 
-const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 async function mount(ctx: PageContext): Promise<void> {
   const { ui, root, signal } = ctx;
@@ -182,52 +184,27 @@ async function mount(ctx: PageContext): Promise<void> {
   const roam = ui.segmented([
     { value: 'free', label: S.roamFree }, { value: 'calm', label: S.roamCalm }, { value: 'off', label: S.roamOff },
   ], { size: 'sm', onSelect: (v) => void save(KEYS.roam, v, GROUP, roam.el) });
-  const scaleText = ui.h('span', 'companion-rangeval');
-  const scaleBox = ui.h('div', 'companion-rangebox');
-  const scale = scaleSlider(root.ownerDocument, {
-    className: 'companion-scale',
+  const scale = valueSlider(root.ownerDocument, {
     min: SCALE_MIN, soft: SCALE_SOFT_MAX, max: SCALE_MAX, label: S.scale,
-    room: () => scaleBox.clientWidth - scaleText.offsetWidth - 12,
-    onInput: () => { showScale(); scaleTimer ??= setTimeout(sendScale, SCALE_SEND_MS); },
+    onInput: () => { scaleTimer ??= setTimeout(sendScale, SCALE_SEND_MS); },
     onChange: () => { if (scaleTimer) clearTimeout(scaleTimer); sendScale(); },
   });
-  scaleBox.append(scale.el, scaleText);
-  new ResizeObserver(() => scale.relayout()).observe(scaleBox);
-  // 外发光: the same slider in whole pixels, 0 (off) to GLOW_MAX; saved once a drag or a key press ends
-  const glowLabel = (v: number) => (v > 0 ? S.glowPx(v) : S.glowOff);
-  const glowText = ui.h('span', 'companion-rangeval');
-  const glowBox = ui.h('div', 'companion-rangebox');
-  const glow = scaleSlider(root.ownerDocument, {
-    className: 'companion-scale',
-    min: 0, soft: GLOW_MAX, max: GLOW_MAX, step: 1, label: S.glow, format: glowLabel,
-    room: () => glowBox.clientWidth - glowText.offsetWidth - 12,
-    onInput: () => showGlow(),
-    onChange: () => { showGlow(); void save(KEYS.glow, glow.value, GROUP, glow.el); },
-  });
-  glowBox.append(glow.el, glowText);
-  new ResizeObserver(() => glow.relayout()).observe(glowBox);
-  const showGlow = () => { glowText.textContent = glowLabel(glow.value); };
+  /** A slider with one plain stretch, saved to `key` once a drag or a key press ends. */
+  const plainSlider = (label: string, key: string, group: string, range: { min: number; max: number; step: number; format(v: number): string }, onInput?: () => void) => {
+    const slider: ValueSlider = valueSlider(root.ownerDocument, {
+      ...range, soft: range.max, label, onInput,
+      onChange: () => { onInput?.(); void save(key, slider.value, group, slider.el); },
+    });
+    return slider;
+  };
+  // 外发光: whole pixels, 0 (off) to GLOW_MAX
+  const glow = plainSlider(S.glow, KEYS.glow, GROUP, { min: 0, max: GLOW_MAX, step: 1, format: (v) => (v > 0 ? S.glowPx(v) : S.glowOff) });
   /**
    * 气泡尺寸, 字体尺寸 and 气泡速度 (factors in steps of .05), and 透明度 as usual and during full screen (whole percent, 0
-   * opaque to FADE_MAX in steps of FADE_STEP): the same slider, the value shown as a percentage, saved once a drag or a
-   * key press ends.
+   * opaque to FADE_MAX in steps of FADE_STEP), as percentages; the bubble sample follows them.
    */
-  const percentSlider = (label: string, key: string, min: number, max: number, whole = false) => {
-    const text = ui.h('span', 'companion-rangeval');
-    const box = ui.h('div', 'companion-rangebox');
-    const pct = (v: number) => `${whole ? v : Math.round(v * 100)}%`;
-    const show = () => { text.textContent = pct(slider.value); };
-    const slider = scaleSlider(root.ownerDocument, {
-      className: 'companion-scale',
-      min, soft: max, max, step: whole ? FADE_STEP : .05, label, format: pct,
-      room: () => box.clientWidth - text.offsetWidth - 12,
-      onInput: () => { show(); preview.refresh(); },
-      onChange: () => { show(); preview.refresh(); void save(key, slider.value, GROUP, slider.el); },
-    });
-    box.append(slider.el, text);
-    new ResizeObserver(() => slider.relayout()).observe(box);
-    return { box, slider, show };
-  };
+  const percentSlider = (label: string, key: string, min: number, max: number, whole = false) =>
+    plainSlider(label, key, GROUP, { min, max, step: whole ? FADE_STEP : .05, format: (v) => `${whole ? v : Math.round(v * 100)}%` }, () => preview.refresh());
   const fade = percentSlider(S.fade, KEYS.fade, 0, FADE_MAX, true);
   const fullscreenFade = percentSlider(S.fade, KEYS.fullscreenFade, 0, FADE_MAX, true);
   const bubbleSize = percentSlider(S.bubbleSize, KEYS.bubbleSize, BUBBLE_SIZE_MIN, BUBBLE_SIZE_MAX);
@@ -259,10 +236,10 @@ async function mount(ctx: PageContext): Promise<void> {
     num.addEventListener('keydown', (e) => { if (e.key === 'Enter') num.blur(); }, { signal });
     const box = ui.h('div', 'companion-switchbox companion-steps companion-inline');
     box.append(mode, numBox);
-    const sync = (v: unknown) => {
+    const sync = (v: unknown, all = false) => {
       if (typeof v !== 'number') return;
-      if (document.activeElement !== mode) { mode.value = v ? 'fixed' : 'auto'; numBox.hidden = !v; }
-      if (v && document.activeElement !== num) num.value = num.dataset.saved = String(v);
+      if (all || document.activeElement !== mode) { mode.value = v ? 'fixed' : 'auto'; numBox.hidden = !v; }
+      if (v && (all || document.activeElement !== num)) num.value = num.dataset.saved = String(v);
     };
     const setEnabled = (on: boolean) => { mode.disabled = num.disabled = !on; };
     /** The hold shown: 0 for 自动, else the seconds last saved. */
@@ -288,7 +265,7 @@ async function mount(ctx: PageContext): Promise<void> {
   const hideFullscreen = ui.checkbox(S.hideFullscreen, { onChange: (on) => void save(KEYS.hideFullscreen, on, GROUP, hideFullscreen.el) });
   const passFullscreen = ui.checkbox(S.passFullscreen, { onChange: (on) => void save(KEYS.passFullscreen, on, GROUP, passFullscreen.el) });
   const fadeFullscreen = ui.checkbox(S.fadeFullscreen, {
-    onChange: (on) => { fullscreenFade.box.hidden = !on; void save(KEYS.fadeFullscreen, on, GROUP, fadeFullscreen.el); },
+    onChange: (on) => { foldTo(fullscreenFade.box, on); void save(KEYS.fadeFullscreen, on, GROUP, fadeFullscreen.el); },
   });
   const fullscreenChecks = ui.h('div', 'companion-checks');
   fullscreenChecks.append(hideFullscreen.el, passFullscreen.el, fadeFullscreen.el);
@@ -355,7 +332,7 @@ async function mount(ctx: PageContext): Promise<void> {
     });
     const bar = ui.actions();
     const cancel = ui.button(S.popupCancel);
-    const ok = ui.button(S.popupSave, { variant: 'primary' });
+    const ok = ui.button(COMMON.save, { variant: 'primary' });
     bar.append(ui.h('span', 'grow'), cancel, ok);
     body.append(list, bar);
     const drawer = ui.drawer(title, body);
@@ -419,7 +396,7 @@ async function mount(ctx: PageContext): Promise<void> {
     function render(next: KeyState): void {
       state = next;
       toggle.setChecked(state.enabled);
-      keys.hidden = !state.enabled;
+      foldTo(keys, state.enabled);
       if (capture) return;
       name.textContent = state.keyLabel;
       // a key set to three presses in config.json keeps its choice; the row offers two or one
@@ -479,13 +456,10 @@ async function mount(ctx: PageContext): Promise<void> {
   };
 
   const row = (label: string, control: HTMLElement, hint?: string | HTMLElement | readonly string[]) => {
-    const r = ui.h('div', 'companion-row');
-    const l = ui.h('div', 'companion-label', label);
-    const c = ui.h('div', 'companion-control');
-    // the setting first, what it means under it
-    c.append(control);
-    if (hint) c.append(...typeof hint === 'string' ? [ui.h('p', 'home-note', hint)] : Array.isArray(hint) ? hint.map(text => ui.h('p', 'home-note', text)) : [hint as HTMLElement]);
-    r.append(l, c);
+    const notes = typeof hint === 'string' ? [ui.h('p', 'home-note', hint)] : Array.isArray(hint) ? hint.map(text => ui.h('p', 'home-note', text)) : hint ? [hint as HTMLElement] : [];
+    // the setting first, what it means under it; a checkbox on its own is the setting's switch
+    const { row: r } = settingRow(root.ownerDocument, label, control, ...notes);
+    for (const input of r.querySelectorAll<HTMLInputElement>('.setting-control > .check > input, .companion-switchbox > .check > input')) asSwitch(input);
     return r;
   };
   // the World declares these settings on Windows only; elsewhere their values never arrive and the row stays hidden
@@ -526,7 +500,7 @@ async function mount(ctx: PageContext): Promise<void> {
   // 气泡: how Coo's bubbles and yours look and how long they stay, with a sample at the end
   const bubbles = ui.sheet({ title: S.groupBubbles });
   const preview = bubblePreview(root.ownerDocument, signal, () => ({
-    size: bubbleSize.slider.value, font: fontSize.slider.value, speed: bubbleSpeed.slider.value,
+    size: bubbleSize.value, font: fontSize.value, speed: bubbleSpeed.value,
     sayHoldSec: sayHold.value(), saidHoldSec: saidHold.value(),
     status: statusBubble.checked, said: saidBubbles.checked,
   }));
@@ -542,8 +516,8 @@ async function mount(ctx: PageContext): Promise<void> {
   );
   const display = ui.sheet({ title: S.groupDisplay });
   display.body.append(
-    row(S.scale, scaleBox),
-    row(S.glow, glowBox, S.glowHint),
+    row(S.scale, scale.box),
+    row(S.glow, glow.box, S.glowHint),
     row(S.fade, fade.box, S.fadeHint),
     row(S.frameRate, frameRate.el, S.frameRateHint),
     row('', lockFps.el, S.lockFpsHint),
@@ -554,7 +528,8 @@ async function mount(ctx: PageContext): Promise<void> {
     row(S.rememberLabel, remember.el, S.rememberHint),
   );
   const heading = intro(ui, S.nav);
-  root.append(heading, habits.el, behavior.el, display.el);
+  const reading = readFeedback(root.ownerDocument, { signal, retry: () => refreshValues() });
+  root.append(heading, reading.el, habits.el, behavior.el, display.el);
 
   /* ---------- sounds ---------- */
   const sounds = ui.sheet({ title: S.soundTitle });
@@ -567,20 +542,8 @@ async function mount(ctx: PageContext): Promise<void> {
     return [kind, c] as const;
   });
   const pan = ui.checkbox(S.pan, { onChange: (on) => { void save(KEYS.panByPosition, on, SOUND_GROUP, pan.el); } });
-  // 音量: the same slider in whole percent, 0 to 100; saved once a drag or a key press ends
-  const volumeText = ui.h('span', 'companion-rangeval');
-  const volumeBox = ui.h('div', 'companion-rangebox');
-  const volume = scaleSlider(root.ownerDocument, {
-    className: 'companion-scale',
-    min: 0, soft: 100, max: 100, step: 1, label: S.volume, format: (v) => `${v}%`,
-    room: () => volumeBox.clientWidth - volumeText.offsetWidth - 12,
-    onInput: () => showVolume(),
-    onChange: () => { showVolume(); void save(KEYS.volume, volume.value, SOUND_GROUP, volume.el); },
-  });
-  volumeBox.append(volume.el, volumeText);
-  new ResizeObserver(() => volume.relayout()).observe(volumeBox);
-  const showVolume = () => { volumeText.textContent = `${volume.value}%`; };
-  const volumeRow = row(S.volume, volumeBox);
+  const volume = plainSlider(S.volume, KEYS.volume, SOUND_GROUP, { min: 0, max: 100, step: 1, format: (v) => `${v}%` });
+  const volumeRow = row(S.volume, volume.box);
   // the kinds, the volume and the panning only matter while sounds play at all
   const renderKinds = () => {
     for (const [, c] of kinds) c.input.disabled = !sound.checked;
@@ -589,6 +552,7 @@ async function mount(ctx: PageContext): Promise<void> {
   };
   const snore = ui.input({ type: 'number' });
   snore.min = '0'; snore.max = '3600'; snore.step = '1';
+  snore.setAttribute('aria-label', S.snore);
   const snoreBox = ui.h('div', 'companion-rangebox');
   snoreBox.append(snore, ui.h('span', 'companion-rangeval', S.secondsUnit));
   sounds.body.append(
@@ -602,10 +566,11 @@ async function mount(ctx: PageContext): Promise<void> {
   const speechSheet = ui.sheet({ title: S.speechTitle });
   const speech = ui.checkbox(S.speech, { onChange: (on) => { void save(KEYS.speech, on, SOUND_GROUP, speech.el); renderSpeech(); } });
   /** A step picker with the custom number under it, shown while 自定义 is picked. */
-  const stepPicker = (labels: Record<string, string>, levelKey: string, numKey: string, range: typeof SPEECH_PITCH, unit: string) => {
+  const stepPicker = (label: string, labels: Record<string, string>, levelKey: string, numKey: string, range: typeof SPEECH_PITCH, unit: string) => {
     let level = 'mid';
     const num = ui.input({ type: 'number' });
     num.min = String(range.min); num.max = String(range.max); num.step = '1';
+    num.setAttribute('aria-label', label);
     const numBox = ui.h('div', 'companion-rangebox');
     numBox.append(num, ui.h('span', 'companion-rangeval', unit));
     const seg = ui.segmented(SPEECH_LEVELS.map((v) => ({ value: v, label: labels[v] ?? v })), {
@@ -617,7 +582,7 @@ async function mount(ctx: PageContext): Promise<void> {
           void saveAll({ [levelKey]: v, [numKey]: Number(num.value) }, SOUND_GROUP, seg.el);
         } else void save(levelKey, v, SOUND_GROUP, seg.el);
         level = v;
-        numBox.hidden = v !== 'custom';
+        foldTo(numBox, v === 'custom');
       },
     });
     num.addEventListener('change', () => {
@@ -630,9 +595,9 @@ async function mount(ctx: PageContext): Promise<void> {
     const box = ui.h('div', 'companion-switchbox companion-steps');
     box.append(seg.el, numBox);
     numBox.hidden = true;
-    const sync = (values: Record<string, unknown>) => {
-      if (typeof values[levelKey] === 'string') { level = values[levelKey] as string; seg.setValue(level); numBox.hidden = level !== 'custom'; }
-      if (typeof values[numKey] === 'number' && document.activeElement !== num) num.value = num.dataset.saved = String(values[numKey]);
+    const sync = (values: Record<string, unknown>, all = false) => {
+      if (typeof values[levelKey] === 'string') { level = values[levelKey] as string; seg.setValue(level); foldTo(numBox, level === 'custom'); }
+      if (typeof values[numKey] === 'number' && (all || document.activeElement !== num)) num.value = num.dataset.saved = String(values[numKey]);
     };
     const setEnabled = (on: boolean) => {
       for (const b of seg.el.querySelectorAll('button')) b.disabled = !on;
@@ -640,8 +605,8 @@ async function mount(ctx: PageContext): Promise<void> {
     };
     return { box, sync, setEnabled };
   };
-  const pitch = stepPicker(S.speechPitchLevels, KEYS.speechPitch, KEYS.speechPitchHz, SPEECH_PITCH, 'Hz');
-  const speed = stepPicker(S.speechSpeedLevels, KEYS.speechSpeed, KEYS.speechRate, SPEECH_RATE, S.speechRateUnit);
+  const pitch = stepPicker(S.speechPitch, S.speechPitchLevels, KEYS.speechPitch, KEYS.speechPitchHz, SPEECH_PITCH, 'Hz');
+  const speed = stepPicker(S.speechSpeed, S.speechSpeedLevels, KEYS.speechSpeed, KEYS.speechRate, SPEECH_RATE, S.speechRateUnit);
   const pitchRow = row(S.speechPitch, pitch.box);
   const speedRow = row(S.speechSpeed, speed.box);
   // the speech only plays while sounds and the 说话 kind are on; pitch and speed only matter while it plays
@@ -664,7 +629,7 @@ async function mount(ctx: PageContext): Promise<void> {
 
   /* ---------- other: the OBS overlay, the context ring ---------- */
   const other = ui.sheet({ title: S.groupOther });
-  const overlay = ui.checkbox(S.overlay, { onChange: (on) => { overlayUrlBox.hidden = !on || !overlayUrl.value; void save(KEYS.overlay, on, GROUP, overlay.el); } });
+  const overlay = ui.checkbox(S.overlay, { onChange: (on) => { foldTo(overlayUrlBox, on && !!overlayUrl.value); void save(KEYS.overlay, on, GROUP, overlay.el); } });
   // the address to paste into OBS, while the overlay is exported
   const overlayUrl = ui.input();
   overlayUrl.readOnly = true;
@@ -691,13 +656,15 @@ async function mount(ctx: PageContext): Promise<void> {
 
   /* ---------- behaviour ---------- */
   const save = (key: string, value: string | number | boolean, group: string, anchor: HTMLElement) => saveAll({ [key]: value }, group, anchor);
-  /** Whether the values were saved. */
+  /** Whether the values were saved; when they were not, the page goes back to what is kept and says why beside `anchor`. */
   async function saveAll(values: Record<string, string | number | boolean>, group: string, anchor: HTMLElement): Promise<boolean> {
     try {
       await setConfig(group, values, opts);
+      known.groups[group] = { ...known.groups[group], ...values };
       return true;
     } catch (err) {
       if (signal.aborted) return false;
+      showKnown(true);
       problem(anchor, S.saveFailed(errText(err)));
       return false;
     }
@@ -706,9 +673,11 @@ async function mount(ctx: PageContext): Promise<void> {
   const callPet = async (method: string, args: unknown[], anchor: HTMLElement) => {
     try {
       const state = await invokePanel<HabitState>(PET_PAGE, 'pet', method, args, opts);
+      keepHabits(state);
       takeHabits(state);
     } catch (err) {
       if (signal.aborted) return;
+      showKnown(true);
       problem(anchor, S.saveFailed(errText(err)));
     }
   };
@@ -716,10 +685,10 @@ async function mount(ctx: PageContext): Promise<void> {
     if (state?.typeKey) typeKey.render(state.typeKey);
     if (state?.throughPauseKey) throughPauseKey.render(state.throughPauseKey);
     if (!state?.wake || !state.selfAdjust) return;
-    habit = { wake: state.wake, selfAdjust: state.selfAdjust };
+    // the rows change `habit` before a save; what was read stays as it is
+    habit = structuredClone({ wake: state.wake, selfAdjust: state.selfAdjust });
     renderHabits();
   }
-  function showScale(): void { scaleText.textContent = `${Math.round(scale.value * 100)}%`; }
   // saved while the slider moves, so the pet on the desktop grows and shrinks with it
   let scaleTimer: ReturnType<typeof setTimeout> | null = null;
   let scaleSent = NaN;
@@ -752,31 +721,24 @@ async function mount(ctx: PageContext): Promise<void> {
   });
   snore.addEventListener('keydown', (e) => { if (e.key === 'Enter') snore.blur(); });
 
-  const refreshValues = async () => {
-    // with the OBS overlay page while it is exported
-    const habitState = invokePanel<HabitState & { overlayUrl?: string | null }>(PET_PAGE, 'pet', 'state', [], opts).catch(() => null);
-    let values: Record<string, unknown> = {};
-    let soundValues: Record<string, unknown> = {};
-    let statsValues: Record<string, unknown> = {};
-    let nameValues: Record<string, unknown> = {};
-    try {
-      const d = await get<{ groups?: ConfigEntry[] }>('/api/config', opts);
-      values = d.groups?.find((g) => g.group.id === GROUP)?.values ?? {};
-      soundValues = d.groups?.find((g) => g.group.id === SOUND_GROUP)?.values ?? {};
-      statsValues = d.groups?.find((g) => g.group.id === STATS_GROUP)?.values ?? {};
-      nameValues = d.groups?.find((g) => g.group.id === NAME_GROUP)?.values ?? {};
-      cua.sync(d.groups?.find((g) => g.group.id === CUA_GROUP)?.values ?? {});
-    } catch { return; }
+  type Kept = HabitState & { overlayUrl?: string | null };
+  /** What was last read or saved: each config group's values, and the pet panel's state with the OBS overlay's address. */
+  const known: { groups: Record<string, Record<string, unknown>>; habits: Kept | null } = { groups: {}, habits: null };
+  const keepHabits = (state: Kept | null) => { if (state) known.habits = { ...known.habits, ...state }; };
+  /** Shows what is kept; a field being typed in or dragged is left alone unless `all`. */
+  function showKnown(all = false): void {
+    const values = known.groups[GROUP] ?? {}, soundValues = known.groups[SOUND_GROUP] ?? {};
+    const statsValues = known.groups[STATS_GROUP] ?? {}, nameValues = known.groups[NAME_GROUP] ?? {};
+    const active = all ? null : document.activeElement;
     if (typeof statsValues[STATS_KEY] === 'boolean') stats.setChecked(statsValues[STATS_KEY] as boolean);
     autoUpdateRow.hidden = typeof statsValues[AUTO_UPDATE_KEY] !== 'boolean';
     if (!autoUpdateRow.hidden) autoUpdate.setChecked(statsValues[AUTO_UPDATE_KEY] as boolean);
     ring.setChecked(statsValues[RING_KEY] === true);
-    if (typeof statsValues[LANGUAGE_KEY] === 'string' && document.activeElement !== language) {
+    if (typeof statsValues[LANGUAGE_KEY] === 'string' && active !== language) {
       // before the choices arrive the select keeps the value as a lone option
       if (![...language.options].some((o) => o.value === statsValues[LANGUAGE_KEY])) language.append(Object.assign(ui.h('option', null, statsValues[LANGUAGE_KEY] as string), { value: statsValues[LANGUAGE_KEY] as string }));
       language.value = statsValues[LANGUAGE_KEY] as string;
     }
-    const active = document.activeElement;
     if (typeof values[KEYS.user] === 'string' && active !== user) {
       user.value = values[KEYS.user] as string;
       user.dataset.saved = user.value;
@@ -786,13 +748,13 @@ async function mount(ctx: PageContext): Promise<void> {
       botName.dataset.saved = botName.value;
     }
     if (typeof values[KEYS.roam] === 'string') roam.setValue(values[KEYS.roam] as string);
-    if (typeof values[KEYS.scale] === 'number' && !scale.active && active !== scale.el) { scale.set(values[KEYS.scale] as number); scaleSent = scale.value; showScale(); }
-    if (!glow.active && active !== glow.el) { glow.set(typeof values[KEYS.glow] === 'number' ? values[KEYS.glow] as number : GLOW_DEFAULT); showGlow(); }
+    if (typeof values[KEYS.scale] === 'number' && !scale.active && active !== scale.el) { scale.set(values[KEYS.scale] as number); scaleSent = scale.value; }
+    if (!glow.active && active !== glow.el) { glow.set(typeof values[KEYS.glow] === 'number' ? values[KEYS.glow] as number : GLOW_DEFAULT); }
     for (const [s, key] of [[fade, KEYS.fade], [fullscreenFade, KEYS.fullscreenFade]] as const) {
-      if (typeof values[key] === 'number' && !s.slider.active && active !== s.slider.el) { s.slider.set(values[key] as number); s.show(); }
+      if (typeof values[key] === 'number' && !s.active && active !== s.el) { s.set(values[key] as number); }
     }
     for (const [s, key] of [[bubbleSize, KEYS.bubbleSize], [fontSize, KEYS.fontSize], [bubbleSpeed, KEYS.bubbleSpeed]] as const) {
-      if (!s.slider.active && active !== s.slider.el) { s.slider.set(typeof values[key] === 'number' ? values[key] as number : 1); s.show(); }
+      if (!s.active && active !== s.el) { s.set(typeof values[key] === 'number' ? values[key] as number : 1); }
     }
     if (typeof values[KEYS.frameRate] === 'number') frameRate.setValue(String(values[KEYS.frameRate]));
     if (typeof soundValues[KEYS.sound] === 'boolean') sound.setChecked(soundValues[KEYS.sound] as boolean);
@@ -801,11 +763,11 @@ async function mount(ctx: PageContext): Promise<void> {
       if (typeof v === 'boolean') c.setChecked(v);
     }
     if (typeof soundValues[KEYS.panByPosition] === 'boolean') pan.setChecked(soundValues[KEYS.panByPosition] as boolean);
-    if (typeof soundValues[KEYS.volume] === 'number' && !volume.active && active !== volume.el) { volume.set(soundValues[KEYS.volume] as number); showVolume(); }
+    if (typeof soundValues[KEYS.volume] === 'number' && !volume.active && active !== volume.el) { volume.set(soundValues[KEYS.volume] as number); }
     renderKinds();
     if (typeof soundValues[KEYS.speech] === 'boolean') speech.setChecked(soundValues[KEYS.speech] as boolean);
-    pitch.sync(soundValues);
-    speed.sync(soundValues);
+    pitch.sync(soundValues, all);
+    speed.sync(soundValues, all);
     renderSpeech();
     if (typeof soundValues[KEYS.snoreSeconds] === 'number' && active !== snore) {
       snore.value = String(soundValues[KEYS.snoreSeconds]);
@@ -816,7 +778,7 @@ async function mount(ctx: PageContext): Promise<void> {
     showMotion();
     if (typeof values[KEYS.hideFullscreen] === 'boolean') { hideFullscreen.setChecked(values[KEYS.hideFullscreen] as boolean); hideFullscreenRow.hidden = false; }
     if (typeof values[KEYS.passFullscreen] === 'boolean') passFullscreen.setChecked(values[KEYS.passFullscreen] as boolean);
-    if (typeof values[KEYS.fadeFullscreen] === 'boolean') { fadeFullscreen.setChecked(values[KEYS.fadeFullscreen] as boolean); fullscreenFade.box.hidden = !values[KEYS.fadeFullscreen]; }
+    if (typeof values[KEYS.fadeFullscreen] === 'boolean') { fadeFullscreen.setChecked(values[KEYS.fadeFullscreen] as boolean); foldTo(fullscreenFade.box, values[KEYS.fadeFullscreen] as boolean); }
     if (typeof values[KEYS.overTaskbar] === 'boolean') { overTaskbar.setChecked(values[KEYS.overTaskbar] as boolean); overTaskbarRow.hidden = false; }
     if (typeof values[KEYS.hideFromCapture] === 'boolean') { hideFromCapture.setChecked(values[KEYS.hideFromCapture] as boolean); hideFromCaptureRow.hidden = false; }
     if (typeof values[KEYS.remember] === 'boolean') remember.setChecked(values[KEYS.remember] as boolean);
@@ -824,19 +786,31 @@ async function mount(ctx: PageContext): Promise<void> {
     if (typeof values[KEYS.statusBubble] === 'boolean') statusBubble.setChecked(values[KEYS.statusBubble] as boolean);
     if (typeof values[KEYS.saidBubbles] === 'boolean') saidBubbles.setChecked(values[KEYS.saidBubbles] as boolean);
     saidHold.setEnabled(saidBubbles.checked);
-    sayHold.sync(values[KEYS.sayBubbleHoldSec]);
-    saidHold.sync(values[KEYS.saidBubbleHoldSec]);
+    sayHold.sync(values[KEYS.sayBubbleHoldSec], all);
+    saidHold.sync(values[KEYS.saidBubbleHoldSec], all);
     if (typeof values[KEYS.overlay] === 'boolean') overlay.setChecked(values[KEYS.overlay] as boolean);
     // a popup open over the page keeps the rows as they are until it is saved or closed
-    const state = await habitState;
-    if (!root.ownerDocument.querySelector('.companion-popup')) takeHabits(state);
-    overlayUrl.value = state?.overlayUrl ?? '';
-    overlayUrlBox.hidden = !overlay.checked || !overlayUrl.value;
+    if (!root.ownerDocument.querySelector('.companion-popup')) takeHabits(known.habits);
+    overlayUrl.value = known.habits?.overlayUrl ?? '';
+    foldTo(overlayUrlBox, overlay.checked && !!overlayUrl.value);
     preview.refresh();
     if (typeof values[KEYS.hover] === 'string') {
       picked = (values[KEYS.hover] as string).split(',').map((x) => x.trim()).filter((x) => ACTIONS.some(([a]) => a === x));
       renderHover();
     }
+  };
+
+  const refreshValues = async () => {
+    const habitState = invokePanel<Kept>(PET_PAGE, 'pet', 'state', [], opts).catch(() => null);
+    try {
+      const d = await get<{ groups?: ConfigEntry[] }>('/api/config', opts);
+      known.groups = Object.fromEntries((d.groups ?? []).map((g) => [g.group.id, g.values ?? {}]));
+      reading.ok();
+      root.classList.remove('is-unread');
+    } catch (err) { root.classList.toggle('is-unread', reading.failed(err) && !reading.loaded); return; }
+    cua.sync(known.groups[CUA_GROUP] ?? {});
+    keepHabits(await habitState);
+    showKnown();
   };
 
   await refreshValues();

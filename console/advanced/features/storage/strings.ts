@@ -27,7 +27,6 @@ const zh = {
   noList: '(服务端未挂载存储清单)',
   empty: '这一页没有存储项',
   loadFailed: (err: string) => '存储清单加载失败: ' + err,
-  loading: '加载中…',
 };
 
 export const en: typeof zh = {
@@ -48,7 +47,6 @@ export const en: typeof zh = {
   noList: '(The server has no storage list mounted)',
   empty: 'This page has no storage items',
   loadFailed: (err: string) => 'Failed to load storage list: ' + err,
-  loading: 'Loading…',
 };
 
 export const S = pick({

@@ -113,7 +113,6 @@ export const S: Partial<typeof en> = {
   selfTitle: 'Réglages modifiables directement',
   selfNote: "Ce qui n'est pas coché attend votre accord avant d'être changé.",
   selfItems: { figure: 'Personnage', scheme: 'Tenue', roam: 'Déplacements', snoreSeconds: 'Durée des ronflements', sound: 'Sons', scale: 'Taille', bubbleSize: 'Taille des bulles', fontSize: 'Taille du texte', theme: 'Mode nuit', hoverButtons: 'Boutons au survol', user: 'Comment vous appeler' },
-  popupSave: 'Enregistrer',
   popupCancel: 'Annuler',
   actions: { chat: 'Écrire', voice: 'Saisie vocale', roam: 'Déplacements', theme: 'Mode nuit', sound: 'Sons', through: 'Clics à travers', size: 'Taille', fade: "Transparence", dress: 'Habiller', cua: "Contrôle de l'ordinateur", hide: 'Masquer le compagnon', worlds: 'Mes Worlds' },
   saveFailed: (why: string) => `Non enregistré : ${why}`,

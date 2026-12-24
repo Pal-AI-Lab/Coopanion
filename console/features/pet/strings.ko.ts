@@ -113,7 +113,6 @@ export const S: Partial<typeof en> = {
   selfTitle: '직접 바꿀 수 있는 항목',
   selfNote: '체크하지 않은 항목은 바꾸기 전에 먼저 동의를 구해요.',
   selfItems: { figure: '외형', scheme: '꾸미기', roam: '걷기', snoreSeconds: '코골이 시간', sound: '효과음', scale: '크기', bubbleSize: '말풍선 크기', fontSize: '글자 크기', theme: '야간 모드', hoverButtons: '호버 버튼', user: '부를 이름' },
-  popupSave: '저장',
   popupCancel: '취소',
   actions: { chat: '입력', voice: '음성 입력', roam: '걷기', theme: '야간 모드', sound: '효과음', through: '클릭 통과', size: '크기', fade: "투명도", dress: '꾸미기', cua: "컴퓨터 사용", hide: '펫 숨기기', worlds: '내 World' },
   saveFailed: (why: string) => `저장하지 못했습니다: ${why}`,
