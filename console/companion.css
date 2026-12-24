@@ -271,9 +271,11 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [contentedita
 #rail .companion-mode.companion-pressed { animation: companion-press var(--motion-slow) var(--motion-out); }
 #rail .companion-mode.companion-pressed .navicon { animation: companion-turn var(--motion-slow) var(--motion-out); }
 #rail .companion-mode:active { transform: scale(.95); }
+/* medium and low: a mode button does not press and turn */
+:root:not([data-motion="high"]) #rail .companion-mode.companion-pressed, :root:not([data-motion="high"]) #rail .companion-mode.companion-pressed .navicon { animation: none; }
 /* with less motion asked for, the rail folds at once (its width, the logo, the words, the link under the version) and modes change without fading */
 :where(:root[data-motion="low"]) {
-  #rail .companion-enter, #rail .companion-leave, #rail .companion-mode.companion-pressed, #rail .companion-mode.companion-pressed .navicon { animation: none; }
+  #rail .companion-enter, #rail .companion-leave { animation: none; }
   body.companion-sidebar { --rail-motion: 0s linear; }
   #rail .lbl, #rail .rail-name, #rail .rail-rename, #rail .companion-runstate, #rail .stacklabel { transition: none; }
   #rail .navlamps { animation: none; }
@@ -292,10 +294,12 @@ input:where([type="checkbox"], [type="radio"]):where(:not(.switch)) {
   vertical-align: middle; cursor: pointer; transition: background-color var(--motion-fast), border-color var(--motion-fast);
   &:where([type="radio"]) { border-radius: 50%; }
   &:checked { border-color: var(--accent); background-color: var(--accent); }
-  &:where([type="checkbox"]):checked {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.6 6.2 5 8.5l4.4-4.9'/%3E%3C/svg%3E");
+  &:where([type="checkbox"]) { display: inline-grid; place-items: center; }
+  &:where([type="checkbox"]):checked::after {
+    content: ""; width: 12px; height: 12px; background: var(--on-accent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.6 6.2 5 8.5l4.4-4.9'/%3E%3C/svg%3E") center / 100% no-repeat;
   }
-  &:where([type="radio"]):checked { background-image: radial-gradient(circle, #fff 0 2.6px, transparent 3.2px); background-size: 100% 100%; }
+  &:where([type="radio"]):checked { background-image: radial-gradient(circle, var(--on-accent) 0 2.6px, transparent 3.2px); background-size: 100% 100%; }
   &:focus-visible { outline-offset: 2px; }
   &:disabled { opacity: .45; cursor: default; }
   /* Windows high contrast drops background images, the check mark with them: the browser's own boxes there */

@@ -8,8 +8,8 @@
 .prompt-tool .icon { width:16px; height:16px; }
 .prompt-actions > :not(.prompt-tool) { margin-inline-start:4px; }
 .prompt-tool + :not(.prompt-tool) { margin-inline-start:12px; }
-.prompt-toolbar .btn.danger { background:var(--danger); color:#fff; }
-.prompt-toolbar .btn.danger:hover { background:color-mix(in srgb,var(--danger) 80%,#000); }
+.prompt-toolbar .btn.danger { background:var(--danger); color:var(--sheet); }
+.prompt-toolbar .btn.danger:hover { background:color-mix(in srgb,var(--danger) 90%,var(--ink)); }
 .prompt-help { color:var(--ink-dim); font-size:11px; line-height:1.65; }
   .prefix-stage { position: relative; display: flex; align-items: flex-start; gap: 0; margin-top: 24px; }
   .prefix-host { flex: 1; min-width: 0; }

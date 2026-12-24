@@ -169,7 +169,7 @@ export const EMPTY_FEED: Feed = { heroes: [], stories: [] };
 export function defaultShelves(certified: string): Shelf[] {
   return [
     { id: 'happening', type: 'happening' },
-    { id: 'certified', type: 'packages', title: certified, style: 'tiles', tint: 'var(--extension-badge)', query: { certified: true, limit: 12 } },
+    { id: 'certified', type: 'packages', title: certified, style: 'tiles', tint: 'var(--ink-blue)', query: { certified: true, limit: 12 } },
     { id: 'hot', type: 'chart', chart: 'hot', style: 'ranked' },
   ];
 }

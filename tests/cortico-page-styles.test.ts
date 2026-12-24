@@ -1,5 +1,5 @@
 /**
- * Cortico's own pages (memory, persona, the compatible provider) are drawn in the settings window with
+ * Cortico's own pages (memory, persona, the providers) and the panels of the Worlds installed from the market are drawn in the settings window with
  * console/styles.css, though their markup is in vendor/cortico: a class they use and Cortico's stylesheet styles needs
  * a rule here too, even where nothing in this repository names it.
  */
@@ -15,7 +15,7 @@ const classes = (css: string): Set<string> =>
 const list = (...args: string[]): string[] => execFileSync('git', args, { encoding: 'utf8' }).split('\n').filter(Boolean);
 
 it("the classes of Cortico's pages keep their styles", () => {
-  const pages = list('-C', 'vendor/cortico', 'ls-files', '--', 'bots/cormini/webui', 'src/worlds/console/webui', 'src/providers/openai-responses-compat/webui')
+  const pages = list('-C', 'vendor/cortico', 'ls-files', '--', 'bots/cormini/webui', 'src/worlds/*/webui/*', 'src/providers/*/webui/*')
     .filter((file) => file.endsWith('.ts') && !file.includes('strings.'));
   expect(pages.some((file) => file.startsWith('bots/cormini/webui/'))).toBe(true);
   const words = new Set(pages.flatMap((file) =>

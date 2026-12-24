@@ -69,6 +69,10 @@ const LONGHANDS: Record<string, string[]> = {
   font: ['font-size', 'font-family', 'font-weight', 'font-style', 'line-height'],
   flex: ['flex-grow', 'flex-shrink', 'flex-basis'], gap: ['row-gap', 'column-gap'], overflow: ['overflow-x', 'overflow-y'],
   outline: ['outline-width', 'outline-style', 'outline-color'],
+  animation: ['name', 'duration', 'timing-function', 'delay', 'iteration-count', 'direction', 'fill-mode', 'play-state'].map((p) => `animation-${p}`),
+  mask: ['image', 'position', 'size', 'repeat'].map((p) => `mask-${p}`), 'place-items': ['align-items', 'justify-items'], 'place-content': ['align-content', 'justify-content'],
+  'inset-inline': ['left', 'right'], 'inset-block': ['top', 'bottom'], 'flex-flow': ['flex-direction', 'flex-wrap'], 'text-decoration': ['text-decoration-line', 'text-decoration-color', 'text-decoration-style'],
+  'border-radius': ['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((c) => `border-${c}-radius`), 'grid-area': ['grid-row', 'grid-column'],
   transition: ['transition-property', 'transition-duration', 'transition-timing-function', 'transition-delay'],
 };
 
@@ -84,11 +88,26 @@ function writtenTwice(rules: Rule[]): string[] {
   return [...found];
 }
 
+/** A rule for a narrow window or a finger that a later rule for the same selector, outside any condition, covers. */
+function covered(rules: Rule[]): string[] {
+  const early = new Map<string, Rule>(), found = new Set<string>();
+  for (const rule of rules) for (const selector of new Set(rule.selectors)) for (const property of rule.properties) {
+    for (const part of LONGHANDS[property] ?? [property]) {
+      const key = `${selector}|${part}`;
+      if (/^@(media|container)/.test(rule.context)) early.set(key, rule);
+      else if (!rule.context && early.has(key)) found.add(`${selector} { ${property} } ${early.get(key)!.at} ${rule.at}`);
+    }
+  }
+  return [...found];
+}
+
 const sheets = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', 'console/*.css', 'shared/*.css', 'packages/*.css'], { encoding: 'utf8' })
   .split('\n').filter((file) => file && !file.includes('/dist/') && !file.endsWith('/math.css'));
+/** Sheets of the pet that the settings window imports as well. */
+const shared = sheets.filter((file) => file.includes('/web/') && readFileSync('console/styles.css', 'utf8').includes(`/web/${file.split('/web/')[1]}"`));
 /** What is loaded together: the settings window's sheets, and the dress page's, which hold the pet window's. */
 const pages = [
-  sheets.filter((file) => !file.includes('/web/')),
+  sheets.filter((file) => !file.includes('/web/') || shared.includes(file)),
   sheets.filter((file) => file.includes('/web/') || file.endsWith('/dress-dialog.css')),
 ];
 
@@ -97,9 +116,16 @@ it('finds a property that a selector writes twice, and lets states, other contex
   expect(twice('.a { padding: 1px }\n.b, .a { padding-top: 2px }')).toEqual(['.a { padding-top } a.css:1 a.css:2']);
   expect(twice('.a { color: red } .a:hover { color: blue } @media (width > 1px) { .a { color: green } }')).toEqual([]);
   expect(twice('.a { padding-top: 1px } .a { padding-bottom: 1px }')).toEqual([]);
+  const late = (css: string): string[] => covered(rulesOf(css, 'a.css'));
+  expect(late('@media (width < 9px) { .a { gap: 1px } }\n.a { column-gap: 2px }')).toEqual(['.a { column-gap } a.css:1 a.css:2']);
+  expect(late('.a { gap: 2px } @media (width < 9px) { .a { gap: 1px } }')).toEqual([]);
 });
 
 it('each selector writes each property in one place', () => {
   expect(pages[0]!.length).toBeGreaterThan(10);
   expect(pages.flatMap((files) => writtenTwice(files.flatMap((file) => rulesOf(readFileSync(file, 'utf8'), file))))).toEqual([]);
+});
+
+it('a rule for a narrow window comes after the general one of its file', () => {
+  expect(sheets.flatMap((file) => covered(rulesOf(readFileSync(file, 'utf8'), file)))).toEqual([]);
 });

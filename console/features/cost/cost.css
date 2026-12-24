@@ -79,9 +79,9 @@
 .ulegend > span:first-child { margin-right: 4px; }
 .ulegend > span:last-child { margin-left: 4px; }
 
-/* 本页的单选切换：滑块用主题色，选中字白色；拆分是多选，选中项用浅底 */
+/* 本页的单选切换：滑块用主题色，选中字用它上面的字色；拆分是多选，选中项用浅底 */
 .uswitch { --seg-thumb: var(--accent); }
-.uswitch .seg.active { color: #fff; font-weight: 600; }
+.uswitch .seg.active { color: var(--on-accent); font-weight: 600; }
 .umulti .seg.active { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--accent); font-weight: 600; }
 .uctrls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px var(--section-gap); }
 .ugroup { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }

@@ -1,6 +1,7 @@
 /* A setting: its name in the left column, what sets it on the right on the same baseline, small notes under it.
    For the settings window's pages and its panels. */
 .setting-row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:baseline;padding:12px 0}
+.setting-row[hidden]{display:none}
 .setting-row.is-off>.setting-label{opacity:.45}
 /* the name breaks at spaces and punctuation only, and anywhere once a word is longer than the column */
 .setting-label{font-size:14px;line-height:1.65;color:var(--ink-soft,#5c5c60);word-break:keep-all;overflow-wrap:anywhere}
