@@ -407,10 +407,10 @@ describe('connecting a service through the WebUI routes', () => {
   function fakeConsole(saved: Record<string, LLMProviderEntry>, testOk = true) {
     const entries = new Map(Object.entries(saved));
     const keys = new Map(Object.keys(saved).map((name) => [name, 'old']));
-    let active = '';
+    let active = '', resumed = 0;
     const call = (async (path: string, body?: { name: string; entry: LLMProviderEntry; secretValue?: string }) => {
       const [name, action] = path.split('/').slice(3).map(decodeURIComponent);
-      if (path === '/api/run/resume') return {};
+      if (path === '/api/run/resume') { resumed++; return {}; }
       if (!name && !body) return { providers: [...entries].map(([n, e]) => ({ name: n, module: e.kind, model: e.spec?.model ?? null, baseUrl: e.baseUrl, readiness: { state: keys.get(n) ? 'ready' : 'needs-setup' } })) };
       if (!name || action === 'save') {
         const target = name ?? body!.name;
@@ -422,7 +422,7 @@ describe('connecting a service through the WebUI routes', () => {
       else return { name, entry: entries.get(name), revision: 'r1' };
       return {};
     }) as WebUiCall;
-    return { call, entries, keys, active: () => active };
+    return { call, entries, keys, active: () => active, resumed: () => resumed };
   }
   const qwen = VENDORS.find((v) => v.id === 'qwen')!;
   /** An endpoint the endpoint editor saved. */
@@ -434,6 +434,7 @@ describe('connecting a service through the WebUI routes', () => {
     expect(c.entries.get('qwen')).toEqual(vendorEntry(qwen));
     expect(c.keys.get('qwen')).toBe('sk-1');
     expect(c.active()).toBe('qwen');
+    expect(c.resumed()).toBe(1);
   });
 
   it('writes its own endpoint again: the key and the model typed in, the rest and an untyped key kept', async () => {

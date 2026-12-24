@@ -77,7 +77,7 @@ export function chatgptPlan(service: ChatGPTService = CHATGPT_SERVICE, stateRoot
         }
         if (method === 'signOut') {
           await account.signOut();
-          return account.status();
+          return { ...account.status(), saved, editing: host.editing === true };
         }
         throw new Error(`Unknown method: ${method}`);
       },

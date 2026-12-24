@@ -18,6 +18,6 @@ export const cooText: Partial<typeof en> = {
     saveFirst: 'Salve a conexão para entrar',
     signOut: 'Sair',
     failed: (why: string) => `Falha no login: ${why}`,
-    reasons: { access_denied: 'o acesso não foi concedido', plan_not_granted: 'a conta não permitiu usar o plano do ChatGPT', invalid_token_response: 'o serviço respondeu, mas o formato da resposta é incompatível', unsupported_country_region_territory: 'sua região não é atendida por este serviço; regiões atendidas: https://developers.openai.com/api/docs/supported-countries', timeout: 'o login no navegador expirou' },
+    reasons: { account_mismatch: 'esta é outra conta do ChatGPT; para usá-la, adicione um novo provedor e entre por ele', registration_incomplete: 'o ChatGPT não concluiu o registro do aplicativo; tente de novo', network_error: 'não foi possível acessar o serviço de login do ChatGPT; verifique sua rede', discovery_failed: 'não foi possível ler a configuração de login do ChatGPT; tente mais tarde', invalid_id_token: 'não foi possível verificar a identidade retornada pelo ChatGPT; tente de novo', access_denied: 'o acesso não foi concedido', plan_not_granted: 'a conta não permitiu usar o plano do ChatGPT', invalid_token_response: 'o serviço respondeu, mas o formato da resposta é incompatível', unsupported_country_region_territory: 'sua região não é atendida por este serviço; regiões atendidas: https://developers.openai.com/api/docs/supported-countries', timeout: 'o login no navegador expirou' },
   },
 };

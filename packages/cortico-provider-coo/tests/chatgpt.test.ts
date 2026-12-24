@@ -582,12 +582,12 @@ describe('connecting a ChatGPT plan through the WebUI routes', () => {
   /** A console holding `rows`, `active` in use; a sign-in there ends in `final` after two looks. */
   function fakeConsole(final: { phase: 'done' | 'failed'; reason?: string }, rows: Record<string, Row> = {}, active = '') {
     const all = new Map(Object.entries(rows));
-    let waiting = -1;
+    let waiting = -1, resumed = 0;
     const signIns: string[] = [];
     const call = (async (path: string, body?: { name: string; entry: LLMProviderEntry; args: [string] }) => {
       const [name, action] = path.split('/').slice(3);
       if (path === '/api/status') { const row = all.get(active); return { modelConnection: row ? { name: active, module: row.entry.kind, baseUrl: row.entry.baseUrl } : null }; }
-      if (path === '/api/run/resume') return {};
+      if (path === '/api/run/resume') { resumed++; return {}; }
       if (path.startsWith('/api/webui/')) {
         const row = all.get(body!.args[0])!;
         if (path.endsWith('/signIn')) { signIns.push(body!.args[0]); waiting = 2; return { url: 'https://auth.example/authorize?x=1' }; }
@@ -602,7 +602,7 @@ describe('connecting a ChatGPT plan through the WebUI routes', () => {
       if (action === 'activate') { active = name; return {}; }
       return { name, entry: all.get(name)!.entry, revision: 'r' };
     }) as WebUiCall;
-    return { call, all, signIns, active: () => active };
+    return { call, all, signIns, active: () => active, resumed: () => resumed };
   }
   const row = (signedIn: boolean, entry = chatgptEntry()): Row => ({ entry: entry as LLMProviderEntry, signedIn });
 
@@ -613,6 +613,7 @@ describe('connecting a ChatGPT plan through the WebUI routes', () => {
     expect(opened).toEqual(['https://auth.example/authorize?x=1']);
     expect(c.all.get('chatgpt')!.entry).toMatchObject({ kind: COO.id, baseUrl: PLAN_URL });
     expect(c.active()).toBe('chatgpt');
+    expect(c.resumed()).toBe(1);
   });
 
   it('switches to its own endpoint without a sign-in when the account is signed in', async () => {

@@ -87,12 +87,18 @@ export async function currentConnection(call: WebUiCall): Promise<Connection> {
   return { ready: !!mc?.ready, vendor: at?.vendor ?? null, region: at?.region ?? null, model: mc?.model ?? '' };
 }
 
-/** Tests the endpoint `name` as it is saved. */
-export async function testEndpoint(call: WebUiCall, name: string): Promise<ConnectResult> {
+/** Why a test failed: what to do about it, then the service's own words. `signedOut` says it for a ChatGPT plan refused with 401, which has no key to check. */
+export function failedTest(r: { error?: string; status?: number | null; hint?: string }, signedOut?: string): string {
+  const hint = r.status === 401 && signedOut || r.hint;
+  return [hint, r.error].filter(Boolean).join(' · ') || `HTTP ${r.status ?? '?'}`;
+}
+
+/** Tests the endpoint `name` as it is saved; `signedOut` as in `failedTest`. */
+export async function testEndpoint(call: WebUiCall, name: string, signedOut?: string): Promise<ConnectResult> {
   try {
     const r = await call<TestReply>(`${endpointRoute(name)}/test`, {});
     const ok = r?.ok !== false && !r?.error;
-    return { ok, ms: typeof r?.elapsedMs === 'number' ? Math.round(r.elapsedMs) : null, why: ok ? null : r?.hint ?? r?.error ?? `HTTP ${r?.status ?? '?'}` };
+    return { ok, ms: typeof r?.elapsedMs === 'number' ? Math.round(r.elapsedMs) : null, why: ok ? null : failedTest(r ?? {}, signedOut) };
   } catch (err) {
     return { ok: false, ms: null, why: errText(err) };
   }
