@@ -1,4 +1,5 @@
-import { actionProblem, listProblem } from '../../../../shared/ui/problem.ts';
+import { errText } from '../../../../shared/ui/errors.ts';
+import { actionProblem, readFeedback } from '../../../../shared/ui/problem.ts';
 /**
  * Console panels for the desktop pet: `alarms` (alarms.ts), `pet` (window, dressing, window runtime) and `voice`
  * (microphone and talk key, recognition engine with the FunASR or Whisper model download or the transcription
@@ -12,8 +13,9 @@ import { describeHostReason, type HostReason } from '../host-reason.ts';
 import { captureKey, PRESSES, splitTaps, withTaps } from './key-capture.ts';
 import { apiRows, type ApiState } from './api-rows.ts';
 import { settingRow, sideNote, stateTag, switchInput, type Note, type Tone } from './rows.ts';
-import { hostDressFrame } from './dress-frame.ts';
+import { petFrame } from './pet-frame.ts';
 import { alarmsPanel } from './alarms.ts';
+import { foldTo } from '../../web/fold.js';
 import './style.css';
 
 interface Artifact { phase: 'absent' | 'working' | 'ready' | 'error'; path: string; done: number; total: number | null; detail: string | null }
@@ -60,9 +62,7 @@ interface VoiceState {
 type MicMode = 'hold' | 'toggle' | 'always';
 type Engine = 'funasr' | 'whisper' | 'system' | 'api';
 
-const MB = (n: number) => `${Math.round(n / 1048576)} MB`;
-const progress = (a: Artifact) => (a.total ? `${Math.round((a.done / a.total) * 100)}%` : MB(a.done));
-const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const progress = (ui: WebUiPanelContext['ui'], a: Artifact) => (a.total ? ui.fmt.percent(a.done / a.total) : ui.fmt.bytes(a.done));
 
 /** A card without a heading: the tab above it already names the page. */
 function untitledSheet(ui: WebUiPanelContext['ui']): { el: HTMLElement; body: HTMLElement } {
@@ -80,8 +80,8 @@ const petPanel: WebUiPanel = {
     const card = untitledSheet(ui);
     root.appendChild(card.el);
     const s = card.body;
-    const msg = ui.h('div', 'read-feedback');
-    root.prepend(msg);
+    const reading = readFeedback(root.ownerDocument, { signal: ctx.signal, language: ctx.language, retry: () => refresh() });
+    root.prepend(reading.el);
     card.el.hidden = true;
 
     // the button for what the window can do now
@@ -89,12 +89,14 @@ const petPanel: WebUiPanel = {
     const winState = stateTag(ui);
     const btnOpen = ui.button(t.openWindow, { size: 'sm' });
     const btnClose = ui.button(t.closeWindow, { size: 'sm' });
-    winRow.add(winState.el, btnOpen, btnClose);
+    const winSide = sideNote(ui);
+    winRow.add(winState.el, btnOpen, btnClose, winSide.el);
 
     const runtimeRow = settingRow(ui, t.runtime);
     const runtimeState = stateTag(ui);
     const btnInstall = ui.button(t.install, { size: 'sm' });
-    runtimeRow.add(runtimeState.el, btnInstall);
+    const runtimeSide = sideNote(ui);
+    runtimeRow.add(runtimeState.el, btnInstall, runtimeSide.el);
     for (const b of [btnOpen, btnClose, btnInstall]) b.classList.add('pet-action');
     s.append(winRow.row, runtimeRow.row);
 
@@ -102,38 +104,32 @@ const petPanel: WebUiPanel = {
     root.appendChild(dress.el);
     const frame = ui.h('iframe', 'pet-dressframe');
     frame.title = t.dress;
-    hostDressFrame({ doc: root.ownerDocument, host: root.ownerDocument.body, signal: ctx.signal }, frame);
+    const page = petFrame({ doc: root.ownerDocument, host: root.ownerDocument.body, signal: ctx.signal }, frame, { dialogs: true });
     dress.body.append(frame);
     dress.el.hidden = true;
 
-    let st: PetState | null = null;
     const render = (next: PetState) => {
-      st = next;
       card.el.hidden = dress.el.hidden = false;
-      msg.replaceChildren();
+      reading.ok();
       const w = next.window, running = w?.phase === 'running', failed = w?.phase === 'missing' || w?.phase === 'error';
       if (next.inWindow) winState.set(t.connected, 'on');
       else if (running) winState.set(t.starting, 'busy');
       else winState.set(failed ? t.cannotOpen : t.notOpen, failed ? 'bad' : 'off');
-      winRow.note(!next.inWindow && !running && w?.reason ? { text: describeHostReason(petText(ctx.language).windowReason, w.reason), tone: failed ? 'bad' : undefined } : '');
+      winSide.set(!next.inWindow && !running && w?.reason ? { text: describeHostReason(petText(ctx.language).windowReason, w.reason), tone: failed ? 'bad' : undefined } : '');
       btnOpen.hidden = running;
       btnClose.hidden = !running;
       const e = next.electron;
-      const runtime = (words: string, tone: Tone, note: Note = '') => { runtimeState.set(words, tone); runtimeRow.note(note); };
+      const runtime = (words: string, tone: Tone, note: Note = '', side: Note = '') => { runtimeState.set(words, tone); runtimeRow.note(note); runtimeSide.set(side); };
       if (w?.source && w.source !== e.path && e.phase !== 'ready') runtime(t.external, 'on', { text: w.source, clip: true });
       else if (e.phase === 'ready') runtime(t.installed, 'on', { text: e.path, clip: true });
-      else if (e.phase === 'working') runtime(t.downloading(progress(e)), 'busy', e.detail ?? '');
-      else if (e.phase === 'error') runtime(t.installFailed, 'bad', { text: e.detail ?? '', tone: 'bad' });
+      else if (e.phase === 'working') runtime(t.downloading(progress(ui, e)), 'busy', t.electronSize, e.detail ?? '');
+      else if (e.phase === 'error') runtime(t.installFailed, 'bad', t.electronSize, { text: e.detail ?? '', tone: 'bad' });
       else runtime(e.supported ? t.notInstalled : t.noBuild, 'off', e.supported ? t.electronSize : '');
       btnInstall.hidden = e.phase === 'ready' || !e.supported;
       btnInstall.disabled = e.phase === 'working';
-      if (next.dressUrl && frame.dataset.src !== next.dressUrl) {
-        frame.dataset.src = next.dressUrl;
-        frame.dataset.origin = new URL(next.dressUrl).origin;
-        frame.src = next.dressUrl;
-      }
+      if (next.dressUrl) page.open(next.dressUrl);
     };
-    const refresh = async () => { try { render(await ctx.invoke<PetState>('state')); } catch (err) { if (!ctx.signal.aborted) msg.replaceChildren(listProblem(root.ownerDocument, errText(err))); } };
+    const refresh = async () => { try { render(await ctx.invoke<PetState>('state')); } catch (err) { reading.failed(err); } };
     const call = (method: string, anchor: HTMLElement) => async () => {
       try { render(await ctx.invoke<PetState>(method)); } catch (err) { if (!ctx.signal.aborted) problem(anchor, errText(err)); }
     };
@@ -164,8 +160,8 @@ const voicePanel: WebUiPanel = {
     const problem = actionProblem(ui, root.ownerDocument, ctx.signal, ctx.language);
     const text = petText(ctx.language);
     const t = text.panel;
-    const msg = ui.h('div', 'read-feedback');
-    root.append(msg);
+    const reading = readFeedback(root.ownerDocument, { signal: ctx.signal, language: ctx.language, retry: () => refresh() });
+    root.append(reading.el);
     const card = (section: keyof typeof t.sections | 'results', desc?: string) => {
       const c = ui.sheet({ title: section === 'results' ? t.results : t.sections[section], desc });
       c.el.hidden = true;
@@ -211,8 +207,8 @@ const voicePanel: WebUiPanel = {
 
     const meterRow = settingRow(ui, t.level);
     const meterWrap = ui.h('div', 'pet-meterwrap');
-    const meter = ui.h('div', 'pet-meter');
-    const fill = ui.h('div', 'pet-meterfill');
+    const meter = ui.h('div', 'progresstrack pet-meter');
+    const fill = ui.h('div', 'progressfill pet-meterfill');
     meter.append(fill);
     // the speech threshold, dragged along the meter or moved with the arrow keys
     const mark = ui.h('div', 'pet-metermark');
@@ -256,7 +252,8 @@ const voicePanel: WebUiPanel = {
     /* ---------- 录音 ---------- */
     const recRow = settingRow(ui, t.recording);
     const rec = switchInput(ui, (on) => void call('setRecording', rec.input, [{ enabled: on }])());
-    recRow.add(rec.el);
+    const recSide = sideNote(ui);
+    recRow.add(rec.el, recSide.el);
     // the transcript and the limit only matter while a recording goes along
     const transcriptRow = settingRow(ui, t.transcript);
     const transcript = switchInput(ui, (on) => void call('setRecording', transcript.input, [{ transcript: on }])());
@@ -297,7 +294,7 @@ const voicePanel: WebUiPanel = {
     const render = (next: VoiceState) => {
       st = next;
       for (const c of [listen, recognize, recording, results]) c.el.hidden = false;
-      msg.replaceChildren();
+      reading.ok();
       enabled.input.checked = next.enabled;
       // open whether or not the talk key is held
       const micStaysOpen = next.mic.state === 'on' && !(next.input.mode === 'hold' && next.input.openOnPress);
@@ -336,15 +333,15 @@ const voicePanel: WebUiPanel = {
 
       const m = next.model;
       // under the row where the model comes from, or once it is here where it is
-      modelRow.note(m.phase === 'ready' ? { text: m.path, clip: true } : t.modelSource(MB(m.bytes)));
-      if (m.phase === 'working') { modelState.set(t.downloading(progress(m)), 'busy'); modelSide.set(m.detail ?? ''); }
+      modelRow.note(m.phase === 'ready' ? { text: m.path, clip: true } : t.modelSource(ui.fmt.bytes(m.bytes)));
+      if (m.phase === 'working') { modelState.set(t.downloading(progress(ui, m)), 'busy'); modelSide.set(m.detail ?? ''); }
       else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad'); modelSide.set({ text: m.detail ?? '', tone: 'bad' }); }
       else { modelState.set(m.phase === 'ready' ? t.downloaded : t.notDownloaded, m.phase === 'ready' ? 'on' : 'off'); modelSide.set(''); }
       btnInstall.disabled = m.phase === 'working';
       btnInstall.hidden = m.phase === 'ready';
       btnInstall.textContent = m.phase === 'error' ? t.retry : t.download;
       // the system recognizer and the transcription service have no model to download
-      modelRow.row.hidden = next.engine === 'system' || next.engine === 'api';
+      foldTo(modelRow.row, next.engine !== 'system' && next.engine !== 'api');
       api.render(next.api, next.engine === 'api');
 
       /* 收音 */
@@ -366,7 +363,7 @@ const voicePanel: WebUiPanel = {
       if (document.activeElement !== pressSel) pressSel.value = String(taps);
       if (mic.state !== 'on') listenState.set(t.micStates[mic.state] ?? mic.state, micFailed ? 'bad' : 'off');
       else listenState.set(input.open ? t.listening : t.waitingKey, input.open ? 'on' : 'off');
-      onPressRow.row.hidden = input.mode !== 'hold';
+      foldTo(onPressRow.row, input.mode === 'hold');
       onPress.input.checked = input.openOnPress;
       // 「持续收音」 hides the key's row, its 「取消」 with it: a capture still listening there ends
       if (capture && input.mode === 'always') capture.stop();
@@ -375,7 +372,7 @@ const voicePanel: WebUiPanel = {
         keyText.classList.toggle('bad', !!input.hotkeyProblem);
         keyRow.note(input.hotkeyProblem ? { text: input.hint, tone: 'bad' } : input.hint);
       }
-      keyRow.row.hidden = input.mode === 'always';
+      foldTo(keyRow.row, input.mode !== 'always');
       // the loudness threshold only decides where speech starts when the key is not held down
       mark.hidden = input.mode === 'hold';
       meterRow.note(input.mode === 'hold' ? '' : t.thresholdHint);
@@ -384,8 +381,9 @@ const voicePanel: WebUiPanel = {
       /* 录音 */
       const r = next.recording;
       rec.input.checked = r.enabled;
-      recRow.note(t.recordingHint, r.endpointTakesAudio ? '' : { text: t.recordingNoAudio, tone: 'warn' });
-      transcriptRow.row.hidden = maxRow.row.hidden = !(r.enabled && r.endpointTakesAudio);
+      recRow.note(t.recordingHint);
+      recSide.set(r.endpointTakesAudio ? '' : { text: t.recordingNoAudio, tone: 'warn' });
+      for (const { row } of [transcriptRow, maxRow]) foldTo(row, r.enabled && r.endpointTakesAudio);
       transcript.input.checked = r.transcript;
       [maxInput.min, maxInput.max] = r.range.map(String) as [string, string];
       if (document.activeElement !== maxInput) maxInput.value = String(r.maxMinutes);
@@ -397,7 +395,7 @@ const voicePanel: WebUiPanel = {
         if (line.dropped) el.style.textDecoration = 'line-through';
       }
     };
-    const refresh = async () => { try { render(await ctx.invoke<VoiceState>('state')); } catch (err) { if (!ctx.signal.aborted) msg.replaceChildren(listProblem(root.ownerDocument, errText(err))); } };
+    const refresh = async () => { try { render(await ctx.invoke<VoiceState>('state')); } catch (err) { reading.failed(err); } };
     btnStart.addEventListener('click', call('start', btnStart));
     engineSel.addEventListener('change', () => void call('setEngine', engineSel, [engineSel.value])());
     btnStop.addEventListener('click', call('stop', btnStop));

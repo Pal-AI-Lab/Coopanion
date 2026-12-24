@@ -35,6 +35,26 @@ export function cssMs(el, name, fallback) {
   return m ? Math.round(parseFloat(m[1]) * (m[2] === 's' ? 1000 : 1)) : fallback;
 }
 
+/** The shared durations and curves (tokens.css), for a page without the stylesheet, as in the tests. */
+const TIMES = { fast: 150, base: 200, slow: 280, spring: 400, scene: 500 };
+const CURVES = {
+  out: 'cubic-bezier(.32,.72,0,1)', in: 'cubic-bezier(.4,0,1,1)',
+  pop: 'cubic-bezier(.34,1.56,.64,1)', 'pop-soft': 'cubic-bezier(.3,1.4,.5,1)',
+};
+
+/**
+ * `duration` and `easing` for a script animation on `el`, read from tokens.css: `time` names `--motion-fast` and its
+ * siblings, `curve` `--motion-out` and its siblings. Below full motion the stylesheet makes the overshooting curves steady.
+ * @param {Element} el
+ * @param {'fast' | 'base' | 'slow' | 'spring' | 'scene'} [time]
+ * @param {'out' | 'in' | 'pop' | 'pop-soft'} [curve]
+ */
+export function motionTiming(el, time = 'base', curve = 'out') {
+  const view = el?.ownerDocument?.defaultView;
+  const easing = view?.getComputedStyle?.(el.ownerDocument.documentElement).getPropertyValue('--motion-' + curve).trim();
+  return { duration: cssMs(el, '--motion-' + time, TIMES[time]), easing: easing || CURVES[curve] };
+}
+
 /** A curve without overshoot, for medium motion: ease-out cubic. */
 const steady = (k) => 1 - (1 - k) ** 3;
 
@@ -59,7 +79,7 @@ export function tween(from, to, ms, { ease = steady, overshoots = false, start =
  * size did not change or at low motion (it is at its size already). `overshoots` marks an easing that goes past
  * the end, which below full motion becomes a steady one.
  */
-export function growFrom(el, was, { duration, easing = 'ease', overshoots = false } = {}) {
+export function growFrom(el, was, { duration, easing, overshoots = false } = {}) {
   const win = el.ownerDocument.defaultView, level = motionLevel(win);
   if (level === 'low' || !el.animate) return undefined;
   const now = { w: el.offsetWidth, h: el.offsetHeight };
@@ -68,7 +88,7 @@ export function growFrom(el, was, { duration, easing = 'ease', overshoots = fals
   if (was.h !== undefined && was.h !== now.h) { from.height = was.h + 'px'; to.height = now.h + 'px'; }
   if (was.top !== undefined && was.top !== el.offsetTop) { from.top = was.top + 'px'; to.top = el.offsetTop + 'px'; }
   if (!Object.keys(from).length) return undefined;
-  return el.animate([from, to], { duration, easing: overshoots && level !== 'high' ? 'cubic-bezier(.2,.7,.3,1)' : easing });
+  return el.animate([from, to], { duration, easing: easing && !(overshoots && level !== 'high') ? easing : motionTiming(el).easing });
 }
 
 /**

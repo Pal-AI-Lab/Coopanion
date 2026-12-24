@@ -1,35 +1,12 @@
 /**
  * A picker for any colour: a field of saturation across and brightness up, a strip of hues under it, and the numbers of
  * the colour in one of FORMATS. The colour is kept as hue, saturation and value, so a hue outlives a trip through grey
- * or black. The settings window's controls are its look (dress.css `.picker`).
+ * or black. The settings window opens it too, for its colour schemes (colour-picker.css).
  */
 import { node, textButton } from './dress-parts.js';
-import { t } from './i18n.js';
-import { rgbOf } from './near-colour.js';
+import { hexOf, hslToHsv, hsvToHsl, hsvToRgb, parseHex, rgbOf, rgbToHsv } from './colour.js';
 
 const clamp = (v, max) => Math.min(max, Math.max(0, v));
-
-const hexOf = (rgb) => `#${rgb.map((v) => Math.round(clamp(v, 255)).toString(16).padStart(2, '0')).join('')}`;
-
-/** [r, g, b] 0–255 → [hue 0–360, saturation 0–1, value 0–1]. */
-export function rgbToHsv([r, g, b]) {
-  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
-  const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return [h * 60, max ? d / max : 0, max / 255];
-}
-export function hsvToRgb([h, s, v]) {
-  const at = (n) => { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); };
-  return [at(5), at(3), at(1)];
-}
-/** Between HSV and HSL, whose hue is the same. */
-export function hsvToHsl([h, s, v]) {
-  const l = v * (1 - s / 2);
-  return [h, l > 0 && l < 1 ? (v - l) / Math.min(l, 1 - l) : 0, l];
-}
-export function hslToHsv([h, s, l]) {
-  const v = l + s * Math.min(l, 1 - l);
-  return [h, v ? 2 * (1 - l / v) : 0, v];
-}
 
 const DEGREES_AND_SHARES = [360, 100, 100];
 /** The numbers of a colour: their names, their largest values, and to and from [hue 0–360, saturation 0–1, value 0–1]. */
@@ -41,14 +18,11 @@ const FORMATS = {
 /** The one picked last, for the next picker too. */
 let format = 'HEX';
 
-/** `#rgb` or `#rrggbb`, the `#` left out or not, as `#rrggbb`; null for anything else. */
-export function parseHex(text) {
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim())?.[1].toLowerCase();
-  return m ? `#${m.length === 3 ? [...m].map((c) => c + c).join('') : m}` : null;
-}
-
-/** The picker at `hex`; `onInput(hex)` with every change, `reshape(change)` runs a change that may take more lines. */
-export function colourPicker({ hex, label, onInput, reshape }) {
+/**
+ * The picker at `hex`; `onInput(hex)` with every change, `reshape(change)` runs a change that may take more lines. `shadeLabel`
+ * and `hueLabel` name the field and the strip to a screen reader.
+ */
+export function colourPicker({ hex, label, shadeLabel, hueLabel, onInput, reshape = (change) => change() }) {
   let hsv = rgbToHsv(rgbOf(hex));
   /** Takes a colour typed in; a grey has no hue and black no saturation of its own, so what was there stays. */
   const take = ([h, s, v]) => { hsv = [s && v ? h : hsv[0], v ? s : hsv[1], v]; };
@@ -80,15 +54,15 @@ export function colourPicker({ hex, label, onInput, reshape }) {
     el.append(box);
     return { box, knob };
   }
-  const shade = field('picker-shade', t('color.shade'), (x, y) => { hsv = [hsv[0], x, 1 - y]; }, (x, y) => { hsv = [hsv[0], clamp(hsv[1] + x / 100, 1), clamp(hsv[2] + y / 100, 1)]; });
-  const hue = field('picker-hue', t('color.hue'), (x) => { hsv = [x * 360, hsv[1], hsv[2]]; }, (x, y) => { hsv = [clamp(hsv[0] + x + y, 360), hsv[1], hsv[2]]; });
+  const shade = field('picker-shade', shadeLabel, (x, y) => { hsv = [hsv[0], x, 1 - y]; }, (x, y) => { hsv = [hsv[0], clamp(hsv[1] + x / 100, 1), clamp(hsv[2] + y / 100, 1)]; });
+  const hue = field('picker-hue', hueLabel, (x) => { hsv = [x * 360, hsv[1], hsv[2]]; }, (x, y) => { hsv = [clamp(hsv[0] + x + y, 360), hsv[1], hsv[2]]; });
   hue.box.setAttribute('aria-valuemax', '360');
 
-  const row = el.appendChild(node('div', 'picker-row')), chips = row.appendChild(node('div', 'chips')), inputs = row.appendChild(node('div', 'picker-numbers'));
+  const row = el.appendChild(node('div', 'picker-row')), chips = row.appendChild(node('div', 'picker-formats')), inputs = row.appendChild(node('div', 'picker-numbers'));
   chips.setAttribute('role', 'group');
   chips.setAttribute('aria-label', label);
   for (const id of ['HEX', ...Object.keys(FORMATS)]) {
-    const b = textButton('chip', id, () => { format = id; reshape(fields); });
+    const b = textButton('picker-format', id, () => { format = id; reshape(fields); });
     chips.append(b);
   }
   const now = () => hexOf(hsvToRgb(hsv));

@@ -1,6 +1,7 @@
 /** Figure import content inside the settings window's shared modal shell. */
 import { openLayer, openModal, modalCard, type OverlayEnv, type Overlay } from '../../../../shared/ui/modal.ts';
 import './dress-dialog.css';
+export { problemPopover } from '../../../../shared/ui/problem.ts';
 
 export interface DressDialogView {
   title: string;

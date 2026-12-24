@@ -1,0 +1,2 @@
+.pet-frame{transition:opacity var(--motion-base, 200ms) var(--motion-out, ease)}
+.pet-frame.is-pending{opacity:0; transition:none}

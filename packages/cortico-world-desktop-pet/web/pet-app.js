@@ -20,11 +20,13 @@ import { fetchLooks, lookAvailable, lookPicture, sameLook } from './looks.js';
 import { SIZE, scaleSlider, sizeEcho } from './scale-slider.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
 import { HALO_STRENGTH, accentColors, announcePainted, bubbleCss, dressFloor, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
-import { melts, oklab, rgbOf } from './near-colour.js';
+import { rgbOf } from './colour.js';
+import { melts, oklab } from './near-colour.js';
 import { bindAppearance } from './appearance.js';
+import { fitImage, IMAGE_BYTES, IMAGE_MIMES } from './fit-image.js';
 import { createMic } from './mic.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
-import { approachShare, cssMs, growFrom } from './motion-frames.js';
+import { approachShare, cssMs, growFrom, motionTiming } from './motion-frames.js';
 import { showHide } from './show-hide.js';
 import { motionLevel, setMotionChoice, watchMotion } from './motion-level.js';
 import { mountHints, tipOf, tipWithoutNote } from './hints.js';
@@ -1091,7 +1093,7 @@ function showDialogInput(it) {
         more.remove();
         add(input.options.length, all.length, 0);
         pick(input.options.length, false);
-        const grow = growFrom(cards, { h: from }, { duration: 320, easing: 'cubic-bezier(.3,1.1,.5,1)', overshoots: true });
+        const grow = growFrom(cards, { h: from }, motionTiming(cards, 'slow', 'pop-soft'));
         if (grow) {
           cards.classList.add('unfolding');
           void grow.finished.finally(() => cards.classList.remove('unfolding'));
@@ -1273,46 +1275,10 @@ function stepTalkMotion() {
 }
 
 /* ---------- typed input: the hover button, or double-click when switched on ---------- */
-/**
- * Pictures pasted into the box are fitted as the chat page fits them (console/base/ui/images.ts): only ever
- * shrunk, the long edge to IMAGE_EDGE; one still past IMAGE_BYTES is encoded again as JPEG. The box holds
- * BOX_IMAGES, one row of thumbnails; the chat page takes more.
- */
-const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const IMAGE_EDGE = 2048, IMAGE_BYTES = 6 * 1024 * 1024, BOX_IMAGES = 4;
-
-/** One pasted picture as `{ name, mime, base64, bytes, width, height }`; a picture that cannot be used rejects with the note to show. */
-async function fitImage(file) {
-  let bitmap;
-  try { bitmap = await createImageBitmap(file); } catch { throw new Error(t('bubble.imageUnreadable')); }
-  try {
-    const name = file.name || 'image';
-    const scale = Math.min(1, IMAGE_EDGE / Math.max(bitmap.width, bitmap.height));
-    const width = Math.max(1, Math.round(bitmap.width * scale)), height = Math.max(1, Math.round(bitmap.height * scale));
-    if (scale === 1 && file.size <= IMAGE_BYTES) return { name, mime: file.type, base64: await base64Of(file), bytes: file.size, width, height };
-    const canvas = document.createElement('canvas');
-    canvas.width = width; canvas.height = height;
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
-    const encode = (mime, quality) => new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
-    // canvas has no GIF encoder
-    let mime = file.type === 'image/gif' ? 'image/png' : file.type;
-    let blob = await encode(mime);
-    if (blob && blob.size > IMAGE_BYTES && mime !== 'image/jpeg') { mime = 'image/jpeg'; blob = await encode(mime, .85); }
-    if (!blob) throw new Error(t('bubble.imageUnreadable'));
-    if (blob.size > IMAGE_BYTES) throw new Error(t('bubble.imageTooLarge', { mb: IMAGE_BYTES / 1048576 }));
-    return { name, mime, base64: await base64Of(blob), bytes: blob.size, width, height };
-  } finally {
-    bitmap.close();
-  }
-}
-function base64Of(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error(t('bubble.imageUnreadable')));
-    reader.onload = () => { const url = String(reader.result); resolve(url.slice(url.indexOf(',') + 1)); };
-    reader.readAsDataURL(blob);
-  });
-}
+/** Pictures in the typing box: one row of thumbnails; the chat page takes more. */
+const BOX_IMAGES = 4;
+/** What to show for a picture that cannot be used. */
+const imageNote = (err) => (err.kind === 'tooLarge' ? t('bubble.imageTooLarge', { mb: IMAGE_BYTES / 1048576 }) : t('bubble.imageUnreadable'));
 
 function openInput() {
   closeMenu();
@@ -1494,7 +1460,7 @@ function openInput() {
         it.images.sort((a, b) => a.order - b.order);
         draw();
       }, (err) => {
-        if (item === it) say(err.message);
+        if (item === it) say(imageNote(err));
       }).finally(() => { it.pending--; });
     }
   });
@@ -2046,7 +2012,7 @@ function renderMenuRail(confirmQuit = false) {
   const was = last && !menu.hidden && rail.classList.contains('confirm') !== confirmQuit
     ? { w: last.offsetWidth, h: last.offsetHeight } : null;
   fillMenuRail(rail, bot, confirmQuit);
-  if (was && rail.lastElementChild) growFrom(rail.lastElementChild, was, { duration: cssMs(document.documentElement, '--motion-base', 200), easing: 'ease' });
+  if (was && rail.lastElementChild) growFrom(rail.lastElementChild, was, motionTiming(rail));
 }
 
 function fillMenuRail(rail, bot, confirmQuit) {
@@ -2195,7 +2161,7 @@ function showTools(on) {
 
 /* ---------- popping in and out: the menu, the hover buttons and the look wheel ---------- */
 /** Milliseconds the menu's buttons and the hover buttons take to fold back into the body (pet.css `--pop-out`; the other leaving animations read `--wheel-out`, `--slider-out` and `--return-time`). */
-const POP_OUT_MS = () => cssMs(document.documentElement, '--pop-out', 160);
+const POP_OUT_MS = () => cssMs(document.documentElement, '--pop-out', 150);
 /** Longer than the last of the staggered `m-in`s, after which `entering` comes off. */
 const POP_IN_MS = 600;
 // the page runs without a window in the tests, where motion counts as full
@@ -2241,7 +2207,7 @@ function stepTools() {
 /** Seconds the wheel stays after the pointer leaves it and every dress button. */
 const WHEEL_LINGER = .25;
 /** Milliseconds the looks take to fold back into the middle (`.wheel.leaving` in pet.css). */
-const WHEEL_OUT_MS = () => cssMs(document.documentElement, '--wheel-out', 140);
+const WHEEL_OUT_MS = () => cssMs(document.documentElement, '--wheel-out', 150);
 /** Pixels between two looks in the row, and how many show on each side of the middle one. */
 const WHEEL_STEP = 54, WHEEL_SIDE = 3;
 /** Opacity of a look by its distance from the middle. */
@@ -2432,7 +2398,7 @@ document.addEventListener('wheel', (e) => {
 /** Seconds the slider stays after the pointer leaves it and every button of its kind. */
 const SLIDER_LINGER = .35;
 /** Milliseconds the slider takes to fold away (`.head-slider.leaving` in pet.css). */
-const SLIDER_OUT_MS = () => cssMs(document.documentElement, '--slider-out', 140);
+const SLIDER_OUT_MS = () => cssMs(document.documentElement, '--slider-out', 150);
 /** Milliseconds between the values sent to the World while the slider moves. */
 const SLIDER_SEND_MS = 120;
 /** The transparency range in percent (src/config.ts FADE_MAX, FADE_STEP). */
@@ -2913,7 +2879,7 @@ function placeTalk(it, a) {
 }
 
 /** Milliseconds a group of controls let go of glides back to its place (`.returning` in pet.css), and a margin. */
-const RETURN_MS = () => cssMs(document.documentElement, '--return-time', 260);
+const RETURN_MS = () => cssMs(document.documentElement, '--return-time', 200);
 /** Whether each group of controls was held last frame, and the timers that end its glide back. */
 const heldGroups = new WeakMap(), returning = new WeakMap();
 /**

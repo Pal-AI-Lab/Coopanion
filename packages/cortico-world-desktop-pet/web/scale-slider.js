@@ -5,14 +5,14 @@
  * whole bar, as far as `room()` allows); back at `soft` or below it shrinks again, animated. A drag leaves what is left
  * of the pointer as it is and grows the bar to the right only (`dragTo`), so the thumb stays under the pointer; the bar
  * settles into its rest layout once let go. Steps are `step`, or .05 up to `soft` and .1 past it.
- * Each page styles it by its root class: `.pet-scale` (pet.css, dress.css) or the settings window's `.companion-scale`
- * (home.css); the parts are `.ps-main`, `.ps-tail`, `.ps-fill`, `.ps-divider` and `.ps-thumb` on both.
+ * slider.css draws it on all of them; its parts are `.ps-main`, `.ps-tail`, `.ps-fill`, `.ps-divider` and `.ps-thumb`.
+ * `valueSlider` is the slider with its value written beside it.
  */
 import { progress } from './motion-frames.js';
 
 /** The bar's width and its main stretch's share: at rest, and while the value is past the divider. */
 const WIDTHS = { collapsed: { width: 280, main: .88 }, expanded: { width: 440, main: .45 } };
-const ANIMATE_MS = 240;
+const ANIMATE_MS = 200;
 /** Milliseconds after the last step by key or wheel that the knob still shows as held (`.stepping`, pet.css). */
 const STEP_HOLD_MS = 300;
 const FINE = .05, COARSE = .1;
@@ -47,13 +47,13 @@ const ease = (k) => (k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 /**
  * `o`: { min, soft, max, label, room() (pixels the bar may take), onInput(value) while it moves, onChange(value) once a
  * drag or key press ends, step? (one step of the value), format?(value) (the value read aloud, a percentage by default),
- * widths? (as WIDTHS), className? (the root's, `pet-scale` by default) }. Returns { el, value, active (being dragged),
+ * widths? (as WIDTHS) }. Returns { el, value, active (being dragged),
  * set(value), nudge(dir), relayout() }.
  */
 export function scaleSlider(doc, o) {
   const widths = o.widths ?? WIDTHS;
   const el = doc.createElement('div');
-  el.className = o.className ?? 'pet-scale';
+  el.className = 'pet-scale';
   el.tabIndex = 0;
   el.setAttribute('role', 'slider');
   el.setAttribute('aria-label', o.label);
@@ -255,5 +255,38 @@ export function scaleSlider(doc, o) {
     /** One step up (`dir` 1) or down (-1), as an arrow key moves it; reported through onInput. */
     nudge(dir) { stepTo(value + (dir > 0 ? step(value, true) : -step(value, false))); },
     relayout: () => draw(),
+  };
+}
+
+/** The gap between the bar and its value (slider.css .slider-row). */
+const VALUE_GAP = 12;
+
+/**
+ * A slider with its value beside it, the bar as wide as `box` leaves room for: `o` as scaleSlider's without `room`, and
+ * `show?(value)`, called with every value drawn. `box` holds both; `set` is for values from outside. Returns the
+ * slider's parts with `box`.
+ */
+export function valueSlider(doc, o) {
+  const box = doc.createElement('div'), text = doc.createElement('span');
+  box.className = 'slider-row';
+  text.className = 'slider-value';
+  const write = () => { text.textContent = slider.el.getAttribute('aria-valuetext'); };
+  const slider = scaleSlider(doc, {
+    ...o,
+    room: () => box.clientWidth - text.offsetWidth - VALUE_GAP,
+    onInput: (value) => { write(); o.onInput?.(value); },
+    onChange: (value) => { write(); o.onChange?.(value); },
+  });
+  box.append(slider.el, text);
+  write();
+  const Observer = doc.defaultView?.ResizeObserver;
+  if (Observer) new Observer(() => slider.relayout()).observe(box);
+  return {
+    box, el: slider.el,
+    get value() { return slider.value; },
+    get active() { return slider.active; },
+    set(value) { slider.set(value); write(); },
+    nudge: slider.nudge,
+    relayout: slider.relayout,
   };
 }

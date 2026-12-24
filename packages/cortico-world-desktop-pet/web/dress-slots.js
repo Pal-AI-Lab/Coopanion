@@ -9,7 +9,7 @@ import { ACC_COLORS, HEAD_SCALE, LINKED, NO_BODY, PALETTES, ROLES, colorOf, mini
 import { button, node, textButton } from './dress-parts.js';
 import { nameIn, t } from './i18n.js';
 import { NOTHING, slotsOf } from './picks.js';
-import { scaleSlider } from './scale-slider.js';
+import { valueSlider } from './scale-slider.js';
 import { ICONS } from './ui.js';
 
 /** What of Coo a part's tiles show. */
@@ -95,7 +95,7 @@ export function createSlots(page) {
     custom.setAttribute('aria-expanded', String(open === key));
     if (open !== key) return [row];
     return [row, colourPicker({
-      hex: colorOf(page.skin(), value(page.skin()), page.dark()), label: t('color.custom'),
+      hex: colorOf(page.skin(), value(page.skin()), page.dark()), label: t('color.custom'), shadeLabel: t('color.shade'), hueLabel: t('color.hue'),
       onInput: (hex) => page.adjust(set(page.skin(), hex), `colour:${key}`), reshape: page.reshape,
     })];
   }
@@ -116,20 +116,16 @@ export function createSlots(page) {
 
   /** How large the head piece is worn. */
   function headSize() {
-    const row = node('div', 'colour-row head-size'), value = node('span', 'size-value');
-    const show = () => { value.textContent = `${Math.round(page.skin().headScale * 100)}%`; };
-    const slider = scaleSlider(document, {
+    const row = node('div', 'colour-row head-size');
+    const slider = valueSlider(document, {
       ...HEAD_SCALE, soft: HEAD_SCALE.max, label: t('dress.size'), widths: { collapsed: { width: 280 }, expanded: { width: 280 } },
-      room: () => row.clientWidth - value.offsetWidth - 26,
       onInput: (headScale) => page.adjust({ ...page.skin(), headScale }, 'head-size'),
-      onChange: () => {},
     });
     slider.el.dataset.key = 'head-size';
-    slider.set(page.skin().headScale);
-    row.append(node('span', 'colour-label', t('dress.size')), slider.el, value);
-    new ResizeObserver(() => slider.relayout()).observe(row);
+    const show = () => slider.set(page.skin().headScale);
     show();
     live.push(show);
+    row.append(node('span', 'colour-label', t('dress.size')), slider.box);
     return row;
   }
 

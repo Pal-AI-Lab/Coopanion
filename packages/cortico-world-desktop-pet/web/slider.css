@@ -1,0 +1,17 @@
+/* The slider (scale-slider.js) and the row it makes with its value, on the pet's pages and in the settings window.
+   A page gives its colours by --slider-rail, --slider-fill and --slider-mark. */
+.slider-row{display:flex; align-items:center; gap:12px; min-width:0}
+.slider-value{flex:none; min-width:44px; font-size:13px; color:var(--slider-text, var(--ink-soft)); font-variant-numeric:tabular-nums}
+.pet-scale{position:relative; flex:none; height:22px; cursor:pointer; touch-action:none; outline:none}
+.pet-scale > .ps-main, .pet-scale > .ps-tail, .pet-scale > .ps-fill{position:absolute; top:9px; height:4px; border-radius:var(--radius-full)}
+.pet-scale > .ps-main{left:0; background:var(--slider-rail, var(--line-2))}
+.pet-scale > .ps-tail{background:repeating-linear-gradient(90deg, var(--slider-rail, var(--line-2)) 0 4px, transparent 4px 7px)}
+.pet-scale > .ps-fill{left:0; background:var(--slider-fill, var(--accent))}
+.pet-scale > .ps-divider{position:absolute; top:4px; width:2px; height:14px; margin-left:-1px; border-radius:var(--radius-full); background:var(--slider-mark, var(--ink-dim))}
+.pet-scale > .ps-thumb{position:absolute; top:3px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:var(--slider-fill, var(--accent))}
+.pet-scale:focus-visible > .ps-thumb{outline:2px solid var(--slider-fill, var(--accent)); outline-offset:2px}
+.pet-scale.past > .ps-divider{background:var(--slider-fill, var(--accent))}
+/* stepped by key or wheel (scale-slider.js stepTo): the knob and the fill glide to each step, as they follow a drag */
+.pet-scale.stepping > .ps-thumb{transition:left var(--motion-fast) var(--motion-out), scale var(--motion-fast) var(--motion-out)}
+.pet-scale.stepping > .ps-fill{transition:width var(--motion-fast) var(--motion-out)}
+:where(:root[data-motion="low"]) {.pet-scale.stepping > .ps-thumb, .pet-scale.stepping > .ps-fill{transition:none}}

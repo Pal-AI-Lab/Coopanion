@@ -3,10 +3,13 @@
  * column, the controls on one line to its right, notes in small text under them. A row without a name
  * only refines the row above it. A note is plain when it says what the setting does, `warn` when the
  * setting cannot take effect now, `bad` when something failed. Words that come and go with a click
- * (a state's consequence, a failure) are a side note beside the controls, so the row keeps its height.
- * Styles in style.css (`.pet-row`).
+ * (a state's consequence, a failure) are a side note beside the controls, one line that is cut and shown whole
+ * on hover, so the row keeps its height.
+ * Styles in style.css (`.setting-row`).
  */
 import type { WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
+import { asSwitch, settingRow as sharedRow } from '../../../../shared/ui/setting-row.ts';
+import { easeHeight } from '../../web/fold.js';
 
 type Ui = WebUiPanelContext['ui'];
 export type Tone = 'on' | 'off' | 'busy' | 'bad';
@@ -22,12 +25,9 @@ export interface SettingRow {
 }
 
 export function settingRow(ui: Ui, name: string): SettingRow {
-  const row = ui.h('div', 'pet-row');
-  const control = ui.h('div', 'pet-control');
   const line = ui.h('div', 'pet-line');
   const notes = ui.h('div', 'pet-notes');
-  control.append(line, notes);
-  row.append(ui.h('div', 'pet-label', name), control);
+  const { row } = sharedRow(line.ownerDocument, name, line, notes);
   return {
     row,
     add(...els) {
@@ -41,12 +41,14 @@ export function settingRow(ui: Ui, name: string): SettingRow {
       const shown = list.map((n) => (typeof n === 'string' ? { text: n } : n)).filter((n) => n.text);
       const key = JSON.stringify(shown);
       if (notes.dataset.shown === key) return;
+      const was = notes.dataset.shown === undefined || !notes.getClientRects().length ? undefined : notes.offsetHeight;
       notes.dataset.shown = key;
       notes.replaceChildren(...shown.map((n) => {
         const p = ui.h('p', ['pet-note', n.tone, n.clip && 'clip'].filter(Boolean).join(' '), n.text);
         if (n.clip) p.title = n.text;
         return p;
       }));
+      if (was !== undefined) easeHeight(notes, was);
     },
   };
 }
@@ -73,9 +75,9 @@ export function stateTag(ui: Ui) {
 /** An on/off switch, with the words of what it turns on beside it when given. */
 export function switchInput(ui: Ui, change: (on: boolean) => void, words = '') {
   const el = ui.h('label', 'pet-check');
-  const input = ui.h('input', 'pet-switch');
+  const input = ui.h('input');
   input.type = 'checkbox';
-  input.setAttribute('role', 'switch');
+  asSwitch(input);
   input.addEventListener('change', () => change(input.checked));
   el.append(input);
   if (words) el.append(ui.h('span', null, words));
