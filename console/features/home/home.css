@@ -14,16 +14,16 @@
 .home-keyrow > label.home-modelfield { flex: 0 1 240px; }
 .home-keyrow > .btn { flex: none; height: 40px; }
 @media (max-width: 640px) { .home-picker { grid-template-columns: 1fr; } .home-pickerlabel { padding-top: 0; } .home-keyrow { flex-wrap: wrap; } }
-.home-vendor { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; border: 1px solid var(--border); border-radius: var(--radius-full); background: transparent; color: var(--ink-soft); font-size: 13px; cursor: pointer; transition: border-color var(--motion-fast), background var(--motion-fast), color var(--motion-fast); }
-.home-vendor:hover { border-color: var(--line-strong); color: var(--foreground); }
-.home-vendor.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--foreground); }
+.home-vendor { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-full); background: transparent; color: var(--ink-soft); font-size: 13px; cursor: pointer; transition: border-color var(--motion-fast), background var(--motion-fast), color var(--motion-fast); }
+.home-vendor:hover { border-color: var(--line-strong); color: var(--ink); }
+.home-vendor.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--ink); }
 .home-vendormark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-sm); background: #fff; }
 .home-vendormark svg { width: 16px; height: 16px; color: #1b1a1e; }
 /* ChatGPT 账号:与 Key 一栏同样的小标题和框,退出在框内右端 */
 .home-accountfield { flex: 1; min-width: 0; }
 .home-links > .home-note { margin: 0; }
 /* 「我的桌宠」标题与预览之间留出距离 */
-.home-petframe { width: 100%; height: var(--fit, 420px); margin-top: 12px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: transparent; }
+.home-petframe { width: 100%; height: var(--fit, 420px); margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: transparent; }
 .home-petactions { gap: 8px; }
 /* 「我的桌宠」标题右边:在桌面上 / 已隐藏 */
 .sheet h3 > .pill { margin-left: 10px; vertical-align: 2px; font-weight: 400; }
@@ -64,9 +64,9 @@
 .companion-hoverpick { display: grid; grid-template-columns: repeat(auto-fill, 84px); gap: 12px 8px; padding-top: 2px; }
 .companion-hoverbtn { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 84px; border: 0; background: none; color: var(--ink-soft); font: inherit; cursor: pointer; }
 .companion-hoverbtn svg { box-sizing: content-box; width: 20px; height: 20px; padding: 10px; border-radius: 50%; border: 1.5px dashed var(--line-2); transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast); }
-.companion-hoverbtn:hover:not(:disabled) svg { border-color: var(--ink-dim); color: var(--foreground); }
+.companion-hoverbtn:hover:not(:disabled) svg { border-color: var(--ink-dim); color: var(--ink); }
 .companion-hoverbtn.on svg { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-.companion-hoverbtn.on .companion-hoverlbl { color: var(--foreground); }
+.companion-hoverbtn.on .companion-hoverlbl { color: var(--ink); }
 .companion-hoverbtn:disabled { opacity: .45; cursor: default; }
 /* 按钮随标签加宽到 96px;日文、韩文只在空格处折行,不把一个词拆成两行 */
 .companion-hoverlbl {
@@ -112,11 +112,11 @@
 /* 「气泡」最后一行的示例:限宽,不随页面拉满;最宽是舞台(bubble-preview.ts STAGE_PX,写在 --pv-stage)加边框 */
 .setting-row:has(.bubble-preview) { align-items: start; }
 .bubble-preview { width: min(100%, calc(var(--pv-stage, 440px) + 2px)); }
-.bubble-preview-frame { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md);
-  background: radial-gradient(circle, color-mix(in srgb, var(--foreground) 8%, transparent) 1px, transparent 1.5px) 0 0 / 14px 14px, var(--sheet-2); }
+.bubble-preview-frame { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink) 8%, transparent) 1px, transparent 1.5px) 0 0 / 14px 14px, var(--sheet-2); }
 .bubble-preview-stage {
-  --pv-surface: var(--sheet); --pv-ink: var(--foreground); --pv-eye: var(--accent);
-  --pv-said: color-mix(in srgb, var(--foreground) 9%, var(--sheet)); --pv-shadow: rgb(0 0 0 / .12);
+  --pv-surface: var(--sheet); --pv-ink: var(--ink); --pv-eye: var(--accent);
+  --pv-said: color-mix(in srgb, var(--ink) 9%, var(--sheet)); --pv-shadow: rgb(0 0 0 / .12);
   /* the pet's pop (pet.css --motion-pop); below full motion it does not overshoot */
   --pv-pop: cubic-bezier(.3, 1.5, .5, 1);
   position: absolute; left: 0; top: 0; overflow: hidden;

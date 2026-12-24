@@ -36,7 +36,7 @@
 .ucomp .compbar { flex: 1 1 160px; }
 .ucomp .compseg { transform-origin: center; transition: transform var(--motion-slow) var(--motion-pop), opacity var(--motion-base) var(--motion-out), box-shadow var(--motion-base) var(--motion-out); }
 .ucomp.is-focus .compseg:not(.is-hi), .ucomp.is-focus .compitem:not(.is-hi) { opacity: .45; }
-.ucomp .compseg.is-hi { position: relative; z-index: 1; border-radius: var(--radius-xs); transform: scaleY(1.9); box-shadow: 0 0 0 1.5px var(--background); }
+.ucomp .compseg.is-hi { position: relative; z-index: 1; border-radius: var(--radius-xs); transform: scaleY(1.9); box-shadow: 0 0 0 1.5px var(--paper); }
 .ucomp .compitem.is-hi { color: var(--ink); }
 .ucomp .compleg { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .ucomp .compitem { display: inline-flex; align-items: center; gap: 6px; font: var(--text-detail)/1.5 var(--sans); color: var(--ink-soft); white-space: nowrap; transition: opacity var(--motion-base) var(--motion-out); }
@@ -65,7 +65,7 @@
 .ugrid:hover { opacity: .45; }
 .uactivity > .ulift {
   position: absolute; z-index: 1; border-radius: min(3px, 25%); pointer-events: none; opacity: 0; will-change: transform, opacity;
-  box-shadow: 0 0 0 2px var(--background), 0 0 14px color-mix(in srgb, var(--accent) 80%, transparent);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 14px color-mix(in srgb, var(--accent) 80%, transparent);
 }
 .uactivity > .ulift > .ucell { width: 100%; height: 100%; border-radius: inherit; }
 .uactivity > .ulift.is-dim > .ucell { filter: grayscale(1); }

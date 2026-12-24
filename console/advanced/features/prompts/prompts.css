@@ -1,9 +1,9 @@
 .featureslot.featureslot-prompts > .featureintro { position:static; margin-bottom:0; }
 /* 第一次没读到时工具条不显示，标题栏底下没有间距，由说明自己留 */
 .featureslot-prompts > .prompt-toolbar.hidden + .read-feedback:not(:empty) { margin-top:24px; }
-.prompt-toolbar { position:sticky; top:0; z-index:var(--z-sticky); display:flex; align-items:center; gap:12px; padding:8px 0; background:var(--background); border-bottom:1px solid var(--border); }
+.prompt-toolbar { position:sticky; top:0; z-index:var(--z-sticky); display:flex; align-items:center; gap:12px; padding:8px 0; background:var(--paper); border-bottom:1px solid var(--line); }
 .prompt-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:4px; margin-inline-start:auto; }
-.prompt-toolbar > .prompt-status { flex:1 1 0; min-width:0; font-size:var(--text-detail); color:var(--muted-foreground); }
+.prompt-toolbar > .prompt-status { flex:1 1 0; min-width:0; font-size:var(--text-detail); color:var(--ink-soft); }
 .prompt-tool { display:grid; place-items:center; flex:none; width:32px; height:32px; padding:0; }
 .prompt-tool .icon { width:16px; height:16px; }
 .prompt-actions > :not(.prompt-tool) { margin-inline-start:4px; }
@@ -21,10 +21,10 @@
     cursor: col-resize;
   }
   .prefix-grip:hover {
-    background: linear-gradient(var(--border) 0 100%) center / 2px 100% no-repeat;
+    background: linear-gradient(var(--line) 0 100%) center / 2px 100% no-repeat;
   }
 
-  .prefix-host .cm-editor { border: 1px solid var(--border); background: var(--sheet); color: var(--ink); }
+  .prefix-host .cm-editor { border: 1px solid var(--line); background: var(--sheet); color: var(--ink); }
   .prefix-host .cm-editor.cm-focused { outline: 0; }
   .prefix-host .cm-scroller { font: 13px/1.65 var(--mono); }
   .prefix-host .cm-content { min-width:0; padding: 0; caret-color: var(--accent); }
@@ -46,7 +46,7 @@
   .cm-block-first { border-top: 2px solid transparent; }
 
   .prefix-dividers { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-  .prefix-divider { position: absolute; right: 0; height: 2px; background: var(--border); }
+  .prefix-divider { position: absolute; right: 0; height: 2px; background: var(--line); }
   .prefix-divider.tone-persona { background: var(--accent); }
   .prefix-divider.tone-world { background: var(--accent-2); }
 
@@ -107,7 +107,7 @@
   .prefix-varcell { position:absolute; left:7px; right:7px; }
   .prefix-vars { position:sticky; top:var(--prompt-sticky-top, 112px); display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:2px; max-height:calc(100vh - var(--prompt-sticky-top, 112px) - 12px); overflow:auto; }
   .prompt-variable-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); grid-auto-flow:row dense; gap:4px; }
-  .prefix-vars .prompt-variable-list .varchip { min-width:0; min-height:0; padding:0 4px; border:1px solid color-mix(in srgb,var(--section-color) 28%,var(--border)); border-radius:var(--radius-xs); color:var(--section-color); background:color-mix(in srgb,var(--section-color) 8%,var(--sheet)); font:11px/1.5 var(--mono); text-align:left; cursor:grab; }
+  .prefix-vars .prompt-variable-list .varchip { min-width:0; min-height:0; padding:0 4px; border:1px solid color-mix(in srgb,var(--section-color) 28%,var(--line)); border-radius:var(--radius-xs); color:var(--section-color); background:color-mix(in srgb,var(--section-color) 8%,var(--sheet)); font:11px/1.5 var(--mono); text-align:left; cursor:grab; }
   .varchip-name { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding-block:2px; margin-block:-2px; }
   .prefix-vars .prompt-variable-list .varchip:is([data-size=row],[data-size=lines]) { grid-column:1 / -1; }
   .varchip[data-size=lines] .varchip-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:anywhere; }
@@ -117,7 +117,7 @@
 
 .prefix-full { overflow-wrap:anywhere; }
 details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
-.prefix-preview .prefix-full { padding:12px 16px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--sheet); }
+.prefix-preview .prefix-full { padding:12px 16px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--sheet); }
 .prefix-label { position:absolute; left:0; right:0; height:0; }
 .prefix-label.tone-persona .prefix-flag { background:color-mix(in srgb,var(--accent) 28%,var(--sheet)); }
 .prefix-label.tone-world .prefix-flag { background:color-mix(in srgb,var(--accent-2) 28%,var(--sheet)); }
@@ -138,15 +138,15 @@ details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
 .prompt-vars-title { flex:0 1 auto; min-width:0; line-height:1.3; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:normal; overflow-wrap:anywhere; }
 .prompt-vars-tools { display:flex; flex:none; margin-left:auto; }
 .prefix-vars .prompt-vars-tools .prompt-vars-tool { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; min-height:0; padding:0; background:none; color:var(--ink-soft); }
-.prefix-vars .prompt-vars-tools .prompt-vars-tool:hover { border-color:var(--border); color:var(--section-color); }
-.prefix-vars .prompt-vars-tools .prompt-vars-tool[aria-pressed=true] { border-color:color-mix(in srgb,var(--section-color) 28%,var(--border)); color:var(--section-color); background:color-mix(in srgb,var(--section-color) 14%,var(--sheet)); }
+.prefix-vars .prompt-vars-tools .prompt-vars-tool:hover { border-color:var(--line); color:var(--section-color); }
+.prefix-vars .prompt-vars-tools .prompt-vars-tool[aria-pressed=true] { border-color:color-mix(in srgb,var(--section-color) 28%,var(--line)); color:var(--section-color); background:color-mix(in srgb,var(--section-color) 14%,var(--sheet)); }
 .prefix-vars .prompt-variable-list .varchip:active { cursor:grabbing; }
   .varpop {
     position: fixed;
     z-index: var(--z-popover);
     width:min(320px,calc(100vw - 16px));
     padding: 12px 16px;
-    border: 1px solid var(--border-strong, var(--border));
+    border: 1px solid var(--line-2, var(--line));
     background: var(--sheet);
     box-shadow: var(--shadow-3);
   }
@@ -179,7 +179,7 @@ details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
 .prefix-fold-status.is-expanded { color:var(--accent-2); }
 .prefix-fold-status.is-collapsed { color:var(--accent); }
 .prefix-fold-status > .chev { color:inherit; vertical-align:2px; }
-.prompt-reference { display:inline-flex; align-items:baseline; vertical-align:baseline; max-width:100%; margin:0 2px; border:1px solid color-mix(in srgb,var(--section-color) 28%,var(--border)); border-radius:var(--radius-xs); color:var(--section-color); background:color-mix(in srgb,var(--section-color) 8%,var(--sheet)); }
+.prompt-reference { display:inline-flex; align-items:baseline; vertical-align:baseline; max-width:100%; margin:0 2px; border:1px solid color-mix(in srgb,var(--section-color) 28%,var(--line)); border-radius:var(--radius-xs); color:var(--section-color); background:color-mix(in srgb,var(--section-color) 8%,var(--sheet)); }
 .prompt-reference-label { min-width:0; border:0; background:none; padding:0 4px; font:11px/1.5 var(--mono); text-align:left; cursor:grab; overflow-wrap:anywhere; }
 .prompt-reference.is-preview { color:var(--ink); }
 .prompt-reference.is-preview .prompt-reference-label { white-space:pre-wrap; font:inherit; }
@@ -235,7 +235,7 @@ details.sheet.fold.fold-plain.prefix-preview > .foldbody { margin-top:16px; }
 .prefix-host .cm-searchMatch-selected { background:color-mix(in srgb, var(--accent) 45%, transparent); }
 /* A variable chip found by a search is one match: it takes the match colors over its own */
 .prefix-host .cm-searchMatch:has(.prompt-reference) { background:none; }
-.prefix-host .cm-searchMatch .prompt-reference { background:color-mix(in srgb, var(--warn) 28%, var(--sheet)); border-color:color-mix(in srgb, var(--warn) 45%, var(--border)); }
+.prefix-host .cm-searchMatch .prompt-reference { background:color-mix(in srgb, var(--warn) 28%, var(--sheet)); border-color:color-mix(in srgb, var(--warn) 45%, var(--line)); }
 .prefix-host .cm-searchMatch-selected .prompt-reference { background:color-mix(in srgb, var(--accent) 45%, var(--sheet)); border-color:var(--accent); }
 
 /* Variable completion after {{: the list fits the longest names it is built for and cuts longer ones; the description floats beside it as its own card */

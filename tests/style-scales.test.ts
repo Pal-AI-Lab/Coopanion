@@ -112,3 +112,8 @@ it('the settings window imports every stylesheet of shared/ui, whose own imports
   const entry = readFileSync('console/styles.css', 'utf8');
   expect(sheets.filter((file) => file.startsWith('shared/ui/') && !entry.includes(`@import "../${file}";`))).toEqual([]);
 });
+
+it('the settings window calls each colour by one name, not by the ones Cortico\'s WebUI has for it', () => {
+  const other = /var\(--(background|surface-hover|foreground|muted-foreground|border|border-strong)[,)]/;
+  expect(sheets.filter((file) => /^(console|shared)\//.test(file) && other.test(readFileSync(file, 'utf8')))).toEqual([]);
+});

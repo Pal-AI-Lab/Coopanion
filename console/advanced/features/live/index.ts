@@ -54,7 +54,7 @@ export const liveFeature: FrameworkFeature = {
 };
 
 function ctxRingStyle(d: ContextBreakdown | null): string {
-  if (!d || !d.total || d.maxTokens === null) return '--ctx-ring:conic-gradient(var(--border) 0 100%)';
+  if (!d || !d.total || d.maxTokens === null) return '--ctx-ring:conic-gradient(var(--line) 0 100%)';
   const stops: string[] = [];
   let cursor = 0;
   for (const cat of d.cats) {
@@ -63,7 +63,7 @@ function ctxRingStyle(d: ContextBreakdown | null): string {
     if (next > cursor) stops.push(`${cat.color} ${cursor.toFixed(2)}% ${next.toFixed(2)}%`);
     cursor = next;
   }
-  stops.push(`var(--border) ${cursor.toFixed(2)}% 100%`);
+  stops.push(`var(--line) ${cursor.toFixed(2)}% 100%`);
   return `--ctx-ring:conic-gradient(${stops.join(',')})`;
 }
 
