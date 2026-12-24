@@ -465,6 +465,22 @@
   /* Only an error toast takes the pointer: it scrolls, pauses on hover and has a close button. */
   .toast.bad { pointer-events: auto; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 
+  /* The memory pages' file list, commits and diffs. Their markup is in vendor/cortico/bots/cormini/webui. */
+  .treerow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding: 4px 10px; border-radius: var(--radius-md); color: var(--ink); font-size: 14px; white-space: nowrap; cursor: pointer; transition: background var(--motion-fast); }
+  .treerow:hover { background: var(--sheet-2); }
+  .treerow .fsize { color: var(--ink-dim); font: 11px var(--mono); }
+  .histrow { margin-bottom: 6px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--sheet-2); cursor: pointer; transition: border-color var(--motion-fast); }
+  .histrow:hover { border-color: var(--line-strong); }
+  .histrow .hh { display: flex; align-items: baseline; gap: 10px; }
+  .histrow .hhash { color: var(--accent); font: 11px var(--mono); }
+  .histrow .hauthor { color: var(--violet); font-size: 12px; }
+  .histrow .hdate { margin-left: auto; color: var(--ink-dim); font: 11px var(--mono); }
+  .histrow .hmsg { margin-top: 2px; color: var(--ink); font-size: 13px; }
+  .diffbox { max-height: 420px; margin: 6px 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--sheet); font: 12px/1.65 var(--mono); white-space: pre-wrap; word-break: break-word; overflow: auto; }
+  .diffbox .di-add { color: var(--ok); }
+  .diffbox .di-del { color: var(--danger); }
+  .diffbox .di-hunk { color: var(--ink-blue); }
+
   .toolgroup { margin-bottom: 16px; }
   .toolgroup .gt { font: 600 13px var(--sans); color: var(--ink-soft); margin-bottom: 8px; }
   .schema-groups { margin-top: 16px; }
