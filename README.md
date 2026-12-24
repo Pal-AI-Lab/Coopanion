@@ -238,7 +238,7 @@ A running World can't be deleted; stop it first. A deleted World stays under **A
 
 <p align="center"><img src="image/README/worlds-en.png" alt="World extensions: installed Worlds, status and grouping controls" width="960"></p>
 
-Provider extensions are under **Advanced mode → Model providers → Extension market**, and their details open as a page as World's do; one that a provider card still uses can't be deleted until you delete that connection. Installed extensions live in the data folder and survive a reinstall of the app. Coo Pet Provider is built in: its version follows Coopanion's, and it can't be deleted, updated on its own or switched to another version.
+Provider extensions are under **Advanced mode → Model providers → Extension market**, and their details open as a page as World's do; one that a provider card still uses can't be deleted until you delete that card. Installed extensions live in the data folder and survive a reinstall of the app. Coo Pet Provider is built in: its version follows Coopanion's, and it can't be deleted, updated on its own or switched to another version.
 
 If you quit the app while an extension is being installed or uninstalled, it waits for that install or uninstall to finish before quitting.
 

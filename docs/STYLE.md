@@ -131,7 +131,7 @@ Coo 的身体和形象包不归这三档管。
 
 ## 数值
 
-数值从档位里取，变量定义在 `packages/cortico-world-desktop-pet/web/tokens.css`。没有合适的先换相邻的一档；确实需要例外时，加进 `tests/style-scales.test.ts` 的例外清单。
+数值从档位里取，变量定义在 `packages/cortico-world-desktop-pet/web/tokens.css`；`--section-gap`、`--page-gutter`、`--text-detail` 只有设置窗口用，在 `console/styles.css`。没有合适的先换相邻的一档；确实需要例外时，加进 `tests/style-scales.test.ts` 的例外清单。
 
 **档位**
 
