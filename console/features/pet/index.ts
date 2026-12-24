@@ -48,6 +48,8 @@ import { CUA_GROUP, cuaSection } from '../cua/index.ts';
 import { S as CUA } from '../cua/strings.ts';
 import { announceName, DEFAULT_NAME } from '../../../shared/ui/bot-name.ts';
 import { valueSlider, type ValueSlider } from 'cortico-world-desktop-pet/web/scale-slider.js';
+import { BUBBLE_SIZE_MAX, BUBBLE_SIZE_MIN, BUBBLE_SPEED_MAX, BUBBLE_SPEED_MIN, FADE_MAX, FADE_STEP, GLOW_DEFAULT, GLOW_MAX, SCALE_MAX, SCALE_MIN, SCALE_SOFT_MAX } from './ranges.ts';
+import { holdPicker } from './hold-picker.ts';
 import { S } from './strings.ts';
 import { foldTo, motionLevel } from '../../base/motion.ts';
 import { MOTION_GROUP, MOTION_KEY, useMotionChoice } from '../../base/motion-choice.ts';
@@ -142,19 +144,8 @@ const MAX_HOVER = 6;
 
 interface ConfigEntry { group: { id: string }; values?: Record<string, unknown> }
 
-/** The size range (as SCALE_MIN, SCALE_MAX in the World's config.ts) and where the slider's short stretch starts; the frame-rate choices, 0 following the display. */
-const SCALE_MIN = .5, SCALE_SOFT_MAX = 2, SCALE_MAX = 10;
-/** The halo's reach in pixels, as GLOW_MAX and GLOW_DEFAULT in the World's config.ts: 0 turns it off. */
-const GLOW_MAX = 16, GLOW_DEFAULT = 7;
-/** The range of the bubble and text sizes, as BUBBLE_SIZE_MIN and BUBBLE_SIZE_MAX in the World's config.ts; 1 is the bubbles as they were drawn. */
-const BUBBLE_SIZE_MIN = .8, BUBBLE_SIZE_MAX = 1.6;
-/** The range of Coo's bubble speed, as BUBBLE_SPEED_MIN and BUBBLE_SPEED_MAX in the World's config.ts; at 1 a bubble types 20 characters a second. */
-const BUBBLE_SPEED_MIN = .5, BUBBLE_SPEED_MAX = 2;
-/** The longest fixed bubble hold in seconds, as BUBBLE_HOLD_MAX in the World's config.ts; 固定 first shows HOLD_START, about the automatic hold of a 50-character line at bubble speed 1 (1.6 + 50 × .07). */
-const BUBBLE_HOLD_MAX = 60, HOLD_START = 5;
+/** The frame-rate choices, 0 following the display. */
 const FRAME_RATES = [60, 120, 144, 0];
-/** The transparency range in percent and its step, as FADE_MAX and FADE_STEP in the World's config.ts. */
-const FADE_MAX = 95, FADE_STEP = 5;
 
 /** While the size slider moves, at most one save per this many milliseconds. */
 const SCALE_SEND_MS = 80;
@@ -209,44 +200,8 @@ async function mount(ctx: PageContext): Promise<void> {
   const bubbleSize = percentSlider(S.bubbleSize, KEYS.bubbleSize, BUBBLE_SIZE_MIN, BUBBLE_SIZE_MAX);
   const fontSize = percentSlider(S.fontSize, KEYS.fontSize, BUBBLE_SIZE_MIN, BUBBLE_SIZE_MAX);
   const bubbleSpeed = percentSlider(S.bubbleSpeed, KEYS.bubbleSpeed, BUBBLE_SPEED_MIN, BUBBLE_SPEED_MAX);
-  /** 自动, saved as 0, or 固定 with its seconds beside it; 固定 starts from the seconds shown last. */
-  const holdPicker = (label: string, key: string) => {
-    const num = ui.input({ type: 'number' });
-    num.min = '1'; num.max = String(BUBBLE_HOLD_MAX); num.step = '1'; num.value = String(HOLD_START);
-    num.setAttribute('aria-label', label);
-    const numBox = ui.h('div', 'companion-rangebox');
-    numBox.append(num, ui.h('span', 'companion-rangeval', S.secondsUnit));
-    numBox.hidden = true;
-    const mode = ui.select({
-      options: [{ value: 'auto', label: S.bubbleHoldAuto }, { value: 'fixed', label: S.bubbleHoldFixed }],
-      onChange: (v) => {
-        numBox.hidden = v === 'auto';
-        if (v === 'fixed') num.dataset.saved = num.value;
-        void save(key, v === 'auto' ? 0 : Number(num.value), GROUP, mode);
-      },
-    });
-    mode.setAttribute('aria-label', label);
-    num.addEventListener('change', () => {
-      const n = Math.round(Number(num.value));
-      if (num.value === '' || !Number.isFinite(n) || n < 1 || n > BUBBLE_HOLD_MAX) { num.value = num.dataset.saved ?? String(HOLD_START); return; }
-      num.value = String(n);
-      if (num.value !== num.dataset.saved) { num.dataset.saved = num.value; void save(key, n, GROUP, num); }
-    }, { signal });
-    num.addEventListener('keydown', (e) => { if (e.key === 'Enter') num.blur(); }, { signal });
-    const box = ui.h('div', 'companion-switchbox companion-steps companion-inline');
-    box.append(mode, numBox);
-    const sync = (v: unknown, all = false) => {
-      if (typeof v !== 'number') return;
-      if (all || document.activeElement !== mode) { mode.value = v ? 'fixed' : 'auto'; numBox.hidden = !v; }
-      if (v && (all || document.activeElement !== num)) num.value = num.dataset.saved = String(v);
-    };
-    const setEnabled = (on: boolean) => { mode.disabled = num.disabled = !on; };
-    /** The hold shown: 0 for 自动, else the seconds last saved. */
-    const value = () => (mode.value === 'auto' ? 0 : Number(num.dataset.saved ?? num.value) || 0);
-    return { box, sync, setEnabled, value };
-  };
-  const sayHold = holdPicker(S.sayBubbleHold, KEYS.sayBubbleHoldSec);
-  const saidHold = holdPicker(S.saidBubbleHold, KEYS.saidBubbleHoldSec);
+  const sayHold = holdPicker(ui, S.sayBubbleHold, signal, (v, el) => void save(KEYS.sayBubbleHoldSec, v, GROUP, el));
+  const saidHold = holdPicker(ui, S.saidBubbleHold, signal, (v, el) => void save(KEYS.saidBubbleHoldSec, v, GROUP, el));
   const frameRate = ui.segmented(FRAME_RATES.map((n) => ({ value: String(n), label: n ? String(n) : S.frameUnlimited })),
     { size: 'sm', onSelect: (v) => void save(KEYS.frameRate, Number(v), GROUP, frameRate.el) });
   const lockFps = ui.checkbox(S.lockFps, { onChange: (on) => void save(KEYS.lockFps, on, GROUP, lockFps.el) });

@@ -17,6 +17,7 @@ import { get, pickPath, post } from '../../../base/api.ts';
 import { LANGUAGE } from '../../../base/language.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { icon } from '../../../base/ui/icons.ts';
+import { configLook } from '../../../features/pet/config-look.ts';
 import { S } from './strings.ts';
 import { MOTION_GROUP, MOTION_KEY, useMotionChoice } from '../../../base/motion-choice.ts';
 
@@ -624,22 +625,30 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
           }
           const [path, prop] = entry;
           const line = ui.h('div', 'configline');
-          const { row, label, control } = settingRow(line.ownerDocument, withName(prop.title || path), line);
+          const look = configLook(path);
+          const title = look?.title ?? withName(prop.title || path);
+          const { row, label, control } = settingRow(line.ownerDocument, title, line);
           row.classList.add('configrow');
           label.classList.toggle('warning', !!prop['x-warning']);
           let read: (() => ConfigValue) | null;
           let write: ((value: unknown) => void) | null;
           if (prop.type === 'boolean') {
-            const box = ui.checkbox('', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, line) });
-            box.input.setAttribute('aria-label', prop.title || path);
+            const box = ui.checkbox(look?.beside ?? '', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, line) });
+            box.input.setAttribute('aria-label', look?.beside ?? title);
             asSwitch(box.input);
             line.classList.add('companion-switchbox');
             line.appendChild(box.el);
             read = () => box.checked;
             write = (v) => box.setChecked(!!v);
+          } else if (look?.draw) {
+            const field = look.draw(ui, title, () => queueSave(group.id, line), signal);
+            field.write((values || {})[path]);
+            line.appendChild(field.node);
+            read = field.read;
+            write = field.write;
           } else {
             const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id, line), signal);
-            nameField(field, prop.title || path);
+            nameField(field, title);
             const fieldWrap = ui.h('div', 'tfield');
             fieldWrap.appendChild(field.node);
             if (prop['x-suffix']) fieldWrap.appendChild(ui.h('span', 'tunit', prop['x-suffix']));
@@ -651,7 +660,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             // World 的配置在构造时读走:重启那个 World 即生效,不必重启进程。
             line.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
           }
-          if (prop.description) control.appendChild(ui.h('p', 'home-note', withName(prop.description)));
+          for (const note of look?.notes ?? (prop.description ? [withName(prop.description)] : [])) control.appendChild(ui.h('p', 'home-note', note));
           card.body.appendChild(row);
           if (read && write) { const value = read(); readers.push({ groupId: group.id, path, read, write, saved: value, loaded: value, cold: prop['x-hot'] === false }); }
         }
