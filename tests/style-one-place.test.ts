@@ -1,0 +1,105 @@
+/**
+ * One selector writes one property in one place (docs/STYLE.md 「写样式」): a second rule for the same selector, in the same
+ * file or another of the same page, leaves the first one's value unseen. A selector inside a list counts for itself.
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+
+type Rule = { context: string; selectors: string[]; properties: string[]; at: string };
+
+const split = (text: string, separator: string): string[] => {
+  const parts: string[] = [];
+  let depth = 0, quote = '', from = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (quote) { if (c === quote) quote = ''; continue; }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === '(' || c === '[') depth++;
+    else if (c === ')' || c === ']') depth--;
+    else if (c === separator && !depth) { parts.push(text.slice(from, i)); from = i + 1; }
+  }
+  return [...parts, text.slice(from)];
+};
+const tidy = (text: string): string => text.trim().replace(/\s+/g, ' ').replace(/ ?([,>+~:]) ?/g, (all, c: string) => (c === ':' ? all : c)).replace(/"/g, "'");
+
+function rulesOf(css: string, file: string): Rule[] {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
+  const rules: Rule[] = [];
+  const stack: Array<{ head: string; properties: string[]; at: string }> = [];
+  let from = 0, depth = 0, quote = '';
+  const declare = (chunk: string): void => {
+    const property = /^\s*(-?[\w-]+)\s*:/.exec(chunk)?.[1];
+    if (property && stack.length) stack.at(-1)!.properties.push(property);
+  };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (quote) { if (c === quote) quote = ''; continue; }
+    if (c === '"' || c === "'") { quote = c; continue; }
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    if (depth) continue;
+    if (c === '{') {
+      const head = text.slice(from, i);
+      stack.push({ head: tidy(head), properties: [], at: `${file}:${text.slice(0, i - head.trimStart().length + 1).split('\n').length}` });
+      from = i + 1;
+    } else if (c === ';' || c === '}') {
+      declare(text.slice(from, i));
+      from = i + 1;
+      if (c !== '}') continue;
+      const { head, properties, at } = stack.pop()!;
+      const context = stack.map((s) => s.head).join(' / ');
+      if (!head.startsWith('@') && !/@(-\w+-)?keyframes/.test(context) && properties.length) rules.push({ context, selectors: split(head, ',').map(tidy), properties, at });
+    }
+  }
+  return rules;
+}
+
+const SIDES = ['top', 'right', 'bottom', 'left'];
+const LONGHANDS: Record<string, string[]> = {
+  padding: SIDES.map((s) => `padding-${s}`), margin: SIDES.map((s) => `margin-${s}`), inset: SIDES,
+  'border-block': ['top', 'bottom'].flatMap((s) => ['width', 'style', 'color'].map((p) => `border-${s}-${p}`)),
+  'border-inline': ['left', 'right'].flatMap((s) => ['width', 'style', 'color'].map((p) => `border-${s}-${p}`)),
+  'padding-inline': ['padding-left', 'padding-right'], 'padding-block': ['padding-top', 'padding-bottom'],
+  'margin-inline': ['margin-left', 'margin-right'], 'margin-block': ['margin-top', 'margin-bottom'],
+  border: SIDES.flatMap((s) => ['width', 'style', 'color'].map((p) => `border-${s}-${p}`)),
+  ...Object.fromEntries(SIDES.map((s) => [`border-${s}`, ['width', 'style', 'color'].map((p) => `border-${s}-${p}`)])),
+  ...Object.fromEntries(['width', 'style', 'color'].map((p) => [`border-${p}`, SIDES.map((s) => `border-${s}-${p}`)])),
+  background: ['color', 'image', 'position', 'size', 'repeat', 'clip', 'origin', 'attachment'].map((p) => `background-${p}`),
+  font: ['font-size', 'font-family', 'font-weight', 'font-style', 'line-height'],
+  flex: ['flex-grow', 'flex-shrink', 'flex-basis'], gap: ['row-gap', 'column-gap'], overflow: ['overflow-x', 'overflow-y'],
+  outline: ['outline-width', 'outline-style', 'outline-color'],
+  transition: ['transition-property', 'transition-duration', 'transition-timing-function', 'transition-delay'],
+};
+
+function writtenTwice(rules: Rule[]): string[] {
+  const seen = new Map<string, Rule>(), found = new Set<string>();
+  for (const rule of rules) for (const selector of new Set(rule.selectors)) for (const property of rule.properties) {
+    for (const part of LONGHANDS[property] ?? [property]) {
+      const key = `${rule.context}|${selector}|${part}`, first = seen.get(key);
+      if (first && first !== rule) found.add(`${selector} { ${property} } ${first.at} ${rule.at}`);
+      else seen.set(key, rule);
+    }
+  }
+  return [...found];
+}
+
+const sheets = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', 'console/*.css', 'shared/*.css', 'packages/*.css'], { encoding: 'utf8' })
+  .split('\n').filter((file) => file && !file.includes('/dist/') && !file.endsWith('/math.css'));
+/** What is loaded together: the settings window's sheets, and the dress page's, which hold the pet window's. */
+const pages = [
+  sheets.filter((file) => !file.includes('/web/')),
+  sheets.filter((file) => file.includes('/web/') || file.endsWith('/dress-dialog.css')),
+];
+
+it('finds a property that a selector writes twice, and lets states, other contexts and other sides be', () => {
+  const twice = (css: string): string[] => writtenTwice(rulesOf(css, 'a.css'));
+  expect(twice('.a { padding: 1px }\n.b, .a { padding-top: 2px }')).toEqual(['.a { padding-top } a.css:1 a.css:2']);
+  expect(twice('.a { color: red } .a:hover { color: blue } @media (width > 1px) { .a { color: green } }')).toEqual([]);
+  expect(twice('.a { padding-top: 1px } .a { padding-bottom: 1px }')).toEqual([]);
+});
+
+it('each selector writes each property in one place', () => {
+  expect(pages[0]!.length).toBeGreaterThan(10);
+  expect(pages.flatMap((files) => writtenTwice(files.flatMap((file) => rulesOf(readFileSync(file, 'utf8'), file))))).toEqual([]);
+});

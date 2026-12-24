@@ -400,8 +400,9 @@ button.sf-article-by:hover .sf-article-app{color:var(--accent)}
 /* 表格:列多时在自己的框里横着滚 */
 .sf-article-table{margin:0 0 var(--section-gap);overflow-x:auto;border-radius:var(--radius-lg);box-shadow:var(--ring-hair)}
 .sf-article-table table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5;color:var(--ink);white-space:pre-line}
-.sf-article-table th,.sf-article-table td{padding:10px 16px;text-align:left;vertical-align:top;border-top:1px solid var(--line-2)}
-.sf-article-table th{border-top:0;background:color-mix(in srgb,var(--accent) 8%,var(--sheet));font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--ink-dim)}
+.sf-article-table th,.sf-article-table td{padding:10px 16px;text-align:left;vertical-align:top}
+.sf-article-table td{border-top:1px solid var(--line-2)}
+.sf-article-table th{background:color-mix(in srgb,var(--accent) 8%,var(--sheet));font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--ink-dim)}
 .sf-article-table tbody tr:first-child td{border-top:0}
 .sf-article-table thead+tbody tr:first-child td{border-top:1px solid var(--line-2)}
 

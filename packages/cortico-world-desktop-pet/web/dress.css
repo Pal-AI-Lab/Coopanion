@@ -236,7 +236,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 .using{position:absolute; left:6px; bottom:6px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; color:#fff; background:var(--accent)}
 .using > svg{width:12px; height:12px}
 /* what else can be done with a tile, in the right corners of its picture while it is pointed at or focused; the picture is as tall as the tile is wide */
-.at-top, .at-foot{position:absolute; top:4px; right:4px; opacity:0; pointer-events:none; transition:opacity var(--motion-fast)}
+.at-top, .at-foot{position:absolute; right:4px; opacity:0; pointer-events:none; transition:opacity var(--motion-fast)}
+.at-top{top:4px}
 .at-foot{top:-30px; margin-top:100%}
 :is(.look-tile, .figure-card):is(:hover, :focus-within) > :is(.at-top, .at-foot, .look-pen){opacity:1; pointer-events:auto}
 @media (hover:none){

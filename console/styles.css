@@ -780,10 +780,10 @@
   .btn.danger:hover { background: color-mix(in srgb, var(--danger) 8%, transparent); }
 
   input.field, select.field, textarea.field {
-    min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-md);
-    background: var(--sheet); color: var(--ink); font: 13px/1.5 var(--sans);
+    min-height: 40px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--sheet); color: var(--ink);
   }
-  textarea.field { width: 100%; padding: 10px 12px; line-height: normal; }
+  input.field, select.field { padding: 6px 10px; font: 13px/1.5 var(--sans); }
+  textarea.field { width: 100%; padding: 10px 12px; font: 13px var(--sans); }
   /* A select's arrow, which a text field with suggestions (base/ui/dropdown.ts) carries too. */
   select.field:not([multiple]):not([size]), input.field:is([list],[data-combo-list]) {
     appearance: none;

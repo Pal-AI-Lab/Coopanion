@@ -239,9 +239,10 @@ body.desk .floor{display:none}
 }
 .b-own{display:flex; align-items:flex-end; gap:6px; padding:4px 4px 4px 10px; border-radius:var(--radius-md); border:1.5px dashed var(--line); background:var(--bg)}
 .b-own:focus-within, .b-own.chosen{border-style:solid; border-color:var(--skin-eye)}
-.b-own input, .b-own textarea{flex:1; min-width:0; border:0; background:transparent; font:inherit; font-size:calc(14px * var(--bubble-font, 1)); color:var(--text); outline:none; padding:4px 0}
+.b-own input, .b-own textarea{flex:1; min-width:0; border:0; background:transparent; color:var(--text); outline:none; padding:4px 0}
+.b-own input{font:inherit; font-size:calc(14px * var(--bubble-font, 1))}
 /* the typed line grows with its text up to six rows, then scrolls */
-.b-own textarea{resize:none; field-sizing:content; line-height:1.5; max-height:calc(6 * 1.5em + 8px); overflow-y:auto; overflow-wrap:anywhere}
+.b-own textarea{resize:none; field-sizing:content; font:inherit; font-size:calc(14px * var(--bubble-font, 1)); line-height:1.5; max-height:calc(6 * 1.5em + 8px); overflow-y:auto; overflow-wrap:anywhere}
 /* The typing box's buttons and count (.b-acts) sit in the field's bottom right corner, so they move with its edges on
    the frame it widens, grows or shrinks. One row of text keeps clear of them on the right (--acts-w, their width, set
    by pet-app.js fitHint); from a second row on (pet-app.js `tall`) the bubble is as wide as it gets, the text takes
@@ -535,7 +536,7 @@ body.desk .floor{display:none}
 @keyframes hold-ring{from{transform:scale(.72); opacity:0} to{transform:scale(1); opacity:1}}
 .tool.sent{animation:bump var(--motion-slow) var(--motion-pop); --bump:1.2}
 :where(:root[data-motion="low"]) {.wall-glow, .wall-lens, .bubble.said, .w-item{transition:none}}
-:where(:root[data-motion="low"]) {.bubble.status.pop, .status .status-icon svg, .status .status-icon svg *, .bubble.pop, .b-opt, .b-own, .d-body > *, .d-card, .d-key, .d-key.taps, .d-card.on .d-cardic, .d-field.shake, .b-own.shake, .d-pill.chosen, .caret, .menu :is(.m-grid, .m-rail) > *, .tools > *, .tool.sent, .tool::before, .tool::after, .tool .ic, .tool .ic::before{animation:none}}
+:where(:root[data-motion="low"]) {.status .status-icon svg, .status .status-icon svg *, .b-opt, .b-own, .d-body > *, .d-card, .d-key, .d-key.taps, .d-card.on .d-cardic, .d-field.shake, .b-own.shake, .d-pill.chosen, .caret, .menu :is(.m-grid, .m-rail) > *, .tools > *, .tool.sent, .tool::before, .tool::after, .tool .ic, .tool .ic::before{animation:none}}
 :where(:root[data-motion="low"]) {.d-cards .d-card.on .d-cardic[class*="ic-persona_"], .d-cards .d-card.on .d-cardic .spout{animation:none}}
 /* pointed at: every round button grows a little and its icon moves once in a way that fits it (the dress button
    keeps its own colours and sparkles above); the run controls on the menu's left: the gear turns, the pause swells,
@@ -584,14 +585,14 @@ body.desk .floor{display:none}
 .head-slider[hidden]{display:none}
 .head-slider .pet-scale{height:28px}
 .head-slider .pet-scale > .ps-main, .head-slider .pet-scale > .ps-tail{
-  top:6px; height:16px; box-sizing:border-box; background-color:var(--glass); border:2px solid var(--skin-ink); box-shadow:var(--lift);
+  top:6px; height:16px; box-sizing:border-box; background-color:var(--glass); border-block:2px solid var(--skin-ink); box-shadow:var(--lift);
 }
-.head-slider .pet-scale > .ps-main{border-radius:8px 0 0 8px; border-right:0}
+.head-slider .pet-scale > .ps-main{border-radius:8px 0 0 8px; border-left:2px solid var(--skin-ink); border-right:0}
 /* the transparency slider has no stretch past a divider */
 .head-slider .pet-scale > .ps-main:has(~ .ps-tail[hidden]){border-radius:var(--radius-md); border-right:2px solid var(--skin-ink)}
 /* past the divider: the same bar with a dashed middle, as the settings window's slider marks it */
 .head-slider .pet-scale > .ps-tail{
-  border-radius:0 8px 8px 0; border-left:0;
+  border-radius:0 8px 8px 0; border-right:2px solid var(--skin-ink); border-left:0;
   background-image:repeating-linear-gradient(90deg, color-mix(in srgb, var(--skin-ink) 45%, transparent) 0 4px, transparent 4px 8px);
   background-size:100% 4px; background-position:0 50%; background-repeat:no-repeat;
 }
