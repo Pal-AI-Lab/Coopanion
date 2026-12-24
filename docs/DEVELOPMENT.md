@@ -139,7 +139,7 @@ pnpm 11 在使用者之后每次安装扩展时，都会向 npm 源重新解析 
 自己写时：
 
 - 时长和缓动用 `tokens.css` 的变量，脚本用 `motionTiming(el, 'slow', 'pop-soft')` 读同一套。会过冲的曲线只用 `--motion-pop` 和 `--motion-pop-soft`：中档在根元素上把它们换成平稳曲线，不用逐条写覆盖。
-- 变高变矮的盒子要包住内容的外边距(`display: flow-root`)，先写好内容再调用 `fold()`，否则收到最后会跳一下。
+- 先写好内容再调用 `fold()`。内容的外边距由 `fold()` 算进高度；用 `easeHeight()`、`growFrom()` 的盒子要自己包住(`display: flow-root`)，否则最后会跳一下。
 - 脚本要等一段别的动画放完时，把时长写成样式表变量，用 `cssMs(el, '--名字', 后备值)` 读，不在两边各写一遍数字。
 - 直接写的 `Element.animate`、平滑滚动和逐帧代码先问 `motionLevel(win)`：低档跳过，中档去掉过冲。
 - 中档的列表换位改为淡入淡出，拖动让位保留。中档要去掉的(装饰性的循环、悬停小动作、弹跳)加进 `styles.css`/`pet.css` 末尾的 `:where(:root:not([data-motion="high"]))` 规则。
