@@ -190,7 +190,7 @@ kit 的身体(`web/kit/body.js`)另收 `set({ thoughtShown })`,表示页面正�
 
 ### 动态效果
 
-写动画的规则见本仓库的 docs/STYLE.md「动画与动态效果」，这里只写桌宠页在各档的表现。
+写动画的规则见本仓库的 docs/STYLE.md「动画与动态效果」，写法见 docs/DEVELOPMENT.md「界面样式」，这里只写桌宠页在各档的表现。
 
 界面动画分三档(`web/motion-level.js`):配置 `window.motion` 是 `system`(默认)、`low`、`medium` 或 `high`,`system` 在系统要求减少动态效果时为低，否则为高。它经 prefs 的 `motion` 推给桌宠页和装扮页，两页启动时把档位写在根元素的 `data-motion` 上，系统设置变化时跟着改;设置窗口读同一个配置(console/base/motion-choice.ts)。
 

@@ -87,7 +87,66 @@ pnpm 11 在使用者之后每次安装扩展时，都会向 npm 源重新解析 
 
 ## 界面样式
 
-数值档位、提示和状态的做法、共用的零件和动画规则见 [STYLE.md](STYLE.md)。改界面之前先读它。
+设计规范、数值档位和共用零件的清单见 [STYLE.md](STYLE.md)，改界面之前先读它。这一节写代码里用什么做、要注意什么。
+
+下面的 `web/` 指 `packages/cortico-world-desktop-pet/web/`。
+
+### 提示、控件和文字
+
+| 要做的事 | 用什么 |
+|---|---|
+| 操作的结果 | `actionProblem`，弹在控件旁：失败的留到关掉，成功的几秒后消失。扩展面板用面板上下文的 `notice`，没有时用 `ui.toast` |
+| 第一次读取失败 | `readFeedback`/`listProblem`；读成之前用 `.is-unread` 收起没有值的控件 |
+| 测试连接 | `connectionTest`：进行中和耗时写在按钮旁，失败弹在按钮旁 |
+| 持续的状态 | `.inline-status`：一行，放不下就截断，悬停看全文 |
+| 不能撤销的操作 | `ui.confirm` |
+| 没有内容 | 整页或整块用居中的 `.placeholder`，小范围用靠左的 `.empty-line` |
+| 弹层 | `placeNear` 定位，下面放不下就翻到上面；`dismissable` 处理点外面和 Esc 关闭，焦点回到控件 |
+| 改名 | `renameIn`：回车或离开输入框保存，Esc 取消，输入法拼字时的回车不保存，失败退回原名 |
+| 搜索 | `search.js`：按空格分词，每个词都包含才算命中 |
+| 横排滚动 | `strip.js`：停在整格；滚轮横滚只用在页面本身不需要上下滚动的地方 |
+| 停在底部 | `stay-bottom.ts`：离底部 60px 以内算停在底部 |
+| 悬停和按下 | 普通按钮和行用公用灰底 `--hover`；整张能点的大卡片上移并加深阴影；连着排的横条只变描边；文字链接加下划线。只有单个的圆形或药丸按钮按下时缩小 |
+| 展开收起的记号 | 大的框用加减号，小的按钮用尖角 |
+| 数字和时间 | `format.ts`：文件大小写“1.2 MB”，数量满 10000 才缩写，日期用 `dateTime` |
+
+- 改一项设置失败时退回原值。测试和预览用表单里正在填的内容，包括还没保存的密钥；结果写回时只改它自己的那一项，等待期间改过的其他项保留。
+- 一组字段里第一项的上外边距和最后一项的下外边距归零。
+- 隐藏用 `hidden` 属性，全局规则保证它压过元素自己的 `display`。
+- 每个输入框都有名字：放在 `ui.field` 的标签里，或写 `aria-label`；只有图标的按钮也写。
+- 键盘焦点框用全局那一条；会被邻居或边缘挡住的元素加进内缩的那一组。
+- Windows 高对比度会去掉背景色。只靠背景色表示的选中和数值，在 `forced-colors` 里另给描边或保留颜色。
+- 颜色变量由配色方案写入(`console/base/theme/registry.ts`)。
+- 内嵌的桌宠画面用 `petFrame`(`packages/cortico-world-desktop-pet/src/webui/pet-frame.ts`)，它带上当前配色，画好后才显示。
+- 面板模块里 `import` 的 CSS 只进扩展包；设置窗口自己也用到这个模块时，在 `console/styles.css` 里再引入一次。
+- 意思固定的按钮词(重试、取消、保存)放公用文字表；句子留在各页自己的文字表。
+
+### 动画
+
+档位由用户在“习惯 → 显示 → 动态效果”里选，存在桌宠 World 的 `window.motion`(默认 `system`，跟随系统的减少动态效果；测试时可以 `POST /api/config` 写 `worlds.desktop-pet.window.motion`)。它写在页面根元素的 `data-motion` 上，样式表按它写规则，脚本问 `motionLevel(win)`；不要直接读 `prefers-reduced-motion`。
+
+先用现成的动作，档位由它们处理：
+
+| 动作 | 用什么 |
+|---|---|
+| 展开收起 | `<details>` 由 `console/styles.css` 处理；其余用 `fold()`/`foldTo()`(`web/fold.js`，设置窗口经 `console/base/motion.ts`)；桌宠气泡用 `growFrom()` |
+| 位置变化 | `slideFrom()`(中档可选继续滑、直接到位或淡入)、`measureReflow()` |
+| 出现与离开 | `showHide()`(`web/show-hide.js`) |
+| 拖动排序 | `dragItems()`(`web/drag.js`，设置窗口经 `console/base/drag.ts`) |
+| 逐帧补间 | `tween()`、`progress()`、`approachShare()`、`typeOut()`(`web/motion-frames.js`)，按经过的时间算，不按帧数 |
+| 关键帧 | `spin`、`rise-in`(`--rise` 定起点位移，桌宠还有 `--rise-scale`)、`bump`(`--bump` 定倍数)、`rail-icon-in`；只差参数的不另起名字 |
+
+自己写时：
+
+- 时长和缓动用 `tokens.css` 的变量，脚本用 `motionTiming(el, 'slow', 'pop-soft')` 读同一套。会过冲的曲线只用 `--motion-pop` 和 `--motion-pop-soft`：中档在根元素上把它们换成平稳曲线，不用逐条写覆盖。
+- 变高变矮的盒子要包住内容的外边距(`display: flow-root`)，先写好内容再调用 `fold()`，否则收到最后会跳一下。
+- 脚本要等一段别的动画放完时，把时长写成样式表变量，用 `cssMs(el, '--名字', 后备值)` 读，不在两边各写一遍数字。
+- 直接写的 `Element.animate`、平滑滚动和逐帧代码先问 `motionLevel(win)`：低档跳过，中档去掉过冲。
+- 中档的列表换位改为淡入淡出，拖动让位保留。中档要去掉的(装饰性的循环、悬停小动作、弹跳)加进 `styles.css`/`pet.css` 末尾的 `:where(:root:not([data-motion="high"]))` 规则。
+- 低档由全局规则把时长和延迟清零。要在低档继续动的指示(转圈、进度条、思考点、等待图标、长按圆环)，加进同一处的 `:where(:root[data-motion="low"])` 例外，写明 `animation-duration`、`animation-iteration-count`，有依次延迟的连延迟一起写，都带 `!important`。
+- `shared/ui/` 也给 Core 自带的页面用，那些页面没有 `data-motion`：那里的规则同时写按档位的和按系统的两份(见 `shared/ui/modal.css`)。
+- 高级模式里扩展的面板加载进设置窗口同一个页面，低档的全局规则也作用于它们；中档去掉什么由面板自己按 `data-motion` 决定。
+- 不归档位管的：形象(在沙盒 frame 里，由 `roam` 管)、气泡逐字出现的快慢(`window.bubbleSpeed`)、帧率。
 
 ## 发布
 
