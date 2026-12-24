@@ -1,6 +1,5 @@
 .extension-problem{--problem-tone:var(--danger,#c33);--problem-edge:color-mix(in srgb,var(--problem-tone) 35%,var(--line-strong,#ddd));position:fixed;z-index:var(--z-tip, 140);box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px;width:max-content;max-width:min(560px,var(--problem-available-width,calc(100vw - 16px)));padding:10px 8px 10px 12px;background:var(--sheet,#fff);border:1px solid var(--problem-edge);border-radius:var(--radius-lg,14px);box-shadow:var(--shadow-3, 0 14px 34px -14px rgba(0,0,0,.4));font:12px/1.5 var(--sans,sans-serif);color:var(--ink,#222);overflow-wrap:anywhere;pointer-events:auto}
 .extension-problem.is-done{--problem-tone:var(--ok,var(--accent,#2a8))}
-.extension-problem.hidden{display:none}
 .read-feedback:empty{display:none}
 /* A box of a failed reading stands 12px from what is above and below it; first under a page's or a panel's header the
    header's own space sets it apart. Until the first reading succeeds, `.is-unread` keeps the controls that have no values yet out. */

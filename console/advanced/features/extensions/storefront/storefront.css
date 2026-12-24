@@ -4,7 +4,7 @@
 /* 切换条：页签「扩展市场」右边的一组小页签，只在扩展市场出现 */
 .sf-nav{align-self:flex-start;display:flex;align-items:center;gap:2px;margin:8px 0 0 -10px;padding-left:16px;position:relative}
 .sf-nav::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--line-2)}
-.sf-nav-item{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--radius-full);background:none;color:var(--ink-soft);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
+.sf-nav-item{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--radius-full);background:none;color:var(--ink-soft);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
 .sf-nav-item .icon{flex:none;width:16px;height:16px}
 .sf-nav-item:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .sf-nav-item[aria-current=page]{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-weight:700}
@@ -109,11 +109,11 @@
 .sf-hero-copy{position:absolute;z-index:2;left:36px;bottom:36px;max-width:min(40%,460px);display:grid;gap:6px;pointer-events:none}
 /* 标题与介绍在索引里按两行限长(editorial.mjs 的 POST_LIMITS.text);再放不下时省略号，长单词折开不硬切 */
 .sf-hero-eyebrow,.sf-article-kind{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sf-hero-title{margin:0;font-size:28px;line-height:1.3;font-weight:700;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.sf-hero-sub{margin:0;font-size:14px;line-height:1.5;opacity:.7;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sf-hero-title{font-size:28px;line-height:1.3;font-weight:700;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sf-hero-sub{font-size:14px;line-height:1.5;opacity:.7;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 /* 第几张：底部正中的一排点；头图窄到和文字挤在一起时不显示 */
 .sf-hero-dots{position:absolute;z-index:3;left:50%;bottom:16px;display:flex;gap:8px;padding:6px 10px;border-radius:var(--radius-full);transform:translateX(-50%);background:rgb(0 0 0/.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.sf-hero-dot{width:6px;height:6px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.45);cursor:pointer;transition:background-color var(--motion-fast),width var(--motion-fast),height var(--motion-fast),margin var(--motion-fast)}
+.sf-hero-dot{width:6px;height:6px;border:0;border-radius:50%;background:rgb(255 255 255/.45);cursor:pointer;transition:background-color var(--motion-fast),width var(--motion-fast),height var(--motion-fast),margin var(--motion-fast)}
 .sf-hero-dot:hover{background:rgb(255 255 255/.75)}
 .sf-hero-dot[aria-current=true]{background:#fff}
 /* 超过 5 张时：窗口外挨着的一个点小一号、再往外一个更小，其余收起(index.ts 的 dotSizes) */
@@ -126,7 +126,7 @@
 }
 /* 翻页(头图和货架共用,index.ts 的 edgeArrow):贴在内容两侧留白里的扁竖条，悬停时出现。
    放在内容外面，紧挨内容(隔 4px);留白不够时贴着整页边。--sf-edge-out 是内容到放竖条那条边的距离(带底色的 Coo 认证有内边距) */
-.sf-edge-arrow{--sf-edge-out:0px;position:absolute;z-index:3;top:50%;display:grid;place-items:center;width:22px;height:60px;margin-top:-30px;padding:0;border:0;border-radius:var(--radius-md);color:var(--ink-soft);cursor:pointer;background:transparent;opacity:0;transition:opacity var(--motion-fast),color var(--motion-fast),background-color var(--motion-fast),box-shadow var(--motion-fast)}
+.sf-edge-arrow{--sf-edge-out:0px;position:absolute;z-index:3;top:50%;display:grid;place-items:center;width:22px;height:60px;margin-top:-30px;border:0;border-radius:var(--radius-md);color:var(--ink-soft);cursor:pointer;background:transparent;opacity:0;transition:opacity var(--motion-fast),color var(--motion-fast),background-color var(--motion-fast),box-shadow var(--motion-fast)}
 .sf-edge-arrow.is-prev{left:calc(max(calc(-1 * var(--world-inset)),-26px) - var(--sf-edge-out))}
 .sf-edge-arrow.is-next{right:calc(max(calc(10px - var(--world-inset)),-26px) - var(--sf-edge-out))}
 .sf-edge-arrow .icon{width:20px;height:20px}
@@ -151,14 +151,14 @@
 .sf-shelf{display:grid;gap:20px;min-width:0}
 .sf-shelf-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .sf-shelf-titles{min-width:0}
-.sf-shelf-title{margin:0;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+.sf-shelf-title{font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
 .sf-shelf-sub{margin:4px 0 0;font-size:13px;color:var(--ink-dim)}
 /* 榜单页的标题本身是链接，带个箭头 */
 .sf-shelf-link{display:inline-flex;align-items:center;gap:2px;margin:0 0 0 -6px;padding:2px 6px;border:0;border-radius:var(--radius-md);background:none;color:inherit;font:inherit;cursor:pointer}
 .sf-shelf-link .icon{width:20px;height:20px;color:var(--ink-dim);transition:transform var(--motion-fast) var(--motion-out),color var(--motion-fast)}
 .sf-shelf-link:hover{color:var(--accent)}
 .sf-shelf-link:hover .icon{color:var(--accent);transform:translateX(2px)}
-.sf-more{flex:none;padding:4px 6px;border:0;border-radius:var(--radius-sm);background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.sf-more{flex:none;padding:4px 6px;border:0;border-radius:var(--radius-sm);background:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer}
 .sf-more:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 /* 横向滚动的一行会把竖直方向也裁掉：底下留 44px 给卡片的阴影(悬停时最远到卡片下方约 36px),再用负边距收回，
    排版不变，阴影不会被一条直线切断。
@@ -173,7 +173,7 @@
 /* 一行扩展：图标、名字、一句话、安装按钮 */
 .sf-lockup{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 0}
 .sf-lockups .sf-shelf-row{--gap:24px}
-.sf-lockup-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sf-lockup-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
 .sf-lockup .extension-avatar{flex:none;width:52px;height:52px}
 .sf-lockup-text{display:grid;gap:4px;min-width:0}
 .sf-lockup.is-bone .sf-lockup-text{flex:1;gap:8px}
@@ -196,8 +196,8 @@
 .sf-story-img{flex:none;height:172px}
 .sf-story-copy{display:grid;align-content:start;gap:6px;flex:1;min-height:0;padding:20px 20px 0}
 .sf-story-kind{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sf-story-title{margin:0;font-size:16px;line-height:1.3;font-weight:700;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.sf-story-body{margin:0;font-size:13px;line-height:1.5;color:var(--ink-soft);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sf-story-title{font-size:16px;line-height:1.3;font-weight:700;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sf-story-body{font-size:13px;line-height:1.5;color:var(--ink-soft);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 /* 卡片高度固定：眉题与截止时间一行，标题、介绍各最多两行，按上限写的稿子在最窄的窗口里也放得下 */
 .sf-story-meta{display:flex;align-items:baseline;gap:10px;min-width:0}
 .sf-story-meta .sf-story-kind{min-width:0}
@@ -466,11 +466,11 @@ button.sf-article-by:hover .sf-article-app{color:var(--accent)}
 .extension-page-tags .extension-tag-feedback{font-size:13px}
 /* 一行要点：上面小字标签，下面值；放不下时换行 */
 /* 格子之间不画线，整行上下各一条线：上面和标签隔开，下面和截图(没有截图时是简介)隔开 */
-.extension-page-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));margin:0;padding:16px 0 20px;border-block:1px solid var(--line)}
+.extension-page-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));padding:16px 0 20px;border-block:1px solid var(--line)}
 .extension-fact{display:grid;align-content:start;justify-items:center;gap:6px;min-width:0;padding:2px 12px;text-align:center}
 .extension-fact-label{font-size:var(--text-detail);letter-spacing:.06em;color:var(--ink-soft)}
-.extension-fact-value{max-width:100%;margin:0;font-size:16px;font-weight:700;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
-.extension-fact-sub{max-width:100%;margin:0;font-size:12px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.extension-fact-value{max-width:100%;font-size:16px;font-weight:700;line-height:1.3;color:var(--ink);overflow-wrap:anywhere}
+.extension-fact-sub{max-width:100%;font-size:12px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .extension-fact-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
 .extension-fact-value.is-line{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 /* 平台：每个平台一个标志，悬停说出平台名 */
@@ -480,19 +480,17 @@ button.sf-article-by:hover .sf-article-app{color:var(--accent)}
 .extension-fact-kind{display:inline-flex;align-items:center;gap:6px;max-width:100%;white-space:nowrap}
 .extension-fact-kind>span{overflow:hidden;text-overflow:ellipsis}
 .extension-fact-kind .icon{flex:none;width:16px;height:16px;color:var(--accent)}
-.extension-fact-badges>*{font-size:12px}
 /* 截图不带标题，紧接要点 */
 .extension-detail-page>.extension-gallery-section>h4{display:none}
 .extension-detail-page>.extension-gallery-section>.extension-gallery{margin:0}
 .extension-detail-page .extension-gallery-shot img{height:220px}
 /* 各段：简介、评论、技术信息，各有一个小标题 */
 .extension-page-heading{margin:0 0 10px;font-size:22px;font-weight:700;color:var(--ink)}
-.extension-page-section{min-width:0}
 /* 简介固定一个最高高度，长了折起，底部渐隐，下面一个「展开」 */
 .extension-page-fold .extension-intro{max-height:240px;overflow:hidden;font-size:14px}
 .extension-page-fold.is-long:not(.is-open) .extension-intro{mask-image:linear-gradient(to bottom,#000 calc(100% - 64px),transparent)}
 .extension-page-fold.is-open .extension-intro{max-height:none}
-.extension-page-more{margin-top:6px;padding:0;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.extension-page-more{margin-top:6px;border:0;background:none;color:var(--accent);font-size:13px;font-weight:600;cursor:pointer}
 .extension-page-more:hover{text-decoration:underline}
 /* 评论在一栏里，不再是侧栏 */
 .extension-detail-page>.extension-detail-side{position:static;padding-top:20px;border-top:1px solid var(--line)}

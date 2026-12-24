@@ -3,7 +3,6 @@
 /* 页头下第一节与页头的间距同其他页面 */
 .uresults > .sheet:first-child { padding-top: 0; }
 .usec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
-.usec-head > h3 { margin: 0; }
 .uresults > .sheet > h3 { margin-bottom: 12px; }
 .ulabel { font: var(--text-detail)/1.5 var(--sans); color: var(--ink-soft); white-space: nowrap; }
 
@@ -11,9 +10,9 @@
 .featureslot.featureslot-usage > .featureintro > .urangebar { grid-column: 1 / -1; }
 .urangebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
 /* 本页的下拉框与日期框与分段按钮同高 */
-.urangebar input.field, .uledger select.field { height: 32px; min-height: 32px; padding-block: 0; font-size: 13px; }
+.urangebar input.field, .uledger select.field { height: 32px; min-height: 32px; padding-block: 0; }
 .udates, .uledger, .urate { display: inline-flex; align-items: center; gap: 6px; }
-.udates > input { width: 136px; flex: none; font-variant-numeric: tabular-nums; }
+.udates > input { width: 136px; flex: none; }
 /* The calendar glyph keeps one size: by default it gives way to the date text, so dates of different widths drew it at different sizes. */
 .udates > input::-webkit-calendar-picker-indicator { flex: none; width: 14px; height: 14px; margin: 0 0 0 6px; padding: 0; }
 .udates > input.utz { width: auto; field-sizing: content; min-width: 0; color: var(--ink-soft); pointer-events: none; }
@@ -95,7 +94,7 @@
 /* 悬停柱子:其余柱子整组淡出，指着的这一列是叠在上层的一份副本，抬起并发光，指着的那一段最亮(chart.ts);
    柱子太细时不做动画，这一列后面铺一条底色。底色与副本都不在柱子的 SVG 里，移动时不重画柱子 */
 .uchart { position: relative; }
-.uchart svg { display: block; position: relative; }
+.uchart svg { position: relative; }
 .uchart .bars { pointer-events: none; transition: opacity var(--motion-base) var(--motion-out); }
 .uchart svg.has-hot > .bars { opacity: .45; }
 .uchart > .bspot { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; will-change: transform; }

@@ -23,7 +23,7 @@ body.companion-sidebar {
 }
 .companion-titlebar button {
   display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 6px; border: 0; border-radius: var(--radius-sm);
-  background: transparent; color: inherit; cursor: pointer; app-region: no-drag;
+  background: transparent; cursor: pointer; app-region: no-drag;
 }
 .companion-titlebar button:hover:enabled { background: var(--hover); color: var(--foreground); }
 .companion-titlebar button:disabled { opacity: .45; cursor: default; }
@@ -44,7 +44,6 @@ body.companion-sidebar .modal { top: var(--titlebar-height); }
 body.companion-sidebar .lightbox { top: var(--titlebar-height); height: calc(100dvh - var(--titlebar-height)); }
 body.companion-sidebar .lightbox::backdrop { top: var(--titlebar-height, 36px); }
 body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar button { pointer-events: none; }
-.companion-titlebar-release a { text-decoration: none; }
 .companion-titlebar-release a:hover { text-decoration: underline; }
 .companion-version { flex: none; color: var(--ink-dim); app-region: no-drag; }
 .companion-version:hover { color: var(--ink); }
@@ -64,7 +63,7 @@ body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar butt
 /* open, the C's left edge is on the nav icons'; collapsed, the small C is centred on them (the rail's middle, x=36) */
 .companion-lockup { margin-left: 12px; width: 174px; height: 39px; overflow: visible; clip-path: inset(-16px 0 0 -8px); color: var(--foreground); transition: width var(--rail-motion), margin-left var(--rail-motion); }
 .is-collapsed .companion-lockup { width: 36px; margin-left: .5px; }
-.companion-brand { display: block; width: 174px; height: auto; overflow: visible; }
+.companion-brand { width: 174px; height: auto; overflow: visible; }
 .companion-brand .accent { stroke: var(--accent); }
 .companion-brand-c, .companion-brand-o-first, .companion-brand-o-second { transition: transform var(--rail-motion); }
 .companion-brand-c { transform: translate(-22px, 28px) scale(.5); }
@@ -110,7 +109,7 @@ body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar butt
 #rail .navitem { --label-inset: 84px; }
 #rail .navmodule-list .navitem { --label-inset: 77px; }
 #rail .navitem:has(> .navlamps:not([hidden])) { --label-lamps: calc(min(var(--lamps, 3), 4) * 11px + 4px); }
-#rail .navitem > .navlamps { flex-wrap: wrap; justify-content: flex-end; max-width: 48px; row-gap: 4px; }
+#rail .navitem > .navlamps { flex-wrap: wrap; justify-content: flex-end; max-width: 48px; }
 #rail .navitem .lbl {
   flex: 1 1 auto; min-width: calc(var(--rail-width) - var(--label-inset) - var(--label-lamps, 0px));
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere;
@@ -138,9 +137,8 @@ body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar butt
 #rail .rail-who { flex-basis: 100%; order: 1; padding-top: 10px; border-top: 1px solid var(--border); }
 #rail .rail-actions { width: 100%; gap: 6px; justify-content: flex-start; }
 #rail .companion-runstate { margin-left: 2px; }
-#rail .rail-action { flex: none; width: 40px; height: 32px; }
-#rail .companion-mode:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 2px;
+#rail .rail-action { flex: none; width: 40px; }
+#rail .companion-mode:focus-visible { outline-offset: 2px;
 }
 
 /* the words fade out quickly as the rail starts to narrow, and back in once it has mostly widened */
@@ -184,7 +182,7 @@ body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar butt
   body.companion-sidebar { padding-left: 72px; }
   #rail { position: fixed; inset: var(--titlebar-height) auto 0 0; height: calc(100% - var(--titlebar-height)); z-index: calc(var(--z-nav) + 1); border-bottom: 0; }
   #rail:not(.is-collapsed) { box-shadow: var(--shadow-3); }
-  .companion-sidebar-backdrop { display: block; position: fixed; inset: var(--titlebar-height) 0 0; z-index: var(--z-nav); border: 0; padding: 0; background: #0003; }
+  .companion-sidebar-backdrop { display: block; position: fixed; inset: var(--titlebar-height) 0 0; z-index: var(--z-nav); border: 0; background: #0003; }
   .companion-sidebar #kernel-root { height: 100%; }
 }
 
@@ -200,14 +198,12 @@ body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar butt
 /* 对话: the same heading and width as the other pages; the thread scrolls under it, the scrollbar at the window's edge */
 .featureslot-chat { padding: 0; overflow: hidden; scrollbar-gutter: auto; }
 .featureslot-chat > .chatview { max-width: none; }
-:is(.chatview, .liveview) > .featureintro {
-  flex: none; position: static; overflow: hidden; scrollbar-gutter: stable both-edges;
-  margin: 0; padding: 32px var(--page-gutter) 0; border-bottom: 0;
+:is(.chatview, .liveview) > .featureintro { position: static; overflow: hidden; scrollbar-gutter: stable both-edges; padding: 32px var(--page-gutter) 0; border-bottom: 0;
 }
 :is(.chatview, .liveview) > .featureintro > * { width: 100%; max-width: var(--content-width); margin-inline: auto; }
 .chatview > .featureintro > .pagedesc:last-child { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .chat-note-line { display: flex; align-items: center; gap: 12px; }
-.chat-note-line .chat-trace { margin-left: auto; padding: 0 6px; font-size: inherit; line-height: inherit; }
+.chat-note-line .chat-trace { margin-left: auto; padding: 0 6px; font-size: inherit; }
 .chat-scroll { scrollbar-gutter: stable both-edges; padding-left: var(--page-gutter); padding-right: var(--page-gutter); }
 .chat-thread { max-width: var(--content-width); }
 .chat-dock { padding-left: calc(var(--page-gutter) + 10px); padding-right: calc(var(--page-gutter) + 10px); }
@@ -283,7 +279,7 @@ input:where([type="checkbox"], [type="radio"]):where(:not(.switch)) {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.6 6.2 5 8.5l4.4-4.9'/%3E%3C/svg%3E");
   }
   &:where([type="radio"]):checked { background-image: radial-gradient(circle, #fff 0 2.6px, transparent 3.2px); background-size: 100% 100%; }
-  &:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  &:focus-visible { outline-offset: 2px; }
   &:disabled { opacity: .45; cursor: default; }
   /* Windows high contrast drops background images, the check mark with them: the browser's own boxes there */
   @media (forced-colors: active) { appearance: auto; -webkit-appearance: auto; }
