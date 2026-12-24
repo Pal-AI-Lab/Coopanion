@@ -32,7 +32,7 @@ export interface PromptToolbar {
 
 /** A toolbar button that shows a picture; its name, and the keys that do the same, show on hover. */
 export function toolButton(ui: WebUi, mark: ConsoleIconName, name: string, onClick: () => void, keys?: string): HTMLButtonElement {
-  const button = ui.button('', { size: 'sm', onClick });
+  const button = ui.button('', { onClick });
   button.classList.add('prompt-tool');
   setTool(button, mark, name, keys);
   return button;
@@ -169,7 +169,7 @@ export function variablePopups(ui: WebUi, doc: Document, signal: AbortSignal): V
 }
 
 export function variableTool(ui: WebUi, doc: Document, name: ConsoleIconName, text: string, onClick: () => void): HTMLButtonElement {
-  const button = ui.button('', { size: 'sm', onClick });
+  const button = ui.button('', { onClick });
   button.classList.add('btn-ico', 'prompt-vars-tool');
   button.title = text;
   button.setAttribute('aria-label', text);
@@ -253,7 +253,7 @@ export function variableColumn(deps: {
   for (const variable of source.vars ?? []) {
     /** Where the caret was before the first press of a double click moved the focus. */
     let caret = 0;
-    const chip = ui.button(variable.name, { size: 'sm', onClick: () => popups.toggle(chip, current(variable.name) ?? variable) });
+    const chip = ui.button(variable.name, { onClick: () => popups.toggle(chip, current(variable.name) ?? variable) });
     chip.className += ' varchip mono';
     chip.replaceChildren(ui.h('span', 'varchip-name', variable.name));
     chip.draggable = true;

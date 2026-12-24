@@ -7,7 +7,6 @@
 .read-feedback:not(:empty):first-child:not(.sheet *){margin-top:0}
 .is-unread>:not(.read-feedback,.featureintro,h3){display:none}
 .extension-list-problem{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--line,#ddd);border-radius:var(--radius-md, 10px);background:var(--sheet,#fff);color:var(--danger,#c33);font-size:13px;min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
-.extension-list-problem[hidden]{display:none}
 .extension-list-problem>span{min-width:0;max-height:240px;overflow-y:auto;overscroll-behavior:contain}
 .extension-list-problem>.btn{flex:none}
 .extension-problem::before{content:"";position:absolute;left:var(--problem-arrow,50%);top:-5px;width:8px;height:8px;margin-left:-4px;background:inherit;border-left:1px solid var(--problem-edge);border-top:1px solid var(--problem-edge);transform:rotate(45deg)}
