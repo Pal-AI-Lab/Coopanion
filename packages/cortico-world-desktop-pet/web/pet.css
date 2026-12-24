@@ -6,7 +6,7 @@
   /* the leaving animations pet-app.js and hints.js wait for before they hide the element */
   --pop-out:var(--motion-fast); --wheel-out:var(--motion-fast); --slider-out:var(--motion-fast); --return-time:var(--motion-base); --hint-out:var(--motion-fast);
   --bg:#F3F2F6; --surface:#FFFFFF; --text:#1B1626; --muted:#6A6577; --line:#E2DFE8;
-  --accent:#00A870;
+  --accent:#00A870; --on-accent:#082A1E;
   --skin-ink:#1B1626; --skin-eye:#00A870;
   --wall:#E8E6EE; --dot:#CFCBD9; --shadow:rgba(27,22,38,.12); --shadow-soft:var(--shadow); --shadow-strong:rgba(27,22,38,.34);
   --said-bg:#E6E9E7; --said-ink:#1F2221;
@@ -18,7 +18,7 @@
   :root:not([data-theme="light"]){
     color-scheme:dark;
     --bg:#0D1117; --surface:#151A22; --text:#E9EDF2; --muted:#8C95A3; --line:#252C37;
-    --accent:#2FD59B;
+    --accent:#2FD59B; --on-accent:#082A1E;
     --skin-ink:#FFFFFF; --skin-eye:#2FD59B;
     --wall:#10151C; --dot:#232B37; --shadow:rgba(0,0,0,.32); --shadow-strong:rgba(0,0,0,.6);
     --sheen-top:.05; --sheen-bottom:.06;
@@ -29,7 +29,7 @@
 :root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#0D1117; --surface:#151A22; --text:#E9EDF2; --muted:#8C95A3; --line:#252C37;
-  --accent:#2FD59B;
+  --accent:#2FD59B; --on-accent:#082A1E;
   --skin-ink:#FFFFFF; --skin-eye:#2FD59B;
   --wall:#10151C; --dot:#232B37; --shadow:rgba(0,0,0,.32); --shadow-strong:rgba(0,0,0,.6);
   --sheen-top:.05; --sheen-bottom:.06;
@@ -211,7 +211,7 @@ body.desk .floor{display:none}
 .bubble.leaving{animation:bubble-out var(--pop-out) var(--motion-return) forwards; pointer-events:none}
 .bubble.leaving *, .bubble.leaving *::before, .bubble.leaving *::after{animation:none !important; transition:none !important}
 @keyframes bubble-out{to{transform:scale(.7); opacity:0}}
-.b-text{margin:0; min-height:1.55em; white-space:pre-wrap; text-wrap:pretty; overflow-wrap:break-word}
+.b-text{margin:0; min-height:1.5em; white-space:pre-wrap; text-wrap:pretty; overflow-wrap:break-word}
 .b-text .interim{color:var(--muted)}
 .b-text a{color:var(--skin-eye); text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere}
 .caret{display:inline-block; width:2px; height:1.05em; margin-left:2px; vertical-align:-2px; background:var(--skin-eye); animation:caret 900ms steps(1) infinite}
@@ -246,7 +246,7 @@ body.desk .floor{display:none}
 /* The typing box's buttons and count (.b-acts) sit in the field's bottom right corner, so they move with its edges on
    the frame it widens, grows or shrinks. One row of text keeps clear of them on the right (--acts-w, their width, set
    by pet-app.js fitHint); from a second row on (pet-app.js `tall`) the bubble is as wide as it gets, the text takes
-   the field's whole width and a row of 26px buttons and a 2px gap stays free under it. The min-height holds the
+   the field's whole width and a row of 24px buttons stays free under it. The min-height holds the
    buttons when the text is set small; while the field is shorter than its text (its height animating) the text keeps
    to the top. */
 .b-type{position:relative; align-items:flex-start; min-height:40px}
@@ -266,8 +266,8 @@ body.desk .floor{display:none}
   --above:0px; --below:0px;
   mask-image:linear-gradient(to bottom, transparent, #000 var(--above), #000 calc(100% - var(--below)), transparent);
 }
-.b-own textarea.more-above{--above:1.4em}
-.b-own textarea.more-below{--below:1.4em}
+.b-own textarea.more-above{--above:1.5em}
+.b-own textarea.more-below{--below:1.5em}
 .b-side{position:absolute; left:calc(100% + 8.5px); top:-2.5px; display:flex; flex-direction:column; align-items:center; gap:6px; width:26px}
 .b-close{
   display:grid; place-items:center; width:24px; height:24px; padding:0; border-radius:50%; cursor:pointer;
@@ -508,6 +508,8 @@ body.desk .floor{display:none}
 .w-item .look-pic > svg, .w-item .look-pic > img{width:calc(100% * var(--look-fill)); height:calc(100% * var(--look-fill))}
 /* the look worn that is not a favourite: kept for the row to turn back to */
 .w-item.worn{border-style:dashed}
+/* the pet's own controls show what is picked in the colour of its eyes */
+:is(.wheel, .head-slider){--ring-on:0 0 0 2px var(--skin-eye)}
 .w-item.on{border-color:var(--skin-eye); box-shadow:var(--ring-on), var(--lift)}
 /* hover buttons: the actions chosen in settings, in columns of up to three beside the pet */
 .tools{position:fixed; left:0; top:0; z-index:4; display:grid; grid-auto-flow:column; gap:8px}
@@ -566,7 +568,7 @@ body.desk .floor{display:none}
 @keyframes rail-press{40%{transform:translateY(2px) scale(.9)}}
 :where(:root[data-motion="low"]) {.tool:hover .ic svg, .m-rail .tool:hover svg{animation:none}}
 /* hover hints (hints.js) in the pet window and the dress window, which takes this sheet too: drawn and animated as the
-   settings window's (console/styles.css .u-tip.hover-hint): fading in over 120 ms and out over 120 ms (hints.js LEAVE_MS) */
+   settings window's (console/styles.css .u-tip.hover-hint): fading in and out over --motion-fast */
 .hint{position:fixed; z-index:var(--z-tip); pointer-events:none; box-sizing:border-box; width:max-content; max-width:min(280px, calc(100vw - 16px));
   background:var(--sheen), var(--glass); border:1px solid var(--line); border-radius:var(--radius-md); padding:6px 10px; box-shadow:var(--lift);
   font-size:12px; line-height:1.5; color:var(--text); white-space:pre-line; overflow-wrap:anywhere; animation:hint-in var(--motion-fast) var(--motion-out)}

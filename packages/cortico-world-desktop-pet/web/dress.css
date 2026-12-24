@@ -1,7 +1,7 @@
 /* The stage with the figure, its parts and what to put on, over a shelf of favourites; the panel and the shelf scroll on their
    own. The stage wears the pet's light or dark (dress.js `wearTheme`), what lies on the settings window that window's, and all of it
    the window's accent; `light-dark()` takes the one or the other from the color-scheme of where it is drawn. */
-:root[data-window]{--accent:var(--host-accent)}
+:root[data-window]{--accent:var(--host-accent); --on-accent:var(--host-on-accent, #fff)}
 /* the settings window's type (console/styles.css --sans), in four sizes and two weights, 400 and 600: the name of what a page is
    about, a heading or a part's name, text and controls, and the small print and names under pictures */
 :root{--sans:-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; --t-title:16px; --t-head:14px; --t-text:13px; --t-small:12px}
@@ -84,8 +84,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
   background:transparent; color:var(--muted); transition:background-color var(--motion-fast), color var(--motion-fast), opacity var(--motion-fast)}
 .btn:hover:not(:disabled){background:color-mix(in srgb, var(--text) 4%, transparent); color:var(--text)}
 .btn:disabled{opacity:.45; cursor:default}
-.btn.primary{background:var(--accent); color:#fff}
-.btn.primary:hover:not(:disabled){background:color-mix(in srgb, var(--accent) 80%, var(--text)); color:#fff}
+.btn.primary{background:var(--accent); color:var(--on-accent); font-weight:600}
+.btn.primary:hover:not(:disabled){background:color-mix(in srgb, var(--accent) 90%, var(--text)); color:var(--on-accent)}
 /* what failed, over the figure's head */
 .said{position:absolute; z-index:3; top:54px; left:calc(var(--spot) / 2); translate:-50% 0; width:max-content; max-width:calc(var(--spot) - 24px); margin:0; padding:6px 12px;
   border:1px solid var(--line); border-radius:var(--radius-xl); background:var(--surface); box-shadow:var(--shadow-2); font-size:var(--t-text); line-height:1.5}
@@ -122,7 +122,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 .is-faint > .bubble-pic > *{opacity:.45}
 .is-faint > .bubble-pic.swatch::after{opacity:.45}
 .bubble-btn:hover > .bubble-pic{border-color:var(--accent)}
-.bubble-btn[aria-current="true"] > .bubble-pic{border-color:var(--accent); box-shadow:var(--shadow-2)}
+.bubble-btn[aria-current="true"] > .bubble-pic{border-color:var(--accent); box-shadow:var(--ring-on), var(--shadow-2)}
 .bubble-btn:focus-visible{outline:none}
 .bubble-btn:focus-visible > .bubble-pic{outline:2px solid var(--accent); outline-offset:3px}
 /* the name on the inner side of the curve, so the curve runs from circle to circle; on a frosted patch of the wall, which blurs the dots the pointer lights behind the letters */
@@ -197,7 +197,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 .tile{position:relative; width:100%; min-width:0; display:flex; flex-direction:column; align-items:center; gap:6px; padding:0; border:0; background:none;
   font:inherit; color:var(--text); cursor:pointer}
 .tile > :is(.tile-pic, .look-pic){transition:box-shadow var(--motion-fast), background-color var(--motion-fast)}
-.tile:hover:not(:disabled, [aria-disabled]) > :is(.tile-pic, .look-pic){box-shadow:var(--ring-on)}
+.tile:hover:not(:disabled, [aria-disabled]) > :is(.tile-pic, .look-pic){box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent)}
 .tile[aria-pressed="true"] > :is(.tile-pic, .look-pic){box-shadow:var(--ring-on); background:color-mix(in srgb, var(--accent) 14%, var(--surface))}
 .tile[aria-pressed="true"] > .tile-name{font-weight:600}
 .tile:focus-visible{outline:none}
@@ -233,7 +233,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 /* the name does not put the look on */
 .look:has(> .tile-name:hover):not([aria-pressed="true"]) > .look-pic{box-shadow:none}
 /* the figure the pet wears */
-.using{position:absolute; left:6px; bottom:6px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; color:#fff; background:var(--accent)}
+.using{position:absolute; left:6px; bottom:6px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; color:var(--on-accent); background:var(--accent)}
 .using > svg{width:12px; height:12px}
 /* what else can be done with a tile, in the right corners of its picture while it is pointed at or focused; the picture is as tall as the tile is wide */
 .at-top, .at-foot{position:absolute; right:4px; opacity:0; pointer-events:none; transition:opacity var(--motion-fast)}

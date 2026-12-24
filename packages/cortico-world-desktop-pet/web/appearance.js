@@ -32,7 +32,7 @@ export function hostDressDialogs(doc, win) {
 }
 
 /** The colours of the settings window the page can take, each as `--host-<name>`. */
-const COLOURS = ['accent', 'surface', 'text', 'muted', 'line', 'danger'];
+const COLOURS = ['accent', 'on-accent', 'surface', 'text', 'muted', 'line', 'danger'];
 
 /** `changed()` is called when the window turned light or dark. */
 export function bindAppearance(doc, win, changed = () => {}) {

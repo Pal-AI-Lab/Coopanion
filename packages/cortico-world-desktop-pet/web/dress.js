@@ -193,10 +193,11 @@ acceptDrops(importer, () => packStatus, $('#dropHint'));
 /** The page's wall and floor, and the layer over all of it that the body has. */
 const preview = $('#preview'), spot = $('#spot');
 /** The pet's night/day setting, which the page wears. */
-let theme = root.dataset.theme;
+let theme = root.dataset.theme, savedTheme = theme;
 const modeBtn = modeButton($('#stageTools'), () => theme, (next) => { wearTheme(next); dressPage(); sfx.tick(); }, async (next) => {
-  if (await post('/api/prefs', { theme: next }, modeBtn.el) || theme !== next) return;
-  wearTheme(next === 'dark' ? 'light' : 'dark'); modeBtn.show(theme); dressPage();
+  if (await post('/api/prefs', { theme: next }, modeBtn.el)) { savedTheme = next; return; }
+  if (theme !== next || theme === savedTheme) return;
+  wearTheme(savedTheme); modeBtn.show(theme); dressPage();
 });
 modeBtn.el.className = 'stage-tool';
 function wearTheme(next) { theme = next; root.dataset.theme = next; body?.set({ theme }); wearSkin(); }

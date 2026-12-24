@@ -92,7 +92,7 @@ export function sideNote(ui: Ui) {
     el,
     set(note: Note) {
       const n = typeof note === 'string' ? { text: note } : note;
-      el.textContent = n.text;
+      el.textContent = el.title = n.text;
       el.hidden = !n.text;
       el.className = ['pet-side', n.tone].filter(Boolean).join(' ');
     },

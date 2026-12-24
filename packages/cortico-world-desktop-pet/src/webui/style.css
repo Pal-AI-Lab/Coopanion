@@ -31,6 +31,7 @@
 .pet-state > .navdot{display:inline-block; position:relative; top:-.15em; margin:0 6px 0 0; vertical-align:middle}
 /* the recognition service's and the model's text buttons, in the accent color */
 .pet-line > .btn.pet-action{color:var(--accent, #00a870)}
+:is(.pet-state, .pet-side)[hidden]{display:none}
 .pet-check{display:inline-flex; align-items:center; gap:10px; font-size:14px; cursor:pointer}
 /* while voice input is off, what it governs stays editable and dims */
 .pet-dim{transition:opacity var(--motion-fast, 150ms)}
