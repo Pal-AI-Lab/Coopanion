@@ -6,7 +6,9 @@ Cortico is, and [vendor/cortico/AGENTS.md](vendor/cortico/AGENTS.md) governs eve
 Cortico itself. This file says how work in Coopanion is done. When a request conflicts with
 either, say so before building.
 
-Read vendor/cortico/PHILOSOPHY.md before starting any work here. The submodule is empty in a
+Read vendor/cortico/PHILOSOPHY.md before starting any work here. Read [docs/STYLE.md](docs/STYLE.md)
+before changing or reviewing anything a person sees in the settings window, an extension panel, the
+pet's page or the dress page: styles, layout, motion, UI feedback, or a new control. The submodule is empty in a
 fresh clone or a new worktree until `git submodule update --init` runs.
 
 ## 1. Design stance
@@ -63,10 +65,10 @@ is unavoidable.
    prompts, events and release notes exist in Chinese and English.
 5. **Third-party material is never committed**: character art, reference images, audio, model
    weights. A precedent is not a permission.
-6. **Interface motion goes through the motion levels.** A new animation in the settings window or
-   on the pet's pages takes its duration and easing from the motion variables, says what it does at
-   medium and low, and lets a script ask `motionLevel()` instead of the system: docs/DEVELOPMENT.md
-   「动画与动态效果」.
+6. **The interface has one style.** Spacing, type, corners, shadows, colours, stacking and motion take
+   their values from the scales in docs/STYLE.md; what an operation came to, a failed read and a
+   lasting state are each shown the one way it names; and a part it lists is used, not written again.
+   A change that needs a new value, part or rule changes docs/STYLE.md in the same commit.
 
 ## 4. Writing
 
@@ -144,6 +146,7 @@ keep it; the checklist still applies to what they say.
 - A settings-window change is shown with `pnpm run console:test`: the real page from
   `build/console` with this checkout's Core behind it, on ports of its own. Mock pages of the
   settings window are not used.
+- docs/STYLE.md 「检查」 lists what to look at after an interface change.
 - After a change to the settings window's layout or UI text, `pnpm run console:layout` lists what
   overflows, is cut or wraps in some language and not in Simplified Chinese.
 

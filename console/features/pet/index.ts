@@ -633,6 +633,7 @@ async function mount(ctx: PageContext): Promise<void> {
   // the address to paste into OBS, while the overlay is exported
   const overlayUrl = ui.input();
   overlayUrl.readOnly = true;
+  overlayUrl.setAttribute('aria-label', S.overlayLabel);
   const overlayUrlBox = ui.h('div', 'companion-rangebox');
   overlayUrlBox.append(overlayUrl, ui.copyButton(() => overlayUrl.value));
   overlayUrlBox.hidden = true;
