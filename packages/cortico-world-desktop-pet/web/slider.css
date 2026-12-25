@@ -15,3 +15,5 @@
 .pet-scale.stepping > .ps-thumb{transition:left var(--motion-fast) var(--motion-out), scale var(--motion-fast) var(--motion-out)}
 .pet-scale.stepping > .ps-fill{transition:width var(--motion-fast) var(--motion-out)}
 :where(:root[data-motion="low"]) {.pet-scale.stepping > .ps-thumb, .pet-scale.stepping > .ps-fill{transition:none}}
+/* High contrast drops backgrounds, and the slider is drawn with nothing else. */
+@media (forced-colors:active){:root .pet-scale{--slider-rail:GrayText; --slider-fill:Highlight; --slider-mark:CanvasText} .pet-scale > *{forced-color-adjust:none}}

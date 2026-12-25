@@ -796,7 +796,7 @@ for (const [end, dir] of [['back', -1], ['forward', 1]]) {
 }
 /** As many whole tiles as the row has room for, sharing it out. */
 function fitTiles() {
-  const room = shelf.clientWidth - 6;
+  const room = shelf.clientWidth - 8;
   if (room <= 0) return;
   const shown = Math.max(1, Math.round((room + TILE_GAP) / (TILE + TILE_GAP)));
   shelfBox.style.setProperty('--tile', `${(room + TILE_GAP) / shown - TILE_GAP}px`);

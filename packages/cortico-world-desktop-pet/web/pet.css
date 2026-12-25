@@ -508,7 +508,7 @@ body.desk .floor{display:none}
 .w-item .look-pic > svg, .w-item .look-pic > img{width:calc(100% * var(--look-fill)); height:calc(100% * var(--look-fill))}
 /* the look worn that is not a favourite: kept for the row to turn back to */
 .w-item.worn{border-style:dashed}
-.w-item.on{border-color:var(--skin-eye); box-shadow:var(--ring-on), var(--lift)}
+.w-item.on{border-color:var(--skin-eye); box-shadow:0 0 0 2px var(--skin-eye), var(--lift)}
 /* hover buttons: the actions chosen in settings, in columns of up to three beside the pet */
 .tools{position:fixed; left:0; top:0; z-index:4; display:grid; grid-auto-flow:column; gap:8px}
 .tools[hidden]{display:none}
@@ -601,7 +601,7 @@ body.desk .floor{display:none}
 .head-slider .pet-scale.past > .ps-divider{background:var(--skin-eye)}
 .head-slider .pet-scale > .ps-thumb{
   top:3px; width:22px; height:22px; margin-left:-11px; box-sizing:border-box;
-  background:var(--skin-eye); border:2px solid var(--surface); box-shadow:var(--ring-on), var(--lift);
+  background:var(--skin-eye); border:2px solid var(--surface); box-shadow:0 0 0 2px var(--skin-eye), var(--lift);
   transition:scale var(--motion-fast) var(--motion-out);
 }
 .head-slider .pet-scale:hover > .ps-thumb{scale:1.1}
