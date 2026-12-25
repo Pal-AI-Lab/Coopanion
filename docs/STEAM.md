@@ -98,9 +98,9 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 
 Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打包时只留当前系统的那一个，不用这个包的代码。换新版 SDK 的库时，按它附带的 `steam_api.json` 核对 `api.ts` 的 `ACCESSORS`、`FUNCTIONS` 和 `STRUCTS`：接口版本号会变，函数的参数也可能变（1.65 的 `GetNumSubscribedItems` 多了一个参数）。
 
-`tests/steam-workshop.test.ts` 用假的 Steam 库测这三层。还没有连过真实的 Steam，有了 App ID 后要核对：
+`tests/steam-workshop.test.ts` 用假的 Steam 库测这三层。在 Windows 上用 Spacewar（App ID 480）连真实的 Steam 核对过连接和只读的查询：各种排序、翻页、搜索、标签、按 ID 读取，以及作者名、截图和大小；同时发 12 个查询没有被限制。有了自己的 App ID 后还要核对：
 
-1. 查询的频率限制，按作品名搜索的结果，陌生作者的名字能否读到；
+1. Linux 和 macOS 上能否连接；
 2. 看没订阅的物品时能否下载，取消订阅后形象是否马上从形象库消失；
 3. 发布和更新，包括大的形象包，以及 Steam 要求接受协议时的提示；
 4. 先开 Coopanion 再开 Steam、中途退出 Steam 再打开。
