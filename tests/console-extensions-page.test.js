@@ -1048,9 +1048,8 @@ describe('provider page tabs', () => {
     expect(root.querySelector('.provider-market > .provider-detail-page:not([hidden]) .extension-detail-page')).not.toBeNull();
     const remove = document.querySelector('.extension-detail .extension-erase');
     expect(remove.disabled).toBe(true);
-    // the reason shows in the market's own hint box
-    remove.dispatchEvent(new PointerEvent('pointerenter'));
-    expect([...document.querySelectorAll('.extension-hint')].some(tip => tip.textContent === extensionStrings.removeInUseProvider)).toBe(true);
+    remove.dispatchEvent(new PointerEvent('pointerover'));
+    expect(remove.title).toBe(extensionStrings.removeInUseProvider);
     remove.click(); await flush();
     expect(document.querySelector('.confirm-card')).toBeNull();
   });
@@ -2053,16 +2052,13 @@ describe('World library and catalog', () => {
     const index = { tags: { lengthy: { label: 'Lengthy caution', style: 'notice' } } };
     const { root } = await openWorlds({ hits: { hits: [{ ...HITS.hits[0], tags: ['lengthy'] }], index } });
     const row = root.querySelector('.world-catalog-filters .extension-tagbar .extension-tag.is-exclusion');
-    const shown = () => [...root.ownerDocument.querySelectorAll('.extension-hint')].some(tip => tip.textContent === 'Lengthy caution');
+    const shown = () => { row.dispatchEvent(new PointerEvent('pointerover')); return row.title; };
     expect(row.querySelector('.extension-tag-help')).toBeNull();
-    row.dispatchEvent(new PointerEvent('pointerenter'));
-    expect(shown()).toBe(false);
-    row.dispatchEvent(new PointerEvent('pointerleave'));
+    expect(shown()).toBe('');
     // The test window has no layout: the first word is made wider than its box.
     const word = row.querySelector('.extension-tag-word');
     Object.defineProperties(word, { scrollWidth: { value: 120 }, clientWidth: { value: 80 } });
-    row.dispatchEvent(new PointerEvent('pointerenter'));
-    expect(shown()).toBe(true);
+    expect(shown()).toBe('Lengthy caution');
   });
   it('keeps each word of a sidebar tag whole, puts the question mark after the last one and restores the name when the row is left', async () => {
     const index = { tags: { experimental: { label: 'Experimental feature', style: 'notice', hint: 'Still changing' } } };

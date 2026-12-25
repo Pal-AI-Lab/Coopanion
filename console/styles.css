@@ -1501,7 +1501,6 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 :where(:root[data-motion="low"]) { .extension-login-status .navdot { animation: none; } }
 /* .u-tip (shown and hidden by base/ui/tip.ts) with links to click: it takes the pointer */
 .extension-hint { display: grid; gap: 4px; min-width: 200px; max-width: min(360px, calc(100vw - 16px)); line-height: 1.65; white-space: normal; pointer-events: auto; }
-.extension-hint.is-title-only { min-width: 0; }
 .extension-hint a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .extension-hint b { font-weight: 600; color: var(--ink); }
 .extension-hint span { color: var(--ink-soft); white-space: pre-line; }

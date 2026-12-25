@@ -930,13 +930,19 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     }
     return [8, viewWidth - 8];
   }
+  /** A name alone is the settings window's common hint (base/ui/hover-hint.ts); with `text` explaining it, the box above, which the pointer can enter. */
   function attachHint(el: HTMLElement, title: string | (() => string), text?: string) {
-    if (text) el.setAttribute('aria-description', plainHint(text));
+    if (!text) {
+      if (typeof title === 'string') el.title = title;
+      else el.addEventListener('pointerover', () => { el.title = title(); }, { signal });
+      return;
+    }
+    el.setAttribute('aria-description', plainHint(text));
     const show = () => {
       keepHint(); hintAnchor = el;
       // An empty title shows the text alone (the tags on a package's page, whose name is already on the chip).
-      const heading = typeof title === 'string' ? title : title(); if (!heading && !text) return;
-      hintBox.replaceChildren(...heading ? [ui.h('b', '', heading)] : [], ...(text ? [hintBody(text)] : [])); hintBox.classList.toggle('is-title-only', !text); showTip(hintBox);
+      const heading = typeof title === 'string' ? title : title();
+      hintBox.replaceChildren(...heading ? [ui.h('b', '', heading)] : [], hintBody(text)); showTip(hintBox);
       const target = el.getBoundingClientRect(), tip = hintBox.getBoundingClientRect(), view = doc.documentElement;
       const below = target.bottom + 8, above = target.top - tip.height - 8;
       hintBox.style.top = `${below + tip.height > view.clientHeight - 8 && above > 8 ? above : below}px`;
