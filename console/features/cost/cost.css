@@ -23,11 +23,11 @@
 .unotice { margin: 0 0 12px; }
 
 /* 总览 */
-.ukpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ukpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; }
 /* A divider stands before every number but the first of its row. Each width names its own row, so no width undoes another's. */
 .ukpis > .stat { padding-right: 12px; }
-@container console-content (width > 850px) {
-  .ukpis > .stat:not(:first-child) { padding-left: 12px; border-left: 1px solid var(--line); }
+@container console-content (width > 480px) {
+  .ukpis > .stat:not(:nth-child(3n + 1)) { padding-left: 12px; border-left: 1px solid var(--line); }
 }
 .ukpis .stat .k { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ukpis .stat .v { font-size: 22px; white-space: nowrap; }
@@ -111,12 +111,6 @@
 .unote { margin: 6px 0 0; }
 .unote:empty { display: none; }
 
-@container console-content (max-width: 850px) {
-  .ukpis { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
-}
-@container console-content (480px < width <= 850px) {
-  .ukpis > .stat:not(:nth-child(3n + 1)) { padding-left: 12px; border-left: 1px solid var(--line); }
-}
 @container console-content (max-width: 480px) {
   .ukpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ukpis > .stat:not(:nth-child(2n + 1)) { padding-left: 12px; border-left: 1px solid var(--line); }
