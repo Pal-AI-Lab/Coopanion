@@ -212,7 +212,7 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
     const edges = contentEdges(anchor);
     let minLeft = Math.max(8, edges?.left ?? 0), maxRight = Math.min(view.clientWidth - 8, edges?.right ?? Infinity);
     // a pane of the page, inside which it stays as well
-    const pane = anchor.closest<HTMLElement>('.extension-toolbar, .world-catalog-scroll, .connection-detail, .connection-index');
+    const pane = anchor.closest<HTMLElement>('.world-catalog-scroll, .connection-detail, .connection-index');
     const bounds = pane?.getBoundingClientRect();
     if (pane && bounds?.width) {
       const style = win.getComputedStyle(pane), left = bounds.left + pane.clientLeft;

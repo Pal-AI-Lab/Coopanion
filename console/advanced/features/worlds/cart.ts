@@ -40,7 +40,7 @@ export function pendingCart(
   pop.append(title, list);
   // Over the page, outside the header's stacking context: the market's pages would cover it.
   doc.body.append(pop); lifecycle.add(() => pop.remove());
-  const popover = overflowPopover({ trigger: button, pop, parts: [button, pop], content: () => el.parentElement ?? el, signal });
+  const popover = overflowPopover({ trigger: button, pop, parts: [button, pop], signal });
 
   let shown: readonly CartItem[] = [];
   const cards = new Map<string, HTMLElement>();

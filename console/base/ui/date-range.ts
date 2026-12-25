@@ -6,7 +6,7 @@
  */
 import { fadeIn } from '../motion.ts';
 import { LANGUAGE } from '../language.ts';
-import { calendarDay } from './format.ts';
+import { calendarDay, DAY_MS, dayAt, dayStart } from './format.ts';
 import { icon } from './icons.ts';
 import { dismissable, placeNear } from './popover.ts';
 import { scrollerOf, wheelInto } from './problem.ts';
@@ -19,11 +19,9 @@ export interface DateRange {
   setValue(from: string, to: string): void;
 }
 
-const DAY_MS = 86_400_000;
 const pad = (n: number): string => String(n).padStart(2, '0');
-const utc = (day: string): Date => new Date(`${day}T00:00:00Z`);
-const iso = (date: Date): string => date.toISOString().slice(0, 10);
-const addDays = (day: string, n: number): string => iso(new Date(utc(day).getTime() + n * DAY_MS));
+const utc = (day: string): Date => new Date(dayStart(day));
+const addDays = (day: string, n: number): string => dayAt(dayStart(day) + n * DAY_MS);
 const monthOf = (day: string): string => day.slice(0, 7);
 const addMonths = (month: string, n: number): string => {
   const [year, m] = month.split('-').map(Number) as [number, number];

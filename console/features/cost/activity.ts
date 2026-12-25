@@ -4,7 +4,7 @@
  * 范围长于一行能放下的周数时格子缩小，不横向滚动。
  */
 
-import { consoleFormat } from '../../base/ui/format.ts';
+import { consoleFormat, DAY_MS, dayAt, dayStart } from '../../base/ui/format.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { LANGUAGE } from '../../base/language.ts';
 import { motionLevel, motionTiming } from '../../base/motion.ts';
@@ -15,7 +15,6 @@ import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import type { UsageTip } from './tooltip.ts';
 import type { UsageDailyTokens } from './types.ts';
 
-const DAY_MS = 86_400_000;
 /** 格子边长与间距（px），与 cost.css 的 --cell / --gap 一致。 */
 const CELL = 12;
 const GAP = 3;
@@ -40,9 +39,6 @@ export interface ActivityRange {
   from: string;
   to: string;
 }
-
-const dayMs = (day: string): number => Date.parse(day + 'T00:00:00Z');
-const dayKey = (t: number): string => new Date(t).toISOString().slice(0, 10);
 
 /** 0 = 没有用量；1–4 按当天 token 占最大值的比例分档。 */
 function level(value: number, max: number): number {
@@ -69,15 +65,15 @@ export function renderActivity(deps: ActivityDeps, daily: readonly UsageDailyTok
   }
   const tokens = new Map(daily.map((p) => [p.day, p.tokens]));
   const dataFrom = daily[0]!.day;
-  const toMs = dayMs(range.to);
+  const toMs = dayStart(range.to);
   const end = toMs + (6 - ((new Date(toMs).getUTCDay() + 6) % 7)) * DAY_MS;
-  const rangeCols = Math.ceil((end - dayMs(range.from) + DAY_MS) / DAY_MS / 7);
-  const dataCols = Math.ceil((end - dayMs(dataFrom) + DAY_MS) / DAY_MS / 7);
+  const rangeCols = Math.ceil((end - dayStart(range.from) + DAY_MS) / DAY_MS / 7);
+  const dataCols = Math.ceil((end - dayStart(dataFrom) + DAY_MS) / DAY_MS / 7);
   const fitCols = Math.floor(((box.clientWidth || 720) + GAP) / (CELL + GAP));
   const cols = Math.max(rangeCols, Math.min(fitCols, dataCols));
   const start = end - (cols * 7 - 1) * DAY_MS;
   // 深浅按整张图上的最大值分档，范围内外可直接比较。
-  const first = dayKey(start);
+  const first = dayAt(start);
   let max = 1;
   for (const [day, value] of tokens) if (day >= first && value > max) max = value;
 
@@ -87,7 +83,7 @@ export function renderActivity(deps: ActivityDeps, daily: readonly UsageDailyTok
   const shifts: Array<{ cell: HTMLElement; col: number; dim: boolean }> = [];
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < 7; r++) {
-      const day = dayKey(start + (c * 7 + r) * DAY_MS);
+      const day = dayAt(start + (c * 7 + r) * DAY_MS);
       const cell = ui.h('span', 'ucell');
       cell.style.setProperty('--i', String(c));
       if (day < dataFrom || day > range.to) {

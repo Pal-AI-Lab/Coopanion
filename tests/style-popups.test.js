@@ -63,7 +63,6 @@ it('lets a box wider than the content, and one of a control outside it, use the 
 const OWN = {
   'console/base/ui/popover.ts': 'the shared one',
   'console/base/ui/hover-hint.ts': 'hands the edges to the shared hints',
-  'console/base/ui/overflow-popover.ts': 'stays within the row it lists the rest of',
   'console/advanced/features/prompts/editor.ts': 'the editor\'s own popups, inside its frame',
   'console/features/cost/tooltip.ts': 'follows the pointer, between contentEdges',
 };

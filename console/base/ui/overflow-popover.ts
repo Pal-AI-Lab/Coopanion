@@ -3,20 +3,16 @@ import { dismissable, placeNear } from './popover.ts';
 /** What a popup leaves free beside its trigger: its gap and its distance from the window's edge. */
 const PLACE_ROOM = 14;
 
-/** Align an overflow popup to its trigger, within the owning content row. */
-export function placeOverflowPopover(pop: HTMLElement, anchor: HTMLElement, content: Element): void {
+/** Lines an overflow popup up with its trigger's end, as tall as the larger room above or below it. */
+export function placeOverflowPopover(pop: HTMLElement, anchor: HTMLElement): void {
   const view = pop.ownerDocument.defaultView!;
-  const bounds = content.getBoundingClientRect();
   const trigger = anchor.getBoundingClientRect();
-  const left = Math.max(8, bounds.left);
-  const right = Math.min(view.innerWidth - 8, bounds.right);
-  pop.style.maxWidth = Math.min(360, Math.max(0, right - left)) + 'px';
   const below = Math.max(0, view.innerHeight - trigger.bottom - PLACE_ROOM);
   const above = Math.max(0, trigger.top - PLACE_ROOM);
   pop.style.maxHeight = Math.max(below, above) + 'px';
   const placeAbove = pop.scrollHeight > below && above > below;
   pop.style.maxHeight = (placeAbove ? above : below) + 'px';
-  placeNear(pop, anchor, { side: placeAbove ? 'above' : 'below', align: 'end', within: { left, right } });
+  placeNear(pop, anchor, { side: placeAbove ? 'above' : 'below', align: 'end' });
 }
 
 export interface OverflowPopover {
@@ -33,13 +29,12 @@ export interface OverflowPopover {
 /**
  * Opens `pop` on hover, focus or a click on `trigger`, and closes it 180 ms after the pointer leaves `parts` with focus
  * outside them, when focus leaves them, on a press outside them and on Escape. `parts` are the elements pointer and
- * focus move between without closing it; `content` is the row it stays within.
+ * focus move between without closing it.
  */
 export function overflowPopover(opts: {
   trigger: HTMLElement;
   pop: HTMLElement;
   parts: readonly HTMLElement[];
-  content: () => Element;
   signal: AbortSignal;
 }): OverflowPopover {
   const { trigger, pop, parts, signal } = opts;
@@ -55,7 +50,7 @@ export function overflowPopover(opts: {
     clearTimeout(hideTimer);
     pop.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
-    placeOverflowPopover(pop, trigger, opts.content());
+    placeOverflowPopover(pop, trigger);
   };
   const hideSoon = (): void => {
     clearTimeout(hideTimer);
@@ -70,7 +65,7 @@ export function overflowPopover(opts: {
   trigger.addEventListener('click', show, { signal });
   dismissable(doc, signal, {
     box: () => (pop.hidden ? null : pop), trigger: () => trigger, close: hide,
-    follow: () => placeOverflowPopover(pop, trigger, opts.content()),
+    follow: () => placeOverflowPopover(pop, trigger),
   });
   signal.addEventListener('abort', () => clearTimeout(hideTimer), { once: true });
   return {

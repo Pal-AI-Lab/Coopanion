@@ -141,33 +141,12 @@ it('narrows the gap between tabs that do not fit before they wrap, down to a lim
 });
 
 
-it.each([
-  { bounds: [200, 900], trigger: [850, 890], expected: [530, 360] },
-  { bounds: [200, 900], trigger: [210, 250], expected: [200, 360] },
-  { bounds: [200, 450], trigger: [400, 440], expected: [200, 250] },
-  { bounds: [200, 900], trigger: [890, 930], expected: [540, 360] },
-])('keeps overflow within its content edges: %j', ({ bounds, trigger, expected }) => {
-  const content = document.createElement('div');
-  const anchor = document.createElement('button');
-  const pop = document.createElement('div');
-  content.getBoundingClientRect = () => ({ left: bounds[0], right: bounds[1] });
-  anchor.getBoundingClientRect = () => ({ left: trigger[0], right: trigger[1], top: 80, bottom: 100 });
-  Object.defineProperty(pop, 'offsetWidth', { get: () => parseFloat(pop.style.maxWidth) });
-  pop.getBoundingClientRect = () => ({ width: parseFloat(pop.style.maxWidth) });
-  placeOverflowPopover(pop, anchor, content);
-  expect([parseFloat(pop.style.left), parseFloat(pop.style.maxWidth)]).toEqual(expected);
-  expect(parseFloat(pop.style.left) + pop.offsetWidth).toBeLessThanOrEqual(bounds[1]);
-  expect(parseFloat(pop.style.left)).toBeGreaterThanOrEqual(bounds[0]);
-});
-
-
 it.each([{ top: 100, bottom: 122, above: false }, { top: 680, bottom: 702, above: true }])('fits tall overflow beside its trigger: %j', ({top, bottom, above}) => {
-  const content = document.createElement('div'), anchor = document.createElement('button'), pop = document.createElement('div');
-  content.getBoundingClientRect = () => ({left: 200, right: 900});
+  const anchor = document.createElement('button'), pop = document.createElement('div');
   anchor.getBoundingClientRect = () => ({left: 850, right: 880, top, bottom});
   Object.defineProperty(pop, 'scrollHeight', {get: () => 1200});
   pop.getBoundingClientRect = () => ({width: 360, height: parseFloat(pop.style.maxHeight)});
-  placeOverflowPopover(pop, anchor, content);
+  placeOverflowPopover(pop, anchor);
   const y = parseFloat(pop.style.top), height = parseFloat(pop.style.maxHeight);
   expect(y).toBeGreaterThanOrEqual(8);
   expect(y + height).toBeLessThanOrEqual(innerHeight - 8);
@@ -177,12 +156,11 @@ it.each([{ top: 100, bottom: 122, above: false }, { top: 680, bottom: 702, above
 
 
 it('accounts for popup width after the height limit adds a scrollbar', () => {
-  const content = document.createElement('div'), anchor = document.createElement('button'), pop = document.createElement('div');
-  content.getBoundingClientRect = () => ({left: 200, right: 900});
+  const anchor = document.createElement('button'), pop = document.createElement('div');
   anchor.getBoundingClientRect = () => ({left: 860, right: 900, top: 80, bottom: 100});
   Object.defineProperty(pop, 'scrollHeight', {get: () => 1200});
   pop.getBoundingClientRect = () => ({width: pop.style.maxHeight ? 220 : 200, height: 200});
-  placeOverflowPopover(pop, anchor, content);
+  placeOverflowPopover(pop, anchor);
   expect(parseFloat(pop.style.left) + pop.getBoundingClientRect().width).toBe(900);
 });
 

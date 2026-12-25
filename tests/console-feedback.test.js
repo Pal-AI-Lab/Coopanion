@@ -155,9 +155,9 @@ it('dismisses a detail panel fallback when the panel closes but its parent page 
   expect(document.querySelector('.toast.bad')).toBeNull();
 });
 
-it('keeps market toolbar errors within its content padding and scrollbar gutter', () => {
+it('keeps an error in a pane within its content padding and scrollbar gutter', () => {
   const { report } = setup();
-  const toolbar = document.createElement('div'); toolbar.className = 'extension-toolbar';
+  const toolbar = document.createElement('div'); toolbar.className = 'world-catalog-scroll';
   toolbar.style.paddingRight = '30px';
   const button = document.createElement('button'); toolbar.append(button); document.body.append(toolbar);
   Object.defineProperty(toolbar, 'clientWidth', { configurable: true, value: 580 });

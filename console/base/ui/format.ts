@@ -44,9 +44,14 @@ export function formatMoney(n: number | null | undefined, currency?: string, dec
   return sign + (symbol === code ? code + ' ' : symbol) + digits;
 }
 
+export const DAY_MS = 86_400_000;
+/** The start of a `YYYY-MM-DD` day, in UTC; `dayAt` is the way back. */
+export const dayStart = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+export const dayAt = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
 /** `2026-12-19` as the language writes a day (12/19/2026, 19.12.2026); without its year, 12/19. '—' for no day. */
 export function calendarDay(day: string, year = true): string {
-  const at = Date.parse(`${day}T00:00:00Z`);
+  const at = dayStart(day);
   if (Number.isNaN(at)) return '—';
   return new Intl.DateTimeFormat(LANGUAGE, { month: 'numeric', day: 'numeric', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(at);
 }

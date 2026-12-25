@@ -1083,7 +1083,7 @@
 .liveband .sesscards > .sesscard, .sessmore { flex: none; }
 .sessmore { display: inline-flex; }
 .sessmore-btn { font-weight: 600; }
-.sesspop { width: max-content; overflow: auto; position: fixed; z-index: var(--z-popover); display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
+.sesspop { width: max-content; max-width: 360px; overflow: auto; position: fixed; z-index: var(--z-popover); display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
 .sesspop > .sesscard { justify-content: flex-start; white-space: normal; overflow-wrap: anywhere; }
 .sesspop > .sesscard > span:last-child { min-width: 0; }
 /* What gives way when the line is full is chosen in live/index.ts (fitRow). */
@@ -1607,7 +1607,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .page-badge-row > .pill { flex: none; white-space: nowrap; }
 .page-badge-row > .pill, .page-badge-pop > .pill { line-height: 1.3; }
 .page-badge-more { cursor: pointer; }
-.page-badge-pop { position: fixed; z-index: var(--z-popover); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: max-content; overflow: auto; padding: 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
+.page-badge-pop { position: fixed; z-index: var(--z-popover); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: max-content; max-width: 360px; overflow: auto; padding: 10px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
 .page-badge-pop > .pill { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
 
 /* Shared library entries retain their geometry beneath the catalog overlay. */
