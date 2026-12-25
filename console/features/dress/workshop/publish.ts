@@ -5,9 +5,9 @@ import { TAG_LIMITS, WORKSHOP_TAGS, tagsIn, type TagGroup, type WorkshopTag } fr
 import type { PageContext } from '../../../base/page.ts';
 import { fold, resize } from '../../../base/motion.ts';
 import { normalizeImage } from '../../../base/ui/images.ts';
-import { listProblem } from '../../../base/ui/problem.ts';
-import { S as COMMON } from '../../../base/ui/strings.ts';
-import { messageOf, picture, size, type Kit } from './parts.ts';
+import { readFeedback } from '../../../base/ui/problem.ts';
+import { errText } from '../../../../shared/ui/errors.ts';
+import { nothing, picture, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
 type Picked = Exclude<TagGroup, 'feature'>;
@@ -26,17 +26,19 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
   signal.addEventListener('abort', () => guard.dispose(), { once: true });
   page.addEventListener('input', () => { touched = true; }, { signal });
 
+  const reading = readFeedback(doc, { signal, retry: () => read() });
   async function read(): Promise<void> {
-    page.replaceChildren(ui.h('h1', 'sf-page-title', S.publishNew), ui.placeholder(S.reading));
+    const heading = ui.h('h1', 'sf-page-title', S.publishNew);
+    page.replaceChildren(heading, ui.placeholder(S.reading));
     let packs: PublishPack[], items: WorkshopItem[];
     try {
       [packs, items] = await Promise.all([shop.call<PublishPack[]>('publishable'), shop.call<WorkshopItem[]>('mine')]);
     } catch (err) {
-      if (!signal.aborted) page.replaceChildren(ui.h('h1', 'sf-page-title', S.publishNew), listProblem(doc, messageOf(err), COMMON.retry, () => read()));
+      if (reading.failed(err)) page.replaceChildren(heading, reading.el);
       return;
     }
     if (signal.aborted) return;
-    if (!packs.length) { page.replaceChildren(ui.h('h1', 'sf-page-title', S.publishNew), ui.h('p', 'sf-empty', S.noPacks)); return; }
+    if (!packs.length) { page.replaceChildren(heading, nothing(kit, S.noPacks)); return; }
     /** `to`: the item to update, null for a new one; left out, the one the pack was published as, unless it was taken down on Steam. */
     const draw = (id: string, to?: string | null) => {
       const pack = packs.find((p) => p.id === id) ?? packs[0]!;
@@ -89,7 +91,7 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
         cover = `data:${image.mime};base64,${image.base64}`;
         touched = true;
         drawCard(); check();
-      } catch (err) { ui.toast(messageOf(err), 'bad'); }
+      } catch (err) { kit.problem(pickCover, errText(err)); }
     }, { signal });
     const pickCover = ui.button(S.changeCover, { size: 'sm', onClick: () => file.click() });
 
@@ -109,7 +111,7 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
       });
       const draw = () => {
         const full = max > 1 && tagsIn(g, [...tags]).length >= max;
-        for (const { b, tag } of buttons) { b.setAttribute('aria-pressed', String(tags.has(tag))); b.disabled = full && !tags.has(tag); }
+        for (const { b, tag } of buttons) { b.setAttribute('aria-pressed', String(tags.has(tag))); b.disabled = full && !tags.has(tag); b.title = b.disabled ? S.pickTags(min, max) : ''; }
       };
       draw();
       row.append(...buttons.map(({ b }) => b));
@@ -117,18 +119,17 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
       return box;
     };
 
-    const problem = ui.msgline('', true);
-    problem.hidden = true;
+    const missing = ui.h('p', 'ws-note');
+    missing.hidden = true;
     let told = '';
     /** The line over the button opens and closes with its words, so the button is not thrown about. */
-    const tell = (words: string, bad = false) => {
+    const tell = (words: string) => {
       const was = told;
       told = words;
-      if (!words) { if (was) fold(problem, false); return; }
-      const write = () => { problem.textContent = words; problem.classList.toggle('bad', bad); };
-      if (was) { resize(problem, write); return; }
-      write();
-      if (problem.isConnected) fold(problem, true); else problem.hidden = false;
+      if (!words) { if (was) fold(missing, false); return; }
+      if (was) { resize(missing, () => { missing.textContent = words; }); return; }
+      missing.textContent = words;
+      if (missing.isConnected) fold(missing, true); else missing.hidden = false;
     };
     const send = ui.button(item ? S.sendUpdate : S.send, { variant: 'primary', onClick: () => void submit() });
     /** What is still missing; the World checks again. */
@@ -151,33 +152,33 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
       } catch (err) {
         if (signal.aborted) return;
         check();
-        tell(messageOf(err), true);
+        kit.problem(send, errText(err));
         return;
       }
       touched = false;
       sent();
     }
 
-    const notes = ui.h('ul', 'field-note ws-notes');
+    const notes = ui.h('ul', 'ws-note');
     notes.append(...pack.notes.map((line) => ui.h('li', null, line)));
     const left = ui.h('div', 'ws-form-fields'), right = ui.h('aside', 'ws-form-side'), layout = ui.h('div', 'ws-form-layout');
-    const terms = ui.h('p', 'field-note'), link = ui.h('a', null, S.agreement);
+    const terms = ui.h('p', 'ws-note ws-terms'), link = ui.h('a', null, S.agreement);
     link.href = AGREEMENT; link.target = '_blank'; link.rel = 'noreferrer';
     terms.append(`${S.terms} `, link);
     left.append(
       ui.field(S.pack, which),
-      ...(items.length ? [ui.field(S.target, target)] : []),
       ...(pack.notes.length ? [notes] : []),
+      ...(items.length ? [ui.field(S.target, target)] : []),
       ui.field(S.title, title), ui.field(S.description, description),
       group('character'), group('style'), group('source'), group('theme'), group('rating'),
-      ...(pack.features.length ? [ui.h('p', 'field-note', S.autoTags(tagsIn('feature', pack.features).map((t) => S.tags[t])))] : []),
+      ...(pack.features.length ? [ui.h('p', 'ws-note', S.autoTags(tagsIn('feature', pack.features).map((t) => S.tags[t])))] : []),
       ui.field(S.visibility, visibility),
       ...(item ? [ui.field(S.changeNote, note)] : []),
-      terms, problem, send,
+      terms, missing, send,
     );
     const preview = ui.h('div', 'fieldrow');
     preview.append(ui.h('span', 'fieldlabel', S.preview), card);
-    right.append(preview, pickCover, file, ui.h('p', 'field-note', S.packSize(size(pack.bytes))));
+    right.append(preview, pickCover, file, ui.h('p', 'ws-note', S.packSize(ui.fmt.bytes(pack.bytes))));
     layout.append(left, right);
     drawCard(); check();
     return [ui.h('h1', 'sf-page-title', item ? S.updateTitle(item.title) : S.publishNew), layout];

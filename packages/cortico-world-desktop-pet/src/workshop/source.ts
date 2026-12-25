@@ -1,7 +1,7 @@
 /**
  * What the desktop-pet World needs from a Workshop: finding figure packs others published, subscribing to them,
  * and publishing one. The embedding app lends it (`DesktopPetAssembly.workshop`); without one the settings window has
- * no Workshop. The Steam build's is to be built on steamworks.js (docs/STEAM.md); `scripts/fake-workshop.ts` is a
+ * no Workshop. The Steam build has none yet (docs/STEAM.md); `scripts/fake-workshop.ts` is a
  * stand-in with made-up items for development and tests.
  *
  * A method rejects with a sentence for the person when the Workshop cannot be reached or refuses. This module holds

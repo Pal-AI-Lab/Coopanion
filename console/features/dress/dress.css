@@ -14,9 +14,10 @@
 .ws-card .sf-tile-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;padding:10px 10px 10px 12px}
 .ws-card .sf-lockup-text{display:contents}
 .ws-card .sf-lockup-name{grid-column:1/-1}
-.ws-act.extension-get{--spinner:32px;position:static;flex:none;width:32px;height:32px;margin:0;pointer-events:auto}
-.ws-act .icon{width:16px;height:16px}
-.ws-act[data-act=wear],.ws-act[data-act=wear]:hover{background:var(--accent);color:var(--on-fill)}
+.ws-act.extension-get{--spinner:36px;position:static;flex:none;margin:0;pointer-events:auto}
+:is(.ws-card,.sf-lockup) .ws-act{--spinner:32px;width:32px;height:32px}
+:is(.ws-card,.sf-lockup) .ws-act .icon{width:16px;height:16px}
+.ws-act[data-act=wear],.ws-act[data-act=wear]:hover:not(:disabled){background:var(--accent);color:var(--on-fill)}
 .ws-act[data-act=failed],.ws-act[data-act=failed]:hover:not(:disabled){background:color-mix(in srgb,var(--danger) 8%,transparent);color:var(--danger)}
 .sf-lockup>.ws-act{margin-left:auto}
 /* How far a download is: the spinner's ring, filled that far */
@@ -60,6 +61,7 @@
 .ws-tech-tabs>.segwrap{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
 .ws-tech-tabs>.sf-edge-arrow{height:32px;margin-top:-16px}
 .ws-tech-frame{padding:8px 16px;border:1px solid var(--line);border-radius:var(--radius-lg)}
+.ws-detail .ws-tech-frame>.kvtable{margin:0}
 .ws-tech-frame>ul{margin:0;padding:0;list-style:none;font-size:var(--text-detail);line-height:1.65;color:var(--ink)}
 .ws-tech-frame li{padding:4px 0;overflow-wrap:anywhere}
 
@@ -77,8 +79,10 @@
 .ws-form-fields>.btn{margin-top:12px}
 .ws-form-side{position:sticky;top:0;display:grid;gap:10px;justify-items:start}
 .ws-form-side>.fieldrow{width:100%}
-.ws-form-side>.field-note{margin:0}
-.ws-notes{padding-left:0}
+.ws-note{margin:6px 0 0;padding:0;list-style:none;font-size:var(--text-detail);line-height:1.5;color:var(--ink-dim)}
+.ws-terms{margin-top:16px}
+/* its words stand under the picture's left edge */
+.ws-form-side>.btn{margin-left:-12px}
 .ws-pick{min-width:0;padding:0;border:0}
 .ws-pick>legend{padding:0}
 .ws-pick>.world-catalog-categories{flex-wrap:wrap}

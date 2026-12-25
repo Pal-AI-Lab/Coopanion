@@ -78,7 +78,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `다운로드하여 보기(${of})`,
   total: (n: number) => `꾸미기 ${n}개`,
   uploading: (name: string) => `‘${name}’ 업로드 중`,
-  uploaded: (name: string) => `‘${name}’ 게시됨.`,
+  needsAgreement: (name: string) => `‘${name}’ 업로드됨. Steam 창작마당 약관에 동의해야 다른 사람에게 보입니다.`,
   uploadFailed: (name: string) => `‘${name}’ 게시에 실패했습니다.`,
   pickTags: (min: number, max: number) => (max === 1 ? '1개 선택' : min ? `${min}~${max}개 선택` : `최대 ${max}개, 선택 사항`),
   lacks: (what: string[]) => `더 필요한 항목: ${what.join(', ')}`,

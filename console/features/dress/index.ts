@@ -14,7 +14,6 @@ import { intro } from '../intro.ts';
 import { mountMine } from './mine.ts';
 import { S } from './strings.ts';
 import { mountWorkshop, type WorkshopView } from './workshop/index.ts';
-import { messageOf } from './workshop/parts.ts';
 import { PET_PAGE } from './workshop/shop.ts';
 
 /** How often the open page reads the theme record, one local request each time. */
@@ -51,7 +50,7 @@ async function mount(ctx: PageContext): Promise<void> {
     tabs.setValue(inWorkshop ? 'workshop' : 'mine');
     mineBox.hidden = inWorkshop;
     shopBox.hidden = !inWorkshop;
-    if (inWorkshop) workshop ??= mountWorkshop(ctx, shopBox, tabs.el);
+    if (inWorkshop) workshop ??= mountWorkshop(ctx, shopBox, tabs);
     workshop?.show(inWorkshop ? router.route.query : null);
   };
   ctx.lifecycle.own(router.onChange(show));

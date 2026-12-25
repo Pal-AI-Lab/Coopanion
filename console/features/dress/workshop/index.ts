@@ -6,6 +6,8 @@
 import { pageSheet } from '../../../advanced/features/extensions/storefront/sheet.ts';
 import type { PageContext } from '../../../base/page.ts';
 import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
+import type { PageTabs } from '../../../base/ui/page-tabs.ts';
+import { actionProblem } from '../../../base/ui/problem.ts';
 import { browse } from './browse.ts';
 import { detail } from './detail.ts';
 import { discover } from './discover.ts';
@@ -25,13 +27,13 @@ export interface WorkshopView {
   show(query: Record<string, string> | null): void;
 }
 
-export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, box: HTMLElement, tabs: HTMLElement): WorkshopView {
+export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, box: HTMLElement, tabs: PageTabs): WorkshopView {
   const { ui, signal, router } = ctx, doc = box.ownerDocument;
   const shop = createShop(ctx.lifecycle);
   const go = (query: Record<string, string>) => router.navigate(['dress', 'workshop'], query);
   /** The address without the sheet over the section. */
   const under = () => { const { item: _, publish: __, ...rest } = router.route.query; return rest; };
-  const kit: Kit = { ui, signal, shop, open: (id) => go({ ...under(), item: id }), browse: (query) => go({ section: 'all', ...query }) };
+  const kit: Kit = { ui, signal, shop, problem: actionProblem(ui, doc, signal), open: (id) => go({ ...under(), item: id }), browse: (query) => go({ section: 'all', ...query }) };
   const publish = (pack: string) => go({ ...under(), publish: pack });
 
   const nav = ui.h('nav', 'sf-nav');
@@ -45,7 +47,8 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
     buttons.set(id, button);
     nav.append(button);
   }
-  tabs.append(nav);
+  tabs.el.append(nav);
+  tabs.giveWay(4, '.sf-nav-item');
 
   const stage = ui.h('div', 'sf-stage');
   const boxes: Record<Section, HTMLElement> = {
@@ -62,13 +65,14 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
   const sheet = pageSheet(doc, signal, box, 'ws-sheet', { onBack: () => go(under()) });
   /** What the sheet shows, and what ends it. */
   let over: { key: string; el: HTMLElement; end(): void } | null = null;
-  const cover = (key: string | null, make: (signal: AbortSignal) => HTMLElement) => {
+  const cover = (key: string | null, make: (kit: Kit) => HTMLElement) => {
     if (over?.key === key) return;
     over?.end();
     over = null;
     if (key === null) { sheet.close(); return; }
     const life = new AbortController();
-    const el = make(AbortSignal.any([signal, life.signal]));
+    const until = AbortSignal.any([signal, life.signal]);
+    const el = make({ ...kit, signal: until, problem: actionProblem(ui, doc, until) });
     over = { key, el, end: () => life.abort() };
     sheet.open(el);
   };
@@ -88,8 +92,8 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
       front = section;
       lists[section].show(query, entered);
       const { item, publish: pack } = query;
-      if (item) cover(`item ${item}`, (life) => detail({ ...kit, signal: life }, item));
-      else if (pack !== undefined) cover(`publish ${pack}`, (life) => publishForm({ ...kit, signal: life }, pack, router, () => go({ section: 'mine' })));
+      if (item) cover(`item ${item}`, (own) => detail(own, item));
+      else if (pack !== undefined) cover(`publish ${pack}`, (own) => publishForm(own, pack, router, () => go({ section: 'mine' })));
       else cover(null, () => box);
     },
   };

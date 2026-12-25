@@ -78,7 +78,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `ダウンロードして見る（${of}）`,
   total: (n: number) => `${n} 件`,
   uploading: (name: string) => `「${name}」をアップロード中`,
-  uploaded: (name: string) => `「${name}」を公開しました。`,
+  needsAgreement: (name: string) => `「${name}」をアップロードしました。Steam ワークショップの規約に同意すると、ほかの人にも表示されます。`,
   uploadFailed: (name: string) => `「${name}」を公開できませんでした。`,
   pickTags: (min: number, max: number) => (max === 1 ? '1 つ選択' : min ? `${min}～${max} つ選択` : `${max} つまで、省略可`),
   lacks: (what: string[]) => `あと必要なもの：${what.join('、')}`,

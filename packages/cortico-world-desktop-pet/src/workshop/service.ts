@@ -59,6 +59,8 @@ export class WorkshopService {
   /** Items unsubscribed in this run: Steam deletes their files once the app has quit. */
   private readonly dropped = new Set<string>();
   private publishing: WorkshopPublishing | null = null;
+  /** What `publishing` uploads, kept so that a failed upload can be tried again. */
+  private draft: PublishDraft | null = null;
   private saved: Saved | null = null;
 
   constructor(private readonly opts: WorkshopServiceOptions) {}
@@ -224,6 +226,7 @@ export class WorkshopService {
 
     const state: WorkshopPublishing = { title, state: 'uploading', share: 0 };
     this.publishing = state;
+    this.draft = draft;
     void (async () => {
       const dir = await mkdtemp(join(tmpdir(), 'figure-publish-'));
       try {
@@ -247,9 +250,14 @@ export class WorkshopService {
     })();
   }
 
+  /** Uploads again what failed. */
+  async retryPublishing(): Promise<void> {
+    if (this.publishing?.state === 'failed' && this.draft) await this.publish(this.draft);
+  }
+
   /** The person has read how the last upload ended. */
   dismissPublishing(): void {
-    if (this.publishing?.state !== 'uploading') this.publishing = null;
+    if (this.publishing?.state !== 'uploading') this.publishing = this.draft = null;
   }
 
   /* ---------- what is remembered ---------- */

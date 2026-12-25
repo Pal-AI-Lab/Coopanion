@@ -8,9 +8,9 @@ import { edgeArrows } from '../../../advanced/features/extensions/storefront/edg
 import { S as MARKET } from '../../../advanced/features/extensions/strings.ts';
 import { fold, motionLevel, resize } from '../../../base/motion.ts';
 import { icon } from '../../../base/ui/icons.ts';
-import { listProblem } from '../../../base/ui/problem.ts';
-import { S as COMMON } from '../../../base/ui/strings.ts';
-import { date, itemButton, messageOf, number, picture, size, type Kit } from './parts.ts';
+import { readFeedback } from '../../../base/ui/problem.ts';
+import { errText } from '../../../../shared/ui/errors.ts';
+import { day, itemButton, picture, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
 /** A pack not on this computer is downloaded to be read: above this size, or when Steam does not say, a button asks first. */
@@ -21,18 +21,20 @@ const plain = (text: string): string => text.replace(/\[\/?(?:b|i|u|strike|spoil
 
 export function detail(kit: Kit, id: string): HTMLElement {
   const { ui, signal, shop } = kit, doc = ui.h('div').ownerDocument;
-  const page = ui.h('article', 'extension-detail extension-detail-page ws-detail');
+  const page = ui.h('article', 'extension-detail extension-detail-page ws-detail'), box = ui.h('div');
+  const reading = readFeedback(doc, { signal, body: page, retry: () => read() });
+  box.append(reading.el, page);
   async function read(): Promise<void> {
     page.replaceChildren(ui.h('span', 'sf-bone ws-bone'));
     try {
       const item = await shop.call<WorkshopItem>('item', { id });
-      if (!signal.aborted) page.replaceChildren(...drawn(kit, item));
-    } catch (err) {
-      if (!signal.aborted) page.replaceChildren(listProblem(doc, messageOf(err), COMMON.retry, () => read()));
-    }
+      if (signal.aborted) return;
+      page.replaceChildren(...drawn(kit, item));
+      reading.ok();
+    } catch (err) { reading.failed(err); }
   }
   void read();
-  return page;
+  return box;
 }
 
 function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
@@ -54,17 +56,17 @@ function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
     const worn = shop.status.items[item.id]?.worn;
     if (worn && !await ui.confirm({ title: S.unsubscribeTitle(item.title), body: S.unsubscribeBody })) return;
     leave.disabled = true;
-    await shop.act('unsubscribe', { id: item.id }).catch((err) => { if (!signal.aborted) ui.toast(messageOf(err), 'bad'); });
+    await shop.act('unsubscribe', { id: item.id }).catch((err) => { kit.problem(leave, errText(err)); });
     leave.disabled = false;
   }
 
   const votes = item.votesUp + item.votesDown;
   const facts: Array<[label: string, value: string, sub?: string]> = [
-    [S.subscribersLabel, number(item.subscribers)],
-    votes ? [S.votes, `${Math.round(item.votesUp / votes * 100)}%`, S.votesCount(number(votes))] : [S.votes, '—', S.noVotes],
-    ...(item.bytes === null ? [] : [[S.size, size(item.bytes)] as [string, string]]),
-    [S.updated, date(item.updated)],
-    [S.published, date(item.created)],
+    [S.subscribersLabel, ui.fmt.count(item.subscribers)],
+    votes ? [S.votes, ui.fmt.percent(item.votesUp / votes), S.votesCount(ui.fmt.count(votes))] : [S.votes, '—', S.noVotes],
+    ...(item.bytes === null ? [] : [[S.size, ui.fmt.bytes(item.bytes)] as [string, string]]),
+    [S.updated, day(item.updated)],
+    [S.published, day(item.created)],
   ];
   const strip = ui.h('dl', 'extension-page-facts');
   for (const [label, value, sub] of facts) {
@@ -83,7 +85,7 @@ function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
     row.append(chip);
   }
   tags.append(row);
-  edgeArrows(row, tags, signal, () => row.clientWidth * .8);
+  edgeArrows(row, tags, signal);
   const tech = technical(kit, item);
 
   let failed = false;
@@ -93,7 +95,7 @@ function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
     leave.hidden = !at;
     const was = failed;
     failed = at?.state === 'failed';
-    if (failed) problem.textContent = at!.problem ?? S.failed;
+    if (failed) { problem.textContent = S.failed; problem.title = at!.problem ?? ''; }
     if (failed !== was) { if (head.isConnected) fold(problem, failed); else problem.hidden = !failed; }
   });
   const description = plain(item.description);
@@ -134,13 +136,14 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
   box.append(head, body);
   /** What comes in eases the section to its height. */
   const swap = (change: () => void, ...arriving: HTMLElement[]) => resize(box, change, { duration: cssMs(box, '--motion-slow', 280), arriving });
+  const reading = readFeedback(box.ownerDocument, { signal, retry: () => read() });
   async function read(): Promise<void> {
     swap(() => body.replaceChildren(ui.placeholder(S.reading)));
     try {
       const info = await shop.call<PackInfo>('info', { id: item.id });
       if (!signal.aborted) draw(info);
     } catch (err) {
-      if (!signal.aborted) swap(() => body.replaceChildren(listProblem(box.ownerDocument, messageOf(err), COMMON.retry, () => read())));
+      if (!signal.aborted) swap(() => { reading.failed(err); body.replaceChildren(reading.el); });
     }
   }
   function draw(info: PackInfo): void {
@@ -162,7 +165,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
     const strip = ui.h('div', 'extension-strip ws-tech-tabs');
     tabs.el.classList.add('extension-strip-list');
     strip.append(tabs.el);
-    edgeArrows(tabs.el, strip, signal, () => tabs.el.clientWidth * .8);
+    edgeArrows(tabs.el, strip, signal);
     show(0);
     frame.append(...parts.map(({ el }) => el));
     note.title = `${S.techNote} ${S.chars(info.chars)}`;
@@ -172,7 +175,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
   }
   const here = shop.status.items[item.id]?.state === 'ready';
   if (here || (item.bytes !== null && item.bytes <= READ_UNASKED)) void read();
-  else body.replaceChildren(ui.button(item.bytes === null ? S.readUnknown : S.readSize(size(item.bytes)), { size: 'sm', onClick: () => void read() }));
+  else body.replaceChildren(ui.button(item.bytes === null ? S.readUnknown : S.readSize(ui.fmt.bytes(item.bytes)), { size: 'sm', onClick: () => void read() }));
   // reading it takes the mark away for the next visit, not from this one
   mark.hidden = true;
   shop.follow(box, () => { if (shop.status.items[item.id]?.changed) mark.hidden = false; });

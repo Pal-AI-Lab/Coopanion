@@ -3,10 +3,9 @@ import type { ShelfKind, WorkshopShelf } from '../../../../packages/cortico-worl
 import type { WorkshopItem } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import { shelfOf } from '../../../advanced/features/extensions/storefront/shelf.ts';
 import { keepScroll } from '../../../base/places.ts';
-import { listProblem } from '../../../base/ui/problem.ts';
-import { S as COMMON } from '../../../base/ui/strings.ts';
+import { readFeedback } from '../../../base/ui/problem.ts';
 import type { Listing } from './index.ts';
-import { cardBones, itemCard, itemRow, messageOf, nothing, number, shortDate, type Kit } from './parts.ts';
+import { cardBones, day, itemCard, itemRow, nothing, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
 const RANKED_ROWS = 3;
@@ -14,13 +13,14 @@ const RANKED_ROWS = 3;
 export function discover(kit: Kit, el: HTMLElement): Listing {
   const { ui, signal, shop } = kit, doc = el.ownerDocument;
   const content = ui.h('div', 'sf-discover-content');
-  el.append(content);
+  const reading = readFeedback(doc, { signal, body: content, retry: () => read() });
+  el.append(reading.el, content);
   const scroll = keepScroll(el, 'workshop:discover', signal);
 
   /** The first shelf's cards are the large ones, with their authors. */
   function card(kind: ShelfKind, item: WorkshopItem): HTMLElement {
-    if (kind === 'trend') return itemCard(kit, item, [item.author.name, S.subscribers(number(item.subscribers))].filter(Boolean).join(' · '));
-    return itemCard(kit, item, kind === 'new' ? shortDate(item.created) : kind === 'updated' ? shortDate(item.updated) : undefined);
+    if (kind === 'trend') return itemCard(kit, item, [item.author.name, S.subscribers(ui.fmt.count(item.subscribers))].filter(Boolean).join(' · '));
+    return itemCard(kit, item, kind === 'new' ? day(item.created, true) : kind === 'updated' ? day(item.updated, true) : undefined);
   }
   function shelf({ kind, tag, items, more: next }: WorkshopShelf): HTMLElement {
     const more = next && (() => kit.browse({ sort: next.sort, ...next.tag ? { tag: next.tag } : {} }));
@@ -41,20 +41,15 @@ export function discover(kit: Kit, el: HTMLElement): Listing {
     return box;
   }
 
-  let reading = 0;
   async function read(): Promise<void> {
-    const mine = ++reading;
     if (!content.childElementCount) content.append(bones('ws-large', 4), bones('ws-small', 6), bones('ws-small', 6));
-    let boxes: HTMLElement[];
     try {
       const { shelves } = await shop.call<{ shelves: WorkshopShelf[] }>('discover');
-      boxes = shelves.length ? shelves.map(shelf) : [nothing(kit, S.noItems)];
-    } catch (err) {
-      boxes = [listProblem(doc, messageOf(err), COMMON.retry, () => read())];
-    }
-    if (mine !== reading || signal.aborted) return;
-    content.replaceChildren(...boxes);
-    scroll.restore();
+      if (signal.aborted) return;
+      content.replaceChildren(...shelves.length ? shelves.map(shelf) : [nothing(kit, S.noItems)]);
+      reading.ok();
+      scroll.restore();
+    } catch (err) { reading.failed(err); }
   }
   let asked = false;
   return { show() { if (!asked) { asked = true; void read(); } } };

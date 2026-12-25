@@ -78,7 +78,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `下載並檢視（${of}）`,
   total: (n: number) => `共 ${n} 個裝扮`,
   uploading: (name: string) => `正在上傳「${name}」`,
-  uploaded: (name: string) => `「${name}」已發佈。`,
+  needsAgreement: (name: string) => `「${name}」已上傳。接受 Steam 工作坊協議以後，別人才能看到它。`,
   uploadFailed: (name: string) => `「${name}」沒有發佈成功。`,
   pickTags: (min: number, max: number) => (max === 1 ? '選 1 個' : min ? `選 ${min}–${max} 個` : `最多 ${max} 個，可不選`),
   lacks: (what: string[]) => `還需要：${what.join('、')}`,

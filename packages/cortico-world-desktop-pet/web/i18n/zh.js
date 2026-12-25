@@ -186,7 +186,7 @@ export default {
   'library.tech': '技术信息',
   'library.techLead': '使用这个形象时，下面的文字会发给 AI，共 {n} 个字符。',
   'library.again': '重试',
-  'unsubscribe.title': '取消订阅「{name}」？',
+  'unsubscribe.title': '取消订阅“{name}”？',
   'unsubscribe.lead': '文件会由 Steam 删除，再次使用需要重新订阅。桌宠正在使用它时会换回 Coo。',
   'unsubscribe.go': '取消订阅',
   'unsubscribe.failed': '取消订阅失败',

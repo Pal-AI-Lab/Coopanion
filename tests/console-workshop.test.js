@@ -147,6 +147,18 @@ describe('the Workshop', () => {
     expect(p.root.querySelector('.extension-active-filters').hidden).toBe(true);
   });
 
+  it('pages through a list, starts a new choice at its first page, and leaves a page that is gone', async () => {
+    const p = await open('#/dress/workshop?section=all&page=9', { 'workshop.browse': ({ page }) => ({ items: page > 3 ? [] : [item(`${page}1`)], total: 120 }) });
+    const pages = () => p.asked('workshop.browse').map((ask) => ask.page);
+    await vi.waitFor(() => expect(p.root.querySelector('.page-of')?.textContent).toBe('3 / 3'));
+    expect(p.find('button', COMMON.nextPage).disabled).toBe(true);
+    p.find('button', COMMON.prevPage).click();
+    await vi.waitFor(() => expect(p.root.querySelector('.page-of')?.textContent).toBe('2 / 3'));
+    p.find('button', S.tags.Robot).click();
+    await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'all', tag: 'Robot' }));
+    expect(pages()).toEqual([9, 3, 2, 1]);
+  });
+
   it('opens the others with a tag from an item\'s page', async () => {
     const p = await open('#/dress/workshop?item=31');
     (await p.see('.ws-detail .extension-tag', S.tags.Girl)).click();
@@ -156,7 +168,7 @@ describe('the Workshop', () => {
   it('says why a list did not come, and reads it again', async () => {
     let down = true;
     const p = await open('#/dress/workshop?section=all', { 'workshop.browse': () => { if (down) throw new Error('offline'); return { items: [item('31')], total: 1 }; } });
-    await vi.waitFor(() => expect(p.root.querySelector('.ws-foot').textContent).toBe(`offline${COMMON.retry}`));
+    await vi.waitFor(() => expect(p.root.querySelector('.sf-all .read-feedback').textContent).toMatch(new RegExp(`offline.*${COMMON.retry}$`)));
     down = false;
     p.find('button', COMMON.retry).click();
     await p.see('.ws-card');

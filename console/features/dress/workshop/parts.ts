@@ -1,10 +1,10 @@
-/** What the Workshop's lists and its detail page share: an item's picture, card and button, the empty list, and numbers in words. */
+/** What the Workshop's lists and its detail page share: an item's picture, card and button, the empty list and days. */
 import type { WorkshopItem } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { hintCut } from '../../../advanced/features/extensions/storefront/shelf.ts';
-import { LANGUAGE } from '../../../base/language.ts';
+import { errText } from '../../../../shared/ui/errors.ts';
+import { calendarDay } from '../../../base/ui/format.ts';
 import { COO_FACE_NAMES, cooFigure, icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
-import { progressRing, ringShare } from '../../../base/ui/ring.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { Shop } from './shop.ts';
 import { S } from './strings.ts';
@@ -13,20 +13,19 @@ export interface Kit {
   ui: WebUi;
   signal: AbortSignal;
   shop: Shop;
+  /** Says beside `anchor` why what it started failed. */
+  problem(anchor: Element, why: string): void;
   /** Shows an item's page. */
   open(id: string): void;
   /** Shows 全部 with this query. */
   browse(query: Record<string, string>): void;
 }
 
-const count = new Intl.NumberFormat(LANGUAGE, { notation: 'compact', maximumFractionDigits: 1 });
-export const number = (n: number): string => count.format(n);
-export const date = (ms: number): string => new Date(ms).toLocaleDateString(LANGUAGE, { year: 'numeric', month: 'short', day: 'numeric' });
-/** For a card, which has little room: this year's days go without the year. */
-export const shortDate = (ms: number): string => new Date(ms).toLocaleDateString(LANGUAGE, { ...new Date(ms).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }, month: 'short', day: 'numeric' });
-export const size = (bytes: number): string => bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${Math.round(bytes / 1048576)} MB`;
-/** What went wrong as a sentence; Core puts the error's class before the World's. */
-export const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err)).replace(/^Error: /, '');
+/** The day of a moment on this computer's clock; this year's without the year when `short`. */
+export function day(ms: number, short = false): string {
+  const at = new Date(ms), two = (n: number) => String(n).padStart(2, '0');
+  return calendarDay(`${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`, !short || at.getFullYear() !== new Date().getFullYear());
+}
 
 export function picture({ ui, signal }: Pick<Kit, 'ui' | 'signal'>, src: string | null, cls: string): HTMLElement {
   const box = ui.h('span', `sf-img ${cls}`);
@@ -46,7 +45,7 @@ const MARKS: Record<Exclude<Act, 'downloading'>, ConsoleIconName> = { subscribe:
  * The item's one round button, the extension market's: 订阅, a ring for how far the download is, 换上, a tick for 使用中,
  * and 重试 after a failure. Its hint says which, and why it failed.
  */
-export function itemButton({ ui, signal, shop }: Kit, item: Pick<WorkshopItem, 'id' | 'title'>): HTMLButtonElement {
+export function itemButton({ ui, signal, shop, problem }: Kit, item: Pick<WorkshopItem, 'id' | 'title'>): HTMLButtonElement {
   const button = ui.h('button', 'extension-get ws-act'), doc = button.ownerDocument;
   button.type = 'button';
   let shown: Act | null = null;
@@ -56,12 +55,16 @@ export function itemButton({ ui, signal, shop }: Kit, item: Pick<WorkshopItem, '
     const share = at?.state === 'downloading' && at.total ? at.done / at.total : null;
     if (act !== shown) {
       shown = button.dataset.act = act;
-      button.replaceChildren(act === 'downloading' ? progressRing(doc) : icon(doc, MARKS[act]));
+      if (act !== 'downloading') button.replaceChildren(icon(doc, MARKS[act]));
       button.classList.toggle('is-working', act === 'downloading');
       button.classList.toggle('is-installed', act === 'worn');
       button.classList.toggle('is-mark', act === 'worn');
     }
-    if (act === 'downloading') ringShare(button.querySelector('svg')!, share);
+    if (act === 'downloading') {
+      const cls = share === null ? 'spinner' : 'ws-share';
+      if (!button.querySelector(`.${cls}`)) button.replaceChildren(ui.h('span', cls));
+      if (share !== null) (button.firstElementChild as HTMLElement).style.setProperty('--ws-share', `${share * 100}%`);
+    }
     const label = act === 'downloading' ? share === null ? S.downloading : S.downloadingShare(Math.floor(share * 100)) : act === 'failed' ? COMMON.retry : S[act];
     button.title = act === 'failed' && at?.problem ? `${label}\n${at.problem}` : label;
     button.setAttribute('aria-label', `${label} · ${item.title}`);
@@ -70,18 +73,18 @@ export function itemButton({ ui, signal, shop }: Kit, item: Pick<WorkshopItem, '
   button.addEventListener('click', () => {
     if (shown === 'downloading' || shown === 'worn') return;
     button.disabled = true;
-    shop.act(shown === 'wear' ? 'wear' : 'subscribe', { id: item.id }).catch((err) => { if (!signal.aborted) ui.toast(messageOf(err), 'bad'); }).finally(draw);
+    shop.act(shown === 'wear' ? 'wear' : 'subscribe', { id: item.id }).catch((err) => problem(button, errText(err))).finally(draw);
   }, { signal });
   shop.follow(button, draw);
   return button;
 }
 
 /** An item in a list: its picture, name and `note`; the whole card opens its page. */
-export function itemCard(kit: Kit, item: WorkshopItem, note = S.subscribers(number(item.subscribers))): HTMLElement {
+export function itemCard(kit: Kit, item: WorkshopItem, note = S.subscribers(kit.ui.fmt.count(item.subscribers))): HTMLElement {
   const { ui, signal } = kit;
   const card = ui.h('article', 'sf-tile ws-card');
   card.dataset.name = item.id;
-  const open = ui.h('button', 'sf-tile-open');
+  const open = ui.h('button', 'card-open sf-tile-open');
   open.type = 'button';
   open.setAttribute('aria-label', item.title);
   open.addEventListener('click', () => kit.open(item.id), { signal });
@@ -102,7 +105,7 @@ export function itemRow(kit: Kit, item: WorkshopItem, rank: number): HTMLElement
   const main = ui.h('button', 'sf-lockup-main'), text = ui.h('span', 'sf-lockup-text');
   main.type = 'button';
   main.addEventListener('click', () => kit.open(item.id), { signal });
-  text.append(ui.h('span', 'sf-lockup-name', item.title), ui.h('span', 'sf-lockup-sub', S.subscribers(number(item.subscribers))));
+  text.append(ui.h('span', 'sf-lockup-name', item.title), ui.h('span', 'sf-lockup-sub', S.subscribers(ui.fmt.count(item.subscribers))));
   main.append(ui.h('span', 'sf-lockup-rank', String(rank)), picture(kit, item.preview, 'ws-row-img'), text);
   row.append(main, itemButton(kit, item));
   return row;

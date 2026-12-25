@@ -1,5 +1,6 @@
 /** The Workshop as this page sees it: the World's `workshop.*` methods, and how the subscribed items stand. */
 import type { WorkshopStatus } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
+import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import { invokePanel } from '../../../base/api.ts';
 import type { PageLifecycle } from '../../../base/page.ts';
 
@@ -24,7 +25,11 @@ export function createShop(lifecycle: PageLifecycle): Shop {
   /** Counts the starts and ends of `act`: a state read across one may be from before it. */
   let acts = 0;
   const followers = new Map<HTMLElement, { draw: () => void; seen: boolean }>();
-  const call = <T>(method: string, arg: unknown = {}) => invokePanel<T>(PET_PAGE, 'pet', `workshop.${method}`, [arg], { signal });
+  async function call<T>(method: string, arg: unknown = {}): Promise<T> {
+    try { return await invokePanel<T>(PET_PAGE, 'pet', `workshop.${method}`, [arg], { signal }); }
+    // Core puts the error's class before the World's sentence
+    catch (err) { throw isAbort(err) ? err : new Error(errText(err).replace(/^Error: /, '')); }
+  }
   const take = (next: WorkshopStatus) => {
     const same = known && JSON.stringify(next) === JSON.stringify(status);
     status = next;

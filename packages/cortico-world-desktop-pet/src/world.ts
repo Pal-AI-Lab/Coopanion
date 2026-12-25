@@ -2861,6 +2861,7 @@ export class DesktopPetWorld implements World {
       }
       case 'publishable': return workshop.publishable();
       case 'publish': await workshop.publish(raw as unknown as PublishDraft); return workshop.status();
+      case 'retryPublishing': await workshop.retryPublishing(); return workshop.status();
       case 'dismissPublishing': workshop.dismissPublishing(); return workshop.status();
     }
     throw new Error(this.ui.console.unknownMethod(`pet.workshop.${method}`));

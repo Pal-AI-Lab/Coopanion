@@ -245,12 +245,17 @@ describe('publishing a pack', () => {
     expect(shop.published).toEqual([]);
   });
 
-  it('keeps why an upload failed until the person has read it', async () => {
+  it('keeps why an upload failed until it is tried again or the person has read it', async () => {
     const { shop, s } = setUp();
-    shop.publish = () => Promise.reject(new Error('no quota'));
+    const failing = () => vi.waitFor(async () => expect((await s.status()).publishing).toMatchObject({ title: 'Robot', state: 'failed', problem: 'no quota' }));
+    const publish = shop.publish = vi.fn(() => Promise.reject(new Error('no quota')));
     await s.publish(draft);
-    await vi.waitFor(async () => expect((await s.status()).publishing).toMatchObject({ state: 'failed', problem: 'no quota' }));
+    await failing();
+    await s.retryPublishing();
+    await failing();
+    expect(publish).toHaveBeenCalledTimes(2);
     s.dismissPublishing();
+    await s.retryPublishing();
     expect((await s.status()).publishing).toBeNull();
   });
 });

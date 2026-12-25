@@ -1,22 +1,22 @@
 /**
  * 全部: every item, by kind of character along the top, the other tags at the side, and a search; what is picked stands over
- * the list, as in the extension market. One tag of a group at a
- * time: Steam can be asked for either of two (`AddRequiredTagGroup`), steamworks.js cannot. The features are asked for
- * together. What is picked is in the address, so coming back finds it. The next page is read as the end of the list
- * comes into view.
+ * the list and pages below it, as in the extension market. One tag of a group at a time, the features asked for together.
+ * What is picked and the page are in the address, so coming back finds them.
  */
 import type { WorkshopBrowse, WorkshopListing } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
 import { WORKSHOP_PAGE, type WorkshopSort } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import { WORKSHOP_TAGS, TAG_GROUPS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
 import { edgeArrows } from '../../../advanced/features/extensions/storefront/edges.ts';
 import { S as MARKET } from '../../../advanced/features/extensions/strings.ts';
+import { pageStep } from '../../../../shared/ui/page-step.ts';
 import { fold, resize } from '../../../base/motion.ts';
 import { keepScroll } from '../../../base/places.ts';
+import { atWidth } from '../../../base/ui/fit-row.ts';
 import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
-import { listProblem } from '../../../base/ui/problem.ts';
+import { readFeedback } from '../../../base/ui/problem.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { Listing } from './index.ts';
-import { cardBones, itemCard, messageOf, nothing, shortDate, type Kit } from './parts.ts';
+import { cardBones, day, itemCard, nothing, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
 type Query = Record<string, string>;
@@ -24,15 +24,14 @@ const SIDE_GROUPS: readonly TagGroup[] = ['style', 'source', 'theme', 'feature']
 const SORTS: readonly WorkshopSort[] = ['trend', 'subscribed', 'rating', 'newest', 'updated'];
 /** How long after the last key a search is asked for. */
 const TYPING_MS = 350;
-/** How far from the end of the list the next page is read, in pixels. */
-const AHEAD = 600;
 
 /** `go` puts a new query in the address, which comes back through `show`. */
 export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): Listing {
   const { ui, signal, shop } = kit, doc = el.ownerDocument, win = doc.defaultView!;
   let query: Query = {}, tags: WorkshopTag[] = [], sorts: string[] = [];
+  /** Another choice starts at its first page. */
   const change = (next: Partial<Record<string, string | null>>) => {
-    const merged = { ...query, ...next };
+    const merged: Record<string, string | null | undefined> = { ...query, page: null, ...next };
     go(Object.fromEntries(Object.entries(merged).filter((e): e is [string, string] => !!e[1])));
   };
   const toggle = (group: TagGroup, tag: WorkshopTag) => {
@@ -59,13 +58,18 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   sort.setAttribute('aria-label', S.sort);
   sort.addEventListener('change', () => change({ sort: sort.value }), { signal });
   const again = tool('refresh', S.refresh, () => void refresh());
+  // beside the list the filters start open; over it, where the page is narrow (console/styles.css .is-narrow), folded
+  const narrow = atWidth(el.closest<HTMLElement>('.dress-workshop') ?? el, signal, 720, () => layFilters());
+  const layFilters = () => {
+    body.classList.toggle('is-narrow', narrow());
+    side.hidden = narrow();
+    aside.setAttribute('aria-expanded', String(!narrow()));
+  };
   const aside = tool('sidebar', MARKET.filterSidebar, () => {
-    const open = aside.getAttribute('aria-expanded') !== 'true';
-    // under this width the filters stand over the list (console/styles.css .world-catalog-body)
-    fold(side, open, { axis: win.matchMedia?.('(max-width: 760px)').matches ? 'y' : 'x' });
+    const open = side.hidden;
+    fold(side, open, { axis: narrow() ? 'y' : 'x' });
     aside.setAttribute('aria-expanded', String(open));
   });
-  aside.setAttribute('aria-expanded', 'true');
   toolbar.append(search, sort, aside, again);
 
   const chips = ui.h('div', 'world-catalog-categories'), bar = ui.h('div', 'extension-strip world-catalog-chipbar');
@@ -73,7 +77,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   chips.setAttribute('role', 'group');
   chips.setAttribute('aria-label', S.groups.character);
   bar.append(chips);
-  edgeArrows(chips, bar, signal, () => chips.clientWidth * .8);
+  edgeArrows(chips, bar, signal);
   const side = ui.h('aside', 'world-catalog-filters'), sideTags = ui.h('div');
   const standing = ui.segmented([{ value: '', label: S.everything }, { value: 'yes', label: S.isSubscribed }, { value: 'no', label: S.notSubscribed }], { onSelect: (value) => change({ subscribed: value || null }) });
   standing.el.classList.add('world-catalog-installation');
@@ -81,13 +85,15 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   standing.el.setAttribute('aria-label', S.subscription);
   side.append(standing.el, sideTags);
   const scroller = ui.h('div', 'world-catalog-scroll');
-  const chosen = ui.h('div', 'extension-active-filters'), total = ui.h('p', 'ws-total'), grid = ui.h('div', 'ws-grid'), foot = ui.h('div', 'ws-foot');
-  total.setAttribute('role', 'status');
+  const chosen = ui.h('div', 'extension-active-filters'), grid = ui.h('div', 'ws-grid'), none = ui.h('div'), foot = ui.rowbar();
+  foot.classList.add('extension-pager');
+  const reading = readFeedback(doc, { signal, retry: () => read() });
   chosen.hidden = true;
-  scroller.append(chosen, total, grid, foot);
+  scroller.append(chosen, reading.el, grid, none, foot);
   const body = ui.h('div', 'world-catalog-body');
   body.append(side, scroller);
   el.append(bar, toolbar, body);
+  layFilters();
   const kept = keepScroll(scroller, 'workshop:all', signal, { within: el });
 
   const press = (cls: string, label: string, on: boolean, run: () => void) => {
@@ -165,63 +171,55 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   }
 
   /** Counts the lists asked for: an answer to an earlier one is dropped. */
-  let reading = 0, page = 0, pages = 1, busy = false;
-  const shown = new Set<string>();
-  async function read(): Promise<void> {
-    if (busy || page >= pages) return;
-    busy = true;
-    const mine = reading, first = page === 0;
-    foot.replaceChildren();
-    const bones = cardBones(kit, first ? 12 : 4);
-    grid.append(...bones);
+  let reads = 0;
+  /** `fresh`: another list than the one shown, whose cards go at once. */
+  async function read(fresh = false): Promise<void> {
+    const mine = ++reads, page = Math.max(1, Math.trunc(Number(query.page)) || 1);
+    if (fresh || !grid.childElementCount) { grid.replaceChildren(...cardBones(kit, 12)); none.replaceChildren(); foot.replaceChildren(); }
     const ask: WorkshopBrowse = {
-      sort: sort.value as WorkshopSort, page: page + 1, ...tags.length ? { tags } : {}, ...query.text ? { text: query.text } : {},
+      sort: sort.value as WorkshopSort, page, ...tags.length ? { tags } : {}, ...query.text ? { text: query.text } : {},
       ...query.mature === '1' ? { mature: true } : {}, ...query.subscribed ? { subscribed: query.subscribed === 'yes' } : {},
     };
     try {
-      const got = await shop.call<WorkshopListing>('browse', ask);
-      if (mine !== reading) return;
-      page++;
-      pages = Math.ceil(got.total / WORKSHOP_PAGE);
-      // an item may move to a later page while the list is read
-      const items = got.items.filter((i) => !shown.has(i.id));
-      for (const i of items) shown.add(i.id);
-      grid.append(...items.map((i) => itemCard(kit, i, ask.sort === 'newest' ? shortDate(i.created) : ask.sort === 'updated' ? shortDate(i.updated) : undefined)));
-      // the ones left out are not in Steam's count
-      total.textContent = query.subscribed === 'no' ? '' : S.total(got.total);
-      if (!shown.size && page >= pages) empty();
+      const { items, total } = await shop.call<WorkshopListing>('browse', ask);
+      if (mine !== reads || signal.aborted) return;
+      const last = Math.max(1, Math.ceil(total / WORKSHOP_PAGE));
+      // an address from when there were more
+      if (page > last) { change({ page: last === 1 ? null : String(last) }); return; }
+      reading.ok();
+      grid.replaceChildren(...items.map((i) => itemCard(kit, i, ask.sort === 'newest' ? day(i.created, true) : ask.sort === 'updated' ? day(i.updated, true) : undefined)));
+      none.replaceChildren(...items.length ? [] : [empty()]);
+      drawPages(page, last, items.length, total);
+      kept.restore();
     } catch (err) {
-      if (mine !== reading || signal.aborted) return;
-      foot.replaceChildren(listProblem(doc, messageOf(err), COMMON.retry, () => read()));
-    } finally {
-      for (const bone of bones) bone.remove();
-      if (mine === reading) busy = false;
+      if (mine !== reads || !reading.failed(err)) return;
+      if (grid.querySelector('.ws-bone')) grid.replaceChildren();
     }
-    if (first) kept.restore();
-    if (!foot.childElementCount) near();
   }
-  function empty(): void {
+  function empty(): HTMLElement {
     const plain = !tags.length && !query.text && !query.subscribed;
-    foot.replaceChildren(plain ? nothing(kit, S.noItems) : nothing(kit, S.noMatch, ui.button(S.clear, { size: 'sm', onClick: () => { search.value = ''; change({ tag: null, text: null, subscribed: null, sort: null }); } })));
+    return plain ? nothing(kit, S.noItems) : nothing(kit, S.noMatch, ui.button(S.clear, { size: 'sm', onClick: () => { search.value = ''; change({ tag: null, text: null, subscribed: null, sort: null }); } }));
   }
-  const near = () => { if (scroller.clientHeight && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < AHEAD) void read(); };
-  scroller.addEventListener('scroll', near, { passive: true, signal });
-  const seen = new win.ResizeObserver(near);
-  seen.observe(scroller);
-  signal.addEventListener('abort', () => { seen.disconnect(); win.clearTimeout(typing); }, { once: true });
+  function drawPages(page: number, last: number, here: number, total: number): void {
+    const from = (page - 1) * WORKSHOP_PAGE;
+    // the ones left out are not in Steam's count
+    const parts: HTMLElement[] = [ui.h('span', 'muted', here && query.subscribed !== 'no' ? MARKET.shown(from + 1, from + here, total) : ''), ui.h('span', 'grow')];
+    if (last > 1) {
+      const to = (n: number) => change({ page: n === 1 ? null : String(n) });
+      const prev = pageStep(ui.button(COMMON.prevPage, { onClick: () => to(page - 1) }), 'prev'), next = pageStep(ui.button(COMMON.nextPage, { onClick: () => to(page + 1) }), 'next');
+      prev.disabled = page === 1;
+      next.disabled = page === last;
+      parts.push(prev, ui.h('span', 'page-of', MARKET.pageOf(page, last)), next);
+    }
+    foot.replaceChildren(...parts);
+  }
+  signal.addEventListener('abort', () => win.clearTimeout(typing), { once: true });
 
-  async function restart(): Promise<void> {
-    reading++; page = 0; pages = 1; busy = false;
-    shown.clear();
-    grid.replaceChildren();
-    total.textContent = '';
-    await read();
-  }
   async function refresh(): Promise<void> {
     if (again.classList.contains('is-spinning')) return;
     again.classList.add('is-spinning');
     await shop.call('refresh').catch(() => null);
-    await restart();
+    await read();
     // the turn is finished before it stops
     const still = () => again.classList.remove('is-spinning');
     if (again.querySelector('.icon')?.getAnimations?.().length) again.addEventListener('animationiteration', still, { once: true, signal }); else still();
@@ -237,7 +235,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
       drawFilters();
       if (asked !== null) scroller.scrollTop = 0;
       asked = key;
-      void restart();
+      void read(true);
     },
   };
 }

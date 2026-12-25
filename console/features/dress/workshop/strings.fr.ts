@@ -78,7 +78,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `Télécharger et lire (${of})`,
   total: (n: number) => `${n} ${n < 2 ? 'figurine' : 'figurines'}`,
   uploading: (name: string) => `Envoi de « ${name} »`,
-  uploaded: (name: string) => `« ${name} » est publiée.`,
+  needsAgreement: (name: string) => `« ${name} » est envoyée. Les autres la verront quand vous aurez accepté l'accord du Workshop Steam.`,
   uploadFailed: (name: string) => `« ${name} » n'a pas été publiée.`,
   pickTags: (min: number, max: number) => (max === 1 ? '1 au choix' : min ? `${min} à ${max}` : `${max} au plus, facultatif`),
   lacks: (what: string[]) => `Il manque : ${what.join(', ')}`,
