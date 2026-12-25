@@ -10,20 +10,21 @@ const MODULE = { id: 'sample', title: 'Sample', description: '', defaultBaseUrl:
   reasoningTiers: [{ id: 'off', label: 'off', thinking: false }], effortSuggestions: [], serviceTiers: [], sections: [],
   layout: [{ id: 'c', title: 'C', items: [{ field: 'baseUrl' }, { field: 'key' }, { field: 'model' }] }] };
 const entry = (m, u='https://model.test/v1') => ({ kind: 'sample', baseUrl: u, multimodal: false, spec: { model: m, thinking: false }, secret: 'K' });
-let life, store, gate, log;
+let life, store, gate, log, listGate, prices, module;
 beforeEach(() => {
   localStorage.clear(); document.body.replaceChildren(); history.replaceState(null, '', '/#/providers');
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
   vi.stubGlobal('matchMedia', (media) => ({ media, matches: true, addEventListener() {}, removeEventListener() {} }));
-  store = new Map([['a', { entry: entry('ma'), rev: 1 }], ['b', { entry: entry('mb'), rev: 1 }]]); gate = null; log = [];
+  store = new Map([['a', { entry: entry('ma'), rev: 1 }], ['b', { entry: entry('mb'), rev: 1 }]]); gate = null; log = []; listGate = null; prices = () => []; module = MODULE;
   vi.stubGlobal('fetch', async (path, init) => {
     const json = (v, s = 200) => new Response(JSON.stringify(v), { status: s });
     const body = init?.body ? JSON.parse(init.body) : null;
     const det = (n) => ({ name: n, entry: structuredClone(store.get(n).entry), revision: 'r' + store.get(n).rev, secretConfigured: 'env', readiness: { state: 'ready' }, references: [] });
+    if (path === '/api/providers' && init.method === 'GET' && listGate) await listGate;
     if (path === '/api/providers' && init.method === 'GET') return json({ scope: 's', active: 'a', providers: [...store].map(([name, v]) => ({ name, module: 'sample', moduleTitle: 'Sample', baseUrl: v.entry.baseUrl, model: v.entry.spec.model, readiness: { state: 'ready' }, revision: 'r' + v.rev })) });
-    if (path === '/api/provider-modules') return json([MODULE]);
+    if (path === '/api/provider-modules') return json([module]);
     if (path === '/api/provider-modules/config') return json([]);
-    if (path === '/api/provider-modules/prices') return json({ prices: [] });
+    if (path === '/api/provider-modules/prices') return json({ prices: prices(body.entry) });
     if (path === '/api/providers') { // create, as the hub does it
       log.push(body);
       if (body.copyFrom) { const s = store.get(body.copyFrom.name); if (!s || 'r' + s.rev !== body.copyFrom.revision) return json({ error: 'changed elsewhere' }, 409); }
@@ -34,7 +35,7 @@ beforeEach(() => {
     }
     const m = /^\/api\/providers\/([^/]+)(?:\/(\w+))?$/.exec(path);
     if (m && !m[2]) return store.has(m[1]) ? json(det(m[1])) : json({ error: 'nope' }, 404);
-    if (m && m[2] === 'save') { if (gate) await gate; store.set(m[1], { entry: body.entry, rev: store.get(m[1]).rev + 1 }); return json(det(m[1])); }
+    if (m && m[2] === 'save') { if (gate) await gate; store.set(m[1], { entry: { ...body.entry, ...(body.secretValue ? { secret: 'NEW_KEY' } : {}) }, rev: store.get(m[1]).rev + 1 }); log.push(body); return json(det(m[1])); }
     if (m && m[2] === 'test') return json({ ok: true, status: 200, elapsedMs: 5, model: 'ma' });
     throw new Error('unexpected ' + path);
   });
@@ -99,4 +100,37 @@ it('an edit made while saving stays, unsaved', async () => {
   expect(p.field(S.url).value).toBe('https://second.test/v1');
   gate = null; p.button(COMMON.save).click();
   await wait(() => expect(store.get('a').entry.baseUrl).toBe('https://second.test/v1'));
+});
+it('a first key stays with the connection when something else is edited while it saves', async () => {
+  delete store.get('a').entry.secret;
+  const p = await mount(); p.type(S.key, 'sk-first');
+  let go; gate = new Promise((r) => { go = r; });
+  p.button(COMMON.save).click(); await sleep(); p.type(S.url, 'https://second.test/v1'); go();
+  await wait(() => expect(store.get('a').entry.secret).toBe('NEW_KEY'));
+  await wait(() => expect(p.field(S.key).value).toBe(''));
+  gate = null; p.button(COMMON.save).click();
+  await wait(() => expect(store.get('a').entry.baseUrl).toBe('https://second.test/v1'));
+  expect(store.get('a').entry.secret).toBe('NEW_KEY');
+});
+it('an edit made after a new card is saved and before the list is read again goes to the saved one', async () => {
+  const p = await mount(); p.card('b').querySelector('.connection-copy').click(); await sleep(120);
+  const name = p.field(S.name).value;
+  let go; listGate = new Promise((r) => { go = r; });
+  p.button(COMMON.save).click();
+  await wait(() => expect(store.has(name)).toBe(true)); await sleep();
+  p.type(S.url, 'https://later.test/v1'); go(); listGate = null;
+  await wait(() => expect(p.card(name)).not.toBeNull()); await sleep(120);
+  expect(p.card('/new')).toBeNull();
+  expect(p.field(S.url).value).toBe('https://later.test/v1');
+  expect(p.card(name).querySelector('.connection-state').dataset.mode).toBe('draft');
+});
+it('the price a new model brings does not take back a test result', async () => {
+  module = { ...MODULE, layout: [{ id: 'c', title: 'C', items: [{ field: 'baseUrl' }, { field: 'model' }] }, { id: 'p', title: 'P', items: [{ field: 'pricing' }] }] };
+  prices = (entry) => [{ models: ['*'], currency: 'USD', basis: 'marginal', source: 'x', rules: [{ meter: 'output', perMillion: entry.spec.model === 'mz' ? 9 : 3 }] }];
+  const p = await mount();
+  [...p.root.querySelectorAll('.pricing-modes .seg')].find((b) => b.textContent === S.pricingModes.manual).click();
+  p.type(S.model, 'mz'); p.button(S.test).click();
+  await wait(() => expect(p.root.querySelector('.connection-test').textContent).toContain('200'));
+  await wait(() => expect(p.field(S.rateOutput).value).toBe('9'));
+  expect(p.root.querySelector('.connection-test').textContent).toContain('200');
 });

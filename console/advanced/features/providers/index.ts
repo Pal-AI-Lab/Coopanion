@@ -282,9 +282,22 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     const saved = isNewDraft(identity) ? null : await get<Detail>(connectionPath(identity), opts);
     if (gen !== renderId || ctx.signal.aborted) return;
     const detailView = ui.h('div');
+    /** Set once this form's connection is saved: until the form is drawn anew, its edits are a draft of what is saved now. */
+    let done: { result: Detail; sent: Editing } | null = null;
+    const keepSince = (since: Editing | null) => {
+      const { result, sent } = done!, { name } = result;
+      if (!since || snapshot(since) === snapshot(sent)) { drafts.remove(name); typedKeys.delete(name); return; }
+      const { copyFrom: _, ...edits } = since;
+      const secretValue = since.secretValue === sent.secretValue ? '' : since.secretValue;
+      // the server names the variable a typed key went to
+      const entry = since.entry.secret === sent.entry.secret && result.entry.secret ? { ...since.entry, secret: result.entry.secret } : since.entry;
+      drafts.set(name, { ...edits, entry, original: name, name: since.name === sent.name ? name : since.name, revision: result.revision, base: result.entry, secretValue });
+      typedKeys.set(name, secretValue);
+    };
     const mounted = await mountDetail({ ctx, root: detailView, modules, saved, restartNotice, draft: newDrafts.get(identity) ?? draftOf(identity),
       // Edits persist as a browser draft as they happen; a form back at its saved state drops the draft.
       changed: (editing, hasErrors, dirty) => {
+        if (done) { keepSince(editing); return; }
         if (hasErrors) invalid.add(identity); else invalid.delete(identity);
         if (isNewDraft(identity)) { newDrafts.set(identity, editing); drafts.set(identity, editing); }
         else if (dirty) { drafts.set(identity, editing); typedKeys.set(identity, editing.secretValue); }
@@ -295,16 +308,11 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
         const { name } = result;
         // edits made while it saved, here or with the card left and opened again, stay a draft of what is saved now
         const since = newDrafts.get(identity) ?? draftOf(identity);
-        const kept = since && snapshot(since) !== snapshot(sent) ? since : null;
         keepPlace(identity, name);
         drop(identity);
-        if (kept) {
-          const { copyFrom: _, ...edits } = kept;
-          const secretValue = kept.secretValue === sent.secretValue ? '' : kept.secretValue;
-          drafts.set(name, { ...edits, original: name, name: kept.name === sent.name ? name : kept.name, revision: result.revision, base: result.entry, secretValue });
-          typedKeys.set(name, secretValue);
-        }
-        await refresh();
+        done = { result, sent };
+        keepSince(since);
+        await refresh().catch(reading.failed);
         if (show || selected === identity) await select(name, true);
       },
       cancelled: async () => { drop(identity); await select(isNewDraft(identity) ? fallback() : identity, true); },

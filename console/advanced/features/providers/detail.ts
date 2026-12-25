@@ -109,10 +109,12 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** A saved connection shows the discard button only while the form differs from what is saved. */
   let cancel: HTMLButtonElement | null = null;
   let saveButton: HTMLButtonElement | null = null;
+  /** What a test depends on: the prices, which the module may fill in later, are no part of it. */
+  const testable = () => snapshot({ ...editing, entry: { ...editing.entry, pricing: undefined } });
   /** The form as the last test's result speaks of it. */
-  let shown = snapshot(editing);
+  let shown = testable();
   const change = () => {
-    const now = snapshot(editing);
+    const now = testable();
     if (now !== shown) { shown = now; tested.clear(); }
     if (cancel) cancel.hidden = !!saved && !dirty();
     options.changed(editing, !!form.querySelector('[aria-invalid="true"]'), dirty());
