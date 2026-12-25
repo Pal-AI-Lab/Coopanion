@@ -564,7 +564,7 @@ leaveBtn.innerHTML = ICONS.close;
 pop.append(leaveBtn);
 pop.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !leaveBtn.hidden) leaveBtn.click(); });
 /** A change within the panel, which then eases to its new height. */
-const easePanel = (change, time) => reshape(() => { change(); lightBubble(); }, time);
+const easePanel = (change, time) => reshape(() => { change(); fitChips(); lightBubble(); }, time);
 const slots = createSlots({
   pack: () => packOf(draft.now.skin), skin: () => draft.now.skin, dark: () => theme === 'dark', pick: change, adjust, reshape: easePanel,
   reveal(selector) { sfx.tick(); reveal = selector; drawChoices(); reveal = null; },

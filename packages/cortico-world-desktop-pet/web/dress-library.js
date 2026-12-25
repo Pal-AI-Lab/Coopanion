@@ -170,7 +170,6 @@ export function createLibrary(page) {
       page.reshape(fill, 'slow');
       easeHeight(ul, was, 'slow');
       if (motionLevel(window) !== 'low') for (const line of ul.children) line.animate([{ opacity: 0 }, { opacity: 1 }], motionTiming(ul, 'slow'));
-      chips.children[i].scrollIntoView({ block: 'nearest', inline: 'center' });
     };
     fill();
     box.append(ul);
