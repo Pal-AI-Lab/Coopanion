@@ -1,4 +1,3 @@
-import { named } from '../../../../shared/ui/bot-name.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../../../shared/ui/problem.ts';
 /**
@@ -159,7 +158,7 @@ const voicePanel: WebUiPanel = {
   mount(ctx) {
     const { ui, root } = ctx;
     const problem = actionProblem(ui, root.ownerDocument, ctx.signal, ctx.language);
-    const text = named(petText(ctx.language));
+    const text = petText(ctx.language);
     const t = text.panel;
     const reading = readFeedback(root.ownerDocument, { signal: ctx.signal, language: ctx.language, retry: () => refresh() });
     root.append(reading.el);

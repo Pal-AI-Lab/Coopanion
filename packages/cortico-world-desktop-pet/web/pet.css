@@ -6,7 +6,7 @@
   /* the leaving animations pet-app.js and hints.js wait for before they hide the element */
   --pop-out:var(--motion-fast); --wheel-out:var(--motion-fast); --slider-out:var(--motion-fast); --return-time:var(--motion-base); --hint-out:var(--motion-fast);
   --bg:#F3F2F6; --surface:#FFFFFF; --text:#1B1626; --muted:#6A6577; --line:#E2DFE8;
-  --accent:#00A870; --on-accent:#082A1E;
+  --accent:#00A870;
   --skin-ink:#1B1626; --skin-eye:#00A870;
   --wall:#E8E6EE; --dot:#CFCBD9; --shadow:rgba(27,22,38,.12); --shadow-soft:var(--shadow); --shadow-strong:rgba(27,22,38,.34);
   --said-bg:#E6E9E7; --said-ink:#1F2221;
@@ -18,7 +18,7 @@
   :root:not([data-theme="light"]){
     color-scheme:dark;
     --bg:#0D1117; --surface:#151A22; --text:#E9EDF2; --muted:#8C95A3; --line:#252C37;
-    --accent:#2FD59B; --on-accent:#082A1E;
+    --accent:#2FD59B;
     --skin-ink:#FFFFFF; --skin-eye:#2FD59B;
     --wall:#10151C; --dot:#232B37; --shadow:rgba(0,0,0,.32); --shadow-strong:rgba(0,0,0,.6);
     --sheen-top:.05; --sheen-bottom:.06;
@@ -29,7 +29,7 @@
 :root[data-theme="dark"]{
   color-scheme:dark;
   --bg:#0D1117; --surface:#151A22; --text:#E9EDF2; --muted:#8C95A3; --line:#252C37;
-  --accent:#2FD59B; --on-accent:#082A1E;
+  --accent:#2FD59B;
   --skin-ink:#FFFFFF; --skin-eye:#2FD59B;
   --wall:#10151C; --dot:#232B37; --shadow:rgba(0,0,0,.32); --shadow-strong:rgba(0,0,0,.6);
   --sheen-top:.05; --sheen-bottom:.06;
@@ -508,8 +508,6 @@ body.desk .floor{display:none}
 .w-item .look-pic > svg, .w-item .look-pic > img{width:calc(100% * var(--look-fill)); height:calc(100% * var(--look-fill))}
 /* the look worn that is not a favourite: kept for the row to turn back to */
 .w-item.worn{border-style:dashed}
-/* the pet's own controls show what is picked in the colour of its eyes */
-:is(.wheel, .head-slider){--ring-on:0 0 0 2px var(--skin-eye)}
 .w-item.on{border-color:var(--skin-eye); box-shadow:var(--ring-on), var(--lift)}
 /* hover buttons: the actions chosen in settings, in columns of up to three beside the pet */
 .tools{position:fixed; left:0; top:0; z-index:4; display:grid; grid-auto-flow:column; gap:8px}

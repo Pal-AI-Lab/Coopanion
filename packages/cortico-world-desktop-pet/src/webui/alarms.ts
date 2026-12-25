@@ -1,4 +1,3 @@
-import { named } from '../../../../shared/ui/bot-name.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { pageStep } from '../../../../shared/ui/page-step.ts';
 import { actionProblem, readFeedback } from '../../../../shared/ui/problem.ts';
@@ -40,7 +39,7 @@ export const alarmsPanel: WebUiPanel = {
   mount(ctx) {
     const { ui, root } = ctx;
     const problem = actionProblem(ui, root.ownerDocument, ctx.signal, ctx.language);
-    const text = named(petText(ctx.language));
+    const text = petText(ctx.language);
     const t = text.alarms;
     const card = ui.sheet({ title: text.console.panels.alarms.title, desc: text.console.panels.alarms.description });
     root.appendChild(card.el);

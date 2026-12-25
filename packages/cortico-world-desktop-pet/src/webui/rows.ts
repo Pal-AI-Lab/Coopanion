@@ -88,11 +88,13 @@ export function switchInput(ui: Ui, change: (on: boolean) => void, words = '') {
 export function sideNote(ui: Ui) {
   const el = ui.h('span', 'pet-side');
   el.hidden = true;
+  // cut short, it is read whole on hover
+  el.addEventListener('pointerenter', () => { el.title = el.scrollWidth > el.clientWidth ? el.textContent ?? '' : ''; });
   return {
     el,
     set(note: Note) {
       const n = typeof note === 'string' ? { text: note } : note;
-      el.textContent = el.title = n.text;
+      el.textContent = n.text;
       el.hidden = !n.text;
       el.className = ['pet-side', n.tone].filter(Boolean).join(' ');
     },

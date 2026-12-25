@@ -862,6 +862,7 @@ function dressPage() {
 const showText = () => { applyText(); document.title = t('dress.title'); modeBtn.show(theme); backBtn.textContent = t('dress.backOnPodium'); showPodium(); sizer.el.setAttribute('aria-label', t('dress.size')); };
 
 function onPrefs(m) {
+  if (m.theme === 'dark' || m.theme === 'light') savedTheme = m.theme;
   if ((m.theme === 'dark' || m.theme === 'light') && m.theme !== theme) { wearTheme(m.theme); modeBtn.show(theme); drawChoices(); }
   if (typeof m.motion === 'string') { motionChoice = m.motion; setMotionChoice(window, m.motion); body?.set({ motion: m.motion }); }
   if (typeof m.frameRate === 'number' && m.frameRate >= 0) rates.frameRate = m.frameRate;
