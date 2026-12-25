@@ -26,7 +26,7 @@
 .ukpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 /* A divider stands before every number but the first of its row. Each width names its own row, so no width undoes another's. */
 .ukpis > .stat { padding-right: 12px; }
-@container console-content (width > 720px) {
+@container console-content (width > 850px) {
   .ukpis > .stat:not(:first-child) { padding-left: 12px; border-left: 1px solid var(--line); }
 }
 .ukpis .stat .k { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -58,7 +58,7 @@
 .uactivity .ucell[data-level="2"] { background: color-mix(in srgb, var(--accent) 45%, transparent); }
 .uactivity .ucell[data-level="3"] { background: color-mix(in srgb, var(--accent) 80%, transparent); }
 .uactivity .ucell[data-level="4"] { background: var(--accent); }
-@media (forced-colors: active) { .ucell { forced-color-adjust: none; } }
+@media (forced-colors: active) { .ucell, .compseg, .compsw { forced-color-adjust: none; } }
 .ugrid .ucell.is-out { visibility: hidden; }
 .ugrid .ucell.is-dim { opacity: .45; filter: grayscale(1); }
 /* 换范围时格子依次着色/褪色（activity.ts 的扫过）；activity.ts 读 --sweep-fade，等它扫完再清掉延迟 */
@@ -111,10 +111,10 @@
 .unote { margin: 6px 0 0; }
 .unote:empty { display: none; }
 
-@container console-content (max-width: 720px) {
+@container console-content (max-width: 850px) {
   .ukpis { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
 }
-@container console-content (480px < width <= 720px) {
+@container console-content (480px < width <= 850px) {
   .ukpis > .stat:not(:nth-child(3n + 1)) { padding-left: 12px; border-left: 1px solid var(--line); }
 }
 @container console-content (max-width: 480px) {
