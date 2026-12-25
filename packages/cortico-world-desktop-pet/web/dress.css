@@ -19,13 +19,13 @@ body.dress-page{overflow:hidden; height:100%; background:var(--bg); color:var(--
 /* the margin at the sides is the shelf's arrows'; the settings window's frame is that much wider than its content (dress.css .companion-dressframe) */
 .dress-page main{display:flex; flex-direction:column; height:100%; padding:0 28px}
 :root:not([data-window]) .dress-page main{padding-top:16px}
-/* the settings window's scrollbar (console/styles.css) */
+/* the settings window's scrollbar (console/styles.css), its --line-2 and --line-strong in the stage's own light or dark */
 .dress-page ::-webkit-scrollbar{width:10px; height:10px}
 .dress-page ::-webkit-scrollbar-track{background:transparent}
 .dress-page :is(.panel, .told)::-webkit-scrollbar-track{margin-block:12px}
 .dress-page ::-webkit-scrollbar-thumb{border:3px solid transparent; border-radius:var(--radius-sm); background-clip:padding-box}
-.dress-page :is([data-scroll-hover], [data-scroll-hover] .told)::-webkit-scrollbar-thumb{background-color:color-mix(in srgb, var(--text) 28%, transparent)}
-.dress-page ::-webkit-scrollbar-thumb:is(:hover, :active){background-color:color-mix(in srgb, var(--text) 45%, transparent)}
+.dress-page :is([data-scroll-hover], [data-scroll-hover] .told)::-webkit-scrollbar-thumb{background-color:light-dark(#d0d2d0, #383c3a)}
+.dress-page ::-webkit-scrollbar-thumb:is(:hover, :active){background-color:light-dark(#aeb0ae, #535856)}
 /* a colour may be any, that of the ground it lies on too: a hairline of the text's colour, which every ground sets off, goes
    around each colour shown and, as `.look-pic` has it (pet.css), each picture of a figure */
 .bubble-pic, .tile-pic, .dot{--apart:color-mix(in srgb, var(--text) 30%, transparent)}
