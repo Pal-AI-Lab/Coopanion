@@ -210,6 +210,9 @@ describe('the Workshop', () => {
     });
     const send = await p.see('button', S.send);
     expect(send.disabled).toBe(true);
+    expect(p.root.querySelector('.ws-missing').textContent).toBe(S.lacks([S.groups.style, S.groups.source]));
+    const fixed = p.find('.ws-pick button', S.tags.Sounds);
+    expect([fixed.disabled, fixed.getAttribute('aria-pressed')]).toEqual([true, 'true']);
     for (const tag of ['Cartoon', 'Original']) p.find('.ws-pick button', S.tags[tag]).click();
     expect(send.disabled).toBe(false);
     p.router.navigate(['dress', 'workshop'], {});

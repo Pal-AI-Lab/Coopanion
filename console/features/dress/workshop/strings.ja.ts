@@ -82,5 +82,5 @@ export const S: Partial<typeof en> = {
   lacks: (what: string[]) => `あと必要なもの：${what.join('、')}`,
   updateTitle: (name: string) => `「${name}」を更新`,
   packSize: (of: string) => `サイズ ${of}`,
-  autoTags: (tags: string[]) => `自動で付くタグ：${tags.join('、')}`,
+  autoTags: '自動で付き、外せません',
 };

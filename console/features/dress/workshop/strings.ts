@@ -92,7 +92,7 @@ const zh = {
   lacks: (what: string[]) => `还需要：${what.join('、')}`,
   updateTitle: (name: string) => `更新“${name}”`,
   packSize: (of: string) => `大小 ${of}`,
-  autoTags: (tags: string[]) => `自动加上的标签：${tags.join('、')}`,
+  autoTags: '自动加上，不能取消',
 };
 
 export const en: typeof zh = {
@@ -176,7 +176,7 @@ export const en: typeof zh = {
   lacks: (what: string[]) => `Still needed: ${what.join(', ')}`,
   updateTitle: (name: string) => `Update “${name}”`,
   packSize: (of: string) => `Size ${of}`,
-  autoTags: (tags: string[]) => `Tags added for you: ${tags.join(', ')}`,
+  autoTags: 'added for you, cannot be removed',
 };
 
 export const S = pick({

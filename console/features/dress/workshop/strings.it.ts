@@ -82,5 +82,5 @@ export const S: Partial<typeof en> = {
   lacks: (what: string[]) => `Manca ancora: ${what.join(', ')}`,
   updateTitle: (name: string) => `Aggiorna «${name}»`,
   packSize: (of: string) => `Dimensioni ${of}`,
-  autoTags: (tags: string[]) => `Etichette aggiunte automaticamente: ${tags.join(', ')}`,
+  autoTags: 'aggiunte in automatico, non rimovibili',
 };

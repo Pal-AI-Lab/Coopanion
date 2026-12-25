@@ -69,16 +69,20 @@
 .ws-mine-row+.ws-mine-row{border-top:1px solid var(--line)}
 .ws-form{display:grid;gap:20px}
 .ws-form-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:32px;align-items:start}
-.ws-form-fields>.btn{margin-top:12px}
+.ws-form-act{display:flex;align-items:center;gap:12px;margin-top:12px}
+.ws-form-act>.btn{flex:none}
+.ws-missing{min-width:0;overflow:hidden;font-size:var(--text-detail);text-overflow:ellipsis;white-space:nowrap}
 .ws-form-side{position:sticky;top:0;display:grid;gap:10px;justify-items:start}
 .ws-form-side>.fieldrow{width:100%}
 .ws-note{margin:6px 0 0;padding:0;list-style:none;font-size:var(--text-detail);line-height:1.5;color:var(--ink-dim)}
+.ws-caution{color:var(--warn)}
 .ws-terms{margin-top:16px}
 /* its words stand under the picture's left edge */
 .ws-form-side>.btn{margin-left:-12px}
 .ws-pick{min-width:0;padding:0;border:0}
 .ws-pick>legend{padding:0}
 .ws-pick>.world-catalog-categories{flex-wrap:wrap}
+.ws-pick .btn.is-fixed{border-color:transparent;opacity:1;cursor:default}
 @container console-content (max-width:720px){
   .ws-form-layout{grid-template-columns:minmax(0,1fr)}
   .ws-detail-head{grid-template-columns:120px minmax(0,1fr) auto;gap:16px}

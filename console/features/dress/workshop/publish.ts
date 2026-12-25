@@ -3,7 +3,6 @@ import type { PublishDraft, PublishPack } from '../../../../packages/cortico-wor
 import { AGREEMENT_URL, type WorkshopItem, type WorkshopVisibility } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import { TAG_LIMITS, WORKSHOP_TAGS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
 import type { PageContext } from '../../../base/page.ts';
-import { foldTo, resize } from '../../../base/motion.ts';
 import { normalizeImage } from '../../../base/ui/images.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
@@ -118,19 +117,28 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
       return box;
     };
 
-    const missing = ui.h('p', 'ws-note');
-    /** The line over the button opens and closes with its words, so the button is not thrown about. */
-    const tell = (words: string) => {
-      if (words) resize(missing, () => { missing.textContent = words; });
-      foldTo(missing, !!words);
+    /** The feature tags, worked out from the pack: on, and not the person's to take off. */
+    const features = () => {
+      const box = ui.h('fieldset', 'fieldrow ws-pick'), row = ui.h('div', 'world-catalog-categories');
+      row.append(...tagsIn('feature', pack.features).map((tag) => {
+        const b = ui.h('button', 'btn is-fixed', S.tags[tag]);
+        b.type = 'button'; b.disabled = true; b.setAttribute('aria-pressed', 'true');
+        return b;
+      }));
+      box.append(ui.h('legend', 'fieldlabel', `${S.groups.feature} · ${S.autoTags}`), row);
+      return box;
     };
+
+    // beside the button, in a line of its own height: what it says moves nothing
+    const missing = ui.h('span', 'ws-caution ws-missing');
+    missing.setAttribute('role', 'status');
     const send = ui.button(item ? S.sendUpdate : S.send, { variant: 'primary', onClick: () => void submit() });
     /** What is still missing; the World checks again. */
     const check = () => {
       const lacks = (Object.keys(TAG_LIMITS) as Picked[]).filter((g) => tagsIn(g, [...tags]).length < TAG_LIMITS[g].min).map((g) => S.groups[g]);
       if (!title.value.trim()) lacks.unshift(S.title);
       if (!cover && !item) lacks.unshift(S.cover);
-      tell(lacks.length ? S.lacks(lacks) : '');
+      missing.textContent = lacks.length ? S.lacks(lacks) : '';
       send.disabled = lacks.length > 0;
     };
     title.addEventListener('input', check, { signal });
@@ -152,26 +160,26 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
       sent();
     }
 
-    const notes = ui.h('ul', 'ws-note');
+    const notes = ui.h('ul', 'ws-note ws-caution');
     notes.append(...pack.notes.map((line) => ui.h('li', null, line)));
     const left = ui.h('div', 'ws-form-fields'), right = ui.h('aside', 'ws-form-side'), layout = ui.h('div', 'ws-form-layout');
     const terms = ui.h('p', 'ws-note ws-terms'), link = ui.h('a', null, S.agreement);
     link.href = AGREEMENT_URL; link.target = '_blank'; link.rel = 'noreferrer';
     terms.append(`${S.terms} `, link);
+    const act = ui.h('div', 'ws-form-act');
+    act.append(send, missing);
     left.append(
       ui.field(S.pack, which),
-      ...(pack.notes.length ? [notes] : []),
       ...(items.length ? [ui.field(S.target, target)] : []),
       ui.field(S.title, title), ui.field(S.description, description),
-      group('character'), group('style'), group('source'), group('theme'), group('rating'),
-      ...(pack.features.length ? [ui.h('p', 'ws-note', S.autoTags(tagsIn('feature', pack.features).map((t) => S.tags[t])))] : []),
+      group('character'), group('style'), group('source'), group('theme'), ...(pack.features.length ? [features()] : []), group('rating'),
       ui.field(S.visibility, visibility),
       ...(item ? [ui.field(S.changeNote, note)] : []),
-      terms, missing, send,
+      terms, act,
     );
     const preview = ui.h('div', 'fieldrow');
     preview.append(ui.h('span', 'fieldlabel', S.preview), card);
-    right.append(preview, pickCover, file, ui.h('p', 'ws-note', S.packSize(ui.fmt.bytes(pack.bytes))));
+    right.append(preview, pickCover, file, ui.h('p', 'ws-note', S.packSize(ui.fmt.bytes(pack.bytes))), ...(pack.notes.length ? [notes] : []));
     layout.append(left, right);
     drawCard(); check();
     return [ui.h('h1', 'sf-page-title', item ? S.updateTitle(item.title) : S.publishNew), layout];
