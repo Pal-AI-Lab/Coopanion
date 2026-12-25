@@ -46,10 +46,7 @@ function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
   leave.append(icon(doc, 'trash'));
   leave.addEventListener('click', () => void unsubscribe(), { signal });
   acts.append(itemButton(kit, item), leave);
-  const title = ui.h('div', 'ws-detail-title'), link = ui.h('a', '', S.onSteam);
-  link.href = item.url; link.target = '_blank'; link.rel = 'noreferrer';
-  title.append(ui.h('h1', 'extension-detail-name', item.title), ' ', link);
-  text.append(title, ui.h('p', 'ws-author', item.author.name), problem);
+  text.append(ui.h('h1', 'extension-detail-name', item.title), ui.h('p', 'ws-author', item.author.name), problem);
   head.append(picture(kit, item.preview, 'ws-detail-img'), text, acts);
 
   async function unsubscribe(): Promise<void> {
@@ -93,14 +90,17 @@ function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
     if (at?.state === 'failed') { problem.textContent = S.failed; problem.title = at.problem ?? ''; }
     foldTo(problem, at?.state === 'failed');
   });
-  const description = plain(item.description), about = ui.h('section', 'extension-page-section');
-  about.append(ui.h('h3', 'extension-page-heading', S.description), ...longText(ui, signal, ui.h('p', 'extension-intro ws-description', description)));
+  // there without a description too: it holds the way to the item on Steam
+  const about = ui.h('section', 'extension-page-section'), aboutHead = ui.h('div', 'extension-page-heading-row'), link = ui.h('a', 'ws-on-steam', S.onSteam);
+  link.href = item.url; link.target = '_blank'; link.rel = 'noreferrer';
+  aboutHead.append(ui.h('h3', 'extension-page-heading', S.description), link);
+  about.append(aboutHead, ...longText(ui, signal, ui.h('p', 'extension-intro ws-description', plain(item.description) || '—')));
   return [
     head,
     ...(row.childElementCount ? [tags] : []),
     strip,
     ...(item.screenshots.length ? [gallery(doc, item.screenshots.map((src) => ({ src, alt: '' })), signal)] : []),
-    ...(description ? [about] : []),
+    about,
     technical(kit, item),
   ];
 }
