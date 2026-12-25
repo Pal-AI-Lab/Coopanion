@@ -61,7 +61,7 @@ export const S: Partial<typeof en> = {
   cardOutput: 'Token in uscita',
   reasoningShare: (pct: string) => `ragionamento ${pct}`,
   cardCoverage: 'Copertura dei prezzi',
-  unpriced: (n: number) => `${n} ${n === 1 ? 'chiamata non del tutto prezzata' : 'chiamate non del tutto prezzate'} con la base di costo attuale`,
+  unpriced: (n: string) => `${n} ${n === '1' ? 'chiamata non del tutto prezzata' : 'chiamate non del tutto prezzate'} con la base di costo attuale`,
   cardPeak: 'Picco',
   cardFailed: 'Chiamate non riuscite',
   failedCalls: (n: string) => `${n} ${n === '1' ? 'chiamata' : 'chiamate'}`,
@@ -76,11 +76,11 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: 'Dettaglio',
   less: 'Meno',
   more: 'Più',
-  compUnpriced: (n: number) => `${n} ${n === 1 ? 'chiamata non è del tutto prezzata' : 'chiamate non sono del tutto prezzate'} con la base di costo attuale; i costi includono solo la parte nota.`,
+  compUnpriced: (n: string) => `${n} ${n === '1' ? 'chiamata non è del tutto prezzata' : 'chiamate non sono del tutto prezzate'} con la base di costo attuale; i costi includono solo la parte nota.`,
   stale: (err: string, at: string) => `Aggiornamento non riuscito: ${err}. I risultati qui sotto risalgono a ${at}.`,
   billingHint: "Calcolato dall'istantanea dei prezzi al momento della richiesta. " +
     'I totali includono richieste non riuscite, interrotte per prelazione e di diagnostica; valute e basi di costo sono sommate separatamente.',
-  unknownUsage: (n: number) => ` ${n} ${n === 1 ? 'richiesta ha' : 'richieste hanno'} una ripartizione di uso o cache incompleta.`,
+  unknownUsage: (n: string) => ` ${n} ${n === '1' ? 'richiesta ha' : 'richieste hanno'} una ripartizione di uso o cache incompleta.`,
   ledgerError: (pending: number, error: string) => ` Errore di archiviazione del registro, ${pending} ${pending === 1 ? 'voce' : 'voci'} in attesa: ${error}`,
   loadFailed: (msg: string) => "Caricamento dell'uso non riuscito: " + msg,
 
@@ -92,9 +92,9 @@ export const S: Partial<typeof en> = {
   weekFull: (bucket: string) => bucket + ' · settimana',
   monthFull: (bucket: string) => bucket + ' · mese',
   restOmitted: '… resto omesso',
-  tipFoot: (calls: number, hitRate: string, reasoning: string) =>
+  tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `chiamate ${calls} · tasso di hit ${hitRate} · ragionamento ${reasoning}`,
-  tipUnpriced: (n: number) => `${n} ${n === 1 ? 'chiamata non del tutto prezzata' : 'chiamate non del tutto prezzate'}; la barra del costo contiene solo la parte nota`,
+  tipUnpriced: (n: string) => `${n} ${n === '1' ? 'chiamata non del tutto prezzata' : 'chiamate non del tutto prezzate'}; la barra del costo contiene solo la parte nota`,
   noCalls: 'Nessuna chiamata registrata in questo intervallo',
 
   // labels.ts

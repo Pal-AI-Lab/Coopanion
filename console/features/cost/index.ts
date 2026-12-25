@@ -306,7 +306,7 @@ export function mountUsage(ctx: PageContext): void {
       { metric: state.metric, dims: state.splitDims, sort: state.sortByShare },
     );
     const unpriced = state.data.totals?.unpricedCalls || 0;
-    mainNote.textContent = state.metric === 'cost' && unpriced > 0 ? S.compUnpriced(unpriced) : '';
+    mainNote.textContent = state.metric === 'cost' && unpriced > 0 ? S.compUnpriced(consoleFormat.count(unpriced)) : '';
   }
 
   function renderCards(d: UsageAggregate): void {
@@ -337,7 +337,7 @@ export function mountUsage(ctx: PageContext): void {
     const items: (Parameters<typeof ui.stat>[0] & { full?: string })[] = [
       {
         k: S.cardKnownCost, v: costValue(ui, t.cost || 0, t, cur), full: costText(t.cost || 0, t, cur), accent: true,
-        unit: unpriced > 0 ? S.unpriced(unpriced) : `${S.cardCoverage} ${t.pricedCalls || 0} / ${calls}`,
+        unit: unpriced > 0 ? S.unpriced(consoleFormat.count(unpriced)) : `${S.cardCoverage} ${consoleFormat.count(t.pricedCalls || 0)} / ${consoleFormat.count(calls)}`,
       },
       {
         k: S.cardCalls, v: consoleFormat.count(calls),
@@ -485,7 +485,7 @@ export function mountUsage(ctx: PageContext): void {
     }
     foldTo(rateBox, rate !== undefined, { axis: 'x' });
     billingNote.textContent = S.billingHint +
-      (d.totals?.unknownUsageCalls ? S.unknownUsage(d.totals.unknownUsageCalls) : '');
+      (d.totals?.unknownUsageCalls ? S.unknownUsage(consoleFormat.count(d.totals.unknownUsageCalls)) : '');
     renderRange(d);
     renderNotes();
     resize(overview.body, () => { renderCards(d); renderComposition(d); });

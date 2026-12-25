@@ -61,7 +61,7 @@ export const S: Partial<typeof en> = {
   cardOutput: '出力 token',
   reasoningShare: (pct: string) => `思考 ${pct}`,
   cardCoverage: '料金の適用範囲',
-  unpriced: (n: number) => `${n} 回は現在の集計基準で料金を完全には計算できていません`,
+  unpriced: (n: string) => `${n} 回は現在の集計基準で料金を完全には計算できていません`,
   cardPeak: 'ピーク',
   cardFailed: '失敗した呼び出し',
   failedCalls: (n: string) => `${n} 回`,
@@ -76,11 +76,11 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: '内訳',
   less: '少',
   more: '多',
-  compUnpriced: (n: number) => `${n} 回の呼び出しは現在の集計基準で料金を完全には計算できていないため、コストには判明している部分だけを含みます。`,
+  compUnpriced: (n: string) => `${n} 回の呼び出しは現在の集計基準で料金を完全には計算できていないため、コストには判明している部分だけを含みます。`,
   stale: (err: string, at: string) => `更新に失敗しました：${err}。以下は ${at} に取得した結果です。`,
   billingHint: 'リクエスト時点の料金スナップショットで集計しています。' +
     '合計には失敗、プリエンプト、診断のリクエストも含みます。通貨と費用の基準は別々に集計します。',
-  unknownUsage: (n: number) => ` ${n} 件のリクエストは使用量またはキャッシュの内訳が不完全です。`,
+  unknownUsage: (n: string) => ` ${n} 件のリクエストは使用量またはキャッシュの内訳が不完全です。`,
   ledgerError: (pending: number, error: string) => ` 台帳の保存でエラーが発生し、${pending} 件が書き込み待ちです：${error}`,
   loadFailed: (msg: string) => '使用量を読み込めませんでした：' + msg,
 
@@ -92,9 +92,9 @@ export const S: Partial<typeof en> = {
   weekFull: (bucket: string) => bucket + ' から · 週',
   monthFull: (bucket: string) => bucket + ' · 月',
   restOmitted: '… 残りは省略',
-  tipFoot: (calls: number, hitRate: string, reasoning: string) =>
+  tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `呼び出し ${calls} · ヒット率 ${hitRate} · 思考 ${reasoning}`,
-  tipUnpriced: (n: number) => `${n} 回は料金を完全には計算できていないため、コストの棒には判明している部分だけを含みます`,
+  tipUnpriced: (n: string) => `${n} 回は料金を完全には計算できていないため、コストの棒には判明している部分だけを含みます`,
   noCalls: 'この範囲に呼び出しの記録はありません',
 
   // labels.ts

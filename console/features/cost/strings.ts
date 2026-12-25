@@ -71,7 +71,7 @@ const zh = {
   cardOutput: '输出 token',
   reasoningShare: (pct: string) => `思维链 ${pct}`,
   cardCoverage: '报价覆盖',
-  unpriced: (n: number) => `${n} 次在当前计费口径未完整计价`,
+  unpriced: (n: string) => `${n} 次在当前计费口径未完整计价`,
   cardPeak: '峰值',
   cardFailed: '失败流',
   failedCalls: (n: string) => `${n} 次`,
@@ -86,11 +86,11 @@ const zh = {
   sectionBreakdown: '分组明细',
   less: '少',
   more: '多',
-  compUnpriced: (n: number) => `${n} 次调用在当前计费口径未完整计价，成本只含已知部分。`,
+  compUnpriced: (n: string) => `${n} 次调用在当前计费口径未完整计价，成本只含已知部分。`,
   stale: (err: string, at: string) => `刷新失败：${err}。下方是 ${at} 取回的结果。`,
   billingHint: '按请求时的报价快照统计。' +
     '总量包含失败、抢占与诊断请求；币种和费用口径分别汇总。',
-  unknownUsage: (n: number) => ` ${n} 次请求的用量或缓存分布不完整。`,
+  unknownUsage: (n: string) => ` ${n} 次请求的用量或缓存分布不完整。`,
   ledgerError: (pending: number, error: string) => ` 账目存储异常，${pending} 条待写入：${error}`,
   loadFailed: (msg: string) => '用量加载失败：' + msg,
 
@@ -102,9 +102,9 @@ const zh = {
   weekFull: (bucket: string) => bucket + ' 起 · 周',
   monthFull: (bucket: string) => bucket + ' · 月',
   restOmitted: '… 其余从略',
-  tipFoot: (calls: number, hitRate: string, reasoning: string) =>
+  tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `调用 ${calls} · 命中率 ${hitRate} · 思维链 ${reasoning}`,
-  tipUnpriced: (n: number) => `${n} 次未完整计价，成本柱只含已知部分`,
+  tipUnpriced: (n: string) => `${n} 次未完整计价，成本柱只含已知部分`,
   noCalls: '这个范围内没有调用记录',
 
   // labels.ts
@@ -175,7 +175,7 @@ export const en: typeof zh = {
   cardOutput: 'Output tokens',
   reasoningShare: (pct: string) => `reasoning ${pct}`,
   cardCoverage: 'Price coverage',
-  unpriced: (n: number) => `${n} calls not fully priced under the current cost basis`,
+  unpriced: (n: string) => `${n} calls not fully priced under the current cost basis`,
   cardPeak: 'Peak',
   cardFailed: 'Failed calls',
   failedCalls: (n: string) => `${n} calls`,
@@ -190,11 +190,11 @@ export const en: typeof zh = {
   sectionBreakdown: 'Breakdown',
   less: 'Less',
   more: 'More',
-  compUnpriced: (n: number) => `${n} calls are not fully priced under the current cost basis; costs include the known part only.`,
+  compUnpriced: (n: string) => `${n} calls are not fully priced under the current cost basis; costs include the known part only.`,
   stale: (err: string, at: string) => `Refresh failed: ${err}. Results below were fetched at ${at}.`,
   billingHint: 'Computed from the price snapshot at request time. ' +
     'Totals include failed, preempted and diagnostic requests; currencies and cost bases are summed separately.',
-  unknownUsage: (n: number) => ` ${n} requests have an incomplete usage or cache breakdown.`,
+  unknownUsage: (n: string) => ` ${n} requests have an incomplete usage or cache breakdown.`,
   ledgerError: (pending: number, error: string) => ` Ledger storage error, ${pending} entries pending: ${error}`,
   loadFailed: (msg: string) => 'Failed to load usage: ' + msg,
 
@@ -206,9 +206,9 @@ export const en: typeof zh = {
   weekFull: (bucket: string) => bucket + ' · week',
   monthFull: (bucket: string) => bucket + ' · month',
   restOmitted: '… rest omitted',
-  tipFoot: (calls: number, hitRate: string, reasoning: string) =>
+  tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `calls ${calls} · hit rate ${hitRate} · reasoning ${reasoning}`,
-  tipUnpriced: (n: number) => `${n} calls not fully priced; the cost bar holds the known part only`,
+  tipUnpriced: (n: string) => `${n} calls not fully priced; the cost bar holds the known part only`,
   noCalls: 'No calls recorded in this range',
 
   // labels.ts

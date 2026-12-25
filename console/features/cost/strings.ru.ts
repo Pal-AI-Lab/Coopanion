@@ -61,7 +61,7 @@ export const S: Partial<typeof en> = {
   cardOutput: 'Выходные token',
   reasoningShare: (pct: string) => `рассуждение ${pct}`,
   cardCoverage: 'Покрытие ценами',
-  unpriced: (n: number) => `Вызовов без полной цены при текущей основе расчёта: ${n}`,
+  unpriced: (n: string) => `Вызовов без полной цены при текущей основе расчёта: ${n}`,
   cardPeak: 'Пик',
   cardFailed: 'Неудачные вызовы',
   failedCalls: (n: string) => `${n} выз.`,
@@ -76,11 +76,11 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: 'Разбивка',
   less: 'Меньше',
   more: 'Больше',
-  compUnpriced: (n: number) => `Вызовов без полной цены при текущей основе расчёта: ${n}; стоимость включает только известную часть.`,
+  compUnpriced: (n: string) => `Вызовов без полной цены при текущей основе расчёта: ${n}; стоимость включает только известную часть.`,
   stale: (err: string, at: string) => `Не удалось обновить: ${err}. Ниже результаты, полученные в ${at}.`,
   billingHint: 'Рассчитано по снимку цен на момент запроса. ' +
     'Итоги включают неудачные, вытесненные и диагностические запросы; валюты и основы стоимости суммируются отдельно.',
-  unknownUsage: (n: number) => ` Запросов с неполной разбивкой расхода или кэша: ${n}.`,
+  unknownUsage: (n: string) => ` Запросов с неполной разбивкой расхода или кэша: ${n}.`,
   ledgerError: (pending: number, error: string) => ` Ошибка хранилища журнала (ожидают записи: ${pending}): ${error}`,
   loadFailed: (msg: string) => 'Не удалось загрузить расход: ' + msg,
 
@@ -92,9 +92,9 @@ export const S: Partial<typeof en> = {
   weekFull: (bucket: string) => bucket + ' · неделя',
   monthFull: (bucket: string) => bucket + ' · месяц',
   restOmitted: '… остальное опущено',
-  tipFoot: (calls: number, hitRate: string, reasoning: string) =>
+  tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `вызовы ${calls} · попадания ${hitRate} · рассуждение ${reasoning}`,
-  tipUnpriced: (n: number) => `Вызовов без полной цены: ${n}; столбец стоимости включает только известную часть`,
+  tipUnpriced: (n: string) => `Вызовов без полной цены: ${n}; столбец стоимости включает только известную часть`,
   noCalls: 'В этом диапазоне нет вызовов',
 
   // labels.ts

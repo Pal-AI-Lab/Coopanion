@@ -1,6 +1,6 @@
 import type { en } from './strings.ts';
 
-const pl = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const pl = (n: string, one: string, many: string) => (n === '1' ? one : many);
 
 export const S: Partial<typeof en> = {
   // index.ts
@@ -63,7 +63,7 @@ export const S: Partial<typeof en> = {
   cardOutput: 'Tokens de salida',
   reasoningShare: (pct: string) => `razonamiento ${pct}`,
   cardCoverage: 'Cobertura de precios',
-  unpriced: (n: number) => `${n} ${pl(n, 'llamada sin precio completo', 'llamadas sin precio completo')} con la base de costo actual`,
+  unpriced: (n: string) => `${n} ${pl(n, 'llamada sin precio completo', 'llamadas sin precio completo')} con la base de costo actual`,
   cardPeak: 'Pico',
   cardFailed: 'Llamadas fallidas',
   failedCalls: (n: string) => `${n} ${n === '1' ? 'llamada' : 'llamadas'}`,
@@ -78,12 +78,12 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: 'Desglose',
   less: 'Menos',
   more: 'Más',
-  compUnpriced: (n: number) => `${n} ${pl(n, 'llamada no tiene', 'llamadas no tienen')} precio completo con la base de costo actual; los costos solo incluyen la parte conocida.`,
+  compUnpriced: (n: string) => `${n} ${pl(n, 'llamada no tiene', 'llamadas no tienen')} precio completo con la base de costo actual; los costos solo incluyen la parte conocida.`,
   stale: (err: string, at: string) => `Falló la actualización: ${err}. Los resultados de abajo son de ${at}.`,
   billingHint: 'Calculado con la instantánea de precios del momento de la solicitud. ' +
     'Los totales incluyen solicitudes fallidas, interrumpidas y de diagnóstico; las monedas y las bases de costo se suman por separado.',
-  unknownUsage: (n: number) => ` ${n} ${pl(n, 'solicitud tiene', 'solicitudes tienen')} un desglose de uso o de caché incompleto.`,
-  ledgerError: (pending: number, error: string) => ` Error en el almacenamiento del libro, ${pending} ${pl(pending, 'entrada pendiente', 'entradas pendientes')}: ${error}`,
+  unknownUsage: (n: string) => ` ${n} ${pl(n, 'solicitud tiene', 'solicitudes tienen')} un desglose de uso o de caché incompleto.`,
+  ledgerError: (pending: number, error: string) => ` Error en el almacenamiento del libro, ${pending} ${pl(String(pending), 'entrada pendiente', 'entradas pendientes')}: ${error}`,
   loadFailed: (msg: string) => 'No se pudo cargar el uso: ' + msg,
 
   // chart.ts
@@ -94,9 +94,9 @@ export const S: Partial<typeof en> = {
   weekFull: (bucket: string) => bucket + ' · semana',
   monthFull: (bucket: string) => bucket + ' · mes',
   restOmitted: '… resto omitido',
-  tipFoot: (calls: number, hitRate: string, reasoning: string) =>
+  tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `llamadas ${calls} · tasa de aciertos ${hitRate} · razonamiento ${reasoning}`,
-  tipUnpriced: (n: number) => `${n} ${pl(n, 'llamada sin precio completo', 'llamadas sin precio completo')}; la barra de costo solo incluye la parte conocida`,
+  tipUnpriced: (n: string) => `${n} ${pl(n, 'llamada sin precio completo', 'llamadas sin precio completo')}; la barra de costo solo incluye la parte conocida`,
   noCalls: 'No hay llamadas registradas en este rango',
 
   // labels.ts

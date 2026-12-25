@@ -373,11 +373,11 @@ export function uTipHtml(
     }
   }
   s += `<div class="tt-extra">${S.tipFoot(
-    p.calls || 0,
+    consoleFormat.count(p.calls || 0),
     consoleFormat.percent(cacheRateOf(p)),
     consoleFormat.count(p.reasoningTokens || 0),
   )}</div>`;
-  if (o.metric === 'cost' && (p.unpricedCalls || 0) > 0) s += `<div class="tt-extra">${S.tipUnpriced(p.unpricedCalls || 0)}</div>`;
+  if (o.metric === 'cost' && (p.unpricedCalls || 0) > 0) s += `<div class="tt-extra">${S.tipUnpriced(consoleFormat.count(p.unpricedCalls || 0))}</div>`;
   return s;
 }
 

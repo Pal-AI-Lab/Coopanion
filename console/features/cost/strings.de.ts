@@ -61,7 +61,7 @@ export const S: Partial<typeof en> = {
   cardOutput: 'Ausgabe-Tokens',
   reasoningShare: (pct: string) => `Denkprozess ${pct}`,
   cardCoverage: 'Preisabdeckung',
-  unpriced: (n: number) => `${n} ${n === 1 ? 'Aufruf' : 'Aufrufe'} mit der aktuellen Kostenbasis nicht vollständig bepreist`,
+  unpriced: (n: string) => `${n} ${n === '1' ? 'Aufruf' : 'Aufrufe'} mit der aktuellen Kostenbasis nicht vollständig bepreist`,
   cardPeak: 'Spitze',
   cardFailed: 'Fehlgeschlagene Aufrufe',
   failedCalls: (n: string) => `${n} ${n === '1' ? 'Aufruf' : 'Aufrufe'}`,
@@ -76,11 +76,11 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: 'Aufschlüsselung',
   less: 'Weniger',
   more: 'Mehr',
-  compUnpriced: (n: number) => `${n} ${n === 1 ? 'Aufruf ist' : 'Aufrufe sind'} mit der aktuellen Kostenbasis nicht vollständig bepreist; die Kosten enthalten nur den bekannten Teil.`,
+  compUnpriced: (n: string) => `${n} ${n === '1' ? 'Aufruf ist' : 'Aufrufe sind'} mit der aktuellen Kostenbasis nicht vollständig bepreist; die Kosten enthalten nur den bekannten Teil.`,
   stale: (err: string, at: string) => `Aktualisierung fehlgeschlagen: ${err}. Die Ergebnisse unten stammen von ${at}.`,
   billingHint: 'Berechnet aus dem Preis-Snapshot zum Anfragezeitpunkt. ' +
     'Die Summen enthalten fehlgeschlagene, verdrängte und Diagnose-Anfragen; Währungen und Kostenbasen werden getrennt summiert.',
-  unknownUsage: (n: number) => ` ${n} ${n === 1 ? 'Anfrage hat' : 'Anfragen haben'} eine unvollständige Verbrauchs- oder Cache-Aufschlüsselung.`,
+  unknownUsage: (n: string) => ` ${n} ${n === '1' ? 'Anfrage hat' : 'Anfragen haben'} eine unvollständige Verbrauchs- oder Cache-Aufschlüsselung.`,
   ledgerError: (pending: number, error: string) => ` Speicherfehler im Journal, ${pending} ${pending === 1 ? 'Eintrag' : 'Einträge'} ausstehend: ${error}`,
   loadFailed: (msg: string) => 'Verbrauch konnte nicht geladen werden: ' + msg,
 
@@ -92,9 +92,9 @@ export const S: Partial<typeof en> = {
   weekFull: (bucket: string) => bucket + ' · Woche',
   monthFull: (bucket: string) => bucket + ' · Monat',
   restOmitted: '… Rest ausgelassen',
-  tipFoot: (calls: number, hitRate: string, reasoning: string) =>
+  tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `Aufrufe ${calls} · Trefferquote ${hitRate} · Denkprozess ${reasoning}`,
-  tipUnpriced: (n: number) => `${n} ${n === 1 ? 'Aufruf' : 'Aufrufe'} nicht vollständig bepreist; der Kostenbalken enthält nur den bekannten Teil`,
+  tipUnpriced: (n: string) => `${n} ${n === '1' ? 'Aufruf' : 'Aufrufe'} nicht vollständig bepreist; der Kostenbalken enthält nur den bekannten Teil`,
   noCalls: 'Keine Aufrufe in diesem Zeitraum',
 
   // labels.ts

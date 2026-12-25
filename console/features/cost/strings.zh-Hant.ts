@@ -61,7 +61,7 @@ export const S: Partial<typeof en> = {
   cardOutput: '輸出 token',
   reasoningShare: (pct: string) => `思維鏈 ${pct}`,
   cardCoverage: '報價覆蓋',
-  unpriced: (n: number) => `${n} 次在目前計費口徑未完整計價`,
+  unpriced: (n: string) => `${n} 次在目前計費口徑未完整計價`,
   cardPeak: '峰值',
   cardFailed: '失敗流',
   failedCalls: (n: string) => `${n} 次`,
@@ -76,11 +76,11 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: '分組明細',
   less: '少',
   more: '多',
-  compUnpriced: (n: number) => `${n} 次呼叫在目前計費口徑未完整計價，成本只含已知部分。`,
+  compUnpriced: (n: string) => `${n} 次呼叫在目前計費口徑未完整計價，成本只含已知部分。`,
   stale: (err: string, at: string) => `重新整理失敗：${err}。下方是 ${at} 取回的結果。`,
   billingHint: '依請求時的報價快照統計。' +
     '總量包含失敗、搶占與診斷請求；幣別和費用口徑分別彙總。',
-  unknownUsage: (n: number) => ` ${n} 次請求的用量或快取分布不完整。`,
+  unknownUsage: (n: string) => ` ${n} 次請求的用量或快取分布不完整。`,
   ledgerError: (pending: number, error: string) => ` 帳目儲存異常，${pending} 筆待寫入：${error}`,
   loadFailed: (msg: string) => '用量載入失敗：' + msg,
 
@@ -92,9 +92,9 @@ export const S: Partial<typeof en> = {
   weekFull: (bucket: string) => bucket + ' 起 · 週',
   monthFull: (bucket: string) => bucket + ' · 月',
   restOmitted: '… 其餘從略',
-  tipFoot: (calls: number, hitRate: string, reasoning: string) =>
+  tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `呼叫 ${calls} · 命中率 ${hitRate} · 思維鏈 ${reasoning}`,
-  tipUnpriced: (n: number) => `${n} 次未完整計價，成本柱只含已知部分`,
+  tipUnpriced: (n: string) => `${n} 次未完整計價，成本柱只含已知部分`,
   noCalls: '這個範圍內沒有呼叫記錄',
 
   // labels.ts
