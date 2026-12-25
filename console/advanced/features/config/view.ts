@@ -579,6 +579,21 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
     }, SAVE_DEBOUNCE_MS));
   }
 
+  /** Sends what was edited and has not been saved yet as the page is left; nothing waits for the answer. `closing`: the window goes too. */
+  function flush(closing: boolean): void {
+    const groups = new Set([...pending.keys(), ...writes.keys()]);
+    for (const timer of pending.values()) timer.dispose();
+    pending.clear();
+    for (const group of groups) {
+      const own = readers.filter((r) => r.groupId === group);
+      const values = Object.fromEntries(own.map((r) => [r.path, r.read()]));
+      if (own.every((r) => sameValue(r.saved, values[r.path]!))) continue;
+      post('/api/config', { group, values }, { keepalive: closing }).then(() => { for (const r of own) r.saved = values[r.path]!; }, () => {});
+    }
+  }
+  signal.addEventListener('abort', () => flush(false), { once: true });
+  el.ownerDocument.defaultView?.addEventListener('pagehide', () => flush(true), { signal });
+
   async function load(): Promise<void> {
     try {
       const d = await get<{ groups?: ConfigGroupEntry[] }>('/api/config', { signal });
