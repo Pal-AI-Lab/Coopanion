@@ -13,18 +13,12 @@
 .urangebar:not([data-fit="0"]) .utz { display: none; }
 .urangebar:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) { column-gap: 12px; }
 .urangebar:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) > .uswitch > .seg { padding-inline: 6px; }
-.urangebar:is([data-fit="3"], [data-fit="4"]) .ufull, .urangebar:is([data-fit="0"], [data-fit="1"], [data-fit="2"]) .ushort { display: none; }
+.urangebar:is([data-fit="3"], [data-fit="4"]) .date-full, .urangebar:is([data-fit="0"], [data-fit="1"], [data-fit="2"]) .date-short { display: none; }
 .urangebar[data-fit="4"] { flex-wrap: wrap; }
 .urangebar[data-fit="4"]:not(:has(> .uswitch > .seg:last-child.active)) > .udates:not(:focus-within) { display: none; }
 /* 本页的下拉框与分段按钮同高 */
 .urangebar input.field, .uledger select.field { height: 32px; min-height: 32px; padding-block: 0; }
 .udates, .uledger, .urate { display: inline-flex; align-items: center; gap: 6px; }
-.upick { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--sheet); white-space: nowrap; }
-.uday { position: relative; }
-.uday-button { padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: var(--text-detail)/1.5 var(--sans); cursor: pointer; transition: color var(--motion-fast); }
-.uday-button:hover { color: var(--accent); }
-/* 系统日历对着这个看不见的框弹出 */
-.uday > input.field { position: absolute; inset: 0; width: 100%; min-width: 0; padding: 0; opacity: 0; pointer-events: none; }
 .udates > input.utz { width: auto; field-sizing: content; min-width: 0; color: var(--ink-soft); pointer-events: none; }
 .uledger > select.field { width: auto; min-width: 0; padding-inline: 10px 32px; }
 /* 总览标题行：先藏汇率日期，再藏「计费口径」，还放不下才换行(3 起) */

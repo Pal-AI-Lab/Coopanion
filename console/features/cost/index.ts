@@ -11,7 +11,7 @@ import { get } from '../../base/api.ts';
 import { readFeedback } from '../../base/ui/problem.ts';
 import { createMemo } from '../../base/memo.ts';
 import { esc } from '../../base/ui/dom.ts';
-import { calendarDay, consoleFormat, currencyName, currencySymbol, formatMoney, timeOfDay } from '../../base/ui/format.ts';
+import { consoleFormat, currencyName, currencySymbol, formatMoney, timeOfDay } from '../../base/ui/format.ts';
 import { getThemeStudio } from '../../base/theme/studio.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { intro as pageIntro } from '../intro.ts';
@@ -24,6 +24,7 @@ import { S } from './strings.ts';
 import { createUsageTip } from './tooltip.ts';
 import type { UsageAccum, UsageAggregate, UsageBucketOption, UsageDailyTokens, UsageDim, UsageGroupStat, UsageMetric, UsageRateSource } from './types.ts';
 import { foldTo, resize } from '../../base/motion.ts';
+import { dateRange } from '../../base/ui/date-range.ts';
 import { fitRow } from '../../base/ui/fit-row.ts';
 
 /** 自动刷新的周期。 */
@@ -94,28 +95,9 @@ function headActions(ui: WebUi, sheet: WebUiSheet, ...actions: HTMLElement[]): H
   return head;
 }
 
-/**
- * 时间范围的一头：按钮上写日期，点它打开系统日历。日期框本身看不见，也不接键盘，免得在看不见的框里改数字。
- * 文字有带年份和不带年份的两份，由样式选一份；跨年或不是今年时两份一样。
- */
-function dateButton(ui: WebUi, label: string, onChange: () => void): { el: HTMLElement; input: HTMLInputElement; show(short: string, full: string): void } {
-  const el = ui.h('span', 'uday');
-  const input = ui.input({ type: 'date', onChange });
-  input.tabIndex = -1;
-  input.setAttribute('aria-hidden', 'true');
-  const full = ui.h('span', 'ufull'), short = ui.h('span', 'ushort');
-  const button = ui.button('', { onClick: () => { try { input.showPicker(); } catch { input.focus(); } } });
-  button.className = 'uday-button';
-  button.append(full, short);
-  el.append(button, input);
-  return {
-    el, input,
-    show(shortText, fullText) {
-      short.textContent = shortText;
-      full.textContent = fullText;
-      button.setAttribute('aria-label', `${label} ${fullText}`);
-    },
-  };
+/** 部署时区里的今天；还不知道时区时用本机的。 */
+function dayIn(timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 
 /** 控件条里的一组：小标签加它管的控件。 */
@@ -148,24 +130,24 @@ export function mountUsage(ctx: PageContext): void {
     onSelect: (v) => {
       state.days = Number(v);
       if (state.days === 0) {
-        state.from = fromInput.value;
-        state.to = toInput.value;
+        state.from = range.from();
+        state.to = range.to();
       }
       void load();
     },
   });
   presets.el.classList.add('uswitch');
-  const pickDate = (): void => {
-    state.days = 0;
-    state.from = fromInput.value;
-    state.to = toInput.value;
-    presets.setValue('0');
-    showDates();
-    void load();
-  };
-  const from = dateButton(ui, S.rangeFrom, pickDate);
-  const to = dateButton(ui, S.rangeTo, pickDate);
-  const fromInput = from.input, toInput = to.input;
+  const range = dateRange(doc, ctx.signal, {
+    labels: { from: S.rangeFrom, to: S.rangeTo },
+    today: () => dayIn(state.data?.timezone ?? undefined),
+    onChange: () => {
+      state.days = 0;
+      state.from = range.from();
+      state.to = range.to();
+      presets.setValue('0');
+      void load();
+    },
+  });
   // 统计按部署时区分日，这里只显示，与日期框同样式。
   const timezone = ui.input({ type: 'text' });
   timezone.readOnly = true;
@@ -173,9 +155,7 @@ export function mountUsage(ctx: PageContext): void {
   timezone.classList.add('utz');
   timezone.setAttribute('aria-label', S.timezone);
   const dates = ui.h('span', 'udates');
-  const picked = ui.h('span', 'upick');
-  picked.append(from.el, ui.h('span', 'ulabel', '—'), to.el);
-  dates.append(picked, timezone);
+  dates.append(range.el, timezone);
   /** 刷新失败与账目存储异常，在结果之外，不随过期的结果变淡；没有时不占位。 */
   const notice = ui.h('div', 'extension-list-problem');
   notice.hidden = true;
@@ -184,7 +164,7 @@ export function mountUsage(ctx: PageContext): void {
   const rangeBar = ui.h('div', 'urangebar');
   rangeBar.append(presets.el, dates);
   // 放不下时依次：藏时区、收窄按钮、日期去掉年份、藏日期（选了自定义时仍显示）
-  fitRow(rangeBar, ctx.signal, { steps: 4, parts: '.seg, .upick, .utz' });
+  fitRow(rangeBar, ctx.signal, { steps: 4, parts: '.seg, .date-range, .utz' });
   intro.append(rangeBar);
 
   // ---- 总览：读数、成本构成与计费口径 -----------------------------------------
@@ -465,21 +445,9 @@ export function mountUsage(ctx: PageContext): void {
     }
   }
 
-  /** 两头都在今年时，短的写法不带年份。 */
-  function showDates(): void {
-    const days = [fromInput.value, toInput.value];
-    const thisYear = days.every((day) => day.slice(0, 4) === String(new Date().getFullYear()));
-    [from, to].forEach((end, i) => {
-      const full = calendarDay(days[i]!);
-      end.show(thisYear ? calendarDay(days[i]!, false) : full, full);
-    });
-  }
-
   /** 日期显示服务端算出的范围。 */
   function renderRange(d: UsageAggregate): void {
-    fromInput.value = d.from ?? '';
-    toInput.value = d.to ?? '';
-    showDates();
+    range.setValue(d.from ?? '', d.to ?? '');
     timezone.value = d.timezone ?? '';
     timezone.hidden = !timezone.value;
   }
@@ -631,7 +599,6 @@ export function mountUsage(ctx: PageContext): void {
   }
 
   renderNotes();
-  showDates();
   compBox.hidden = true;
   cards.appendChild(ui.placeholder(COMMON.loading));
   void load();
