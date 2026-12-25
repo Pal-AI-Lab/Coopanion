@@ -78,6 +78,8 @@
     --on-accent:#082a1e;
     /* text and marks on a fill of the accent */
     --on-fill: light-dark(#fff, var(--on-accent));
+    /* dark words on a bright fill look thinner than white ones: this outline evens them (Microsoft YaHei has no weight between 400 and 700) */
+    --on-fill-stroke: 0;
     --agent-surface:#f4f5f4;
     --world-bg:#f0f1f0;
     --world-ink:#4a4a4e;
@@ -117,7 +119,7 @@
     --section-gap: 28px;
     --text-detail: 13px;
   }
-  :root[data-color-mode="dark"] { --overlay: rgb(0 0 0 / .56); --sheen-top: .05; --sheen-bottom: .06; }
+  :root[data-color-mode="dark"] { --on-fill-stroke: .25px; --overlay: rgb(0 0 0 / .56); --sheen-top: .05; --sheen-bottom: .06; }
   /* --sans 以简体中文字体打头;日文、繁体中文、韩文换成各自的字体,汉字字形才对 */
   :root:lang(ja) { --sans: -apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", sans-serif; }
   :root:lang(zh-Hant) { --sans: -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif; }
@@ -784,7 +786,7 @@
   .btn.sm { padding: 4px 12px; }
   .btn-ico { display: inline-flex; align-items: center; gap: 6px; }
   .btn-ico .icon { width: 14px; height: 14px; }
-  .btn.primary { --btn-fill: var(--accent); --btn-fill-hover: color-mix(in srgb, var(--accent) 80%, var(--ink)); border-color: var(--btn-fill); background: var(--btn-fill); color: var(--on-fill); }
+  .btn.primary { --btn-fill: var(--accent); --btn-fill-hover: color-mix(in srgb, var(--accent) 80%, var(--ink)); border-color: var(--btn-fill); background: var(--btn-fill); color: var(--on-fill); -webkit-text-stroke: var(--on-fill-stroke); }
   .btn.primary:hover { background: var(--btn-fill-hover); }
   :root[data-theme-scheme="mint"] .btn.primary { --btn-fill: color-mix(in srgb, var(--accent) 80%, var(--sheet-2)); --btn-fill-hover: var(--accent); }
   :root[data-theme-scheme="mint"] .btn.primary:hover { border-color: var(--accent); }
@@ -1009,7 +1011,7 @@
   .ob-btn:hover:not(:disabled) { background: var(--hover); }
   .ob-btn .icon { width: 14px; height: 14px; }
   .ob-btn:disabled { opacity: .45; cursor: not-allowed; }
-  .ob-btn.ob-go { background: var(--accent); color: var(--on-fill); }
+  .ob-btn.ob-go { background: var(--accent); color: var(--on-fill); -webkit-text-stroke: var(--on-fill-stroke); }
   .ob-btn.ob-go:hover:not(:disabled) { filter: brightness(1.06); }
 .featureslot-providers{overflow:hidden;scrollbar-gutter:auto;padding-inline:calc(var(--page-gutter) + 10px);padding-bottom:0}
 .featureslot-providers > .provider-settings:not([hidden]){--provider-edge:calc(var(--page-gutter) + 10px + max(0px,(100cqw - var(--content-width)) / 2));display:flex;flex-direction:column;flex:1;min-height:0}

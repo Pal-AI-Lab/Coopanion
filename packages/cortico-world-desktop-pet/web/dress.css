@@ -85,6 +85,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 .btn:hover:not(:disabled){background:color-mix(in srgb, var(--text) 4%, transparent); color:var(--text)}
 .btn:disabled{opacity:.45; cursor:default}
 .btn.primary{background:var(--accent); color:light-dark(#fff, var(--host-on-accent, #082a1e))}
+/* the settings window's --on-fill-stroke (console/styles.css) */
+:root[data-theme="dark"] .scene .btn.primary{-webkit-text-stroke:.25px}
 .btn.primary:hover:not(:disabled){background:color-mix(in srgb, var(--accent) 80%, var(--text)); color:light-dark(#fff, var(--host-on-accent, #082a1e))}
 /* what failed, over the figure's head */
 .said{position:absolute; z-index:3; top:54px; left:calc(var(--spot) / 2); translate:-50% 0; width:max-content; max-width:calc(var(--spot) - 24px); margin:0; padding:6px 12px;
