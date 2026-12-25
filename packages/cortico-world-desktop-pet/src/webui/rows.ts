@@ -101,16 +101,19 @@ export function switchInput(ui: Ui, change: (on: boolean) => void, words = '') {
 export function sideNote(ui: Ui) {
   const el = ui.h('span', 'pet-side');
   el.hidden = true;
-  // cut short, it is read whole on hover
-  el.addEventListener('pointerenter', () => { if (!el.dataset.why) el.title = el.scrollWidth > el.clientWidth ? el.textContent ?? '' : ''; });
+  // cut short, it is read whole on hover; at `pointerover`, before the page's hints read the title
+  const whole = () => { if (!el.dataset.why) el.title = el.scrollWidth > el.clientWidth ? el.textContent ?? '' : ''; };
+  el.addEventListener('pointerover', whole);
   return {
     el,
     set(note: Note, why = '') {
       const n = typeof note === 'string' ? { text: note } : note;
-      el.textContent = n.text;
+      const changed = el.textContent !== n.text;
+      if (changed) el.textContent = n.text;
       el.hidden = !n.text;
       el.className = ['pet-side', n.tone].filter(Boolean).join(' ');
       explain(el, why);
+      if (changed && el.matches(':hover')) whole();
     },
   };
 }

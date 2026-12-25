@@ -167,7 +167,7 @@
               "dark",
               "light"
             ],
-            "description": "dark is night (light body), light is day (dark body)."
+            "description": "dark: a light body; light: a dark body."
           },
           "hoverButtons": {
             "type": "array",
