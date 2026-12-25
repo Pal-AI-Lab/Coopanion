@@ -8,7 +8,7 @@ export const S: Partial<typeof en> = {
   constitutionDesc: "Definisce identità, personalità, modo di parlare e principi di Coo. Anche Coo può modificarli.",
   orientationTitle: "Regole di funzionamento",
   orientationDesc: "Spiega la continuità della memoria, i messaggi esterni e quando restare in silenzio.",
-  workspaceTitle: 'File di Memory',
+  workspaceTitle: 'File di lavoro',
   workspaceDesc: "Elenca i file di Memory per aiutare Coo a trovare i ricordi da leggere.",
   memoryTitle: "Convenzioni di memoria",
   memoryDesc: "Descrive l’organizzazione e la lettura di Memory.",

@@ -8,7 +8,7 @@ export const S: Partial<typeof en> = {
   constitutionDesc: "Coo의 정체성, 성격, 말투와 행동 원칙을 정의합니다. Coo도 수정할 수 있습니다.",
   orientationTitle: "기본 작동 규칙",
   orientationDesc: "기억의 지속, 외부 메시지 수신, 침묵해도 되는 상황을 설명합니다.",
-  workspaceTitle: 'Memory 파일',
+  workspaceTitle: '작업 공간 파일',
   workspaceDesc: "Coo가 읽을 기억을 찾도록 Memory의 파일을 나열합니다.",
   memoryTitle: "기억 사용 규칙",
   memoryDesc: "Memory의 구성과 읽기 규칙을 설명합니다.",

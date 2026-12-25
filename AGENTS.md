@@ -38,11 +38,12 @@ given memory or handed context:
 
 The World, provider and bot packages are Cortico extensions: their tools, events, config keys, types
 and verbs follow vendor/cortico/AGENTS.md section 2. Chinese UI text keeps Core and World as
-proper nouns, writes Persona as 人格, Memory as 记忆 and CONSTITUTION.md as 人设, calls an extension
-扩展, and calls a config value 配置. 参数 is reserved for a tool call's arguments. The page and the
-text are 系统提示词; 前缀 is what a conversation runs with, as in 重载前缀. The pet is Coo in UI
-text; the app is Coopanion, and Cortico is the framework and its extension market. Code comments
-write "bot" when a referent is unavoidable.
+proper nouns, writes Persona as 人格, Memory as 记忆 and CONSTITUTION.md as 人设 (the blocks on the
+系统提示词 page keep their own titles and descriptions), calls an extension 扩展, and calls a config
+value 配置. 参数 is reserved for a tool call's arguments. The page and the text are 系统提示词;
+前缀 is what a conversation runs with, as in 重载前缀. The pet is Coo in UI text; the app is
+Coopanion, and Cortico is the framework and its extension market. Code comments write "bot"
+when a referent is unavoidable.
 
 ## 3. Boundaries
 

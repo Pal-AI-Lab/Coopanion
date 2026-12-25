@@ -104,7 +104,7 @@ export const S: Partial<typeof en> = {
   installVersion: 'このバージョンをインストール',
   localVersionNote: 'ローカルリンクでは npm のバージョンを切り替えられません。',
   versionConfirmTitle: 'このバージョンをインストールしますか？',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '未インストール'} → ${target}\n共有パッケージが変更され、これを使っている他のボットにも影響します。再起動後に反映されます。設定と 記憶 は保持されます。`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? '未インストール'} → ${target}\n共有パッケージが変更され、これを使っている他のボットにも影響します。再起動後に反映されます。設定と記憶は保持されます。`,
   linkNames: { npm: 'npm パッケージページ', repository: 'ソースリポジトリ', homepage: 'プロジェクトのホームページ', bugs: '問題を報告' },
   install: 'インストール',
   alreadyInstalled: 'インストール済み',
