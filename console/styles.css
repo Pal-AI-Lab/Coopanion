@@ -1058,11 +1058,6 @@
 .connection-step .sectionhead:has(.sectiondesc){display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
 .connection-step .sectiondesc{flex:0 0 auto;max-width:100%;margin:0;background:none}
 .connection-step .fieldrow{margin-top:10px}
-/* the llama.cpp provider's panel, from its own package */
-.connection-step .runtime-enable-row{align-items:flex-end;flex-wrap:nowrap}
-.connection-step .runtime-enable-row .fieldrow{flex:1;min-width:0;margin:0}
-.connection-step .runtime-enable-row .btn{flex:none;min-height:40px;height:40px}
-.connection-step .connection-model-error{padding-top:10px;margin-top:8px;border-top:1px solid var(--line);color:var(--danger)}
 .connection-step .rowbar{margin-bottom:6px}
 .connection-step .stat .v{font-size:14px;line-height:1.5;letter-spacing:0}
 .connection-step .kvtable td:first-child{width:26%}

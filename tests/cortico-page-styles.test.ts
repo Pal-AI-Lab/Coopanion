@@ -15,7 +15,9 @@ const classes = (css: string): Set<string> =>
 const list = (...args: string[]): string[] => execFileSync('git', args, { encoding: 'utf8' }).split('\n').filter(Boolean);
 
 it("the classes of Cortico's pages keep their styles", () => {
-  const pages = list('-C', 'vendor/cortico', 'ls-files', '--', 'bots/cormini/webui', 'src/worlds/*/webui/*', 'src/providers/*/webui/*')
+  const pages = list('-C', 'vendor/cortico', 'ls-files', '--', 'bots/cormini/webui', 'src/worlds/*/webui/*', 'src/providers/*/webui/*',
+    // not in the app: scripts/stage.ts leaves it out
+    ':!src/providers/llamacpp')
     .filter((file) => file.endsWith('.ts') && !file.includes('strings.'));
   expect(pages.some((file) => file.startsWith('bots/cormini/webui/'))).toBe(true);
   const words = new Set(pages.flatMap((file) =>
