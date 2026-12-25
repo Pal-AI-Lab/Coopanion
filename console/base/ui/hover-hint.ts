@@ -4,12 +4,13 @@
  * name cut short has a hint; any other title in it, such as a World status dot's, is only taken away.
  */
 import { cutTextOf, mountHints, takeTitle } from 'cortico-world-desktop-pet/web/hints.js';
+import { contentEdges } from '../../../shared/ui/content-edges.ts';
 
 const RAIL_ITEM = 'a.navitem, .companion-mode, .rail-action, .rail-avatar';
 
 export function mountHoverHints(doc: Document, signal: AbortSignal): void {
   mountHints(doc, {
-    cutText: true, className: 'u-tip hover-hint', hiddenClass: 'hidden', outVar: '--tip-out', signal,
+    cutText: true, className: 'u-tip hover-hint', hiddenClass: 'hidden', outVar: '--tip-out', within: contentEdges, signal,
     pick(target) {
       const rail = target.closest?.('#rail');
       if (!rail) return target instanceof HTMLIFrameElement ? null : undefined;

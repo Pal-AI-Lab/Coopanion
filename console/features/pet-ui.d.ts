@@ -133,7 +133,7 @@ declare module 'cortico-world-desktop-pet/web/place.js' {
     side?: 'below' | 'above' | 'right';
     /** Which edges line up along the control: `start` by default. */
     align?: 'start' | 'center' | 'end';
-    /** Narrows the window to a column's left and right edges. */
+    /** Narrows the window to a column's left and right edges, unless the box is wider than the column. */
     within?: { left: number; right: number };
   }
   /** Places a shown `position: fixed` box beside `anchor`, inside the window; returns the side it took. */
@@ -159,6 +159,8 @@ declare module 'cortico-world-desktop-pet/web/hints.js' {
     outVar?: string;
     /** A page's own rule: a hint, null for none, undefined to leave it to the shared ones. */
     pick?(target: Element): Hint | null | undefined;
+    /** The edges a hint of `el` stays between; the window's by default. */
+    within?(el: Element): { left: number; right: number } | undefined;
     signal?: AbortSignal;
   }
   export function mountHints(doc: Document, opts?: HintOptions): void;

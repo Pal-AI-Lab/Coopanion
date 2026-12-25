@@ -3,7 +3,13 @@
  * focus going back to the control if it was in the popup), and, unless `follow` keeps it in place, a scroll of
  * the page or a new window size. Where it goes is `placeNear`.
  */
-export { placeNear } from 'cortico-world-desktop-pet/web/place.js';
+import { placeNear as place, type PlaceOptions } from 'cortico-world-desktop-pet/web/place.js';
+import { contentEdges } from '../../../shared/ui/content-edges.ts';
+
+/** Places `box` beside `anchor`, between the sides of the page's content or of the dialog `anchor` is in. */
+export function placeNear(box: HTMLElement, anchor: Element, opts: PlaceOptions = {}): 'below' | 'above' | 'right' {
+  return place(box, anchor, { within: contentEdges(anchor), ...opts });
+}
 
 export function dismissable(doc: Document, signal: AbortSignal, opts: {
   /** The open popup, null while closed. */

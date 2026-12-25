@@ -8,7 +8,7 @@ beforeEach(() => {
   width = 200;
   life = new AbortController();
   changed = [];
-  range = dateRange(document, life.signal, { labels: { from: 'From', to: 'To' }, today: () => '2026-03-20', within: () => document.body, onChange: () => changed.push([range.from(), range.to()]) });
+  range = dateRange(document, life.signal, { labels: { from: 'From', to: 'To' }, today: () => '2026-03-20', onChange: () => changed.push([range.from(), range.to()]) });
   Object.defineProperty(range.el, 'offsetWidth', { get: () => width });
   document.body.append(range.el);
   range.setValue('2026-02-10', '2026-03-05');

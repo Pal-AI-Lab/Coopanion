@@ -1655,6 +1655,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-name:hover{color:var(--accent)}
 /* The rail keeps one avatar node per World.
    --world-inset is the distance from the slot edge to the page content box, resolved once on the workspace. */
+/* resolved to pixels, as shared/ui/content-edges.ts reads it */
+@property --page-gutter{syntax:'<length>';inherits:true;initial-value:0px}
 @property --world-inset{syntax:'<length>';inherits:true;initial-value:0px}
 .featureslot-world>.world-workspace{--world-rail-width:72px;--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));--world-entry-width:100cqw;position:relative;container:console-content/inline-size;display:block;flex:1;min-height:0;max-width:none;padding:0 var(--world-inset)}
 .world-library{display:flex;flex-direction:column;min-height:0;height:100%;width:100%}

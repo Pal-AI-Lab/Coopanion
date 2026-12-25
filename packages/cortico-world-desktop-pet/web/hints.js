@@ -89,9 +89,10 @@ function fill(box, text) {
  * @param {(target: Element) => { el: HTMLElement, text: string, over?: Element, side?: string, now?: boolean } | null | undefined} [opts.pick]
  *   A page's own rule for some elements: a hint (`over` is the element the pointer may move about in), null for
  *   none, undefined to leave it to the rules above.
+ * @param {(el: Element) => { left: number, right: number } | undefined} [opts.within] The edges a hint of `el` stays between; the window's by default.
  * @param {AbortSignal} [opts.signal]
  */
-export function mountHints(doc, { autoClose = false, cutText = false, className = 'hint', hiddenClass = null, outVar = '--hint-out', pick, signal } = {}) {
+export function mountHints(doc, { autoClose = false, cutText = false, className = 'hint', hiddenClass = null, outVar = '--hint-out', pick, within, signal } = {}) {
   const win = doc.defaultView;
   const box = doc.createElement('div');
   box.className = className;
@@ -120,7 +121,7 @@ export function mountHints(doc, { autoClose = false, cutText = false, className 
   const hide = (soft) => { win.clearTimeout(timer); current = null; watch?.disconnect(); if (soft) fade(); else shown.hideNow(); };
   const draw = ({ el, text, side }) => {
     fill(box, text);
-    placeNear(box, el, { side: side ?? el.dataset.tipSide ?? 'below', align: 'center' });
+    placeNear(box, el, { side: side ?? el.dataset.tipSide ?? 'below', align: 'center', within: within?.(el) });
   };
   const show = (hint) => {
     // an element hidden or fading out since the pointer reached it has no place to show a hint beside

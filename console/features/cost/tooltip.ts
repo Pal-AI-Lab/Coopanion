@@ -4,6 +4,7 @@
 
 import type { Disposable } from 'cortico/web/shared/client-panel.ts';
 import { hideTip, showTip } from '../../base/ui/tip.ts';
+import { contentEdges, type Edges } from '../../../shared/ui/content-edges.ts';
 
 /** 鼠标与浮层之间留的空隙，也是碰到视口边缘时翻转的余量。 */
 const TIP_PAD = 14;
@@ -18,7 +19,7 @@ export interface UsageTip extends Disposable {
    * 触发一次，重写等于每帧重建一棵子树（也会打断文本选取）。
    */
   show(html: string, key: string): void;
-  /** 跟着鼠标走，碰到视口边缘翻到另一侧。 */
+  /** 跟着鼠标走，碰到内容或视口的边缘翻到另一侧。 */
   move(ev: { clientX: number; clientY: number }): void;
   /** 收起。 */
   hide(): void;
@@ -32,6 +33,7 @@ export function createUsageTip(doc: Document, host: HTMLElement): UsageTip {
   let curKey: string | undefined;
   /** The tip's size, measured once per body, so a move does not lay out the page. */
   let size: { width: number; height: number } | undefined;
+  let edges: Edges | undefined;
   let disposed = false;
 
   return {
@@ -41,7 +43,7 @@ export function createUsageTip(doc: Document, host: HTMLElement): UsageTip {
       if (curKey !== key) {
         el.innerHTML = html;
         curKey = key;
-        size = undefined;
+        size = edges = undefined;
       }
       showTip(el);
     },
@@ -52,10 +54,12 @@ export function createUsageTip(doc: Document, host: HTMLElement): UsageTip {
       let x = ev.clientX + TIP_PAD;
       let y = ev.clientY + TIP_PAD;
       const vw = view?.innerWidth ?? 0;
+      edges ??= contentEdges(host);
+      const inside = edges && r.width <= edges.right - edges.left ? edges : { left: TIP_EDGE, right: vw - TIP_EDGE };
       const vh = view?.innerHeight ?? 0;
-      if (vw && x + r.width > vw - TIP_EDGE) x = ev.clientX - r.width - TIP_PAD;
+      if (vw && x + r.width > inside.right) x = ev.clientX - r.width - TIP_PAD;
       if (vh && y + r.height > vh - TIP_EDGE) y = ev.clientY - r.height - TIP_PAD;
-      el.style.left = Math.max(TIP_EDGE, x) + 'px';
+      el.style.left = Math.max(inside.left, x) + 'px';
       el.style.top = Math.max(TIP_EDGE, y) + 'px';
     },
     hide() {

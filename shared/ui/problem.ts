@@ -3,6 +3,7 @@
  * control and stays until dismissed; a success goes by itself after DONE_MS, counted again once the pointer leaves it. The popover follows the control
  * while the page scrolls, and long messages scroll inside it. One popover per page; a new one replaces the last.
  */
+import { contentEdges } from './content-edges.ts';
 import { errText, isAbort } from './errors.ts';
 import { drawIcon } from './icon.ts';
 import './problem.css';
@@ -208,15 +209,15 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
     if (find && !anchor?.isConnected) anchor = find() ?? null;
     if (!problemAnchorVisible(anchor)) { hide(); return; }
     const target = anchor.getBoundingClientRect(), view = doc.documentElement;
-    const region = anchor.closest<HTMLElement>('.modalcard, .extension-toolbar, .world-catalog-scroll, .world-workspace, .extension-category, .connection-detail, .connection-index, .featureslot, .panelslot');
-    const bounds = region?.getBoundingClientRect(), style = region ? win.getComputedStyle(region) : null;
-    let minLeft = Math.max(8, bounds?.width ? bounds.left + (region?.clientLeft ?? 0) + Math.max(8, parseFloat(style!.paddingLeft) || 0) : 8);
-    let maxRight = Math.min(view.clientWidth - 8, bounds?.width ? bounds.left + (region?.clientLeft ?? 0) + (region?.clientWidth || bounds.width) - Math.max(8, parseFloat(style!.paddingRight) || 0) : view.clientWidth - 8);
-    if (anchor !== region && region?.matches('.featureslot, .panelslot')) {
-      let content = anchor;
-      while (content.parentElement && content.parentElement !== region) content = content.parentElement;
-      const column = content.getBoundingClientRect();
-      if (column.width) { minLeft = Math.max(minLeft, column.left); maxRight = Math.min(maxRight, column.right); }
+    const edges = contentEdges(anchor);
+    let minLeft = Math.max(8, edges?.left ?? 0), maxRight = Math.min(view.clientWidth - 8, edges?.right ?? Infinity);
+    // a pane of the page, inside which it stays as well
+    const pane = anchor.closest<HTMLElement>('.extension-toolbar, .world-catalog-scroll, .connection-detail, .connection-index');
+    const bounds = pane?.getBoundingClientRect();
+    if (pane && bounds?.width) {
+      const style = win.getComputedStyle(pane), left = bounds.left + pane.clientLeft;
+      minLeft = Math.max(minLeft, left + Math.max(8, parseFloat(style.paddingLeft) || 0));
+      maxRight = Math.min(maxRight, left + (pane.clientWidth || bounds.width) - Math.max(8, parseFloat(style.paddingRight) || 0));
     }
     box.style.setProperty('--problem-available-width', `${Math.max(0, maxRight - minLeft)}px`);
     const tip = box.getBoundingClientRect();

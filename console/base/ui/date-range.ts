@@ -43,12 +43,10 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
   labels: { from: string; to: string };
   /** The last day that can be picked. */
   today(): string;
-  /** What the calendar keeps between the sides of. */
-  within(): Element;
   onChange(): void;
 }): DateRange {
   type End = 'from' | 'to';
-  const { labels, today, within, onChange } = opts;
+  const { labels, today, onChange } = opts;
   const value: Record<End, string> = { from: '', to: '' };
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] =>
     Object.assign(doc.createElement(tag), { className: cls, textContent: text });
@@ -202,8 +200,7 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
   const current = () => grid.querySelector<HTMLElement>(months ? `[data-month="${month}"]` : `[data-day="${focused}"]`);
   function place(): void {
     if (!el.offsetWidth) { close(); return; }
-    const { left, right } = within().getBoundingClientRect();
-    placeNear(box!, el, { within: { left, right } });
+    placeNear(box!, el);
   }
   /** Shows `next`'s month and makes it the day the arrow keys move from. */
   function goTo(next: string, focus = true): void {
