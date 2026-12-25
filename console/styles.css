@@ -1365,8 +1365,7 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-tool-tag:is([data-tag=write], [data-tag=act]) { color: var(--extension-caution); background: color-mix(in srgb, var(--extension-caution) 14%, transparent); }
 .extension-tool-tag[data-tag=speak] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .extension-tool-brief { grid-column: 1; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
-.extension-tool-chevron { grid-column: 2; grid-row: 1 / span 2; width: 14px; height: 14px; color: var(--ink-dim); transition: transform var(--motion-fast) var(--motion-out); }
-.extension-tool[open] .extension-tool-chevron { transform: rotate(90deg); }
+.extension-tool > summary > .chev { grid-column: 2; grid-row: 1 / span 2; }
 .extension-tool[open] .extension-tool-brief { display: none; }
 .extension-tool-full { padding: 0 16px 12px; font-size: 13px; line-height: 1.65; color: var(--ink-soft); overflow-wrap: anywhere; }
 .extension-tool-full p { white-space: pre-wrap; }

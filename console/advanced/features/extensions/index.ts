@@ -1218,8 +1218,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const summary = ui.h('summary');
         const head = ui.h('span', 'extension-tool-head'); head.append(ui.h('code', '', tool.name));
         for (const tag of tool.tags) { const chip = ui.h('span', 'extension-tool-tag', S.toolTagNames[tag as keyof typeof S.toolTagNames] ?? tag); chip.dataset.tag = tag; head.append(chip); }
-        const chevron = icon(doc, 'chevron-right'); chevron.classList.add('extension-tool-chevron');
-        summary.append(head, ui.h('span', 'extension-tool-brief', tool.summary ?? firstSentence(tool.description)), chevron);
+        summary.append(head, ui.h('span', 'extension-tool-brief', tool.summary ?? firstSentence(tool.description)), ui.h('span', 'chev'));
         const full = ui.h('div', 'extension-tool-full');
         if (tool.summary) full.append(ui.h('p', 'extension-tool-summary', tool.summary));
         full.append(ui.h('span', 'extension-tool-label', S.modelDescription), ui.h('p', '', tool.description));

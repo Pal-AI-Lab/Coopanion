@@ -211,8 +211,6 @@ details.sheet.fold.prefix-preview > .foldbody { margin-top:16px; }
 .prompt-find-replace { display:none; }
 .prompt-find.is-replacing .prompt-find-replace { display:flex; }
 .prompt-find.is-readonly .prompt-find-expand { visibility:hidden; }
-.prompt-find .prompt-find-expand .icon { transition:transform var(--motion-fast) var(--motion-out); }
-.prompt-find.is-replacing .prompt-find-expand .icon { transform:rotate(90deg); }
 .prompt-find input.field { box-sizing:border-box; width:var(--find-field); height:24px; min-height:0; padding:0 8px; font:12px/1.5 var(--mono); }
 /* The three toggles sit inside the find field's right end; its text stops before them */
 .prompt-find-input { display:grid; grid-template-columns:1fr repeat(3, 22px); align-items:center; gap:1px; width:var(--find-field); }
