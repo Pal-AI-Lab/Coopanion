@@ -36,6 +36,14 @@ export function resize(el: HTMLElement, change: () => void, opts: ResizeOptions 
   for (const part of arriving) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing });
 }
 
+/** Fades in parts a change of layout moved, where they now stand. */
+export function fadeIn(parts: Iterable<HTMLElement>): void {
+  for (const part of parts) {
+    if (!part.animate || motionLevel(part.ownerDocument.defaultView) === 'low') return;
+    part.animate([{ opacity: 0 }, { opacity: 1 }], motionTiming(part, 'base', 'out'));
+  }
+}
+
 export interface SlideOptions extends KeyframeAnimationOptions {
   /**
    * Below full motion: keep sliding (`slide`, for moves the pointer made, as a drop or a reorder), land at once

@@ -60,7 +60,7 @@
   @keyframes section-refused-0 { from { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--section-color) 22%, transparent); } }
   @keyframes section-refused-1 { from { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--section-color) 22%, transparent); } }
 
-  .prefix-flags { position: relative; flex: 0 0 158px; }
+  .prefix-flags { position: relative; flex: 0 0 158px; transition: flex-basis var(--motion-base) var(--motion-out); }
   .prefix-flag {
     position: absolute;
     left: 0;
@@ -165,12 +165,9 @@ details.sheet.fold.prefix-preview > .foldbody { margin-top:16px; }
   }
 .prompt-varwarn { font-size:11px; color:var(--warn); overflow-wrap:anywhere; }
 .prompt-varwarn:empty { display:none; }
-@media (max-width:1050px) {
+@container console-content (max-width:720px) {
   .prefix-flags { flex-basis:150px !important; }
   .prefix-grip { flex-basis:7px; }
-}
-@media (max-width:700px) {
-  .prefix-flags { flex-basis:132px !important; }
 }
 .prefix-fold-status { flex:none; width:20px; margin-left:12px; border:0; background:none; cursor:pointer; text-align:center; font:16px/1.5 var(--mono); transition:transform var(--motion-fast) var(--motion-out); }
 .prefix-fold-status:hover { transform:scale(1.05); }

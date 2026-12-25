@@ -12,6 +12,7 @@ import { brandMark, icon, type ConsoleIconName } from '../../../base/ui/icons.ts
 import { lampRow, subscribeLamps } from '../../../base/ui/lamp.ts';
 import { dismissable, placeNear } from '../../../base/ui/popover.ts';
 import { pageIntro } from '../../../base/ui/page.ts';
+import { atWidth } from '../../../base/ui/fit-row.ts';
 import { pageTabs } from '../../../base/ui/page-tabs.ts';
 import { fitColumn } from '../../../base/ui/fit-column.ts';
 import type { FeatureContext, FrameworkFeature } from '../feature.ts';
@@ -22,7 +23,7 @@ import { addGroup, arrangeLayout, forgetItem, groupToken, layoutKeys, layoutOf, 
 import { downloadJson } from '../../../base/download.ts';
 import { S } from './strings.ts';
 import { S as UI } from '../../../base/ui/strings.ts';
-import { fold, measureReflow, motionLevel, motionTiming, foldTo } from '../../../base/motion.ts';
+import { fadeIn, fold, measureReflow, motionLevel, motionTiming, foldTo } from '../../../base/motion.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { foldText, searchTerms } from '../extensions/search.ts';
 import { mountStorefront } from '../extensions/storefront/index.ts';
@@ -130,6 +131,8 @@ export function mountWorlds(ctx: FeatureContext): void {
   const readyHeading = ui.h('h2', 'world-library-heading', S.extensionList);
   readyGroup.append(readyHeading, readyList);
   railList.append(pendingGroup, readyGroup);
+  // narrow, what a World says about itself goes under its name (styles.css)
+  atWidth(workspace, signal, 760, () => fadeIn(railList.querySelectorAll<HTMLElement>('.world-blade-signals')));
   // My World's filter row and groups: filtering, collapsing and dragging.
   let layout: WorldLayout | undefined;
   /** The serialized layout that needs no save: the one the deployment last stored, or the default order while it has none. `undefined` while saving is off. */
@@ -247,6 +250,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     cart = pendingCart(ctx, doc, { remove: (name, anchor) => owner.remove(name, anchor, { ask: false }), details: name => owner.details(name) });
     cart.showIn(current === 'market');
     tabs.el.append(cart.el);
+    tabs.giveWay(4, '.sf-nav-item, .world-cart');
   }
   function listError(source: ListSource, text: string): void {
     if ((listErrors.get(source) ?? '') === text) return;

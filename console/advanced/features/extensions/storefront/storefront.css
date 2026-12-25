@@ -108,7 +108,8 @@
 .sf-hero-title{font-size:28px;line-height:1.3;font-weight:700;text-wrap:balance;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .sf-hero-sub{font-size:14px;line-height:1.5;opacity:.7;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 /* 第几张：底部正中的一排点；头图窄到和文字挤在一起时不显示 */
-.sf-hero-dots{position:absolute;z-index:3;left:50%;bottom:16px;display:flex;gap:8px;padding:6px 10px;border-radius:var(--radius-full);transform:translateX(-50%);background:rgb(0 0 0/.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.sf-hero-dots{transition:opacity var(--motion-base) var(--motion-out),display var(--motion-base) allow-discrete;position:absolute;z-index:3;left:50%;bottom:16px;display:flex;gap:8px;padding:6px 10px;border-radius:var(--radius-full);transform:translateX(-50%);background:rgb(0 0 0/.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+@starting-style{.sf-hero-dots{opacity:0}}
 .sf-hero-dot{width:6px;height:6px;border:0;border-radius:50%;background:rgb(255 255 255/.45);cursor:pointer;transition:background-color var(--motion-fast),width var(--motion-fast),height var(--motion-fast),margin var(--motion-fast)}
 .sf-hero-dot:hover{background:rgb(255 255 255/.75)}
 .sf-hero-dot[aria-current=true]{background:#fff}
@@ -117,7 +118,7 @@
 .sf-hero-dot[data-size="2"]{width:2.5px;height:2.5px;margin:1.75px 0}
 .sf-hero-dot[data-size="3"]{display:none}
 @container (max-width:760px){
-  .sf-hero-dots{display:none}
+  .sf-hero-dots{display:none;opacity:0}
   .sf-hero-copy{right:32px;max-width:none}
 }
 /* 翻页(头图和货架共用,index.ts 的 edgeArrow):贴在内容两侧留白里的扁竖条，悬停时出现。
@@ -159,9 +160,10 @@
 /* 横向滚动的一行会把竖直方向也裁掉：底下留 44px 给卡片的阴影(悬停时最远到卡片下方约 36px),再用负边距收回，
    排版不变，阴影不会被一条直线切断。
    左右两边的 6px 只是给阴影的，翻页滚动时邻卡会滑进这一条、挨着翻页竖条露出来，所以左右按内容边裁掉(留 1px 给描边)。
-   每屏放整数个(--cols),不露半张：发现页内容宽 1000px 起 4 个，700px 起 3 个，再窄 2 个；翻页正好翻一屏 */
+   每屏放整数个(--shelf-cols),不露半张：发现页内容宽过 960px 时 4 个，过 720px 时 3 个，再窄 2 个；换个数时卡片渐渐变宽变窄；翻页正好翻一屏 */
 .sf-shelf-body{position:relative;isolation:isolate;min-width:0}
-.sf-shelf-row{--cols:4;--gap:16px;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));gap:var(--gap);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;margin:-6px -6px -48px;padding:6px 6px 48px;scroll-padding:0 6px;clip-path:inset(-8px 5px -8px 5px)}
+@property --shelf-cols{syntax:'<number>';inherits:true;initial-value:4}
+.sf-shelf-row{--shelf-cols:4;--gap:16px;transition:--shelf-cols var(--motion-base) var(--motion-out);display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - (var(--shelf-cols) - 1) * var(--gap)) / var(--shelf-cols));gap:var(--gap);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;margin:-6px -6px -48px;padding:6px 6px 48px;scroll-padding:0 6px;clip-path:inset(-8px 5px -8px 5px)}
 .sf-shelf-row::-webkit-scrollbar{display:none}
 .sf-shelf-row>*{scroll-snap-align:start;min-width:0}
 .sf-column{display:grid;align-content:start}
@@ -268,7 +270,7 @@
 /* ---------- 榜单(index.ts 的 drawCharts) ----------
    四个榜单上下排，每个是一排横着翻的卡片(照 App Store 的榜单):左上角名次，正中大图标、名字、两行简介，底下安装；标题点了去「全部」 */
 .sf-charts-content{display:flex;flex-direction:column;gap:48px;padding-top:8px;container:sf-discover/inline-size}
-.sf-rank-shelf .sf-shelf-row{--cols:5}
+.sf-rank-shelf .sf-shelf-row{--shelf-cols:5}
 .sf-rank-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:256px;padding:24px 16px 20px;border-radius:var(--radius-xl);background:var(--sheet);box-shadow:var(--ring-hair), var(--shadow-art);text-align:center;transition:box-shadow var(--motion-base) var(--motion-out),transform var(--motion-base) var(--motion-out)}
 .sf-rank-card:has(>.sf-rank-open:hover){transform:translateY(-2px);box-shadow:var(--ring-hair), var(--shadow-art-up)}
 .sf-rank-card.is-bone{justify-content:center;gap:12px;background:var(--sheet-2);box-shadow:none}
@@ -299,10 +301,9 @@
 
 /* ---------- 窄窗口 ---------- */
 /* 货架每屏的个数；发现页的热门榜一列三行带名次，最多 3 列；榜单页的卡片窄，最多 5 张 */
-.sf-chart .sf-shelf-row{--cols:3}
-@container sf-discover (max-width:999px){ .sf-shelf-row{--cols:3} .sf-chart .sf-shelf-row{--cols:2} .sf-rank-shelf .sf-shelf-row{--cols:4} }
-@container sf-discover (max-width:699px){ .sf-shelf-row{--cols:2} .sf-rank-shelf .sf-shelf-row{--cols:3} }
-@container sf-discover (max-width:479px){ .sf-rank-shelf .sf-shelf-row{--cols:2} }
+.sf-chart .sf-shelf-row{--shelf-cols:3}
+@container sf-discover (max-width:960px){ .sf-shelf-row{--shelf-cols:3} .sf-chart .sf-shelf-row{--shelf-cols:2} .sf-rank-shelf .sf-shelf-row{--shelf-cols:4} }
+@container sf-discover (max-width:720px){ .sf-shelf-row{--shelf-cols:2} .sf-rank-shelf .sf-shelf-row{--shelf-cols:3} }
 
 /* ---------- 「正在发生」的文章(storefront/index.ts 的 article) ----------
    和扩展详情页是同一种整页(sheet.ts):盖在页面区上面，内容一栏 880px(一行五十来个汉字),所有块同一宽度、左右边齐。
@@ -426,7 +427,7 @@ button.sf-article-by:hover .sf-article-app{color:var(--accent)}
 .sf-article-next-kind{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sf-article-next-title{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sf-article-next>.icon{width:16px;height:16px;color:var(--ink-dim)}
-@container (max-width:640px){
+@container (max-width:720px){
   .sf-article-cover{height:260px;border-radius:var(--radius-xl)}
   .sf-article-headline{left:22px;right:22px;bottom:22px}
   .sf-article-title{font-size:22px}

@@ -6,29 +6,42 @@
 .uresults > .sheet > h3 { margin-bottom: 12px; }
 .ulabel { font: var(--text-detail)/1.5 var(--sans); color: var(--ink-soft); white-space: nowrap; }
 
-/* 时间范围位于页头第二行，随页头吸顶；日期框常驻。 */
+/* 时间范围位于页头第二行，随页头吸顶。放不下时逐级让出(index.ts 的 fitRow)，data-fit 是让到了第几级。 */
 .featureslot.featureslot-usage > .featureintro > .urangebar { grid-column: 1 / -1; }
-.urangebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 16px; }
-/* 本页的下拉框与日期框与分段按钮同高 */
+.urangebar { display: flex; align-items: center; gap: 10px 20px; margin-top: 16px; }
+.urangebar > *, .usec-head > .uledger { flex: none; }
+.urangebar:not([data-fit="0"]) .utz { display: none; }
+.urangebar:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) { column-gap: 12px; }
+.urangebar:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) > .uswitch > .seg { padding-inline: 6px; }
+.urangebar:is([data-fit="3"], [data-fit="4"]) .ufull, .urangebar:is([data-fit="0"], [data-fit="1"], [data-fit="2"]) .ushort { display: none; }
+.urangebar[data-fit="4"] { flex-wrap: wrap; }
+.urangebar[data-fit="4"]:not(:has(> .uswitch > .seg:last-child.active)) > .udates:not(:focus-within) { display: none; }
+/* 本页的下拉框与分段按钮同高 */
 .urangebar input.field, .uledger select.field { height: 32px; min-height: 32px; padding-block: 0; }
 .udates, .uledger, .urate { display: inline-flex; align-items: center; gap: 6px; }
-.udates > input { width: 136px; flex: none; }
-/* The calendar glyph keeps one size: by default it gives way to the date text, so dates of different widths drew it at different sizes. */
-.udates > input::-webkit-calendar-picker-indicator { flex: none; width: 14px; height: 14px; margin: 0 0 0 6px; padding: 0; }
+.upick { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--sheet); white-space: nowrap; }
+.uday { position: relative; }
+.uday-button { padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: var(--text-detail)/1.5 var(--sans); cursor: pointer; transition: color var(--motion-fast); }
+.uday-button:hover { color: var(--accent); }
+/* 系统日历对着这个看不见的框弹出 */
+.uday > input.field { position: absolute; inset: 0; width: 100%; min-width: 0; padding: 0; opacity: 0; pointer-events: none; }
 .udates > input.utz { width: auto; field-sizing: content; min-width: 0; color: var(--ink-soft); pointer-events: none; }
 .uledger > select.field { width: auto; min-width: 0; padding-inline: 10px 32px; }
-.uledger { flex-wrap: wrap; }
+/* 总览标题行：先藏汇率日期，再藏「计费口径」，还放不下才换行(3 起) */
+.usec-head:has(> .uledger):is([data-fit="0"], [data-fit="1"], [data-fit="2"]) { flex-wrap: nowrap; }
+.usec-head:has(> .uledger) > h3 { flex: none; }
+.usec-head:has(> .uledger):not([data-fit="0"]) .udate { display: none; }
+.usec-head:has(> .uledger):is([data-fit="2"], [data-fit="4"], [data-fit="5"]) > .uledger > .ulabel { display: none; }
+.usec-head[data-fit="5"] > .uledger { flex: 0 1 auto; flex-wrap: wrap; }
 .urate { white-space: nowrap; }
 .ursrc > a { color: inherit; }
 .unotice { margin: 0 0 12px; }
 
 /* 总览 */
 .ukpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; }
-/* A divider stands before every number but the first of its row. Each width names its own row, so no width undoes another's. */
+/* A divider stands before every number but the first of its row. */
 .ukpis > .stat { padding-right: 12px; }
-@container console-content (width > 480px) {
-  .ukpis > .stat:not(:nth-child(3n + 1)) { padding-left: 12px; border-left: 1px solid var(--line); }
-}
+.ukpis > .stat:not(:nth-child(3n + 1)) { padding-left: 12px; border-left: 1px solid var(--line); }
 .ukpis .stat .k { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ukpis .stat .v { font-size: 22px; white-space: nowrap; }
 /* the amount stays whole; 「+未计价」 gives way, and the tile's title has all of it */
@@ -41,7 +54,7 @@
 .ucomp.is-focus .compseg:not(.is-hi), .ucomp.is-focus .compitem:not(.is-hi) { opacity: .45; }
 .ucomp .compseg.is-hi { position: relative; z-index: 1; border-radius: var(--radius-xs); transform: scaleY(1.9); box-shadow: 0 0 0 1.5px var(--paper); }
 .ucomp .compitem.is-hi { color: var(--ink); }
-.ucomp .compleg { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.ucomp .compleg { display: flex; flex-wrap: wrap; gap: 4px 12px; transition: column-gap var(--motion-base) var(--motion-out); }
 .ucomp .compitem { display: inline-flex; align-items: center; gap: 6px; font: var(--text-detail)/1.5 var(--sans); color: var(--ink-soft); white-space: nowrap; transition: opacity var(--motion-base) var(--motion-out); }
 .ucomp .compsw { width: 9px; height: 9px; border-radius: var(--radius-xs); }
 .ucomp .compamt { font-family: var(--mono); color: var(--ink); }
@@ -111,7 +124,7 @@
 .unote { margin: 6px 0 0; }
 .unote:empty { display: none; }
 
-@container console-content (max-width: 480px) {
-  .ukpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ukpis > .stat:not(:nth-child(2n + 1)) { padding-left: 12px; border-left: 1px solid var(--line); }
+@container console-content (max-width: 720px) {
+  .ucomp .compleg { column-gap: 6px; }
+  .uresults table.data .data-extra { display: none; }
 }

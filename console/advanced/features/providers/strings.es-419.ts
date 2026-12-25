@@ -28,7 +28,7 @@ export const S: Partial<typeof en> = {
   pricingTitle: 'Precios',
   rateCached: 'Acierto de caché / M tokens',
   rateCacheWrite: 'Escritura en caché / M tokens',
-  pricingModes: { auto: 'Automático', manual: 'Manual', advanced: 'Avanzado' },
+  pricingModes: { auto: 'Auto', manual: 'Manual', advanced: 'Avanzado' },
   otherHours: 'Otros horarios',
   noBuiltin: 'Este modelo no tiene precio integrado; solo se registra el uso de tokens.',
   longPrompt: (tokens: number) => `Las solicitudes cuyo prompt llega a ${tokens.toLocaleString()} tokens se cobran al precio de contexto largo.`,

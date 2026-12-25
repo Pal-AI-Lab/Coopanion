@@ -168,3 +168,15 @@ it('the settings window calls each colour by one name, not by the ones Cortico\'
   const other = /var\(--(background|surface-hover|foreground|muted-foreground|border|border-strong)[,)]/;
   expect(sheets.filter((file) => /^(console|shared)\//.test(file) && other.test(readFileSync(file, 'utf8')))).toEqual([]);
 });
+
+it('a page changes its layout only at the shared widths, a dialog and the window\'s frame at theirs', () => {
+  // the room a page has, and the window; `min-width` is the other side of a `max-width`
+  const WIDTHS = { container: ['max 960', 'max 760', 'max 720', 'max 560'], media: ['max 900', 'min 901', 'max 720', 'min 721', 'max 640'] };
+  const own = sheets.filter((file) => /^(console|shared)\//.test(file));
+  const off = own.flatMap((file) => [...readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/@(media|container)([^{]*width[^{]*)\{/g)]
+    .filter(([, kind, condition]) => {
+      const named = [...condition!.matchAll(/\((max|min)-width:\s*(\d+)px\)/g)].map(([, side, px]) => `${side} ${px}`);
+      return !named.length || named.some((width) => !WIDTHS[kind as keyof typeof WIDTHS].includes(width));
+    }).map(([, kind, condition]) => `${file}: @${kind}${condition}`));
+  expect(off).toEqual([]);
+});

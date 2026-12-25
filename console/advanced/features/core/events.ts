@@ -11,6 +11,8 @@ import { readFeedback } from '../../../base/ui/problem.ts';
 
 import type { WebUi, WebUiTable, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get } from '../../../base/api.ts';
+import { fadeIn } from '../../../base/motion.ts';
+import { atWidth } from '../../../base/ui/fit-row.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { createPager } from './pager.ts';
 import { S } from './strings.ts';
@@ -102,6 +104,9 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   const table: WebUiTable = ui.table({
     head: ['#', S.evHeadTime, S.evHeadSource, S.evHeadType, S.evHeadText],
   });
+  table.el.classList.add('core-events');
+  // 窄的时候正文移到第二行(styles.css)
+  atWidth(sheet.el, deps.signal, 760, () => fadeIn(table.el.querySelectorAll<HTMLElement>('td.txt')));
   const pager = createPager(ui, {
     key: 'events',
     sizes: [10, 20, 50, 100],

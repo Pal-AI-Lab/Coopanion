@@ -28,7 +28,7 @@ export const S: Partial<typeof en> = {
   pricingTitle: 'Preise',
   rateCached: 'Cache-Treffer / Mio. Tokens',
   rateCacheWrite: 'Cache-Schreiben / Mio. Tokens',
-  pricingModes: { auto: 'Automatisch', manual: 'Manuell', advanced: 'Erweitert' },
+  pricingModes: { auto: 'Auto', manual: 'Manuell', advanced: 'Erweitert' },
   otherHours: 'Übrige Zeiten',
   noBuiltin: 'Für dieses Modell gibt es keinen eingebauten Preis; nur der Token-Verbrauch wird erfasst.',
   longPrompt: (tokens: number) => `Anfragen mit einem Prompt ab ${tokens.toLocaleString()} Tokens werden zum Langkontext-Preis abgerechnet.`,

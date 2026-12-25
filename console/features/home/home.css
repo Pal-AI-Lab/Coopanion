@@ -13,7 +13,6 @@
 .home-keyrow > label { flex: 1; min-width: 0; }
 .home-keyrow > label.home-modelfield { flex: 0 1 240px; }
 .home-keyrow > .btn { flex: none; height: 40px; }
-@media (max-width: 640px) { .home-picker { grid-template-columns: 1fr; } .home-pickerlabel { padding-top: 0; } .home-keyrow { flex-wrap: wrap; } }
 .home-vendor { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-full); background: transparent; color: var(--ink-soft); font-size: 13px; cursor: pointer; transition: border-color var(--motion-fast), background var(--motion-fast), color var(--motion-fast); }
 .home-vendor:hover { border-color: var(--line-strong); color: var(--ink); }
 .home-vendor.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--ink); }

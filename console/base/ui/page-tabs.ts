@@ -9,6 +9,7 @@
  */
 
 import { motionLevel, motionTiming } from '../motion.ts';
+import { fitRow } from './fit-row.ts';
 
 /** The gap between two tabs in pixels, with room to spare and at its narrowest. */
 const GAP = 28;
@@ -22,6 +23,8 @@ export interface PageTabItem {
 export interface PageTabs {
   el: HTMLElement;
   setValue(value: string): void;
+  /** With controls appended: `steps` the bar takes before it wraps, which is the last one, and the `parts` that move (fit-row.ts); `taken` is told each step. */
+  giveWay(steps: number, parts: string, taken?: (step: number) => void): void;
 }
 
 export function pageTabs(
@@ -60,7 +63,7 @@ export function pageTabs(
   let glide: Animation | undefined;
   /** As wide a gap as lets everything in the bar share a row, between the two bounds. */
   const space = (): void => {
-    const parts = [...el.children].filter((part): part is HTMLElement => (part as HTMLElement).offsetWidth > 0);
+    const parts = [...el.children].filter((part): part is HTMLElement => (part as HTMLElement).offsetWidth > 0 && view?.getComputedStyle(part).position !== 'absolute');
     if (parts.length < 2) return;
     const widths = parts.reduce((sum, part) => sum + part.getBoundingClientRect().width, 0);
     const gap = Math.max(MIN_GAP, Math.min(GAP, Math.floor((el.clientWidth - widths) / (parts.length - 1))));
@@ -125,6 +128,15 @@ export function pageTabs(
     setValue(value: string): void {
       current = value;
       paint();
+    },
+    giveWay(steps, parts, taken) {
+      fitRow(el, signal, {
+        steps, parts: `.pagetab, ${parts}`, settled: () => { place(); taken?.(Number(el.dataset.fit === 'wrap' ? steps : el.dataset.fit)); },
+        apply: (step) => {
+          el.dataset.fit = step === steps ? 'wrap' : String(step);
+          el.style.setProperty('--tab-gap', `${MIN_GAP}px`);
+        },
+      });
     },
   };
 }

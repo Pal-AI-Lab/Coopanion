@@ -10,6 +10,7 @@ import { validateProviderName } from '../../lib/providers/name.ts';
 import { connectionPath, type Detail, type Editing, type ListedModel, type Module } from './types.ts';
 import { pricingEditor } from './pricing.ts';
 import { measureReflow } from '../../../base/motion.ts';
+import { fitRow } from '../../../base/ui/fit-row.ts';
 import type { Disposable } from 'cortico/web/shared/client-panel.ts';
 import type { PriceDefinition } from 'cortico/providers/pricebook.ts';
 import type { ConnectionField } from 'cortico/providers/webui/types.ts';
@@ -259,7 +260,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       draft: { mode: editing.raw.pricingMode, manual: editing.raw.pricingManual, advanced: editing.raw.pricing, save: (key, value) => { editing.raw[key] = value; } },
       problem, reveal: () => { if (fold) fold.open = true; },
     });
-    box.querySelector('.connection-step-heading')?.append(prices.modes);
+    const heading = box.querySelector<HTMLElement>('.connection-step-heading');
+    if (heading) { heading.append(prices.modes); fitRow(heading, lifecycle.signal, { steps: 2, parts: 'h3, .seg' }); }
     body.append(prices.body);
     refreshPrices = prices.refresh;
     errors.set('pricing', prices.validate);

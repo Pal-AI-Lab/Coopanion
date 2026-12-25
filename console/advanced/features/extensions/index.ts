@@ -23,6 +23,7 @@ import { edgeArrows } from './storefront/edges.ts';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { keepScroll, type ScrollKeeper } from '../../../base/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
+import { atWidth } from '../../../base/ui/fit-row.ts';
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
 import { BUILTIN_PACKAGES, isBuiltinPackage } from '../../../../core/builtin-list.ts';
@@ -728,9 +729,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   /** 正在安装或删除的包;同一个包的第二次操作等前一次回来。 */
   const busy = new Set<string>();
   let scrollRoot: HTMLElement, panel: HTMLElement;
-  const narrowFilters = root && win.matchMedia?.('(max-width: 760px)');
+  let filterTimer = 0;
+  /** Narrow, the filters start folded and stand over the results. */
+  const narrowFilters = root && atWidth(root.closest<HTMLElement>('.world-workspace') ?? root, signal, 720, (_, first) => {
+    if (first) { syncFilterLayout?.(); return; }
+    // the rail folding on its own passes through narrow widths: only the width that lasts counts
+    win.clearTimeout(filterTimer);
+    filterTimer = win.setTimeout(() => { if (!signal.aborted) syncFilterLayout?.(true); }, 300);
+  });
   let narrowFiltersOpen = false;
-  let syncFilterLayout: (() => void) | undefined;
+  let syncFilterLayout: ((animate?: boolean) => void) | undefined;
   // 历史版本下拉:在同一个抽屉或同一页详情里点别处就收起;确认框等别的浮层里的点击不算
   doc.addEventListener('click', event => { for (const open of doc.querySelectorAll<HTMLDetailsElement>('.extension-releases[open]')) if (!open.contains(event.target as Node) && open.closest('.modalcard, .sf-reader')?.contains(event.target as Node)) open.open = false; }, { signal });
   let marketGrid: HTMLElement, marketPager: HTMLElement;
@@ -2586,12 +2594,23 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const side = ui.h('aside', 'world-catalog-filters'); side.id = `${kind}-catalog-filters`;
       const toggle = ui.button(S.filterSidebar, { size: 'sm', onClick: () => {
         const open = side.hidden;
-        if (narrowFilters?.matches) narrowFiltersOpen = open; else state.filtersFolded = !open;
-        fold(side, open, { axis: narrowFilters?.matches ? 'y' : 'x' }); toggle.setAttribute('aria-expanded', String(open)); save();
+        const narrow = !!narrowFilters?.();
+        if (narrow) narrowFiltersOpen = open; else state.filtersFolded = !open;
+        body.classList.toggle('is-narrow', narrow);
+        fold(side, open, { axis: narrow ? 'y' : 'x' }); toggle.setAttribute('aria-expanded', String(open)); save();
       } });
-      syncFilterLayout = () => {
-        side.hidden = narrowFilters?.matches ? !narrowFiltersOpen : state.filtersFolded;
-        toggle.setAttribute('aria-expanded', String(!side.hidden));
+      syncFilterLayout = (animate = false) => {
+        const narrow = !!narrowFilters?.(), open = narrow ? narrowFiltersOpen : !state.filtersFolded;
+        // beside the results they fold sideways, so the column turns into a block on top once it has closed
+        const settle = () => body.classList.toggle('is-narrow', !!narrowFilters?.());
+        const was = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        if (!animate) { settle(); side.hidden = !open; return; }
+        if (open || !was) settle();
+        if (open !== was) {
+          const closing = fold(side, open, { axis: 'x' });
+          if (!open) { if (closing) void closing.finished.then(settle, settle); else settle(); }
+        }
       };
       syncFilterLayout(); toggle.setAttribute('aria-controls', side.id);
       filters.insertBefore(toggle, clear);
@@ -2687,7 +2706,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const own = scrollerOf(target); if (own && root.contains(own) && own !== root) return;
       wheelInto(scrollRoot, event);
     }, { passive: false, signal });
-    narrowFilters?.addEventListener('change', () => syncFilterLayout?.(), { signal });
     lifecycle.add(save);
     // Kept by the card at the top (the results draw in stages); a filter or the search, outside the list, also ends the wait.
     scrollKeeper = keepScroll(scrollRoot, `catalog:${kind}`, signal, { within: root, anchor: { selector: ':scope .extension-market-card[data-name]', key: card => card.dataset.name } });

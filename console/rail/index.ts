@@ -4,7 +4,7 @@
  * run state in words, the avatar and the bot's name). The normal mode shows only the entries marked
  * basic; switching fades the others in or out.
  *
- * Folded, the rail shows icons only and a tooltip names what is under the pointer. At 1000px or less
+ * Folded, the rail shows icons only and a tooltip names what is under the pointer. At 1060px or less
  * it folds when the width crosses the breakpoint; below 720px it opens over the
  * page, with a backdrop that folds it again. Pause and resume, shutting down and renaming go to Core
  * through `/api/run/*` and `/api/config`.
@@ -462,7 +462,7 @@ export function createRail(deps: RailDeps): Rail {
   backdrop.tabIndex = -1;
   backdrop.setAttribute('aria-label', L.collapseSidebar);
 
-  const compact = win.matchMedia('(max-width: 1000px)');
+  const compact = win.matchMedia('(max-width: 1060px)');
   const narrow = win.matchMedia('(max-width: 720px)');
   let preference = deps.memo.get<unknown>(COLLAPSED_KEY, null) === true;
   let collapsed = false;

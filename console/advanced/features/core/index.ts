@@ -97,6 +97,9 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   exportButton.className = 'pagetabs-action';
   exportButton.append(icon(ctx.root.ownerDocument, 'download'), ui.h('span', null, LIVE_S.exportDiagnostics));
   tabBar.append(net, ui.h('span', 'grow'), exportButton);
+  exportButton.setAttribute('aria-label', LIVE_S.exportDiagnostics);
+  // the hint stands in for the label once that is gone
+  tabs.giveWay(2, '.pagetabs-action > .icon, .pagetabs-action > span', step => { exportButton.title = step ? LIVE_S.exportDiagnostics : ''; });
   const scroll = ui.h('div', 'scroll');
   const measure = ui.h('div', 'measure');
   scroll.appendChild(measure);

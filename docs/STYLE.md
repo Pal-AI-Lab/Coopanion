@@ -78,7 +78,7 @@
 
 **宽窄和多少**
 
-- 窗口变窄时，按钮成组换行。
+- 一行放不下时，先让出次要的，再收紧间距，最后才换行；放得下就全部显示。换行后每一行都从左边开始。
 - 卡片按整列排，少的时候不拉长，也不留大片空白。
 - 很长的列表用翻页，连续多条同类记录折叠起来。
 - 内容太少的页并进相关的页；一页太长先加跳转，不急着拆开；细节在原处展开，或者盖上来一页。
@@ -196,7 +196,7 @@ Coo 的身体和形象包不归这三档管。
 | 混色 | 一种颜色混进另一种时用 4 8 14 28 45 80%；控制台里气泡的小字用 62%，再淡就看不清 |
 | 层级 | `--z-*`，不写裸的大数字 |
 | 颜色 | 只用配色方案提供的变量(`--ink`、`--line`、`--accent`、`--danger` 等)，同一种状态用同一种颜色。同一种颜色只用一个名字：`--ink` 不写成 `--foreground`，`--ink-soft` 不写成 `--muted-foreground`，`--line` 不写成 `--border`，`--sheet` 不写成 `--surface` |
-| 断点 | 没有统一的档位，用那一页已有的宽度，不新增 |
+| 断点 | 页面看内容区的宽度：960 760 720 560；窗口外框和对话框看窗口的宽度：1060 900 720 640。不用别的宽度 |
 
 **固定的距离和大小**
 
@@ -252,6 +252,7 @@ Coo 的身体和形象包不归这三档管。
 | 按钮 | `ui.button` | `console/base/ui/sheet.ts`，样式 `.btn` |
 | 返回按钮 | `backButton` | `console/base/ui/back.ts` |
 | 页签 | 换页面 `pageTabs`，在一页里跳转 `sectionTabs` | `console/base/ui/page-tabs.ts`、`section-tabs.ts` |
+| 一行放不下时逐级让位 | `fitRow`，页签用 `pageTabs` 的 `giveWay` | `console/base/ui/fit-row.ts` |
 | 分段按钮 | `ui.segmented` | `console/base/ui/fields.ts`，样式 `.seg` |
 | 下拉框 | `ui.select`，展开的列表自动换成公用的 | `console/base/ui/fields.ts`、`dropdown.ts` |
 | 设置行和开关 | `settingRow`、`asSwitch` | `shared/ui/setting-row.ts` |

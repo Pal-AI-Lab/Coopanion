@@ -11,7 +11,7 @@ import { get } from '../../base/api.ts';
 import { readFeedback } from '../../base/ui/problem.ts';
 import { createMemo } from '../../base/memo.ts';
 import { esc } from '../../base/ui/dom.ts';
-import { consoleFormat, currencyName, currencySymbol, formatMoney, timeOfDay } from '../../base/ui/format.ts';
+import { calendarDay, consoleFormat, currencyName, currencySymbol, formatMoney, timeOfDay } from '../../base/ui/format.ts';
 import { getThemeStudio } from '../../base/theme/studio.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { intro as pageIntro } from '../intro.ts';
@@ -24,6 +24,7 @@ import { S } from './strings.ts';
 import { createUsageTip } from './tooltip.ts';
 import type { UsageAccum, UsageAggregate, UsageBucketOption, UsageDailyTokens, UsageDim, UsageGroupStat, UsageMetric, UsageRateSource } from './types.ts';
 import { foldTo, resize } from '../../base/motion.ts';
+import { fitRow } from '../../base/ui/fit-row.ts';
 
 /** 自动刷新的周期。 */
 const LIVE_MS = 15_000;
@@ -85,11 +86,36 @@ function costValue(ui: WebUi, amount: number, a: Partial<UsageAccum>, cur: strin
 }
 
 /** 节标题右侧放这一节的切换控件。 */
-function headActions(ui: WebUi, sheet: WebUiSheet, ...actions: HTMLElement[]): void {
+function headActions(ui: WebUi, sheet: WebUiSheet, ...actions: HTMLElement[]): HTMLElement {
   const title = sheet.el.querySelector('h3')!;
   const head = ui.h('div', 'usec-head');
   title.replaceWith(head);
   head.append(title, ...actions);
+  return head;
+}
+
+/**
+ * 时间范围的一头：按钮上写日期，点它打开系统日历。日期框本身看不见，也不接键盘，免得在看不见的框里改数字。
+ * 文字有带年份和不带年份的两份，由样式选一份；跨年或不是今年时两份一样。
+ */
+function dateButton(ui: WebUi, label: string, onChange: () => void): { el: HTMLElement; input: HTMLInputElement; show(short: string, full: string): void } {
+  const el = ui.h('span', 'uday');
+  const input = ui.input({ type: 'date', onChange });
+  input.tabIndex = -1;
+  input.setAttribute('aria-hidden', 'true');
+  const full = ui.h('span', 'ufull'), short = ui.h('span', 'ushort');
+  const button = ui.button('', { onClick: () => { try { input.showPicker(); } catch { input.focus(); } } });
+  button.className = 'uday-button';
+  button.append(full, short);
+  el.append(button, input);
+  return {
+    el, input,
+    show(shortText, fullText) {
+      short.textContent = shortText;
+      full.textContent = fullText;
+      button.setAttribute('aria-label', `${label} ${fullText}`);
+    },
+  };
 }
 
 /** 控件条里的一组：小标签加它管的控件。 */
@@ -115,7 +141,7 @@ export function mountUsage(ctx: PageContext): void {
   const intro = pageIntro(ui, S.pageTitle, { actions: [liveBox.el, refreshBtn] });
 
   // ---- 时间范围：页头第二行，随页头吸顶 --------------------------------------
-  // 日期框一直在：预设档显示它算出的范围，改日期即切到自定义档，切换时这一行不变形。
+  // 日期一直在：预设档显示它算出的范围，改日期即切到自定义档，切换时这一行不变形。
   const presets = ui.segmented(PRESETS, {
     size: 'sm',
     value: String(state.days),
@@ -134,20 +160,22 @@ export function mountUsage(ctx: PageContext): void {
     state.from = fromInput.value;
     state.to = toInput.value;
     presets.setValue('0');
+    showDates();
     void load();
   };
-  const fromInput = ui.input({ type: 'date', onChange: pickDate });
-  const toInput = ui.input({ type: 'date', onChange: pickDate });
+  const from = dateButton(ui, S.rangeFrom, pickDate);
+  const to = dateButton(ui, S.rangeTo, pickDate);
+  const fromInput = from.input, toInput = to.input;
   // 统计按部署时区分日，这里只显示，与日期框同样式。
   const timezone = ui.input({ type: 'text' });
   timezone.readOnly = true;
   timezone.tabIndex = -1;
   timezone.classList.add('utz');
-  fromInput.setAttribute('aria-label', S.rangeFrom);
-  toInput.setAttribute('aria-label', S.rangeTo);
   timezone.setAttribute('aria-label', S.timezone);
   const dates = ui.h('span', 'udates');
-  dates.append(fromInput, ui.h('span', 'ulabel', '—'), toInput, timezone);
+  const picked = ui.h('span', 'upick');
+  picked.append(from.el, ui.h('span', 'ulabel', '—'), to.el);
+  dates.append(picked, timezone);
   /** 刷新失败与账目存储异常，在结果之外，不随过期的结果变淡；没有时不占位。 */
   const notice = ui.h('div', 'extension-list-problem');
   notice.hidden = true;
@@ -155,6 +183,8 @@ export function mountUsage(ctx: PageContext): void {
   notice.classList.add('unotice');
   const rangeBar = ui.h('div', 'urangebar');
   rangeBar.append(presets.el, dates);
+  // 放不下时依次：藏时区、收窄按钮、日期去掉年份、藏日期（选了自定义时仍显示）
+  fitRow(rangeBar, ctx.signal, { steps: 4, parts: '.seg, .upick, .utz' });
   intro.append(rangeBar);
 
   // ---- 总览：读数、成本构成与计费口径 -----------------------------------------
@@ -172,12 +202,14 @@ export function mountUsage(ctx: PageContext): void {
   // 换算币种的汇率与出处，只读。放在「计费口径」左边：控件靠右排，它出现、变长只往左长，不推动选择框。
   const rateText = ui.h('span', 'ulabel');
   const rateSource = ui.h('span', 'ulabel ursrc');
+  const rateDate = ui.h('span', 'ulabel udate');
   const rateBox = ui.h('span', 'urate');
-  rateBox.append(rateText, rateSource);
+  rateBox.append(rateText, rateSource, rateDate);
   rateBox.hidden = true;
   const ledger = ui.h('span', 'uledger');
   ledger.append(rateBox, ui.h('span', 'ulabel', S.ledger), basisSelect, currencySelect);
-  headActions(ui, overview, ledger);
+  // 先试着留在标题那一行：藏汇率日期，再藏「计费口径」；还放不下才换行，换行后同样先藏日期
+  fitRow(headActions(ui, overview, ledger), ctx.signal, { steps: 5, parts: 'h3, .urate > *, .uledger > .ulabel, .uledger > select' });
   const cards = ui.h('div', 'ukpis');
   const compBox = ui.h('div', 'ucomp');
   const billingNote = ui.h('p', 'muted ufoot');
@@ -433,19 +465,31 @@ export function mountUsage(ctx: PageContext): void {
     }
   }
 
-  /** 预设档时日期框显示服务端算出的范围；正在编辑的框不覆盖。 */
+  /** 两头都在今年时，短的写法不带年份。 */
+  function showDates(): void {
+    const days = [fromInput.value, toInput.value];
+    const thisYear = days.every((day) => day.slice(0, 4) === String(new Date().getFullYear()));
+    [from, to].forEach((end, i) => {
+      const full = calendarDay(days[i]!);
+      end.show(thisYear ? calendarDay(days[i]!, false) : full, full);
+    });
+  }
+
+  /** 日期显示服务端算出的范围。 */
   function renderRange(d: UsageAggregate): void {
-    if (doc.activeElement !== fromInput) fromInput.value = d.from ?? '';
-    if (doc.activeElement !== toInput) toInput.value = d.to ?? '';
+    fromInput.value = d.from ?? '';
+    toInput.value = d.to ?? '';
+    showDates();
     timezone.value = d.timezone ?? '';
     timezone.hidden = !timezone.value;
   }
 
   function renderRateSource(source: UsageRateSource | undefined): void {
     rateSource.textContent = '';
+    rateDate.textContent = source?.kind === 'live' ? source.date : '';
     if (source?.kind === 'builtin') rateSource.textContent = S.rateBuiltin(source.date);
     else if (source?.kind === 'live') {
-      const link = ui.h('a', '', `${source.feed} ${source.date}`);
+      const link = ui.h('a', '', source.feed);
       link.href = source.site;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
@@ -587,6 +631,7 @@ export function mountUsage(ctx: PageContext): void {
   }
 
   renderNotes();
+  showDates();
   compBox.hidden = true;
   cards.appendChild(ui.placeholder(COMMON.loading));
   void load();

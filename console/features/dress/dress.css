@@ -6,4 +6,4 @@
 .companion-dressframe{flex:0 1 clamp(600px,74vh,790px);width:calc(100% + 56px);margin-inline:-28px;min-height:0;border:0;background:transparent}
 .dress-workshop{min-height:0;align-items:center;justify-content:center}
 /* a window too low for the stage, its picker and the shelf scrolls */
-.dress-mine{min-height:560px;padding-inline:var(--world-inset);padding-bottom:24px}
+.dress-mine{container:console-content/inline-size;min-height:560px;padding-inline:var(--world-inset);padding-bottom:24px}

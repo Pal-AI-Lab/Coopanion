@@ -44,6 +44,13 @@ export function formatMoney(n: number | null | undefined, currency?: string, dec
   return sign + (symbol === code ? code + ' ' : symbol) + digits;
 }
 
+/** `2026-12-19` as the language writes a day (12/19/2026, 19.12.2026); without its year, 12/19. '—' for no day. */
+export function calendarDay(day: string, year = true): string {
+  const at = Date.parse(`${day}T00:00:00Z`);
+  if (Number.isNaN(at)) return '—';
+  return new Intl.DateTimeFormat(LANGUAGE, { month: 'numeric', day: 'numeric', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(at);
+}
+
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB'];
 
 export const consoleFormat: WebUiFormat = {
