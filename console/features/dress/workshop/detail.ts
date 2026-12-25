@@ -2,6 +2,7 @@
 import type { PackInfo } from '../../../../packages/cortico-world-desktop-pet/src/pack-info.ts';
 import type { WorkshopItem } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import { TAG_GROUPS, tagsIn } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
+import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { gallery } from '../../../advanced/features/extensions/gallery.ts';
 import { longText } from '../../../advanced/features/extensions/long-text.ts';
 import { edgeArrows } from '../../../advanced/features/extensions/storefront/edges.ts';
@@ -116,7 +117,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
   head.append(title);
   box.append(head, body);
   /** What comes in eases the section to its height. */
-  const swap = (change: () => void) => resize(box, change);
+  const swap = (change: () => void, ...arriving: HTMLElement[]) => resize(box, change, { duration: cssMs(box, '--motion-slow', 280), arriving });
   const reading = readFeedback(box.ownerDocument, { signal, retry: () => read() });
   async function read(): Promise<void> {
     swap(() => body.replaceChildren(ui.h('p', 'empty-line', S.reading)));
@@ -139,7 +140,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
     const frame = ui.h('div', 'ws-tech-frame');
     const show = (at: number) => parts.forEach(({ el }, i) => { el.hidden = i !== at; });
     const tabs = ui.segmented(parts.map(({ label }, i) => ({ value: String(i), label })), { value: '0', onSelect: (at) => {
-      resize(frame, () => show(+at));
+      resize(frame, () => show(+at), { duration: cssMs(frame, '--motion-slow', 280), arriving: [parts[+at]!.el] });
       tabs.el.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: motionLevel(box.ownerDocument.defaultView) === 'low' ? 'instant' : 'smooth' });
     } });
     // one line whatever the language: longer than the page, it scrolls sideways as the tags do
@@ -152,7 +153,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
     note.title = `${S.techNote} ${S.chars(info.chars)}`;
     note.setAttribute('aria-label', note.title);
     note.hidden = false;
-    swap(() => { head.append(strip); body.replaceChildren(frame); });
+    swap(() => { head.append(strip); body.replaceChildren(frame); }, strip, frame);
   }
   const here = shop.status.items[item.id]?.state === 'ready';
   if (here || (item.bytes !== null && item.bytes <= READ_UNASKED)) void read();

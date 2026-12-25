@@ -35,7 +35,7 @@ import { HALO_STRENGTH, announcePainted, glowColor, hiddenOnWall, lightWall, mod
 import { bindAppearance, hostDressDialogs, hostWorkshop } from './appearance.js';
 import { localDressDialogs, problemPopover } from './dist/dress-dialog.js';
 import { mountHints } from './hints.js';
-import { approachShare, cssMs, growFrom, motionTiming } from './motion-frames.js';
+import { approachShare, growFrom, motionTiming } from './motion-frames.js';
 import { motionLevel, setMotionChoice, watchMotion } from './motion-level.js';
 
 watchMotion(window);
@@ -564,7 +564,7 @@ leaveBtn.innerHTML = ICONS.close;
 pop.append(leaveBtn);
 pop.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !leaveBtn.hidden) leaveBtn.click(); });
 /** A change within the panel, which then eases to its new height. */
-const easePanel = (change) => reshape(() => { change(); lightBubble(); });
+const easePanel = (change, time) => reshape(() => { change(); lightBubble(); }, time);
 const slots = createSlots({
   pack: () => packOf(draft.now.skin), skin: () => draft.now.skin, dark: () => theme === 'dark', pick: change, adjust, reshape: easePanel,
   reveal(selector) { sfx.tick(); reveal = selector; drawChoices(); reveal = null; },
@@ -637,12 +637,12 @@ function placePanel(travel = 0) {
 /** The panel on its way to the height and the place of what it shows now, and whether it has shown the figures yet. */
 let growing = null, filled = false;
 /** Runs `change`, which draws the panel anew and places it, and eases the panel there; its tail stays at the lit bubble. */
-function reshape(change) {
+function reshape(change, time = 'base') {
   const was = { h: pop.offsetHeight, top: pop.offsetTop };
   growing?.cancel();
   pop.classList.remove('is-growing');
   change();
-  const mine = growing = filled ? growFrom(pop, was, { duration: cssMs(root, '--motion-base', 200) }) ?? null : null;
+  const mine = growing = filled ? growFrom(pop, was, motionTiming(root, time)) ?? null : null;
   filled = packs.length > 0;
   if (!mine) return;
   pop.classList.add('is-growing');

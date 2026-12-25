@@ -3,6 +3,8 @@
  * for each with what it is, everything it tells the bot (src/pack-info.ts), and how to take it away.
  */
 import { easeHeight } from './fold.js';
+import { motionTiming } from './motion-frames.js';
+import { motionLevel } from './motion-level.js';
 import { matchesText } from './search.js';
 import { button, node, quietButton, textButton } from './dress-parts.js';
 import { cooPicture } from './dress-slots.js';
@@ -19,7 +21,7 @@ const fromWorkshop = (p) => p.source === 'workshop';
 /**
  * `page`: { packs(), status(), skin() (the draft's), worn() (the id of the figure the pet wears), tryOn(pack), import(),
  * remove(pack), host (what the settings window around the page can show, appearance.js `hostWorkshop`; null without one), redraw(),
- * reshape(change) (runs a change of what the panel shows and eases it to its new height), opened() (the page of one figure took
+ * reshape(change, time) (runs a change of what the panel shows and eases it to its new height), opened() (the page of one figure took
  * the list's place) }.
  */
 export function createLibrary(page) {
@@ -161,12 +163,13 @@ export function createLibrary(page) {
       ul.replaceChildren(...(info.told[told]?.lines ?? []).map((line) => node('li', '', line)));
       ul.scrollTop = 0;
     };
-    // the frame and the panel around it go to their new heights together
+    // as the settings window's detail pages switch: the frame and the panel around it go to their new heights together, and the lines fade in
     const pick = (i) => {
       const was = ul.offsetHeight;
       told = i;
-      page.reshape(fill);
-      easeHeight(ul, was);
+      page.reshape(fill, 'slow');
+      easeHeight(ul, was, 'slow');
+      if (motionLevel(window) !== 'low') for (const line of ul.children) line.animate([{ opacity: 0 }, { opacity: 1 }], motionTiming(ul, 'slow'));
       chips.children[i].scrollIntoView({ block: 'nearest', inline: 'center' });
     };
     fill();
