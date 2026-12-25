@@ -1,14 +1,15 @@
 /**
  * A range of days: one box with the two dates, each opening the same month calendar under it. The day picked for the
  * start applies at once and the calendar goes on to the end; the end's closes it. The month at its top turns it to the
- * twelve months of a year, to reach one further back. Days are `YYYY-MM-DD`; an empty start
- * reaches back to the first record.
+ * twelve months of a year. Days are `YYYY-MM-DD`; a start left empty reaches back to the first record, and with both
+ * empty the range is not known yet.
  */
 import { fadeIn } from '../motion.ts';
 import { LANGUAGE } from '../language.ts';
 import { calendarDay } from './format.ts';
 import { icon } from './icons.ts';
 import { dismissable, placeNear } from './popover.ts';
+import { scrollerOf, wheelInto } from './problem.ts';
 import { S } from './strings.ts';
 
 export interface DateRange {
@@ -42,10 +43,12 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
   labels: { from: string; to: string };
   /** The last day that can be picked. */
   today(): string;
+  /** What the calendar keeps between the sides of. */
+  within(): Element;
   onChange(): void;
 }): DateRange {
   type End = 'from' | 'to';
-  const { labels, today, onChange } = opts;
+  const { labels, today, within, onChange } = opts;
   const value: Record<End, string> = { from: '', to: '' };
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] =>
     Object.assign(doc.createElement(tag), { className: cls, textContent: text });
@@ -69,7 +72,11 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
   const steps = [-1, 1].map((by) => {
     const step = button('btn calendar-step');
     step.append(icon(doc, by < 0 ? 'chevron-left' : 'chevron-right'));
-    step.addEventListener('click', () => { if (months) goToMonth(addMonths(month, by * 12), false); else turn(by); });
+    step.addEventListener('click', () => {
+      if (months) goToMonth(addMonths(month, by * 12), false); else turn(by);
+      // the last step there is turns its button off, which would drop the focus
+      if (step.disabled) current()?.focus({ preventScroll: true });
+    });
     return step;
   });
   const grid = make('div', 'calendar-grid');
@@ -84,7 +91,7 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
     // both in this year, the short form leaves the year out; which form shows is the row's choice
     const thisYear = [value.from, value.to].every((day) => day.slice(0, 4) === today().slice(0, 4));
     for (const which of ['from', 'to'] as const) {
-      const day = value[which], full = !day && which === 'from' ? S.earliest : calendarDay(day);
+      const day = value[which], full = which === 'from' && !day && value.to ? S.earliest : calendarDay(day);
       ends[which].replaceChildren(make('span', 'date-full', full), make('span', 'date-short', thisYear ? calendarDay(day, false) : full));
       ends[which].setAttribute('aria-label', `${labels[which]} ${full}`);
       ends[which].setAttribute('aria-expanded', String(!!box && end === which));
@@ -106,7 +113,7 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
     steps[0]!.disabled = !!first() && month <= monthOf(first());
     steps[1]!.disabled = month >= monthOf(today());
     earliest.hidden = end === 'to';
-    earliest.setAttribute('aria-pressed', String(!value.from));
+    earliest.setAttribute('aria-pressed', String(!value.from && !!value.to));
   }
   function nameSteps(): void {
     title.setAttribute('aria-expanded', String(months));
@@ -147,6 +154,7 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
     const year = month.slice(0, 4), least = monthOf(first()), most = monthOf(today());
     name.textContent = format({ year: 'numeric' }).format(utc(`${year}-01-01`));
     const short = format({ month: 'short' }), whole = format({ year: 'numeric', month: 'long' });
+    const held = grid.contains(doc.activeElement);
     grid.replaceChildren(...[0, 4, 8].map((from) => {
       const row = make('div', 'calendar-months');
       row.setAttribute('role', 'row');
@@ -165,6 +173,7 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
     }));
     steps[0]!.disabled = year <= least.slice(0, 4);
     steps[1]!.disabled = year >= most.slice(0, 4);
+    if (held) current()?.focus({ preventScroll: true });
   }
   /** Moves among the months, holding to those with a day to pick. */
   function goToMonth(next: string, focus = true): void {
@@ -172,7 +181,7 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
     month = next > most ? most : next < least ? least : next;
     paintYear();
     if (month.slice(0, 4) !== year) fadeIn(grid.querySelectorAll<HTMLElement>('.calendar-month'));
-    if (focus) grid.querySelector<HTMLElement>(`[data-month="${month}"]`)!.focus({ preventScroll: true });
+    if (focus) current()?.focus({ preventScroll: true });
   }
   function showMonths(): void {
     // the box keeps its size, so the way back is where the way in was
@@ -189,7 +198,13 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
     grid.style.height = '';
     goTo(day > lastOf(to) ? lastOf(to) : day);
   }
-  const cellOf = (day: string) => grid.querySelector<HTMLElement>(`[data-day="${day}"]`);
+  /** The cell the arrow keys are on. */
+  const current = () => grid.querySelector<HTMLElement>(months ? `[data-month="${month}"]` : `[data-day="${focused}"]`);
+  function place(): void {
+    if (!el.offsetWidth) { close(); return; }
+    const { left, right } = within().getBoundingClientRect();
+    placeNear(box!, el, { within: { left, right } });
+  }
   /** Shows `next`'s month and makes it the day the arrow keys move from. */
   function goTo(next: string, focus = true): void {
     focused = hold(next);
@@ -197,9 +212,9 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
       month = monthOf(focused);
       hovered = '';
       paintMonth();
-      if (box) { fadeIn(grid.querySelectorAll<HTMLElement>('.calendar-day')); placeNear(box, el); }
+      if (box) { fadeIn(grid.querySelectorAll<HTMLElement>('.calendar-day')); place(); }
     } else paintDays();
-    if (focus) cellOf(focused)?.focus({ preventScroll: true });
+    if (focus) current()?.focus({ preventScroll: true });
   }
   function turn(by: number, focus = false): void {
     const to = addMonths(month, by), day = `${to}-${focused.slice(8)}`;
@@ -220,13 +235,13 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
     head.append(title, earliest, ...steps);
     box.append(head, grid);
     box.addEventListener('keydown', onKey);
+    box.addEventListener('wheel', (event) => { const under = scrollerOf(el); if (under) wheelInto(under, event); }, { passive: false });
     box.addEventListener('focusout', (event) => {
       const to = event.relatedTarget as Node | null;
       if (to && !box?.contains(to) && !el.contains(to)) close();
     });
     doc.body.append(box);
     pickEnd(which);
-    placeNear(box, el);
   }
   function pickEnd(which: End): void {
     end = which;
@@ -248,6 +263,15 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
     onChange();
   }
   function onKey(event: KeyboardEvent): void {
+    if (event.key === 'Tab') {
+      // past either edge the focus goes on from the date the calendar belongs to
+      const stops = [title, earliest, ...steps].filter((stop) => !stop.hidden && !stop.disabled);
+      if (event.target !== (event.shiftKey ? stops[0] : current())) return;
+      if (event.shiftKey) event.preventDefault();
+      ends[end].focus({ preventScroll: true });
+      close();
+      return;
+    }
     if (months) {
       const at = Number(month.slice(5)) - 1;
       const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4, Home: -(at % 4), End: 3 - at % 4, PageUp: -12, PageDown: 12 }[event.key];
@@ -281,7 +305,7 @@ export function dateRange(doc: Document, signal: AbortSignal, opts: {
     ends[which].setAttribute('aria-haspopup', 'dialog');
     ends[which].addEventListener('click', () => { if (box && end === which) close(); else open(which); });
   }
-  dismissable(doc, signal, { box: () => box, trigger: () => ends[end], close });
+  dismissable(doc, signal, { box: () => box, trigger: () => ends[end], close, follow: place });
   signal.addEventListener('abort', close, { once: true });
   paintEnds();
 

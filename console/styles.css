@@ -1982,6 +1982,8 @@ select.field:has(> option:first-child:disabled:checked){color:var(--ink-dim)}
 .date-range-end{height:24px;padding:0 8px;border:0;border-radius:var(--radius-sm);background:none;color:var(--ink);font:var(--text-detail)/1.5 var(--sans);font-variant-numeric:tabular-nums;cursor:pointer;transition:background var(--motion-fast),color var(--motion-fast)}
 .date-range-end:hover{background:var(--hover)}
 .date-range-end[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+/* a row short of room shows this one instead (cost.css) */
+.date-short{display:none}
 .date-range-dash{color:var(--ink-dim)}
 /* wide enough for the longest month's name in any language, so turning months never resizes it */
 .calendar{position:fixed;z-index:var(--z-popover);box-sizing:border-box;width:300px;padding:12px;background:var(--sheet);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-3);color:var(--ink);font:13px/1.5 var(--sans);transition:opacity var(--motion-fast) var(--motion-out)}

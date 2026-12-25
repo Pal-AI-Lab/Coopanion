@@ -140,6 +140,7 @@ export function mountUsage(ctx: PageContext): void {
   const range = dateRange(doc, ctx.signal, {
     labels: { from: S.rangeFrom, to: S.rangeTo },
     today: () => dayIn(state.data?.timezone ?? undefined),
+    within: () => rangeBar,
     onChange: () => {
       state.days = 0;
       state.from = range.from();

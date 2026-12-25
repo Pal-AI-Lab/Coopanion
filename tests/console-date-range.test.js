@@ -3,11 +3,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dateRange } from '../console/base/ui/date-range.ts';
 import { S } from '../console/base/ui/strings.ts';
 
-let life, range, changed;
+let life, range, changed, width;
 beforeEach(() => {
+  width = 200;
   life = new AbortController();
   changed = [];
-  range = dateRange(document, life.signal, { labels: { from: 'From', to: 'To' }, today: () => '2026-03-20', onChange: () => changed.push([range.from(), range.to()]) });
+  range = dateRange(document, life.signal, { labels: { from: 'From', to: 'To' }, today: () => '2026-03-20', within: () => document.body, onChange: () => changed.push([range.from(), range.to()]) });
+  Object.defineProperty(range.el, 'offsetWidth', { get: () => width });
   document.body.append(range.el);
   range.setValue('2026-02-10', '2026-03-05');
 });
@@ -108,6 +110,49 @@ it('offers no month before the start for the end', () => {
   calendar().querySelector('.calendar-title').click();
   expect(calendar().querySelector('[data-month="2026-01"]').getAttribute('aria-disabled')).toBe('true');
   expect(step(S.prevYear).disabled).toBe(true);
+});
+
+it('names no start until a range is known', () => {
+  range.setValue('', '');
+  expect(range.el.textContent).not.toContain(S.earliest);
+  range.setValue('', '2026-03-05');
+  expect(range.el.textContent).toContain(S.earliest);
+});
+
+it('stays open while the page moves under it, unless its dates are gone', () => {
+  open(FROM);
+  document.body.dispatchEvent(new Event('scroll'));
+  expect(calendar()).not.toBeNull();
+  width = 0;
+  document.body.dispatchEvent(new Event('scroll'));
+  expect(calendar()).toBeNull();
+});
+
+it('keeps the focus when a new reading or a step with nothing past it repaints the calendar', () => {
+  open(FROM);
+  calendar().querySelector('.calendar-title').click();
+  key('ArrowLeft');
+  range.setValue('2026-02-10', '2026-03-05');
+  expect(document.activeElement?.dataset.month).toBe('2026-01');
+  key('Escape');
+  const next = step(S.nextMonth);
+  next.focus();
+  next.click();
+  expect(next.disabled).toBe(true);
+  expect(document.activeElement).toBe(cell('2026-03-10'));
+});
+
+it('gives way when Tab leaves it at either end, back to its date', () => {
+  for (const shiftKey of [false, true]) {
+    open(FROM);
+    if (shiftKey) calendar().querySelector('.calendar-title').focus();
+    key('Tab', { shiftKey });
+    expect(calendar()).toBeNull();
+    expect(document.activeElement).toBe(range.el.querySelectorAll('button')[FROM]);
+  }
+  open(FROM);
+  key('Tab', { shiftKey: true });
+  expect(calendar()).not.toBeNull();
 });
 
 it('closes on Escape, a press elsewhere, its own button and with the page, changing nothing', () => {
