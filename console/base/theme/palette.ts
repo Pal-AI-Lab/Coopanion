@@ -10,6 +10,8 @@ import {
 export interface ApplyPaletteOptions {
   /** 解析之后的明暗，落到 `data-color-mode` 与 `color-scheme`（表单控件、滚动条随之变）。 */
   appearance: ThemeAppearance;
+  /** The scheme's palettes of both modes: their accents go to the pet's pages in frames, which wear the pet's light or dark (pet-frame.ts). */
+  both?: Record<ThemeAppearance, ThemePalette>;
   /** 当前方案 id，落到 `data-theme-scheme`；给 CSS 留一个"某方案单独微调"的口子。 */
   schemeId?: string;
 }
@@ -49,6 +51,7 @@ export function applyPalette(
   const root = doc.documentElement;
   if (!root) return;
   for (const [name, value] of paletteVars(palette)) root.style.setProperty(name, value);
+  for (const [mode, p] of Object.entries(opts.both ?? {})) for (const key of ['accent', 'on-accent']) if (p[key]) root.style.setProperty(`--${key}-in-${mode}`, p[key]);
   root.dataset.colorMode = opts.appearance;
   if (opts.schemeId) root.dataset.themeScheme = opts.schemeId;
   root.style.colorScheme = opts.appearance;

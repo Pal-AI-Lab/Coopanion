@@ -93,11 +93,11 @@ describe('the dressing page in the panel', () => {
 
   it('lends the page the window\'s colours, again when they change', async () => {
     const root = document.documentElement;
-    root.style.cssText = '--accent:#00a870; --sheet:#ffffff; --ink:#111111';
+    root.style.cssText = '--accent-in-light:#00a870; --accent-in-dark:#2fd59b; --sheet:#ffffff; --ink:#111111';
     const { answers } = await mountDressing();
     root.dataset.colorMode = 'dark';
     root.style.setProperty('--sheet', '#1c1d1c');
-    await vi.waitFor(() => expect(answers.at(-1)?.message).toMatchObject({ type: 'companion:appearance', mode: 'dark', accent: '#00a870', colours: { surface: '#1c1d1c', text: '#111111' } }));
+    await vi.waitFor(() => expect(answers.at(-1)?.message).toMatchObject({ type: 'companion:appearance', mode: 'dark', accent: { light: '#00a870', dark: '#2fd59b' }, colours: { surface: '#1c1d1c', text: '#111111' } }));
     expect(answers.at(-1).origin).toBe(ORIGIN);
     delete root.dataset.colorMode;
     root.removeAttribute('style');

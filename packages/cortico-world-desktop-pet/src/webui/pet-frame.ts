@@ -24,8 +24,8 @@ export function petFrame(env: OverlayEnv, frame: HTMLIFrameElement, opts: { dial
     if (!frame.dataset.origin) return;
     const style = win.getComputedStyle(root), of = (name: string) => style.getPropertyValue(name).trim();
     frame.contentWindow?.postMessage({
-      type: 'companion:appearance', mode: root.dataset.colorMode === 'dark' ? 'dark' : 'light', accent: of('--accent'),
-      colours: { 'on-accent': of('--on-accent'), surface: of('--sheet'), text: of('--ink'), muted: of('--ink-soft'), line: of('--line'), danger: of('--danger') },
+      type: 'companion:appearance', mode: root.dataset.colorMode === 'dark' ? 'dark' : 'light', accent: { light: of('--accent-in-light'), dark: of('--accent-in-dark') },
+      colours: { 'on-accent': of('--on-accent-in-dark'), surface: of('--sheet'), text: of('--ink'), muted: of('--ink-soft'), line: of('--line'), danger: of('--danger') },
     }, frame.dataset.origin);
   };
   const watch = new win.MutationObserver(lend);

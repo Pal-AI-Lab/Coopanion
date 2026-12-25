@@ -32,7 +32,7 @@ export function hostDressDialogs(doc, win) {
 }
 
 /** The colours of the settings window the page can take, each as `--host-<name>`. */
-const COLOURS = ['accent', 'on-accent', 'surface', 'text', 'muted', 'line', 'danger'];
+const COLOURS = ['on-accent', 'surface', 'text', 'muted', 'line', 'danger'];
 
 /** `changed()` is called when the window turned light or dark. */
 export function bindAppearance(doc, win, changed = () => {}) {
@@ -40,8 +40,10 @@ export function bindAppearance(doc, win, changed = () => {}) {
   const onMessage = (event) => {
     if (!parentOrigin || event.source !== win.parent || event.origin !== parentOrigin) return;
     if (event.data?.type !== 'companion:appearance') return;
-    const { mode, accent, colours } = event.data, root = doc.documentElement, said = { ...colours, accent };
-    for (const name of COLOURS) if (/^#[0-9a-f]{6}$/i.test(String(said[name] ?? ''))) root.style.setProperty(`--host-${name}`, said[name]);
+    const { mode, accent, colours } = event.data, root = doc.documentElement;
+    for (const name of COLOURS) if (/^#[0-9a-f]{6}$/i.test(String(colours?.[name] ?? ''))) root.style.setProperty(`--host-${name}`, colours[name]);
+    // the accent goes with the light or dark of what it is drawn on: the pet's on the stage, the window's around it
+    if ([accent?.light, accent?.dark].every((c) => /^#[0-9a-f]{6}$/i.test(String(c ?? '')))) root.style.setProperty('--host-accent', `light-dark(${accent.light}, ${accent.dark})`);
     if ((mode === 'light' || mode === 'dark') && mode !== root.dataset.window) { root.dataset.window = mode; changed(); }
   };
   win.addEventListener('message', onMessage);

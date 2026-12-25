@@ -173,9 +173,14 @@ export class ThemeStudio {
     applyPalette(
       this.doc,
       normalizePalette(scheme.palettes[appearance], fallbackPalette(appearance)),
-      { appearance, schemeId: scheme.id },
+      { appearance, schemeId: scheme.id, both: this.both(scheme) },
     );
     if (notify) this.emit(false);
+  }
+
+  private both(scheme: ThemeScheme): Record<ThemeAppearance, ThemePalette> {
+    const of = (mode: ThemeAppearance) => normalizePalette(scheme.palettes[mode], fallbackPalette(mode));
+    return { light: of('light'), dark: of('dark') };
   }
 
   select(id: string, onSaved?: ThemeSaved): boolean {
@@ -199,7 +204,9 @@ export class ThemeStudio {
     const scheme = this.currentScheme();
     const appearance = this.appearance;
     this.previewPalette = normalizePalette(palette, scheme.palettes[appearance]);
-    applyPalette(this.doc, this.previewPalette, { appearance, schemeId: scheme.id });
+    applyPalette(this.doc, this.previewPalette, {
+      appearance, schemeId: scheme.id, both: { ...this.both(scheme), [appearance]: this.previewPalette },
+    });
     this.emit(true);
   }
 
