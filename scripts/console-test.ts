@@ -59,7 +59,7 @@ const language: string = config.language ?? 'zh';
 
 mkdirSync(join(DATA, 'extensions'), { recursive: true });
 const workshop = process.argv.includes('--workshop')
-  ? { COOPANION_WORKSHOP_ROOTS: join(DATA, 'workshop', 'content'), COOPANION_WORKSHOP_MODULE: join(ROOT, 'scripts', 'fake-workshop.ts') } : {};
+  ? { COOPANION_WORKSHOP_CONTENT: join(DATA, 'workshop', 'content'), COOPANION_WORKSHOP_MODULE: join(ROOT, 'scripts', 'fake-workshop.ts') } : {};
 const core = spawn(process.execPath, ['--import', 'tsx', '--import', pathToFileURL(join(ROOT, 'scripts', 'plain-figure-frame.ts')).href, join(ROOT, 'core', 'boot.ts')], {
   cwd: ROOT,
   stdio: 'inherit',

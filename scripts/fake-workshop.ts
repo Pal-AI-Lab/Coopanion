@@ -7,7 +7,7 @@
  * is in the folder above the content folder, every request fails.
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FigureWorkshop, WorkshopItem, WorkshopQuery, WorkshopSubscription } from '../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 
@@ -134,7 +134,8 @@ export function createBody(base, { kit, host }) {
   }));
 }
 
-export function createWorkshop(root = (process.env.COOPANION_WORKSHOP_ROOTS ?? '').split(delimiter)[0]!): FigureWorkshop {
+export function createWorkshop(): FigureWorkshop {
+  const root = process.env.COOPANION_WORKSHOP_CONTENT!;
   const now = Date.now(), temp = join(dirname(root), 'details');
   mkdirSync(root, { recursive: true });
   const items: WorkshopItem[] = ROWS.map(([title, line, author, tags], i) => {
@@ -157,6 +158,8 @@ export function createWorkshop(root = (process.env.COOPANION_WORKSHOP_ROOTS ?? '
     trend: (i) => i.subscribers / (1 + (now - i.created) / DAY / 20), subscribed: (i) => i.subscribers, rating: (i) => i.votesUp / (i.votesUp + i.votesDown + 5), newest: (i) => i.created, updated: (i) => i.updated,
   };
   return {
+    roots: () => [root],
+    isSubscribed: (id) => subs.has(id),
     async query({ sort, tags = [], text, from, page = 1 }: WorkshopQuery) {
       await reach();
       const words = (text ?? '').toLowerCase().split(/\s+/).filter(Boolean), by = value[sort] ?? value.trend!;

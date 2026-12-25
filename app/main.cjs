@@ -13,7 +13,7 @@
  *
  * A build is for one channel, `coopanion.channel` in the app's package.json (scripts/pack.ts): `github`
  * (the default) updates itself from the GitHub releases; `steam` is installed and updated by Steam, does
- * not run the updater, and reads figure packs from the Steam Workshop (`steam.cjs`); `portable` is the
+ * not run the updater, and has the Core connect to Steam for the Workshop (core/steam/); `portable` is the
  * Windows zip, which runs from wherever it is unpacked, writes nothing outside its folder but its login item,
  * and is updated by hand.
  *
@@ -245,6 +245,7 @@ const { CoreHost } = require('./core-host.cjs');
 const { configuredLanguage, systemLanguage, textOf } = require('./i18n/index.cjs');
 const { RELEASES_URL, canUpdate, relinkAutostart, startUpdater } = require('./updater.cjs');
 const { takeInstallerFailure } = require('./installer-events.cjs');
+const { workshopContentDir } = require('./steam.cjs');
 const { watchRenderer } = require(require.resolve('cortico-world-desktop-pet/host/renderer-gone.cjs'));
 /** Steam updates its build, and the portable one is updated by hand: only the others run the updater. */
 const SELF_UPDATE = !STEAM && !PORTABLE && canUpdate();
@@ -810,8 +811,12 @@ app.whenReady().then(() => {
       type: 'warning', title: 'Coopanion', message: T().installUpdateFailed(failure.version), detail: failure.logFile,
     });
   }
-  // figure packs from the Workshop: more pack directories for the desktop-pet World (core/companion.ts)
-  if (STEAM) core.opts.env.COOPANION_WORKSHOP_ROOTS = require('./steam.cjs').workshopPackRoots(BUILD.steamAppId, join(userData, 'logs')).join(delimiter);
+  // the Core holds the connection to Steam (core/steam/workshop.ts)
+  if (STEAM) Object.assign(core.opts.env, {
+    COOPANION_STEAM_APP_ID: String(BUILD.steamAppId),
+    COOPANION_WORKSHOP_MODULE: join(APP_ROOT, 'core', 'steam', 'workshop.ts'),
+    COOPANION_WORKSHOP_CONTENT: workshopContentDir(BUILD.steamAppId, process.execPath, process.platform),
+  });
   buildTray();
   noteAutostart();
   void core.start();

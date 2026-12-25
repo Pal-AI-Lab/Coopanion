@@ -1,7 +1,7 @@
 /**
  * What the desktop-pet World needs from a Workshop: finding figure packs others published, subscribing to them,
  * and publishing one. The embedding app lends it (`DesktopPetAssembly.workshop`); without one the settings window has
- * no Workshop. The Steam build has none yet (docs/STEAM.md); `scripts/fake-workshop.ts` is a
+ * no Workshop. The Steam build's is `core/steam/workshop.ts`; `scripts/fake-workshop.ts` is a
  * stand-in with made-up items for development and tests.
  *
  * A method rejects with a sentence for the person when the Workshop cannot be reached or refuses. This module holds
@@ -72,9 +72,14 @@ export interface WorkshopSubmission {
 }
 
 export interface FigureWorkshop {
+  /** The directories that hold items' files: a directory per item, named by the item's id, with a pack at its root. */
+  roots(): string[];
+  /** False for an item whose files are here though the person does not subscribe to it: it was only looked at, or unsubscribed from. */
+  isSubscribed(id: string): boolean;
   query(query: WorkshopQuery): Promise<WorkshopPage>;
   /** The items with these ids, those that are gone left out. */
   items(ids: readonly string[]): Promise<WorkshopItem[]>;
+  /** Does not reject: without a connection these are the items whose files are here. */
   subscriptions(): Promise<WorkshopSubscription[]>;
   subscribe(id: string): Promise<void>;
   unsubscribe(id: string): Promise<void>;
@@ -82,6 +87,9 @@ export interface FigureWorkshop {
   contents(id: string): Promise<string>;
   /** The items the person published, private ones included. */
   mine(): Promise<WorkshopItem[]>;
-  /** `progress` hears 0–1 while the files upload. `agreementUrl`: Steam's terms are to be accepted there before others see the item. */
-  publish(submission: WorkshopSubmission, progress: (share: number) => void): Promise<{ id: string; agreementUrl?: string }>;
+  /**
+   * `progress` hears 0–1 while the files upload, `created` the id of a new item as soon as it has one: an upload that then
+   * fails is tried again as an update of it. `agreementUrl`: Steam's terms are to be accepted there before others see the item.
+   */
+  publish(submission: WorkshopSubmission, progress: (share: number) => void, created: (id: string) => void): Promise<{ id: string; agreementUrl?: string }>;
 }

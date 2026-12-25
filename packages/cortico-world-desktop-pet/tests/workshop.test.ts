@@ -34,6 +34,8 @@ class Shop implements FigureWorkshop {
   subs: WorkshopSubscription[] = [];
   readonly published: Array<WorkshopSubmission & { files: string[] }> = [];
   constructor(readonly all: WorkshopItem[], readonly root = mkdtempSync(join(tmpdir(), 'content-'))) {}
+  roots() { return [this.root]; }
+  isSubscribed(id: string) { return this.subs.some((s) => s.id === id); }
   async query(q: WorkshopQuery) {
     this.asked.push(q);
     const key = { newest: (i: WorkshopItem) => i.created, updated: (i: WorkshopItem) => i.updated }[q.sort as 'newest'] ?? ((i: WorkshopItem) => i.subscribers);
@@ -194,14 +196,15 @@ describe('the Workshop service', () => {
     expect((await later.status()).items['11']).not.toHaveProperty('changed');
   });
 
-  it('hides the pack of an item unsubscribed in this run, whose files stay until the app quits, and shows it once subscribed again', async () => {
+  it('takes a pack whose files are here for the person\'s only while they subscribe to its item', async () => {
     const shop = new Shop([]);
     const s = service(shop);
+    await s.info('11');
+    expect(s.isTheirs('11')).toBe(false);
     await s.subscribe('11');
+    expect(s.isTheirs('11')).toBe(true);
     await s.unsubscribe('11');
-    expect(s.isDropped('11')).toBe(true);
-    await s.subscribe('11');
-    expect(s.isDropped('11')).toBe(false);
+    expect(s.isTheirs('11')).toBe(false);
   });
 });
 
@@ -257,5 +260,16 @@ describe('publishing a pack', () => {
     s.dismissPublishing();
     await s.retryPublishing();
     expect((await s.status()).publishing).toBeNull();
+  });
+
+  it('tries an upload again as an update of the item the failed one had made', async () => {
+    const { shop, s } = setUp();
+    const publish = shop.publish = vi.fn(async (_s: WorkshopSubmission, _progress?: unknown, created?: (id: string) => void) => { created?.('901'); throw new Error('cut off'); });
+    await s.publish(draft);
+    await vi.waitFor(async () => expect((await s.status()).publishing).toHaveProperty('state', 'failed'));
+    await s.retryPublishing();
+    await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
+    expect(publish.mock.calls.map(([sent]) => sent.item)).toEqual([undefined, '901']);
+    expect((await s.publishable())[0]).toHaveProperty('item', '901');
   });
 });

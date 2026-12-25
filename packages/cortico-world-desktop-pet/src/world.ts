@@ -266,8 +266,7 @@ export interface DesktopPetWorldOptions {
   packRoots?: () => string[];
   /** The one of them the dressing page installs packs into (src/pack-import.ts); without it the page offers no import. */
   packDir?: () => string;
-  /** The Workshop's folders of installed items, the Workshop itself, and the file its service keeps what it remembers in (src/workshop/). */
-  workshopRoots?: () => string[];
+  /** The Workshop, and the file its service keeps what it remembers in (src/workshop/). */
   workshop?: FigureWorkshop;
   workshopState?: string;
   /** Called after the bot changed settings itself (`pet_set`), so an app watching the config knows it was not the person. */
@@ -627,13 +626,13 @@ export class DesktopPetWorld implements World {
   /** `packs()` with what was wrong in the pack directories, each problem logged once. */
   private packScan(): PackScan {
     const { packs, problems } = this.scanPacks();
-    const here = (one: { item?: string }) => !this.workshop?.isDropped(one.item);
+    const here = (one: { item?: string }) => one.item === undefined || (this.workshop?.isTheirs(one.item) ?? true);
     return { packs: packs.filter(here), problems: problems.filter(here) };
   }
 
-  /** `packScan()` with the packs of Workshop items the person has unsubscribed from, whose files are there until the app quits. */
+  /** `packScan()` with the packs of Workshop items the person does not subscribe to, whose files are there all the same. */
   private scanPacks(): PackScan {
-    const scan = figurePacks(this.opts.packRoots?.() ?? [], this.appLanguage, this.opts.workshopRoots?.() ?? []);
+    const scan = figurePacks(this.opts.packRoots?.() ?? [], this.appLanguage, this.opts.workshop?.roots() ?? []);
     for (const { dir, reason, loaded } of scan.problems) {
       const line = `${loaded ? '形象包有一部分没用上' : '形象包没加载'}:${dir}:${reason}`;
       if (!this.packProblems.has(line)) { this.packProblems.add(line); this.log?.warn(line); }

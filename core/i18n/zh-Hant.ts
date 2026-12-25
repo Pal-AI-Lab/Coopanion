@@ -137,6 +137,19 @@ const zhHant: Translation<CoreText> = {
     noModelGo: '去連線',
     noModelLater: '等一下',
   },
+
+  steam: {
+    notRunning: '連接不上 Steam：Steam 沒有執行。',
+    notLetIn: 'Steam 沒有接受連接：目前登入的帳號可能沒有 Coopanion。',
+    offline: '連接不上 Steam 的伺服器，請檢查網路後重試。',
+    stalled: '下載一分鐘沒有進展，可能被 Steam 暫停了。',
+    busy: 'Steam 正忙，請過一會兒再試。',
+    gone: '這個物品已經不在工作坊裡了。',
+    denied: 'Steam 不允許目前帳號做這個操作。',
+    full: '預覽圖太大，或者 Steam 雲端的空間不夠。',
+    disk: '磁碟空間不足。',
+    refused: (code: number) => `Steam 沒有完成這個操作（錯誤 ${code}）。`,
+  },
 };
 
 export default zhHant;

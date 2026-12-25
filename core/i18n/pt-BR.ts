@@ -137,6 +137,19 @@ const ptBR: Translation<CoreText> = {
     noModelGo: 'Conectar',
     noModelLater: 'Depois',
   },
+
+  steam: {
+    notRunning: 'Não foi possível conectar ao Steam: ele não está aberto.',
+    notLetIn: 'O Steam recusou a conexão: a conta atual talvez não tenha o Coopanion.',
+    offline: 'Não foi possível conectar aos servidores do Steam. Verifique sua rede e tente de novo.',
+    stalled: 'O download está parado há um minuto; o Steam pode tê-lo pausado.',
+    busy: 'O Steam está ocupado. Tente de novo daqui a pouco.',
+    gone: 'Este item não está mais na Oficina.',
+    denied: 'O Steam não permite que esta conta faça isso.',
+    full: 'A imagem de prévia é grande demais ou falta espaço no Steam Cloud.',
+    disk: 'Não há espaço suficiente em disco.',
+    refused: (code: number) => `O Steam não conseguiu fazer isso (erro ${code}).`,
+  },
 };
 
 export default ptBR;

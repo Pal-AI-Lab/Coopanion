@@ -27,7 +27,7 @@ const COVER_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'imag
 
 export interface WorkshopServiceOptions {
   source: FigureWorkshop;
-  /** The packs as the World scans them, those of unsubscribed items included, and why packs did not load. */
+  /** The packs as the World scans them, those of items not subscribed to included, and why packs did not load. */
   packs(): FigurePack[];
   problems(): PackProblem[];
   /** The figure the pet wears. */
@@ -56,8 +56,6 @@ export function featureTags(m: FigureManifest): WorkshopTag[] {
 
 export class WorkshopService {
   private readonly answers = new Map<string, { at: number; value: Promise<unknown> }>();
-  /** Items unsubscribed in this run: Steam deletes their files once the app has quit. */
-  private readonly dropped = new Set<string>();
   private publishing: WorkshopPublishing | null = null;
   /** What `publishing` uploads, kept so that a failed upload can be tried again. */
   private draft: PublishDraft | null = null;
@@ -69,9 +67,9 @@ export class WorkshopService {
   private get t() { return petText(this.opts.language()).workshop; }
   private now(): number { return this.opts.now?.() ?? Date.now(); }
 
-  /** Whether the person unsubscribed from `item` since the app started. */
-  isDropped(item: string | undefined): boolean {
-    return item !== undefined && this.dropped.has(item);
+  /** Whether a pack in the Workshop's directories is the person's: the files of an item only looked at, or unsubscribed from, stay there until Steam deletes them. */
+  isTheirs(item: string): boolean {
+    return this.source.isSubscribed(item);
   }
 
   /** `ask`'s answer, or the one it gave under `key` within KEEP_MS; a failure is not kept. */
@@ -131,8 +129,6 @@ export class WorkshopService {
     const packs = this.opts.packs(), problems = this.opts.problems(), worn = this.opts.worn();
     const items: WorkshopStatus['items'] = {};
     for (const sub of await this.source.subscriptions()) {
-      // subscribed to again, on Steam's own page too
-      this.dropped.delete(sub.id);
       items[sub.id] = this.stateOf(sub, packs, problems, worn);
     }
     return { items, publishing: this.publishing };
@@ -150,12 +146,10 @@ export class WorkshopService {
 
   async subscribe(id: string): Promise<void> {
     await this.source.subscribe(id);
-    this.dropped.delete(id);
   }
 
   async unsubscribe(id: string): Promise<void> {
     await this.source.unsubscribe(id);
-    this.dropped.add(id);
     this.remember((s) => { delete s.told[id]; });
   }
 
@@ -238,7 +232,10 @@ export class WorkshopService {
         const done = await this.source.publish({
           ...(draft.item === undefined ? {} : { item: draft.item }), contentDir, ...(previewFile ? { previewFile } : {}), title, description,
           tags: [...tags, ...featureTags(pack.manifest)], visibility: draft.visibility, ...(draft.changeNote?.trim() ? { changeNote: draft.changeNote.trim() } : {}),
-        }, (share) => { state.share = share; });
+        }, (share) => { state.share = share; }, (id) => {
+          this.remember((s) => { s.published[pack.id] = id; });
+          this.draft = { ...draft, item: id };
+        });
         this.remember((s) => { s.published[pack.id] = done.id; });
         this.refresh();
         Object.assign(state, done, { state: 'done', share: 1 });

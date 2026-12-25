@@ -98,9 +98,7 @@ export interface DesktopPetAssembly {
   onSkin?(skin: PetSkin): void;
   /** More directories of installed figure packs, besides `figures/` in the data directory. */
   packRoots?(): string[];
-  /** The Steam Workshop's content folders: a directory per item, named by the item's id, with a pack at its root. */
-  workshopRoots?(): string[];
-  /** The Workshop the settings window's 创意工坊 shows; without one it has no such page. */
+  /** The Workshop the settings window's 创意工坊 shows, whose items' packs load too; without one there is no such page. */
   workshop?: FigureWorkshop;
   /** Called after the bot changed its own settings (`pet_set`). */
   onBotChange?(): void;
@@ -147,7 +145,6 @@ export function desktopPetDefinition(assembly: DesktopPetAssembly = {}): WorldDe
         controls: assembly.controls,
         packRoots: () => [join(ctx.dataDir, 'figures'), ...assembly.packRoots?.() ?? []],
         packDir: () => join(ctx.dataDir, 'figures'),
-        workshopRoots: () => assembly.workshopRoots?.() ?? [],
         workshop: assembly.workshop,
         workshopState: join(ctx.dataDir, 'desktop-pet-workshop.json'),
         onBotChange: () => assembly.onBotChange?.(),

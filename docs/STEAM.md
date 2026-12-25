@@ -1,4 +1,4 @@
-<!-- Owner: .github/workflows/release.yml (steam-build, steam-upload); scripts/pack.ts; app/steam.cjs; installer/mac-entitlements.plist -->
+<!-- Owner: .github/workflows/release.yml (steam-build, steam-upload); scripts/pack.ts; core/steam/; app/steam.cjs; installer/mac-entitlements.plist -->
 # Steam 版
 
 Steam 版和 GitHub 版用同一份代码，构建时用 `COOPANION_CHANNEL=steam` 区分：
@@ -7,7 +7,7 @@ Steam 版和 GitHub 版用同一份代码，构建时用 `COOPANION_CHANNEL=stea
 - 数据在 `%APPDATA%\Coopanion`（Windows）、`~/.config/Coopanion`（Linux）、`~/Library/Application Support/Coopanion`（macOS）。Steam 卸载时会删除整个安装目录，所以数据不放在安装目录里。
 - 支持 Windows x64、Linux x64 和 macOS。macOS 版是一个通用应用，Apple 芯片和 Intel 都能运行。
 - 不内置大肥鱼和哈基米，大肥鱼作为形象包发在创意工坊。
-- 带 steamworks.js，启动时读取已订阅的创意工坊物品，每个物品当作一个形象包（`app/steam.cjs`）。
+- 连接 Steam，读取已订阅的创意工坊物品，每个物品当作一个形象包；设置窗口的「装扮」页有「创意工坊」（`core/steam/`）。
 
 ## Steamworks 后台（一次性）
 
@@ -30,7 +30,7 @@ Steam 版和 GitHub 版用同一份代码，构建时用 `COOPANION_CHANNEL=stea
 
    macOS 填应用包，不填包里的可执行文件：用应用包启动时，macOS 会按机器的芯片选择架构。
 4. **分支**：新建 `staging` 分支并设密码，CI 上传的构建会自动设到这个分支上。
-5. **创意工坊**：在「工作坊」设置里启用 ISteamUGC 文件传输，物品可见性按需要设。
+5. **创意工坊**：在「工作坊」设置里启用 ISteamUGC 文件传输，物品可见性按需要设。在 Steam 云设置里填每个用户的空间和文件数，预览图存在那里，不填时发布会失败。按 `packages/cortico-world-desktop-pet/src/workshop/tags.ts` 建标签，名字用那里的英文名；有物品用过的标签删不掉。
 6. **构建账号**：新建一个只用于上传的 Steam 账号，在「用户与权限」里只给它上传构建所需的权限，并开启 Steam 令牌。
 7. **支持的操作系统**：macOS 版在 `staging` 上装好并确认能运行后，在「支持的操作系统」里勾选 macOS，以及它下面 Intel 二进制和 Apple 芯片二进制两项。已公证那一项在仓库配好 Apple 的 Secret、上传过公证的构建之后再勾选。
 8. 改完在「发布」页发布这些设置，否则不生效。
@@ -84,18 +84,28 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 
 ## 创意工坊里的形象包
 
-物品根目录就是一个形象包的目录，`figure.json` 必须在根目录下。Steam 把每个已订阅物品放在应用所在 Steam 库的 `steamapps/workshop/content/<App ID>/<物品 ID>/`，主进程经 `COOPANION_WORKSHOP_ROOTS` 把它交给 Core（多个目录用系统的路径分隔符隔开）。物品目录名是物品 ID，这里的包在应用里的 id 是 `ws-<物品 ID>`，不看 `figure.json` 的 `id`。
+物品根目录就是一个形象包的目录，`figure.json` 必须在根目录下。Steam 把每个已订阅物品放在应用所在 Steam 库的 `steamapps/workshop/content/<App ID>/<物品 ID>/`，主进程把这个目录和 App ID 交给 Core。物品目录名是物品 ID，这里的包在应用里的 id 是 `ws-<物品 ID>`，不看 `figure.json` 的 `id`。只是看过详情、没有订阅的物品，文件也在这个目录里，但不进形象库。
 
-### 接入设置窗口的「创意工坊」（未完成）
+### 与 Steam 的连接
 
-设置窗口「装扮」页的「创意工坊」已经做好，接口是 `packages/cortico-world-desktop-pet/src/workshop/source.ts` 的 `FigureWorkshop`：查询、订阅、取消订阅、下载进度、读物品文件、发布。现在还没有 Steam 的实现，Steam 版也不显示这一栏。接入时：
+连接在 Core 进程里，只有一个，分三层：
 
-1. 写一个模块，导出 `createWorkshop(): FigureWorkshop`，用 steamworks.js 实现。
-2. 主进程在 `COOPANION_WORKSHOP_ROOTS` 旁边设 `COOPANION_WORKSHOP_MODULE`，值是这个模块的绝对路径；Core 启动时加载它（`core/companion.ts`）。
-3. 在 Steamworks 后台按 `src/workshop/tags.ts` 建标签，名字用那里的英文名。
-4. 用真实的 App ID 核对：查询的频率限制、`DownloadItem` 对没订阅物品是否可用、标题和介绍的长度限制、按作品名搜索的结果。
+- `core/steam/api.ts`：用 koffi 直接调用 Valve 的 Steam 库，只包装创意工坊用到的函数和结构；
+- `core/steam/connection.ts`：连接、断开后重连、收取 Steam 的回答。Steam 没开时每 15 秒看一次，所以开机自启早于 Steam 也能连上；
+- `core/steam/workshop.ts`：实现 `packages/cortico-world-desktop-pet/src/workshop/source.ts` 的 `FigureWorkshop`。
 
-「全部」页同一组标签只能选一个（「功能」除外）。同组多选要用 Steam 的 `AddRequiredTagGroup`（组内有任意一个即可，各组都要满足），steamworks.js 0.4.0 和它底层的 Rust 库都没有这个接口；它的 `matchAnyTag` 对所有必带标签一起生效，不能代替。要开放同组多选，先给 steamworks.js 补上这个接口。
+连上、断开和连不上的原因写在 `core.log` 里，以 `[steam]` 开头。Steam 没开时，已经下载的物品照常加载。
+
+Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打包时只留当前系统的那一个，不用这个包的代码。换新版 SDK 的库时，按它附带的 `steam_api.json` 核对 `api.ts` 的 `ACCESSORS`、`FUNCTIONS` 和 `STRUCTS`：接口版本号会变，函数的参数也可能变（1.65 的 `GetNumSubscribedItems` 多了一个参数）。
+
+`tests/steam-workshop.test.ts` 用假的 Steam 库测这三层。还没有连过真实的 Steam，有了 App ID 后要核对：
+
+1. 查询的频率限制，按作品名搜索的结果，陌生作者的名字能否读到；
+2. 看没订阅的物品时能否下载，取消订阅后形象是否马上从形象库消失；
+3. 发布和更新，包括大的形象包，以及 Steam 要求接受协议时的提示；
+4. 先开 Coopanion 再开 Steam、中途退出 Steam 再打开。
+
+「全部」页同一组标签只能选一个（「功能」除外）。同组多选可以用 Steam 的 `AddRequiredTagGroup`（组内有任意一个即可，各组都要满足），现在还没有包装。
 
 没有 Steam 时用 `pnpm run console:test --workshop` 看界面：`scripts/fake-workshop.ts` 是同一接口的假实现，物品全是编的。在 `<数据目录>/workshop/` 下建一个名为 `offline` 的文件，之后的请求都失败，删掉就恢复。
 

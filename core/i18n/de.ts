@@ -137,6 +137,19 @@ const de: Translation<CoreText> = {
     noModelGo: 'Verbinden',
     noModelLater: 'Später',
   },
+
+  steam: {
+    notRunning: 'Steam ist nicht erreichbar: Es läuft nicht.',
+    notLetIn: 'Steam hat die Verbindung abgelehnt: Das angemeldete Konto hat Coopanion vielleicht nicht.',
+    offline: 'Die Steam-Server sind nicht erreichbar. Prüfe dein Netzwerk und versuch es noch mal.',
+    stalled: 'Der Download steht seit einer Minute still; vielleicht hat Steam ihn angehalten.',
+    busy: 'Steam ist gerade ausgelastet. Versuch es gleich noch mal.',
+    gone: 'Dieses Objekt ist nicht mehr im Workshop.',
+    denied: 'Steam erlaubt das diesem Konto nicht.',
+    full: 'Das Vorschaubild ist zu groß, oder in der Steam Cloud ist kein Platz mehr.',
+    disk: 'Nicht genug Speicherplatz.',
+    refused: (code: number) => `Steam konnte das nicht ausführen (Fehler ${code}).`,
+  },
 };
 
 export default de;
