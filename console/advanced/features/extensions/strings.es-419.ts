@@ -19,7 +19,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: '¿Reiniciar el proceso?',
   restartNoLoopTitle: 'Se requiere inicio manual',
-  restartConfirmBody: 'Las extensiones solo se cargan al iniciar el proceso; las instaladas, actualizadas o eliminadas se aplican tras reiniciar.\nReiniciar interrumpe la respuesta en curso, cada World se desconecta y vuelve a conectarse, y Coo deja el escritorio un momento. Las sesiones, la Memory y la configuración se conservan.',
+  restartConfirmBody: 'Las extensiones solo se cargan al iniciar el proceso; las instaladas, actualizadas o eliminadas se aplican tras reiniciar.\nReiniciar interrumpe la respuesta en curso, cada World se desconecta y vuelve a conectarse, y Coo deja el escritorio un momento. Las sesiones, la memoria y la configuración se conservan.',
   restartNoLoopBody: 'El proceso se cerrará y habrá que reiniciarlo manualmente. ¿Continuar?',
   stepIncomplete: 'incompleto',
   doneRestartSupervised: 'Cerrado; esperando el reinicio',
@@ -37,7 +37,7 @@ export const S: Partial<typeof en> = {
   remove: 'Eliminar extensión',
   removeInUse: 'Coo la está usando. Desactívala antes de eliminarla.',
   removeInUseProvider: 'Una tarjeta de proveedor todavía usa esta extensión. Elimina primero esa tarjeta.',
-  removeBody: 'Quita este paquete del directorio compartido de extensiones; surte efecto después de reiniciar el proceso. Afecta a otros Bots que lo usen. Memory, la configuración guardada y los directorios de código fuente locales se conservan.',
+  removeBody: 'Quita este paquete del directorio compartido de extensiones; surte efecto después de reiniciar el proceso. Afecta a otros Bots que lo usen. La memoria, la configuración guardada y los directorios de código fuente locales se conservan.',
   builtin: 'Integrada',
   builtinNote: 'Incluida con Coopanion y mantenida en su versión; no se puede eliminar ni cambiar de versión por separado.',
 
@@ -104,7 +104,7 @@ export const S: Partial<typeof en> = {
   installVersion: 'Instalar esta versión',
   localVersionNote: 'Los enlaces locales no pueden cambiar de versión de npm.',
   versionConfirmTitle: '¿Instalar esta versión?',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'No instalada'} → ${target}\nEsto cambia el paquete compartido y afecta a otros Bots que lo usan. Surte efecto después de reiniciar. La configuración y Memory se conservan.`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'No instalada'} → ${target}\nEsto cambia el paquete compartido y afecta a otros Bots que lo usan. Surte efecto después de reiniciar. La configuración y la memoria se conservan.`,
   linkNames: { npm: 'Paquete npm', repository: 'Repositorio de código fuente', homepage: 'Página del proyecto', bugs: 'Informar un problema' },
   install: 'Instalar',
   alreadyInstalled: 'Instalada',

@@ -19,7 +19,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: 'Riavviare il processo?',
   restartNoLoopTitle: 'Avvio manuale necessario',
-  restartConfirmBody: 'Le estensioni si caricano solo all’avvio del processo; quelle installate, aggiornate o rimosse hanno effetto dopo il riavvio.\nIl riavvio interrompe la risposta in corso, ogni World si disconnette e si riconnette, e Coo lascia il desktop per un momento. Sessioni, Memory e configurazione vengono mantenute.',
+  restartConfirmBody: 'Le estensioni si caricano solo all’avvio del processo; quelle installate, aggiornate o rimosse hanno effetto dopo il riavvio.\nIl riavvio interrompe la risposta in corso, ogni World si disconnette e si riconnette, e Coo lascia il desktop per un momento. Sessioni, memoria e configurazione vengono mantenute.',
   restartNoLoopBody: 'Il processo terminerà e dovrà essere riavviato manualmente. Continuare?',
   stepIncomplete: 'incompleto',
   doneRestartSupervised: 'Terminato; in attesa del riavvio',
@@ -37,7 +37,7 @@ export const S: Partial<typeof en> = {
   remove: 'Elimina estensione',
   removeInUse: 'In uso da Coo. Disattivala prima di eliminarla.',
   removeInUseProvider: 'Una scheda del provider usa ancora questa estensione. Elimina prima quella scheda.',
-  removeBody: 'Rimuove questo pacchetto dalla directory condivisa delle estensioni; ha effetto dopo il riavvio del processo. Gli altri bot che lo usano ne risentono. Memory, la configurazione salvata e le directory sorgente locali vengono conservate.',
+  removeBody: 'Rimuove questo pacchetto dalla directory condivisa delle estensioni; ha effetto dopo il riavvio del processo. Gli altri bot che lo usano ne risentono. La memoria, la configurazione salvata e le directory sorgente locali vengono conservate.',
   builtin: 'Integrata',
   builtinNote: 'Inclusa in Coopanion e mantenuta alla sua versione; non può essere eliminata né cambiata di versione separatamente.',
 
@@ -104,7 +104,7 @@ export const S: Partial<typeof en> = {
   installVersion: 'Installa questa versione',
   localVersionNote: 'I collegamenti locali non possono cambiare versione npm.',
   versionConfirmTitle: 'Installare questa versione?',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Non installato'} → ${target}\nModifica il pacchetto condiviso e coinvolge gli altri bot che lo usano. Ha effetto dopo il riavvio. Configurazione e Memory vengono conservate.`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Non installato'} → ${target}\nModifica il pacchetto condiviso e coinvolge gli altri bot che lo usano. Ha effetto dopo il riavvio. Configurazione e memoria vengono conservate.`,
   linkNames: { npm: 'Pacchetto npm', repository: 'Repository dei sorgenti', homepage: 'Home page del progetto', bugs: 'Segnala un problema' },
   install: 'Installa',
   alreadyInstalled: 'Installato',

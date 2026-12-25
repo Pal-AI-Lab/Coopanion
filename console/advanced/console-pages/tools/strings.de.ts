@@ -3,7 +3,7 @@ import type { en } from './strings.ts';
 export const S: Partial<typeof en> = {
   ioGroup: (name: string | undefined) => `World-Tools · ${name}`,
   groupCore: 'Native Aktionen · core',
-  groupPersona: 'Memory-/Datei-Tools · Persona',
+  groupPersona: 'Gedächtnis-/Datei-Tools · Persona',
   noDescription: '(keine Tool-Beschreibung)',
   paramCount: (n: number) => `${n} Parameter`,
   paramHeadPath: 'Pfad',

@@ -19,7 +19,7 @@ export const S: Partial<typeof en> = {
 
   restartConfirmTitle: 'Prozess neu starten?',
   restartNoLoopTitle: 'Manueller Start erforderlich',
-  restartConfirmBody: 'Erweiterungen werden nur beim Start des Prozesses geladen; installierte, aktualisierte oder entfernte wirken erst nach einem Neustart.\nDer Neustart unterbricht eine laufende Antwort, jede World trennt und verbindet sich neu, und Coo verlässt kurz den Desktop. Sitzungen, Memory und Konfiguration bleiben erhalten.',
+  restartConfirmBody: 'Erweiterungen werden nur beim Start des Prozesses geladen; installierte, aktualisierte oder entfernte wirken erst nach einem Neustart.\nDer Neustart unterbricht eine laufende Antwort, jede World trennt und verbindet sich neu, und Coo verlässt kurz den Desktop. Sitzungen, Gedächtnis und Konfiguration bleiben erhalten.',
   restartNoLoopBody: 'Der Prozess wird beendet und muss manuell neu gestartet werden. Fortfahren?',
   stepIncomplete: 'unvollständig',
   doneRestartSupervised: 'Beendet; warte auf Neustart',
@@ -37,7 +37,7 @@ export const S: Partial<typeof en> = {
   remove: 'Erweiterung löschen',
   removeInUse: 'Wird von Coo verwendet. Vor dem Löschen deaktivieren.',
   removeInUseProvider: 'Eine Anbieterkarte verwendet diese Erweiterung noch. Zuerst diese Karte löschen.',
-  removeBody: 'Entfernt dieses Paket aus dem gemeinsamen Erweiterungsverzeichnis; gilt nach dem Neustart des Prozesses. Andere Bots, die es nutzen, sind betroffen. Memory, gespeicherte Konfiguration und lokale Quellverzeichnisse bleiben erhalten.',
+  removeBody: 'Entfernt dieses Paket aus dem gemeinsamen Erweiterungsverzeichnis; gilt nach dem Neustart des Prozesses. Andere Bots, die es nutzen, sind betroffen. Gedächtnis, gespeicherte Konfiguration und lokale Quellverzeichnisse bleiben erhalten.',
   builtin: 'Integriert',
   builtinNote: 'Wird mit Coopanion ausgeliefert und bleibt auf dessen Version; kann nicht einzeln gelöscht oder auf eine andere Version gewechselt werden.',
 
@@ -104,7 +104,7 @@ export const S: Partial<typeof en> = {
   installVersion: 'Diese Version installieren',
   localVersionNote: 'Lokale Links können keine npm-Version wechseln.',
   versionConfirmTitle: 'Diese Version installieren?',
-  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Nicht installiert'} → ${target}\nDas ändert das gemeinsame Paket und betrifft andere Bots, die es nutzen. Gilt nach dem Neustart. Konfiguration und Memory bleiben erhalten.`,
+  versionConfirmBody: (name: string, current: string | null, target: string) => `${name}\n${current ?? 'Nicht installiert'} → ${target}\nDas ändert das gemeinsame Paket und betrifft andere Bots, die es nutzen. Gilt nach dem Neustart. Konfiguration und Gedächtnis bleiben erhalten.`,
   linkNames: { npm: 'npm-Paket', repository: 'Quell-Repository', homepage: 'Projekt-Homepage', bugs: 'Problem melden' },
   install: 'Installieren',
   alreadyInstalled: 'Installiert',
