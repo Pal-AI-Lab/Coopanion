@@ -1296,10 +1296,9 @@ mark.extension-hit { color: inherit; background: color-mix(in srgb, var(--accent
 .extension-history-fold::details-content { grid-area: 3 / 1 / auto / -1; }
 summary.extension-history-main { grid-template-columns: minmax(0, max-content) 1fr; list-style: none; cursor: pointer; }
 summary.extension-history-main > .extension-history-date { grid-column: 1 / -1; }
-summary.extension-history-main::after { content: ''; grid-area: 1 / 2; align-self: center; width: 5px; height: 5px; margin-left: 6px; border-right: 1.5px solid var(--ink-dim); border-bottom: 1.5px solid var(--ink-dim); transform: translateY(-1px) rotate(-45deg); transition: transform var(--motion-fast), border-color var(--motion-fast); }
+summary.extension-history-main > .chev { grid-area: 1 / 2; align-self: center; margin-left: 6px; transition: transform var(--motion-fast), border-color var(--motion-fast); }
 summary.extension-history-main:hover code { color: var(--accent); }
-summary.extension-history-main:hover::after { border-color: var(--accent); }
-.extension-history-fold[open] > summary::after { transform: translateY(-2px) rotate(45deg); }
+summary.extension-history-main:hover > .chev { border-color: var(--accent); }
 .extension-history-notes { margin: 6px 0 2px; font-size: 13px; line-height: 1.65; color: var(--ink-soft); overflow-wrap: anywhere; }
 .extension-history-notes > :last-child { margin-bottom: 0; }
 .extension-history-notes p, .extension-history-notes ul, .extension-history-notes ol, .extension-history-notes pre { margin: 0 0 6px; }
@@ -1586,11 +1585,13 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .pagetabs-action .icon { width: 14px; height: 14px; }
 .pagetitle-link:hover, .pagetabs-action:hover { color: var(--accent); }
 
-/* The way back at a page's top left (base/ui/back.ts). */
-.back-button{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:var(--radius-full);background:var(--sheet);color:var(--accent);font-size:14px;font-weight:700;cursor:pointer;box-shadow:var(--shadow-2);transition:background-color var(--motion-fast),border-color var(--motion-fast)}
-/* on the page's own colour: in the article view the text scrolls behind it */
-.back-button:hover{background:linear-gradient(var(--hover),var(--hover)),var(--paper)}
-.back-button .icon{flex:none;width:20px;height:20px}
+/* The way back at a page's top left (base/ui/back.ts), 1px down to the middle of the title's characters. */
+.back-button{position:relative;top:1px;display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:32px;height:32px;padding:0;border:0;border-radius:var(--radius-md);background:transparent;color:var(--ink-soft);cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
+.back-button:hover{background:var(--hover);color:var(--ink)}
+.back-button .icon{flex:none;width:20px;height:20px;transition:transform var(--motion-fast)}
+/* the arrow moves inside its box, which stays within the content's left edge */
+.back-button:hover .icon{transform:translateX(-2px)}
+:root[data-motion="low"] .back-button:hover .icon{transform:none}
 .providerintro.is-world .pagetitle-row { flex-wrap: nowrap; }
 .providerintro.is-world .pagetitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .featureintro .page-badge-row { margin-top: 10px; }
@@ -1768,7 +1769,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-catalog-categories .btn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--sheet);box-shadow:none;color:var(--ink);font:600 13px/1 var(--sans);white-space:nowrap;transition:background-color var(--motion-fast),border-color var(--motion-fast)}
 .world-catalog-categories .btn:hover{background:var(--hover)}
 /* in the dark their own face is lighter than the page, so the grey goes on top of it */
-:root[data-color-mode="dark"] :is(.back-button,.world-catalog-categories .btn:not([aria-pressed=true])):hover{background:linear-gradient(var(--hover),var(--hover)),var(--sheet)}
+:root[data-color-mode="dark"] :is(.sf-reader-back,.world-catalog-categories .btn:not([aria-pressed=true])):hover{background:linear-gradient(var(--hover),var(--hover)),var(--sheet)}
 .world-catalog-categories .btn .icon{flex:none;width:16px;height:16px;color:var(--chip-tone,var(--ink-soft))}
 .world-catalog-categories .btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 8%,var(--sheet));border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
 .world-catalog-categories .btn[aria-pressed=true] .icon{color:var(--accent)}

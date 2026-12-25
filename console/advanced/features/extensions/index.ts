@@ -2266,6 +2266,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
           // Left the version over its date; right what can be done with it (or its state: current, incompatible).
           const main = ui.h(notes ? 'summary' : 'div', 'extension-history-main');
           main.append(ui.h('code', '', release.version), ui.h('time', 'extension-history-date', release.date.slice(0, 10) || '—'));
+          if (notes) main.append(ui.h('span', 'chev'));
           let left: HTMLElement = main;
           if (notes) {
             const body = ui.h('div', 'extension-history-notes'); body.append(renderMarkdown(doc, notes));
