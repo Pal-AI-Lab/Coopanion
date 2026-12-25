@@ -395,7 +395,7 @@
     overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   }
   .tool-schema-summary .pill { grid-column: 3; white-space: nowrap; }
-  .tool-schema-body { border-top: 1px solid var(--line); padding: 12px; animation: rise-in var(--motion-base) var(--motion-out); --rise: -5px; }
+  .tool-schema-body { border-top: 1px solid var(--line); padding: 12px; }
   .schema-root-description { margin-top: 10px; padding: 8px 10px; color: var(--ink-soft); background: var(--sheet-2); font-size: 12px; }
   .schema-param-wrap { margin-top: 12px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
   .schema-param-table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 12px; }
@@ -2083,11 +2083,11 @@ select.field:has(> option:first-child:disabled:checked){color:var(--ink-dim)}
 :root:not([data-motion="low"]) { interpolate-size: allow-keywords; }
 details:not(.extension-releases)::details-content {
   display: flow-root; block-size: 0; min-block-size: 0; overflow: clip;
-  transition: block-size var(--motion-base) var(--motion-out), content-visibility var(--motion-base) allow-discrete, overflow 0s;
+  transition: block-size var(--motion-slow) var(--motion-out), content-visibility var(--motion-slow) allow-discrete, overflow 0s;
 }
 details:not(.extension-releases)[open]::details-content {
   block-size: auto; overflow: visible;
-  transition: block-size var(--motion-base) var(--motion-out), content-visibility var(--motion-base) allow-discrete, overflow var(--motion-base) step-end allow-discrete;
+  transition: block-size var(--motion-slow) var(--motion-out), content-visibility var(--motion-slow) allow-discrete, overflow var(--motion-slow) step-end allow-discrete;
 }
 :root[data-motion="low"] details::details-content { transition: none !important; }
 

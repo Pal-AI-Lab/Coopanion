@@ -14,7 +14,7 @@ import { fold } from '../../../base/motion.ts';
 import { openLightbox } from '../../../base/ui/lightbox.ts';
 import { stayBottom } from '../../../base/ui/stay-bottom.ts';
 import { estTok } from './context.ts';
-import { typeOut } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs, typeOut } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { S } from './strings.ts';
 import type { ContextRecord, Item } from 'cortico/protocol/open-responses/context.ts';
 
@@ -489,7 +489,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       const open = rawToggle.getAttribute('aria-expanded') !== 'true';
       rawToggle.setAttribute('aria-expanded', String(open));
       if (open) rawPre.textContent = JSON.stringify(next.entries.map((e) => e.item), null, 2);
-      fold(rawBox, open, { fade: false });
+      fold(rawBox, open, { duration: cssMs(rawBox, '--motion-slow', 280), fade: false });
     }, { signal });
     inner.appendChild(grp);
     turn = next;

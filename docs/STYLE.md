@@ -216,8 +216,8 @@ Coo 的身体和形象包不归这三档管。
 | 变量 | 用在 |
 |---|---|
 | `--motion-fast` 150ms | 颜色、透明度、悬停 |
-| `--motion-base` 200ms | 展开、出现 |
-| `--motion-slow` 280ms | 滑块、大的布局变化 |
+| `--motion-base` 200ms | 出现 |
+| `--motion-slow` 280ms | 点标题展开、滑块、大的布局变化 |
 | `--motion-spring` 400ms | 气泡弹出 |
 | `--motion-scene` 500ms | 整个场景变化 |
 | `--motion-out`、`--motion-in` | 出现和移动、离开 |
