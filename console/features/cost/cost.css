@@ -8,7 +8,7 @@
 
 /* 时间范围位于页头第二行，随页头吸顶。放不下时逐级让出(index.ts 的 fitRow)，data-fit 是让到了第几级。 */
 .featureslot.featureslot-usage > .featureintro > .urangebar { grid-column: 1 / -1; }
-.urangebar { display: flex; align-items: center; gap: 10px 20px; margin-top: 16px; }
+.urangebar { display: flex; align-items: center; gap: 10px 20px; min-height: 32px; margin-top: 16px; }
 .urangebar > *, .usec-head > .uledger { flex: none; }
 .urangebar:not([data-fit="0"]) .utz { display: none; }
 .urangebar:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) { column-gap: 12px; }

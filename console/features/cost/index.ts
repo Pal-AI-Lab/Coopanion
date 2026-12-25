@@ -23,7 +23,7 @@ import { createUsageState } from './state.ts';
 import { S } from './strings.ts';
 import { createUsageTip } from './tooltip.ts';
 import type { UsageAccum, UsageAggregate, UsageBucketOption, UsageDailyTokens, UsageDim, UsageGroupStat, UsageMetric, UsageRateSource } from './types.ts';
-import { foldTo, resize } from '../../base/motion.ts';
+import { fadeIn, foldTo, resize } from '../../base/motion.ts';
 import { dateRange } from '../../base/ui/date-range.ts';
 import { fitRow } from '../../base/ui/fit-row.ts';
 
@@ -123,7 +123,7 @@ export function mountUsage(ctx: PageContext): void {
   const intro = pageIntro(ui, S.pageTitle, { actions: [liveBox.el, refreshBtn] });
 
   // ---- 时间范围：页头第二行，随页头吸顶 --------------------------------------
-  // 日期一直在：预设档显示它算出的范围，改日期即切到自定义档，切换时这一行不变形。
+  // 日期读到后一直在：预设档显示它算出的范围，改日期即切到自定义档，切换时这一行不变形。
   const presets = ui.segmented(PRESETS, {
     size: 'sm',
     value: String(state.days),
@@ -157,6 +157,7 @@ export function mountUsage(ctx: PageContext): void {
   timezone.setAttribute('aria-label', S.timezone);
   const dates = ui.h('span', 'udates');
   dates.append(range.el, timezone);
+  dates.hidden = true;
   /** 刷新失败与账目存储异常，在结果之外，不随过期的结果变淡；没有时不占位。 */
   const notice = ui.h('div', 'extension-list-problem');
   notice.hidden = true;
@@ -446,11 +447,12 @@ export function mountUsage(ctx: PageContext): void {
     }
   }
 
-  /** 日期显示服务端算出的范围。 */
+  /** 日期显示服务端算出的范围；没有限定的一头分别是最早和今天。 */
   function renderRange(d: UsageAggregate): void {
-    range.setValue(d.from ?? '', d.to ?? '');
+    range.setValue(d.from ?? '', d.to || dayIn(d.timezone ?? undefined));
     timezone.value = d.timezone ?? '';
     timezone.hidden = !timezone.value;
+    if (dates.hidden) { dates.hidden = false; fadeIn([dates]); }
   }
 
   function renderRateSource(source: UsageRateSource | undefined): void {
