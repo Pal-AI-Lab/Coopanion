@@ -17,6 +17,8 @@ export interface WorkshopItemState {
 
 export interface WorkshopPublishing {
   title: string;
+  /** The pack it uploads. */
+  pack: string;
   state: 'uploading' | 'done' | 'failed';
   /** 0–1. */
   share: number;
@@ -50,6 +52,8 @@ export interface PublishPack {
   notes: string[];
   /** The item it was published as from this computer. */
   item?: string;
+  /** What the form held when it was left, or what is being uploaded. */
+  draft?: SavedDraft;
 }
 
 export interface PublishDraft {
@@ -63,5 +67,8 @@ export interface PublishDraft {
   /** The card's picture as a data address; an update may leave it out to keep the item's. */
   cover?: string;
 }
+
+/** A draft kept on this computer, one to a pack at most, and when it last changed. `cover` is there only when it is not the pack's own. */
+export interface SavedDraft extends PublishDraft { at: number }
 
 export interface WorkshopListing { items: WorkshopItem[]; total: number }

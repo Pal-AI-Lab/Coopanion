@@ -79,21 +79,27 @@ export function itemButton({ ui, signal, shop, problem }: Kit, item: Pick<Worksh
   return button;
 }
 
-/** An item in a list: its picture, name and `note`; the whole card opens its page. */
-export function itemCard(kit: Kit, item: WorkshopItem, note = S.subscribers(kit.ui.fmt.count(item.subscribers))): HTMLElement {
+/** A card: a picture, a name, `note` and `buttons`; the rest of it does `go`. */
+export function tile(kit: Pick<Kit, 'ui' | 'signal'>, item: Pick<WorkshopItem, 'title' | 'preview'>, note: string, go: () => void, ...buttons: HTMLElement[]): HTMLElement {
   const { ui, signal } = kit;
   const card = ui.h('article', 'sf-tile ws-card');
-  card.dataset.name = item.id;
   const open = ui.h('button', 'card-open sf-tile-open');
   open.type = 'button';
   open.setAttribute('aria-label', item.title);
-  open.addEventListener('click', () => kit.open(item.id), { signal });
+  open.addEventListener('click', go, { signal });
   const foot = ui.h('div', 'sf-tile-foot'), text = ui.h('span', 'sf-lockup-text');
   const name = ui.h('span', 'sf-lockup-name', item.title), sub = ui.h('span', 'sf-lockup-sub', note);
   text.append(name, sub);
-  foot.append(text, itemButton(kit, item));
+  foot.append(text, ...buttons);
   card.append(picture(kit, item.preview, 'sf-tile-img'), open, foot);
   hintCut(signal, open, name, sub);
+  return card;
+}
+
+/** An item in a list; the card opens its page. */
+export function itemCard(kit: Kit, item: WorkshopItem, note = S.subscribers(kit.ui.fmt.count(item.subscribers))): HTMLElement {
+  const card = tile(kit, item, note, () => kit.open(item.id), itemButton(kit, item));
+  card.dataset.name = item.id;
   return card;
 }
 

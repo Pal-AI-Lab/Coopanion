@@ -3,8 +3,8 @@
  * the items here matched to the packs the World loaded, and packs prepared for publishing.
  */
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { cp, mkdir, mkdtemp, readFile, rm, stat, readdir, writeFile } from 'node:fs/promises';
+import { existsSync, renameSync } from 'node:fs';
+import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join } from 'node:path';
 import type { Language } from 'cortico/core/language.ts';
@@ -12,10 +12,10 @@ import { readTextFile } from 'cortico/core/util.ts';
 import { petText } from '../i18n/index.ts';
 import { packInfo, type PackInfo } from '../pack-info.ts';
 import { nameIn, readManifest, type FigureManifest, type FigurePack, type Names, type PackProblem } from '../packs.ts';
-import type { PublishDraft, PublishPack, WorkshopBrowse, WorkshopItemState, WorkshopListing, WorkshopPublishing, WorkshopStatus } from './api.ts';
+import type { PublishDraft, PublishPack, SavedDraft, WorkshopBrowse, WorkshopItemState, WorkshopListing, WorkshopPublishing, WorkshopStatus } from './api.ts';
 import { discoverShelves, votesRank, type WorkshopShelf } from './shelves.ts';
-import { WORKSHOP_PAGE, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription } from './source.ts';
-import { TAG_LIMITS, tagSets, tagsIn, type TagGroup, type WorkshopTag } from './tags.ts';
+import { WORKSHOP_PAGE, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription, type WorkshopVisibility } from './source.ts';
+import { TAG_GROUPS, TAG_LIMITS, tagSets, tagsIn, type TagGroup, type WorkshopTag } from './tags.ts';
 
 /** How long an answer of the Workshop is shown again without asking. */
 const KEEP_MS = 15 * 60_000;
@@ -33,12 +33,15 @@ interface WorkshopServiceOptions {
   /** The figure the pet wears. */
   worn(): string;
   language(): Language;
-  /** Where what the person last saw of each item, and which item each pack was published as, is kept. */
+  /** Where what the person last saw of each item, and which item each pack was published as, is kept; their drafts are in a file beside it. */
   stateFile?: string;
   now?(): number;
 }
 
 interface Saved { told: Record<string, string>; published: Record<string, string> }
+
+const VISIBILITIES: readonly WorkshopVisibility[] = ['public', 'unlisted', 'friends', 'private'];
+const PICTURE = /^data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+/=]+)$/;
 
 /** The Workshop's feature tags of a pack. */
 export function featureTags(m: FigureManifest): WorkshopTag[] {
@@ -60,6 +63,7 @@ export class WorkshopService {
   /** What `publishing` uploads, kept so that a failed upload can be tried again. */
   private draft: PublishDraft | null = null;
   private saved: Saved | null = null;
+  private drafts: Record<string, SavedDraft> | null = null;
 
   constructor(private readonly opts: WorkshopServiceOptions) {}
 
@@ -174,14 +178,14 @@ export class WorkshopService {
 
   /** The packs the person may publish: imported ones, not built-in ones and not other people's items. */
   async publishable(): Promise<PublishPack[]> {
-    return Promise.all(this.opts.packs().filter((p) => !p.builtin && p.item === undefined).map(async (p): Promise<PublishPack> => {
+    return Promise.all(this.theirPacks().map(async (p): Promise<PublishPack> => {
       const m = p.manifest, language = this.opts.language();
       const skipped: string[] = [];
       readManifest(p.dir, false, skipped, petText(language).packs);
       const every = (n: Names | undefined) => [...new Set(Object.values(n ?? {}))].join(' / ');
       const found = [every(m.series), every(m.character)].filter(Boolean);
       const cover = await this.coverOf(p);
-      const item = this.memory().published[p.id];
+      const item = this.memory().published[p.id], draft = this.kept()[p.id];
       return {
         id: p.id, name: nameIn(m.name, language), version: m.version, bytes: await sizeOf(p.dir),
         title: nameIn(m.name, language),
@@ -193,9 +197,13 @@ export class WorkshopService {
           ...(m.license ? [] : [this.t.noLicense]),
           ...skipped,
         ],
-        ...(item === undefined ? {} : { item }),
+        ...(item === undefined ? {} : { item }), ...(draft ? { draft } : {}),
       };
     }));
+  }
+
+  private theirPacks(): FigurePack[] {
+    return this.opts.packs().filter((p) => !p.builtin && p.item === undefined);
   }
 
   private async coverOf(p: FigurePack): Promise<string | null> {
@@ -211,7 +219,7 @@ export class WorkshopService {
   /** Checks `draft` and starts the upload; `status` tells how it goes. */
   async publish(draft: PublishDraft): Promise<void> {
     if (this.publishing?.state === 'uploading') throw new Error(this.t.busy);
-    const pack = this.opts.packs().find((p) => p.id === draft.pack && !p.builtin && p.item === undefined);
+    const pack = this.theirPacks().find((p) => p.id === draft.pack);
     if (!pack) throw new Error(this.t.gone);
     const title = draft.title.trim(), description = draft.description.trim();
     if (!title) throw new Error(this.t.noTitle);
@@ -222,14 +230,17 @@ export class WorkshopService {
       if (picked.length < min || picked.length > max) throw new Error(this.t.badTags);
       return picked;
     });
-    const picture = /^data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+/=]+)$/.exec(draft.cover ?? '');
+    const picture = PICTURE.exec(draft.cover ?? '');
     const bytes = picture ? Buffer.from(picture[2]!, 'base64') : null;
     // an update without a picture leaves the item the one it has
     if (bytes ? bytes.length >= COVER_MAX : draft.item === undefined || draft.cover !== undefined) throw new Error(this.t.noCover);
 
-    const state: WorkshopPublishing = { title, state: 'uploading', share: 0 };
+    const state: WorkshopPublishing = { title, pack: pack.id, state: 'uploading', share: 0 };
     this.publishing = state;
     this.draft = draft;
+    // kept until Steam has it all; one that cannot be written does not hold up the upload
+    await this.saveDraft(draft).catch(() => {});
+    const kept = this.kept()[pack.id];
     void (async () => {
       const dir = await mkdtemp(join(tmpdir(), 'figure-publish-'));
       try {
@@ -244,9 +255,14 @@ export class WorkshopService {
         }, (share) => { state.share = share; }, (id) => {
           this.remember((s) => { s.published[pack.id] = id; });
           this.draft = { ...draft, item: id };
+          this.refresh();
+          if (this.kept()[pack.id] === kept) void this.saveDraft(this.draft).catch(() => {});
         });
         this.remember((s) => { s.published[pack.id] = done.id; });
         this.refresh();
+        // one changed while it uploaded stays
+        const now = this.kept()[pack.id];
+        if (now && sameDraft(now, kept)) await this.dropDraft(pack.id).catch(() => {});
         Object.assign(state, done, { state: 'done', share: 1 });
       } catch (err) {
         Object.assign(state, { state: 'failed', problem: (err as Error).message });
@@ -256,9 +272,11 @@ export class WorkshopService {
     })();
   }
 
-  /** Uploads again what failed. */
+  /** Uploads again what failed, with what the person changed in it since. */
   async retryPublishing(): Promise<void> {
-    if (this.publishing?.state === 'failed' && this.draft) await this.publish(this.draft);
+    if (this.publishing?.state !== 'failed' || !this.draft) return;
+    const { at: _, ...changed } = this.kept()[this.draft.pack] ?? { ...this.draft, at: 0 };
+    await this.publish({ ...(this.draft.cover ? { cover: this.draft.cover } : {}), ...changed });
   }
 
   /** The person has read how the last upload ended. */
@@ -266,7 +284,55 @@ export class WorkshopService {
     if (this.publishing?.state !== 'uploading') this.publishing = this.draft = null;
   }
 
+  /** Keeps what the publishing form holds; what is not of the right kind is left out. */
+  async saveDraft(raw: PublishDraft): Promise<void> {
+    if (!this.theirPacks().some((p) => p.id === raw.pack)) throw new Error(this.t.gone);
+    const text = (v: unknown) => (typeof v === 'string' ? v : ''), tags = Array.isArray(raw.tags) ? raw.tags : [];
+    this.kept()[raw.pack] = {
+      pack: raw.pack, ...(raw.item ? { item: text(raw.item) } : {}), title: text(raw.title), description: text(raw.description),
+      tags: TAG_GROUPS.flatMap((g) => tagsIn(g, tags)), visibility: VISIBILITIES.includes(raw.visibility) ? raw.visibility : 'private',
+      ...(raw.changeNote ? { changeNote: text(raw.changeNote) } : {}), ...(PICTURE.test(raw.cover ?? '') ? { cover: raw.cover } : {}), at: this.now(),
+    };
+    await this.writeDrafts();
+  }
+
+  /** Forgets a pack's draft, and with it why its upload failed. */
+  async dropDraft(pack: string): Promise<void> {
+    if (this.publishing?.state === 'failed' && this.publishing.pack === pack) this.publishing = this.draft = null;
+    if (!this.kept()[pack]) return;
+    delete this.kept()[pack];
+    await this.writeDrafts();
+  }
+
   /* ---------- what is remembered ---------- */
+
+  private get draftsFile(): string | undefined { return this.opts.stateFile?.replace(/(\.json)?$/, '-drafts.json'); }
+
+  private kept(): Record<string, SavedDraft> {
+    if (this.drafts) return this.drafts;
+    let raw: unknown = {};
+    const file = this.draftsFile;
+    if (file && existsSync(file)) {
+      // drafts are the person's work: a file that cannot be read is put aside, not written over
+      try { raw = JSON.parse(readTextFile(file)); } catch { try { renameSync(file, `${file}.unreadable`); } catch { /* it stays where it is */ } }
+    }
+    const drafts = Object.entries(raw && typeof raw === 'object' ? raw : {}).filter((e): e is [string, SavedDraft] => (e[1] as SavedDraft | null)?.pack === e[0]);
+    return this.drafts = Object.fromEntries(drafts);
+  }
+
+  private draftWrites: Promise<unknown> = Promise.resolve();
+  private writeDrafts(): Promise<void> {
+    const file = this.draftsFile;
+    if (!file) return Promise.resolve();
+    const text = JSON.stringify(this.kept(), null, 2) + '\n';
+    const done = this.draftWrites.then(async () => {
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(`${file}.tmp`, text);
+      await rename(`${file}.tmp`, file);
+    });
+    this.draftWrites = done.catch(() => {});
+    return done;
+  }
 
   private memory(): Saved {
     if (this.saved) return this.saved;
@@ -288,6 +354,10 @@ export class WorkshopService {
     this.writes = this.writes.then(() => mkdir(dirname(file), { recursive: true })).then(() => writeFile(file, text)).catch(() => {});
   }
 }
+
+/** Whether two drafts say the same, whichever item they go to. */
+const sameDraft = (a: SavedDraft, b: SavedDraft | undefined): boolean =>
+  !!b && JSON.stringify({ ...a, item: '', at: 0 }) === JSON.stringify({ ...b, item: '', at: 0 });
 
 /** A digest of everything `m` tells the bot. */
 const toldHash = (m: FigureManifest): string =>

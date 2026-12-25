@@ -1,7 +1,10 @@
-/** The publishing form: an imported pack becomes a new Workshop item, or an update of the one it was published as. */
+/**
+ * The publishing form: an imported pack becomes a new Workshop item, or an update of the one it was published as. What
+ * is filled in can be kept as the pack's draft, which the form takes up again.
+ */
 import type { PublishDraft, PublishPack } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
 import { AGREEMENT_URL, type WorkshopItem, type WorkshopVisibility } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
-import { TAG_LIMITS, WORKSHOP_TAGS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
+import { TAG_GROUPS, TAG_LIMITS, WORKSHOP_TAGS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
 import type { PageContext } from '../../../base/page.ts';
 import { normalizeImage } from '../../../base/ui/images.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
@@ -15,14 +18,20 @@ const VISIBILITIES: readonly WorkshopVisibility[] = ['private', 'unlisted', 'fri
 const COVER = { maxEdge: 1280, maxBytes: 1048575 };
 const COVER_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
 
-/** `wanted`: the pack to start with, or empty. `sent` is called once an upload has started. */
+/** The tags of `from` the person picks, no more than a group takes, and one that says who it is for. */
+function withRating(from: readonly string[]): WorkshopTag[] {
+  const tags = (Object.keys(TAG_LIMITS) as Picked[]).flatMap((g) => tagsIn(g, from).slice(0, TAG_LIMITS[g].max));
+  return tagsIn('rating', tags).length ? tags : [...tags, 'Everyone'];
+}
+
+/** `wanted`: the pack to start with; empty for the one last worked on, or the first. `sent` is called once an upload has started or a draft is kept. */
 export function publishForm(kit: Kit, wanted: string, router: PageContext['router'], sent: () => void): HTMLElement {
   const { ui, signal, shop } = kit;
   const page = ui.h('div', 'ws-form'), doc = page.ownerDocument;
-  let touched = false;
-  const guard = router.addLeaveGuard(() => (touched ? S.leaveForm : null));
+  /** Whether something filled in is neither sent nor kept. */
+  let unsaved = false;
+  const guard = router.addLeaveGuard(() => (unsaved ? S.leaveForm : null));
   signal.addEventListener('abort', () => guard.dispose(), { once: true });
-  page.addEventListener('input', () => { touched = true; }, { signal });
 
   const reading = readFeedback(doc, { signal, retry: () => read() });
   async function read(): Promise<void> {
@@ -37,45 +46,52 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
     }
     if (signal.aborted) return;
     if (!packs.length) { page.replaceChildren(heading, nothing(kit, S.noPacks)); return; }
-    /** `to`: the item to update, null for a new one; left out, the one the pack was published as, unless it was taken down on Steam. */
-    const draw = (id: string, to?: string | null) => {
-      const pack = packs.find((p) => p.id === id) ?? packs[0]!;
-      page.replaceChildren(...form(pack, items.find((i) => i.id === (to === undefined ? pack.item : to)), packs, items, draw));
+    /** `to`: the item to update, null for a new one; left out, the draft's or the one the pack was published as, unless it was taken down on Steam. `filled`: what the form held. */
+    const draw = (id: string, to?: string | null, filled?: PublishDraft) => {
+      const pack = packs.find((p) => p.id === id) ?? [...packs].sort((a, b) => (b.draft?.at ?? 0) - (a.draft?.at ?? 0))[0]!;
+      const goal = to === undefined ? pack.draft ? pack.draft.item : pack.item : to;
+      page.replaceChildren(...form(pack, items.find((i) => i.id === goal), packs, items, draw, filled));
     };
     draw(wanted);
   }
 
-  function form(pack: PublishPack, item: WorkshopItem | undefined, packs: PublishPack[], items: WorkshopItem[], choose: (id: string, to?: string | null) => void): HTMLElement[] {
-    const start = item ?? pack;
+  function form(pack: PublishPack, item: WorkshopItem | undefined, packs: PublishPack[], items: WorkshopItem[], choose: (id: string, to?: string | null, filled?: PublishDraft) => void, filled?: PublishDraft): HTMLElement[] {
+    const held = filled ?? pack.draft, start = held ?? item ?? pack;
+    /** The person's own picture. */
+    let chosenCover = held?.cover;
     /** The picture to send; null keeps the item's. */
-    let cover = item?.preview ? null : pack.cover;
-    const tags = new Set<WorkshopTag>((Object.keys(TAG_LIMITS) as Picked[]).flatMap((g) => tagsIn(g, start.tags).slice(0, TAG_LIMITS[g].max)));
-    if (!tagsIn('rating', [...tags]).length) tags.add('Everyone');
+    const cover = () => chosenCover ?? (item?.preview ? null : pack.cover);
+    const tags = new Set(withRating(start.tags));
 
-    /** A choice that starts the form over. */
-    const restart = (value: string, options: Array<{ value: string; label: string }>, go: (value: string) => void) => {
-      const select = ui.select({ value, options });
-      select.addEventListener('change', async () => {
-        if (touched && !await ui.confirm({ title: S.leaveForm })) { select.value = value; return; }
-        touched = false;
-        go(select.value);
-      }, { signal });
-      // not an edit by itself
-      select.addEventListener('input', (e) => e.stopPropagation(), { signal });
-      return select;
-    };
-    const which = restart(pack.id, packs.map((p) => ({ value: p.id, label: `${p.name} ${p.version}` })), choose);
-    // on another computer nothing says which item the pack was published as
-    const target = restart(item?.id ?? '', [{ value: '', label: S.asNew }, ...items.map((i) => ({ value: i.id, label: S.updateTitle(i.title) }))], (to) => choose(pack.id, to || null));
+    const which = ui.select({ value: pack.id, options: packs.map((p) => ({ value: p.id, label: `${p.name} ${p.version}` })), onChange: async (id) => {
+      if (unsaved && !await ui.confirm({ title: S.leaveForm })) { which.value = pack.id; return; }
+      choose(id);
+    } });
+    // on another computer nothing says which item the pack was published as; what is filled in goes with it
+    const target = ui.select({
+      value: item?.id ?? '', options: [{ value: '', label: S.asNew }, ...items.map((i) => ({ value: i.id, label: S.updateTitle(i.title) }))],
+      onChange: (to) => choose(pack.id, to || null, unsaved ? current() : undefined),
+    });
     const title = ui.input({ value: start.title }), description = ui.textarea({ value: start.description, rows: 6 });
-    const visibility = ui.select({ value: item?.visibility ?? 'private', options: VISIBILITIES.map((v) => ({ value: v, label: S.visibilities[v] })) });
-    const note = ui.textarea({ rows: 2, placeholder: S.changeNoteHint });
+    const visibility = ui.select({ value: held?.visibility ?? item?.visibility ?? 'private', options: VISIBILITIES.map((v) => ({ value: v, label: S.visibilities[v] })) });
+    const note = ui.textarea({ value: held?.changeNote ?? '', rows: 2, placeholder: S.changeNoteHint });
+
+    const current = (): PublishDraft => ({
+      pack: pack.id, ...(item ? { item: item.id } : {}), ...(item && note.value ? { changeNote: note.value } : {}), title: title.value, description: description.value,
+      tags: [...tags], visibility: visibility.value as WorkshopVisibility, ...(chosenCover ? { cover: chosenCover } : {}),
+    });
+    const says = (d: Pick<PublishDraft, 'title' | 'description' | 'tags' | 'visibility' | 'changeNote' | 'cover'>) =>
+      JSON.stringify([d.title, d.description, TAG_GROUPS.flatMap((g) => (g === 'feature' ? [] : tagsIn(g, d.tags))), d.visibility, d.changeNote ?? '', d.cover ?? '']);
+    /** What leaving the form gives back: the draft, or what the item or the pack says. */
+    const own = pack.draft ?? item ?? pack;
+    const kept = says({ ...pack.draft, title: own.title, description: own.description, tags: withRating(own.tags), visibility: pack.draft?.visibility ?? item?.visibility ?? 'private' });
+    const edited = () => { unsaved = says(current()) !== kept; };
 
     const card = ui.h('article', 'sf-tile ws-card'), foot = ui.h('div', 'sf-tile-foot'), text = ui.h('span', 'sf-lockup-text');
     const name = ui.h('span', 'sf-lockup-name'), sub = ui.h('span', 'sf-lockup-sub', S.subscribers('0'));
     text.append(name, sub);
     foot.append(text);
-    const drawCard = () => { name.textContent = title.value; card.replaceChildren(picture(kit, cover ?? item?.preview ?? null, 'sf-tile-img'), foot); };
+    const drawCard = () => { name.textContent = title.value; card.replaceChildren(picture(kit, cover() ?? item?.preview ?? null, 'sf-tile-img'), foot); };
     title.addEventListener('input', drawCard, { signal });
     const file = ui.h('input');
     file.type = 'file'; file.accept = COVER_TYPES.join(','); file.hidden = true;
@@ -86,9 +102,8 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
       try {
         if (!COVER_TYPES.includes(chosen.type)) throw new Error(S.coverType);
         const image = await normalizeImage(chosen, COVER);
-        cover = `data:${image.mime};base64,${image.base64}`;
-        touched = true;
-        drawCard(); check();
+        chosenCover = `data:${image.mime};base64,${image.base64}`;
+        drawCard(); check(); edited();
       } catch (err) { kit.problem(pickCover, errText(err)); }
     }, { signal });
     const pickCover = ui.button(S.changeCover, { size: 'sm', onClick: () => file.click() });
@@ -102,8 +117,7 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
           const others = tagsIn(g, [...tags]).filter((t) => t !== tag);
           if (tags.has(tag)) { if (min === 1 && max === 1) return; tags.delete(tag); }
           else { if (max === 1) for (const t of others) tags.delete(t); else if (others.length >= max) return; tags.add(tag); }
-          touched = true;
-          draw(); check();
+          draw(); check(); edited();
         }, { signal });
         return { b, tag };
       });
@@ -137,28 +151,36 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
     const check = () => {
       const lacks = (Object.keys(TAG_LIMITS) as Picked[]).filter((g) => tagsIn(g, [...tags]).length < TAG_LIMITS[g].min).map((g) => S.groups[g]);
       if (!title.value.trim()) lacks.unshift(S.title);
-      if (!cover && !item) lacks.unshift(S.cover);
+      if (!cover() && !item) lacks.unshift(S.cover);
       missing.textContent = lacks.length ? S.lacks(lacks) : '';
       send.disabled = lacks.length > 0;
     };
     title.addEventListener('input', check, { signal });
     async function submit(): Promise<void> {
       send.disabled = true;
-      const draft: PublishDraft = {
-        pack: pack.id, ...(item ? { item: item.id, changeNote: note.value } : {}), title: title.value, description: description.value,
-        tags: [...tags], visibility: visibility.value as WorkshopVisibility, ...(cover ? { cover } : {}),
-      };
+      const image = cover();
       try {
-        await shop.act('publish', draft);
+        await shop.act('publish', { ...current(), ...(image ? { cover: image } : {}) });
       } catch (err) {
         if (signal.aborted) return;
         check();
         kit.problem(send, errText(err));
         return;
       }
-      touched = false;
+      unsaved = false;
       sent();
     }
+    const keep = ui.button(S.saveDraft, { onClick: async () => {
+      keep.disabled = true;
+      try { await shop.call('saveDraft', current()); } catch (err) {
+        if (signal.aborted) return;
+        keep.disabled = false;
+        kit.problem(keep, errText(err));
+        return;
+      }
+      unsaved = false;
+      sent();
+    } });
 
     const notes = ui.h('ul', 'ws-note ws-caution');
     notes.append(...pack.notes.map((line) => ui.h('li', null, line)));
@@ -167,7 +189,7 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
     link.href = AGREEMENT_URL; link.target = '_blank'; link.rel = 'noreferrer';
     terms.append(`${S.terms} `, link);
     const act = ui.h('div', 'ws-form-act');
-    act.append(send, missing);
+    act.append(send, keep, missing);
     left.append(
       ui.field(S.pack, which),
       ...(items.length ? [ui.field(S.target, target)] : []),
@@ -181,7 +203,8 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
     preview.append(ui.h('span', 'fieldlabel', S.preview), card);
     right.append(preview, pickCover, file, ui.h('p', 'ws-note', S.packSize(ui.fmt.bytes(pack.bytes))), ...(pack.notes.length ? [notes] : []));
     layout.append(left, right);
-    drawCard(); check();
+    for (const el of [title, description, visibility, note]) el.addEventListener('input', edited, { signal });
+    drawCard(); check(); edited();
     return [ui.h('h1', 'sf-page-title', item ? S.updateTitle(item.title) : S.publishNew), layout];
   }
   void read();

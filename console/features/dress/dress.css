@@ -60,13 +60,30 @@
 .ws-tech-frame li{padding:4px 0;overflow-wrap:anywhere}
 
 /* 我发布的 and the publishing form */
-.ws-upload{margin-bottom:20px}
-.ws-upload[hidden]{display:none}
-.ws-upload .progress{margin:0}
-.ws-mine{display:grid;gap:4px}
-.ws-mine>.ws-bone{height:64px;aspect-ratio:auto}
-.ws-mine-row{display:flex;align-items:center;gap:12px;padding:10px 0}
-.ws-mine-row+.ws-mine-row{border-top:1px solid var(--line)}
+/* what Steam asks for after an upload */
+.ws-asks{display:grid;gap:8px;margin-bottom:20px}
+.ws-asks[hidden]{display:none}
+/* the first card is the way to the form: dashed, as what is not published yet */
+.ws-new{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:180px;padding:12px;border:1px dashed var(--line-strong);border-radius:var(--radius-lg);background:none;color:var(--ink-soft);cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
+.ws-new:hover{background:var(--hover);color:var(--ink)}
+.ws-new-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.ws-new-mark .icon{width:20px;height:20px}
+.ws-draft{box-shadow:none}
+.ws-draft::after{content:'';position:absolute;inset:0;z-index:2;border:1px dashed var(--line-strong);border-radius:inherit;pointer-events:none}
+.ws-draft :is(.ws-act,.ws-share,.ws-sending)[hidden],.ws-drop[hidden]{display:none}
+/* the second line is as high with a button beside it, or a reason of two lines, as without */
+.ws-published .sf-tile-foot{grid-template-rows:auto 36px}
+.ws-published .sf-lockup-sub{align-self:center}
+.ws-draft.is-failed .sf-lockup-sub{grid-column:1/-1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.5;white-space:normal;color:var(--danger)}
+.ws-sending{position:absolute;inset:0 0 auto;z-index:2;display:grid;place-items:center;aspect-ratio:1;background:color-mix(in srgb,var(--sheet) 45%,transparent);pointer-events:none}
+.ws-plate{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--sheet);box-shadow:var(--shadow-1)}
+.ws-plate>.ws-share{--spinner:36px}
+.ws-card .ws-plate>.ws-act{width:48px;height:48px;pointer-events:auto}
+.ws-drop{position:absolute;top:8px;right:8px;z-index:3;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--sheet);box-shadow:var(--shadow-1);color:var(--ink-soft);cursor:pointer;opacity:0;transition:opacity var(--motion-fast),color var(--motion-fast)}
+.ws-drop .icon{width:16px;height:16px}
+.ws-drop:hover{color:var(--danger)}
+.ws-draft:is(:hover,:focus-within) .ws-drop{opacity:1}
+@media (hover:none){.ws-drop{opacity:1}}
 .ws-form{display:grid;gap:20px}
 .ws-form-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:32px;align-items:start}
 .ws-form-act{display:flex;align-items:center;gap:12px;margin-top:12px}

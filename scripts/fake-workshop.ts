@@ -75,7 +75,7 @@ ROWS.push(
 );
 /** The one with more parts than a page shows at once; only its palette changes anything. */
 const MANY_PARTS = '摸鱼打工猫', PARTS = ['发型', '耳朵', '耳饰', '眼镜', '面饰', '领结', '披风', '上衣', '手套', '手持物', '腰带', '尾巴', '鞋子'];
-const NEEDS_NEWER = '下一代形象', NEVER_ARRIVES = '断线气球', LARGE = '仙鹤童子';
+const NEEDS_NEWER = '下一代形象', NEVER_ARRIVES = '断线气球', LARGE = '仙鹤童子', UPLOAD_FAILS = '失败';
 const DAY_COLOURS = ['#f6d9c8', '#cfe6dc', '#d8d6f2', '#f5e7b8', '#cfe0f4', '#f2cfdb', '#dbe8c9', '#e6dccf'];
 
 const skinOf = (look: string, i: number): Skin => {
@@ -198,7 +198,7 @@ export function createWorkshop(): FigureWorkshop {
     },
     async mine() { await reach(); return items.filter((i) => mine.has(i.id)); },
     async publish(s, progress) {
-      for (let k = 1; k <= 20; k++) { await wait(150); progress(k / 20); }
+      for (let k = 1; k <= 20; k++) { await wait(150); progress(k / 20); if (k > 9 && s.title.includes(UPLOAD_FAILS)) throw new Error('上传中断：Steam 云空间不足'); }
       const old = items.find((i) => i.id === s.item), id = old?.id ?? String(3200000001 + mine.size);
       const type = s.previewFile?.endsWith('.png') ? 'png' : s.previewFile?.endsWith('.gif') ? 'gif' : 'jpeg';
       const preview = s.previewFile ? `data:image/${type};base64,${readFileSync(s.previewFile).toString('base64')}` : old?.preview ?? null;

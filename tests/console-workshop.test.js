@@ -203,7 +203,7 @@ describe('the Workshop', () => {
     await p.see('.ws-card');
   });
 
-  it('publishes once what Steam needs is there, and keeps an unsent form from being left', async () => {
+  it('publishes once what Steam needs is there', async () => {
     const p = await open('#/dress/workshop?section=mine&publish=robot', {
       'workshop.publishable': () => [{ ...PACK, cover: 'data:image/png;base64,AA==' }],
       'workshop.publish': () => ({ items: {}, publishing: { title: '机器人', state: 'uploading', share: 0 } }),
@@ -215,17 +215,57 @@ describe('the Workshop', () => {
     expect([fixed.disabled, fixed.getAttribute('aria-pressed')]).toEqual([true, 'true']);
     for (const tag of ['Cartoon', 'Original']) p.find('.ws-pick button', S.tags[tag]).click();
     expect(send.disabled).toBe(false);
-    p.router.navigate(['dress', 'workshop'], {});
-    await new Promise((ok) => setTimeout(ok, 20));
-    expect(p.router.route.query.publish).toBe('robot');
     send.click();
     await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'mine' }));
     expect(p.asked('workshop.publish')).toEqual([{ pack: 'robot', title: '机器人', description: '', tags: expect.arrayContaining(['Robot', 'Cartoon', 'Original', 'Everyone']), visibility: 'private', cover: 'data:image/png;base64,AA==' }]);
   });
 
+  it('keeps what is filled in as a draft when asked to, and takes it up again', async () => {
+    let kept;
+    const p = await open('#/dress/workshop?section=mine&publish=robot', {
+      'workshop.publishable': () => [{ ...PACK, ...(kept ? { draft: { ...kept, at: 1 } } : {}) }],
+      'workshop.saveDraft': (draft) => { kept = draft; },
+    });
+    const title = () => vi.waitFor(() => { const el = p.root.querySelector('.ws-form input:not([type=file])'); expect(el).toBeTruthy(); return el; });
+    const type = (el, words) => { el.value = words; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    type(await title(), '铁皮');
+    // neither kept nor sent: not left without a word, and nothing kept by itself
+    p.router.navigate(['dress', 'workshop'], {});
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(p.router.route.query.publish).toBe('robot');
+    expect(p.asked('workshop.saveDraft')).toEqual([]);
+    p.find('button', S.saveDraft).click();
+    const card = await p.see('.ws-draft');
+    expect(kept).toMatchObject({ pack: 'robot', title: '铁皮' });
+    expect(card.querySelector('.sf-lockup-name').textContent).toBe('铁皮');
+    card.querySelector('.sf-tile-open').click();
+    await vi.waitFor(async () => expect((await title()).value).toBe('铁皮'));
+    // nothing changed since: it can be left
+    p.router.navigate(['dress', 'workshop'], {});
+    await vi.waitFor(() => expect(p.router.route.query.publish).toBeUndefined());
+  });
+
+  it('stays on the form when the draft could not be kept', async () => {
+    const p = await open('#/dress/workshop?section=mine&publish=robot', { 'workshop.saveDraft': () => { throw new Error('disk full'); } });
+    (await p.see('button', S.saveDraft)).click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('disk full'));
+    expect(p.router.route.query.publish).toBe('robot');
+  });
+
+  it('shows on the draft\'s card how far its upload is, and why it failed', async () => {
+    const pack = { ...PACK, draft: { pack: 'robot', title: '铁皮', description: '', tags: [], visibility: 'private', at: 1 } };
+    let publishing = { title: '铁皮', pack: 'robot', state: 'uploading', share: .42 };
+    const p = await open('#/dress/workshop?section=mine', { 'workshop.publishable': () => [pack], 'workshop.status': () => ({ items: {}, publishing }) });
+    await p.see('.ws-draft .sf-lockup-sub', S.uploadingShare(42));
+    expect(p.root.querySelector('.ws-draft .sf-tile-open').disabled).toBe(true);
+    publishing = { ...publishing, state: 'failed', problem: '空间不够' };
+    await p.see('.ws-draft.is-failed .sf-lockup-sub', '空间不够');
+    expect(p.root.querySelector('.ws-draft .ws-act').hidden).toBe(false);
+  });
+
   it('lists the person\'s items again each time the section is entered, not when a sheet over it closes', async () => {
     const p = await open('#/dress/workshop?section=mine', { 'workshop.mine': () => [item('31', { visibility: 'private' })] });
-    (await p.see('.ws-mine-row .sf-lockup-main')).click();
+    (await p.see('.ws-published .sf-tile-open')).click();
     await vi.waitFor(() => expect(p.router.route.query.item).toBe('31'));
     p.router.navigate(['dress', 'workshop'], { section: 'mine' });
     await vi.waitFor(() => expect(p.router.route.query.item).toBeUndefined());

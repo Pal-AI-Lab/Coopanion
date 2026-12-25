@@ -107,7 +107,9 @@ Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打�
 
 「全部」页的标签：同一组选了几个，有其中任意一个就算符合（`AddRequiredTagGroup`）；各组之间、「功能」的每一项都要满足；「角色」一次选一个。`AddRequiredTagGroup` 还没有连真实的 Steam 核对过。Steam 一页固定 50 个，「每页显示」由 `src/workshop/service.ts` 从这些页里切。
 
-没有 Steam 时用 `pnpm run console:test --workshop` 看界面：`scripts/fake-workshop.ts` 是同一接口的假实现，物品全是编的。在 `<数据目录>/workshop/` 下建一个名为 `offline` 的文件，之后的请求都失败，删掉就恢复。
+发布表单里点“存草稿”，或者上传没有成功，填写的内容会存成草稿：数据目录里的 `desktop-pet-workshop-drafts.json`，每个形象包一份，只在这台电脑上，发布成功后删除。
+
+没有 Steam 时用 `pnpm run console:test --workshop` 看界面：`scripts/fake-workshop.ts` 是同一接口的假实现，物品全是编的。在 `<数据目录>/workshop/` 下建一个名为 `offline` 的文件，之后的请求都失败，删掉就恢复。发布时标题里带“失败”两个字，上传到一半就会失败。
 
 ### 用 SteamCMD 发布
 

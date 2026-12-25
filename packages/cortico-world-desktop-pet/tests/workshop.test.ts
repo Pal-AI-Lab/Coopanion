@@ -240,7 +240,8 @@ describe('publishing a pack', () => {
     mkdirSync(join(root, 'robot', '.git'), { recursive: true });
     writeFileSync(join(root, 'robot', 'figure.json'), JSON.stringify({ ...manifest, summary: { en: 'It beeps' }, series: { en: 'Metropolis', zh: '大都会' } }));
     const shop = new Shop([]);
-    return { shop, s: service(shop, { roots: [root] }) };
+    const stateFile = join(root, 'state.json');
+    return { shop, s: service(shop, { roots: [root], stateFile }), again: () => service(shop, { roots: [root], stateFile }), draftsFile: join(root, 'state-drafts.json') };
   };
 
   it('offers the imported packs with the form filled in from the manifest', async () => {
@@ -260,6 +261,46 @@ describe('publishing a pack', () => {
     expect(shop.published[0]).toMatchObject({ title: 'Robot', tags: ['Robot', 'Pixel', 'Original', 'Everyone', 'Colours'], visibility: 'private', files: ['figure.json'] });
     await vi.waitFor(() => expect(existsSync(shop.published[0]!.contentDir)).toBe(false));
     expect((await s.publishable())[0]).toHaveProperty('item', '900');
+  });
+
+  it('keeps a pack\'s draft across a restart until it is published or deleted', async () => {
+    const { shop, s, again } = setUp();
+    const { cover: _, ...held } = { ...draft, title: 'Half', tags: ['Robot', 'Nonsense'] };
+    await s.saveDraft(held);
+    const later = again();
+    expect((await later.publishable())[0]!.draft).toEqual({ ...held, tags: ['Robot'], at: NOW });
+    await later.publish(draft);
+    await vi.waitFor(async () => expect((await later.status()).publishing).toHaveProperty('state', 'done'));
+    expect((await later.publishable())[0]).not.toHaveProperty('draft');
+    expect((await again().publishable())[0]).not.toHaveProperty('draft');
+    await later.saveDraft(held);
+    await later.dropDraft('robot');
+    expect((await again().publishable())[0]).not.toHaveProperty('draft');
+    await expect(later.saveDraft({ ...held, pack: 'coo' })).rejects.toThrow();
+    expect(shop.published).toHaveLength(1);
+  });
+
+  it('puts a drafts file it cannot read aside instead of writing over it', async () => {
+    const { s, draftsFile } = setUp();
+    writeFileSync(draftsFile, '{ half');
+    await s.saveDraft(draft);
+    expect(existsSync(`${draftsFile}.unreadable`)).toBe(true);
+    expect((await s.publishable())[0]!.draft).toMatchObject({ title: 'Robot' });
+  });
+
+  it('tries a failed upload again with what was changed in the draft since', async () => {
+    const { shop, s, again } = setUp();
+    const publish = shop.publish = vi.fn(() => Promise.reject(new Error('no quota')));
+    await s.publish(draft);
+    await vi.waitFor(async () => expect((await s.status()).publishing).toHaveProperty('state', 'failed'));
+    expect((await again().publishable())[0]!.draft).toMatchObject({ title: 'Robot' });
+    await s.saveDraft({ ...draft, title: 'Better' });
+    await s.retryPublishing();
+    await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
+    expect(publish.mock.calls.map((call) => (call as unknown as [WorkshopSubmission])[0].title)).toEqual(['Robot', 'Better']);
+    await vi.waitFor(async () => expect((await s.status()).publishing).toHaveProperty('state', 'failed'));
+    await s.dropDraft('robot');
+    expect((await s.status()).publishing).toBeNull();
   });
 
   it('refuses a submission Steam would not take, before anything is uploaded', async () => {
