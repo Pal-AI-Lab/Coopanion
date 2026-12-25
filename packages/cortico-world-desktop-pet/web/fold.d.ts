@@ -17,7 +17,7 @@ export interface FoldOptions {
 export function fold(el: HTMLElement, open: boolean, opts?: FoldOptions): Animation | undefined;
 /** Shows or hides a part as its state asks: the first call sets it, a later change folds. */
 export function foldTo(el: HTMLElement, open: boolean, opts?: FoldOptions): void;
-/** Clips `el` while `motion` runs. */
-export function clipFor(el: HTMLElement, motion: Animation): void;
+/** Clips `el` while `motion` runs: `hidden` holds its content's outer margins inside, `clip` leaves them. */
+export function clipFor(el: HTMLElement, motion: Animation, how?: 'hidden' | 'clip'): void;
 /** Moves `el` from the height `was` to its own. */
 export function easeHeight(el: HTMLElement, was: number): void;

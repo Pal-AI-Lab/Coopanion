@@ -31,7 +31,7 @@ export function resize(el: HTMLElement, change: () => void, opts: ResizeOptions 
   const to = el.getBoundingClientRect().height;
   if (Math.abs(to - from) >= .5) {
     const box = (height: number): Keyframe => ({ height: `${height}px`, minHeight: '0px', maxHeight: 'none' });
-    clipFor(el, el.animate([box(from), box(to)], { id: 'resize', duration, easing }));
+    clipFor(el, el.animate([box(from), box(to)], { id: 'resize', duration, easing }), 'clip');
   }
   for (const part of arriving) part.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing });
 }

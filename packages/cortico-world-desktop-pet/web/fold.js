@@ -150,14 +150,16 @@ export function easeHeight(el, was) {
 const clipped = new WeakMap();
 /**
  * Clips `el` while `motion` runs. Its own overflow comes back after the last of motions that overlap (a fold clicked
- * again halfway): each would otherwise keep the clip the one before set as the overflow to restore.
+ * again halfway): each would otherwise keep the clip the one before set as the overflow to restore. `hidden` holds the
+ * content's outer margins inside `el`; `clip` leaves them where they are without it.
  * @param {HTMLElement} el
  * @param {Animation} motion
+ * @param {'hidden' | 'clip'} [how]
  */
-export function clipFor(el, motion) {
+export function clipFor(el, motion, how = 'hidden') {
   const entry = clipped.get(el) ?? { overflow: el.style.overflow, runs: 0 };
   entry.runs++; clipped.set(el, entry);
-  el.style.overflow = 'hidden';
+  el.style.overflow = how;
   const done = () => { if (--entry.runs) return; el.style.overflow = entry.overflow; clipped.delete(el); };
   void motion.finished.then(done, done);
 }
