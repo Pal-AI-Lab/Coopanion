@@ -3,7 +3,7 @@
  * column, the controls on one line to its right, notes in small text under them. A row without a name
  * only refines the row above it. A note is plain when it says what the setting does, `warn` when the
  * setting cannot take effect now, `bad` when something failed. Words that come and go with a click
- * (a state's consequence) are a side note beside the controls, one line that is cut and shown whole
+ * (a state's consequence, where a program or a model is) are a side note beside the controls, one line that is cut and shown whole
  * on hover, so the row keeps its height. A failure is a few words; why it failed is their hint (`explain`).
  * Styles in style.css (`.setting-row`).
  */
@@ -13,8 +13,7 @@ import { easeHeight } from '../../web/fold.js';
 
 type Ui = WebUiPanelContext['ui'];
 export type Tone = 'on' | 'off' | 'busy' | 'bad';
-/** `clip`: one line, cut with an ellipsis, whole on hover (a path) */
-export type Note = string | { text: string; tone?: 'warn' | 'bad'; clip?: boolean };
+export type Note = string | { text: string; tone?: 'warn' | 'bad' };
 
 export interface SettingRow {
   row: HTMLElement;
@@ -43,11 +42,7 @@ export function settingRow(ui: Ui, name: string): SettingRow {
       if (notes.dataset.shown === key) return;
       const was = notes.dataset.shown === undefined || !notes.getClientRects().length ? undefined : notes.offsetHeight;
       notes.dataset.shown = key;
-      notes.replaceChildren(...shown.map((n) => {
-        const p = ui.h('p', ['pet-note', n.tone, n.clip && 'clip'].filter(Boolean).join(' '), n.text);
-        if (n.clip) p.title = n.text;
-        return p;
-      }));
+      notes.replaceChildren(...shown.map((n) => ui.h('p', ['pet-note', n.tone].filter(Boolean).join(' '), n.text)));
       if (was !== undefined) easeHeight(notes, was);
     },
   };

@@ -12,7 +12,7 @@ import { petText } from '../i18n/index.ts';
 import { describeHostReason, type HostReason } from '../host-reason.ts';
 import { captureKey, PRESSES, splitTaps, withTaps } from './key-capture.ts';
 import { apiRows, type ApiState } from './api-rows.ts';
-import { settingRow, sideNote, stateTag, switchInput, type Note, type Tone } from './rows.ts';
+import { settingRow, sideNote, stateTag, switchInput, type Tone } from './rows.ts';
 import { petFrame } from './pet-frame.ts';
 import { alarmsPanel } from './alarms.ts';
 import { foldTo } from '../../web/fold.js';
@@ -120,11 +120,11 @@ const petPanel: WebUiPanel = {
       btnOpen.hidden = running;
       btnClose.hidden = !running;
       const e = next.electron;
-      const runtime = (words: string, tone: Tone, note: Note = '', side = '', why = '') => { runtimeState.set(words, tone, why); runtimeRow.note(note); runtimeSide.set(side); };
-      if (w?.source && w.source !== e.path && e.phase !== 'ready') runtime(t.external, 'on', { text: w.source, clip: true });
-      else if (e.phase === 'ready') runtime(t.installed, 'on', { text: e.path, clip: true });
-      else if (e.phase === 'working') runtime(t.downloading(progress(ui, e)), 'busy', t.electronSize, e.detail ?? '');
-      else if (e.phase === 'error') runtime(t.installFailed, 'bad', t.electronSize, '', e.detail ?? '');
+      const runtime = (words: string, tone: Tone, side = '', why = '') => { runtimeState.set(words, tone, why); runtimeSide.set(side); };
+      if (w?.source && w.source !== e.path && e.phase !== 'ready') runtime(t.external, 'on', w.source);
+      else if (e.phase === 'ready') runtime(t.installed, 'on', e.path);
+      else if (e.phase === 'working') runtime(t.downloading(progress(ui, e)), 'busy', e.detail || t.electronSize);
+      else if (e.phase === 'error') runtime(t.installFailed, 'bad', t.electronSize, e.detail ?? '');
       else runtime(e.supported ? t.notInstalled : t.noBuild, 'off', e.supported ? t.electronSize : '');
       btnInstall.hidden = e.phase === 'ready' || !e.supported;
       btnInstall.disabled = e.phase === 'working';
@@ -331,11 +331,11 @@ const voicePanel: WebUiPanel = {
       btnStart.disabled = btnStop.disabled = !next.enabled;
 
       const m = next.model;
-      // under the row where the model comes from, or once it is here where it is
-      modelRow.note(m.phase === 'ready' ? { text: m.path, clip: true } : t.modelSource(ui.fmt.bytes(m.bytes)));
-      if (m.phase === 'working') { modelState.set(t.downloading(progress(ui, m)), 'busy'); modelSide.set(m.detail ?? ''); }
-      else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad', m.detail ?? ''); modelSide.set(''); }
-      else { modelState.set(m.phase === 'ready' ? t.downloaded : t.notDownloaded, m.phase === 'ready' ? 'on' : 'off'); modelSide.set(''); }
+      // beside the button where the model comes from, or once it is here where it is
+      modelSide.set(m.phase === 'ready' ? m.path : (m.phase === 'working' && m.detail) || t.modelSource(ui.fmt.bytes(m.bytes)));
+      if (m.phase === 'working') { modelState.set(t.downloading(progress(ui, m)), 'busy'); }
+      else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad', m.detail ?? ''); }
+      else { modelState.set(m.phase === 'ready' ? t.downloaded : t.notDownloaded, m.phase === 'ready' ? 'on' : 'off'); }
       btnInstall.disabled = m.phase === 'working';
       btnInstall.hidden = m.phase === 'ready';
       btnInstall.textContent = m.phase === 'error' ? t.retry : t.download;

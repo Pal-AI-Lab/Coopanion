@@ -19,7 +19,6 @@
 .pet-notes{display:flow-root}
 .pet-note{margin:6px 0 0}
 .pet-notes > .pet-note + .pet-note{margin-top:2px}
-.pet-note.clip{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .pet-side{flex:1 1 0; min-width:8em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 /* the recognized lines: below the card's heading by a row's top padding, as the other cards' first rows
    (padding: a margin would fold into the heading's); the note under them */
