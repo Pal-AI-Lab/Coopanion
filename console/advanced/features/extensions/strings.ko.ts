@@ -169,7 +169,7 @@ export const S: Partial<typeof en> = {
   githubRequesting: 'GitHub에 로그인 코드를 요청하는 중…',
   githubStep: 'GitHub에서 이 코드를 입력하고 승인하세요.',
   githubWaiting: '승인을 기다리는 중…',
-  githubExpired: '코드가 만료되었습니다. 닫은 뒤 다시 로그인하세요.',
+  githubExpired: '코드가 만료되었습니다.',
   githubRetry: 'GitHub 계정 다시 불러오기',
   fieldPlatform: '플랫폼',
   osAny: '제한 없음',

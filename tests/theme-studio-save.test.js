@@ -23,3 +23,14 @@ it('a failure leaves a choice made since', async () => {
   await vi.waitFor(() => expect(done).toHaveBeenCalledWith('late'));
   expect(theme.mode).toBe('light');
 });
+
+it('sends one save after another, so the last choice is the one kept', async () => {
+  let first;
+  const save = vi.fn().mockImplementationOnce(() => new Promise((resolve) => { first = resolve; })).mockResolvedValue();
+  const theme = studio(save);
+  theme.setMode('dark'); theme.setMode('light');
+  expect(save).toHaveBeenCalledTimes(1);
+  first();
+  await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.calls[1][0].mode).toBe('light');
+});

@@ -19,7 +19,7 @@ const unread: Record<string, (raw: string) => string> = {
   it: (raw) => `Lettura non riuscita: ${raw}`, ru: (raw) => `Не удалось загрузить: ${raw}`,
 };
 /** A program's own message, a code or an untranslated line: what a person can read comes first, the original after it. */
-const RAW = /^(HTTP \d|E[A-Z]{3,}\b|\w*(Error|Exception)(:|$)|fetch failed|(spawn|connect|listen|read|write) E[A-Z]|(spawn|request to|getaddrinfo) |npm (ERR|error)|Revision conflict|Unexpected (token|end|identifier|non-whitespace|string|number)|Cannot (read|set) propert|signal (timed out|is aborted)|The (operation was|user) aborted|This operation was aborted|socket hang up|[\w.]+ is not (defined|a function|iterable)$)/;
+const RAW = /^(HTTP \d|E[A-Z]{3,}\b|\w*(Error|Exception)(:|$)|fetch failed|(spawn|connect|listen|read|write) E[A-Z]|(spawn|request to|getaddrinfo) |npm (ERR|error)|Revision conflict|(GET|POST) \S+ |Unexpected (token|end|identifier|non-whitespace|string|number)|Cannot (read|set) propert|signal (timed out|is aborted)|The (operation was|user) aborted|This operation was aborted|socket hang up|[\w.]+ is not (defined|a function|iterable)$)/;
 const LATIN = new Set(['en', 'fr', 'de', 'es-419', 'pt-BR', 'it']);
 /** `reading`: the text says why something could not be read, not why what the person did failed. */
 export function readable(text: string, language: string, reading = false): string {

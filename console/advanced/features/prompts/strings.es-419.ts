@@ -72,6 +72,7 @@ export const S: Partial<typeof en> = {
   resetting: 'Restaurando…',
   resetDone: 'Se restableció la predeterminada',
   resetFailed: (msg: string) => `No se pudo restaurar: ${msg}`,
+  resetUnread: (msg: string) => `Se restableció la predeterminada, pero no se pudo leer su texto. Haz clic de nuevo para leerlo: ${msg}`,
   noTemplatesScoped: 'No hay plantillas editables de este propietario',
   noTemplates: 'No hay plantillas de prompt editables',
   templatesLoadFailed: (msg: string) => `No se pudieron cargar las plantillas: ${msg}`,

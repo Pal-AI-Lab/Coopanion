@@ -75,7 +75,8 @@ export function cuaSection(ctx: PageContext, row: Row): { el: HTMLElement; sync(
   const { ui, signal } = ctx;
   const opts = { signal };
 
-  const sheet = ui.sheet({ title: S.title });
+  // where the rest of its settings are: the section's note, under its title
+  const sheet = ui.sheet({ title: S.title, desc: S.more });
   const problem = actionProblem(ui, sheet.el.ownerDocument, signal);
 
   const doc = sheet.el.ownerDocument;
@@ -121,8 +122,7 @@ export function cuaSection(ctx: PageContext, row: Row): { el: HTMLElement; sync(
 
   const grantRow = row(S.grant, grantBox);
   sheet.body.append(
-    // where the rest of its settings are
-    row(S.enabledLabel, enabled.el, S.more),
+    row(S.enabledLabel, enabled.el),
     row(S.controlLabel, control.el, S.controlHint),
     row(S.permission, level.el, levelHint),
     grantRow,

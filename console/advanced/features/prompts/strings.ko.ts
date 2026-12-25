@@ -72,6 +72,7 @@ export const S: Partial<typeof en> = {
   resetting: '복원하는 중…',
   resetDone: '기본 버전으로 되돌렸습니다',
   resetFailed: (msg: string) => `복원하지 못했습니다: ${msg}`,
+  resetUnread: (msg: string) => `기본 버전으로 되돌렸지만 내용을 읽지 못했습니다. 다시 누르면 읽습니다: ${msg}`,
   noTemplatesScoped: '이 소유자 아래에는 편집할 수 있는 템플릿이 없습니다',
   noTemplates: '편집할 수 있는 프롬프트 템플릿이 없습니다',
   templatesLoadFailed: (msg: string) => `템플릿을 불러오지 못했습니다: ${msg}`,

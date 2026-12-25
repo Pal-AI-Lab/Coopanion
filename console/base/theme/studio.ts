@@ -100,6 +100,8 @@ export class ThemeStudio {
   /** What the deployment holds, as far as this window knows. */
   private saved: StoredTheme;
   private previewPalette: ThemePalette | null = null;
+  /** The saves under way: one ends before the next is sent, so the deployment keeps the last choice. */
+  private saves: Promise<void> | null = null;
   private closed = false;
 
   /** 系统挡位下跟着系统走。方法引用存下来，`dispose()` 才摘得掉。 */
@@ -278,13 +280,15 @@ export class ThemeStudio {
   /** Saves the choice and tells `onSaved` how it went. One that could not be saved goes back to what is, unless it was changed again meanwhile. */
   private persist(onSaved?: ThemeSaved, goBack = true): void {
     const sending = copyOf(this.state);
-    void this.save(sending).then(() => { this.saved = sending; onSaved?.(null); }, (err: unknown) => {
+    const send = (): Promise<void> => this.save(sending).then(() => { this.saved = sending; onSaved?.(null); }, (err: unknown) => {
       if (goBack && !this.closed && JSON.stringify(this.state) === JSON.stringify(sending)) {
         this.state = copyOf(this.saved);
         this.apply();
       }
       onSaved?.(errText(err));
-    });
+    }).catch(this.onError);
+    const last = this.saves = this.saves ? this.saves.then(send) : send();
+    void last.then(() => { if (this.saves === last) this.saves = null; });
   }
 
   /** 逐个通知订阅者；单个回调失败不阻止其他回调。 */

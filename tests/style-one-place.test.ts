@@ -4,6 +4,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { expect, it } from 'vitest';
 
 type Rule = { context: string; selectors: string[]; properties: string[]; at: string };
@@ -72,7 +73,11 @@ const LONGHANDS: Record<string, string[]> = {
   animation: ['name', 'duration', 'timing-function', 'delay', 'iteration-count', 'direction', 'fill-mode', 'play-state'].map((p) => `animation-${p}`),
   mask: ['image', 'position', 'size', 'repeat'].map((p) => `mask-${p}`), 'place-items': ['align-items', 'justify-items'], 'place-content': ['align-content', 'justify-content'],
   'inset-inline': ['left', 'right'], 'inset-block': ['top', 'bottom'], 'flex-flow': ['flex-direction', 'flex-wrap'], 'text-decoration': ['text-decoration-line', 'text-decoration-color', 'text-decoration-style'],
-  'border-radius': ['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((c) => `border-${c}-radius`), 'grid-area': ['grid-row', 'grid-column'],
+  'border-radius': ['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((c) => `border-${c}-radius`), 'grid-area': ['grid-row-start', 'grid-row-end', 'grid-column-start', 'grid-column-end'],
+  ...Object.fromEntries(['margin', 'padding'].flatMap((p) => [[`${p}-inline-start`, [`${p}-left`]], [`${p}-inline-end`, [`${p}-right`]], [`${p}-block-start`, [`${p}-top`]], [`${p}-block-end`, [`${p}-bottom`]]])),
+  'inset-inline-start': ['left'], 'inset-inline-end': ['right'], 'inset-block-start': ['top'], 'inset-block-end': ['bottom'], 'inline-size': ['width'], 'block-size': ['height'],
+  'grid-row': ['grid-row-start', 'grid-row-end'], 'grid-column': ['grid-column-start', 'grid-column-end'], 'place-self': ['align-self', 'justify-self'],
+  'list-style': ['list-style-type', 'list-style-position', 'list-style-image'],
   transition: ['transition-property', 'transition-duration', 'transition-timing-function', 'transition-delay'],
 };
 
@@ -126,6 +131,16 @@ it('each selector writes each property in one place', () => {
   expect(pages.flatMap((files) => writtenTwice(files.flatMap((file) => rulesOf(readFileSync(file, 'utf8'), file))))).toEqual([]);
 });
 
-it('a rule for a narrow window comes after the general one of its file', () => {
-  expect(sheets.flatMap((file) => covered(rulesOf(readFileSync(file, 'utf8'), file)))).toEqual([]);
+/** The settings window's sheets in the order scripts/stage.ts loads them, each after what it imports. */
+function inOrder(file: string): string[] {
+  const imports = [...readFileSync(file, 'utf8').matchAll(/@import "(\.[^"]+\.css)"/g)].map((m) => posix.join(posix.dirname(file), m[1]!));
+  return [...imports.flatMap(inOrder), file];
+}
+const loaded = [...readFileSync('scripts/stage.ts', 'utf8').match(/\.\.\.(\['styles\.css'[^\]]*\])/)![1]!.matchAll(/'([^']+)'/g)].flatMap((m) => inOrder(`console/${m[1]}`));
+
+it('a rule for a narrow window comes after the general one', () => {
+  expect(loaded).toContain('console/companion.css');
+  for (const files of [loaded, ...sheets.map((file) => [file])]) {
+    expect(covered(files.flatMap((file) => rulesOf(readFileSync(file, 'utf8'), file)))).toEqual([]);
+  }
 });

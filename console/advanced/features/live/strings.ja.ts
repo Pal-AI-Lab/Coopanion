@@ -128,7 +128,7 @@ export const S: Partial<typeof en> = {
   footStrippedPost: " token は破棄済みで、送信されません。",
   footHardPre: '入力が ',
   footHardPost: ' （モデルの入力上限：コンテキストウィンドウから出力の予約分を引いた値）を超えると、Core が強制的に引き継ぎを行います。',
-  footSoftPre: 'Persona のソフトしきい値：',
+  footSoftPre: 'ペルソナのソフトしきい値：',
   footSoftPost: (max: string) => `。段階予算 ${max}。`,
 
   // onboarding.ts
@@ -139,7 +139,7 @@ export const S: Partial<typeof en> = {
   obProviderReady: 'モデルプロバイダーを設定しました',
   obWorlds: '次に、ボットが接続する外部環境モジュール（Cortico World）を有効にして設定してください。最初はコンソールでの会話だけを有効にしてもかまいません。',
   obWorldsState: (labels: readonly string[]) => `現在 ${labels.length} 個の外部環境が有効です：${labels.join('、')}`,
-  obPrompts: '最後に、ここでシステムプロンプトを編集して、人格の説明、振る舞いのルール、話し方などをカスタマイズできます！',
+  obPrompts: '最後に、ここでシステムプロンプトを編集して、ペルソナの説明、振る舞いのルール、話し方などをカスタマイズできます！',
   obReady: '準備完了！',
   obGoConfigure: '設定する',
   obGoEdit: '編集を始める',

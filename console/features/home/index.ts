@@ -89,7 +89,7 @@ async function mount(ctx: PageContext): Promise<void> {
   };
   const vendorButtons = listed.map((v) => {
     const b = vendorButton(VENDOR_ICONS[v.id] ?? '', vendorName(v, LANGUAGE));
-    b.addEventListener('click', () => resize(model.body, () => pickVendor(v)), opts);
+    b.addEventListener('click', () => resize(model.body, () => { vendorShown = true; pickVendor(v); }), opts);
     return b;
   });
   const moreButton = ui.h('button', 'home-vendor', S.more);
@@ -144,6 +144,7 @@ async function mount(ctx: PageContext): Promise<void> {
   keyRow.prepend(accountField);
   regionLink.addEventListener('click', (e) => {
     e.preventDefault();
+    vendorShown = true;
     pickVendor(vendor, region === 'cn' ? 'intl' : 'cn');
   }, opts);
   /** The wait for a sign-in in the browser; picking another service ends it, which frees the button. */
@@ -268,7 +269,7 @@ async function mount(ctx: PageContext): Promise<void> {
     const current = at?.vendor ?? null;
     active = { vendor: current, region: at?.region ?? null, model: mc?.model ?? '' };
     elsewhere = ready && !current && mc ? { title: mc.moduleTitle, model: mc.model ?? '' } : null;
-    // the boxes start on the service in use, once
+    // the boxes start on the service in use, once, unless one was picked before
     if (!vendorShown && current) { vendorShown = true; pickVendor(current); }
     else { placeVendors(); showOwn(); }
   };

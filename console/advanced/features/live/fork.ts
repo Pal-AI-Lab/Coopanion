@@ -110,6 +110,8 @@ export function createForkView(deps: ForkDeps): ForkView {
   };
 
   let missed = false;
+  /** Whether this session's messages were read: what is shown stays when a later reading fails. */
+  let read = false;
   const refresh = async (force: boolean): Promise<void> => {
     const asked = id;
     if (asked === MAIN_ID) return;
@@ -120,6 +122,7 @@ export function createForkView(deps: ForkDeps): ForkView {
       );
       if (id !== asked) return; // 期间用户又切了,这份回应已经过期
       missed = false;
+      read = true;
       const messages = Array.isArray(data?.messages) ? data.messages : [];
       const revision = messageRevision(messages);
       if (!force && revision === lastRevision) {
@@ -137,10 +140,12 @@ export function createForkView(deps: ForkDeps): ForkView {
       if (isAbort(err)) return; // 页面走了,不是失败
       if (id !== asked) return;
       deps.onError(err);
-      if (lastRevision) {
+      if (read) {
         // what was read stays; the next poll tries again, and one run of failures is said once
         if (!missed) ui.toast(S.forkFetchFailed(errText(err)), 'bad');
         missed = true;
+        // the last reading after the session ended is tried again too
+        poll ??= deps.lifecycle.interval(() => void refresh(false), FORK_POLL_MS);
         return;
       }
       timeline.rebuild([], {
@@ -164,6 +169,7 @@ export function createForkView(deps: ForkDeps): ForkView {
       id = next;
       label = nextLabel;
       lastRevision = '';
+      read = missed = false;
       deps.onChange();
       if (next === MAIN_ID) {
         timeline.rebuild(deps.mainMessages(), { head: deps.mainHead?.() ?? null });

@@ -30,14 +30,14 @@ interface Options {
   restartNotice?: HTMLElement;
   /** Every edit; `dirty` is false when the form again equals the saved connection. */
   changed(editing: Editing, invalid: boolean, dirty: boolean): void;
-  /** Saved as `name` with `entry`; `select` opens it. */
-  onSaved(name: string, entry: Detail['entry'], select: boolean): Promise<void>; cancelled(): Promise<void>;
+  /** What was `sent` is saved; `select` opens it. */
+  onSaved(saved: Detail, sent: Editing, select: boolean): Promise<void>; cancelled(): Promise<void>;
 }
 type Check = () => { el: HTMLElement; message: string } | null;
 type Spec = NonNullable<Detail['entry']['spec']>;
 export const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a save would write; `raw` only carries field text and never reaches the server. */
-const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
+export const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
 /** Numbers the model inputs' suggestion lists, whose ids must be unique in the document. */
 let modelLists = 0;
 /** The type field's value for a ChatGPT plan, which is Coo Pet Provider's module at the plan's base URL. */
@@ -109,8 +109,11 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** A saved connection shows the discard button only while the form differs from what is saved. */
   let cancel: HTMLButtonElement | null = null;
   let saveButton: HTMLButtonElement | null = null;
+  /** The form as the last test's result speaks of it. */
+  let shown = snapshot(editing);
   const change = () => {
-    tested.clear();
+    const now = snapshot(editing);
+    if (now !== shown) { shown = now; tested.clear(); }
     if (cancel) cancel.hidden = !!saved && !dirty();
     options.changed(editing, !!form.querySelector('[aria-invalid="true"]'), dirty());
   };
@@ -384,6 +387,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
           const module = modules.find(module => module.id === kind);
           // a new connection takes images unless the person says otherwise
           editing.entry = { kind, baseUrl: type === CHATGPT_TYPE ? chatgptEntry().baseUrl : module?.defaultBaseUrl ?? '', multimodal: true, spec: { model: '', thinking: module?.reasoningTiers[0]?.thinking ?? true, ...(module?.reasoningTiers[0]?.effort ? { reasoningEffort: module.reasoningTiers[0].effort } : {}) } };
+          delete editing.copyFrom;
           editing.raw = {}; change(); run(() => render(true));
         } });
       // the empty choice is a placeholder: once a type is chosen it cannot be chosen again
@@ -469,12 +473,12 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       first.el.focus(); problem(first.el, first.message); return false;
     }
     saving = true;
-    // the source of a copy only gives it its key; a typed key needs none
-    const keySource = () => (editing.copyFrom && !editing.secretValue ? { copyFrom: { name: editing.copyFrom.name, revision: editing.copyFrom.revision } } : {});
+    // the source of a copy only gives it its key; a typed key, or a source without one, needs none
+    const keySource = () => (editing.copyFrom && editing.copyFrom.keyed !== false && !editing.secretValue ? { copyFrom: { name: editing.copyFrom.name, revision: editing.copyFrom.revision } } : {});
     // goes on when the editor is left meanwhile, so what the server saved does not stay a draft here
     const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editedEntry(editing.entry), expectedRevision: editing.revision, ...keySource(), ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
     try {
-      let result: Detail;
+      let result: Detail, sent = structuredClone(editing);
       try { result = await send(); } catch (error) {
         if (lifecycle.disposed) throw error;
         // refused because the saved connection, or the one a copy takes its key from, moved on since this edit began
@@ -488,9 +492,10 @@ export async function mountDetail(options: Options): Promise<DetailController> {
           editing.revision = current.revision; editing.base = current.entry;
         }
         change();
+        sent = structuredClone(editing);
         result = await send();
       }
-      await options.onSaved(result.name, editing.entry, select && !lifecycle.disposed); return true;
+      await options.onSaved(result, sent, select && !lifecycle.disposed); return true;
     } catch (error) { if (!lifecycle.disposed) problem(source, errText(error)); return false; }
     finally { saving = false; }
   }

@@ -14,7 +14,7 @@ import { get, post } from '../../../base/api.ts';
 import { validateProviderName } from '../../lib/providers/name.ts';
 import { S } from './strings.ts';
 import { connectionPath, type HubState, type Connection, type Module, type Detail, type Editing } from './types.ts';
-import { mountDetail, sameEntry, typeName, type DetailController } from './detail.ts';
+import { mountDetail, snapshot, typeName, type DetailController } from './detail.ts';
 import { dragList, moveGap, settledBox } from '../../../base/drag.ts';
 import { measureReflow, motionTiming, slideFrom } from '../../../base/motion.ts';
 
@@ -291,13 +291,21 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
         else { drafts.remove(identity); typedKeys.delete(identity); }
         paint();
       },
-      onSaved: async (name, entry, show) => {
-        // the card was left while it saved: edits made to it since, once open again, stay a draft
-        const since = show || isNewDraft(identity) ? null : drafts.get(identity);
+      onSaved: async (result, sent, show) => {
+        const { name } = result;
+        // edits made while it saved, here or with the card left and opened again, stay a draft of what is saved now
+        const since = newDrafts.get(identity) ?? draftOf(identity);
+        const kept = since && snapshot(since) !== snapshot(sent) ? since : null;
         keepPlace(identity, name);
-        if (!since || sameEntry(since.entry, entry)) drop(identity);
+        drop(identity);
+        if (kept) {
+          const { copyFrom: _, ...edits } = kept;
+          const secretValue = kept.secretValue === sent.secretValue ? '' : kept.secretValue;
+          drafts.set(name, { ...edits, original: name, name: kept.name === sent.name ? name : kept.name, revision: result.revision, base: result.entry, secretValue });
+          typedKeys.set(name, secretValue);
+        }
         await refresh();
-        if (show || selected === identity && isNewDraft(identity)) await select(name, true);
+        if (show || selected === identity) await select(name, true);
       },
       cancelled: async () => { drop(identity); await select(isNewDraft(identity) ? fallback() : identity, true); },
     });

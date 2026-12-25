@@ -74,6 +74,8 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
           : S.loadedFromSource;
     const changed = (): boolean => text !== source.content;
 
+    /** The default is back but its text was not read yet: pressing again only reads it. */
+    let restored = false;
     const reset = toolButton(ui, 'reset', S.resetToWorld, () => void restoreDefault());
     const bar = promptToolbar({
       ui, signal, problem, status, capabilities: deps.capabilities, beforeSave: [reset],
@@ -94,7 +96,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       if (changed()) dirty.add(source.title); else dirty.delete(source.title);
     }
     /** What the status says while nothing is under way. */
-    const idleText = (): string => changed() ? COMMON.unsaved : pendingApply ? S.pendingApply : loadedText();
+    const idleText = (): string => changed() ? COMMON.unsaved : restored ? S.resetDone : pendingApply ? S.pendingApply : loadedText();
     let frame = 0;
     const schedule = (): void => {
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; position(); });
@@ -146,6 +148,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
         source.content = content;
         revision = out.revision;
         source.origin = 'deployment';
+        restored = false;
         pendingApply = !!deps.capabilities?.sessionControl;
         bar.say(idleText());
         if (!pendingApply) problem(anchor, S.afterReload, 'ok');
@@ -164,11 +167,14 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
 
     /** Deletes the deployment's copy and loads this template again: the World's own version comes back, and the page's other templates stay as they are. */
     async function restoreDefault(): Promise<void> {
-      if (!await ui.confirm({ title: S.resetTitle(source.title), body: S.resetBody, danger: true })) return;
+      if ((!restored || changed()) && !await ui.confirm({ title: S.resetTitle(source.title), body: S.resetBody, danger: true })) return;
       bar.say(S.resetting);
       try {
-        const out = await post<{ error?: string; result?: string }>('/api/prompts/reset', { key: source.key }, { signal });
-        if (out?.error) throw new Error(out.error);
+        if (!restored) {
+          const out = await post<{ error?: string; result?: string }>('/api/prompts/reset', { key: source.key }, { signal });
+          if (out?.error) throw new Error(out.error);
+          restored = true;
+        }
         const fresh = (await get<{ prompts: PromptDoc[] }>('/api/prompts', { signal })).prompts.find((p) => p.key === source.key);
         if (!fresh) throw new Error(S.noTemplatesScoped);
         dirty.delete(source.title);
@@ -181,7 +187,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
         if (isAbort(err)) return;
         deps.onError(err);
         bar.say(idleText());
-        problem(reset, S.resetFailed(errText(err)));
+        problem(reset, (restored ? S.resetUnread : S.resetFailed)(errText(err)));
       }
     }
 

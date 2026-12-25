@@ -1,4 +1,3 @@
-import { named } from '../../../../shared/ui/bot-name.ts';
 import { pick } from '../../../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
@@ -83,6 +82,6 @@ export const en: typeof zh = {
   currencyField: 'Currency',
   currencyRequired: 'Enter a currency to save this quote.',
 };
-export const S = named(pick({
+export const S = pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,
-}));
+});

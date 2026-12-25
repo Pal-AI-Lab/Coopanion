@@ -46,9 +46,8 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
       if (error !== null && !signal.aborted && studio.snapshot().scheme.id === id) {
         draft = unsaved;
         nameInput.value = name;
-        syncPalette(draft);
-        studio.preview(draft);
-        state.textContent = S.previewing;
+        keepDraft();
+        showDraft();
       }
       outcome(find)(error);
     };
@@ -59,6 +58,11 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
 
   /** 用户正在调、尚未保存的一份调色板。 */
   let draft: ThemePalette = studio.snapshot().palette;
+  /** Unsaved colours and names by scheme and light or dark: another scheme or mode picked meanwhile does not drop them. */
+  const drafts = new Map<string, { palette: ThemePalette; name: string }>();
+  const draftKey = (snap: ThemeSnapshot = studio.snapshot()) => `${snap.scheme.id}:${snap.appearance}`;
+  const keepDraft = () => { drafts.set(draftKey(), { palette: draft, name: nameInput.value }); };
+  const showDraft = () => { syncPalette(draft); studio.preview(draft); state.textContent = S.previewing; };
 
   // ── 方案卡 ─────────────────────────────────────────────────────────
 
@@ -126,7 +130,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
         el.setAttribute('aria-label', label);
         el.append(colourPicker({
           hex: draft[token.key] ?? '#000000', label, shadeLabel: S.shade, hueLabel: S.hue,
-          onInput: (value) => { draft[token.key] = value; show(value); studio.preview(draft); state.textContent = S.previewing; },
+          onInput: (value) => { draft[token.key] = value; show(value); keepDraft(); studio.preview(draft); state.textContent = S.previewing; },
         }));
         doc.body.append(el);
         pop = { el, cell };
@@ -147,7 +151,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   state.setAttribute('role', 'status');
 
   const resetBtn = ui.button(S.resetPreview, {
-    onClick: () => studio.resetPreview(),
+    onClick: () => { drafts.delete(draftKey()); studio.resetPreview(); },
   });
   const deleteBtn = ui.button(S.deleteScheme, {
     variant: 'danger',
@@ -163,7 +167,9 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     onClick: () => {
       const snap = studio.snapshot();
       const base = nameInput.value.trim() || snap.scheme.name;
-      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, draftOutcome(() => copyBtn));
+      const saved = draftOutcome(() => copyBtn);
+      drafts.delete(draftKey(snap));
+      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, saved);
     },
   });
   const saveBtn = ui.button(S.saveScheme, {
@@ -171,10 +177,12 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     onClick: () => {
       const snap = studio.snapshot();
       const raw = nameInput.value.trim();
+      const saved = draftOutcome(() => saveBtn);
+      drafts.delete(draftKey(snap));
       if (snap.scheme.custom) {
-        studio.saveCurrent(raw || snap.scheme.name, draft, draftOutcome(() => saveBtn));
+        studio.saveCurrent(raw || snap.scheme.name, draft, saved);
       } else {
-        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, draftOutcome(() => saveBtn));
+        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, saved);
       }
     },
   });
@@ -229,6 +237,8 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     renderSchemes(snap);
     syncPalette(snap.palette);
     state.textContent = snap.scheme.builtin ? S.builtinHint : S.customHint;
+    const kept = drafts.get(draftKey(snap));
+    if (kept) { draft = kept.palette; nameInput.value = kept.name; showDraft(); }
   }
 
   // 预览那一串变化不重画自己:值就是这一页刚写进去的,回填只会打断正在打字的输入框。

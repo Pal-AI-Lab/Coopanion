@@ -72,6 +72,7 @@ export const S: Partial<typeof en> = {
   resetting: '還原中…',
   resetDone: '已恢復預設版本',
   resetFailed: (msg: string) => `還原失敗：${msg}`,
+  resetUnread: (msg: string) => `已恢復預設，但沒有讀取到新內容，再點一次重新讀取：${msg}`,
   noTemplatesScoped: '這個歸屬下沒有可編輯的範本',
   noTemplates: '沒有可編輯的提示詞範本',
   templatesLoadFailed: (msg: string) => `範本載入失敗：${msg}`,

@@ -28,7 +28,6 @@ import { fetchTheme } from './base/theme/storage.ts';
 import { createConsoleUi } from './base/ui/index.ts';
 import { S as UI } from './base/ui/strings.ts';
 import { confirm } from './base/ui/overlay.ts';
-import { botName, onNameSaved, renameShown } from '../shared/ui/bot-name.ts';
 import { mountHoverHints } from './base/ui/hover-hint.ts';
 import { mountDropdowns } from './base/ui/dropdown.ts';
 import { mountScrollbarHover } from './base/ui/scrollbars.ts';
@@ -176,8 +175,6 @@ export function boot(doc: Document = document): Disposable {
 
   let mounted: { route: string; lifecycle: Lifecycle } | null = null;
   let generation = 0;
-  // 习惯 and 开始 hold only this window's own text; the other pages take the new name when next opened
-  onNameSaved(() => { if (mounted?.route === 'pet' || mounted?.route === 'home') renameShown(slotHost); }, life.signal);
   const unmount = (): void => {
     const cur = mounted;
     mounted = null;

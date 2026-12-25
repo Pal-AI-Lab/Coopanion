@@ -168,7 +168,8 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
       try {
         const out = await savePrompt(ui, doc, content, doc.revision, signal);
         if (signal.aborted) return false;
-        if (!out) { state(); return false; }
+        // left unsaved by choice; the others still save
+        if (!out) continue;
         doc.content = content;
         doc.revision = out.revision;
         const current = editor.text(key);

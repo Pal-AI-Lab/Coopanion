@@ -137,8 +137,8 @@ function mountHarness(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     emptyText: S.configEmpty,
   });
 
-  const readingStatus = readFeedback(view.ownerDocument, { signal: ctx.signal, words: (why) => `${S.subRun}: ${why}`, retry: () => refreshStatus() });
-  const readingSessions = readFeedback(view.ownerDocument, { signal: ctx.signal, words: (why) => `${S.sectionSessions}: ${why}`, retry: () => refreshSessions() });
+  const readingStatus = readFeedback(view.ownerDocument, { signal: ctx.signal, retry: () => refreshStatus() });
+  const readingSessions = readFeedback(view.ownerDocument, { signal: ctx.signal, retry: () => refreshSessions() });
   const runPane = ui.h('div', 'core-run');
   runPane.append(readingStatus.el, run.el, ...(hasSessions ? [readingSessions.el, sessions.el] : []), events.el);
 

@@ -1,4 +1,3 @@
-import { named } from '../../../../shared/ui/bot-name.ts';
 import { pick } from '../../../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
@@ -82,6 +81,7 @@ const zh = {
   resetting: '恢复中…',
   resetDone: '已恢复默认版本',
   resetFailed: (msg: string) => `恢复失败：${msg}`,
+  resetUnread: (msg: string) => `已恢复默认，但没有读取到新内容，再点一次重新读取：${msg}`,
   noTemplatesScoped: '这个归属下没有可编辑的模板',
   noTemplates: '没有可编辑的提示词模板',
   templatesLoadFailed: (msg: string) => `模板加载失败：${msg}`,
@@ -176,6 +176,7 @@ export const en: typeof zh = {
   resetting: 'Restoring…',
   resetDone: 'Restored the default',
   resetFailed: (msg: string) => `Restore failed: ${msg}`,
+  resetUnread: (msg: string) => `Restored the default, but its text could not be read. Click again to read it: ${msg}`,
   noTemplatesScoped: 'No editable templates under this owner',
   noTemplates: 'No editable prompt templates',
   templatesLoadFailed: (msg: string) => `Failed to load templates: ${msg}`,
@@ -198,6 +199,6 @@ export const en: typeof zh = {
   editorPhrases: { Completions: 'Completions' } as Record<string, string>,
 };
 
-export const S = named(pick({
+export const S = pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,
-}));
+});

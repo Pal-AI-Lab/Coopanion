@@ -72,6 +72,7 @@ export const S: Partial<typeof en> = {
   resetting: 'Ripristino…',
   resetDone: 'Versione predefinita ripristinata',
   resetFailed: (msg: string) => `Ripristino non riuscito: ${msg}`,
+  resetUnread: (msg: string) => `Versione predefinita ripristinata, ma non è stato possibile leggerne il testo. Fai di nuovo clic per leggerlo: ${msg}`,
   noTemplatesScoped: 'Nessun template modificabile per questo proprietario',
   noTemplates: 'Nessun template di prompt modificabile',
   templatesLoadFailed: (msg: string) => `Caricamento dei template non riuscito: ${msg}`,

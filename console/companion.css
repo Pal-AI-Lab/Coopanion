@@ -296,14 +296,14 @@ input:where([type="checkbox"], [type="radio"]):where(:not(.switch)) {
   &:checked { border-color: var(--accent); background-color: var(--accent); }
   &:where([type="checkbox"]) { display: inline-grid; place-items: center; }
   &:where([type="checkbox"]):checked::after {
-    content: ""; width: 12px; height: 12px; background: var(--on-accent);
+    content: ""; width: 12px; height: 12px; background: var(--on-fill);
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.6 6.2 5 8.5l4.4-4.9'/%3E%3C/svg%3E") center / 100% no-repeat;
   }
-  &:where([type="radio"]):checked { background-image: radial-gradient(circle, var(--on-accent) 0 2.6px, transparent 3.2px); background-size: 100% 100%; }
+  &:where([type="radio"]):checked { background-image: radial-gradient(circle, var(--on-fill) 0 2.6px, transparent 3.2px); background-size: 100% 100%; }
   &:focus-visible { outline-offset: 2px; }
   &:disabled { opacity: .45; cursor: default; }
   /* Windows high contrast drops background images, the check mark with them: the browser's own boxes there */
-  @media (forced-colors: active) { appearance: auto; -webkit-appearance: auto; }
+  @media (forced-colors: active) { appearance: auto; -webkit-appearance: auto; &:checked::after { content: none; } }
 }
 
 /* the dialog before computer use is turned on (features/cua) */

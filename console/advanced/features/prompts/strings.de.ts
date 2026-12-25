@@ -72,6 +72,7 @@ export const S: Partial<typeof en> = {
   resetting: 'Wird wiederhergestellt…',
   resetDone: 'Standard wiederhergestellt',
   resetFailed: (msg: string) => `Wiederherstellen fehlgeschlagen: ${msg}`,
+  resetUnread: (msg: string) => `Standard wiederhergestellt, aber der Text konnte nicht gelesen werden. Klicke erneut, um ihn zu lesen: ${msg}`,
   noTemplatesScoped: 'Keine bearbeitbaren Vorlagen unter diesem Eigentümer',
   noTemplates: 'Keine bearbeitbaren Prompt-Vorlagen',
   templatesLoadFailed: (msg: string) => `Vorlagen konnten nicht geladen werden: ${msg}`,

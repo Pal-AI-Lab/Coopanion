@@ -15,6 +15,7 @@ import { catalogCategoryIds, inCatalogCategory, isFunctionTag, type CatalogCateg
 import { risingValue, wilsonLower, type Stats } from './storefront/rank.ts';
 import { isSvgUrl, statsOf } from './storefront/data.ts';
 import { categoryTone } from './storefront/category-art.ts';
+import { readable } from '../../../../shared/ui/strings.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
 import { fold, measureReflow, motionLevel, motionTiming, resize, foldTo } from '../../../base/motion.ts';
 import { rise } from './storefront/sheet.ts';
@@ -1339,7 +1340,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       };
       try {
         for (;;) {
-          const outcome = await attempt().catch((error: unknown) => errText(error));
+          const outcome = await attempt().catch((error: unknown) => readable(errText(error), doc.documentElement.lang));
           if (typeof outcome === 'boolean') return outcome;
           if (!box.isConnected || signal.aborted) return false;
           if (anchor && !box.querySelector('.extension-login-code')) { handle.dispose(); problems.show(anchor, outcome); return false; }

@@ -398,3 +398,27 @@ it('gives a World template page the toolbar of the prompts page: revert, then ap
   await vi.waitFor(() => expect(document.body.textContent).toContain(S.prefixReloaded));
   expect(document.querySelector('.template-edit .prompt-status').textContent).toBe(S.loadedFromDeployment);
 });
+
+it('a template back at its default but not read again is only read when pressed again', async () => {
+  const { boot } = await import('../console/index.ts');
+  sources[1].origin = 'deployment';
+  const server = fetch;
+  let unread = false, resets = 0;
+  vi.stubGlobal('fetch', async (path, options) => {
+    if (path === '/api/prompts/reset') { resets++; unread = true; Object.assign(sources[1], { origin: 'module', content: 'Default' }); return json({ result: 'ok' }); }
+    if (unread && path === '/api/prompts') return json({ error: 'offline' }, 500);
+    return server(path, options);
+  });
+  history.replaceState(null, '', '/#/provider/world%3Afixture/~prompts');
+  mounted.push(boot());
+  await vi.waitFor(() => expect(document.querySelector('.template-edit .cm-editor')).not.toBeNull());
+  const reset = () => [...document.querySelectorAll('.template-edit button')].find((el) => (el.getAttribute('aria-label') ?? el.textContent) === S.resetToWorld);
+  reset().click();
+  await vi.waitFor(() => expect(document.querySelector('.confirm-card')).not.toBeNull());
+  [...document.querySelectorAll('.confirm-card button')].at(-1).click();
+  await vi.waitFor(() => expect(document.querySelector('.template-edit .prompt-status').textContent).toBe(S.resetDone));
+  unread = false;
+  reset().click();
+  await vi.waitFor(() => expect(EditorView.findFromDOM(document.querySelector('.template-edit .cm-editor')).state.doc.toString()).toBe('Default'));
+  expect(resets).toBe(1);
+});

@@ -72,6 +72,7 @@ export const S: Partial<typeof en> = {
   resetting: 'Restauration…',
   resetDone: 'Version par défaut rétablie',
   resetFailed: (msg: string) => `Échec de la restauration : ${msg}`,
+  resetUnread: (msg: string) => `Version par défaut rétablie, mais son texte n’a pas pu être lu. Cliquez à nouveau pour le lire : ${msg}`,
   noTemplatesScoped: 'Aucun modèle modifiable pour ce propriétaire',
   noTemplates: 'Aucun modèle de prompt modifiable',
   templatesLoadFailed: (msg: string) => `Échec du chargement des modèles : ${msg}`,

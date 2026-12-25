@@ -46,7 +46,7 @@ import { intro } from '../intro.ts';
 import { sectionTabs } from '../../base/ui/section-tabs.ts';
 import { CUA_GROUP, cuaSection } from '../cua/index.ts';
 import { S as CUA } from '../cua/strings.ts';
-import { announceName, DEFAULT_NAME } from '../../../shared/ui/bot-name.ts';
+import { announceName } from '../bot-name.ts';
 import { valueSlider, type ValueSlider } from 'cortico-world-desktop-pet/web/scale-slider.js';
 import { BUBBLE_SIZE_MAX, BUBBLE_SIZE_MIN, BUBBLE_SPEED_MAX, BUBBLE_SPEED_MIN, FADE_MAX, FADE_STEP, GLOW_DEFAULT, GLOW_MAX, SCALE_MAX, SCALE_MIN, SCALE_SOFT_MAX } from './ranges.ts';
 import { holdPicker } from './hold-picker.ts';
@@ -70,6 +70,7 @@ const LANGUAGE_OPTIONS = '/api/config/options/coopanion.language';
 /** The bot's name: a key of Core's own group; cleared, it is Coopanion's default (DISPLAY_NAME in packages/cortico-bot-coo). */
 const NAME_GROUP = 'core';
 const NAME_KEY = 'displayName';
+const DEFAULT_NAME = 'Coo';
 /** The pet panel's page: its `state` gives the default name for the person in the app language and the two rows below. */
 const PET_PAGE = 'world:desktop-pet';
 const K = 'worlds.desktop-pet';
@@ -654,7 +655,8 @@ async function mount(ctx: PageContext): Promise<void> {
     scaleTimer = null;
     if (scale.value === scaleSent) return;
     scaleSent = scale.value;
-    void save(KEYS.scale, scale.value, GROUP, scale.el);
+    // one that was not saved is sent again when the slider is let go
+    void save(KEYS.scale, scale.value, GROUP, scale.el).then((saved) => { if (!saved) scaleSent = NaN; });
   }
   signal.addEventListener('abort', () => { if (scaleTimer) clearTimeout(scaleTimer); });
   const saveUser = () => {
@@ -749,7 +751,15 @@ async function mount(ctx: PageContext): Promise<void> {
     saidHold.sync(values[KEYS.saidBubbleHoldSec], reset(saidHold.box));
     if (typeof values[KEYS.overlay] === 'boolean') overlay.setChecked(values[KEYS.overlay] as boolean);
     // a popup open over the page keeps the rows as they are until it is saved or closed
-    if (!root.ownerDocument.querySelector('.companion-popup')) takeHabits(known.habits);
+    if (!root.ownerDocument.querySelector('.companion-popup')) {
+      takeHabits(known.habits);
+      // the pet panel has not answered yet: the modes as the settings have them
+      if (!known.habits?.wake || !known.habits.selfAdjust) {
+        if (typeof values[KEYS.wakeOn] === 'string') habit.wake.wakeOn = values[KEYS.wakeOn] as string;
+        if (typeof values[KEYS.selfAdjust] === 'string') habit.selfAdjust.mode = values[KEYS.selfAdjust] as string;
+        renderHabits();
+      }
+    }
     overlayUrl.value = known.habits?.overlayUrl ?? '';
     foldTo(overlayUrlBox, overlay.checked && !!overlayUrl.value);
     preview.refresh();

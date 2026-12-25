@@ -66,9 +66,9 @@ export interface WorldView {
 const REMOVED_EVENT = 'coopanion:world-extension-removed';
 
 
-/** What the World list is read from; each failure shows above it on its own. */
 /** Takes a change out of a layout, and says why it was not saved. */
 interface LayoutUndo { takeBack(layout: WorldLayout): void; say(why: string): void }
+/** What the World list is read from; each failure shows above it on its own. */
 type ListSource = 'worlds' | 'extensions' | 'layout';
 
 export function mountWorlds(ctx: FeatureContext): void {
@@ -149,7 +149,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   const menuButton = iconButton('more', S.groupMenu, 'world-group-menu-button', () => { if (groupMenu.hidden) openGroupMenu(); else closeGroupMenu(); });
   menuButton.setAttribute('aria-haspopup', 'menu'); menuButton.setAttribute('aria-expanded', 'false');
   tools.append(search, stateFilter, newGroup, menuButton);
-  const importResult = actionProblem(ui, doc, signal);
+  const outcome = actionProblem(ui, doc, signal);
   readyHeading.after(tools);
   const groupMenu = ui.h('div', 'combo-list world-group-menu'); groupMenu.setAttribute('role', 'menu'); groupMenu.hidden = true;
   const menuItem = (name: ConsoleIconName, label: string, run: () => void) => {
@@ -456,8 +456,12 @@ export function mountWorlds(ctx: FeatureContext): void {
       save: (name) => {
         paint(name);
         void saveLayout({
-          takeBack: (from) => { const own = from.groups[id]; if (own?.name === name) own.name = was; },
-          say: (why) => { paintGroup(live()); problems.show(node.name, why); },
+          // back to the name the deployment has: the one shown before may not have been saved either
+          takeBack: (from) => {
+            const own = from.groups[id];
+            if (own?.name === name) own.name = (savedText ? JSON.parse(savedText) as WorldLayout : null)?.groups[id]?.name ?? was;
+          },
+          say: (why) => { paintGroup(live()); outcome(node.name, why); },
         });
       },
     });
@@ -814,7 +818,7 @@ export function mountWorlds(ctx: FeatureContext): void {
    */
   async function importGroups(file: File) {
     let value: unknown;
-    try { value = JSON.parse(await file.text()); } catch { importResult(menuButton, S.importNotJson); return; }
+    try { value = JSON.parse(await file.text()); } catch { outcome(menuButton, S.importNotJson); return; }
     if (signal.aborted || !await ui.confirm({ title: S.importTitle, body: S.importBody }) || signal.aborted) return;
     try {
       const out = await post<{ layout: WorldLayout }>('/api/worlds/layout', value, { signal });
@@ -824,9 +828,9 @@ export function mountWorlds(ctx: FeatureContext): void {
       const installed = installedKeys();
       const missing = layoutKeys(layout).filter(key => !installed.has(key)).length;
       reorder();
-      if (missing) importResult(menuButton, S.importedMissing(missing), 'ok');
+      if (missing) outcome(menuButton, S.importedMissing(missing), 'ok');
     } catch (error) {
-      if (!isAbort(error) && !signal.aborted) importResult(menuButton, S.importFailed(errText(error)));
+      if (!isAbort(error) && !signal.aborted) outcome(menuButton, S.importFailed(errText(error)));
     }
   }
   function render(): void {

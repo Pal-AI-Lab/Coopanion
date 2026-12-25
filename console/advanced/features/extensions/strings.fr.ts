@@ -169,7 +169,7 @@ export const S: Partial<typeof en> = {
   githubRequesting: "Demande d'un code de connexion à GitHub…",
   githubStep: "Saisissez ce code sur GitHub et autorisez l'accès.",
   githubWaiting: "En attente de l'autorisation…",
-  githubExpired: 'Le code a expiré. Fermez cette fenêtre et reconnectez-vous.',
+  githubExpired: 'Le code a expiré.',
   githubRetry: 'Recharger le compte GitHub',
   fieldPlatform: 'Plateforme',
   osAny: 'Toutes',

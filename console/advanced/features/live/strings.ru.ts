@@ -128,7 +128,7 @@ export const S: Partial<typeof en> = {
   footStrippedPost: " token прошлых рассуждений исключено из запросов.",
   footHardPre: 'При превышении ',
   footHardPost: ' (предел входа модели: окно контекста минус резерв на вывод) core принудительно выполняет передачу контекста.',
-  footSoftPre: 'Мягкий порог Persona: ',
+  footSoftPre: 'Мягкий порог персоны: ',
   footSoftPost: (max: string) => `; бюджет этапа ${max}.`,
 
   // onboarding.ts

@@ -4,7 +4,7 @@ export const S: Partial<typeof en> = {
   // advanced/features/prompts/index.ts
   button: "Gespräch neu starten",
   title: "Aktuelles Gespräch löschen und neu starten?",
-  body: "Speichert Änderungen dieser Seite, löscht dann Coos aktuellen Gesprächskontext und startet mit dem aktualisierten Systemprompt neu. Das Löschen lässt sich nicht rückgängig machen. Memory und Persona bleiben erhalten.",
+  body: "Speichert Änderungen dieser Seite, löscht dann Coos aktuellen Gesprächskontext und startet mit dem aktualisierten Systemprompt neu. Das Löschen lässt sich nicht rückgängig machen. Memory und „Identität und Verhalten“ bleiben erhalten.",
   hint: "Speichert Änderungen und löscht das aktuelle Gespräch; nicht rückgängig zu machen",
   clearing: "Neues Gespräch wird gestartet…",
   cleared: "Neues Gespräch gestartet",

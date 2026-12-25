@@ -33,7 +33,7 @@
 /* The keyboard's focus frame, outside the control; inside it where a neighbour or the edge would cover it. A class that shows
    its focus another way says so itself. */
 :where(a, button, summary, input, textarea, select, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:where(.card-open, .sf-nav-item, .sf-article-next, .prompt-find-button, .extension-market-card, .extension-tool > summary, .page-badge-more, .world-cart-button, .world-cart-open, .world-cart-remove, .world-blade, .world-group-toggle, .seg, .sesscard, .world-group-menu .combo-option):focus-visible { outline-offset: -2px; }
+:where(.card-open, .sf-nav-item, .sf-article-next, .prompt-find-button, .extension-market-card, .extension-tool > summary, .page-badge-more, .world-cart-button, .world-cart-open, .world-cart-remove, .world-group-toggle, .seg, .sesscard, .world-group-menu .combo-option, .companion-titlebar button, .pagetab):focus-visible { outline-offset: -2px; }
 /* The button that opens a card from anywhere on it, over what the card shows; other buttons of the card lie above it. */
 .card-open { position: absolute; inset: 0; z-index: 1; border: 0; border-radius: inherit; background: none; cursor: pointer; }
 /* The copy that follows the pointer while something is dragged (web/drag.js). */
@@ -76,6 +76,8 @@
     --danger:#b45950;
     --violet:#25765e;
     --on-accent:#082a1e;
+    /* text and marks on a fill of the accent */
+    --on-fill: light-dark(#fff, var(--on-accent));
     --agent-surface:#f4f5f4;
     --world-bg:#f0f1f0;
     --world-ink:#4a4a4e;
@@ -303,8 +305,8 @@
   .typing::after { content: '▍'; color: var(--violet); animation: blink .9s steps(1) infinite; font-style: normal; }
   @keyframes blink { 50% { opacity: 0; } }
 
-  .think-enc { color: color-mix(in srgb, var(--violet) 80%, var(--ink-dim)); }
-  .monolog-label { color: color-mix(in srgb, var(--bubble-ink) 80%, transparent); font: 11px var(--sans); letter-spacing: .06em; margin-bottom: 4px; }
+  .think-enc { color: color-mix(in srgb, var(--violet) 45%, var(--ink-dim)); }
+  .monolog-label { color: color-mix(in srgb, var(--bubble-ink) 45%, transparent); font: 11px var(--sans); letter-spacing: .06em; margin-bottom: 4px; }
   .monolog.refusal .monolog-label { color: var(--danger); }
   .monolog-body { color: var(--bubble-ink); white-space: pre-wrap; word-break: break-word; font-size: 14px; }
   /* 合成调用对:虚线要稀,浏览器的虚线长度随线宽走,所以线加粗、颜色压淡 */
@@ -518,7 +520,7 @@
   .mountrow .mstate { font: 12px var(--sans); white-space: nowrap; }
   .mountrow .mdetail { flex: 1; min-width: 0; font: 12px/1.5 var(--mono); color: var(--ink-dim); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .mountrow .macts { display: flex; gap: 6px; flex: none; }
-  @media (max-width: 720px) {
+  @container console-content (max-width: 560px) {
     .mountrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 10px; padding: 12px 0; }
     .mountrow .mname { width: auto; }
     .mountrow .mdetail, .mountrow .macts { grid-column: 2 / -1; }
@@ -782,7 +784,7 @@
   .btn.sm { padding: 4px 12px; }
   .btn-ico { display: inline-flex; align-items: center; gap: 6px; }
   .btn-ico .icon { width: 14px; height: 14px; }
-  .btn.primary { --btn-fill: var(--accent); --btn-fill-hover: color-mix(in srgb, var(--accent) 90%, var(--ink)); border-color: var(--btn-fill); background: var(--btn-fill); color: var(--on-accent); font-weight: 600; }
+  .btn.primary { --btn-fill: var(--accent); --btn-fill-hover: color-mix(in srgb, var(--accent) 80%, var(--ink)); border-color: var(--btn-fill); background: var(--btn-fill); color: var(--on-fill); }
   .btn.primary:hover { background: var(--btn-fill-hover); }
   :root[data-theme-scheme="mint"] .btn.primary { --btn-fill: color-mix(in srgb, var(--accent) 80%, var(--sheet-2)); --btn-fill-hover: var(--accent); }
   :root[data-theme-scheme="mint"] .btn.primary:hover { border-color: var(--accent); }
@@ -998,7 +1000,7 @@
   .ob-mark .brandmark { width: 19px; height: 19px; }
   .ob-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .ob-who { font: 600 12px/1 var(--sans); color: var(--ink-soft); }
-  .ob-state { font: 13px/1.5 var(--sans); color: color-mix(in srgb, var(--bubble-ink) 80%, transparent); }
+  .ob-state { font: 13px/1.5 var(--sans); color: color-mix(in srgb, var(--bubble-ink) 45%, transparent); }
   .ob-state.ok { color: var(--ok); }
   .ob-state.bad { color: var(--danger); }
   .ob-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
@@ -1007,7 +1009,7 @@
   .ob-btn:hover:not(:disabled) { background: var(--hover); }
   .ob-btn .icon { width: 14px; height: 14px; }
   .ob-btn:disabled { opacity: .45; cursor: not-allowed; }
-  .ob-btn.ob-go { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .ob-btn.ob-go { background: var(--accent); color: var(--on-fill); }
   .ob-btn.ob-go:hover:not(:disabled) { filter: brightness(1.06); }
 .featureslot-providers{overflow:hidden;scrollbar-gutter:auto;padding-inline:calc(var(--page-gutter) + 10px);padding-bottom:0}
 .featureslot-providers > .provider-settings:not([hidden]){--provider-edge:calc(var(--page-gutter) + 10px + max(0px,(100cqw - var(--content-width)) / 2));display:flex;flex-direction:column;flex:1;min-height:0}
@@ -1206,7 +1208,7 @@
 .connection-restart:has(.connection-restart-status:not(:empty)) .connection-restart-note { display:none; }
 .connection-create > .btn { width:100%; justify-content:center; }
 /* the column cuts what leaves it: the frame lies on the button, in the colour of its words */
-.connection-create > .btn:focus-visible { outline-color:var(--on-accent); outline-offset:-5px; }
+.connection-create > .btn:focus-visible { outline-color:var(--on-fill); outline-offset:-5px; }
 .connection-card {
   min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 12px; background: var(--sheet);
   cursor: pointer;
@@ -1314,8 +1316,8 @@ summary.extension-history-main:hover::after { border-color: var(--accent); }
 
 /* 官方索引:标签、徽标、截图、评论区 */
 /* 标签色不随配色方案变,只随明暗换一档 */
-:root { --extension-alert: #b3423a; --extension-caution: #8f6200; --extension-mark: #2a5bb8; --extension-new: #7a52cc; }
-:root[data-color-mode="dark"] { --extension-alert: #ef8b81; --extension-caution: #e5b84e; --extension-mark: #8ab4f8; --extension-new: #b69cf7; }
+:root { --extension-alert: #b3423a; --extension-caution: #8f6200; --extension-mark: #2a5bb8; --extension-badge: #00a870; --extension-new: #7a52cc; }
+:root[data-color-mode="dark"] { --extension-alert: #ef8b81; --extension-caution: #e5b84e; --extension-mark: #8ab4f8; --extension-badge: #2fd59b; --extension-new: #b69cf7; }
 .extension-tag-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .extension-tag-row.is-folded { overflow: hidden; transition: max-height var(--motion-base) var(--motion-out); }
 :where(:root[data-motion="low"]) { .extension-tag-row.is-folded { transition: none; } }
@@ -1326,7 +1328,7 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-tag.is-warning { --tag-tone: var(--extension-alert); }
 .extension-tag.is-official { --tag-tone: var(--extension-mark); }
 .extension-tag.is-notice { --tag-tone: var(--extension-caution); }
-.extension-tag.is-badge, .extension-certified-badge, .extension-official-badge { --tag-tone: var(--ink-blue); }
+.extension-tag.is-badge, .extension-certified-badge, .extension-official-badge { --tag-tone: var(--extension-badge); }
 .extension-tag.is-badge.is-new, .extension-new-badge { --tag-tone: var(--extension-new); }
 .extension-tag:is(.is-warning, .is-official, .is-notice, .is-badge), .extension-new-badge, .extension-certified-badge, .extension-official-badge {
   border-color: color-mix(in srgb, var(--tag-tone) 45%, transparent); background: color-mix(in srgb, var(--tag-tone) 8%, var(--paper)); color: var(--tag-tone);
@@ -1707,6 +1709,9 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 /* The market fills the workspace; its content insets by --world-inset, and the hero's page buttons sit in the margins.
    Clipped, but with room for a focused field's ring (2px outline, 2px off) at the edges: the toolbar sits at its top. */
 .world-market{z-index:2;position:absolute;inset:0;overflow:clip;overflow-clip-margin:4px}
+/* the row's focus frame runs round its card: the row's text starts at its own left edge */
+.world-blade:focus-visible{outline:none}
+.world-library-entry:has(>.world-blade:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
 .world-blade.is-configurable{cursor:pointer}
 .world-library-entry:has(.world-blade.is-configurable:hover){border-color:var(--line-strong)}
 /* Fixed column widths keep state, lamps and actions aligned from row to row. */
@@ -1738,8 +1743,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-blade-actions .iobtn-power{justify-self:end;width:28px;height:28px;margin:1px;border-radius:50%;color:var(--danger);background:color-mix(in srgb,var(--danger) 8%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--danger) 45%,transparent);transition:background-color var(--motion-fast),color var(--motion-fast),box-shadow var(--motion-fast),transform var(--motion-fast)}
 .world-blade-actions .iobtn-power[aria-disabled=true]{opacity:.45}
 .world-blade-actions .iobtn-power:hover:not(:disabled){color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent)}
-.world-blade-actions .iobtn-power.is-on{color:var(--on-accent);background:var(--accent);box-shadow:var(--shadow-1)}
-.world-blade-actions .iobtn-power.is-on:hover:not(:disabled){color:var(--on-accent);background:color-mix(in srgb,var(--accent) 90%,var(--ink))}
+.world-blade-actions .iobtn-power.is-on{color:var(--on-fill);background:var(--accent);box-shadow:var(--shadow-1)}
+.world-blade-actions .iobtn-power.is-on:hover:not(:disabled){color:var(--on-fill);background:color-mix(in srgb,var(--accent) 80%,var(--ink))}
 .world-blade-actions .iobtn-power:active:not(:disabled){transform:scale(.95)}
 .world-blade-actions .iobtn-power .icon{width:14px;height:14px}
 .world-catalog{display:flex;flex-direction:column;flex:1;height:100%;min-height:0;min-width:0}

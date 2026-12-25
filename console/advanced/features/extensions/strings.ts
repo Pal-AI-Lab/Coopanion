@@ -1,4 +1,3 @@
-import { named } from '../../../../shared/ui/bot-name.ts';
 import { pick } from '../../../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
@@ -185,7 +184,7 @@ const zh = {
   githubRequesting: '正在向 GitHub 申请登录码…',
   githubStep: '在 GitHub 页面输入这个码并授权。',
   githubWaiting: '等待授权…',
-  githubExpired: '登录码已过期，关闭后重新登录。',
+  githubExpired: '登录码已过期。',
   githubRetry: '重新读取 GitHub 账号',
   fieldPlatform: '平台',
   osAny: '不限',
@@ -403,7 +402,7 @@ export const en: typeof zh = {
   githubRequesting: 'Requesting a sign-in code from GitHub…',
   githubStep: 'Enter this code on GitHub and authorize.',
   githubWaiting: 'Waiting for authorization…',
-  githubExpired: 'The code has expired. Close this and sign in again.',
+  githubExpired: 'The code has expired.',
   githubRetry: 'Reload GitHub account',
   fieldPlatform: 'Platform',
   osAny: 'Any',
@@ -445,6 +444,6 @@ export const en: typeof zh = {
   installWarningOk: (world: boolean): string => world ? 'Add anyway' : 'Install anyway',
 };
 
-export const S = named(pick({
+export const S = pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,
-}), ['noHitLines']);
+});

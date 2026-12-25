@@ -171,7 +171,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     },
   });
   const el = ui.h('div');
-  const reading = readFeedback(el.ownerDocument, { signal: deps.signal, words: (why) => `${S.subRunlog}: ${why}`, retry: () => view.refresh() });
+  const reading = readFeedback(el.ownerDocument, { signal: deps.signal, retry: () => view.refresh() });
   el.append(bar, reading.el, table.el, pager.el);
 
   /** 画当前页:新的在前。 */

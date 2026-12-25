@@ -34,7 +34,7 @@ beforeEach(() => {
     }
     const m = /^\/api\/providers\/([^/]+)(?:\/(\w+))?$/.exec(path);
     if (m && !m[2]) return store.has(m[1]) ? json(det(m[1])) : json({ error: 'nope' }, 404);
-    if (m && m[2] === 'save') { store.set(m[1], { entry: body.entry, rev: store.get(m[1]).rev + 1 }); return json(det(m[1])); }
+    if (m && m[2] === 'save') { if (gate) await gate; store.set(m[1], { entry: body.entry, rev: store.get(m[1]).rev + 1 }); return json(det(m[1])); }
     if (m && m[2] === 'test') return json({ ok: true, status: 200, elapsedMs: 5, model: 'ma' });
     throw new Error('unexpected ' + path);
   });
@@ -89,4 +89,14 @@ it('a copy saves after its source was saved again, and with a typed key does not
   store.delete('b'); p.type(S.key, 'own'); p.button(COMMON.save).click();
   await wait(() => expect(store.size).toBe(3));
   expect(log.at(-1)).not.toHaveProperty('copyFrom');
+});
+it('an edit made while saving stays, unsaved', async () => {
+  const p = await mount(); p.type(S.url, 'https://first.test/v1');
+  let go; gate = new Promise((r) => { go = r; });
+  p.button(COMMON.save).click(); await sleep(); p.type(S.url, 'https://second.test/v1'); go();
+  await wait(() => expect(store.get('a').entry.baseUrl).toBe('https://first.test/v1'));
+  await sleep(120);
+  expect(p.field(S.url).value).toBe('https://second.test/v1');
+  gate = null; p.button(COMMON.save).click();
+  await wait(() => expect(store.get('a').entry.baseUrl).toBe('https://second.test/v1'));
 });

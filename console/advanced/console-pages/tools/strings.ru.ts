@@ -9,7 +9,7 @@ const plural = (n: number, one: string, few: string, many: string) => {
 export const S: Partial<typeof en> = {
   ioGroup: (name: string | undefined) => `Инструменты World · ${name}`,
   groupCore: 'Встроенные действия · core',
-  groupPersona: 'Инструменты памяти / файлов · Persona',
+  groupPersona: 'Инструменты памяти / файлов · Персона',
   noDescription: '(нет описания инструмента)',
   paramCount: (n: number) => `${n} ${plural(n, 'параметр', 'параметра', 'параметров')}`,
   paramHeadPath: 'Путь',

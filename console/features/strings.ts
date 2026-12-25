@@ -1,4 +1,3 @@
-import { named } from '../../shared/ui/bot-name.ts';
 import { pick } from '../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';
@@ -34,7 +33,7 @@ export const en: typeof zh = {
   // advanced/features/prompts/index.ts
   button: "Clear conversation and restart",
   title: "Clear the current conversation and restart?",
-  body: "Save edits on this page, then clear Coo’s current conversation context and restart with the updated system prompt. Clearing cannot be undone. Memory and persona are kept.",
+  body: "Save edits on this page, then clear Coo’s current conversation context and restart with the updated system prompt. Clearing cannot be undone. Memory and “Identity & behavior” are kept.",
   hint: "Saves edits and clears the current conversation; cannot be undone",
   clearing: "Starting a new conversation…",
   cleared: "New conversation started",
@@ -50,6 +49,6 @@ export const en: typeof zh = {
   updateFailed: (version: string) => `Coopanion ${version} did not download: download it by hand`,
 };
 
-export const S = named(pick({
+export const S = pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,
-}));
+});

@@ -6,7 +6,6 @@
  * x-options 动态获取候选；x-path 选择服务器本机路径；x-download 提供浏览器下载链接。
  */
 
-import { withName } from '../../../../shared/ui/bot-name.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { asSwitch, settingRow } from '../../../../shared/ui/setting-row.ts';
 import { errText, isAbort } from '../../../../shared/ui/errors.ts';
@@ -601,12 +600,12 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       }
       // 每组一节;行与「习惯」页相同。
       for (const { group, values } of groups) {
-        const card = ui.sheet({ title: group.schema.title || group.id, ...(group.schema.description ? { desc: withName(group.schema.description) } : {}) });
+        const card = ui.sheet({ title: group.schema.title || group.id, ...(group.schema.description ? { desc: group.schema.description } : {}) });
         if (showOwner) card.el.querySelector('h3')!.appendChild(ui.h('span', 'ttag', OWNER_LABEL[group.owner] || group.owner));
         const runs: HTMLElement[] = [];
         for (const entry of splitRuns(Object.entries(group.schema.properties || {}))) {
           if (!Array.isArray(entry)) {
-            const runCard = ui.sheet({ title: entry.title, ...(entry.description ? { desc: withName(entry.description) } : {}) });
+            const runCard = ui.sheet({ title: entry.title, ...(entry.description ? { desc: entry.description } : {}) });
             runs.push(runCard.el);
             const grid = ui.h('div', 'configgrid');
             for (const [path, key, prop] of entry.items) {
@@ -626,7 +625,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
           const [path, prop] = entry;
           const line = ui.h('div', 'configline');
           const look = configLook(path);
-          const title = look?.title ?? withName(prop.title || path);
+          const title = look?.title ?? (prop.title || path);
           const { row, label, control } = settingRow(line.ownerDocument, title, line);
           row.classList.add('configrow');
           label.classList.toggle('warning', !!prop['x-warning']);
@@ -660,7 +659,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             // World 的配置在构造时读走:重启那个 World 即生效,不必重启进程。
             line.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
           }
-          for (const note of look?.notes ?? (prop.description ? [withName(prop.description)] : [])) control.appendChild(ui.h('p', 'home-note', note));
+          for (const note of look?.notes ?? (prop.description ? [prop.description] : [])) control.appendChild(ui.h('p', 'home-note', note));
           card.body.appendChild(row);
           if (read && write) { const value = read(); readers.push({ groupId: group.id, path, read, write, saved: value, loaded: value, cold: prop['x-hot'] === false }); }
         }

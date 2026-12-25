@@ -2,7 +2,7 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   optionCurrent: '（現在）',
-  ownerPersona: 'Persona',
+  ownerPersona: 'ペルソナ',
   chooseFile: 'ファイルを選択',
   chooseDirectory: 'ディレクトリを選択',
   recommendedDir: (dir: string) => `推奨ディレクトリ：${dir}`,

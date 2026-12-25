@@ -73,7 +73,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   let poller: Disposable | null = null;
 
   const sheet = ui.sheet({ title: S.sectionEvents });
-  const reading = readFeedback(sheet.el.ownerDocument, { signal: deps.signal, words: (why) => `${S.sectionEvents}: ${why}`, retry: () => view.init() });
+  const reading = readFeedback(sheet.el.ownerDocument, { signal: deps.signal, retry: () => (inited ? view.poll() : view.init()) });
   const bar = ui.rowbar();
   bar.classList.add('is-under-title');
   bar.classList.add('core-filters');
@@ -189,7 +189,6 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
       earliest = null;
       latest = 0;
       rows = [];
-      reading.ok();
       pager.reset();
       if (first) paint();
       try {

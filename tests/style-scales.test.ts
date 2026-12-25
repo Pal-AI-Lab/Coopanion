@@ -20,9 +20,9 @@ const RULES: Array<{ property: RegExp; off(value: string): boolean }> = [
   { property: /^font(-size)?$/, off: (v) => pixels(v).some((n) => !type.has(n)) },
   { property: /^border(-[a-z]+)*-radius$/, off: (v) => pixels(v).length > 0 },
   { property: /^z-index$/, off: (v) => Number(v) >= 20 },
-  { property: /^transition(-duration|-delay)?$/, off: (v) => /(^|[\s,(])(?!0m?s)\d*\.?\d+m?s\b/.test(v) },
+  { property: /^(transition(-duration|-delay)?|animation-duration)$/, off: (v) => /(^|[\s,(])(?!0m?s)\d*\.?\d+m?s\b/.test(v) },
   // a loop keeps its own pace, also where the low level starts it again; what plays once takes a --motion-* time
-  { property: /^animation$/, off: (v) => !/\binfinite\b/.test(v) && /(^|[\s,(])(?!0m?s)\d*\.?\d+m?s\b/.test(v) },
+  { property: /^animation$/, off: (v) => v.split(/,(?![^(]*\))/).some((one) => !/\binfinite\b/.test(one) && /(^|[\s,(])(?!0m?s)\d*\.?\d+m?s\b/.test(one)) },
 ];
 
 /** `property:value` declarations off their scale, by stylesheet: pictures, icons that act once, bubbles' corners, room left for a fixed control. */
@@ -102,7 +102,9 @@ const EXCEPTIONS: Record<string, string[]> = {
 function offScale(file: string): string[] {
   const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ');
   const found: string[] = [];
-  for (const [, property, value] of css.matchAll(/(?<=[{;\s])([a-z-]+)\s*:\s*([^;{}]+)/g)) {
+  // a loop keeps its own pace here as well
+  const timed = css.replace(/animation-duration:[^;{}]*;(?=[^{}]*animation-iteration-count:\s*infinite)/g, '');
+  for (const [, property, value] of timed.matchAll(/(?<=[{;\s])([a-z-]+)\s*:\s*([^;{}]+)/g)) {
     // what a variable comes to is not a literal of this stylesheet, nor is a size counted from other sizes
     const literal = value!.replace(/!important/, '').replace(/var\([^()]*\)/g, '').replace(/\b(calc|clamp)\((?:[^()]|\([^()]*\))*\)/g, '').trim();
     if (/^\.001ms$/.test(literal)) continue;
