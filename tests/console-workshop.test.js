@@ -9,6 +9,7 @@ const { Router } = await import('../console/base/router.ts');
 const { dressPage } = await import('../console/features/dress/index.ts');
 const { disposeThemeStudio, getThemeStudio } = await import('../console/base/theme/studio.ts');
 const { S } = await import('../console/features/dress/workshop/strings.ts');
+const { S: MARKET } = await import('../console/advanced/features/extensions/strings.ts');
 const { S: COMMON } = await import('../console/base/ui/strings.ts');
 
 const item = (id, over = {}) => ({
@@ -126,13 +127,13 @@ describe('the Workshop', () => {
     expect(p.find('.ws-act', S.wear)).toBeTruthy();
   });
 
-  it('asks for one tag of a group at a time, and for features together', async () => {
+  it('asks for one kind of character at a time, and for several tags of the other groups', async () => {
     const p = await open('#/dress/workshop?section=all');
-    for (const tag of ['Girl', 'Robot', 'Sounds', 'Outfits']) {
+    for (const tag of ['Girl', 'Robot', 'Pixel', 'Anime', 'Sounds', 'Outfits']) {
       (await p.see('button', S.tags[tag])).click();
       await vi.waitFor(() => expect(p.find('button', S.tags[tag]).getAttribute('aria-pressed')).toBe('true'));
     }
-    await vi.waitFor(() => expect(p.asked('workshop.browse').at(-1).tags).toEqual(['Robot', 'Outfits', 'Sounds']));
+    await vi.waitFor(() => expect(p.asked('workshop.browse').at(-1).tags).toEqual(['Robot', 'Anime', 'Pixel', 'Outfits', 'Sounds']));
     expect(p.router.route.query).toMatchObject({ section: 'all' });
   });
 
@@ -142,13 +143,41 @@ describe('the Workshop', () => {
     await vi.waitFor(() => expect(chosen()).toEqual([S.notSubscribed, S.tags.Robot, S.tags.Pixel]));
     p.find('.extension-active-item', S.tags.Pixel).click();
     await vi.waitFor(() => expect(chosen()).toEqual([S.notSubscribed, S.tags.Robot]));
-    p.find('.extension-active-filters .sf-more').click();
+    const clear = p.root.querySelector(`[aria-label="${MARKET.clearFilters}"]`);
+    clear.click();
     await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'all' }));
     expect(p.root.querySelector('.extension-active-filters').hidden).toBe(true);
+    expect([clear.disabled, clear.title]).toEqual([true, MARKET.noFilters]);
+  });
+
+  it('hides mature items until the button in the toolbar lets them in', async () => {
+    const p = await open('#/dress/workshop?section=all');
+    await vi.waitFor(() => expect(p.asked('workshop.browse')).toHaveLength(1));
+    const button = p.root.querySelector(`[aria-label="${S.hideMature}"]`);
+    expect([button.getAttribute('aria-pressed'), p.asked('workshop.browse')[0].mature]).toEqual(['true', undefined]);
+    button.click();
+    await vi.waitFor(() => expect(p.asked('workshop.browse').at(-1).mature).toBe(true));
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('shows as many items to a page as picked, from the first page, and keeps the choice', async () => {
+    const answer = { 'workshop.browse': () => ({ items: [item('1')], total: 75 }) };
+    const p = await open('#/dress/workshop?section=all&page=2', answer);
+    await vi.waitFor(() => expect(p.asked('workshop.browse').at(-1)).toMatchObject({ page: 2, size: 30 }));
+    const size = p.root.querySelector('.extension-size select');
+    size.value = '50';
+    size.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => expect(p.asked('workshop.browse').at(-1)).toMatchObject({ page: 1, size: 50 }));
+    expect(p.root.querySelector('.page-of').textContent).toBe('1 / 2');
+    const again = await open('#/dress/workshop?section=all', answer);
+    await vi.waitFor(() => expect(again.asked('workshop.browse').at(-1)).toMatchObject({ size: 50 }));
+    const back = again.root.querySelector('.extension-size select');
+    back.value = '30';
+    back.dispatchEvent(new Event('change', { bubbles: true }));
   });
 
   it('pages through a list, starts a new choice at its first page, and leaves a page that is gone', async () => {
-    const p = await open('#/dress/workshop?section=all&page=9', { 'workshop.browse': ({ page }) => ({ items: page > 3 ? [] : [item(`${page}1`)], total: 120 }) });
+    const p = await open('#/dress/workshop?section=all&page=9', { 'workshop.browse': ({ page }) => ({ items: page > 3 ? [] : [item(`${page}1`)], total: 75 }) });
     const pages = () => p.asked('workshop.browse').map((ask) => ask.page);
     await vi.waitFor(() => expect(p.root.querySelector('.page-of')?.textContent).toBe('3 / 3'));
     expect(p.find('button', COMMON.nextPage).disabled).toBe(true);

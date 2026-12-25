@@ -105,7 +105,7 @@ Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打�
 3. 发布和更新，包括大的形象包，以及 Steam 要求接受协议时的提示；
 4. 先开 Coopanion 再开 Steam、中途退出 Steam 再打开。
 
-「全部」页同一组标签只能选一个（「功能」除外）。同组多选可以用 Steam 的 `AddRequiredTagGroup`（组内有任意一个即可，各组都要满足），现在还没有包装。
+「全部」页的标签：同一组选了几个，有其中任意一个就算符合（`AddRequiredTagGroup`）；各组之间、「功能」的每一项都要满足；「角色」一次选一个。`AddRequiredTagGroup` 还没有连真实的 Steam 核对过。Steam 一页固定 50 个，「每页显示」由 `src/workshop/service.ts` 从这些页里切。
 
 没有 Steam 时用 `pnpm run console:test --workshop` 看界面：`scripts/fake-workshop.ts` 是同一接口的假实现，物品全是编的。在 `<数据目录>/workshop/` 下建一个名为 `offline` 的文件，之后的请求都失败，删掉就恢复。
 

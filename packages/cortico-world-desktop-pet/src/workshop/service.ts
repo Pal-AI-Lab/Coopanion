@@ -15,7 +15,7 @@ import { nameIn, readManifest, type FigureManifest, type FigurePack, type Names,
 import type { PublishDraft, PublishPack, WorkshopBrowse, WorkshopItemState, WorkshopListing, WorkshopPublishing, WorkshopStatus } from './api.ts';
 import { discoverShelves, votesRank, type WorkshopShelf } from './shelves.ts';
 import { WORKSHOP_PAGE, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription } from './source.ts';
-import { TAG_LIMITS, tagsIn, type TagGroup, type WorkshopTag } from './tags.ts';
+import { TAG_LIMITS, tagSets, tagsIn, type TagGroup, type WorkshopTag } from './tags.ts';
 
 /** How long an answer of the Workshop is shown again without asking. */
 const KEEP_MS = 15 * 60_000;
@@ -87,7 +87,7 @@ export class WorkshopService {
   refresh(): void { this.answers.clear(); }
 
   private query(q: WorkshopQuery, mature: boolean): Promise<WorkshopListing> {
-    const asked: WorkshopQuery = { ...q, tags: [...(q.tags ?? []), ...(mature ? [] : ['Everyone'])] };
+    const asked: WorkshopQuery = { ...q, tags: [...(q.tags ?? []), ...(mature ? [] : [['Everyone']])] };
     return this.keep(JSON.stringify(asked), () => this.source.query(asked));
   }
 
@@ -96,23 +96,32 @@ export class WorkshopService {
     return { shelves: await discoverShelves((q) => this.query(q, false), this.now()) };
   }
 
-  async browse({ mature = false, subscribed, ...q }: WorkshopBrowse): Promise<WorkshopListing> {
-    if (subscribed === undefined) return this.query(q, mature);
+  async browse({ mature = false, subscribed, tags = [], page = 1, size = WORKSHOP_PAGE, ...q }: WorkshopBrowse): Promise<WorkshopListing> {
+    const sets = tagSets(tags), most = Math.min(WORKSHOP_PAGE, Math.max(1, Math.trunc(size)));
+    const from = (Math.max(1, Math.trunc(page)) - 1) * most, to = from + most;
+    /** The items `from` to `to`, out of the one or two pages of the Workshop's that hold them. */
+    const slice = async (): Promise<WorkshopListing> => {
+      const ask = (n: number) => this.query({ ...q, tags: sets, page: n + 1 }, mature);
+      const first = Math.floor(from / WORKSHOP_PAGE), start = first * WORKSHOP_PAGE, end = start + WORKSHOP_PAGE;
+      const { items, total } = await ask(first);
+      const next = to > end && total > end ? (await ask(first + 1)).items.slice(0, to - end) : [];
+      return { items: [...items.slice(from - start, to - start), ...next], total };
+    };
+    if (subscribed === undefined) return slice();
     const ids = (await this.source.subscriptions()).map((s) => s.id);
     if (!subscribed) {
-      const page = await this.query(q, mature);
-      return { ...page, items: page.items.filter((i) => !ids.includes(i.id)) };
+      const found = await slice();
+      return { ...found, items: found.items.filter((i) => !ids.includes(i.id)) };
     }
     const text = q.text?.trim().toLowerCase();
     const items = (ids.length ? await this.keep(`items ${[...ids].sort().join(' ')}`, () => this.source.items(ids)) : [])
-      .filter((i) => (q.tags ?? []).every((t) => i.tags.includes(t)) && (!text || `${i.title}\n${i.description}\n${i.author.name}`.toLowerCase().includes(text)));
+      .filter((i) => sets.every((set) => set.some((t) => i.tags.includes(t))) && (!text || `${i.title}\n${i.description}\n${i.author.name}`.toLowerCase().includes(text)));
     // the Workshop does not sort this list: the numbers of the items do
     const value: Record<string, (i: WorkshopItem) => number> = {
       newest: (i) => i.created, updated: (i) => i.updated, rating: (i) => votesRank(i.votesUp, i.votesDown),
     };
     const by = value[q.sort] ?? ((i: WorkshopItem) => i.subscribers);
-    const from = ((q.page ?? 1) - 1) * WORKSHOP_PAGE;
-    return { items: [...items].sort((a, b) => by(b) - by(a)).slice(from, from + WORKSHOP_PAGE), total: items.length };
+    return { items: [...items].sort((a, b) => by(b) - by(a)).slice(from, to), total: items.length };
   }
 
   async item(id: string): Promise<WorkshopItem> {

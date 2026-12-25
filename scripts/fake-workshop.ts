@@ -164,7 +164,7 @@ export function createWorkshop(): FigureWorkshop {
       await reach();
       const words = (text ?? '').toLowerCase().split(/\s+/).filter(Boolean), by = value[sort] ?? value.trend!;
       const friends = new Set(from === 'friends' ? ['Marlow'] : ['鲸落工坊']);
-      const found = items.filter((i) => i.visibility === 'public' && tags.every((t) => i.tags.includes(t)) && (!from || friends.has(i.author.name))
+      const found = items.filter((i) => i.visibility === 'public' && tags.every((set) => set.some((t) => i.tags.includes(t))) && (!from || friends.has(i.author.name))
         && words.every((w) => `${i.title} ${i.description} ${i.author.name}`.toLowerCase().includes(w))).sort((a, b) => by(b) - by(a));
       return { items: found.slice((page - 1) * 50, page * 50), total: found.length };
     },

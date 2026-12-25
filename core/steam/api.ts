@@ -35,6 +35,7 @@ const FUNCTIONS = {
   SteamAPI_ISteamUGC_CreateQueryUserUGCRequest: ['uint64_t', '@', 'uint32_t', 'int', 'int', 'int', 'uint32_t', 'uint32_t', 'uint32_t'],
   SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest: ['uint64_t', '@', 'out', 'uint32_t'],
   SteamAPI_ISteamUGC_AddRequiredTag: ['bool', '@', 'uint64_t', 'str'],
+  SteamAPI_ISteamUGC_AddRequiredTagGroup: ['bool', '@', 'uint64_t', 'strings'],
   SteamAPI_ISteamUGC_SetSearchText: ['bool', '@', 'uint64_t', 'str'],
   SteamAPI_ISteamUGC_SetRankedByTrendDays: ['bool', '@', 'uint64_t', 'uint32_t'],
   SteamAPI_ISteamUGC_SetLanguage: ['bool', '@', 'uint64_t', 'str'],
@@ -114,7 +115,7 @@ export interface SteamItem {
 }
 
 export type SteamQuery =
-  | { kind: 'all'; order: number; page: number; tags: readonly string[]; text?: string; trendDays?: number; language: string }
+  | { kind: 'all'; order: number; page: number; /** An item has one of every set. */ tags: ReadonlyArray<readonly string[]>; text?: string; trendDays?: number; language: string }
   | { kind: 'items'; ids: readonly string[]; language: string }
   /** Without a language: the texts in the one an update writes them in. */
   | { kind: 'own'; page: number };
@@ -175,6 +176,7 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
   const big = (value: string) => BigInt(value);
   const read = (name: keyof typeof STRUCTS, from: unknown) => koffi.decode(from as never, type[name]) as Record<string, any>;
   const size = (name: keyof typeof STRUCTS) => koffi.sizeof(type[name]);
+  const strings = (list: readonly string[]) => ({ strings: [...list], count: list.length });
   const text = (buffer: Buffer) => buffer.toString('utf8', 0, Math.max(0, buffer.indexOf(0)));
   const long = (buffer: Buffer) => Number(buffer.readBigUInt64LE());
 
@@ -232,7 +234,7 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
       ugc('SetReturnAdditionalPreviews', handle, true);
       if (q.kind !== 'own') ugc('SetLanguage', handle, q.language);
       if (q.kind === 'all') {
-        for (const tag of q.tags) ugc('AddRequiredTag', handle, tag);
+        for (const set of q.tags) { if (set.length === 1) ugc('AddRequiredTag', handle, set[0]); else ugc('AddRequiredTagGroup', handle, strings(set)); }
         if (q.text) ugc('SetSearchText', handle, q.text);
         if (q.trendDays) ugc('SetRankedByTrendDays', handle, q.trendDays);
       }
@@ -281,7 +283,7 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
     submit(u) {
       const h = ugc('StartItemUpdate', appId, big(u.item));
       const taken = ugc('SetItemTitle', h, u.title) && ugc('SetItemDescription', h, u.description) && ugc('SetItemVisibility', h, u.visibility)
-        && ugc('SetItemTags', h, { strings: [...u.tags], count: u.tags.length }, false) && ugc('SetItemContent', h, u.contentDir)
+        && ugc('SetItemTags', h, strings(u.tags), false) && ugc('SetItemContent', h, u.contentDir)
         && (!u.previewFile || ugc('SetItemPreview', h, u.previewFile));
       return taken ? { handle: id(h), call: id(ugc('SubmitItemUpdate', h, u.changeNote ?? null)) } : null;
     },

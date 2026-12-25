@@ -27,8 +27,11 @@ export interface WorkshopPublishing {
 
 export interface WorkshopStatus { items: Record<string, WorkshopItemState>; publishing: WorkshopPublishing | null }
 
-/** 全部's query: `subscribed` keeps only the items subscribed to, or leaves them out. Without `mature`, only items tagged Everyone. */
-export interface WorkshopBrowse extends WorkshopQuery { mature?: boolean; subscribed?: boolean }
+/**
+ * 全部's query: `tags` as picked (tags.ts `tagSets`), and `page` of `size` items, up to `WORKSHOP_PAGE`, as many without it. `subscribed`
+ * keeps only the items subscribed to, or leaves them out. Without `mature`, only items tagged Everyone.
+ */
+export interface WorkshopBrowse extends Omit<WorkshopQuery, 'tags'> { tags?: string[]; size?: number; mature?: boolean; subscribed?: boolean }
 
 /** An installed pack the person may publish, with what the form starts from. */
 export interface PublishPack {

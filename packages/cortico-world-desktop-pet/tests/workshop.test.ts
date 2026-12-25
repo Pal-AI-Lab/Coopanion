@@ -39,8 +39,8 @@ class Shop implements FigureWorkshop {
   async query(q: WorkshopQuery) {
     this.asked.push(q);
     const key = { newest: (i: WorkshopItem) => i.created, updated: (i: WorkshopItem) => i.updated }[q.sort as 'newest'] ?? ((i: WorkshopItem) => i.subscribers);
-    const items = q.from ? [] : this.all.filter((i) => (q.tags ?? []).every((t) => i.tags.includes(t))).sort((a, b) => key(b) - key(a));
-    return { items: items.slice(0, 50), total: items.length };
+    const items = q.from ? [] : this.all.filter((i) => (q.tags ?? []).every((set) => set.some((t) => i.tags.includes(t)))).sort((a, b) => key(b) - key(a));
+    return { items: items.slice(((q.page ?? 1) - 1) * 50, (q.page ?? 1) * 50), total: items.length };
   }
   async items(ids: readonly string[]) { return this.all.filter((i) => ids.includes(i.id)); }
   async subscriptions() { return this.subs; }
@@ -149,6 +149,30 @@ describe('the Workshop service', () => {
     s.refresh();
     await s.browse({ sort: 'trend' });
     expect(shop.asked).toHaveLength(3);
+  });
+
+  it('cuts pages of any size out of the ones Steam gives, each item once', async () => {
+    const shop = new Shop(Array.from({ length: 130 }, (_, i) => item(i + 1))), s = service(shop);
+    const seen: string[] = [];
+    for (let page = 1; page <= 5; page++) {
+      const { items, total } = await s.browse({ sort: 'trend', page, size: 30 });
+      expect([items.length, total]).toEqual([page < 5 ? 30 : 10, 130]);
+      seen.push(...items.map((i) => i.id));
+    }
+    expect(new Set(seen).size).toBe(130);
+    // each of Steam's pages is asked for once
+    expect(shop.asked.map((q) => q.page)).toEqual([1, 2, 3]);
+  });
+
+  it('takes any of the tags picked in a group, all the groups, and every feature', async () => {
+    const shop = new Shop([
+      item(1, { tags: ['Everyone', 'Girl', 'Anime', 'Sounds', 'Outfits'] }), item(2, { tags: ['Everyone', 'Girl', 'Chibi', 'Sounds', 'Outfits'] }),
+      item(3, { tags: ['Everyone', 'Girl', 'Pixel', 'Sounds', 'Outfits'] }), item(4, { tags: ['Everyone', 'Girl', 'Anime', 'Sounds'] }),
+    ]);
+    const s = service(shop), tags = ['Girl', 'Anime', 'Chibi', 'Sounds', 'Outfits'];
+    expect((await s.browse({ sort: 'trend', tags })).items.map((i) => i.id).sort()).toEqual(['1', '2']);
+    for (const id of ['1', '3', '4']) await s.subscribe(id);
+    expect((await s.browse({ sort: 'trend', tags, subscribed: true })).items.map((i) => i.id)).toEqual(['1']);
   });
 
   it('asks again after a failure', async () => {

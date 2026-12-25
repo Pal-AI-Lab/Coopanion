@@ -36,8 +36,8 @@ export type WorkshopSort = 'trend' | 'subscribed' | 'rating' | 'newest' | 'updat
 
 export interface WorkshopQuery {
   sort: WorkshopSort;
-  /** Tags an item must all have. */
-  tags?: string[];
+  /** An item has at least one tag of every set. */
+  tags?: string[][];
   text?: string;
   /** Only items the person's friends favourited, or those of the authors they follow. */
   from?: 'friends' | 'followed';

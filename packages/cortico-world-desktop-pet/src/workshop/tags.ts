@@ -29,3 +29,8 @@ export const TAG_LIMITS: Record<Exclude<TagGroup, 'feature'>, { min: number; max
 export function tagsIn(group: TagGroup, tags: readonly unknown[]): WorkshopTag[] {
   return WORKSHOP_TAGS[group].filter((t) => tags.includes(t));
 }
+
+/** The picked `tags` as sets an item has one of each of: those of a group together, but every feature on its own. */
+export function tagSets(tags: readonly unknown[]): WorkshopTag[][] {
+  return TAG_GROUPS.flatMap((g) => { const own = tagsIn(g, tags); return g === 'feature' ? own.map((t) => [t]) : own.length ? [own] : []; });
+}

@@ -1,15 +1,17 @@
 /**
  * 全部: every item, by kind of character along the top, the other tags at the side, and a search; what is picked stands over
- * the list and pages below it, as in the extension market. One tag of a group at a time, the features asked for together.
+ * the list and pages below it, as in the extension market. One kind of character at a time; of the other groups any of the
+ * tags picked will do, and the features are asked for together.
  * What is picked and the page are in the address, so coming back finds them.
  */
 import type { WorkshopBrowse, WorkshopListing } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
-import { WORKSHOP_PAGE, type WorkshopSort } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
+import type { WorkshopSort } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import { WORKSHOP_TAGS, TAG_GROUPS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
 import { edgeArrows } from '../../../advanced/features/extensions/storefront/edges.ts';
 import { S as MARKET } from '../../../advanced/features/extensions/strings.ts';
 import { pageStep } from '../../../../shared/ui/page-step.ts';
-import { fold, resize } from '../../../base/motion.ts';
+import { fold, foldTo, resize } from '../../../base/motion.ts';
+import { createMemo } from '../../../base/memo.ts';
 import { keepScroll } from '../../../base/places.ts';
 import { atWidth } from '../../../base/ui/fit-row.ts';
 import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
@@ -24,6 +26,12 @@ const SIDE_GROUPS: readonly TagGroup[] = ['style', 'source', 'theme', 'feature']
 const SORTS: readonly WorkshopSort[] = ['trend', 'subscribed', 'rating', 'newest', 'updated'];
 /** How long after the last key a search is asked for. */
 const TYPING_MS = 350;
+/** How many items a page shows, the extension market's choices; the one picked is kept. */
+const SIZES = [10, 20, 30, 50], SIZE = 30;
+const memo = createMemo('coopanion.workshop.');
+const pageSize = () => { const kept = memo.get('size', SIZE); return SIZES.includes(kept) ? kept : SIZE; };
+/** What 清除筛选 leaves of the query: only whether mature items show. */
+const NOTHING = { tag: null, text: null, subscribed: null, sort: null };
 
 /** `go` puts a new query in the address, which comes back through `show`. */
 export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): Listing {
@@ -35,7 +43,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
     go(Object.fromEntries(Object.entries(merged).filter((e): e is [string, string] => !!e[1])));
   };
   const toggle = (group: TagGroup, tag: WorkshopTag) => {
-    const others = tags.filter((t) => t !== tag && (group === 'feature' || !tagsIn(group, [t]).length));
+    const others = tags.filter((t) => t !== tag && (group !== 'character' || !tagsIn(group, [t]).length));
     change({ tag: [...others, ...tags.includes(tag) ? [] : [tag]].join(',') });
   };
 
@@ -57,7 +65,14 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   const sort = ui.h('select', 'field');
   sort.setAttribute('aria-label', S.sort);
   sort.addEventListener('change', () => change({ sort: sort.value }), { signal });
+  const clear = tool('close', MARKET.clearFilters, () => { search.value = ''; change(NOTHING); });
+  const hideMature = tool('warning', S.hideMature, () => change({ mature: query.mature === '1' ? null : '1' }));
   const again = tool('refresh', S.refresh, () => void refresh());
+  const size = ui.h('label', 'extension-size');
+  size.append(ui.h('span', null, COMMON.perPage), ui.select({ value: String(pageSize()), options: SIZES.map((n) => ({ value: String(n), label: String(n) })), onChange: (n) => {
+    memo.set('size', Number(n));
+    if (query.page) change({}); else void read(true);
+  } }));
   // beside the list the filters start open; over it, where the page is narrow (console/styles.css .is-narrow), folded
   const narrow = atWidth(el.closest<HTMLElement>('.dress-workshop') ?? el, signal, 720, () => layFilters());
   const layFilters = () => {
@@ -70,7 +85,11 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
     fold(side, open, { axis: narrow() ? 'y' : 'x' });
     aside.setAttribute('aria-expanded', String(open));
   });
-  toolbar.append(search, sort, aside, again);
+  const words = ui.h('div', 'world-catalog-query'), actions = ui.h('div', 'world-catalog-actions'), buttons = ui.h('div', 'world-catalog-buttons');
+  words.append(search);
+  buttons.append(aside, clear, hideMature, again);
+  actions.append(sort, size, buttons);
+  toolbar.append(words, actions);
 
   const chips = ui.h('div', 'world-catalog-categories'), bar = ui.h('div', 'extension-strip world-catalog-chipbar');
   chips.classList.add('extension-strip-list');
@@ -88,7 +107,6 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   const chosen = ui.h('div', 'extension-active-filters'), grid = ui.h('div', 'ws-grid'), none = ui.h('div'), foot = ui.rowbar();
   foot.classList.add('extension-pager');
   const reading = readFeedback(doc, { signal, retry: () => read() });
-  chosen.hidden = true;
   scroller.append(chosen, reading.el, grid, none, foot);
   const body = ui.h('div', 'world-catalog-body');
   body.append(side, scroller);
@@ -122,8 +140,9 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
     standing.setValue(query.subscribed ?? '');
     sideTags.replaceChildren(
       ...SIDE_GROUPS.map((g) => group(S.groups[g], WORKSHOP_TAGS[g].map((tag) => filter(S.tags[tag], tags.includes(tag), () => toggle(g, tag))))),
-      ui.checkbox(S.mature, { checked: query.mature === '1', onChange: (on) => change({ mature: on ? '1' : null }) }).el,
     );
+    hideMature.classList.toggle('is-open', query.mature !== '1');
+    hideMature.setAttribute('aria-pressed', String(query.mature !== '1'));
     drawChosen();
     if (focused) [...el.querySelectorAll<HTMLElement>('[data-key]')].find((b) => b.dataset.key!.endsWith(`:${focused}`))?.focus({ preventScroll: true });
     const wanted = [...query.text ? ['relevance'] : [], ...SORTS];
@@ -137,7 +156,6 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
 
   /** The query last shown, null before the first. */
   let asked: string | null = null;
-  let choosing = false;
   /** What is picked, each with a cross that drops it; the row opens with the first and closes with the last. */
   function drawChosen(): void {
     const item = (label: string, drop: () => void) => {
@@ -152,22 +170,15 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
       ...query.subscribed ? [item(query.subscribed === 'yes' ? S.isSubscribed : S.notSubscribed, () => change({ subscribed: null }))] : [],
       ...tags.map((tag) => item(S.tags[tag], () => toggle(TAG_GROUPS.find((g) => tagsIn(g, [tag]).length)!, tag))),
     ];
-    const was = choosing;
-    choosing = items.length > 0;
-    if (!choosing) { if (was) fold(chosen, false); return; }
+    clear.disabled = !items.length && !query.text;
+    clear.title = clear.disabled ? MARKET.noFilters : MARKET.clearFilters;
+    // closing, it keeps what it had until it has folded
+    if (!items.length) { foldTo(chosen, false); return; }
     const row = ui.h('div', 'extension-active-row'), list = ui.h('div', 'extension-active-items');
     list.append(...items);
-    if (items.length > 1) {
-      const all = ui.h('button', 'sf-more', S.clear);
-      all.type = 'button';
-      all.addEventListener('click', () => change({ tag: null, subscribed: null }), { signal });
-      list.append(all);
-    }
     row.append(ui.h('span', 'extension-active-label', MARKET.activeChosen), list);
-    if (was) { resize(chosen, () => chosen.replaceChildren(row)); return; }
-    chosen.replaceChildren(row);
-    // there from the start when the address brought it
-    if (asked === null) chosen.hidden = false; else fold(chosen, true);
+    resize(chosen, () => chosen.replaceChildren(row));
+    foldTo(chosen, true);
   }
 
   /** Counts the lists asked for: an answer to an earlier one is dropped. */
@@ -177,13 +188,13 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
     const mine = ++reads, page = Math.max(1, Math.trunc(Number(query.page)) || 1);
     if (fresh || !grid.childElementCount) { grid.replaceChildren(...cardBones(kit, 12)); none.replaceChildren(); foot.replaceChildren(); }
     const ask: WorkshopBrowse = {
-      sort: sort.value as WorkshopSort, page, ...tags.length ? { tags } : {}, ...query.text ? { text: query.text } : {},
+      sort: sort.value as WorkshopSort, page, size: pageSize(), ...tags.length ? { tags } : {}, ...query.text ? { text: query.text } : {},
       ...query.mature === '1' ? { mature: true } : {}, ...query.subscribed ? { subscribed: query.subscribed === 'yes' } : {},
     };
     try {
       const { items, total } = await shop.call<WorkshopListing>('browse', ask);
       if (mine !== reads || signal.aborted) return;
-      const last = Math.max(1, Math.ceil(total / WORKSHOP_PAGE));
+      const last = Math.max(1, Math.ceil(total / ask.size!));
       // an address from when there were more
       if (page > last) { change({ page: last === 1 ? null : String(last) }); return; }
       reading.ok();
@@ -198,10 +209,10 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   }
   function empty(): HTMLElement {
     const plain = !tags.length && !query.text && !query.subscribed;
-    return plain ? nothing(kit, S.noItems) : nothing(kit, S.noMatch, ui.button(S.clear, { size: 'sm', onClick: () => { search.value = ''; change({ tag: null, text: null, subscribed: null, sort: null }); } }));
+    return plain ? nothing(kit, S.noItems) : nothing(kit, S.noMatch, ui.button(MARKET.clearFilters, { size: 'sm', onClick: () => clear.click() }));
   }
   function drawPages(page: number, last: number, here: number, total: number): void {
-    const from = (page - 1) * WORKSHOP_PAGE;
+    const from = (page - 1) * pageSize();
     // the ones left out are not in Steam's count
     const parts: HTMLElement[] = [ui.h('span', 'muted', here && query.subscribed !== 'no' ? MARKET.shown(from + 1, from + here, total) : ''), ui.h('span', 'grow')];
     if (last > 1) {
@@ -231,7 +242,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
       if (key === asked) return;
       query = own;
       const named = (own.tag ?? '').split(',');
-      tags = TAG_GROUPS.flatMap((g) => tagsIn(g, named).slice(0, g === 'feature' ? undefined : 1));
+      tags = TAG_GROUPS.flatMap((g) => tagsIn(g, named).slice(0, g === 'character' ? 1 : undefined));
       drawFilters();
       if (asked !== null) scroller.scrollTop = 0;
       asked = key;

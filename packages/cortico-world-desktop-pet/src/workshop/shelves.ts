@@ -72,7 +72,7 @@ export async function discoverShelves(query: (q: WorkshopQuery) => Promise<Works
   let tagged = 0;
   for (const tag of tagsOfDay(now)) {
     if (tagged === TAG_SHELVES) break;
-    const page = await ask({ sort: 'trend', tags: [tag] });
+    const page = await ask({ sort: 'trend', tags: [[tag]] });
     if (page.total > total * TAG_SHARE_MAX) continue;
     const items = fresh(page.items);
     if (items.length < TAG_MIN) continue;

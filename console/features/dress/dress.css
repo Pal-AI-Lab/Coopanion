@@ -36,9 +36,6 @@
 @container sf-discover (max-width:720px){.ws-large .sf-shelf-row{--shelf-cols:3}.ws-small .sf-shelf-row{--shelf-cols:4}.ws-chart .sf-shelf-row{--shelf-cols:2}}
 @container sf-discover (max-width:560px){.ws-large .sf-shelf-row{--shelf-cols:2}.ws-small .sf-shelf-row{--shelf-cols:3}}
 
-/* 全部 */
-.dress-workshop .world-catalog-filters .check{padding:0 10px}
-
 /* An item's page: the market's (.extension-detail-page), with its picture in the icon's place */
 .ws-detail-head{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) auto;gap:24px;align-items:center}
 .ws-detail-img{aspect-ratio:1;border-radius:var(--radius-xl)}

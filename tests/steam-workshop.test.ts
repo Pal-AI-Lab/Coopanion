@@ -51,6 +51,12 @@ const APP = 1234560;
 const ALICE = '76561198000000123';
 const ITEM = '18446744073709551000';
 
+/** The strings Steam is handed in a SteamParamStringArray_t. */
+const readStrings = (list: unknown): unknown => {
+  const { strings, count } = koffi.decode(list as never, steamStruct(koffi, { ...STRUCTS.Strings, strings: 'void *' }) as never) as { strings: unknown; count: number };
+  return koffi.decode(strings as never, koffi.array('char *', count) as never);
+};
+
 /**
  * koffi with a Steam library made of JavaScript functions: every call goes through native memory both ways, with
  * the argument types api.ts declares, as with Steam's own.
@@ -101,16 +107,24 @@ describe('calling the Steam library', () => {
     expect(called.find(([name]) => name.endsWith('SetLanguage'))?.slice(2)).toEqual([9007199254740995n, 'schinese']);
   });
 
+  it('asks for one tag by itself, and for any of several as a group', () => {
+    const groups: unknown[] = [];
+    const { koffi: k, called } = fakeLibrary({
+      SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage: () => 5n,
+      SteamAPI_ISteamUGC_SendQueryUGCRequest: () => 6n,
+      SteamAPI_ISteamUGC_AddRequiredTagGroup: (_s, _h, list) => { groups.push(readStrings(list)); return true; },
+    });
+    openSteam('', APP, k).query({ kind: 'all', order: 3, page: 1, tags: [['Girl'], ['Anime', 'Chibi']], language: 'english' });
+    expect(called.filter(([name]) => name.endsWith('AddRequiredTag')).map((c) => c.at(-1))).toEqual(['Girl']);
+    expect(groups).toEqual([['Anime', 'Chibi']]);
+  });
+
   it('hands over the tags of an upload as one list, and does not upload when Steam refuses a value', () => {
     const tags: unknown[] = [];
     let taken = true;
     const { koffi: k, called } = fakeLibrary({
       SteamAPI_ISteamUGC_StartItemUpdate: () => 5n,
-      SteamAPI_ISteamUGC_SetItemTags: (_s, _h, list) => {
-        const { strings, count } = koffi.decode(list, steamStruct(koffi, { ...STRUCTS.Strings, strings: 'void *' }) as never) as { strings: unknown; count: number };
-        tags.push(koffi.decode(strings as never, koffi.array('char *', count) as never));
-        return true;
-      },
+      SteamAPI_ISteamUGC_SetItemTags: (_s, _h, list) => { tags.push(readStrings(list)); return true; },
       SteamAPI_ISteamUGC_SetItemContent: () => taken,
       SteamAPI_ISteamUGC_SubmitItemUpdate: () => 6n,
     });
@@ -227,7 +241,7 @@ describe('the Workshop over Steam', () => {
   it('asks for items by order, tags and words in the app language, and gives them as the pages have them', async () => {
     const { steam, shop, after } = setUp();
     steam.found = [steamItem('1', { visibility: 3, tags: 'Girl, Anime' }), steamItem('2', { result: 9 }), steamItem('3', { app: 480 })];
-    expect(await after(shop.query({ sort: 'relevance', tags: ['Girl'], text: ' cat ', page: 2 }))).toEqual({
+    expect(await after(shop.query({ sort: 'relevance', tags: [['Girl'], ['Anime', 'Chibi']], text: ' cat ', page: 2 }))).toEqual({
       total: 3,
       items: [{
         id: '1', title: 'Item 1', description: '', author: { id: ALICE, name: `name of ${ALICE}` }, preview: null, screenshots: [], tags: ['Girl', 'Anime'], created: 100_000, updated: 200_000,
@@ -237,7 +251,7 @@ describe('the Workshop over Steam', () => {
     await after(shop.query({ sort: 'relevance' }));
     await after(shop.query({ sort: 'trend', from: 'friends' }));
     expect(steam.asked).toEqual([
-      { kind: 'all', order: 11, page: 2, tags: ['Girl'], text: 'cat', language: 'english' },
+      { kind: 'all', order: 11, page: 2, tags: [['Girl'], ['Anime', 'Chibi']], text: 'cat', language: 'english' },
       { kind: 'all', order: 3, page: 1, tags: [], text: undefined, language: 'english', trendDays: 7 },
       { kind: 'all', order: 4, page: 1, tags: [], text: undefined, language: 'english' },
     ]);
