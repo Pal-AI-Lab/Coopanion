@@ -39,15 +39,20 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     if (error !== null) problem(find(), S.saveFailed(error));
   };
 
-  /** As `outcome`, for a save of the palette: one that failed keeps the colours and the name as an unsaved draft. */
-  const draftOutcome = (find: () => Element | null | undefined): ThemeSaved => {
-    const unsaved = { ...draft }, name = nameInput.value, id = studio.snapshot().scheme.id;
+  /**
+   * As `outcome`, for a save of the palette, which takes the scheme's name and the colours of `sides` out of the drafts: one
+   * that failed puts them back under their own light or dark, apart from what was edited since.
+   */
+  const draftOutcome = (find: () => Element | null | undefined, sides: readonly string[]): ThemeSaved => {
+    const { scheme: { id } } = studio.snapshot(), name = nameInput.value;
+    const unsaved = [[draftKey(), { ...draft }] as const, ...sides.flatMap((key) => (key !== draftKey() && drafts.has(key) ? [[key, drafts.get(key)!] as const] : []))];
+    for (const key of sides) drafts.delete(key);
+    names.delete(id);
     return (error) => {
-      if (error !== null && !signal.aborted && studio.snapshot().scheme.id === id) {
-        draft = unsaved;
-        nameInput.value = name;
-        keepDraft();
-        showDraft();
+      if (error !== null && !signal.aborted) {
+        for (const [key, palette] of unsaved) if (!drafts.has(key)) drafts.set(key, palette);
+        if (!names.has(id)) names.set(id, name);
+        refresh();
       }
       outcome(find)(error);
     };
@@ -58,11 +63,11 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
 
   /** 用户正在调、尚未保存的一份调色板。 */
   let draft: ThemePalette = studio.snapshot().palette;
-  /** Unsaved colours and names by scheme and light or dark: another scheme or mode picked meanwhile does not drop them. */
-  const drafts = new Map<string, { palette: ThemePalette; name: string }>();
+  /** Unsaved colours by scheme and light or dark, and unsaved names by scheme: another scheme or mode picked meanwhile does not drop them. */
+  const drafts = new Map<string, ThemePalette>();
+  const names = new Map<string, string>();
   const draftKey = (snap: ThemeSnapshot = studio.snapshot()) => `${snap.scheme.id}:${snap.appearance}`;
-  const keepDraft = () => { drafts.set(draftKey(), { palette: draft, name: nameInput.value }); };
-  const showDraft = () => { syncPalette(draft); studio.preview(draft); state.textContent = S.previewing; };
+  const bothKeys = (snap: ThemeSnapshot) => [`${snap.scheme.id}:light`, `${snap.scheme.id}:dark`];
 
   // ── 方案卡 ─────────────────────────────────────────────────────────
 
@@ -102,6 +107,11 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   paletteFold.el.classList.add('fold-plain');
   const nameInput = ui.input({ cls: 'mono', placeholder: S.schemeName });
   nameInput.maxLength = 40;
+  nameInput.addEventListener('input', () => {
+    const snap = studio.snapshot();
+    if (nameInput.value === snap.scheme.name) names.delete(snap.scheme.id); else names.set(snap.scheme.id, nameInput.value);
+    showState(snap);
+  }, { signal });
   const paletteBox = ui.h('div', 'theme-palette');
   /** The cell of each colour, showing one. */
   const cells = new Map<string, (hex: string) => void>();
@@ -130,7 +140,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
         el.setAttribute('aria-label', label);
         el.append(colourPicker({
           hex: draft[token.key] ?? '#000000', label, shadeLabel: S.shade, hueLabel: S.hue,
-          onInput: (value) => { draft[token.key] = value; show(value); keepDraft(); studio.preview(draft); state.textContent = S.previewing; },
+          onInput: (value) => { draft[token.key] = value; show(value); drafts.set(draftKey(), draft); studio.preview(draft); state.textContent = S.previewing; },
         }));
         doc.body.append(el);
         pop = { el, cell };
@@ -150,8 +160,12 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   state.classList.add('inline-status');
   state.setAttribute('role', 'status');
 
+  const showState = (snap: ThemeSnapshot) => {
+    state.textContent = drafts.has(draftKey(snap)) || names.has(snap.scheme.id) ? S.previewing : snap.scheme.builtin ? S.builtinHint : S.customHint;
+  };
+
   const resetBtn = ui.button(S.resetPreview, {
-    onClick: () => { drafts.delete(draftKey()); studio.resetPreview(); },
+    onClick: () => { drafts.delete(draftKey()); names.delete(studio.snapshot().scheme.id); studio.resetPreview(); },
   });
   const deleteBtn = ui.button(S.deleteScheme, {
     variant: 'danger',
@@ -163,13 +177,14 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
       studio.removeCurrent(outcome(() => deleteBtn));
     },
   });
+  /** The colours edited in the half that is not shown, which a new scheme takes as well. */
+  const otherDraft = (snap: ThemeSnapshot) => drafts.get(bothKeys(snap).find((key) => key !== draftKey(snap))!);
   const copyBtn = ui.button(S.copyAsNew, {
     onClick: () => {
       const snap = studio.snapshot();
       const base = nameInput.value.trim() || snap.scheme.name;
-      const saved = draftOutcome(() => copyBtn);
-      drafts.delete(draftKey(snap));
-      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, saved);
+      const other = otherDraft(snap);
+      studio.saveAs(base + (snap.scheme.custom ? S.copySuffix : S.customSuffix), draft, draftOutcome(() => copyBtn, bothKeys(snap)), other);
     },
   });
   const saveBtn = ui.button(S.saveScheme, {
@@ -177,12 +192,11 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     onClick: () => {
       const snap = studio.snapshot();
       const raw = nameInput.value.trim();
-      const saved = draftOutcome(() => saveBtn);
-      drafts.delete(draftKey(snap));
       if (snap.scheme.custom) {
-        studio.saveCurrent(raw || snap.scheme.name, draft, saved);
+        studio.saveCurrent(raw || snap.scheme.name, draft, draftOutcome(() => saveBtn, [draftKey(snap)]));
       } else {
-        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, saved);
+        const other = otherDraft(snap);
+        studio.saveAs(raw === snap.scheme.name ? S.customName(raw) : raw, draft, draftOutcome(() => saveBtn, bothKeys(snap)), other);
       }
     },
   });
@@ -230,15 +244,15 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
     closePicker();
     const snap = studio.snapshot();
     draft = snap.palette;
-    nameInput.value = snap.scheme.name;
+    nameInput.value = names.get(snap.scheme.id) ?? snap.scheme.name;
     modes.setValue(snap.mode);
     deleteBtn.classList.toggle('hidden', !snap.scheme.custom);
     saveBtn.textContent = snap.scheme.custom ? S.saveCurrent : S.saveAsCustom;
     renderSchemes(snap);
     syncPalette(snap.palette);
-    state.textContent = snap.scheme.builtin ? S.builtinHint : S.customHint;
     const kept = drafts.get(draftKey(snap));
-    if (kept) { draft = kept.palette; nameInput.value = kept.name; showDraft(); }
+    showState(snap);
+    if (kept) { draft = kept; syncPalette(kept); studio.preview(kept); }
   }
 
   // 预览那一串变化不重画自己:值就是这一页刚写进去的,回填只会打断正在打字的输入框。

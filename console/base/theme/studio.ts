@@ -217,10 +217,9 @@ export class ThemeStudio {
   /**
    * 另存为新的自定义方案并切过去。
    *
-   * **只覆盖当前明暗变体**，另一半从源方案原样拷过来：用户在浅色下调完色，黑夜
-   * 变体不该跟着变成一份浅色配色的暗抄本。
+   * `palette` 只写当前明暗变体；另一半用 `other`（用户也调过的那份），没有就从源方案原样拷过来。
    */
-  saveAs(name: string | null | undefined, palette: ThemePalette, onSaved?: ThemeSaved): string {
+  saveAs(name: string | null | undefined, palette: ThemePalette, onSaved?: ThemeSaved, other?: ThemePalette): string {
     const source = this.currentScheme();
     const appearance = this.appearance;
     const copy: ThemeScheme = {
@@ -231,6 +230,8 @@ export class ThemeStudio {
       custom: true,
     };
     copy.palettes[appearance] = normalizePalette(palette, source.palettes[appearance]);
+    const rest = appearance === 'dark' ? 'light' : 'dark';
+    if (other) copy.palettes[rest] = normalizePalette(other, source.palettes[rest]);
     this.state.custom.push(copy);
     this.state.selectedId = copy.id;
     this.persist(onSaved);
