@@ -23,6 +23,13 @@ const split = (text: string, separator: string): string[] => {
   return [...parts, text.slice(from)];
 };
 const tidy = (text: string): string => text.trim().replace(/\s+/g, ' ').replace(/ ?([,>+~:]) ?/g, (all, c: string) => (c === ':' ? all : c)).replace(/"/g, "'");
+/** A condition however it is spaced. */
+const condition = (head: string): string => head.replace(/\s*([<>=:]+)\s*/g, '$1');
+/** A selector however it is written: `.b.a.a` as `.a.b`, `:is(.a)` as `.a`. */
+const plain = (selector: string): string => tidy(selector).replace(/:is\(([\w.-]+)\)/g, '$1')
+  .replace(/(\.[\w-]+){2,}/g, (classes) => [...new Set(classes.match(/\.[\w-]+/g))].sort().join(''));
+/** `inner` as it reads written out, nested in a rule for `outer`. */
+const nested = (outer: string, inner: string): string => (inner.includes('&') ? inner.replaceAll('&', outer) : `${outer} ${inner}`);
 
 function rulesOf(css: string, file: string): Rule[] {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '));
@@ -49,8 +56,10 @@ function rulesOf(css: string, file: string): Rule[] {
       from = i + 1;
       if (c !== '}') continue;
       const { head, properties, at } = stack.pop()!;
-      const context = stack.map((s) => s.head).join(' / ');
-      if (!head.startsWith('@') && !/@(-\w+-)?keyframes/.test(context) && properties.length) rules.push({ context, selectors: split(head, ',').map(tidy), properties, at });
+      const context = stack.filter((s) => s.head.startsWith('@')).map((s) => condition(s.head)).join(' / ');
+      const selectors = [...stack.filter((s) => !s.head.startsWith('@')).map((s) => s.head), head]
+        .map((one) => split(one, ',').map(tidy)).reduce((outer, inner) => outer.flatMap((o) => inner.map((i) => nested(o, i))));
+      if (!head.startsWith('@') && !/@(-\w+-)?keyframes/.test(context) && properties.length) rules.push({ context, selectors: selectors.map(plain), properties, at });
     }
   }
   return rules;
@@ -66,7 +75,12 @@ const LONGHANDS: Record<string, string[]> = {
   border: SIDES.flatMap((s) => ['width', 'style', 'color'].map((p) => `border-${s}-${p}`)),
   ...Object.fromEntries(SIDES.map((s) => [`border-${s}`, ['width', 'style', 'color'].map((p) => `border-${s}-${p}`)])),
   ...Object.fromEntries(['width', 'style', 'color'].map((p) => [`border-${p}`, SIDES.map((s) => `border-${s}-${p}`)])),
-  background: ['color', 'image', 'position', 'size', 'repeat', 'clip', 'origin', 'attachment'].map((p) => `background-${p}`),
+  background: ['color', 'image', 'position-x', 'position-y', 'size', 'repeat', 'clip', 'origin', 'attachment'].map((p) => `background-${p}`),
+  'background-position': ['background-position-x', 'background-position-y'],
+  'border-inline-start': ['width', 'style', 'color'].map((p) => `border-left-${p}`), 'border-inline-end': ['width', 'style', 'color'].map((p) => `border-right-${p}`),
+  'border-block-start': ['width', 'style', 'color'].map((p) => `border-top-${p}`), 'border-block-end': ['width', 'style', 'color'].map((p) => `border-bottom-${p}`),
+  'border-start-start-radius': ['border-top-left-radius'], 'border-start-end-radius': ['border-top-right-radius'], 'border-end-end-radius': ['border-bottom-right-radius'], 'border-end-start-radius': ['border-bottom-left-radius'],
+  'grid-template': ['grid-template-rows', 'grid-template-columns', 'grid-template-areas'],
   font: ['font-size', 'font-family', 'font-weight', 'font-style', 'line-height'],
   flex: ['flex-grow', 'flex-shrink', 'flex-basis'], gap: ['row-gap', 'column-gap'], overflow: ['overflow-x', 'overflow-y'],
   outline: ['outline-width', 'outline-style', 'outline-color'],
@@ -99,8 +113,8 @@ function covered(rules: Rule[]): string[] {
   for (const rule of rules) for (const selector of new Set(rule.selectors)) for (const property of rule.properties) {
     for (const part of LONGHANDS[property] ?? [property]) {
       const key = `${selector}|${part}`;
-      if (/^@(media|container)/.test(rule.context)) early.set(key, rule);
-      else if (!rule.context && early.has(key)) found.add(`${selector} { ${property} } ${early.get(key)!.at} ${rule.at}`);
+      if (/@(media|container)/.test(rule.context)) early.set(key, rule);
+      else if (early.has(key)) found.add(`${selector} { ${property} } ${early.get(key)!.at} ${rule.at}`);
     }
   }
   return [...found];
@@ -121,8 +135,12 @@ it('finds a property that a selector writes twice, and lets states, other contex
   expect(twice('.a { padding: 1px }\n.b, .a { padding-top: 2px }')).toEqual(['.a { padding-top } a.css:1 a.css:2']);
   expect(twice('.a { color: red } .a:hover { color: blue } @media (width > 1px) { .a { color: green } }')).toEqual([]);
   expect(twice('.a { padding-top: 1px } .a { padding-bottom: 1px }')).toEqual([]);
+  expect(twice('.a.b { color: red } .b.a { color: blue }')).toHaveLength(1);
+  expect(twice('.a { .b { color: red } &:hover { color: red } } .a .b { color: blue }')).toHaveLength(1);
+  expect(twice('@media (width<9px) { .a { color: red } } @media (width < 9px) { .a { color: blue } }')).toHaveLength(1);
   const late = (css: string): string[] => covered(rulesOf(css, 'a.css'));
   expect(late('@media (width < 9px) { .a { gap: 1px } }\n.a { column-gap: 2px }')).toEqual(['.a { column-gap } a.css:1 a.css:2']);
+  expect(late('@media (width < 9px) { .a { gap: 1px } } @supports (gap: 1px) { :is(.a) { gap: 2px } }')).toHaveLength(1);
   expect(late('.a { gap: 2px } @media (width < 9px) { .a { gap: 1px } }')).toEqual([]);
 });
 
@@ -131,6 +149,7 @@ it('each selector writes each property in one place', () => {
   expect(pages.flatMap((files) => writtenTwice(files.flatMap((file) => rulesOf(readFileSync(file, 'utf8'), file))))).toEqual([]);
 });
 
+const PET = 'packages/cortico-world-desktop-pet';
 /** The settings window's sheets in the order scripts/stage.ts loads them, each after what it imports. */
 function inOrder(file: string): string[] {
   const imports = [...readFileSync(file, 'utf8').matchAll(/@import "(\.[^"]+\.css)"/g)].map((m) => posix.join(posix.dirname(file), m[1]!));
@@ -140,7 +159,11 @@ const loaded = [...readFileSync('scripts/stage.ts', 'utf8').match(/\.\.\.(\['sty
 
 it('a rule for a narrow window comes after the general one', () => {
   expect(loaded).toContain('console/companion.css');
-  for (const files of [loaded, ...sheets.map((file) => [file])]) {
+  // the dressing page's, in its own order
+  const dressing = [...readFileSync(`${PET}/web/dress.html`, 'utf8').matchAll(/href="\/web\/([^"]+\.css)"/g)]
+    .flatMap((m) => inOrder(`${PET}/${m[1] === 'dist/dress-dialog.css' ? 'src/webui/dress-dialog.css' : `web/${m[1]}`}`));
+  expect(dressing).toContain(`${PET}/web/dress.css`);
+  for (const files of [loaded, dressing, ...sheets.map((file) => [file])]) {
     expect(covered(files.flatMap((file) => rulesOf(readFileSync(file, 'utf8'), file)))).toEqual([]);
   }
 });

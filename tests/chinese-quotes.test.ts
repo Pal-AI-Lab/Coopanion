@@ -1,4 +1,4 @@
-/** Chinese UI text quotes as its script does (docs/STYLE.md 「文字」): “” in Simplified, 「」 in Traditional. */
+/** Chinese UI text quotes as its script does (docs/STYLE.md 「文字」): “” in Simplified, 「」 in Traditional, never straight ones. */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -22,6 +22,10 @@ it('Simplified Chinese text has no corner brackets', () => {
   const files = tables.filter((file) => !file.includes('zh-Hant'));
   expect(files.length).toBeGreaterThan(10);
   expect(files.flatMap((file) => quoted(file, /[「」『』]/))).toEqual([]);
+});
+
+it('no Chinese text stands between straight quotes', () => {
+  expect(tables.flatMap((file) => quoted(file, /"[^"]*\p{Script=Han}[^"]*"|'[^']*\p{Script=Han}[^']*'/u))).toEqual([]);
 });
 
 it('Traditional Chinese text has no curly double quotes', () => {

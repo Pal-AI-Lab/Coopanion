@@ -15,26 +15,36 @@ const scale = (name: string): Set<number> => {
 const spacing = new Set([0, 1, ...scale('spacing')]), type = scale('type');
 
 const pixels = (value: string): number[] => [...value.matchAll(/(-?\d*\.?\d+)px/gi)].map((m) => Math.abs(Number(m[1])));
+/** A size that follows the text it stands in, and so is on no scale. */
+const relative = (value: string): boolean => /(?<![\w.])-?\d*\.?\d+r?em\b/i.test(value);
 const RULES: Array<{ property: RegExp; off(value: string): boolean }> = [
-  { property: /^(padding|margin|gap|row-gap|column-gap)(-.+)?$/, off: (v) => pixels(v).some((n) => !spacing.has(n)) },
-  { property: /^font(-size)?$/, off: (v) => pixels(v).some((n) => !type.has(n)) },
-  { property: /^border(-[a-z]+)*-radius$/, off: (v) => pixels(v).length > 0 },
-  { property: /^z-index$/, off: (v) => Number(v) >= 20 },
+  { property: /^(padding|margin|gap|row-gap|column-gap)(-.+)?$/, off: (v) => relative(v) || pixels(v).some((n) => !spacing.has(n)) },
+  { property: /^font(-size)?$/, off: (v) => relative(v) || pixels(v).some((n) => !type.has(n)) },
+  { property: /^border(-[a-z]+)*-radius$/, off: (v) => relative(v) || pixels(v).length > 0 },
+  { property: /^z-index$/, off: (v) => (v.match(/\d+/g) ?? []).some((n) => Number(n) >= 20) },
   { property: /^(transition(-duration|-delay)?|animation-duration)$/, off: (v) => /(^|[\s,(])(?!0m?s)\d*\.?\d+m?s\b/.test(v) },
   // a loop keeps its own pace, also where the low level starts it again; what plays once takes a --motion-* time
   { property: /^animation$/, off: (v) => v.split(/,(?![^(]*\))/).some((one) => !/\binfinite\b/.test(one) && /(^|[\s,(])(?!0m?s)\d*\.?\d+m?s\b/.test(one)) },
 ];
 
-/** `property:value` declarations off their scale, by stylesheet: pictures, icons that act once, bubbles' corners, room left for a fixed control. */
+/** `property:value` declarations off their scale, by stylesheet: pictures, icons that act once, bubbles' corners, room left for a fixed control, marks inside a line of text sized by it. */
 const EXCEPTIONS: Record<string, string[]> = {
   'console/advanced/features/extensions/storefront/storefront.css': [
     'animation:sf-note-flash 1200ms var(--motion-out)',
+    'font-size:.72em',
+    'font:.9em/1 ui-monospace,SFMono-Regular,Consolas,monospace',
     'font:700 56px/1 Georgia,serif',
     'gap:52px',
     'margin-bottom:-28px',
+    'margin-left:-1.4em',
+    'margin-left:max(0px,calc((100cqw - 880px) / 2 - var(--sf-back-room)))',
     'margin-top:-17px',
     'margin-top:-30px',
     'margin:1.75px 0',
+    'padding-left:1.4em',
+    'padding:.1em .35em',
+    'padding:0 .12em 0 .04em',
+    'padding:16px 0 0 1.6em',
     'padding:24px calc(var(--world-inset) - 10px) 72px var(--world-inset)',
   ],
   'console/advanced/features/prompts/prompts.css': [
@@ -44,6 +54,7 @@ const EXCEPTIONS: Record<string, string[]> = {
   ],
   'console/companion.css': [
     'margin-left:.5px',
+    'padding-left:1.3em',
     'padding-left:72px',
   ],
   'console/features/chat/chat.css': [
@@ -53,15 +64,21 @@ const EXCEPTIONS: Record<string, string[]> = {
   ],
   'console/features/cost/cost.css': ['border-radius:min(3px, 25%)'],
   'console/features/dress/dress.css': ['margin-inline:-28px'],
+  'console/features/home/home.css': ['border-radius:calc(18px * var(--bubble-size, 1))'],
   'console/styles.css': [
+    'animation-duration:var(--toast-duration, 2000ms) !important',
+    'animation:toast var(--toast-duration, 2000ms) var(--motion-out) forwards',
     'border-radius:14px 4px 14px 14px',
     'border-radius:4px 14px 14px 14px',
+    'border-radius:calc(var(--radius-md) - 2px)',
+    'column-gap:var(--tab-gap, 28px)',
     'font:10px var(--mono)',
     'font:700 10px/1 var(--mono)',
     'margin-bottom:-4.5px',
     'margin-right:-28px',
     'margin-top:-18px',
     'margin-top:-7px',
+    'margin:0 .2em',
     'padding-bottom:154px',
     'padding-right:36px',
     'padding-right:64px',
@@ -83,7 +100,9 @@ const EXCEPTIONS: Record<string, string[]> = {
     'padding:1.25px',
   ],
   'packages/cortico-world-desktop-pet/web/pet.css': [
+    'animation-duration:var(--hold, .5s) !important',
     'animation:dress-wiggle .5s ease-in-out',
+    'animation:hold-ring var(--hold, .5s) linear forwards',
     'animation:ic-beat .9s var(--motion-out)',
     'animation:ic-drift 1200ms ease-in-out',
     'animation:ic-float 900ms ease-in-out',
@@ -93,11 +112,16 @@ const EXCEPTIONS: Record<string, string[]> = {
     'animation:ic-tip .9s ease-in-out',
     'border-radius:0 8px 8px 0',
     'border-radius:8px 0 0 8px',
+    'border-radius:calc(18px * var(--bubble-size, 1))',
     'font:700 8.5px/1.5 ui-monospace,Consolas,monospace',
+    'font:700 calc(11px * var(--bubble-font, 1))/calc(15px * var(--bubble-font, 1)) system-ui,sans-serif',
     'margin-left:-1.5px',
     'margin-left:-11px',
   ],
 };
+
+/** The tokens' values. */
+const values = new Map([...tokens.replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g)].reverse().map((m) => [m[1]!, m[2]!.trim()]));
 
 function offScale(file: string): string[] {
   const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ');
@@ -105,8 +129,8 @@ function offScale(file: string): string[] {
   // a loop keeps its own pace here as well
   const timed = css.replace(/animation-duration:[^;{}]*;(?=[^{}]*animation-iteration-count:\s*infinite)/g, '');
   for (const [, property, value] of timed.matchAll(/(?<=[{;\s])([a-z-]+)\s*:\s*([^;{}]+)/g)) {
-    // what a variable comes to is not a literal of this stylesheet, nor is a size counted from other sizes
-    const literal = value!.replace(/!important/, '').replace(/var\([^()]*\)/g, '').replace(/\b(calc|clamp)\((?:[^()]|\([^()]*\))*\)/g, '').trim();
+    // what a variable comes to is not a literal of this stylesheet; what stands in for one that is not set is, apart from a token's (below)
+    const literal = value!.replace(/!important/, '').replace(/var\((--[\w-]+)(?:,((?:[^()]|\([^()]*\))*))?\)/g, (_, name: string, instead = '') => (values.has(name) ? '' : instead)).trim();
     if (/^\.001ms$/.test(literal)) continue;
     if (RULES.some((rule) => rule.property.test(property!) && rule.off(literal))) found.push(`${property}:${value!.trim().replace(/\s+/g, ' ')}`);
   }
@@ -120,6 +144,19 @@ it('every stylesheet keeps to the scales, apart from the listed exceptions', () 
   expect(sheets.length).toBeGreaterThan(0);
   const off = Object.fromEntries(sheets.map((file) => [file, [...new Set(offScale(file))].sort()]).filter(([, list]) => list!.length));
   expect(off).toEqual(EXCEPTIONS);
+});
+
+it('finds a value off its scale inside calc(), in place of an unset variable and in em', () => {
+  const off = (property: string, value: string) => RULES.some((rule) => rule.property.test(property) && rule.off(value));
+  expect([['padding', 'calc(100% - 13px)'], ['margin', '1.1em'], ['font-size', 'clamp(9px, 1vw, 15px)'], ['border-radius', '.6em'], ['z-index', 'calc(50)']].filter(([p, v]) => !off(p!, v!))).toEqual([]);
+  expect([['padding', 'calc(100% - 12px)'], ['font-size', '13px'], ['z-index', '3']].filter(([p, v]) => off(p!, v!))).toEqual([]);
+});
+
+it('what stands in for a token is the token\'s own value', () => {
+  const bare = (value: string) => value.replace(/\s+/g, '').replace(/\b0\./g, '.');
+  const wrong = sheets.flatMap((file) => [...readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ').matchAll(/var\((--[\w-]+),((?:[^()]|\([^()]*\))*)\)/g)]
+    .filter(([, name, instead]) => values.has(name!) && /^--(radius|z|motion|space)/.test(name!) && bare(values.get(name!)!) !== bare(instead!)).map(([all]) => `${file}: ${all}`));
+  expect(wrong).toEqual([]);
 });
 
 it('the settings window imports every stylesheet of shared/ui, whose own imports it does not load', () => {
