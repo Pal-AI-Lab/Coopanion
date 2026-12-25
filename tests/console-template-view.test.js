@@ -18,8 +18,9 @@ beforeEach(async () => {
     const json = (v, s = 200) => new Response(JSON.stringify(v), { status: s });
     const body = init?.body ? JSON.parse(init.body) : null;
     if (init.method === 'GET') return json({ prompts: docs });
-    const doc = docs.find((d) => d.key === body.key);
+    const doc = docs.find((d) => d.key === body?.key);
     if (path.endsWith('/reset')) { Object.assign(doc, { content: 'own ' + doc.key, revision: 'd', origin: 'module' }); return json({ result: 'x' }); }
+    if (path === '/api/session/reload-prefix') return json({ ok: true });
     posts.push(body);
     if (body.baseRevision !== doc.revision) return json({ error: 'conflict' }, 409);
     Object.assign(doc, { content: body.content, revision: doc.revision + '+' });
@@ -58,4 +59,19 @@ it('a template changed elsewhere is saved over only after asking', async () => {
   await vi.waitFor(() => expect(docs[0].content).toBe('MINE text a'));
   expect(posts.map((p) => p.baseRevision)).toEqual(['1', '1', '2']);
   await vi.waitFor(() => expect(guard()).toBeNull());
+});
+
+it('applying the prompt takes every saved template, so none still says it waits', async () => {
+  type(0, 'ONE '); press(0, COMMON.save); type(1, 'TWO '); press(1, COMMON.save);
+  const says = () => [0, 1].map((i) => card(i).querySelector('.prompt-status').textContent);
+  await vi.waitFor(() => expect(says()).toEqual([S.pendingApply, S.pendingApply]));
+  [...card(0).querySelectorAll('button')].find((b) => b.textContent === S.reloadSession).click();
+  await vi.waitFor(() => expect(says()).toEqual([S.loadedFromDeployment, S.loadedFromDeployment]));
+});
+
+it('a template with Windows line ends is unchanged once its edit is undone', async () => {
+  docs[0].content = 'one\r\ntwo'; await view.load();
+  type(0, 'X'); expect(guard()).toContain('A');
+  press(0, S.undo);
+  expect(guard()).toBeNull();
 });

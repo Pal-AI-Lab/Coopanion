@@ -127,6 +127,8 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
     sheet.el.className += ' prompt-card';
     if (deps.shared?.has(doc.key)) sheet.el.querySelector('h3')!.appendChild(ui.chip(S.syncedChip, 'plain'));
     let revision = doc.revision;
+    // a text field joins lines with \n, whatever the file has
+    doc.content = doc.content.replace(/\r\n?/g, '\n');
     /** World 的环境提示词多说一句此刻读的是哪一层:保存永远落到部署层,包与 World 那两份不动。 */
     const loadedText = (): string => doc.origin === 'deployment'
       ? S.loadedFromDeployment

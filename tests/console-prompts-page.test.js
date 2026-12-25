@@ -417,8 +417,26 @@ it('a template back at its default but not read again is only read when pressed 
   await vi.waitFor(() => expect(document.querySelector('.confirm-card')).not.toBeNull());
   [...document.querySelectorAll('.confirm-card button')].at(-1).click();
   await vi.waitFor(() => expect(document.querySelector('.template-edit .prompt-status').textContent).toBe(S.resetDone));
+  expect(document.querySelector('[role=alert]:not(.hidden)').textContent).toContain(S.resetUnread('offline'));
   unread = false;
   reset().click();
   await vi.waitFor(() => expect(EditorView.findFromDOM(document.querySelector('.template-edit .cm-editor')).state.doc.toString()).toBe('Default'));
   expect(resets).toBe(1);
+});
+
+it('a template changed elsewhere stays unsaved when saving over it is declined, and is replaced after a yes', async () => {
+  const { button, edit } = await mount();
+  edit('Mine ');
+  sources = sources.map((doc) => ({ ...doc, ...(doc.key === 'constitution' ? { content: 'Theirs', revision: '5' } : {}) }));
+  const card = () => document.querySelector('.confirm-card');
+  button(COMMON.save).click();
+  await vi.waitFor(() => expect(card()?.textContent).toContain(S.conflictBody));
+  card().querySelectorAll('button')[0].click();
+  await vi.waitFor(() => expect(button(COMMON.save).disabled).toBe(false));
+  expect(sources[0].content).toBe('Theirs');
+  button(COMMON.save).click();
+  await vi.waitFor(() => expect(card()).not.toBeNull());
+  [...card().querySelectorAll('button')].at(-1).click();
+  await vi.waitFor(() => expect(sources[0].content).toBe('Mine Hello {{fixture.name}}'));
+  expect(writes.at(-1).baseRevision).toBe('5');
 });

@@ -31,6 +31,8 @@ export interface TemplateViewDeps {
   capabilities?: Readonly<Record<string, boolean | undefined>>;
 }
 
+interface TemplateEditor { el: HTMLElement; idle(): void; dispose(): void }
+
 export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   const { ui, signal } = deps;
   const el = ui.h('div', 'template-library');
@@ -40,15 +42,18 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   /** Titles of the templates with unsaved edits. */
   const dirty = new Set<string>();
   /** What the page shows, by template. */
-  const editors = new Map<string, { el: HTMLElement; dispose(): void }>();
+  const editors = new Map<string, TemplateEditor>();
+  /** Templates saved since the conversation last took the prompt, which it takes whole. */
+  const pending = new Set<string>();
 
   deps.lifecycle.own(deps.addLeaveGuard(() => (dirty.size ? S.leaveUnsavedNamed([...dirty].join(S.listSep)) : null)));
   deps.lifecycle.own({ dispose: () => { for (const e of editors.values()) e.dispose(); editors.clear(); } });
 
   const popups = variablePopups(ui, doc, signal);
 
-  /** `pendingApply`: saved since the conversation last took the prompt. */
-  function editorFor(source: PromptDoc, titled: boolean, pendingApply = false): { el: HTMLElement; dispose(): void } {
+  function editorFor(source: PromptDoc, titled: boolean): TemplateEditor {
+    // the editor joins lines with \n, whatever the file has
+    source.content = source.content.replace(/\r\n?/g, '\n');
     const wrap = ui.h('div', 'template-edit');
     if (titled) wrap.append(ui.section(source.title));
     const status = ui.h('span', 'inline-status');
@@ -82,7 +87,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       editor: () => editor, changed, saving: () => saving,
       revert() { popups.close(); editor.restore(new Map([[source.key, source.content]])); },
       save: persist,
-      async applied() { pendingApply = false; return true; },
+      async applied() { pending.clear(); for (const e of editors.values()) e.idle(); return true; },
       idle: () => bar.say(idleText()),
     });
     const toolbar = bar.el;
@@ -96,7 +101,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       if (changed()) dirty.add(source.title); else dirty.delete(source.title);
     }
     /** What the status says while nothing is under way. */
-    const idleText = (): string => changed() ? COMMON.unsaved : restored ? S.resetDone : pendingApply ? S.pendingApply : loadedText();
+    const idleText = (): string => changed() ? COMMON.unsaved : restored ? S.resetDone : pending.has(source.key) ? S.pendingApply : loadedText();
     let frame = 0;
     const schedule = (): void => {
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; position(); });
@@ -149,9 +154,9 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
         revision = out.revision;
         source.origin = 'deployment';
         restored = false;
-        pendingApply = !!deps.capabilities?.sessionControl;
+        if (deps.capabilities?.sessionControl) pending.add(source.key);
         bar.say(idleText());
-        if (!pendingApply) problem(anchor, S.afterReload, 'ok');
+        if (!pending.has(source.key)) problem(anchor, S.afterReload, 'ok');
         return !changed();
       } catch (err) {
         if (isAbort(err)) return false;
@@ -179,7 +184,8 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
         if (!fresh) throw new Error(S.noTemplatesScoped);
         dirty.delete(source.title);
         popups.close();
-        const next = editorFor(fresh, titled, !!deps.capabilities?.sessionControl);
+        if (deps.capabilities?.sessionControl) pending.add(source.key);
+        const next = editorFor(fresh, titled);
         wrap.replaceWith(next.el);
         editors.get(source.key)?.dispose();
         editors.set(source.key, next);
@@ -196,6 +202,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
     column.update(text);
     return {
       el: wrap,
+      idle() { if (!saving) bar.say(idleText()); },
       dispose() { observer.disconnect(); cancelAnimationFrame(frame); editor.dispose(); },
     };
   }
