@@ -40,6 +40,28 @@ describe('hover hints on the pet pages', () => {
     expect(box.hidden).toBe(true);
   });
 
+  it('tells a screen reader a changed title at once, and nothing once it is gone', async () => {
+    const { dress, over } = page();
+    dress.removeAttribute('data-tip'); dress.textContent = 'Export'; dress.title = 'Reading';
+    over(dress);
+    expect(dress.getAttribute('aria-description')).toBe('Reading');
+    dress.title = 'Could not read'; await Promise.resolve();
+    expect(dress.getAttribute('aria-description')).toBe('Could not read');
+    dress.title = ''; await Promise.resolve();
+    expect(dress.hasAttribute('aria-description')).toBe(false);
+  });
+
+  it('names an element that asks for it when the keyboard gets there', () => {
+    const { size, dress, box } = page();
+    dress.dataset.tipFocus = '';
+    size.focus(); vi.advanceTimersByTime(DELAY_MS);
+    expect(box.hidden).toBe(true);
+    dress.focus(); vi.advanceTimersByTime(DELAY_MS);
+    expect(box.textContent).toBe('装扮');
+    dress.blur(); vi.advanceTimersByTime(LEAVE_MS);
+    expect(box.hidden).toBe(true);
+  });
+
   it('shows again once the pointer has left the button and come back', () => {
     const { size, dress, box, over, out } = page();
     over(size);

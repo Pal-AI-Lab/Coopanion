@@ -27,6 +27,18 @@ it('offers selectable text without a second notification when clipboard access f
   expect(document.querySelector('.toast')).toBeNull();
 });
 
+it('a copy button drawn as a picture has its picture back afterwards, also after a second press', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('navigator', { clipboard: { writeText: async () => {} } });
+  const { ui } = setup();
+  const button = ui.copyButton('x'), picture = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  button.replaceChildren(picture); document.body.append(button);
+  button.click(); await vi.advanceTimersByTimeAsync(100);
+  expect(button.contains(picture)).toBe(false);
+  button.click(); await vi.advanceTimersByTimeAsync(2000);
+  expect([...button.childNodes]).toEqual([picture]);
+});
+
 it('does not open manual copy feedback after its page closes while the clipboard request is pending', async () => {
   let reject;
   const pending = new Promise((_, fail) => { reject = fail; });

@@ -5,8 +5,8 @@
  * kept. A title set again later replaces the hint the next time, or at once while it shows. A hint of more than
  * `MAX_LINES` lines is cut where a line ends, with an ellipsis. A press, a key or a scroll hides a hint at once.
  *
- * On an element, `data-tip-side` (`above`, `right`) says where its hint goes, and `data-tip-now` shows it without the
- * wait and for the keyboard's focus too.
+ * On an element, `data-tip-side` (`above`, `right`) says where its hint goes, `data-tip-focus` shows it for the
+ * keyboard's focus too, and `data-tip-now` does that and shows it without the wait.
  */
 import { cssMs } from './motion-frames.js';
 import { placeNear } from './place.js';
@@ -24,17 +24,26 @@ export const tipOf = (label) => label.split('·')[0].trim();
 /** `tipOf` without the note in brackets that closes the label. */
 export const tipWithoutNote = (label) => tipOf(label).replace(/\s*[（(][^（(]*[）)]$/, '');
 
+/** What a title gave an element's name or description for a screen reader, by element; a later title replaces it. */
+const told = new WeakMap();
+
 /** Moves the element's title into `data-tip`, keeping what it told a screen reader; returns the hint. */
 export function takeTitle(el) {
   const title = el.getAttribute('title');
   if (title !== null) {
     el.removeAttribute('title');
+    const before = told.get(el), free = (name) => !el.hasAttribute(name) || (before?.name === name && before.text === el.getAttribute(name));
     if (title) {
       el.dataset.tip = title;
       // A title named an element with nothing else to name it, and described one that had.
-      if (!el.hasAttribute('aria-label') && !el.textContent?.trim()) el.setAttribute('aria-label', title);
-      else if (!el.hasAttribute('aria-description') && el.getAttribute('aria-label') !== title) el.setAttribute('aria-description', title);
-    } else delete el.dataset.tip;
+      const name = free('aria-label') && !el.textContent?.trim() ? 'aria-label'
+        : free('aria-description') && el.getAttribute('aria-label') !== title ? 'aria-description' : null;
+      if (name) el.setAttribute(name, title);
+      told.set(el, { name, text: title });
+    } else {
+      delete el.dataset.tip;
+      if (before?.name === 'aria-description' && free('aria-description')) el.removeAttribute('aria-description');
+    }
   }
   return el.dataset.tip ?? '';
 }
@@ -103,6 +112,11 @@ export function mountHints(doc, { autoClose = false, cutText = false, className 
     current.text = text;
     draw(current);
   }) : null;
+  // a title changed later is told at once, not when the pointer comes again
+  const retold = win.MutationObserver ? new win.MutationObserver((changes) => {
+    for (const { target } of changes) if (told.has(target)) takeTitle(target);
+  }) : null;
+  retold?.observe(doc.documentElement, { attributes: true, attributeFilter: ['title'], subtree: true });
   const hide = (soft) => { win.clearTimeout(timer); current = null; watch?.disconnect(); if (soft) fade(); else shown.hideNow(); };
   const draw = ({ el, text, side }) => {
     fill(box, text);
@@ -136,12 +150,12 @@ export function mountHints(doc, { autoClose = false, cutText = false, className 
   doc.addEventListener('focusin', (e) => {
     if (pressing || !e.target.closest) return;
     const hint = find(e.target);
-    if (hint?.now) enter(hint);
+    if (hint?.now || (hint?.el.hasAttribute('data-tip-focus') && hint.el === e.target)) enter({ ...hint, focus: true });
   }, { signal });
-  doc.addEventListener('focusout', () => { if (current?.now) hide(true); }, { signal });
+  doc.addEventListener('focusout', () => { if (current?.focus) hide(true); }, { signal });
   for (const type of ['pointerdown', 'keydown', 'wheel', 'scroll']) doc.addEventListener(type, () => hide(false), { capture: true, passive: true, signal });
   doc.addEventListener('pointerdown', () => { pressing = true; }, { capture: true, signal });
   for (const type of ['pointerup', 'pointercancel']) doc.addEventListener(type, () => { pressing = false; }, { capture: true, signal });
   win.addEventListener('blur', () => hide(false), { signal });
-  signal?.addEventListener('abort', () => { hide(false); box.remove(); }, { once: true });
+  signal?.addEventListener('abort', () => { hide(false); retold?.disconnect(); box.remove(); }, { once: true });
 }

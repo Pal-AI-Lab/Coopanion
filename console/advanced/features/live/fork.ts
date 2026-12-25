@@ -8,7 +8,7 @@ import type { ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get } from '../../../base/api.ts';
 import { icon } from '../../../base/ui/icons.ts';
-import { listProblem } from '../../../base/ui/problem.ts';
+import { listProblem, readFeedback } from '../../../base/ui/problem.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import type { SessionStat } from './protocol.ts';
 import { S } from './strings.ts';
@@ -106,10 +106,13 @@ export function createForkView(deps: ForkDeps): ForkView {
     back.classList.add('btn-ico');
     back.prepend(icon(bar.ownerDocument, 'chevron-left'));
     bar.append(info, back);
-    return bar;
+    const top = ui.h('div', 'forktop');
+    top.append(bar, reading.el);
+    return top;
   };
 
-  let missed = false;
+  /** Why the last reading failed, under the banner until one succeeds; what was read stays. */
+  const reading = readFeedback(deps.doc, { signal: deps.signal, words: S.forkFetchFailed, retry: () => refresh(false) });
   /** Whether this session's messages were read: what is shown stays when a later reading fails. */
   let read = false;
   const refresh = async (force: boolean): Promise<void> => {
@@ -121,7 +124,7 @@ export function createForkView(deps: ForkDeps): ForkView {
         { signal: deps.signal },
       );
       if (id !== asked) return; // 期间用户又切了,这份回应已经过期
-      missed = false;
+      reading.ok();
       read = true;
       const messages = Array.isArray(data?.messages) ? data.messages : [];
       const revision = messageRevision(messages);
@@ -141,9 +144,7 @@ export function createForkView(deps: ForkDeps): ForkView {
       if (id !== asked) return;
       deps.onError(err);
       if (read) {
-        // what was read stays; the next poll tries again, and one run of failures is said once
-        if (!missed) ui.toast(S.forkFetchFailed(errText(err)), 'bad');
-        missed = true;
+        reading.failed(err);
         // the last reading after the session ended is tried again too
         poll ??= deps.lifecycle.interval(() => void refresh(false), FORK_POLL_MS);
         return;
@@ -169,7 +170,8 @@ export function createForkView(deps: ForkDeps): ForkView {
       id = next;
       label = nextLabel;
       lastRevision = '';
-      read = missed = false;
+      reading.ok();
+      read = false;
       deps.onChange();
       if (next === MAIN_ID) {
         timeline.rebuild(deps.mainMessages(), { head: deps.mainHead?.() ?? null });

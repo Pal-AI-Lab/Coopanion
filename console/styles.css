@@ -244,10 +244,11 @@
   .ctxpanel .cx-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink-dim); line-height: 1.5; }
   .ctxpanel .cx-foot b { color: var(--ink-soft); font-weight: 600; }
 
+  .forktop { position: sticky; top: 0; z-index: 5; margin-bottom: 6px; }
   .forkbanner {
-    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
     background: var(--sheet-3); border: 1px solid color-mix(in srgb, var(--violet) 45%, transparent); border-radius: var(--radius-md);
-    padding: 10px 16px; margin-bottom: 6px; color: var(--violet); font-size: 13px;
+    padding: 10px 16px; color: var(--violet); font-size: 13px;
   }
   .forkbanner b { color: var(--ink); }
   .forkbanner > span > .icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }

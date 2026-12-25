@@ -294,7 +294,7 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       link.addEventListener('click', (ev) => {
         ev.preventDefault();
         const shown = [...row.querySelectorAll('a')];
-        openLightbox(link.ownerDocument, shown.map((a) => ({ src: a.href, alt: a.title })), shown.indexOf(link), signal);
+        openLightbox(link.ownerDocument, shown.map((a) => ({ src: a.href, alt: a.querySelector('img')!.alt })), shown.indexOf(link), signal);
       }, { signal });
       const image = ui.h('img');
       image.alt = ref.fallbackText;

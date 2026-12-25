@@ -933,6 +933,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   /** A name alone is the settings window's common hint (base/ui/hover-hint.ts); with `text` explaining it, the box above, which the pointer can enter. */
   function attachHint(el: HTMLElement, title: string | (() => string), text?: string) {
     if (!text) {
+      el.dataset.tipFocus = '';
       if (typeof title === 'string') el.title = title;
       else el.addEventListener('pointerover', () => { el.title = title(); }, { signal });
       return;
@@ -1037,7 +1038,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const el = ui.h(opts?.onToggle ? 'button' : 'span', 'extension-tag' + (tag.style ? ' is-' + tag.style : '') + (opts?.active ? ' is-active' : ''));
     el.append(opts?.helpMark ? sidebarName(el, tag.label, tag.hint) : ui.h('span', 'extension-tag-name', tag.label));
     // `bareHint`: the hint is the explanation alone, without repeating the tag's name.
-    if (!opts?.helpMark) attachHint(el, opts?.bareHint ? '' : tag.label, opts?.bareHint ? tag.hint || undefined : tag.hint);
+    if (!opts?.helpMark && tag.hint) attachHint(el, opts?.bareHint ? '' : tag.label, tag.hint);
     if (opts?.count !== undefined) el.append(ui.h('span', 'extension-tag-count', String(opts.count)));
     const toggle = opts?.onToggle;
     if (toggle) {
@@ -1798,7 +1799,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       // 署名用 author,悬停 npm 账号;没有 author 时写 `npm@账号`。
       // author 在包文档里,回来之前只写版本。发布者是 GitHub Actions 时改用维护者。
       const byline = ui.h('span', 'extension-card-byline'); let bylineHint = '';
-      attachHint(byline, () => bylineHint);
+      attachHint(byline, () => [byline.scrollWidth > byline.clientWidth ? byline.textContent : '', bylineHint].filter(Boolean).join('\n'));
       const sign = (maintainers: readonly string[] | undefined, author: string | undefined, known: boolean) => {
         const publisher = hit.publisher && hit.publisher !== 'GitHub Actions' ? hit.publisher : undefined;
         const account = hit.maintainers?.[0] ?? publisher ?? maintainers?.[0];

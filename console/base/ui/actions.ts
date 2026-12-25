@@ -12,6 +12,7 @@ import type { OverlayEnv } from './overlay.ts';
 import { drawer } from './overlay.ts';
 import { S } from './strings.ts';
 import { listProblem } from './problem.ts';
+import { icon } from './icons.ts';
 
 /** 临时禁用控件；dispose 恢复各自原值。重复控件只记录第一次的值。 */
 export function disable(els: readonly WebUiDisablable[]): Disposable {
@@ -85,6 +86,8 @@ export function copyButton(
   const o = opts ?? {};
   const label = o.label ?? S.copy;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** What the button shows while no copy was just made: its words, or the picture its page gave it. */
+  let face: Node[] = [];
   env.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   const run = async (): Promise<void> => {
     let value: string;
@@ -98,9 +101,10 @@ export function copyButton(
     const copied = await writeClipboard(env, value);
     if (env.signal.aborted) return;
     if (copied) {
-      control.textContent = o.okText ?? S.copied;
+      if (timer === undefined) face = [...control.childNodes];
       clearTimeout(timer);
-      timer = setTimeout(() => { control.textContent = label; }, 1600);
+      if (control.querySelector('svg')) control.replaceChildren(icon(env.doc, 'check')); else control.textContent = o.okText ?? S.copied;
+      timer = setTimeout(() => { timer = undefined; control.replaceChildren(...face); }, 1600);
       return;
     }
     // 两种复制方式均失败时展示文本，供手动选取。
