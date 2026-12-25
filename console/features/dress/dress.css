@@ -66,10 +66,9 @@
 .ws-tech-frame li{padding:4px 0;overflow-wrap:anywhere}
 
 /* 我发布的 and the publishing form */
-.ws-upload{margin-bottom:20px;padding:12px 16px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--sheet)}
+.ws-upload{margin-bottom:20px}
 .ws-upload[hidden]{display:none}
 .ws-upload .progress{margin:0}
-.ws-total{margin:0;font-size:12px;color:var(--ink-dim)}
 .ws-mine{display:grid;gap:4px}
 .ws-mine>.ws-bone{height:64px;aspect-ratio:auto}
 .ws-mine-row{display:flex;align-items:center;gap:12px;padding:10px 0}

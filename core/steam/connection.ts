@@ -24,7 +24,7 @@ const REASONS: Partial<Record<number, Exclude<keyof SteamText, 'refused'>>> = {
 
 interface Waiting { settle(answer: Answer): void; fail(why: Error): void }
 
-export interface ConnectionOptions {
+interface ConnectionOptions {
   api: SteamApi;
   text(): SteamText;
   log(line: string): void;

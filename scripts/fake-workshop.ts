@@ -9,7 +9,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { FigureWorkshop, WorkshopItem, WorkshopQuery, WorkshopSubscription } from '../packages/cortico-world-desktop-pet/src/workshop/source.ts';
+import { AGREEMENT_URL, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription } from '../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 
 type Skin = Record<string, unknown>;
 const { COO_CSS, PALETTES, mini, normalizeSkin, skinVars, wear } = await import(new URL('../packages/cortico-world-desktop-pet/web/coo/coo.js', import.meta.url).href) as {
@@ -207,7 +207,7 @@ export function createWorkshop(): FigureWorkshop {
         created: old?.created ?? Date.now(), updated: Date.now(), subscribers: old?.subscribers ?? 0, votesUp: 0, votesDown: 0, bytes: null, url: `https://steamcommunity.com/sharedfiles/filedetails/?id=${id}`, visibility: s.visibility,
       };
       if (old) Object.assign(old, next); else { items.push(next); mine.add(id); }
-      return { id, agreementUrl: 'https://steamcommunity.com/sharedfiles/workshoplegalagreement' };
+      return { id, agreementUrl: AGREEMENT_URL };
     },
   };
 }

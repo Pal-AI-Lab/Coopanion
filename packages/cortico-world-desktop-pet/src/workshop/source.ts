@@ -45,6 +45,8 @@ export interface WorkshopQuery {
   page?: number;
 }
 export const WORKSHOP_PAGE = 50;
+/** The terms Steam asks a publisher to accept. */
+export const AGREEMENT_URL = 'https://steamcommunity.com/sharedfiles/workshoplegalagreement';
 
 export interface WorkshopPage { items: WorkshopItem[]; total: number }
 

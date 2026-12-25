@@ -2,11 +2,10 @@
 import type { PackInfo } from '../../../../packages/cortico-world-desktop-pet/src/pack-info.ts';
 import type { WorkshopItem } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import { TAG_GROUPS, tagsIn } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { gallery } from '../../../advanced/features/extensions/gallery.ts';
+import { longText } from '../../../advanced/features/extensions/long-text.ts';
 import { edgeArrows } from '../../../advanced/features/extensions/storefront/edges.ts';
-import { S as MARKET } from '../../../advanced/features/extensions/strings.ts';
-import { fold, motionLevel, resize } from '../../../base/motion.ts';
+import { foldTo, motionLevel, resize } from '../../../base/motion.ts';
 import { icon } from '../../../base/ui/icons.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
@@ -38,7 +37,7 @@ export function detail(kit: Kit, id: string): HTMLElement {
 }
 
 function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
-  const { ui, signal, shop } = kit, doc = ui.h('div').ownerDocument, win = doc.defaultView!;
+  const { ui, signal, shop } = kit, doc = ui.h('div').ownerDocument;
   const head = ui.h('header', 'ws-detail-head extension-page-hero'), text = ui.h('div', 'ws-detail-text');
   const acts = ui.h('div', 'extension-detail-control'), problem = ui.msgline('', true);
   const leave = ui.h('button', 'extension-get extension-erase');
@@ -86,41 +85,23 @@ function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
   }
   tags.append(row);
   edgeArrows(row, tags, signal);
-  const tech = technical(kit, item);
 
-  let failed = false;
-  problem.hidden = true;
   shop.follow(head, () => {
     const at = shop.status.items[item.id];
     leave.hidden = !at;
-    const was = failed;
-    failed = at?.state === 'failed';
-    if (failed) { problem.textContent = S.failed; problem.title = at!.problem ?? ''; }
-    if (failed !== was) { if (head.isConnected) fold(problem, failed); else problem.hidden = !failed; }
+    if (at?.state === 'failed') { problem.textContent = S.failed; problem.title = at.problem ?? ''; }
+    foldTo(problem, at?.state === 'failed');
   });
-  const description = plain(item.description);
+  const description = plain(item.description), about = ui.h('section', 'extension-page-section');
+  about.append(ui.h('h3', 'extension-page-heading', S.description), ...longText(ui, signal, ui.h('p', 'extension-intro ws-description', description)));
   return [
     head,
     ...(row.childElementCount ? [tags] : []),
     strip,
     ...(item.screenshots.length ? [gallery(doc, item.screenshots.map((src) => ({ src, alt: '' })), signal)] : []),
-    ...(description ? [about()] : []),
-    tech,
+    ...(description ? [about] : []),
+    technical(kit, item),
   ];
-
-  /** The description, folded when it is long. */
-  function about(): HTMLElement {
-    const box = ui.h('section', 'extension-page-section'), fold = ui.h('div', 'extension-page-fold'), words = ui.h('p', 'extension-intro ws-description', description);
-    const more = ui.h('button', 'extension-page-more');
-    more.type = 'button'; more.hidden = true;
-    const say = () => { const open = fold.classList.contains('is-open'); more.textContent = open ? MARKET.commentCollapse : MARKET.commentExpand; more.setAttribute('aria-expanded', String(open)); };
-    more.addEventListener('click', () => { resize(words, () => fold.classList.toggle('is-open'), { duration: cssMs(words, '--motion-slow', 280) }); say(); }, { signal });
-    say();
-    fold.append(words);
-    box.append(ui.h('h3', 'extension-page-heading', S.description), fold, more);
-    win.requestAnimationFrame(() => { const long = words.scrollHeight > words.clientHeight + 4; more.hidden = !long; fold.classList.toggle('is-long', long); });
-    return box;
-  }
 }
 
 /** 技术信息: what the pack's own files say, all of it as written; a switch beside the heading picks the part shown. */
@@ -135,10 +116,10 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
   head.append(title);
   box.append(head, body);
   /** What comes in eases the section to its height. */
-  const swap = (change: () => void, ...arriving: HTMLElement[]) => resize(box, change, { duration: cssMs(box, '--motion-slow', 280), arriving });
+  const swap = (change: () => void) => resize(box, change);
   const reading = readFeedback(box.ownerDocument, { signal, retry: () => read() });
   async function read(): Promise<void> {
-    swap(() => body.replaceChildren(ui.placeholder(S.reading)));
+    swap(() => body.replaceChildren(ui.h('p', 'empty-line', S.reading)));
     try {
       const info = await shop.call<PackInfo>('info', { id: item.id });
       if (!signal.aborted) draw(info);
@@ -158,7 +139,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
     const frame = ui.h('div', 'ws-tech-frame');
     const show = (at: number) => parts.forEach(({ el }, i) => { el.hidden = i !== at; });
     const tabs = ui.segmented(parts.map(({ label }, i) => ({ value: String(i), label })), { value: '0', onSelect: (at) => {
-      resize(frame, () => show(+at), { duration: cssMs(frame, '--motion-slow', 280), arriving: [parts[+at]!.el] });
+      resize(frame, () => show(+at));
       tabs.el.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: motionLevel(box.ownerDocument.defaultView) === 'low' ? 'instant' : 'smooth' });
     } });
     // one line whatever the language: longer than the page, it scrolls sideways as the tags do
@@ -171,7 +152,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
     note.title = `${S.techNote} ${S.chars(info.chars)}`;
     note.setAttribute('aria-label', note.title);
     note.hidden = false;
-    swap(() => { head.append(strip); body.replaceChildren(frame); }, strip, frame);
+    swap(() => { head.append(strip); body.replaceChildren(frame); });
   }
   const here = shop.status.items[item.id]?.state === 'ready';
   if (here || (item.bytes !== null && item.bytes <= READ_UNASKED)) void read();

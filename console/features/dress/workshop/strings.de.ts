@@ -76,7 +76,6 @@ export const S: Partial<typeof en> = {
   unsubscribeTitle: (name: string) => `Abo von „${name}“ beenden?`,
   chars: (n: number) => `${n} Zeichen insgesamt`,
   readSize: (of: string) => `Herunterladen und lesen (${of})`,
-  total: (n: number) => `${n} ${n === 1 ? 'Figur' : 'Figuren'}`,
   uploading: (name: string) => `„${name}“ wird hochgeladen`,
   needsAgreement: (name: string) => `„${name}“ ist hochgeladen. Andere sehen es erst, wenn du die Steam-Workshop-Vereinbarung annimmst.`,
   uploadFailed: (name: string) => `„${name}“ wurde nicht veröffentlicht.`,

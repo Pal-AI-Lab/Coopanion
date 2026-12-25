@@ -12,9 +12,9 @@ import { S } from './strings.ts';
 /** `publish` opens the form for a pack; empty for one to be chosen there. */
 export function published(kit: Kit, el: HTMLElement, publish: (pack: string) => void): Listing {
   const { ui, signal, shop, problem } = kit, doc = el.ownerDocument;
-  const upload = ui.h('div', 'ws-upload'), head = ui.h('div', 'rowbar'), total = ui.h('p', 'ws-total grow'), list = ui.h('div', 'ws-mine');
+  const upload = ui.h('div', 'ws-upload'), head = ui.h('div', 'rowbar'), list = ui.h('div', 'ws-mine');
   upload.setAttribute('role', 'status');
-  head.append(total, ui.button(S.publishNew, { variant: 'primary', size: 'sm', onClick: () => publish('') }));
+  head.append(ui.button(S.publishNew, { variant: 'primary', size: 'sm', onClick: () => publish('') }));
   const reading = readFeedback(doc, { signal, body: list, retry: () => read() });
   el.append(upload, head, reading.el, list);
 
@@ -74,7 +74,6 @@ export function published(kit: Kit, el: HTMLElement, publish: (pack: string) => 
     try {
       const [items, packs] = await Promise.all([shop.call<WorkshopItem[]>('mine'), shop.call<PublishPack[]>('publishable')]);
       if (mine !== reads || signal.aborted) return;
-      total.textContent = items.length ? S.total(items.length) : '';
       list.replaceChildren(...items.length ? items.map((item) => row(item, packs.find((p) => p.item === item.id)?.id)) : [nothing(kit, S.nonePublished)]);
       reading.ok();
     } catch (err) { if (mine === reads) reading.failed(err); }

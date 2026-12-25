@@ -9,7 +9,7 @@
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import type { FigureWorkshop, WorkshopItem, WorkshopQuery, WorkshopSubmission, WorkshopSubscription, WorkshopVisibility } from 'cortico-world-desktop-pet';
+import { AGREEMENT_URL, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubmission, type WorkshopSubscription, type WorkshopVisibility } from 'cortico-world-desktop-pet';
 import type { Language } from 'cortico/core/language.ts';
 import { coreText } from '../i18n/index.ts';
 import { openSteam, type SteamApi, type SteamItem, type SteamQuery } from './api.ts';
@@ -30,15 +30,14 @@ const NAMES_MS = 3000, STALLED_MS = 60_000;
 const STEAM_LANGUAGE: Record<Language, string> = {
   zh: 'schinese', 'zh-Hant': 'tchinese', en: 'english', ja: 'japanese', ko: 'koreana', fr: 'french', de: 'german', 'es-419': 'latam', 'pt-BR': 'brazilian', it: 'italian', ru: 'russian',
 };
-const AGREEMENT_URL = 'https://steamcommunity.com/sharedfiles/workshoplegalagreement';
 
 /** How far an upload is, 0–1, by its stage (EItemUpdateStatus) and that stage's bytes: the files are nearly all of it. */
-export function uploadShare({ stage, done, total }: { stage: number; done: number; total: number }): number {
+function uploadShare({ stage, done, total }: { stage: number; done: number; total: number }): number {
   const files = total > 0 ? Math.min(1, done / total) : 0;
   return [0, 0, 0.02, 0.05 + 0.85 * files, 0.92, 0.96][stage] ?? 0;
 }
 
-export interface SteamWorkshopOptions {
+interface SteamWorkshopOptions {
   api: SteamApi;
   appId: number;
   language(): Language;

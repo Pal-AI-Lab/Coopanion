@@ -16,7 +16,7 @@ type KoffiType = ReturnType<Koffi['struct']>;
 const ACCESSORS = { ugc: 'SteamAPI_SteamUGC_v020', user: 'SteamAPI_SteamUser_v023', friends: 'SteamAPI_SteamFriends_v017' };
 
 /** Name → return type and arguments. `@` is the interface pointer, `strings` a SteamParamStringArray_t*, `out` memory the call writes to. */
-export const FUNCTIONS = {
+const FUNCTIONS = {
   SteamAPI_IsSteamRunning: ['bool'],
   SteamAPI_InitFlat: ['int', 'out'],
   SteamAPI_Shutdown: ['void'],

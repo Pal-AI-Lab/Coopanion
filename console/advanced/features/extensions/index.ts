@@ -9,6 +9,7 @@ import { dialogEnvironment, notice } from '../../../base/ui/index.ts';
 import { confirm as confirmDialog, drawer } from '../../../base/ui/overlay.ts';
 import { renderMarkdown } from './markdown.ts';
 import { gallery, takeImages } from './gallery.ts';
+import { longText } from './long-text.ts';
 import type { FeatureContext } from '../feature.ts';
 import { S } from './strings.ts';
 import { catalogCategoryIds, inCatalogCategory, isFunctionTag, type CatalogCategory, type CatalogCategoryEntry } from './catalog.ts';
@@ -2286,15 +2287,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         if (facts) parts.push(facts);
         if (images.length) parts.push(gallery(doc, images, signal));
         const about = ui.h('section', 'extension-page-section extension-page-about');
-        const fold = ui.h('div', 'extension-page-fold'); fold.classList.toggle('is-open', introOpen); fold.append(intro);
-        const more = ui.h('button', 'extension-page-more') as HTMLButtonElement; more.type = 'button'; more.hidden = true;
-        const paintMore = () => { const open = fold.classList.contains('is-open'); more.textContent = open ? S.commentCollapse : S.commentExpand; more.setAttribute('aria-expanded', String(open)); };
-        more.addEventListener('click', () => { resize(intro, () => fold.classList.toggle('is-open'), { duration: cssMs(intro, '--motion-slow', 280) }); paintMore(); }, { signal });
-        paintMore();
-        about.append(ui.h('h3', 'extension-page-heading', S.introduction), fold, more);
+        about.append(ui.h('h3', 'extension-page-heading', S.introduction), ...longText(ui, signal, intro, introOpen));
         parts.push(about);
-        // Long descriptions fold at a fixed height; the switch only shows when there is more.
-        win.requestAnimationFrame(() => { if (!intro.isConnected) return; const long = intro.scrollHeight > intro.clientHeight + 4 || fold.classList.contains('is-open'); more.hidden = !long; fold.classList.toggle('is-long', long); });
         if (side) { side.classList.add('extension-page-section'); parts.push(side); }
         const technical = ui.h('section', 'extension-page-section extension-page-technical');
         // The switch sits right of the heading.

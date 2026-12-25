@@ -13,5 +13,6 @@ export { numberArg, stringArg, type DescribeTool, type PetStatus, type ToolArgs 
 export { waitSeconds } from './cua/cua.ts';
 export { figurePacks, nameIn, type FigureManifest, type FigurePack, type FigurePreset } from './packs.ts';
 export type * from './workshop/source.ts';
+export { AGREEMENT_URL } from './workshop/source.ts';
 export type { ModelLanguage } from './model-text.ts';
 export type { GuideRecord, PetAppAssembly } from './notice.ts';

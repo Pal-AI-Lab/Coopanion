@@ -2,6 +2,7 @@
  * The 形象库 of the dressing page: every installed figure, wherever it came from, to try on with a click, and a page
  * for each with what it is, everything it tells the bot (src/pack-info.ts), and how to take it away.
  */
+import { easeHeight } from './fold.js';
 import { matchesText } from './search.js';
 import { button, node, quietButton, textButton } from './dress-parts.js';
 import { cooPicture } from './dress-slots.js';
@@ -150,13 +151,25 @@ export function createLibrary(page) {
     chips.setAttribute('role', 'group');
     chips.setAttribute('aria-label', t('library.tech'));
     info.told.forEach(({ title }, i) => {
-      const b = textButton('chip', title, () => { told = i; page.redraw(); });
+      const b = textButton('chip', title, () => pick(i));
       b.dataset.key = `told:${i}`;
-      b.setAttribute('aria-pressed', String(told === i));
       chips.append(b);
     });
     const ul = node('ul', 'told');
-    for (const line of info.told[told]?.lines ?? []) ul.append(node('li', '', line));
+    const fill = () => {
+      [...chips.children].forEach((b, i) => b.setAttribute('aria-pressed', String(told === i)));
+      ul.replaceChildren(...(info.told[told]?.lines ?? []).map((line) => node('li', '', line)));
+      ul.scrollTop = 0;
+    };
+    // the frame and the panel around it go to their new heights together
+    const pick = (i) => {
+      const was = ul.offsetHeight;
+      told = i;
+      page.reshape(fill);
+      easeHeight(ul, was);
+      chips.children[i].scrollIntoView({ block: 'nearest', inline: 'center' });
+    };
+    fill();
     box.append(ul);
     return box;
   }

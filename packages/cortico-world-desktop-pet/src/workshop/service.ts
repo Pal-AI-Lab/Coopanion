@@ -25,7 +25,7 @@ const DESCRIPTION_MAX = 8000;
 const COVER_MAX = 1024 * 1024;
 const COVER_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif' };
 
-export interface WorkshopServiceOptions {
+interface WorkshopServiceOptions {
   source: FigureWorkshop;
   /** The packs as the World scans them, those of items not subscribed to included, and why packs did not load. */
   packs(): FigurePack[];

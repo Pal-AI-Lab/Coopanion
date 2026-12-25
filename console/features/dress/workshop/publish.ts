@@ -1,9 +1,9 @@
 /** The publishing form: an imported pack becomes a new Workshop item, or an update of the one it was published as. */
 import type { PublishDraft, PublishPack } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
-import type { WorkshopItem, WorkshopVisibility } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
+import { AGREEMENT_URL, type WorkshopItem, type WorkshopVisibility } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import { TAG_LIMITS, WORKSHOP_TAGS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
 import type { PageContext } from '../../../base/page.ts';
-import { fold, resize } from '../../../base/motion.ts';
+import { foldTo, resize } from '../../../base/motion.ts';
 import { normalizeImage } from '../../../base/ui/images.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
@@ -15,7 +15,6 @@ const VISIBILITIES: readonly WorkshopVisibility[] = ['private', 'unlisted', 'fri
 /** Steam takes a card picture under 1 MB, as PNG, JPEG or GIF. */
 const COVER = { maxEdge: 1280, maxBytes: 1048575 };
 const COVER_TYPES = ['image/png', 'image/jpeg', 'image/gif'];
-const AGREEMENT = 'https://steamcommunity.com/sharedfiles/workshoplegalagreement';
 
 /** `wanted`: the pack to start with, or empty. `sent` is called once an upload has started. */
 export function publishForm(kit: Kit, wanted: string, router: PageContext['router'], sent: () => void): HTMLElement {
@@ -120,16 +119,10 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
     };
 
     const missing = ui.h('p', 'ws-note');
-    missing.hidden = true;
-    let told = '';
     /** The line over the button opens and closes with its words, so the button is not thrown about. */
     const tell = (words: string) => {
-      const was = told;
-      told = words;
-      if (!words) { if (was) fold(missing, false); return; }
-      if (was) { resize(missing, () => { missing.textContent = words; }); return; }
-      missing.textContent = words;
-      if (missing.isConnected) fold(missing, true); else missing.hidden = false;
+      if (words) resize(missing, () => { missing.textContent = words; });
+      foldTo(missing, !!words);
     };
     const send = ui.button(item ? S.sendUpdate : S.send, { variant: 'primary', onClick: () => void submit() });
     /** What is still missing; the World checks again. */
@@ -163,7 +156,7 @@ export function publishForm(kit: Kit, wanted: string, router: PageContext['route
     notes.append(...pack.notes.map((line) => ui.h('li', null, line)));
     const left = ui.h('div', 'ws-form-fields'), right = ui.h('aside', 'ws-form-side'), layout = ui.h('div', 'ws-form-layout');
     const terms = ui.h('p', 'ws-note ws-terms'), link = ui.h('a', null, S.agreement);
-    link.href = AGREEMENT; link.target = '_blank'; link.rel = 'noreferrer';
+    link.href = AGREEMENT_URL; link.target = '_blank'; link.rel = 'noreferrer';
     terms.append(`${S.terms} `, link);
     left.append(
       ui.field(S.pack, which),
