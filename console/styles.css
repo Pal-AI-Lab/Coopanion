@@ -1020,7 +1020,8 @@
 .featureslot-providers > .provider-market:not([hidden]){--world-inset:calc(var(--page-gutter) + 10px + max(0px,(100cqw - var(--content-width)) / 2));display:flex;flex:1;min-height:0;max-width:none;width:calc(min(100%,var(--content-width)) + var(--world-inset));margin-left:max(0px,(100% - var(--content-width)) / 2);margin-right:calc(-1 * var(--world-inset))}
 .extension-catalog-restart{display:flex;align-items:center;gap:12px;flex:none;margin-bottom:12px}
 .extension-catalog-restart:not(:has(.extension-restart:not([hidden]),.msgline:not(:empty))){display:none}
-.connection-hub{display:grid;flex:1;min-height:0;grid-template-columns:minmax(210px,280px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:24px}
+/* the cards and the details beside them start together, 16px under the line, and scroll from there */
+.connection-hub{display:grid;margin-top:16px;flex:1;min-height:0;grid-template-columns:minmax(210px,280px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:24px}
 .connection-index{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;margin-left:-4px}
 /* 4px of room on each side, given back on the left by the column's margin, for a focus ring and a card lifted on hover. */
 .connection-cards{position:relative;overflow-anchor:none;display:grid;align-content:start;grid-auto-rows:max-content;flex:1;min-height:0;gap:12px;padding:4px 4px 32px;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable}
@@ -1125,11 +1126,11 @@
 .featureslot > [tabindex="-1"]:focus { outline:none; }
 .featureslot > .featureintro + * { margin-top:0; }
 .featureslot > .featureintro + .read-feedback:not(:empty), .featureslot > .featureintro + [hidden] + .read-feedback:not(:empty) { margin-top:0; }
-/* 读取失败的说明离标题栏处处 24px；标题栏底下留得少的页(--sf-intro-gap)由说明自己补足 */
-:is(.provider-settings > .extension-list-problem:first-child, .dress-mine > .read-feedback:not(:empty),
-  .sf-stage > .world-list-feedback:not(:empty):not(.world-list-feedback:not(:empty) ~ *),
-  .provider-market .world-catalog > .extension-list-feedback:not(:empty),
-  .sf-stage:not(:has(> .world-list-feedback:not(:empty))) .world-catalog > .extension-list-feedback:not(:empty)) { margin-top:calc(24px - var(--sf-intro-gap)); }
+/* 读取失败的说明离标题栏处处 24px；上面已经留了 16px 的地方只补 8px */
+:is(.provider-settings > .extension-list-problem:first-child,
+  .sf-stage > .world-list-feedback:not(:empty):not(.world-list-feedback:not(:empty) ~ *)) { margin-top:24px; }
+:is(.dress-mine > .read-feedback:not(:empty), .provider-market .world-catalog > .extension-list-feedback:not(:empty),
+  .sf-stage:not(:has(> .world-list-feedback:not(:empty))) .world-catalog > .extension-list-feedback:not(:empty)) { margin-top:8px; }
 /* 面板槽是滚动容器，吸顶元素贴在 padding 内沿，所以上方留白放在第一项的外边距上;World 页模板的工具条贴着栏目条 */
 .panelslot > :is(:first-child, .read-feedback:empty:first-child + *):not(.template-library) { margin-top:24px; }
 .panelslot > .template-library:has(> :is(.placeholder,.read-feedback:not(:empty))) { margin-top:24px; }
@@ -1631,9 +1632,10 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-cart-remove[aria-busy=true]{opacity:.45;pointer-events:none}
 .world-cart-empty{padding:2px 16px 10px 8px}
 :where(:root[data-motion="low"]) {.world-cart-pop{transition:none}}
-.featureslot-world>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + 10px));margin-bottom:16px}
-/* 模型供应商页也放着扩展市场，标题栏底下和 World 页一样留 16px，两个市场的「全部」页对得齐 */
-.featureslot-providers>.featureintro{margin-bottom:16px}
+/* What scrolls under the tab bar's line starts at the line; the 16px to the first item is inside it, so it scrolls away. */
+.featureslot-world>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + 10px));margin-bottom:0}
+/* 模型供应商页也放着扩展市场，和 World 页一样从横线起，两个市场的「全部」页对得齐 */
+.featureslot-providers>.featureintro{margin-bottom:0}
 /* The compact field of the World pages' toolbars, filter row, panels and group names: 32px; its focus is
    every other page's. */
 :is(.world-catalog,.world-library-tools,.world-group-head) :is(input:not([type=checkbox]):not([type=radio]),select){height:32px;min-height:32px;padding-block:0}
@@ -1645,7 +1647,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .featureslot-world>.world-workspace{--world-rail-width:72px;--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));--world-entry-width:100cqw;position:relative;container-type:inline-size;display:block;flex:1;min-height:0;max-width:none;padding:0 var(--world-inset)}
 .world-library{display:flex;flex-direction:column;min-height:0;height:100%;width:100%}
 /* 4px of room on the left (given back by the margin) so a focused field there shows its whole ring. */
-.world-library-list{overflow-anchor:none;flex:1;min-height:0;width:calc(100% + var(--world-inset) + 4px);margin-left:-4px;padding-left:4px;margin-right:calc(-1 * var(--world-inset));padding-right:calc(var(--world-inset) - 10px);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding-bottom:24px}
+.world-library-list{overflow-anchor:none;flex:1;min-height:0;width:calc(100% + var(--world-inset) + 4px);margin-left:-4px;padding-left:4px;margin-right:calc(-1 * var(--world-inset));padding-right:calc(var(--world-inset) - 10px);overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding-top:16px;padding-bottom:24px}
 .world-library-heading{height:auto;margin:2px 0 12px;font:600 16px/1.5 var(--sans);letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .world-pending-list,.world-ready-list{display:flow-root}
 .world-pending-group{width:var(--world-entry-width);padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--line)}
@@ -1744,7 +1746,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-blade-actions .iobtn-power.is-on:hover:not(:disabled){color:var(--on-fill);background:color-mix(in srgb,var(--accent) 80%,var(--ink))}
 .world-blade-actions .iobtn-power:active:not(:disabled){transform:scale(.95)}
 .world-blade-actions .iobtn-power .icon{width:14px;height:14px}
-.world-catalog{display:flex;flex-direction:column;flex:1;height:100%;min-height:0;min-width:0}
+.world-catalog{display:flex;flex-direction:column;flex:1;box-sizing:border-box;height:100%;min-height:0;min-width:0;padding-top:16px}
 .world-catalog>.extension-toolbar{flex:none;gap:8px;margin:0;padding:0 var(--world-inset) 16px 0}
 .world-catalog>.extension-toolbar input[type=search]{flex:1 1 220px;min-width:120px}
 .world-catalog>.extension-toolbar>:is(.world-catalog-query,.world-catalog-actions),.world-catalog-buttons{display:flex;align-items:center;gap:8px;min-width:0}

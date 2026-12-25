@@ -22,12 +22,8 @@
 :root[data-motion="low"]{--sf-sheet-fade:0ms}
 .featureslot.featureslot-world>.featureintro{background:transparent;isolation:isolate;transition:border-bottom-color var(--sf-sheet-fade) var(--motion-out)}
 .featureslot.featureslot-world:not([data-detail]):has(>.sf-glow[data-on][data-hero])>.featureintro{border-bottom-color:transparent}
-/* 有头图时页签栏下面不再空出一条：页头和别的页一样高，头图紧接在页签栏下面(页签文字底下本来就留着 20px) */
-.featureslot.featureslot-world:has(>.sf-glow[data-discover][data-hero])>.featureintro{margin-bottom:0}
-/* 页签栏下面到内容区的距离：World 和模型供应商一般 16px，发现页有头图时是 0。文章和详情页往上补回这段，都从页签栏下沿量起 */
-.featureslot:is(.featureslot-world,.featureslot-providers){--sf-intro-gap:16px}
-.featureslot.featureslot-world:has(>.sf-glow[data-discover][data-hero]){--sf-intro-gap:0px}
-.featureslot:is(.featureslot-world,.featureslot-providers) .sf-reader{top:calc(-1 * var(--sf-intro-gap))}
+/* 有头图时头图紧接在页签栏下面(页签文字底下本来就留着 20px) */
+.featureslot.featureslot-world:has(>.sf-glow[data-discover][data-hero]) .sf-discover{padding-top:0}
 /* 模型供应商的详情页盖在市场区上面 */
 .featureslot-providers>.provider-market{position:relative}
 /* World 自己页面里的扩展详情：接替面板槽的位置、自己滚动，页头和页签留在上面；左右留白和面板内容一样。
@@ -40,10 +36,10 @@
 /* 页面区：每页自己滚动，切走再回来还在原处 */
 .sf-stage{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .sf-stage>.world-list-feedback{flex:none;margin:0 0 12px;padding:0 var(--world-inset)}
-.sf-stage>.world-list-feedback:not(:empty)~.sf-page>*{padding-top:0}
+.sf-stage>.world-list-feedback:not(:empty)~:is(.sf-page,.sf-page>*,.sf-all>.world-catalog){padding-top:0}
 /* 投稿与包里的文字可能有很长的不断行串(网址、包名)：只在一行放不下时才断开，免得把标题和「查看全部」撑出版面 */
 .sf-page,.sf-reader{overflow-wrap:anywhere}
-.sf-page{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:0 calc(var(--world-inset) - 10px) 48px var(--world-inset)}
+.sf-page{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:16px calc(var(--world-inset) - 10px) 48px var(--world-inset)}
 .sf-all{display:flex;flex-direction:column;flex:1;min-height:0;padding-left:var(--world-inset)}
 
 /* 图片和视频：加载完成前是占位底色，加载后淡入 */

@@ -1,5 +1,5 @@
 /* 「装扮」: both tabs fill the page. */
-.featureslot-dress{--sf-intro-gap:16px;scrollbar-gutter:auto;padding:0}
+.featureslot-dress{scrollbar-gutter:auto;padding:0}
 .featureslot-dress>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + 10px));margin-bottom:0}
 .dress-mine,.dress-workshop{--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));display:flex;flex:1;flex-direction:column;max-width:none;padding-top:16px}
 /* 28px wider than the content on both sides, where the page keeps its shelf's arrows (packages/cortico-world-desktop-pet/web/dress.css main) */
