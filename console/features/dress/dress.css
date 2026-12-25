@@ -1,13 +1,13 @@
 /* 「装扮」: both tabs fill the page; the Workshop (workshop/) wears the extension market's looks (storefront.css, console/styles.css). */
 .featureslot-dress{scrollbar-gutter:auto;padding:0}
 .featureslot-dress>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + 10px));margin-bottom:0}
-.dress-mine,.dress-workshop{--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));display:flex;flex:1;flex-direction:column;max-width:none;padding-top:16px}
+.dress-mine,.dress-workshop{--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));display:flex;flex:1;flex-direction:column;max-width:none}
 /* 28px wider than the content on both sides, where the page keeps its shelf's arrows (packages/cortico-world-desktop-pet/web/dress.css main) */
 .companion-dressframe{flex:0 1 clamp(600px,74vh,790px);width:calc(100% + 56px);margin-inline:-28px;min-height:0;border:0;background:transparent}
 .dress-workshop{position:relative;min-height:0;container:console-content/inline-size}
-.dress-workshop>.ws-sheet{top:0}
+.dress-workshop .ws-published{padding-top:24px}
 /* a window too low for the stage, its picker and the shelf scrolls */
-.dress-mine{container:console-content/inline-size;min-height:560px;padding-inline:var(--world-inset);padding-bottom:24px}
+.dress-mine{container:console-content/inline-size;min-height:560px;padding:24px var(--world-inset)}
 
 /* An item: a square picture, as Steam's cards are, over its name and button */
 .ws-card .sf-tile-img{aspect-ratio:1}

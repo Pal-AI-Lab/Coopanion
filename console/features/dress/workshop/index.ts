@@ -52,7 +52,7 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
 
   const stage = ui.h('div', 'sf-stage');
   const boxes: Record<Section, HTMLElement> = {
-    discover: ui.h('div', 'sf-page sf-discover'), all: ui.h('div', 'sf-all world-catalog'), mine: ui.h('div', 'sf-page'),
+    discover: ui.h('div', 'sf-page sf-discover'), all: ui.h('div', 'sf-all world-catalog'), mine: ui.h('div', 'sf-page ws-published'),
   };
   stage.append(...Object.values(boxes));
   box.append(stage);
