@@ -171,7 +171,7 @@ export function renderActivity(deps: ActivityDeps, daily: readonly UsageDailyTok
     const cell = at?.dataset.day ? at : null;
     raise(cell);
     if (!cell) { tip.hide(); return; }
-    const value = Number(cell.dataset.value).toLocaleString(LANGUAGE);
+    const value = consoleFormat.count(Number(cell.dataset.value));
     tip.show(`<div class="tt-h">${cell.dataset.day}</div><div class="tt-tot">${value} ${COMMON.tokens}</div>`, cell.dataset.day!);
     tip.move(ev);
   };

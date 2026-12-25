@@ -278,7 +278,6 @@ export function fmtMetric(v: number, metric: UsageMetric, cur?: string): string 
 /** 纵轴刻度：比读数短一截，不带单位。 */
 export function fmtAxis(v: number, metric: UsageMetric): string {
   if (metric === 'cost') return v.toFixed(2);
-  if (metric === 'calls') return String(Math.round(v));
   return consoleFormat.count(Math.round(v));
 }
 
@@ -419,7 +418,9 @@ export interface ChartOptions {
   sort?: boolean;
 }
 
-const PAD_L = 52;
+/** Room for the vertical scale: at least this, and as much as its longest label takes. */
+const PAD_L_MIN = 52;
+const VLABEL_CH = 8;
 const PAD_R = 8;
 const PAD_B = 26;
 const PAD_T = 12;
@@ -500,8 +501,6 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
   const W = Math.max(240, box.clientWidth || 700);
   const H = CHART_H;
   const chartH = H - PAD_T - PAD_B;
-  const step = (W - PAD_L - PAD_R) / series.length;
-  const bw = Math.max(1, Math.min(40, step * 0.6));
   let max = 0;
   for (const p of series) {
     const t = uMetricVal(p, metric);
@@ -510,24 +509,28 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
   if (!(max > 0)) max = 1;
   // Four intervals need at least one cent each to keep two-decimal labels distinct.
   if (metric === 'cost') max = Math.max(max, 0.04);
+  const scale = [0, 1, 2, 3, 4].map((i) => fmtAxis((max * i) / 4, metric));
+  const padL = Math.max(PAD_L_MIN, Math.ceil(Math.max(...scale.map((l) => l.length)) * VLABEL_CH) + 6);
+  const step = (W - padL - PAD_R) / series.length;
+  const bw = Math.max(1, Math.min(40, step * 0.6));
 
   const svg = mkSvgEl(doc, 'svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
   for (let i = 0; i <= 4; i++) {
     const y = PAD_T + chartH * (1 - i / 4);
     svg.appendChild(mkSvgEl(doc, 'line', {
-      x1: PAD_L, y1: y, x2: W - PAD_R, y2: y, class: 'axis', opacity: i === 0 ? 0.9 : 0.35,
+      x1: padL, y1: y, x2: W - PAD_R, y2: y, class: 'axis', opacity: i === 0 ? 0.9 : 0.35,
     }));
     svg.appendChild(mkSvgEl(doc, 'text', {
-      x: PAD_L - 6, y: y + 3, 'text-anchor': 'end', class: 'vlabel',
-    }, fmtAxis((max * i) / 4, metric)));
+      x: padL - 6, y: y + 3, 'text-anchor': 'end', class: 'vlabel',
+    }, scale[i]!));
   }
 
   const sep = stacked && order.length > 1;
-  const stride = Math.max(1, Math.ceil(series.length / Math.max(1, Math.floor((W - PAD_L - PAD_R) / XLABEL_W))));
+  const stride = Math.max(1, Math.ceil(series.length / Math.max(1, Math.floor((W - padL - PAD_R) / XLABEL_W))));
   // One transparent strip under the bars takes the pointer for the whole plot; the column and the segment
   // under it are worked out from where the pointer is, and the bars take no pointer.
   svg.appendChild(mkSvgEl(doc, 'rect', {
-    x: PAD_L, y: PAD_T, width: series.length * step, height: chartH, fill: 'transparent', class: 'bhit',
+    x: padL, y: PAD_T, width: series.length * step, height: chartH, fill: 'transparent', class: 'bhit',
   }));
   // Bars at least SPOTLIGHT_MIN_PX wide are drawn one group per bar and hovered with the spotlight below;
   // thinner ones, too thin for any motion to show, are one path per segment kind with a band behind the
@@ -550,7 +553,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
     return at;
   };
   series.forEach((p, i) => {
-    const cx = PAD_L + i * step;                       // 列起点
+    const cx = padL + i * step;                       // 列起点
     const bx = cx + (step - bw) / 2;                   // 柱体居中
     if (i % stride === 0) {
       svg.appendChild(mkSvgEl(doc, 'text', {
@@ -615,7 +618,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
     if (i === null || !bar || !column?.length) return;
     const el = mkSvgEl(doc, 'g', {});
     el.appendChild(mkSvgEl(doc, 'rect', {
-      x: PAD_L + i * step + (step - bw) / 2 - .5, y: column.at(-1)!.top - .5, width: bw + 1, height: column[0]!.bottom - column.at(-1)!.top + 1, fill: ground,
+      x: padL + i * step + (step - bw) / 2 - .5, y: column.at(-1)!.top - .5, width: bw + 1, height: column[0]!.bottom - column.at(-1)!.top + 1, fill: ground,
     }));
     const lift = bar.cloneNode(true) as SVGElement;
     el.appendChild(lift);
@@ -639,7 +642,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
     hot = i;
     if (spotlit) { raise(i); return; }
     band.hidden = i === null;
-    if (i !== null) band.style.transform = `translateX(${PAD_L + i * step}px)`;
+    if (i !== null) band.style.transform = `translateX(${padL + i * step}px)`;
   };
   const leave = (): void => { heat(null); tip.hide(); };
   // 监听挂在这棵刚造出来的 svg 上：整棵树下次重画时被丢弃，监听随之消失。
@@ -648,7 +651,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
     const e = ev as MouseEvent;
     if (!(e.target as Element | null)?.classList.contains('bhit')) { leave(); return; }
     const area = svg.getBoundingClientRect();
-    const i = Math.floor((e.clientX - area.left - PAD_L) / step);
+    const i = Math.floor((e.clientX - area.left - padL) / step);
     if (!(i >= 0 && i < series.length)) { leave(); return; }
     const y = e.clientY - area.top;
     // thin bars' segments cannot be pointed at: the column answers for them
