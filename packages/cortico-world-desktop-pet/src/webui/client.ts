@@ -112,18 +112,19 @@ const petPanel: WebUiPanel = {
       card.el.hidden = dress.el.hidden = false;
       reading.ok();
       const w = next.window, running = w?.phase === 'running', failed = w?.phase === 'missing' || w?.phase === 'error';
+      const reason = !next.inWindow && !running && w?.reason ? describeHostReason(petText(ctx.language).windowReason, w.reason) : '';
       if (next.inWindow) winState.set(t.connected, 'on');
       else if (running) winState.set(t.starting, 'busy');
-      else winState.set(failed ? t.cannotOpen : t.notOpen, failed ? 'bad' : 'off');
-      winSide.set(!next.inWindow && !running && w?.reason ? { text: describeHostReason(petText(ctx.language).windowReason, w.reason), tone: failed ? 'bad' : undefined } : '');
+      else winState.set(failed ? t.cannotOpen : t.notOpen, failed ? 'bad' : 'off', failed ? reason : '');
+      winSide.set(failed ? '' : reason);
       btnOpen.hidden = running;
       btnClose.hidden = !running;
       const e = next.electron;
-      const runtime = (words: string, tone: Tone, note: Note = '', side: Note = '') => { runtimeState.set(words, tone); runtimeRow.note(note); runtimeSide.set(side); };
+      const runtime = (words: string, tone: Tone, note: Note = '', side = '', why = '') => { runtimeState.set(words, tone, why); runtimeRow.note(note); runtimeSide.set(side); };
       if (w?.source && w.source !== e.path && e.phase !== 'ready') runtime(t.external, 'on', { text: w.source, clip: true });
       else if (e.phase === 'ready') runtime(t.installed, 'on', { text: e.path, clip: true });
       else if (e.phase === 'working') runtime(t.downloading(progress(ui, e)), 'busy', t.electronSize, e.detail ?? '');
-      else if (e.phase === 'error') runtime(t.installFailed, 'bad', t.electronSize, { text: e.detail ?? '', tone: 'bad' });
+      else if (e.phase === 'error') runtime(t.installFailed, 'bad', t.electronSize, '', e.detail ?? '');
       else runtime(e.supported ? t.notInstalled : t.noBuild, 'off', e.supported ? t.electronSize : '');
       btnInstall.hidden = e.phase === 'ready' || !e.supported;
       btnInstall.disabled = e.phase === 'working';
@@ -236,8 +237,7 @@ const voicePanel: WebUiPanel = {
     const btnStart = ui.button(t.start, { size: 'sm' });
     const btnStop = ui.button(t.stop, { size: 'sm' });
     for (const b of [btnStart, btnStop]) b.classList.add('pet-action');
-    const serverSide = sideNote(ui);
-    serverRow.add(serverState.el, btnStart, btnStop, serverSide.el);
+    serverRow.add(serverState.el, btnStart, btnStop);
 
     const modelRow = settingRow(ui, t.model);
     const modelState = stateTag(ui);
@@ -317,11 +317,10 @@ const voicePanel: WebUiPanel = {
       else if (!sv) serverState.set('—', 'off');
       else if (sv.phase === 'running') serverState.set(t.ready, 'on');
       else if (sv.phase === 'starting') serverState.set(t.starting, 'busy');
-      else if (sv.phase === 'error') serverState.set(t.error, 'bad');
+      else if (sv.phase === 'error') serverState.set(t.error, 'bad', sv.detail ?? '');
       else serverState.set(t.stopped, 'off');
-      serverSide.set(sv?.phase === 'error' ? { text: sv.detail ?? '', tone: 'bad' } : '');
       // where the service is, on hover
-      serverState.el.title = sv && next.serviceEnabled && sv.phase !== 'error' ? sv.url : '';
+      if (!sv || !next.serviceEnabled || sv.phase !== 'error') serverState.el.title = sv && next.serviceEnabled ? sv.url : '';
       const up = next.serviceEnabled && (sv?.phase === 'running' || sv?.phase === 'starting');
       const focused = document.activeElement;
       btnStart.hidden = up;
@@ -335,7 +334,7 @@ const voicePanel: WebUiPanel = {
       // under the row where the model comes from, or once it is here where it is
       modelRow.note(m.phase === 'ready' ? { text: m.path, clip: true } : t.modelSource(ui.fmt.bytes(m.bytes)));
       if (m.phase === 'working') { modelState.set(t.downloading(progress(ui, m)), 'busy'); modelSide.set(m.detail ?? ''); }
-      else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad'); modelSide.set({ text: m.detail ?? '', tone: 'bad' }); }
+      else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad', m.detail ?? ''); modelSide.set(''); }
       else { modelState.set(m.phase === 'ready' ? t.downloaded : t.notDownloaded, m.phase === 'ready' ? 'on' : 'off'); modelSide.set(''); }
       btnInstall.disabled = m.phase === 'working';
       btnInstall.hidden = m.phase === 'ready';
@@ -349,8 +348,8 @@ const voicePanel: WebUiPanel = {
       const input = next.input;
       const micFailed = mic.state !== 'on' && mic.state !== 'off';
       // the choice names a device picked by hand; the default says which one it is
-      micSide.set(micFailed ? { text: [t.micStates[mic.state] ?? mic.state, mic.detail].filter(Boolean).join(' · '), tone: 'bad' }
-        : mic.state === 'on' && !input.deviceId ? mic.detail ?? '' : '');
+      micSide.set(micFailed ? { text: t.micStates[mic.state] ?? mic.state, tone: 'bad' }
+        : mic.state === 'on' && !input.deviceId ? mic.detail ?? '' : '', micFailed ? mic.detail ?? '' : '');
       const devices: Array<[string, string]> = [['', t.defaultDevice], ...input.devices.map((d, i): [string, string] => [d.id, d.label || t.micN(i + 1)])];
       if (input.deviceId && !devices.some(([id]) => id === input.deviceId)) devices.push([input.deviceId, t.missingDevice]);
       fillSelect(deviceSel, devices);
