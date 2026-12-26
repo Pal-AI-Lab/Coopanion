@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   netConnecting: 'Verbindet…',
   netOnline: 'Verbunden',
   todayCost: (amount: string) => `Heute ${amount}`,
-  todayCostTitle: (calls: number) => `${calls} Modellaufrufe heute; öffnet Nutzung und Kosten`,
+  todayCostTitle: (calls: number) => `${calls} Modellaufrufe heute`,
   netOffline: 'Getrennt',
   composerLabel: 'Konsolen-Nachrichteneingabe',
   composerPlaceholder: 'Nachricht eingeben…',
@@ -21,11 +21,11 @@ export const S: Partial<typeof en> = {
   exportConfirmTitle: 'Diagnose exportieren',
   exportConfirmBody: 'Das Paket enthält Gespräche, Prompts, Ereignisse, Tool-Aufrufe, Verbrauch und Laufprotokolle. Secrets in der Konfiguration werden geschwärzt; alles andere wird unverändert geschrieben. Prüfe es vor dem Teilen auf private Informationen.',
   composerFork: 'Du siehst eine Hintergrund-Session; hier gesendete Nachrichten gehen weiterhin an die Haupt-Session',
-  composerNoProvider: 'Kein nutzbarer Anbieter. Richte einen auf der Seite „Modellverbindungen“ ein.',
+  composerNoProvider: "Kein nutzbarer Anbieter. Richte einen auf der Seite „Modellanbieter“ ein.",
   composerQueued: 'Konsolen-Kanal verbindet sich neu; Nachricht eingereiht',
   emptyConnecting: 'Verbinde mit dem Debug-Kanal…',
   ctxTitle: (total: string, max: string | null) =>
-    `Kontext ${total}${max !== null ? ` / ${max}` : ''} tok · für Aufschlüsselung klicken`,
+    `Kontext ${total}${max !== null ? ` / ${max}` : ''} Tokens`,
   ctxWaiting: 'Warte auf Kontextdaten',
   sessionResetNote: 'SESSION gekürzt und neu aufgebaut',
   debugUnavailable: 'Debug-Kanal nicht verfügbar',
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'Cache-Trefferquote aller main-Aufrufe in diesem Lauf',
   chipBatchesPre: 'gesamt ',
   chipBatchesPost: ' Batches',
-  chipPaused: '⏸ Pausiert',
+  chipPaused: 'Pausiert',
   chipBehind: (n: number) => `${n} ausstehend`,
-  chipScheduleBlocked: '◷ Zustellung zurückgehalten',
+  chipScheduleBlocked: 'Zustellung zurückgehalten',
   chipTruncating: 'Kürzung läuft',
   chipOnline: 'online ',
   phaseDelivering: 'Ereignisse werden in den Kontext geschrieben',
@@ -58,11 +58,11 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: 'Haupt-Session',
-  forkViewing: '◉ Hintergrund-Session wird angezeigt ',
+  forkViewing: "Hintergrund-Session wird angezeigt ",
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} Nachr. · ~${tok} tok · ` + (ended ? 'beendet (eingefroren)' : `nicht beendet (Aktualisierung alle ${sec} s)`),
+    ` · ${count} Nachr. · ~${tok} Tokens · ` + (ended ? 'beendet (eingefroren)' : `nicht beendet (Aktualisierung alle ${sec} s)`),
   forkReadOnly: 'Diese Ansicht ist schreibgeschützt; das Eingabefeld sendet weiterhin an die Haupt-Session.',
-  forkBack: '⏎ Zurück zur Haupt-Session',
+  forkBack: 'Zurück zur Haupt-Session',
   forkEmpty: '(Diese Session hat noch keine Nachrichten)',
   forkFetchFailed: (msg: string) => `(Abruf fehlgeschlagen: ${msg})`,
 
@@ -83,7 +83,6 @@ export const S: Partial<typeof en> = {
     `Eingabe ${prompt} / Ausgabe ${completion} / Cache-Treffer ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Nach unten',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} Zeichen`,
   ordinalTitle: (index: number) => `Item #${index} in der Session`,
   userGlyphTitle: 'user-Nachricht',
@@ -101,11 +100,11 @@ export const S: Partial<typeof en> = {
   sessionEmpty: 'Session ist leer',
 
   // context.ts
-  groupPrefix: 'Systempräfix',
+  groupPrefix: 'System-Prompt',
   groupTools: 'Tools',
   groupDialogue: 'Gespräch',
   catOrient: 'ORIENTATION',
-  catConstitution: 'Verfassung CONSTITUTION',
+  catConstitution: 'Identität und Verhalten',
   catEnv: 'Umgebung · World',
   catToolsUsage: 'Hinweise zur Tool-Nutzung',
   catMemory: 'MEMORY',
@@ -126,15 +125,15 @@ export const S: Partial<typeof en> = {
   footSchemaB: 'Tool-Schemas',
   footSchemaPost: ' werden bei jedem Aufruf als tools-Parameter gesendet und getrennt von Nachrichten gezählt.',
   footStrippedPre: 'Etwa ',
-  footStrippedPost: ' tok früherer Denkprozess sind von Anfragen ausgenommen.',
+  footStrippedPost: " Tokens früherer Denkprozesse sind von Anfragen ausgenommen.",
   footHardPre: 'Jenseits von ',
   footHardPost: ' (Eingabelimit des Modells: Kontextfenster minus reservierte Ausgabe) erzwingt der Core eine Übergabe.',
   footSoftPre: 'Weiche Schwelle der Persona: ',
   footSoftPost: (max: string) => `; Phasenbudget ${max}.`,
 
   // onboarding.ts
-  obWho: 'Cortico',
-  obWelcome: 'Willkommen bei Cortico! Richten wir deinen ersten Cortico-Bot ein.',
+  obWho: 'Coopanion',
+  obWelcome: 'Willkommen bei Coopanion! Richten wir deinen ersten Bot ein.',
   obProvider: 'Konfiguriere zuerst einen Modellanbieter:',
   obProviderNone: 'Noch kein nutzbarer Modellanbieter',
   obProviderReady: 'Modellanbieter konfiguriert',

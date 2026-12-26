@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   netConnecting: 'Подключение…',
   netOnline: 'Подключено',
   todayCost: (amount: string) => `Сегодня ${amount}`,
-  todayCostTitle: (calls: number) => `Вызовов модели сегодня: ${calls}; открыть «Расход и стоимость»`,
+  todayCostTitle: (calls: number) => `Вызовов модели сегодня: ${calls}`,
   netOffline: 'Отключено',
   composerLabel: 'Ввод сообщения консоли',
   composerPlaceholder: 'Введите сообщение…',
@@ -21,11 +21,11 @@ export const S: Partial<typeof en> = {
   exportConfirmTitle: 'Экспорт диагностики',
   exportConfirmBody: 'Пакет содержит разговоры, промпты, события, вызовы инструментов, расход и журналы запуска. Секреты в конфигурации скрываются; всё остальное записывается как есть. Перед тем как делиться пакетом, проверьте его на личные данные.',
   composerFork: 'Вы просматриваете фоновую сессию; отправленные здесь сообщения всё равно уходят в основную сессию',
-  composerNoProvider: 'Нет доступного провайдера. Настройте его на странице «Подключения к моделям».',
+  composerNoProvider: "Нет доступного провайдера. Настройте его на странице «Провайдеры моделей».",
   composerQueued: 'Канал консоли переподключается; сообщение поставлено в очередь',
   emptyConnecting: 'Подключение к отладочному каналу…',
   ctxTitle: (total: string, max: string | null) =>
-    `Контекст ${total}${max !== null ? ` / ${max}` : ''} tok · нажмите для разбивки`,
+    `Контекст ${total}${max !== null ? ` / ${max}` : ''} token`,
   ctxWaiting: 'Ожидание данных контекста',
   sessionResetNote: 'SESSION усечена и пересобрана',
   debugUnavailable: 'Отладочный канал недоступен',
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'Доля попаданий в кэш по всем вызовам main за этот запуск',
   chipBatchesPre: 'пакетов: ',
   chipBatchesPost: '',
-  chipPaused: '⏸ Приостановлено',
+  chipPaused: 'Приостановлено',
   chipBehind: (n: number) => `Ожидают доставки: ${n}`,
-  chipScheduleBlocked: '◷ Доставка удерживается',
+  chipScheduleBlocked: 'Доставка удерживается',
   chipTruncating: 'Усечение',
   chipOnline: 'в сети: ',
   phaseDelivering: 'Запись событий в контекст',
@@ -58,11 +58,11 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: 'Основная сессия',
-  forkViewing: '◉ Просмотр фоновой сессии ',
+  forkViewing: "Просмотр фоновой сессии ",
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} сообщ. · ~${tok} tok · ` + (ended ? 'завершена (зафиксирована)' : `не завершена (обновляется каждые ${sec} с)`),
+    ` · ${count} сообщ. · ~${tok} token · ` + (ended ? 'завершена (зафиксирована)' : `не завершена (обновляется каждые ${sec} с)`),
   forkReadOnly: 'Это представление только для чтения; поле ввода по-прежнему отправляет в основную сессию.',
-  forkBack: '⏎ Вернуться к основной сессии',
+  forkBack: 'Вернуться к основной сессии',
   forkEmpty: '(В этой сессии пока нет сообщений)',
   forkFetchFailed: (msg: string) => `(не удалось получить: ${msg})`,
 
@@ -83,7 +83,6 @@ export const S: Partial<typeof en> = {
     `вход ${prompt} / выход ${completion} / попадания в кэш ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Вниз',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} симв.`,
   ordinalTitle: (index: number) => `Элемент № ${index} в сессии`,
   userGlyphTitle: 'сообщение пользователя',
@@ -101,11 +100,11 @@ export const S: Partial<typeof en> = {
   sessionEmpty: 'сессия пуста',
 
   // context.ts
-  groupPrefix: 'Системный префикс',
+  groupPrefix: 'Системный промпт',
   groupTools: 'Инструменты',
   groupDialogue: 'Разговор',
   catOrient: 'ORIENTATION',
-  catConstitution: 'Конституция (CONSTITUTION)',
+  catConstitution: 'Личность и поведение',
   catEnv: 'Окружение · World',
   catToolsUsage: 'Пояснения к инструментам',
   catMemory: 'Память (MEMORY)',
@@ -126,15 +125,15 @@ export const S: Partial<typeof en> = {
   footSchemaB: 'Схемы инструментов',
   footSchemaPost: ' отправляются как параметр tools при каждом вызове и считаются отдельно от сообщений.',
   footStrippedPre: 'Около ',
-  footStrippedPost: ' tok прошлых рассуждений исключено из запросов.',
+  footStrippedPost: " token прошлых рассуждений исключено из запросов.",
   footHardPre: 'При превышении ',
   footHardPost: ' (предел входа модели: окно контекста минус резерв на вывод) core принудительно выполняет передачу контекста.',
-  footSoftPre: 'Мягкий порог Persona: ',
+  footSoftPre: 'Мягкий порог персоны: ',
   footSoftPost: (max: string) => `; бюджет этапа ${max}.`,
 
   // onboarding.ts
-  obWho: 'Cortico',
-  obWelcome: 'Добро пожаловать в Cortico! Давайте настроим ваш первый Cortico Bot.',
+  obWho: 'Coopanion',
+  obWelcome: 'Добро пожаловать в Coopanion! Давайте настроим вашего первого бота.',
   obProvider: 'Сначала настройте провайдера модели:',
   obProviderNone: 'Доступного провайдера модели пока нет',
   obProviderReady: 'Провайдер модели настроен',

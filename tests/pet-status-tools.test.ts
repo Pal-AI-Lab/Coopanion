@@ -12,7 +12,7 @@ describe('the status bubble for each tool', () => {
     ['list_files', {}, { kind: 'browse', text: T.browse, detail: T.memory }],
     ['list_files', { dir: 'memory/notes/' }, { kind: 'browse', text: T.browse, detail: 'notes/' }],
     ['glob_files', { glob_pattern: '*.md', target_directory: 'private' }, { kind: 'browse', text: T.find, detail: '*.md' }],
-    ['grep_files', { pattern: '周末', path: 'private' }, { kind: 'search', text: T.search, detail: '「周末」' }],
+    ['grep_files', { pattern: '周末', path: 'private' }, { kind: 'search', text: T.search, detail: '“周末”' }],
     ['write_file', { path: 'notes/today.md', content: 'private' }, { kind: 'write', text: T.write, detail: 'today.md' }],
     ['edit_file', { path: 'notes/today.md' }, { kind: 'write', text: T.edit, detail: 'today.md' }],
     ['append_file', { path: 'notes/today.md' }, { kind: 'write', text: T.append, detail: 'today.md' }],

@@ -18,6 +18,6 @@ export const cooText: Partial<typeof en> = {
     saveFirst: '저장한 후 로그인할 수 있습니다',
     signOut: '로그아웃',
     failed: (why: string) => `로그인 실패: ${why}`,
-    reasons: { access_denied: '접근이 허용되지 않았습니다', plan_not_granted: '이 계정에서 ChatGPT 요금제 사용이 허용되지 않았습니다', invalid_token_response: '서비스가 응답했지만 응답 형식이 호환되지 않습니다', unsupported_country_region_territory: '현재 지역은 이 서비스를 지원하지 않습니다. 지원 지역: https://developers.openai.com/api/docs/supported-countries', timeout: '브라우저 로그인 시간이 초과되었습니다' },
+    reasons: { account_mismatch: '다른 ChatGPT 계정입니다. 사용하려면 새 공급자를 추가해 로그인하세요', registration_incomplete: 'ChatGPT에서 앱 등록을 마치지 못했습니다. 다시 시도하세요', network_error: 'ChatGPT 로그인 서비스에 연결할 수 없습니다. 네트워크를 확인하세요', discovery_failed: 'ChatGPT 로그인 설정을 읽지 못했습니다. 잠시 후 다시 시도하세요', invalid_id_token: 'ChatGPT가 보낸 신원 정보를 확인하지 못했습니다. 다시 시도하세요', access_denied: '접근이 허용되지 않았습니다', plan_not_granted: '이 계정에서 ChatGPT 요금제 사용이 허용되지 않았습니다', invalid_token_response: '서비스가 응답했지만 응답 형식이 호환되지 않습니다', unsupported_country_region_territory: '현재 지역은 이 서비스를 지원하지 않습니다. 지원 지역: https://developers.openai.com/api/docs/supported-countries', timeout: '브라우저 로그인 시간이 초과되었습니다' },
   },
 };

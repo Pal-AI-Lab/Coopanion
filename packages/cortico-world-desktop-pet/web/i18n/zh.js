@@ -1,7 +1,7 @@
 // 简体中文:桌宠页和装扮页的文字。{name} 是填进去的值。键与 en.js 相同;繁体中文缺的键读这里。
 export default {
   // 桌宠页
-  'pet.title': 'Cortico 桌宠',
+  'pet.title': 'Coopanion 桌宠',
   'bubble.close': '关闭',
   /** 引导等多步对话右上角的关闭按钮 */
   'bubble.skip': '跳过',
@@ -46,9 +46,9 @@ export default {
   'action.voiceOn': '语音输入：已开启（{mode}）· {hint}',
   'action.voiceAlways': '自动收音',
   'action.voiceKey': '按键收音',
-  'action.roam': '走动：{name} · 点击切换为「{next}」',
-  'action.themeDark': '夜间模式：已开启 · 点击关闭',
-  'action.themeLight': '夜间模式：已关闭 · 点击开启',
+  'action.roam': '走动：{name} · 点击切换为“{next}”',
+  'action.themeDark': '深色模式：已开启 · 点击关闭',
+  'action.themeLight': '深色模式：已关闭 · 点击开启',
   'action.soundOn': '音效：已开启 · 点击关闭',
   'action.soundOff': '音效：已关闭 · 点击开启',
   'action.size': '大小：{pct}%',
@@ -69,8 +69,8 @@ export default {
   'menu.resume': '继续',
   'menu.pause': '暂停',
   'menu.settings': '打开设置',
-  'theme.toLight': '切换为白天模式',
-  'theme.toDark': '切换为夜间模式',
+  'theme.toLight': '切换为浅色模式',
+  'theme.toDark': '切换为深色模式',
 
   // 桌宠窗口单独运行时托盘图标的菜单
   'host.show': '显示桌宠',
@@ -82,7 +82,7 @@ export default {
   'figure.notInstalled': '没有装这个形象',
   'figure.failed': '“{name}” 加载失败',
   'figure.slow': '“{name}” 加载时间过长',
-  'figure.imageFailed': '图片没加载出来:{url}',
+  'figure.imageFailed': '图片没加载出来：{url}',
   'figure.notFunction': '{name} 不是函数',
   'figure.missingMethod': '形象没有 {name}',
 
@@ -149,17 +149,17 @@ export default {
   'import.dropOne': '每次只能拖入一个 zip，或拖入文件夹。',
   'import.readFailed': '读取失败',
   // 装扮页:卸载形象包
-  'remove.title': '卸载「{name}」？',
+  'remove.title': '卸载“{name}”？',
   'remove.lead': '这个形象包的文件会被删除，再次使用需要重新导入。桌宠正在使用它时会换回 Coo。',
   'remove.go': '卸载',
   'remove.failed': '卸载失败',
   'looks.save': "收藏形象",
-  'looks.update': "保存对「{name}」的修改",
+  'looks.update': "保存对“{name}”的修改",
   'looks.rename': "重命名",
-  'looks.delete': "取消收藏「{name}」",
+  'looks.delete': "取消收藏“{name}”",
   'looks.unsaved': "未收藏",
   'looks.empty': "当前没有已收藏的形象。",
-  'looks.deleteTitle': "删除收藏「{name}」？",
+  'looks.deleteTitle': "删除收藏“{name}”？",
   'looks.deleteLead': "删除后无法恢复。",
   'looks.deleteGo': "删除",
   'dress.tabDress': '装扮',
@@ -176,7 +176,7 @@ export default {
   'library.all': '全部',
   'library.imported': '导入',
   'library.using': '使用中',
-  'library.details': '「{name}」的详细信息',
+  'library.details': '“{name}”的详细信息',
   'library.none': '没有符合的形象。',
   'library.search': '搜索形象',
   'library.tech': '技术信息',

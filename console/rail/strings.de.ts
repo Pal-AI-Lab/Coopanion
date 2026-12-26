@@ -12,9 +12,7 @@ export const S: Partial<typeof en> = {
   finishing: 'Wird heruntergefahren…',
   shutdownTitle: 'Herunterfahren',
   shutdownBody: 'Der Prozess wird beendet und die Verbindung getrennt.',
-  confirmShutdownTitle: '⚠ Herunterfahren',
-  confirmShutdownAgainTitle: '⚠⚠ Herunterfahren bestätigen?',
-  confirmShutdownAgainBody: 'Lauf stoppen und Prozess beenden?',
+  confirmShutdownTitle: 'Herunterfahren?',
   stepIncomplete: 'unvollständig',
   doneShutdown: 'Heruntergefahren',
   resultLocalIncomplete: 'Lokale Schritte zum Herunterfahren unvollständig',
@@ -24,7 +22,7 @@ export const S: Partial<typeof en> = {
   noReceipt: (msg: string) =>
     `Kein Ergebnis des Herunterfahrens erhalten (${msg}); der Prozess ist möglicherweise beendet.`,
   docTitle: (name: string) => `Einstellungen · ${name}`,
-  renameTitle: 'Zum Umbenennen klicken',
+  renameTitle: 'Umbenennen',
   renameFailed: (msg: string) => `Anzeigename nicht gespeichert: ${msg}`,
   // avatar.ts
   changeAvatar: 'Avatar von Coo ändern',

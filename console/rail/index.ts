@@ -4,11 +4,13 @@
  * run state in words, the avatar and the bot's name). The normal mode shows only the entries marked
  * basic; switching fades the others in or out.
  *
- * Folded, the rail shows icons only and a tooltip names what is under the pointer. At 1000px or less
+ * Folded, the rail shows icons only and a tooltip names what is under the pointer. At 1060px or less
  * it folds when the width crosses the breakpoint; below 720px it opens over the
  * page, with a backdrop that folds it again. Pause and resume, shutting down and renaming go to Core
  * through `/api/run/*` and `/api/config`.
  */
+import { renameIn } from 'cortico-world-desktop-pet/web/rename.js';
+import { errText, isAbort } from '../../shared/ui/errors.ts';
 import type { WebUiMemo, WebUi } from 'cortico/web/shared/client-panel.ts';
 import { actionProblem } from '../base/ui/problem.ts';
 import { get, post, setConfig } from '../base/api.ts';
@@ -24,8 +26,8 @@ import { sidebarBrand } from './brand.ts';
 import { L } from '../strings.ts';
 import { createAvatarControl } from './avatar.ts';
 import { S } from './strings.ts';
-import { fold, motionLevel, slideFrom, steadiest } from '../base/motion.ts';
-import { tween } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { fold, motionLevel, motionTiming, slideFrom, steadiest } from '../base/motion.ts';
+import { cssMs, tween } from 'cortico-world-desktop-pet/web/motion-frames.js';
 
 const COLLAPSED_KEY = 'companion.sidebar.collapsed';
 const DEFAULT_NAME = 'bot';
@@ -146,9 +148,9 @@ export function createRail(deps: RailDeps): Rail {
   /** Pages listed by the last draw; a page new since then arrives with an animation. */
   let listedPages: Set<string> | null = null;
   /** How long a page takes to join or leave the sidebar. */
-  const DEPART_MS = 200, ARRIVE_MS = 220;
+  const JOIN_MS = cssMs(doc.documentElement, '--motion-base', 200);
   /** A page joining or leaving moves with its neighbours: its height, padding, a short slide and the fade together. */
-  const move = (item: HTMLElement, open: boolean, duration: number) => fold(item, open, { duration, easing: 'cubic-bezier(.4, 0, .2, 1)', shift: -8, hide: false, clip: false });
+  const move = (item: HTMLElement, open: boolean, duration: number) => fold(item, open, { duration, shift: -8, hide: false, clip: false });
   let departing: ReturnType<typeof setTimeout> | undefined;
   signal.addEventListener('abort', () => clearTimeout(departing), { once: true });
   /** Pages that leave the sidebar fold away first; the redraw follows. */
@@ -158,11 +160,10 @@ export function createRail(deps: RailDeps): Rail {
     const leaving = entries.filter((entry) => entry.pageId && !next.has(entry.pageId) && !entry.item.hidden && entry.item.isConnected);
     const still = motionLevel(doc.defaultView) === 'low';
     if (!leaving.length || still) { drawNav(groups); return; }
-    for (const { item } of leaving) { item.classList.add('companion-depart'); move(item, false, DEPART_MS); }
-    departing = setTimeout(() => { departing = undefined; drawNav(groups); }, DEPART_MS);
+    for (const { item } of leaving) { item.classList.add('companion-depart'); move(item, false, JOIN_MS); }
+    departing = setTimeout(() => { departing = undefined; drawNav(groups); }, JOIN_MS);
   };
   /** Entries that change places slide from where they were; the ones that moved pass over the rest. */
-  const REORDER_MS = 240;
   const drawNav = (groups: readonly NavGroup[]): void => {
     const before = listedPages;
     const still = motionLevel(doc.defaultView) === 'low';
@@ -205,8 +206,8 @@ export function createRail(deps: RailDeps): Rail {
     if (!arriving && was.size) slide(was);
     if (before && !still) for (const { item, pageId } of entries) if (pageId && !before.has(pageId) && !item.hidden) {
       item.classList.add('companion-arrive');
-      move(item, true, ARRIVE_MS);
-      setTimeout(() => item.classList.remove('companion-arrive'), ARRIVE_MS);
+      move(item, true, JOIN_MS);
+      setTimeout(() => item.classList.remove('companion-arrive'), JOIN_MS);
     }
   };
 
@@ -219,7 +220,7 @@ export function createRail(deps: RailDeps): Rail {
     if (!now.some(({ dy }) => Math.abs(dy) > .5)) return;
     const kept = new Set(steadiest(now.map(({ rank }) => rank)));
     const moved = now.filter(({ dy }) => Math.abs(dy) > .5);
-    const motions = slideFrom(moved.map(({ item, dy }) => [item, 0, dy] as const), { duration: REORDER_MS, easing: 'cubic-bezier(.32, .72, 0, 1)', axis: 'y' });
+    const motions = slideFrom(moved.map(({ item, dy }) => [item, 0, dy] as const), { ...motionTiming(doc.documentElement), axis: 'y' });
     moved.forEach(({ item, rank }, i) => {
       const motion = motions[i];
       if (!motion || kept.has(rank)) return;
@@ -249,7 +250,7 @@ export function createRail(deps: RailDeps): Rail {
   };
 
   /** How long an entry takes to fade in or out when the mode changes (companion.css `.companion-enter`, `.companion-leave`). */
-  const FADE_MS = 200;
+  const FADE_MS = cssMs(doc.documentElement, '--motion-base', 200);
   /** Shows or hides one entry or group; on a mode change it fades, at once otherwise. */
   const showEntry = (x: HTMLElement, show: boolean, animate: boolean): void => {
     x.classList.remove('companion-enter', 'companion-leave');
@@ -367,9 +368,9 @@ export function createRail(deps: RailDeps): Rail {
         paused = out.paused === true;
       })
       .catch((err: unknown) => {
-        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        if (isAbort(err)) return;
         onError(err);
-        problem(run, err instanceof Error ? err.message : String(err));
+        problem(run, errText(err));
       })
       .finally(() => {
         runPending = false;
@@ -388,7 +389,6 @@ export function createRail(deps: RailDeps): Rail {
   shutdown.addEventListener('click', () => void (async () => {
     if (shuttingDown || capabilities.shutdown !== true) return;
     if (!await ui.confirm({ title: S.confirmShutdownTitle, body: S.shutdownBody, danger: true }) || signal.aborted) return;
-    if (!await ui.confirm({ title: S.confirmShutdownAgainTitle, body: S.confirmShutdownAgainBody, danger: true }) || signal.aborted) return;
     shuttingDown = true;
     renderPower();
     shutdown.classList.add('is-working');
@@ -402,7 +402,7 @@ export function createRail(deps: RailDeps): Rail {
       const steps = out?.steps ?? [];
       const localComplete = out?.localComplete ?? steps.every((step) => step.ok);
       const externalUnverified = (out?.externalChecks ?? []).some((check) => check.status !== 'verified-ended');
-      const lines = steps.map((s) => `${s.ok ? '✓' : '✗'} ${s.label} · ${(s.elapsedMs / 1000).toFixed(1)}s${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
+      const lines = steps.map((s) => `${s.label} · ${(s.elapsedMs / 1000).toFixed(1)}s${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
       void notice(ui, {
         title: !localComplete ? S.resultLocalIncomplete
           : externalUnverified ? S.resultExternalUnverified
@@ -410,10 +410,10 @@ export function createRail(deps: RailDeps): Rail {
         body: [out?.result ?? S.resultDefault, '', ...lines].join('\n'),
       });
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return;
+      if (isAbort(err)) return;
       // the process can exit before its answer arrives: the result is unknown, not a failure
       onError(err);
-      problem(shutdown, S.noReceipt(String((err as Error)?.message ?? err)));
+      problem(shutdown, S.noReceipt(errText(err)));
     } finally {
       shutdown.classList.remove('is-working');
       shuttingDown = false;
@@ -429,34 +429,25 @@ export function createRail(deps: RailDeps): Rail {
     avatar.setLabel(shownName);
     doc.title = S.docTitle(shownName);
   };
-  // the name is `displayName` in Core's config; Enter or leaving the box saves it, Escape drops the edit
+  // the name is `displayName` in Core's config
   name.addEventListener('click', () => {
     const field = ui.input({ value: shownName });
     field.className = 'field rail-rename';
     name.replaceWith(field);
-    field.focus();
-    field.select();
-    let done = false;
-    const finish = (save: boolean): void => {
-      if (done) return;
-      done = true;
-      const next = field.value.trim();
-      field.replaceWith(name);
-      if (!save || !next || next === shownName) return;
-      const previous = shownName;
-      setName(next);
-      name.disabled = true;
-      void setConfig('core', { displayName: next }).catch((err) => {
-          if (shownName === next) setName(previous);
-          problem(name, S.renameFailed(String((err as Error)?.message ?? err)));
+    const was = shownName;
+    renameIn(field, {
+      was, signal,
+      close: () => field.replaceWith(name),
+      save: (next) => {
+        setName(next);
+        name.disabled = true;
+        void setConfig('core', { displayName: next }).catch((err) => {
+          if (shownName === next) setName(was);
+          problem(name, S.renameFailed(errText(err)));
           onError(err);
         }).finally(() => { name.disabled = false; });
-    };
-    field.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') finish(true);
-      else if (event.key === 'Escape') finish(false);
-    }, { signal });
-    field.addEventListener('blur', () => finish(true), { signal });
+      },
+    });
   }, { signal });
   onNameSaved(setName, signal);
   void get<{ displayName?: unknown; loop?: { paused?: unknown } } | null>('/api/status', { signal }).then((st) => {
@@ -470,13 +461,8 @@ export function createRail(deps: RailDeps): Rail {
   backdrop.type = 'button';
   backdrop.tabIndex = -1;
   backdrop.setAttribute('aria-label', L.collapseSidebar);
-  const tooltip = ui.h('div', 'companion-sidebar-tooltip');
-  tooltip.setAttribute('aria-hidden', 'true');
-  tooltip.hidden = true;
-  doc.body.append(tooltip);
-  const hideTip = (): void => { tooltip.hidden = true; };
 
-  const compact = win.matchMedia('(max-width: 1000px)');
+  const compact = win.matchMedia('(max-width: 1060px)');
   const narrow = win.matchMedia('(max-width: 720px)');
   let preference = deps.memo.get<unknown>(COLLAPSED_KEY, null) === true;
   let collapsed = false;
@@ -507,7 +493,7 @@ export function createRail(deps: RailDeps): Rail {
     }
     change();
     if (!motion) return;
-    const options: KeyframeAnimationOptions = { duration: 260, easing: 'cubic-bezier(.22, 1, .36, 1)' };
+    const options: KeyframeAnimationOptions = motionTiming(doc.documentElement);
     fading.forEach((x, i) => {
       const now = x.getBoundingClientRect();
       // `translate` applies outside the fade's `scale`, which would otherwise shrink the hold too
@@ -542,7 +528,6 @@ export function createRail(deps: RailDeps): Rail {
     toggle.title = collapsed ? L.expandSidebar : L.collapseSidebar;
     backdrop.hidden = collapsed || !narrow.matches;
     deps.content.inert = !backdrop.hidden;
-    hideTip();
   };
   // a window narrowed or widened past a breakpoint folds or unfolds the rail as a click does
   const resize = (animate = false): void => render(compact.matches || preference, animate);
@@ -557,7 +542,6 @@ export function createRail(deps: RailDeps): Rail {
   backdrop.addEventListener('click', close, { signal });
   doc.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    hideTip();
     if (narrow.matches && !collapsed) close();
   }, { signal });
   nav.addEventListener('click', (event) => {
@@ -566,27 +550,7 @@ export function createRail(deps: RailDeps): Rail {
   compact.addEventListener('change', () => resize(true), { signal });
   narrow.addEventListener('change', () => resize(true), { signal });
 
-  const showTip = (event: Event): void => {
-    const target = (event.target as Element).closest<HTMLElement>('a.navitem, .companion-mode, .rail-action, .rail-avatar');
-    if (!collapsed || !target || target.hidden) return;
-    const label = target.getAttribute('aria-label');
-    if (!label) return;
-    tooltip.textContent = label;
-    tooltip.hidden = false;
-    const rect = target.getBoundingClientRect();
-    tooltip.style.left = `${el.getBoundingClientRect().right + 10}px`;
-    tooltip.style.top = `${Math.max(8, Math.min(win.innerHeight - tooltip.offsetHeight - 8, rect.top + (rect.height - tooltip.offsetHeight) / 2))}px`;
-  };
-  el.addEventListener('pointerover', showTip, { signal });
-  el.addEventListener('focusin', showTip, { signal });
-  el.addEventListener('pointerout', hideTip, { signal });
-  el.addEventListener('focusout', hideTip, { signal });
-  nav.addEventListener('scroll', hideTip, { signal });
-  el.addEventListener('click', hideTip, { signal });
-  win.addEventListener('resize', hideTip, { signal });
-
   signal.addEventListener('abort', () => {
-    tooltip.remove();
     backdrop.remove();
     deps.content.inert = false;
   }, { once: true });

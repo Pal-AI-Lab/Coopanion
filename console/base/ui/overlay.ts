@@ -87,7 +87,8 @@ export function confirm(
     };
 
     const doc = env.doc;
-    const { body } = modalCard(env, modal, opts.title, true);
+    const { head, body } = modalCard(env, modal, opts.title, true);
+    if (opts.danger) { const mark = icon(doc, 'warning'); mark.classList.add('modal-warning'); head.prepend(mark); }
     if (typeof opts.body === 'string') body.appendChild(h(doc, 'div', null, opts.body));
     else if (opts.body) body.appendChild(opts.body);
 
@@ -127,19 +128,6 @@ export function busy(env: OverlayEnv, title: string, text?: string): Disposable 
   return layer;
 }
 
-/** 遮罩上居中一张图；点图或遮罩、按 Esc 都关闭。 */
-export function lightbox(env: OverlayEnv, src: string, alt = ''): Disposable {
-  if (env.signal.aborted) return noopDisposable;
-  const modal = openModal(env, () => {});
-  modal.el.className = 'modal lightbox';
-  const image = h(env.doc, 'img', 'lightbox-image');
-  image.alt = alt;
-  image.src = src;
-  modal.el.appendChild(image);
-  modal.el.addEventListener('click', () => modal.close(), { signal: modal.signal });
-  return modal;
-}
-
 /** 可关闭的抽屉；字符串正文显示为 pre.mono，节点正文直接挂入 modalbody。 */
 export function drawer(env: OverlayEnv, title: string, body: string | HTMLElement, opener?: HTMLElement): Disposable {
   if (env.signal.aborted) return noopDisposable;
@@ -147,7 +135,11 @@ export function drawer(env: OverlayEnv, title: string, body: string | HTMLElemen
   const modal = openModal(env, () => { if (!env.signal.aborted) opener?.focus({ preventScroll: true }); });
   modal.el.setAttribute('aria-label', title);
   const { head, body: bodyEl } = modalCard(env, modal, title);
-  const close = button(doc, modal.signal, S.close, { size: 'sm', onClick: () => modal.close() });
+  const close = button(doc, modal.signal, '', { size: 'sm', onClick: () => modal.close() });
+  close.classList.add('extension-icon-button');
+  close.title = S.close;
+  close.setAttribute('aria-label', S.close);
+  close.append(icon(doc, 'close'));
   head.append(close);
   bodyEl.appendChild(typeof body === 'string' ? h(doc, 'pre', 'mono', body) : body);
   if (opener) close.focus({ preventScroll: true });

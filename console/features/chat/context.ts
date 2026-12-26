@@ -3,10 +3,9 @@
  * conversation is tidied up (Core's context handoff), read from `/api/status`. Hovering or focusing
  * it shows the reading; during a handoff it spins.
  */
+import { consoleFormat, dateTime } from '../../base/ui/format.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
-import { LANGUAGE } from '../../base/language.ts';
 import { S } from './strings.ts';
-import { hideTip, showTip } from '../../base/ui/tip.ts';
 
 /** The fields of `/api/status` the ring reads: Core's loop, and the Persona's context config at the top level. */
 export interface ContextStatus {
@@ -46,43 +45,20 @@ export function contextGauge(st: ContextStatus | null): ContextGauge | null {
   return { tokens, handoffAt: limits.length ? Math.min(...limits) : null, lastAt: typeof lastAt === 'string' ? lastAt : null };
 }
 
-/** 41_234 → `41k`. */
-const rough = (n: number): string => (n < 1000 ? String(Math.round(n)) : `${Math.round(n / 1000)}k`);
-
-const when = (iso: string): string =>
-  new Date(iso).toLocaleString(LANGUAGE, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-
 export interface ContextRing {
   readonly el: HTMLElement;
   /** Draws a reading; `busy` while a handoff runs. Hidden until there is something to show. */
   paint(gauge: ContextGauge | null, busy: boolean): void;
 }
 
-/** The ring and its tooltip; the tooltip goes into `host` and leaves with it. */
-export function contextRing(ui: WebUi, host: HTMLElement, signal: AbortSignal): ContextRing {
-  const doc = host.ownerDocument;
+export function contextRing(ui: WebUi): ContextRing {
   const el = ui.h('span', 'chat-ctx');
   el.tabIndex = 0;
   el.setAttribute('role', 'img');
   el.append(ui.h('i'));
-  const tip = ui.h('div', 'u-tip chat-ctx-tip hidden');
-  tip.setAttribute('role', 'tooltip');
-  host.append(tip);
-
-  let shown = false;
-  // above the ring, centred on it, kept inside the window
-  const place = (): void => {
-    const r = el.getBoundingClientRect();
-    const t = tip.getBoundingClientRect();
-    const width = doc.documentElement.clientWidth;
-    tip.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - t.width / 2, width - t.width - 8))}px`;
-    tip.style.top = `${Math.max(8, r.top - t.height - 8)}px`;
-  };
-  const show = (): void => { shown = true; showTip(tip); place(); };
-  const hide = (): void => { shown = false; hideTip(tip); };
-  for (const [type, fn] of [['pointerenter', show], ['focus', show], ['pointerleave', hide], ['blur', hide]] as const) {
-    el.addEventListener(type, fn, { signal });
-  }
+  // its hint, above it, at once and for the keyboard too (base/ui/hover-hint.ts)
+  el.dataset.tipSide = 'above';
+  el.dataset.tipNow = '';
 
   return {
     el,
@@ -94,12 +70,11 @@ export function contextRing(ui: WebUi, host: HTMLElement, signal: AbortSignal): 
       el.style.setProperty('--fill', `${(share * 100).toFixed(1)}%`);
       const lines = busy ? [S.handoff]
         : !gauge ? []
-          : limit ? [S.contextUsed(rough(gauge.tokens), rough(limit)), S.contextLimit(rough(limit))]
-            : [S.contextTokens(rough(gauge.tokens))];
-      if (gauge?.lastAt) lines.push(S.contextLast(when(gauge.lastAt)));
-      tip.replaceChildren(...lines.map((line, i) => ui.h(i === 0 ? 'b' : 'span', null, line)));
+          : limit ? [S.contextUsed(consoleFormat.count(gauge.tokens), consoleFormat.count(limit)), S.contextLimit(consoleFormat.count(limit))]
+            : [S.contextTokens(consoleFormat.count(gauge.tokens))];
+      if (gauge?.lastAt) lines.push(S.contextLast(dateTime(gauge.lastAt)));
+      el.dataset.tip = lines.join('\n');
       el.setAttribute('aria-label', lines.join(' · '));
-      if (shown) place();
     },
   };
 }

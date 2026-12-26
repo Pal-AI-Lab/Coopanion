@@ -6,7 +6,8 @@ export type Detail = ReturnType<ProviderHubApi['detail']>;
 export type Module = ReturnType<ProviderHubApi['moduleList']>[number];
 export interface Editing {
   original: string | null;
-  copyFrom?: { name: string; revision: string };
+  /** The connection a copy takes its key from; `keyed` when that has one. */
+  copyFrom?: { name: string; revision: string; keyed?: boolean };
   name: string;
   entry: Detail['entry'];
   revision?: string;

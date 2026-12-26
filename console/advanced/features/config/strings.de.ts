@@ -1,7 +1,6 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  loading: 'Lädt…',
   optionCurrent: '(aktuell)',
   ownerPersona: 'Persona',
   chooseFile: 'Datei wählen',
@@ -11,10 +10,8 @@ export const S: Partial<typeof en> = {
   on: 'An',
   autoSaves: 'Änderungen werden automatisch gespeichert.',
   saved: 'Gespeichert.',
-  unsaved: '● Ungespeichert',
   worldRestartPending: 'Einige Änderungen wirken erst nach dem Neustart der World.',
   leaveBlank: 'Leer lassen',
-  saving: 'Speichert…',
   saveFailed: (err: string) => 'Fehlgeschlagen: ' + err,
   emptyDefault: 'Keine Konfigurationsfelder auf dieser Seite.',
   noSchema: 'Keine Konfigurationsfelder angegeben.',

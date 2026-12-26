@@ -37,7 +37,7 @@ export interface SettingChange {
 
 const zh = {
   roam: { free: '常走动', calm: '多待着', off: '不乱动' } as Record<string, string>,
-  theme: { dark: '夜间(浅色身体)', light: '白天(深色身体)' } as Record<string, string>,
+  theme: { dark: '深色模式(浅色身体)', light: '浅色模式(深色身体)' } as Record<string, string>,
   pick: (axis: string, option: string) => `${axis}:${option}`,
   picks: (words: string[]) => words.join(','),
   badFigure: (ids: string[], got: string) => `figure 应为 ${ids.join('、')} 之一,收到 ${got}`,
@@ -74,7 +74,7 @@ const zh = {
 
 const en: typeof zh = {
   roam: { free: 'free', calm: 'calm', off: 'off' },
-  theme: { dark: 'night (light body)', light: 'day (dark body)' },
+  theme: { dark: 'dark (light body)', light: 'light (dark body)' },
   pick: (axis, option) => `${axis}: ${option}`,
   picks: (words) => words.join(', '),
   badFigure: (ids, got) => `figure must be one of ${ids.join(', ')}; got ${got}`,

@@ -2,6 +2,7 @@
  * WebUiFormat 提供不依赖 DOM 的纯格式化函数，供各控制台面板使用统一显示口径。
  */
 
+import { LANGUAGE } from '../language.ts';
 import type { WebUiFormat } from 'cortico/web/shared/client-panel.ts';
 
 /** 补零到两位。`4` → `04` */
@@ -43,21 +44,32 @@ export function formatMoney(n: number | null | undefined, currency?: string, dec
   return sign + (symbol === code ? code + ' ' : symbol) + digits;
 }
 
+export const DAY_MS = 86_400_000;
+/** The start of a `YYYY-MM-DD` day, in UTC; `dayAt` is the way back. */
+export const dayStart = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+export const dayAt = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/** `2026-12-19` as the language writes a day (12/19/2026, 19.12.2026); without its year, 12/19. '—' for no day. */
+export function calendarDay(day: string, year = true): string {
+  const at = dayStart(day);
+  if (Number.isNaN(at)) return '—';
+  return new Intl.DateTimeFormat(LANGUAGE, { month: 'numeric', day: 'numeric', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(at);
+}
+
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB'];
+
 export const consoleFormat: WebUiFormat = {
   /** **满 10000 才转 k**（9999 仍是 9999，不是 10.0k） */
   count(n) {
     return n == null ? '—' : n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n);
   },
 
-  /** null 给空串（不是 `—`），单位是 1024 进制的 `B/K/M` */
+  /** `1.2 MB`，1024 进制；null 给空串（不是 `—`） */
   bytes(n) {
-    return n == null
-      ? ''
-      : n < 1024
-        ? n + 'B'
-        : n < 1048576
-          ? (n / 1024).toFixed(1) + 'K'
-          : (n / 1048576).toFixed(1) + 'M';
+    if (n == null) return '';
+    let size = n, unit = 0;
+    while (size >= 1024 && unit < BYTE_UNITS.length - 1) { size /= 1024; unit++; }
+    return `${unit ? size.toFixed(1) : size} ${BYTE_UNITS[unit]}`;
   },
 
   /** `0.42` → `42%`，四舍五入到整数 */
@@ -99,3 +111,16 @@ export const consoleFormat: WebUiFormat = {
     return Math.floor(t / 3_600_000) + 'h ' + pad2(Math.floor((t % 3_600_000) / 60_000)) + 'm';
   },
 };
+
+/** A moment on this computer's clock, in the window's language: the day and the minute, with the year when `year`; seconds when there are some and `year`. */
+export function dateTime(at: Date | string | number, opts: { year?: boolean } = {}): string {
+  const date = new Date(at);
+  return date.toLocaleString(LANGUAGE, {
+    ...(opts.year ? { year: 'numeric' } : {}), month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    ...(opts.year && date.getSeconds() ? { second: '2-digit' } : {}),
+  });
+}
+
+/** The time of day of a moment on this computer's clock, to the second. */
+export const timeOfDay = (at: Date | string | number): string =>
+  new Date(at).toLocaleTimeString(LANGUAGE, { hour: '2-digit', minute: '2-digit', second: '2-digit' });

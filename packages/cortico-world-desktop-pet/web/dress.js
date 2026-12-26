@@ -28,14 +28,15 @@ import { createFavourites } from './dress-looks.js';
 import { button, node, quietButton, textButton } from './dress-parts.js';
 import { createSlots } from './dress-slots.js';
 import { randomSkin, wearPack } from './picks.js';
-import { SIZE, scaleSlider } from './scale-slider.js';
+import { SIZE, valueSlider } from './scale-slider.js';
+import { strip, wheelTurns } from './strip.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
 import { HALO_STRENGTH, announcePainted, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
 import { bindAppearance, hostDressDialogs } from './appearance.js';
-import { localDressDialogs } from './dist/dress-dialog.js';
+import { localDressDialogs, problemPopover } from './dist/dress-dialog.js';
 import { mountHints } from './hints.js';
-import { approachShare, cssMs, growFrom } from './motion-frames.js';
+import { approachShare, cssMs, growFrom, motionTiming } from './motion-frames.js';
 import { motionLevel, setMotionChoice, watchMotion } from './motion-level.js';
 
 watchMotion(window);
@@ -57,14 +58,19 @@ const sfx = createSfx({ storageKey: 'cortico-pet.dress-sound.v1', volume: .35 })
 /** How long the note of a failure stays on the stage, in milliseconds. */
 const SAID_MS = 8000;
 let saidTimer = 0;
-const say = (text) => {
+/** Made at the first failure, once the page's language is known. */
+let problems = null;
+/** What failed: beside the control `at` (or what finds it, when it is drawn again meanwhile), else on the stage; '' takes it away. */
+const say = (text, at) => {
   clearTimeout(saidTimer);
+  problems?.hide();
+  if (text && at) { $('#said').textContent = ''; (problems ??= problemPopover(document, stop.signal, language())).show(at, text); return; }
   $('#said').textContent = text;
   if (text) saidTimer = setTimeout(() => { $('#said').textContent = ''; }, SAID_MS);
 };
-const post = (path, value) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) })
-  .then((r) => { say(r.ok ? '' : t('dress.notSaved')); return r.ok; })
-  .catch(() => { say(t('dress.offline')); return false; });
+const post = (path, value, at) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) })
+  .then((r) => { say(r.ok ? '' : t('dress.notSaved'), at); return r.ok; })
+  .catch(() => { say(t('dress.offline'), at); return false; });
 
 /* ---------- the draft ---------- */
 
@@ -78,11 +84,11 @@ let figureScales = {};
 let saving = 0, heardMeanwhile = null;
 
 /** Puts the look on the pet. */
-async function putOn({ skin, scale }) {
+async function putOn({ skin, scale }, at) {
   const look = { skin, scale };
   if (skin.figure !== draft.worn.skin.figure) holdFor(skin.figure);
   saving++;
-  const ok = await post('/api/skin', look);
+  const ok = await post('/api/skin', look, at);
   saving--;
   if (ok) draft.wore(look); else release();
   if (!saving && heardMeanwhile) { const heard = heardMeanwhile; heardMeanwhile = null; hear(heard); }
@@ -110,7 +116,6 @@ function keepDraft() {
 function draftChanged() {
   keepDraft();
   sizer.set(draft.now.scale);
-  showSize();
   // a size alone changes nothing in the choices, and a drag of the slider sends many
   if (choicesOf() === chosen) { void showFigure(); drawActs(); drawShelf(); }
   else if (adjusting) {
@@ -191,8 +196,12 @@ acceptDrops(importer, () => packStatus, $('#dropHint'));
 /** The page's wall and floor, and the layer over all of it that the body has. */
 const preview = $('#preview'), spot = $('#spot');
 /** The pet's night/day setting, which the page wears. */
-let theme = root.dataset.theme;
-const modeBtn = modeButton($('#stageTools'), () => theme, (next) => { wearTheme(next); dressPage(); sfx.tick(); }, (next) => void post('/api/prefs', { theme: next }));
+let theme = root.dataset.theme, savedTheme = theme;
+const modeBtn = modeButton($('#stageTools'), () => theme, (next) => { wearTheme(next); dressPage(); sfx.tick(); }, async (next) => {
+  if (await post('/api/prefs', { theme: next }, modeBtn.el)) { savedTheme = next; return; }
+  if (theme !== next || theme === savedTheme) return;
+  wearTheme(savedTheme); modeBtn.show(theme); dressPage();
+});
 modeBtn.el.className = 'stage-tool';
 function wearTheme(next) { theme = next; root.dataset.theme = next; body?.set({ theme }); wearSkin(); }
 /** Whether Coo as dressed is about the colour of the wall. */
@@ -350,7 +359,7 @@ function settle() {
 }
 /** Puts the body on the podium without a hand: it fades out where it is and in there. */
 async function putBack() {
-  const el = body?.el, fade = (from, to) => el?.animate({ opacity: [from, to], translate: [`0 ${(from - 1) * 14}px`, `0 ${(to - 1) * 14}px`] }, { duration: motionLevel(window) === 'low' ? 0 : 140, easing: 'ease-out', fill: 'forwards' });
+  const el = body?.el, fade = (from, to) => el?.animate({ opacity: [from, to], translate: [`0 ${(from - 1) * 14}px`, `0 ${(to - 1) * 14}px`] }, { ...motionTiming(el, 'fast'), ...(motionLevel(window) === 'low' && { duration: 0 }), fill: 'forwards' });
   smoothFor(500);
   const out = fade(1, 0);
   await out?.finished.catch(() => {});
@@ -502,18 +511,8 @@ function placeNote() {
 
 /* ---------- the size, the tools and what to do with the look ---------- */
 
-const sizeText = document.createElement('span');
-sizeText.className = 'size-value';
-const sizeRow = $('#size');
-const sizer = scaleSlider(document, {
-  ...SIZE, label: '',
-  room: () => sizeRow.clientWidth - sizeRow.firstElementChild.offsetWidth - sizeText.offsetWidth - 40,
-  onInput: (scale) => edit({ scale }, 'size'),
-  onChange: () => {},
-});
-sizeRow.append(sizer.el, sizeText);
-new ResizeObserver(() => sizer.relayout()).observe(sizeRow);
-const showSize = () => { sizeText.textContent = `${Math.round(draft.now.scale * 100)}%`; };
+const sizer = valueSlider(document, { ...SIZE, label: '', onInput: (scale) => edit({ scale }, 'size') });
+$('#size').append(sizer.box);
 
 const tool = (key, icon, go) => { const b = button('stage-tool', '', () => { sfx.tick(); say(''); go(); }); b.innerHTML = icon; b.dataset.label = key; return b; };
 const undoBtn = tool('dress.undo', ICONS.undo, () => draft.undo());
@@ -523,19 +522,19 @@ const backBtn = textButton('stage-back', '', () => { sfx.tick(); void putBack();
 const favouriteBtn = button('stage-tool favourite', '', async () => {
   const saved = favourites.saved();
   if (saved) { favourites.drop(saved); return; }
-  if (await favourites.add()) { sfx.sparkle(); body?.cue('cheer'); showLook(favourites.saved()?.id); }
+  if (await favourites.add(favouriteBtn)) { sfx.sparkle(); body?.cue('cheer'); showLook(favourites.saved()?.id); }
 });
 favouriteBtn.innerHTML = ICONS.addLook;
 /** Saves the changes into the favourite they were made to. */
 const updateBtn = button('stage-tool', '', async () => {
-  if (await favourites.update()) { sfx.sparkle(); body?.cue('cheer'); }
+  if (await favourites.update(updateBtn)) { sfx.sparkle(); body?.cue('cheer'); }
 });
 updateBtn.innerHTML = ICONS.saveLook;
 $('#stageTools').append(undoBtn, redoBtn, modeBtn.el, randomBtn, backBtn);
 $('#lookTools').append(favouriteBtn, updateBtn);
 const revertBtn = textButton('btn', '', () => { say(''); draft.edit({ ...draft.worn, from: undefined }); });
 const saveBtn = textButton('btn primary', '', async () => {
-  if (await putOn(draft.now)) { sfx.sparkle(); body?.cue('cheer'); }
+  if (await putOn(draft.now, saveBtn)) { sfx.sparkle(); body?.cue('cheer'); }
 });
 $('#acts').append(revertBtn, saveBtn);
 document.addEventListener('keydown', (e) => {
@@ -580,7 +579,7 @@ const favourites = createFavourites({
     const next = { skin: normalizeSkin(look.skin), scale: look.scale ?? draft.now.scale };
     say('');
     draft.edit({ ...next, from: look.id });
-    if (draft.dirty && !await putOn(next)) return;
+    if (draft.dirty && !await putOn(next, () => looksRow.querySelector(`[data-key="look:${CSS.escape(look.id)}"]`))) return;
     sfx.sparkle(); body?.cue('cheer');
   },
   resume(look) {
@@ -813,49 +812,32 @@ const showLook = (id) => looksRow.querySelector(`[data-id="${CSS.escape(id ?? ''
 for (const [type, on] of [['pointerenter', true], ['pointerleave', false]]) panel.addEventListener(type, () => panel.toggleAttribute('data-scroll-hover', on));
 /** Between two favourites (dress.css `.shelf-row`), and about how wide one is, in pixels. */
 const TILE_GAP = 12, TILE = 104;
-/** From one favourite to the next, and how many the row shows. */
-let tileStep = TILE + TILE_GAP, tilesShown = 1;
 /** The shelf's ends: an arrow where there are more favourites. It turns by whole ones, and comes to rest on one however it was turned. */
-const strip = $('#looksStrip');
+const shelfBox = $('#looksStrip');
+const favouriteStrip = strip(shelf, {
+  wheel: true, items: () => [...looksRow.querySelectorAll('.tile')], held: () => !!looksRow.querySelector('.is-dragging'),
+  ends: (back, forward) => { shelfBox.classList.toggle('more-back', back); shelfBox.classList.toggle('more-forward', forward); },
+});
 for (const [end, dir] of [['back', -1], ['forward', 1]]) {
-  const b = button(`strip-arrow is-${end}`, '', () => turnTo(Math.round(shelf.scrollLeft / tileStep) + dir * Math.max(1, tilesShown - 1)));
+  const b = button(`strip-arrow is-${end}`, '', () => favouriteStrip.turn(dir));
   // the keyboard reaches every favourite itself
   b.tabIndex = -1;
   b.setAttribute('aria-hidden', 'true');
   b.innerHTML = ICONS[end];
-  strip.append(b);
+  shelfBox.append(b);
 }
-const turnTo = (n) => shelf.scrollTo({ left: n * tileStep, behavior: motionLevel(window) === 'low' ? 'auto' : 'smooth' });
+/** As many whole tiles as the row has room for, sharing it out. */
 function fitTiles() {
-  const room = shelf.clientWidth - 6;
+  const room = shelf.clientWidth - 8;
   if (room <= 0) return;
-  tilesShown = Math.max(1, Math.round((room + TILE_GAP) / (TILE + TILE_GAP)));
-  tileStep = (room + TILE_GAP) / tilesShown;
-  strip.style.setProperty('--tile', `${tileStep - TILE_GAP}px`);
-  showEnds();
+  const shown = Math.max(1, Math.round((room + TILE_GAP) / (TILE + TILE_GAP)));
+  shelfBox.style.setProperty('--tile', `${(room + TILE_GAP) / shown - TILE_GAP}px`);
+  favouriteStrip.paint();
 }
-let resting;
-function rest() {
-  if (looksRow.querySelector('.is-dragging')) return;
-  const n = Math.round(shelf.scrollLeft / tileStep);
-  if (Math.abs(n * tileStep - shelf.scrollLeft) > 1) turnTo(n);
-}
-function showEnds() {
-  strip.classList.toggle('more-back', shelf.scrollLeft > 3);
-  strip.classList.toggle('more-forward', shelf.scrollLeft + shelf.clientWidth < shelf.scrollWidth - 3);
-}
-shelf.addEventListener('scroll', () => { showEnds(); clearTimeout(resting); resting = setTimeout(rest, 140); }, { passive: true });
 const shelfSize = new ResizeObserver(fitTiles);
 shelfSize.observe(shelf);
 shelfSize.observe(looksRow);
-// a wheel turns the shelf and a long switch sideways; at the end what is around it scrolls on
-for (const [area, row] of [[shelf, () => shelf], [panel, (e) => e.target.closest('.chips.is-long')]]) area.addEventListener('wheel', (e) => {
-  const el = row(e);
-  if (!el || e.deltaX || !e.deltaY) return;
-  const from = el.scrollLeft;
-  el.scrollLeft += e.deltaY;
-  if (el.scrollLeft !== from) e.preventDefault();
-}, { passive: false });
+wheelTurns(panel, (e) => e.target.closest('.chips.is-long'));
 
 /** Whether the choices wait to be drawn until the favourite being renamed or dragged is let go. */
 let stale = false;
@@ -912,6 +894,7 @@ function dressPage() {
 const showText = () => { applyText(); document.title = t('dress.title'); modeBtn.show(theme); backBtn.textContent = t('dress.backOnPodium'); showPodium(); sizer.el.setAttribute('aria-label', t('dress.size')); };
 
 function onPrefs(m) {
+  if (m.theme === 'dark' || m.theme === 'light') savedTheme = m.theme;
   if ((m.theme === 'dark' || m.theme === 'light') && m.theme !== theme) { wearTheme(m.theme); modeBtn.show(theme); drawChoices(); }
   if (typeof m.motion === 'string') { motionChoice = m.motion; setMotionChoice(window, m.motion); body?.set({ motion: m.motion }); }
   if (typeof m.frameRate === 'number' && m.frameRate >= 0) rates.frameRate = m.frameRate;

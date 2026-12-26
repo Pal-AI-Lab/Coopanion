@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   netConnecting: '연결 중…',
   netOnline: '연결됨',
   todayCost: (amount: string) => `오늘 ${amount}`,
-  todayCostTitle: (calls: number) => `오늘 모델 호출 ${calls}회, 클릭하면 사용량과 비용으로 이동`,
+  todayCostTitle: (calls: number) => `오늘 모델 호출 ${calls}회`,
   netOffline: '연결 끊김',
   composerLabel: '콘솔 메시지 입력',
   composerPlaceholder: '메시지 입력…',
@@ -21,11 +21,11 @@ export const S: Partial<typeof en> = {
   exportConfirmTitle: '진단 패키지 내보내기',
   exportConfirmBody: '진단 패키지에는 대화, 프롬프트, 이벤트, 도구 호출, 사용량, 실행 로그가 들어 있습니다. 설정의 비밀 값은 가려지며 나머지는 그대로 기록됩니다. 공유하기 전에 개인 정보가 있는지 확인하세요.',
   composerFork: '백그라운드 세션을 보는 중입니다. 여기서 보낸 메시지는 기본 세션으로 갑니다',
-  composerNoProvider: '현재 모델 공급자를 사용할 수 없습니다. "모델 연결" 페이지에서 설정하세요',
+  composerNoProvider: "현재 모델 공급자를 사용할 수 없습니다. \"모델 공급자\" 페이지에서 설정하세요",
   composerQueued: '콘솔 채널이 다시 연결하는 중이라 메시지를 대기열에 넣었습니다',
   emptyConnecting: '디버그 채널에 연결하는 중…',
   ctxTitle: (total: string, max: string | null) =>
-    `컨텍스트 ${total}${max !== null ? ` / ${max}` : ''} tok · 클릭하여 구성 보기`,
+    `컨텍스트 ${total}${max !== null ? ` / ${max}` : ''} token`,
   ctxWaiting: '컨텍스트 데이터를 기다리는 중',
   sessionResetNote: 'SESSION을 잘라 내고 다시 만들었습니다',
   debugUnavailable: '디버그 채널을 사용할 수 없음',
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'main의 이번 실행 모든 호출의 캐시 적중률',
   chipBatchesPre: '누적 ',
   chipBatchesPost: '배치',
-  chipPaused: '⏸ 일시 중지됨',
+  chipPaused: '일시 중지됨',
   chipBehind: (n: number) => `전달 대기 ${n}`,
-  chipScheduleBlocked: '◷ 전달 보류 중',
+  chipScheduleBlocked: '전달 보류 중',
   chipTruncating: '자르는 중',
   chipOnline: '접속 ',
   phaseDelivering: '이벤트를 컨텍스트에 쓰는 중',
@@ -58,11 +58,11 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: '기본 세션',
-  forkViewing: '◉ 백그라운드 세션 보는 중 ',
+  forkViewing: "백그라운드 세션 보는 중 ",
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count}개 · ~${tok} tok · ` + (ended ? '종료됨(고정)' : `진행 중(${sec}초마다 새로 고침)`),
+    ` · ${count}개 · ~${tok} token · ` + (ended ? '종료됨(고정)' : `진행 중(${sec}초마다 새로 고침)`),
   forkReadOnly: '이 보기는 읽기 전용이며, 입력란에서 보낸 메시지는 기본 세션으로 갑니다.',
-  forkBack: '⏎ 기본 세션으로 돌아가기',
+  forkBack: '기본 세션으로 돌아가기',
   forkEmpty: '(이 세션에는 아직 메시지가 없습니다)',
   forkFetchFailed: (msg: string) => `(가져오지 못함: ${msg})`,
 
@@ -83,7 +83,6 @@ export const S: Partial<typeof en> = {
     `입력 ${prompt} / 출력 ${completion} / 캐시 적중 ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ 맨 아래로',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n}자`,
   ordinalTitle: (index: number) => `세션의 ${index}번째 Item`,
   userGlyphTitle: 'user 메시지',
@@ -101,11 +100,11 @@ export const S: Partial<typeof en> = {
   sessionEmpty: '세션이 비어 있습니다',
 
   // context.ts
-  groupPrefix: '시스템 프리픽스',
+  groupPrefix: '시스템 프롬프트',
   groupTools: '도구',
   groupDialogue: '대화',
   catOrient: 'ORIENTATION',
-  catConstitution: '헌법 CONSTITUTION',
+  catConstitution: '정체성과 행동 원칙',
   catEnv: '환경 설명 · World',
   catToolsUsage: '도구 사용법 설명',
   catMemory: '기억 MEMORY',
@@ -126,15 +125,15 @@ export const S: Partial<typeof en> = {
   footSchemaB: '도구 schema',
   footSchemaPost: '는 tools 매개변수로 매 호출마다 전송되며 메시지와 따로 집계됩니다.',
   footStrippedPre: '이전 추론 약 ',
-  footStrippedPost: ' tok은 버려져 요청에 포함되지 않습니다.',
+  footStrippedPost: " token은 버려져 요청에 포함되지 않습니다.",
   footHardPre: '입력이 ',
   footHardPost: '(모델 입력 한도: 컨텍스트 창에서 출력 예약분을 뺀 값)을 넘으면 Core가 인계를 강제합니다.',
   footSoftPre: 'Persona 소프트 임계값: ',
   footSoftPost: (max: string) => `; 단계 예산 ${max}.`,
 
   // onboarding.ts
-  obWho: 'Cortico',
-  obWelcome: 'Cortico에 오신 것을 환영합니다! 이제 첫 번째 Cortico 봇을 배포해 봅시다.',
+  obWho: 'Coopanion',
+  obWelcome: 'Coopanion에 오신 것을 환영합니다! 이제 첫 번째 봇을 배포해 봅시다.',
   obProvider: '먼저 모델 공급자를 설정하세요:',
   obProviderNone: '아직 사용할 수 있는 모델 공급자가 없습니다',
   obProviderReady: '모델 공급자 설정 완료',

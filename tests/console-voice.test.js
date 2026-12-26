@@ -69,7 +69,7 @@ async function mount({ engine = 'funasr', on = false, apiUrl = '', mode = 'alway
   const stop = [...root.querySelectorAll('button')].find((b) => b.textContent === t.stop);
   const enabled = root.querySelector('input[role="switch"]');
   /** The row a name stands on, by its text. */
-  const row = (name) => [...root.querySelectorAll('.pet-row')].find((r) => r.querySelector('.pet-label').textContent === name);
+  const row = (name) => [...root.querySelectorAll('.setting-row')].find((r) => r.querySelector('.setting-label').textContent === name);
   return { start, stop, enabled, row, t, Event: window.Event };
 }
 
@@ -152,4 +152,15 @@ it('names the microphone in use beside the choice only while the default device 
 it('gives the recognition service\'s address as its state\'s tooltip', async () => {
   const { row, t } = await mount({ engine: 'api', on: true, apiUrl: 'http://127.0.0.1:9/v1' });
   await vi.waitFor(() => expect(row(t.server).querySelector('.pet-state').title).toBe('http://127.0.0.1:9/v1/audio/transcriptions'), { timeout: 5000 });
+});
+
+it('keeps a failure short and gives its reason as a hint the keyboard reaches', async () => {
+  const { row, t, page } = await mountWithPage({ on: true });
+  const side = row(t.mic).querySelector('.pet-side');
+  page.send({ t: 'mic', state: 'denied', detail: 'NotAllowedError' });
+  await vi.waitFor(() => expect([side.textContent, side.title, side.tabIndex, side.getAttribute('aria-description')])
+    .toEqual([t.micStates.denied, 'NotAllowedError', 0, 'NotAllowedError']), { timeout: 5000 });
+  page.send({ t: 'mic', state: 'off' });
+  await vi.waitFor(() => expect([side.textContent, side.title, side.hasAttribute('tabindex'), side.hasAttribute('aria-description')])
+    .toEqual(['', '', false, false]), { timeout: 5000 });
 });

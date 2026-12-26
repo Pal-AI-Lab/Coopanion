@@ -18,6 +18,6 @@ export const cooText: Partial<typeof en> = {
     saveFirst: 'Сохраните подключение, чтобы войти',
     signOut: 'Выйти',
     failed: (why: string) => `Войти не получилось: ${why}`,
-    reasons: { access_denied: 'доступ не предоставлен', plan_not_granted: 'аккаунт не разрешил использовать тариф ChatGPT', invalid_token_response: 'сервис ответил, но формат ответа несовместим', unsupported_country_region_territory: 'ваш регион не поддерживается этим сервисом; поддерживаемые регионы: https://developers.openai.com/api/docs/supported-countries', timeout: 'время входа в браузере истекло' },
+    reasons: { account_mismatch: 'это другой аккаунт ChatGPT; чтобы использовать его, добавьте нового провайдера и войдите там', registration_incomplete: 'ChatGPT не завершил регистрацию приложения; попробуйте ещё раз', network_error: 'служба входа ChatGPT недоступна; проверьте сеть', discovery_failed: 'не удалось прочитать настройки входа ChatGPT; попробуйте позже', invalid_id_token: 'не удалось проверить личность, которую вернул ChatGPT; попробуйте ещё раз', access_denied: 'доступ не предоставлен', plan_not_granted: 'аккаунт не разрешил использовать тариф ChatGPT', invalid_token_response: 'сервис ответил, но формат ответа несовместим', unsupported_country_region_territory: 'ваш регион не поддерживается этим сервисом; поддерживаемые регионы: https://developers.openai.com/api/docs/supported-countries', timeout: 'время входа в браузере истекло' },
   },
 };

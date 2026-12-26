@@ -16,6 +16,7 @@ const { mountWorlds } = await import('../console/advanced/features/worlds/index.
 const { worldLibrary } = await import('../console/advanced/features/worlds/library.ts');
 const { mountProviders } = await import('../console/advanced/features/providers/index.ts');
 const { ConsolePageHost } = await import('../console/advanced/console-pages/host.ts');
+const { S: COMMON } = await import('../console/base/ui/strings.ts');
 const { S: extensionStrings } = await import('../console/advanced/features/extensions/strings.ts');
 const { S: providerStrings } = await import('../console/advanced/features/providers/strings.ts');
 const { S: worldStrings } = await import('../console/advanced/features/worlds/strings.ts');
@@ -200,7 +201,6 @@ const WIDTH = 1100;
 beforeEach(() => { calls = []; window.sessionStorage.clear(); window.history.replaceState(null, '', '#/extensions/world'); Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => WIDTH }); HTMLElement.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => { lives.splice(0).forEach(life => life.dispose()); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 const marketCards = (root) => root.querySelector('.world-catalog-scroll > .extension-grid');
-const feedback = (_root) => document.querySelector('.extension-operation-feedback');
 const installedInfo = (root, name) => [...root.querySelectorAll('.world-blade')].find(row => row.querySelector('.world-name')?.textContent === name).querySelector('button.world-name');
 const switchTo = async (ctx, kind) => {
   ctx.lifecycle.dispose();
@@ -311,7 +311,7 @@ describe('installation feedback', () => {
     const grid = marketCards(root);
     const scroller = root.querySelector('.world-catalog-scroll');
     scroller.scrollTop = 900;
-    button(root.querySelector('.extension-pager'), extensionStrings.nextPage).click();
+    button(root.querySelector('.extension-pager'), COMMON.nextPage).click();
     expect(scroller.scrollTop).toBe(0);
     expect(grid.style.minHeight).toBe('');
   });
@@ -322,7 +322,7 @@ describe('installation feedback', () => {
     size.value = '10'; size.dispatchEvent(new Event('change', { bubbles: true }));
     const first = () => marketCards(root).querySelector('.extension-market-card')?.dataset.name;
     const firstPage = first();
-    button(root.querySelector('.extension-pager'), extensionStrings.nextPage).click();
+    button(root.querySelector('.extension-pager'), COMMON.nextPage).click();
     const secondPage = first();
     expect(secondPage).not.toBe(firstPage);
     // A new combination starts on its first page.
@@ -488,7 +488,7 @@ describe('installation feedback', () => {
     const { root } = mount();
     await flush();
     await detail(root);
-    expect(document.querySelector('.world-detail-page .msgline.bad')?.textContent).toContain('npm 没有这个包');
+    expect(document.querySelector('.world-detail-page .extension-list-problem')?.textContent).toContain('npm 没有这个包');
     expect(marketCards(root).querySelectorAll('.extension-card').length).toBeGreaterThan(0);
   });
   it('failed package documents are not requested again while filtering', async () => {
@@ -547,7 +547,7 @@ describe('installation feedback', () => {
     button(root, '从本机目录安装').click();
     await flush();
     const path = root.querySelector('input[aria-label="扩展项目目录"]');
-    expect(root.textContent).toContain('运行 Cortico 的电脑');
+    expect(root.textContent).toContain('运行 Coopanion 的电脑');
     path.value = 'C:/work/my-world';
     path.dispatchEvent(new Event('input'));
     button(root, '安装').click();
@@ -786,7 +786,7 @@ describe('extension review interactions', () => {
     await flush();
     const detail = document.querySelector('.extension-detail');
     expect(detail.textContent).toContain('维护者');
-    expect(detail.textContent).toContain('200.0K');
+    expect(detail.textContent).toContain('200.0 KB');
     expect(detail.querySelectorAll('.extension-history > div')).toHaveLength(2);
     expect(detail.querySelector('details')?.open).toBe(false);
     expect(detail.querySelector('summary')?.textContent).toBe('历史版本');
@@ -860,7 +860,7 @@ describe('extension card and history controls', () => {
     await flush();
     expect(document.body.textContent).toContain('1.0.0 → 0.9.0');
     answer(true);
-    await vi.waitFor(() => expect(detail.querySelector('.extension-operation-feedback')?.textContent).toContain('成功'));
+    await vi.waitFor(() => expect(document.querySelector('.extension-problem.is-done:not(.hidden)')?.textContent).toContain('成功'));
     expect(calls.find(call => call.url === '/api/extensions/check')?.body).toEqual({ target: { name: 'alpha-mod', version: '0.9.0' }, kind: 'world' });
     expect(calls.find(call => call.url === '/api/extensions/install')?.body).toEqual({ name: 'alpha-mod', version: '0.9.0' });
     expect(calls.slice(calls.findIndex(call => call.url === '/api/extensions/install')).some(call => call.url === '/api/extensions/updates')).toBe(true);
@@ -928,7 +928,7 @@ describe('provider connection cards', () => {
     expect(mark('b').getAttribute('aria-label')).toBe(`${providerStrings.readiness['needs-setup']} · API Key is required.`);
     expect(root.querySelector('.connection-status')).toBeNull();
   });
-  it('copies a connection from its card into one new card under a free name, and the new card has nothing to copy', async () => {
+  it('copies a connection into a new card under a free name each time, the newest on top, and a new card has nothing to copy', async () => {
     window.localStorage.clear();
     const { root } = await openConnections({ providers: ['a', 'a-Copy'].map(connection) });
     const copy = (name) => root.querySelector(`.connection-card[data-provider="${name}"] .connection-copy`);
@@ -938,10 +938,28 @@ describe('provider connection cards', () => {
     // the copy's type: the stub lists no modules, so it shows by id
     expect(card.querySelector('.connection-kind').textContent).toBe('openai');
     expect(card.querySelector('.connection-copy').hidden).toBe(true);
-    // a second copy opens the new card already there
-    copy('a-Copy').click(); await flush(60);
-    expect(root.querySelectorAll('.connection-card[data-provider="/new"]')).toHaveLength(1);
-    expect(card.querySelector('.connection-name').textContent).toBe('a-Copy-2');
+    copy('a').click(); await flush(60);
+    const names = (page) => [...page.querySelectorAll('.connection-cards .connection-name')].map(node => node.textContent);
+    expect(names(root)).toEqual(['a-Copy-3', 'a-Copy-2', 'a', 'a-Copy']);
+    // both are there on the next visit, and discarding one leaves the other
+    lives.splice(0).forEach(life => life.dispose()); document.body.replaceChildren();
+    const again = await openConnections({ providers: ['a', 'a-Copy'].map(connection) });
+    expect(names(again.root)).toEqual(['a-Copy-3', 'a-Copy-2', 'a', 'a-Copy']);
+    again.root.querySelector('.connection-card[data-provider="/new"] .connection-erase').click(); await flush();
+    answer(true); await flush(60);
+    expect(names(again.root)).toEqual(['a-Copy-3', 'a', 'a-Copy']);
+  });
+  it('opens the new card nothing was entered in, and makes another beside one that has a name', async () => {
+    window.localStorage.clear();
+    const { root } = await openConnections();
+    const create = () => root.querySelector('.connection-create button').click();
+    const fresh = () => order(root).filter(id => id.startsWith('/new'));
+    create(); await flush(60); create(); await flush(60);
+    expect(fresh()).toEqual(['/new']);
+    const name = root.querySelector(`.connection-detail [aria-label="${providerStrings.name}"]`);
+    name.value = 'mine'; name.dispatchEvent(new Event('input'));
+    create(); await flush(60);
+    expect(fresh()).toEqual(['/new-2', '/new']);
   });
   it('reorders the cards by dragging and keeps the order for the next visit', async () => {
     window.localStorage.clear();
@@ -950,11 +968,11 @@ describe('provider connection cards', () => {
     const pointer = (type, target, y) => { const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: 10, clientY: y }); Object.defineProperty(event, 'pointerId', { value: 3 }); target.dispatchEvent(event); };
     const first = root.querySelector('.connection-card[data-provider="a"] .connection-name');
     pointer('pointerdown', first, 5); pointer('pointermove', window, 300);
-    expect(root.querySelector('.connection-drag-copy')).not.toBeNull();
+    expect(root.querySelector('.drag-copy')).not.toBeNull();
     pointer('pointerup', window, 300); await flush();
     // jsdom lays nothing out, so the drop lands after the last card.
     expect(order(root)).toEqual(['b', 'c', 'a']);
-    expect(root.querySelector('.connection-drag-copy')).toBeNull();
+    expect(root.querySelector('.drag-copy')).toBeNull();
     lives.splice(0).forEach(life => life.dispose()); document.body.replaceChildren();
     const again = await openConnections();
     expect(order(again.root)).toEqual(['b', 'c', 'a']);
@@ -1030,9 +1048,8 @@ describe('provider page tabs', () => {
     expect(root.querySelector('.provider-market > .provider-detail-page:not([hidden]) .extension-detail-page')).not.toBeNull();
     const remove = document.querySelector('.extension-detail .extension-erase');
     expect(remove.disabled).toBe(true);
-    // the reason shows in the market's own hint box
-    remove.dispatchEvent(new PointerEvent('pointerenter'));
-    expect([...document.querySelectorAll('.extension-hint')].some(tip => tip.textContent === extensionStrings.removeInUseProvider)).toBe(true);
+    remove.dispatchEvent(new PointerEvent('pointerover'));
+    expect(remove.title).toBe(extensionStrings.removeInUseProvider);
     remove.click(); await flush();
     expect(document.querySelector('.confirm-card')).toBeNull();
   });
@@ -1301,6 +1318,46 @@ describe('World library and catalog', () => {
     expect(lastLayout().groups.g.items).toEqual(['gone-mod']);
     expect(lastLayout().top).not.toContain('alpha-mod');
   });
+  /** Opens the World page with `alpha-mod` in a group and confirms its uninstall, whose reply waits for `finish`. */
+  const uninstallHeld = async () => {
+    const extension = { ...LIST.extensions[0], enabled: false };
+    const over = {
+      list: { extensions: [extension] }, worlds: [{ id: 'alpha', status: 'inactive' }],
+      layoutStored: { top: ['group:g'], groups: { g: { id: 'g', name: 'G', collapsed: false, items: ['alpha-mod', 'gone-mod'] } } },
+    };
+    const { root, ctx, lifecycle } = await openWorlds(over);
+    const answered = globalThis.fetch;
+    let finish;
+    const held = new Promise(resolve => { finish = () => { extension.state = 'removed'; resolve(); }; });
+    // Rejects on abort as a browser's fetch does.
+    vi.stubGlobal('fetch', (url, init) => String(url) !== '/api/extensions/uninstall' ? answered(url, init) : new Promise((resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      void held.then(() => resolve(answered(url, init)));
+    }));
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    root.querySelector('.world-blade[data-world="alpha"] .iobtn-remove').click(); await flush();
+    answer(true); await flush();
+    const leave = () => { lives.splice(lives.indexOf(lifecycle), 1); lifecycle.dispose(); };
+    return { over, finish, leave };
+  };
+  it('drops a package from the stored groups when its page is left before the uninstall ends', async () => {
+    const { over, finish, leave } = await uninstallHeld();
+    leave();
+    // Another client renamed the group meanwhile.
+    over.layoutStored.groups.g.name = '改名';
+    finish(); await flush(100);
+    expect(lastLayout().groups.g).toMatchObject({ name: '改名', items: ['gone-mod'] });
+  });
+  it('drops the package on the World page opened again before the uninstall ends', async () => {
+    const { finish, leave } = await uninstallHeld();
+    leave();
+    const context = mkCtx({ worlds: true, extensions: true, worldActivation: true, restart: true, supervised: true }); lives.push(context.lifecycle);
+    mountWorlds(context.ctx); await flush();
+    expect(context.root.querySelector('.world-group-count').textContent).toBe('1');
+    finish(); await flush(100);
+    expect(lastLayout().groups.g.items).toEqual(['gone-mod']);
+    expect(context.root.querySelector('.world-group-count').textContent).toBe('0');
+  });
   it('uninstalls an inactive package from its World row after confirmation', async () => {
     const extension = { ...LIST.extensions[0], enabled: false };
     const { root, ctx } = await openWorlds({
@@ -1337,7 +1394,7 @@ describe('World library and catalog', () => {
     const { root } = await openWorlds({ list, worldStatus: 500 });
     const row = root.querySelector('.world-blade');
     expect(row.dataset.state).toBe('attached');
-    expect(row.querySelector('.world-state').textContent).toBe('已接入');
+    expect(row.querySelector('.world-state').textContent).toBe('已启用');
     expect(row.querySelector('.world-blade-note')).toBeNull();
     expect(row.querySelector('.iobtn-remove').getAttribute('aria-disabled')).toBe('true');
     expect(root.textContent).toContain('Environment file missing');
@@ -1376,7 +1433,7 @@ describe('World library and catalog', () => {
     const pending = root.querySelector('.world-blade');
     expect(pending.dataset.state).toBe('pending');
     expect(pending.textContent).toContain(extensionStrings.stateInstalledPendingRestart);
-    expect(buttons(pending).some(item => item.textContent === '激活 World')).toBe(false);
+    expect(buttons(pending).some(item => item.textContent === '启用 World')).toBe(false);
     root.querySelector('.world-blade button.world-name').click(); await flush();
     expect(document.querySelector('.extension-detail').textContent).toContain('found-mod');
   });
@@ -1591,24 +1648,24 @@ describe('World library and catalog', () => {
     expect(window.location.hash).not.toContain('story=');
     expect(reader.hidden).toBe(true);
   });
-  it('explains under the hero and on the charts page why they are empty when the market data has never been read', async () => {
+  it('explains above the discover, charts and category pages, in one place, and on why they are empty when the market data has never been read', async () => {
     const { root, ctx } = await openWorlds({ hits: { ...HITS, index: { tags: {}, error: 'pages unreachable' } }, feed: { heroes: [], stories: [] } });
     const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
     ctx.router.navigate(['world'], { view: 'market' }); await hash();
     const discover = root.querySelector('.sf-discover-content');
     expect(discover.querySelector('.sf-hero')).not.toBeNull();
-    expect(discover.querySelector('.extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    const problem = () => root.querySelector('.sf-stage > .world-list-feedback .extension-list-problem');
+    expect(problem().querySelector('span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
     ctx.router.navigate(['world'], { view: 'market', section: 'charts' }); await hash();
     const charts = root.querySelector('.sf-charts-content');
-    expect(charts.querySelector('.extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    expect(problem().querySelector('span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
     expect(charts.querySelector('.sf-shelf')).toBeNull();
     ctx.router.navigate(['world'], { view: 'market', section: 'categories' }); await hash();
-    const categories = root.querySelector('.sf-categories');
-    expect(categories.querySelector('.extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
+    expect(problem().querySelector('span').textContent).toBe(extensionStrings.indexFailed('pages unreachable'));
     // Its retry searches again, as the 全部 page's does.
     const original = globalThis.fetch; let searches = 0;
     vi.stubGlobal('fetch', (url, init) => { if (String(url).startsWith('/api/extensions/search')) searches++; return original(url, init); });
-    categories.querySelector('.extension-list-problem button').click(); await flush();
+    problem().querySelector('button').click(); await flush();
     expect(searches).toBe(1);
   });
   it('leaves 「正在发生」 out when no developer post is live, even with fresh releases that have release notes', async () => {
@@ -1995,16 +2052,13 @@ describe('World library and catalog', () => {
     const index = { tags: { lengthy: { label: 'Lengthy caution', style: 'notice' } } };
     const { root } = await openWorlds({ hits: { hits: [{ ...HITS.hits[0], tags: ['lengthy'] }], index } });
     const row = root.querySelector('.world-catalog-filters .extension-tagbar .extension-tag.is-exclusion');
-    const shown = () => [...root.ownerDocument.querySelectorAll('.extension-hint')].some(tip => tip.textContent === 'Lengthy caution');
+    const shown = () => { row.dispatchEvent(new PointerEvent('pointerover')); return row.title; };
     expect(row.querySelector('.extension-tag-help')).toBeNull();
-    row.dispatchEvent(new PointerEvent('pointerenter'));
-    expect(shown()).toBe(false);
-    row.dispatchEvent(new PointerEvent('pointerleave'));
+    expect(shown()).toBe('');
     // The test window has no layout: the first word is made wider than its box.
     const word = row.querySelector('.extension-tag-word');
     Object.defineProperties(word, { scrollWidth: { value: 120 }, clientWidth: { value: 80 } });
-    row.dispatchEvent(new PointerEvent('pointerenter'));
-    expect(shown()).toBe(true);
+    expect(shown()).toBe('Lengthy caution');
   });
   it('keeps each word of a sidebar tag whole, puts the question mark after the last one and restores the name when the row is left', async () => {
     const index = { tags: { experimental: { label: 'Experimental feature', style: 'notice', hint: 'Still changing' } } };
@@ -2198,12 +2252,41 @@ describe('World library and catalog', () => {
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     button(root.querySelector('.world-library-tools'), '新建分组').click(); await flush();
     expect(lastLayout()).toBeUndefined();
-    expect(document.querySelector('.toast.bad').textContent).toContain('Unexpected token');
+    expect(root.querySelector('.world-list-feedback').textContent).toContain('Unexpected token');
+    expect(document.querySelector('.toast')).toBeNull();
   });
   it('reports a save the deployment refused', async () => {
     await openWorlds({ layoutSaveStatus: 500, layoutStored: { top: [], groups: {} } });
     expect(lastLayout()).toBeDefined();
     await vi.waitFor(() => expect(document.querySelector('.toast.bad')?.textContent).toContain('磁盘已满'));
+  });
+  it('takes back only the new name when renaming a group fails, and still saves what was changed meanwhile', async () => {
+    const over = { layoutStored: { version: 1, top: ['group:g'], groups: { g: { id: 'g', name: '旧名', collapsed: false, items: ['alpha-mod'] } } } };
+    const { root, ctx } = await openWorlds(over);
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(100);
+    const sent = () => calls.filter(call => call.url === '/api/worlds/layout' && call.method === 'POST');
+    const before = sent().length;
+    root.querySelector(`.world-group-action[aria-label="${worldStrings.renameGroup}"]`).click();
+    const input = root.querySelector('.world-group-rename');
+    over.layoutSaveStatus = 500;
+    input.value = '新名'; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    root.querySelector('.world-group-toggle').click();
+    expect(sent()).toHaveLength(before + 1);
+    over.layoutSaveStatus = 200; // read as the first reply is made: see `stub`
+    await flush(100);
+    expect(lastLayout().groups.g).toMatchObject({ name: '旧名', collapsed: true });
+    expect(root.querySelector('.world-group-name').textContent).toBe('旧名');
+  });
+  it('importing groups ends the notice that the stored ones could not be read', async () => {
+    const { root, ctx } = await openWorlds({ layoutReadError: 'Unexpected token' });
+    ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
+    let picker; const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () { picker = this; });
+    root.querySelector('.world-group-menu-button').click(); button(document.querySelector('.world-group-menu'), '导入分组').click(); pick.mockRestore();
+    const imported = { version: 1, top: ['group:chat'], groups: { chat: { id: 'chat', name: '聊天', collapsed: false, items: ['alpha-mod'] } } };
+    Object.defineProperty(picker, 'files', { configurable: true, value: [new File([JSON.stringify(imported)], 'world-layout.json')] });
+    picker.dispatchEvent(new Event('change')); await vi.waitFor(() => expect(document.querySelector('.modal')).not.toBeNull()); answer(true);
+    await vi.waitFor(() => expect(root.querySelector('.world-group-name')?.textContent).toBe('聊天'));
+    expect(root.querySelector('.world-list-feedback').textContent).toBe('');
   });
   it('still sends a change made just before the page is left', async () => {
     const { root, ctx, lifecycle } = await openWorlds();
@@ -2217,7 +2300,7 @@ describe('World library and catalog', () => {
     root.querySelector('.world-group-menu-button').click();
     button(document.querySelector('.world-group-menu'), label).click();
   };
-  it('exports the layout as the deployment stores it', async () => {
+  it('exports the groups and order with the installed extensions only', async () => {
     const stored = { top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['alpha-mod', 'gone-mod'] } } };
     const { root } = await openWorlds({ layoutStored: stored });
     let blob, name;
@@ -2227,7 +2310,7 @@ describe('World library and catalog', () => {
       pickGroupAction(root, '导出分组');
       expect(name).toBe('world-layout.json');
       const file = JSON.parse(await blob.text());
-      expect(file).toMatchObject({ version: 1, groups: stored.groups });
+      expect(file).toMatchObject({ version: 1, groups: { g: { ...stored.groups.g, items: ['alpha-mod'] } } });
       expect(file.top.slice(-2)).toEqual(stored.top);
       expect(document.querySelector('.world-group-menu').hidden).toBe(true);
       // The helper revokes the URL on the next turn, while the stub is still in place.
@@ -2388,7 +2471,7 @@ describe('World library and catalog', () => {
     expect(root.querySelector('.world-workspace').dataset.view).toBe('mine');
     expect(root.querySelectorAll('.pagetab')).toHaveLength(1);
     expect(root.querySelector('.world-blade').classList.contains('is-configurable')).toBe(true);
-    root.querySelector('[aria-label="激活 World"]').click(); await flush();
+    root.querySelector('[aria-label="启用 World"]').click(); await flush();
     expect(calls.find(call => call.url === '/api/worlds/activation').body).toEqual({ id: 'builtin', enabled: true });
     expect(calls.some(call => call.url.startsWith('/api/extensions'))).toBe(false);
   });
@@ -2401,7 +2484,7 @@ describe('extension feedback ownership', () => {
     const state = { onInstall: () => { state.listStatus = 503; } }; stub(state);
     const { root } = mount(); await flush();
     cardOf(root, 'found-mod').querySelector('.extension-get').click(); await flush(100);
-    const feedback = root.querySelector('.world-catalog-scroll > .msgline');
+    const feedback = root.querySelector('.world-catalog > .extension-list-feedback');
     expect(feedback.textContent).toContain(extensionStrings.completed(extensionStrings.installedAction, 'found-mod'));
     expect(feedback.textContent).toContain(extensionStrings.listLoadFailed('Unavailable'));
     expect(cardOf(root, 'found-mod')).not.toBeNull();
@@ -2429,11 +2512,11 @@ describe('extension feedback ownership', () => {
       ? Promise.resolve(response({ error: 'catalog unavailable' }, 503)) : original(url, init));
     const { root } = mount(); await flush();
     const size = root.querySelector('.extension-size select'); size.value = '10'; size.dispatchEvent(new Event('change'));
-    button(root.querySelector('.extension-pager'), extensionStrings.nextPage).click();
+    button(root.querySelector('.extension-pager'), COMMON.nextPage).click();
     const listed = () => [...marketCards(root).querySelectorAll('.extension-market-card')].map(card => card.dataset.name);
     const before = listed();
     broken = true; root.querySelector('[aria-label="刷新"]').click(); await flush(100);
-    const problem = () => root.querySelector('.world-catalog-scroll .extension-list-problem');
+    const problem = () => root.querySelector('.world-catalog > .extension-list-feedback .extension-list-problem');
     expect(problem().textContent).toContain('catalog unavailable');
     expect(listed()).toEqual(before);
     expect(marketCards(root).querySelector('.extension-empty')).toBeNull();
@@ -2600,34 +2683,32 @@ describe('feedback across re-renders and background reads', () => {
       ? Promise.resolve(new Response(JSON.stringify({ error: 'registry unreachable' }), { status: 503 })) : original(url, init));
     const { root, ctx } = mount(); await flush();
     await switchTo(ctx, 'provider');
-    expect(root.querySelector('.world-catalog-scroll .extension-list-problem').textContent).toContain('registry unreachable');
+    expect(root.querySelector('.world-catalog > .extension-list-feedback .extension-list-problem').textContent).toContain('registry unreachable');
     cardOf(root, 'gamma-prov').click(); await flush();
     expect(document.querySelector('.extension-detail')).not.toBeNull();
   });
-  it('shows incomplete results as a catalog line that stays, and unread market data as a failed read with its retry', async () => {
+  it('shows incomplete results and unread market data above the catalog, where they stay, each with its retry', async () => {
     stub({ hits: { ...HITS, partial: true, index: { tags: {}, error: 'index unreachable' } } });
     const { root } = mount(); await flush();
-    const line = root.querySelector('.world-catalog > .msgline:not(.bad):not(:empty)');
-    expect(line.textContent).toBe(extensionStrings.partial);
-    expect(root.querySelector('.extension-list-feedback .extension-list-problem > span').textContent).toBe(extensionStrings.indexFailed('index unreachable'));
+    const lines = () => [...root.querySelectorAll('.extension-list-feedback .extension-list-problem > span')].map(node => node.textContent);
+    expect(lines()).toEqual([extensionStrings.indexFailed('index unreachable'), extensionStrings.partial]);
     expect(visibleProblem()).toBeNull();
     document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-    expect(line.isConnected && line.textContent).toContain(extensionStrings.partial);
+    expect(lines()).toContain(extensionStrings.partial);
   });
   it('says the shown market data is from last time when the market cannot be reached now', async () => {
     stub({ hits: { ...HITS, index: { tags: {}, stale: 'pages unreachable' } } });
     const { root } = mount(); await flush();
-    const line = root.querySelector('.world-catalog > .msgline:not(.bad):not(:empty)');
-    expect(line.textContent).toBe(extensionStrings.indexStale('pages unreachable'));
+    expect(root.querySelector('.extension-list-feedback .extension-list-problem > span').textContent).toBe(extensionStrings.indexStale('pages unreachable'));
   });
-  it('shows a failed update check as a catalog line and clears it when a check succeeds', async () => {
+  it('shows a failed update check above the catalog with its retry and clears it when a check succeeds', async () => {
     const over = { updateStatus: 503 }; stub(over);
     const { root } = mount(); await flush();
-    const line = () => root.querySelector('.world-catalog > .msgline.bad');
-    expect(line().textContent).toBe(extensionStrings.updateCheckFailed('npm unavailable'));
+    const problem = () => root.querySelector('.world-catalog > .extension-list-feedback .extension-list-problem');
+    expect(problem().querySelector('span').textContent).toBe(extensionStrings.updateCheckFailed('npm unavailable'));
     expect(visibleProblem()).toBeNull();
-    over.updateStatus = 200; refresh(root).click(); await flush(100);
-    expect(line().textContent).toBe('');
+    over.updateStatus = 200; problem().querySelector('button').click(); await flush(100);
+    expect(problem()).toBeNull();
   });
   it('says the page waits for a manual start beside the restart control', async () => {
     stub();
@@ -2642,7 +2723,7 @@ describe('feedback across re-renders and background reads', () => {
     window.sessionStorage.setItem('cortico.extensions.v3:' + location.origin + ':restart', JSON.stringify(LIFE));
     const { root, ctx } = mount(); await flush();
     await switchTo(ctx, 'provider');
-    expect(root.querySelector('.world-catalog > .msgline:not(:empty)').textContent).toBe(extensionStrings.reloadWait);
+    expect(root.querySelector('.extension-catalog-restart > .msgline').textContent).toBe(extensionStrings.reloadWait);
     expect(root.querySelector('.extension-restart').disabled).toBe(true);
   });
   it('shows a failed World list read above the catalog in the market view', async () => {
@@ -2713,6 +2794,27 @@ describe('feedback across re-renders and background reads', () => {
     expect([...box.children].at(-1).className).toBe('extension-login-status');
     expect(box.querySelector('.extension-login-status').textContent).toBe(extensionStrings.githubWaiting);
   });
+  it('a sign-in that breaks off while it waits says why with a retry that asks for a new code', async () => {
+    stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 0 } }], index: { tags: { sample: { label: 'Sample' } } } } });
+    const original = globalThis.fetch; let codes = 0;
+    vi.stubGlobal('fetch', (url, init) => {
+      const path = String(url);
+      const reply = (body, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
+      if (path === '/api/extensions/github') return codes ? reply({ error: 'account unreadable' }, 502) : reply({});
+      if (path === '/api/extensions/github/login') return reply({ userCode: `CODE-${++codes}`, verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 1 });
+      if (path.startsWith('/api/extensions/comments')) return reply({ comments: [] });
+      return original(url, init);
+    });
+    const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
+    button(document.querySelector('.extension-detail'), extensionStrings.githubLogin).click(); await flush();
+    const box = document.querySelector('.extension-login');
+    const problem = () => box.querySelector('.extension-list-problem');
+    await vi.waitFor(() => expect(problem()?.textContent).toContain('account unreadable'), { timeout: 3000 });
+    expect(box.querySelector('.extension-login-code')).toBeNull();
+    problem().querySelector('button').click(); await flush();
+    expect(problem()).toBeNull();
+    expect(box.querySelector('.extension-login-code').textContent).toContain('CODE-2');
+  });
 });
 
 describe('comment replies', () => {
@@ -2757,12 +2859,12 @@ describe('comment replies', () => {
     const press = label => buttons(nav).find(node => node.textContent.trim() === label).click();
     expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
     // Before the last page has come, only the page shows.
-    expect(nav.hidden).toBe(false); expect(nav.textContent).toContain('‹ 上一页1下一页 ›');
-    press('下一页 ›'); await flush();
+    expect(nav.hidden).toBe(false); expect(nav.textContent).toContain('上一页1下一页');
+    press('下一页'); await flush();
     expect(authors()).toEqual(['a6', 'a7']);
     expect(nav.textContent).toContain('2 / 2');
-    expect(buttons(nav).find(node => node.textContent.trim() === '下一页 ›').disabled).toBe(true);
-    press('‹ 上一页'); await flush();
+    expect(buttons(nav).find(node => node.textContent.trim() === '下一页').disabled).toBe(true);
+    press('上一页'); await flush();
     expect(authors()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
     expect(asked).toEqual([null, 'p2']);
   });
@@ -2779,9 +2881,9 @@ describe('comment replies', () => {
     const { root } = mount(); await flush(); cardOf(root, 'found-mod').click(); await flush();
     const nav = document.querySelector('.extension-comment-pager');
     expect(nav.textContent).toContain('1 / 3');
-    buttons(nav).find(node => node.textContent.trim() === '下一页 ›').click(); await flush();
+    buttons(nav).find(node => node.textContent.trim() === '下一页').click(); await flush();
     expect(nav.textContent).toContain('2 / 3');
-    expect(buttons(nav).find(node => node.textContent.trim() === '下一页 ›').disabled).toBe(false);
+    expect(buttons(nav).find(node => node.textContent.trim() === '下一页').disabled).toBe(false);
   });
   it('offers a retry when the first page fails to load, and shows the comments once it reads', async () => {
     stub({ hits: { hits: [{ ...HITS.hits[0], rating: { up: 0, down: 0, comments: 1 } }], index: { tags: { sample: { label: 'Sample' } } } } });
@@ -2818,15 +2920,15 @@ describe('comment replies', () => {
     const section = document.querySelector('.extension-comments'), nav = section.querySelector('.extension-comment-pager');
     const authors = () => [...section.querySelectorAll('.extension-comment-list > .extension-comment .extension-comment-head b')].map(node => node.textContent);
     const button = label => buttons(nav).find(node => node.textContent.trim() === label);
-    button('下一页 ›').click(); await flush();
+    button('下一页').click(); await flush();
     expect(authors()[0]).toBe('a6');
-    button('下一页 ›').click(); await flush();
+    button('下一页').click(); await flush();
     // Page 3 is reading: 下一页 stays off on page 2, and having turned meanwhile, page 3 coming does not take over.
-    button('‹ 上一页').click(); await flush();
+    button('上一页').click(); await flush();
     expect(authors()[0]).toBe('a1');
-    button('下一页 ›').click(); await flush();
+    button('下一页').click(); await flush();
     expect(authors()[0]).toBe('a6');
-    expect(button('下一页 ›').disabled).toBe(true);
+    expect(button('下一页').disabled).toBe(true);
     release(); await flush();
     expect(authors()[0]).toBe('a6');
     expect(nav.textContent).toContain('2 / 3');
@@ -2849,7 +2951,7 @@ describe('risk warning before adding', () => {
     control().click(); await flush();
     expect(calls.filter(call => call.url === '/api/extensions/check')).toHaveLength(1);
     expect(dialog().querySelector('.modaltitle').textContent).toBe('这个 World 带有风险标签');
-    expect(dialog().textContent).toContain('「搜到的扩展」');
+    expect(dialog().textContent).toContain('“搜到的扩展”');
     // Each warning tag with what it means; then the official note.
     expect([...dialog().querySelectorAll('.extension-risk-tags li')].map(row => row.textContent)).toEqual(['不安全模型能借它执行任意命令。']);
     expect([...dialog().querySelectorAll('.extension-risk-note > *')].map(node => node.textContent)).toEqual(['官方注释', '能读写任意文件']);

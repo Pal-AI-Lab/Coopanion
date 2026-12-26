@@ -2,6 +2,7 @@
  * The 形象库 of the dressing page: every installed figure, wherever it came from, to try on with a click, and a page
  * for each with what it is, everything it tells the bot (src/pack-info.ts), and how to take it away.
  */
+import { matchesText } from './search.js';
 import { button, node, quietButton, textButton } from './dress-parts.js';
 import { cooPicture } from './dress-slots.js';
 import { language, nameIn, t } from './i18n.js';
@@ -84,9 +85,8 @@ export function createLibrary(page) {
   /** The figures the filter and the search leave, those that did not load last. */
   function tiles() {
     const box = node('div', 'tiles figures');
-    const want = words.trim().toLowerCase();
     const left = (list) => list.filter((p) => (!source || p.source === source)
-      && (!want || [...Object.values(p.name ?? {}), p.author ?? '', p.id ?? p.dir].some((s) => s.toLowerCase().includes(want))));
+      && matchesText(words, ...Object.values(p.name ?? {}), p.author, p.id ?? p.dir));
     box.append(...left(page.packs()).map(card), ...left(unloaded()).map(unloadedCard));
     // nothing is said before the figures were read
     return box.childElementCount || !page.packs().length ? box : node('p', 'empty', t('library.none'));

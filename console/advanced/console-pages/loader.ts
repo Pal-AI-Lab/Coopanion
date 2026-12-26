@@ -4,6 +4,7 @@
  * JS 与 CSS URL 均校验清单规定的路径和字符。
  */
 
+import { errText } from '../../../shared/ui/errors.ts';
 import {
   isConsoleClientBundle,
   isSafeAssetUrl,
@@ -85,7 +86,7 @@ export class ConsolePageLoader {
     try {
       mod = await this.deps.importModule(asset.js);
     } catch (err) {
-      throw new PanelBundleError(pageId, S.bundleLoadFailed(pageId, String(err)), err);
+      throw new PanelBundleError(pageId, S.bundleLoadFailed(pageId, errText(err)), err);
     }
 
     const candidate = (mod as { default?: unknown } | null)?.default;
@@ -101,7 +102,7 @@ export class ConsolePageLoader {
   private injectStyle(pageId: string, asset: WebUiAssetEntry): void {
     if (!asset.css || this.styled.has(pageId)) return;
     if (!isSafeAssetUrl(asset.css)) {
-      this.deps.log?.(`「${pageId}」的样式地址不合法，已跳过`, { href: String(asset.css) });
+      this.deps.log?.(`“${pageId}”的样式地址不合法，已跳过`, { href: String(asset.css) });
       return;
     }
     this.styled.add(pageId);

@@ -5,6 +5,7 @@
  * 这一版不做个性化：每个用户看到的货架相同，只由市场列表、下载统计与编辑内容(editorial.ts)决定。
  * 页面和榜单类型记在路由里(`section`、`chart`),返回与刷新都回到原处。
  */
+import { dateTime } from '../../../../base/ui/format.ts';
 import { backButton } from '../../../../base/ui/back.ts';
 import { icon, type ConsoleIconName } from '../../../../base/ui/icons.ts';
 import { motionLevel } from '../../../../base/motion.ts';
@@ -90,7 +91,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     button.addEventListener('click', () => go(id), { signal });
     navButtons.set(id, button); nav.append(button);
   }
-  stage.append(...Object.values(pages));
+  /** 读不到市场时的说明，在页面区上方，几页共用；「全部」页的列表自己说明。 */
+  const problemBox = ui.h('div', 'world-list-feedback');
+  stage.append(problemBox, ...Object.values(pages));
   // 每页的滚动位置在本次窗口会话里记着：切到别的页签、别的页面再回来，回到原处(base/places.ts)
   const scrolls = {
     discover: keepScroll(pages.discover, 'market:discover', signal),
@@ -334,11 +337,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const row = ui.h('div', 'sf-shelf-row'); row.append(...items);
     if (opts.more && !opts.link) { const more = ui.h('button', 'sf-more', S.seeAll); more.type = 'button'; more.addEventListener('click', opts.more, { signal }); head.append(more); }
     const body = ui.h('div', 'sf-shelf-body'); body.append(row);
-    // 翻一屏：可见宽度(去掉内边距)加一道间距，下一屏正好从第一张完整的开始。竖条在两侧留白里，指针进了这一块才露出来
-    edgeArrows(row, body, signal, () => {
-      const css = win.getComputedStyle(row);
-      return row.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + (parseFloat(css.columnGap) || 0);
-    });
+    edgeArrows(row, body, signal);
     box.append(head, body);
     return box;
   }
@@ -360,12 +359,14 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
 
   /**
-   * 搜索失败，或市场数据从没读到过(列表是 npm 的搜索结果)时的说明：和「全部」页一样是带「重试」的列表问题框
-   * (listProblem)，放在页面内容的固定位置，不另起样式
+   * 搜索失败，或市场数据从没读到过(列表是 npm 的搜索结果)的原因
    */
-  function marketProblem(): HTMLElement | undefined {
-    const text = access?.failure() || access?.unavailable();
-    return text ? listProblem(doc, text, E.refresh, () => access!.retry()) : undefined;
+  const marketProblem = () => access?.failure() || access?.unavailable() || '';
+  function paintProblem() {
+    const text = section === 'all' ? '' : marketProblem();
+    if (problemBox.dataset.text === text) return;
+    problemBox.dataset.text = text;
+    problemBox.replaceChildren(...text ? [listProblem(doc, text, undefined, () => access!.retry())] : []);
   }
 
   // ---------- 发现 ----------
@@ -376,7 +377,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     page.replaceChildren(content); glow.replaceChildren(); heroBox = undefined;
     // 读不到市场时也先放兜底头图，离线时页面上起码有东西
     const problem = marketProblem();
-    if (!list && problem) { content.append(heroCarousel([fallbackHero()]), problem); return; }
+    if (!list && problem) { content.append(heroCarousel([fallbackHero()])); return; }
     if (!list) {
       const hero = ui.h('div', 'sf-hero is-bone'); hero.append(bone('sf-bone-fill'));
       const row = ui.h('div', 'sf-shelf-row'); row.append(...Array.from({ length: 3 }, () => { const card = ui.h('div', 'sf-story is-bone'); card.append(bone('sf-bone-fill')); return card; }));
@@ -387,8 +388,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const named = byName(), now = Date.now();
     // 头图固定在最上面;其余货架按布局排，没有布局时用默认顺序
     content.append(heroCarousel(liveHeroes(named)));
-    // 刷新失败(还留着上次的列表)，或市场数据从没读到过(没有编辑内容、认证与下载统计，货架多半是空的)：在头图下说明
-    if (problem) content.append(problem);
     for (const spec of feed.pages?.discover ?? defaultShelves(S.certified)) {
       const box = shelfFor(spec, list, named, now);
       if (box) content.append(box);
@@ -483,7 +482,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const slide = ui.h('article', 'sf-hero');
       // 封面到之前，毛玻璃先用封面左下角(文字所在)的底色
       if (entry.posterColors?.[2]) slide.style.setProperty('--sf-hero-tint', entry.posterColors[2]);
-      const open = ui.h('button', 'sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', name ? `${entry.title} · ${name}` : entry.title); open.dataset.story = entry.id;
+      const open = ui.h('button', 'card-open sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', name ? `${entry.title} · ${name}` : entry.title); open.dataset.story = entry.id;
       open.addEventListener('click', () => openStory(entry.id, 'hero'), { signal });
       const copy = ui.h('div', 'sf-hero-copy');
       copy.append(ui.h('span', 'sf-hero-eyebrow', labelOf(entry)), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
@@ -549,10 +548,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const labelOf = (entry: { kind: HappeningKind; eyebrow?: string; label?: string }) =>
     entry.label ?? (entry.eyebrow && Object.hasOwn(S.eyebrows, entry.eyebrow) ? S.eyebrows[entry.eyebrow as keyof typeof S.eyebrows] : S.storyKind[entry.kind]);
   /** 活动的截止时间按本机时区写到分钟；秒不是 0 时也写上秒。 */
-  const endsAt = (iso: string) => {
-    const at = new Date(iso);
-    return at.toLocaleString(doc.documentElement.lang || undefined, { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', ...at.getSeconds() ? { second: '2-digit' } : {} });
-  };
+  const endsAt = (iso: string) => dateTime(iso, { year: true });
   /** 一篇稿子(「正在发生」的或头图的)对应的条目;挂不上(见 `attach`)时 undefined。 */
   function happening(story: StoryEntry, named: Map<string, ListedHit>): Happening | undefined {
     const owner = attach(story, named);
@@ -577,7 +573,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   const itemCover = (item: Happening, cls: string) => (item.cover || !item.hit ? picture(item.cover ?? '', cls, { tint: item.coverColors }) : cover(item.hit, cls));
   function storyCard(item: Happening) {
     const card = ui.h('article', 'sf-story');
-    const open = ui.h('button', 'sf-story-open'); open.type = 'button'; open.setAttribute('aria-label', item.title); open.dataset.story = item.id;
+    const open = ui.h('button', 'card-open sf-story-open'); open.type = 'button'; open.setAttribute('aria-label', item.title); open.dataset.story = item.id;
     open.addEventListener('click', () => openStory(item.id, 'shelf'), { signal });
     const copy = ui.h('div', 'sf-story-copy');
     // 活动的截止时间和眉题同一行，靠右：标题和介绍各留足两行
@@ -619,7 +615,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
    * 头图的文章和「正在发生」的条目合在一起找。`more` 是文章末尾「更多正在发生」从里面随机抽的:「正在发生」的稿子和在上的头图
    * (挂稿子时头图和「正在发生」分开，读完一篇往下翻时不分),兜底头图不算。
    */
-  function readable(list: ListedHit[], named: Map<string, ListedHit>, now: number) {
+  function readable(named: Map<string, ListedHit>, now: number) {
     const shelf = happenings(named, now);
     const live = (story: StoryEntry) => !(story.starts && Date.parse(story.starts) > now) && !(story.ends && Date.parse(story.ends) <= now);
     const heroes = feed.heroes.map(heroStory).flatMap(story => { const item = happening(story, named); return item ? [{ item, live: live(story) }] : []; });
@@ -640,7 +636,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     // 列表还没到(连不上时要等到超时)也先按空列表找：不挂扩展的稿子(比如内置的兜底头图)用不着列表，马上打开；
     // 挂扩展的找不到就等列表到了再找。编辑内容还没读到时同样先等(从别的设置页回来时市场重新挂上，列表有缓存、编辑内容要重读)
     const list = hits();
-    const { more, all } = readable(list ?? [], byName(), Date.now());
+    const { more, all } = readable(byName(), Date.now());
     const item = all.find(entry => entry.id === id);
     if (!item) { if (list && feedRead) { trail = []; router.replace(['world'], { view: 'market' }); } return; }
     const opening = !reader.isOpen;
@@ -701,7 +697,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     // 挂扩展的文章结尾放扩展卡
     if (hit) {
       const card = ui.h('div', 'sf-article-card');
-      const open = ui.h('button', 'sf-article-card-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
+      const open = ui.h('button', 'card-open sf-article-card-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
       open.addEventListener('click', () => access!.open(hit), { signal });
       const text = ui.h('div', 'sf-article-card-text');
       text.append(ui.h('span', 'sf-article-card-label', S.inThisStory), ui.h('strong', 'sf-article-card-name', title(hit)), ui.h('p', 'sf-article-card-desc', hit.description));
@@ -875,7 +871,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   }
   function featureTile(hit: ListedHit) {
     const tile = ui.h('article', 'sf-tile');
-    const open = ui.h('button', 'sf-tile-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
+    const open = ui.h('button', 'card-open sf-tile-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
     open.addEventListener('click', () => access!.open(hit), { signal });
     const foot = ui.h('div', 'sf-tile-foot');
     const name = ui.h('span', 'sf-lockup-name', title(hit)), desc = ui.h('span', 'sf-lockup-sub', hit.description);
@@ -910,9 +906,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       card.addEventListener('click', () => { gridScroll = page.scrollTop; page.scrollTop = 0; go('categories', { category: id }); }, { signal });
       grid.append(card);
     }
-    // 从没读到市场数据时没有标签，只分得出「其他」：和别的页一样说明原因
-    const problem = marketProblem();
-    page.replaceChildren(...problem ? [problem] : [], grid);
+    page.replaceChildren(grid);
     page.scrollTop = keep;
   }
 
@@ -933,7 +927,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     content.append(head);
     page.replaceChildren(content);
     const problem = marketProblem();
-    if (problem) content.append(problem);
     if (!list || !feedRead) {
       if (!problem) { const row = ui.h('div', 'sf-shelf-row'); row.append(...columns(lockupBones(9), 3)); content.append(bone('sf-bone-title'), row); }
       return;
@@ -944,7 +937,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const box = shelfFor(spec, list, named, now);
       if (box) { content.append(box); shown++; }
     }
-    if (!shown && !problem) content.append(ui.h('p', 'sf-empty', S.categoryEmpty));
+    if (!shown && !problem) content.append(ui.placeholder(S.categoryEmpty));
     if (list.some(hit => inCategory(hit.tags, id))) {
       const all = ui.button(S.categoryAll, { onClick: () => { access!.showCatalog({ category: id }); go('all'); } });
       all.classList.add('sf-category-all'); content.append(all);
@@ -964,9 +957,8 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const keep = page.scrollTop;
     const content = ui.h('div', 'sf-charts-content');
     page.replaceChildren(content);
-    // 没有列表，或市场数据从没读到过(没有下载统计与评分，四个榜都排不出来)：只说明原因；刷新失败时说明放在榜单上面
-    const problem = marketProblem();
-    if (problem) { content.append(problem); if (!list || access?.unavailable()) return; }
+    // 没有列表，或市场数据从没读到过：没有下载统计与评分，四个榜都排不出来
+    if (marketProblem() && (!list?.length || access?.unavailable())) return;
     for (const kind of CHART_KINDS) {
       const opts = { more: () => { access!.showCatalog(CHART_CATALOG[kind]); go('all'); }, link: true, cls: 'sf-rank-shelf' };
       let box: HTMLElement;
@@ -974,7 +966,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       else {
         const ranked = chart(kind, list, stats, stats?.end ?? Date.now(), CHART_SIZE);
         box = shelf(S.charts[kind], ranked.map(({ hit }, i) => rankCard(hit, i + 1)), opts);
-        if (!ranked.length) box.append(ui.h('p', 'sf-empty', S.chartEmpty));
+        if (!ranked.length) box.append(ui.placeholder(S.chartEmpty));
       }
       box.dataset.chart = kind;
       content.append(box);
@@ -993,7 +985,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /** 榜单的一张卡：左上角名次，正中大图标、名字、两行简介，底下安装；整张点开详情。 */
   function rankCard(hit: ListedHit, rank: number) {
     const card = ui.h('article', 'sf-rank-card'); card.dataset.rank = String(rank);
-    const open = ui.h('button', 'sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', `${rank} · ${title(hit)}`);
+    const open = ui.h('button', 'card-open sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', `${rank} · ${title(hit)}`);
     open.addEventListener('click', () => access!.open(hit), { signal });
     // 名字后面跟认证标，悬停它看说明
     const name = ui.h('span', 'sf-rank-name', title(hit)), desc = ui.h('span', 'sf-rank-desc', hit.description);
@@ -1016,6 +1008,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const list = hits();
     // 有内容可画了才开始计时：在这之前是骨架，没有头像。「全部」页也算，它的头像同样等着
     if ((list || access?.failure()) && !svgTimer && root.dataset.sfMedia === 'wait') svgTimer = win.setTimeout(mediaReady, SVG_WAIT_MS);
+    paintProblem();
     if (!section || section === 'all') return;
     stats = access?.trend();
     // 列表没变时 access.hits() 给的是同一个数组(统计跟着列表算)

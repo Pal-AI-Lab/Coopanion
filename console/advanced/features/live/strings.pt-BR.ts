@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   netConnecting: 'Conectando…',
   netOnline: 'Conectado',
   todayCost: (amount: string) => `Hoje ${amount}`,
-  todayCostTitle: (calls: number) => `${calls} chamadas ao modelo hoje; abre Uso e custo`,
+  todayCostTitle: (calls: number) => `${calls} chamadas ao modelo hoje`,
   netOffline: 'Desconectado',
   composerLabel: 'Entrada de mensagens do console',
   composerPlaceholder: 'Digite uma mensagem…',
@@ -21,11 +21,11 @@ export const S: Partial<typeof en> = {
   exportConfirmTitle: 'Exportar diagnóstico',
   exportConfirmBody: 'O pacote contém conversas, prompts, eventos, chamadas de ferramentas, uso e logs de execução. Os segredos da configuração são ocultados; todo o resto é gravado como está. Verifique se há informações privadas antes de compartilhar.',
   composerFork: 'Você está vendo uma sessão em segundo plano; as mensagens enviadas aqui ainda vão para a sessão principal',
-  composerNoProvider: 'Nenhum provedor utilizável. Configure um na página Conexões de modelo.',
+  composerNoProvider: "Nenhum provedor utilizável. Configure um na página Provedores de modelos.",
   composerQueued: 'O canal do console está reconectando; mensagem na fila',
   emptyConnecting: 'Conectando ao canal de depuração…',
   ctxTitle: (total: string, max: string | null) =>
-    `Contexto ${total}${max !== null ? ` / ${max}` : ''} tok · clique para ver o detalhamento`,
+    `Contexto ${total}${max !== null ? ` / ${max}` : ''} tokens`,
   ctxWaiting: 'Aguardando dados de contexto',
   sessionResetNote: 'SESSION truncada e reconstruída',
   debugUnavailable: 'Canal de depuração indisponível',
@@ -43,9 +43,9 @@ export const S: Partial<typeof en> = {
   cacheTitle: 'Taxa de acerto de cache de todas as chamadas do main nesta execução',
   chipBatchesPre: 'lotes: ',
   chipBatchesPost: '',
-  chipPaused: '⏸ Pausado',
+  chipPaused: 'Pausado',
   chipBehind: (n: number) => `${n} aguardando entrega`,
-  chipScheduleBlocked: '◷ Entrega retida',
+  chipScheduleBlocked: 'Entrega retida',
   chipTruncating: 'Truncando',
   chipOnline: 'on-line: ',
   phaseDelivering: 'Gravando eventos no contexto',
@@ -58,11 +58,11 @@ export const S: Partial<typeof en> = {
 
   // fork.ts
   mainLabel: 'Sessão principal',
-  forkViewing: '◉ Vendo a sessão em segundo plano ',
+  forkViewing: "Vendo a sessão em segundo plano ",
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} ${count === 1 ? 'mensagem' : 'mensagens'} · ~${tok} tok · ` + (ended ? 'encerrada (congelada)' : `não encerrada (atualiza a cada ${sec} s)`),
+    ` · ${count} ${count === 1 ? 'mensagem' : 'mensagens'} · ~${tok} tokens · ` + (ended ? 'encerrada (congelada)' : `não encerrada (atualiza a cada ${sec} s)`),
   forkReadOnly: 'Esta visualização é somente leitura; a caixa de entrada continua enviando para a sessão principal.',
-  forkBack: '⏎ Voltar à sessão principal',
+  forkBack: 'Voltar à sessão principal',
   forkEmpty: '(Esta sessão ainda não tem mensagens)',
   forkFetchFailed: (msg: string) => `(falha ao buscar: ${msg})`,
 
@@ -83,7 +83,6 @@ export const S: Partial<typeof en> = {
     `entrada ${prompt} / saída ${completion} / acertos de cache ${hit}`,
 
   // timeline.ts
-  jumpBottom: '↓ Voltar ao fim',
   foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} ${n === 1 ? 'caractere' : 'caracteres'}`,
   ordinalTitle: (index: number) => `Item nº ${index} da sessão`,
   userGlyphTitle: 'mensagem do usuário',
@@ -101,11 +100,11 @@ export const S: Partial<typeof en> = {
   sessionEmpty: 'a sessão está vazia',
 
   // context.ts
-  groupPrefix: 'Prefixo de sistema',
+  groupPrefix: 'Prompt de sistema',
   groupTools: 'Ferramentas',
   groupDialogue: 'Conversa',
   catOrient: 'ORIENTATION',
-  catConstitution: 'Constituição (CONSTITUTION)',
+  catConstitution: 'Identidade e comportamento',
   catEnv: 'Ambiente · World',
   catToolsUsage: 'Notas de uso das ferramentas',
   catMemory: 'Memória (MEMORY)',
@@ -126,15 +125,15 @@ export const S: Partial<typeof en> = {
   footSchemaB: 'Os esquemas de ferramentas',
   footSchemaPost: ' são enviados como o parâmetro tools em cada chamada e contados separadamente das mensagens.',
   footStrippedPre: 'Cerca de ',
-  footStrippedPost: ' tok de raciocínio anterior ficam fora das requisições.',
+  footStrippedPost: " tokens de raciocínio anterior ficam fora das requisições.",
   footHardPre: 'Acima de ',
   footHardPost: ' (o limite de entrada do modelo: janela de contexto menos a saída reservada), o core força uma transferência.',
   footSoftPre: 'Limite flexível da Persona: ',
   footSoftPost: (max: string) => `; orçamento da etapa ${max}.`,
 
   // onboarding.ts
-  obWho: 'Cortico',
-  obWelcome: 'Boas-vindas ao Cortico! Vamos configurar seu primeiro Cortico Bot.',
+  obWho: 'Coopanion',
+  obWelcome: 'Boas-vindas ao Coopanion! Vamos configurar seu primeiro bot.',
   obProvider: 'Primeiro, configure um provedor de modelos:',
   obProviderNone: 'Ainda não há um provedor de modelos utilizável',
   obProviderReady: 'Provedor de modelos configurado',

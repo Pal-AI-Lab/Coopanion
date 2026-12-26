@@ -3,20 +3,19 @@
  * variables beside it. Each has the 系统提示词 page's toolbar without folding: undo, revert, save, and where
  * Core offers them clearing the conversation (`storage`) and applying the saved prompt to it
  * (`sessionControl`). Saving writes the deployment's copy; 「恢复默认版本」 removes that copy. A page with
- * more than one template titles each.
+ * more than one template titles each. What state a template is in stands at the start of its toolbar.
  */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
-import { actionProblem, listProblem } from '../../../base/ui/problem.ts';
+import { errText, isAbort } from '../../../../shared/ui/errors.ts';
+import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get, post } from '../../../base/api.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
-import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
-import { createPrefixEditor, references, VARIABLE_DRAG_TYPE } from './editor.ts';
+import { createPrefixEditor } from './editor.ts';
 import { S } from './strings.ts';
-import { S as sessionText } from '../../../features/strings.ts';
-import { fitVariableChips, variablePopup } from './variables.ts';
-import type { PromptDoc, PromptVar, PromptsView } from './view.ts';
+import { promptToolbar, savePrompt, toolButton, variableColumn, variablePopups, variableTool } from './tools.ts';
+import type { PromptDoc, PromptsView } from './view.ts';
 
 export interface TemplateViewDeps {
   ui: WebUi;
@@ -32,9 +31,7 @@ export interface TemplateViewDeps {
   capabilities?: Readonly<Record<string, boolean | undefined>>;
 }
 
-function isAbort(err: unknown): boolean {
-  return (err as { name?: string } | null)?.name === 'AbortError';
-}
+interface TemplateEditor { el: HTMLElement; idle(): void; dispose(): void }
 
 export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   const { ui, signal } = deps;
@@ -44,58 +41,35 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   const wanted = new Set(deps.keys);
   /** Titles of the templates with unsaved edits. */
   const dirty = new Set<string>();
-  let editors: Disposable[] = [];
+  /** What the page shows, by template. */
+  const editors = new Map<string, TemplateEditor>();
+  /** Templates saved since the conversation last took the prompt, which it takes whole. */
+  const pending = new Set<string>();
 
   deps.lifecycle.own(deps.addLeaveGuard(() => (dirty.size ? S.leaveUnsavedNamed([...dirty].join(S.listSep)) : null)));
-  deps.lifecycle.own({ dispose: () => { for (const e of editors) e.dispose(); editors = []; } });
+  deps.lifecycle.own({ dispose: () => { for (const e of editors.values()) e.dispose(); editors.clear(); } });
 
-  let popup: HTMLElement | null = null;
-  let popupChip: HTMLElement | null = null;
-  const closePopup = (): void => {
-    popup?.remove(); popup = null;
-    popupChip?.setAttribute('aria-expanded', 'false'); popupChip = null;
-  };
-  doc.addEventListener('click', (event) => {
-    if (!popup?.contains(event.target as Node) && !popupChip?.contains(event.target as Node)) closePopup();
-  }, { signal });
-  doc.addEventListener('keydown', (event) => { if (event.key === 'Escape') closePopup(); }, { signal });
-  doc.addEventListener('scroll', (event) => {
-    if (popup && !popup.contains(event.target as Node)) closePopup();
-  }, { signal, capture: true, passive: true });
-  deps.lifecycle.own({ dispose: closePopup });
+  const popups = variablePopups(ui, doc, signal);
 
-  const toolButton = (name: ConsoleIconName, text: string, onClick: () => void): HTMLButtonElement => {
-    const button = ui.button('', { size: 'sm', onClick });
-    button.classList.add('btn-ico', 'prompt-vars-tool');
-    button.title = text;
-    button.setAttribute('aria-label', text);
-    button.append(icon(doc, name));
-    return button;
-  };
-
-  function editorFor(source: PromptDoc, titled: boolean): { el: HTMLElement; dispose(): void } {
+  function editorFor(source: PromptDoc, titled: boolean): TemplateEditor {
+    // the editor joins lines with \n, whatever the file has
+    source.content = source.content.replace(/\r\n?/g, '\n');
     const wrap = ui.h('div', 'template-edit');
     if (titled) wrap.append(ui.section(source.title));
-    const toolbar = ui.h('div', 'prompt-toolbar');
-    const status = ui.msgline('');
-    status.className += ' prompt-status';
-    status.setAttribute('role', 'status');
-    const actions = ui.h('div', 'prompt-actions');
-    toolbar.append(status, actions);
+    const status = ui.h('span', 'inline-status');
     const stage = ui.h('div', 'prefix-stage template-stage');
     const side = ui.h('div', 'template-side tone-world');
-    const vars = ui.h('div', 'prefix-vars');
+    const column = variableColumn({ ui, doc, signal, problem, popups, source, editor: () => editor, text: () => text });
+    const vars = column.el;
     side.append(vars);
+    if (deps.openConfig) column.addTool(variableTool(ui, doc, 'settings', S.worldSettings, deps.openConfig));
+    side.hidden = !source.vars?.length && !deps.openConfig;
     const host = ui.h('div', 'prefix-host');
     stage.append(side, host);
-    wrap.append(toolbar, stage);
 
     let revision = source.revision;
     let text = source.content;
     let saving = false;
-    let changingSession = false;
-    /** Saved since the conversation last took the prompt. */
-    let pendingApply = false;
     const loadedText = (): string => source.origin === 'deployment'
       ? S.loadedFromDeployment
       : source.origin === 'package'
@@ -105,104 +79,29 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
           : S.loadedFromSource;
     const changed = (): boolean => text !== source.content;
 
-    const undoStep = ui.button(S.undo, { size: 'sm', onClick: () => editor.undo() });
-    undoStep.title = 'Ctrl / ⌘ + Z';
-    const revert = ui.button(S.undoAll, { size: 'sm', onClick: () => { closePopup(); editor.restore(new Map([[source.key, source.content]])); } });
-    revert.title = S.undoAllHint;
-    const reset = ui.button(S.resetToWorld, { size: 'sm', onClick: () => void restoreDefault() });
-    const save = ui.button(S.saveToFile, { size: 'sm', onClick: () => void persist() });
-    save.title = 'Ctrl / ⌘ + S';
-    actions.append(undoStep, revert, reset, save);
-    if (deps.capabilities?.storage) {
-      const restart = ui.button(sessionText.button, { size: 'sm', variant: 'danger', onClick: () => void runSession(restart, true) });
-      restart.title = sessionText.body;
-      actions.append(restart);
-    }
-    if (deps.capabilities?.sessionControl) {
-      const apply = ui.button(S.reloadSession, { size: 'sm', variant: 'primary', onClick: () => void runSession(apply, false) });
-      apply.title = S.applyHint;
-      actions.append(apply);
-    }
+    /** The default is back but its text was not read yet: pressing again only reads it. */
+    let restored = false;
+    const reset = toolButton(ui, 'reset', S.resetToWorld, () => void restoreDefault());
+    const bar = promptToolbar({
+      ui, signal, problem, status, capabilities: deps.capabilities, beforeSave: [reset],
+      editor: () => editor, changed, saving: () => saving,
+      revert() { popups.close(); editor.restore(new Map([[source.key, source.content]])); },
+      save: persist,
+      async applied() { pending.clear(); for (const e of editors.values()) e.idle(); return true; },
+      idle: () => bar.say(idleText()),
+    });
+    const toolbar = bar.el;
+    toolbar.prepend(status);
+    wrap.append(toolbar, stage);
+    bar.keys(wrap);
 
     function controls(): void {
-      for (const button of actions.querySelectorAll('button')) button.disabled = changingSession;
-      undoStep.disabled = changingSession || saving || !editor.canUndo();
-      save.disabled = revert.disabled = changingSession || saving || !changed();
+      bar.controls();
       reset.hidden = source.origin !== 'deployment';
       if (changed()) dirty.add(source.title); else dirty.delete(source.title);
     }
-    /** What the status line says while nothing is under way. */
-    const idleText = (): string => changed() ? S.unsaved : pendingApply ? S.pendingApply : loadedText();
-    function say(line: string): void {
-      status.className = 'msgline prompt-status';
-      status.textContent = line;
-    }
-
-    const chips = new Map<string, HTMLButtonElement>();
-    const list = ui.h('div', 'prompt-variable-list');
-    const warning = ui.h('div', 'prompt-varwarn');
-    const heading = ui.h('div', 'prompt-vars-heading');
-    const tools = ui.h('span', 'prompt-vars-tools');
-    heading.append(ui.h('span', 'prompt-vars-title', S.variablesTitle), tools);
-    const declared = (): readonly PromptVar[] => source.vars ?? [];
-    if (declared().length) {
-      let previewing = false;
-      const preview = toolButton('eye', S.previewVariables, () => {
-        closePopup();
-        previewing = !previewing;
-        editor.setPreview(source.key, previewing);
-        const label = previewing ? S.showVariableNames : S.previewVariables;
-        preview.title = label;
-        preview.setAttribute('aria-label', label);
-        preview.setAttribute('aria-pressed', String(previewing));
-        if (previewing) void refreshVariables(preview);
-      });
-      preview.setAttribute('aria-pressed', 'false');
-      tools.append(preview);
-    }
-    if (deps.openConfig) tools.append(toolButton('settings', S.worldSettings, deps.openConfig));
-    for (const variable of declared()) {
-      let insertAt = 0;
-      const chip = ui.button(variable.name, { size: 'sm', onClick: () => {
-        if (popupChip === chip) { closePopup(); return; }
-        closePopup();
-        popup = variablePopup(ui, declared().find((v) => v.name === variable.name) ?? variable);
-        doc.body.append(popup);
-        popupChip = chip;
-        chip.setAttribute('aria-expanded', 'true');
-        const rect = chip.getBoundingClientRect();
-        const win = doc.defaultView!;
-        popup.style.left = `${Math.max(8, Math.min(rect.right + 10, win.innerWidth - popup.offsetWidth - 8))}px`;
-        popup.style.top = `${Math.max(8, Math.min(rect.top, win.innerHeight - popup.offsetHeight - 8))}px`;
-      } });
-      chip.className += ' varchip mono';
-      chip.title = variable.name;
-      chip.replaceChildren(ui.h('span', 'varchip-name', variable.name));
-      chip.draggable = true;
-      chip.setAttribute('aria-expanded', 'false');
-      chip.addEventListener('mousedown', (event) => { if (event.detail === 1) insertAt = editor.view.state.selection.main.head; }, { signal });
-      chip.addEventListener('dblclick', () => { closePopup(); editor.insert(source.key, variable.name, insertAt); }, { signal });
-      chip.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') { event.preventDefault(); closePopup(); editor.insert(source.key, variable.name); }
-      }, { signal });
-      chip.addEventListener('dragstart', (event) => {
-        closePopup();
-        event.dataTransfer!.setData(VARIABLE_DRAG_TYPE, JSON.stringify({ key: source.key, name: variable.name }));
-        event.dataTransfer!.effectAllowed = 'copy';
-      }, { signal });
-      chips.set(variable.name, chip);
-      list.append(chip);
-    }
-    if (tools.childElementCount || chips.size) vars.append(heading, list, warning);
-    else side.hidden = true;
-
-    const updateVariables = (): void => {
-      const used = new Set(references(text).map((r) => r.name));
-      for (const [name, chip] of chips) chip.classList.toggle('varchip-unused', !used.has(name));
-      const unknown = [...used].filter((name) => declared().find((v) => v.name === name)?.value === undefined);
-      warning.textContent = unknown.length ? S.warnUnknownVars(unknown.join(S.listSep)) : '';
-    };
-
+    /** What the status says while nothing is under way. */
+    const idleText = (): string => changed() ? COMMON.unsaved : restored ? S.resetDone : pending.has(source.key) ? S.pendingApply : loadedText();
     let frame = 0;
     const schedule = (): void => {
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; position(); });
@@ -213,11 +112,10 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       onChange(changes) {
         for (const change of changes) if (change.sourceKey === source.key) text = change.text;
         controls();
-        say(idleText());
-        updateVariables();
-        queueMicrotask(() => { if (!signal.aborted) editor.setSaveState(saving ? 'saving' : changed() ? 'dirty' : 'idle'); });
+        bar.say(idleText());
+        column.update(text);
       },
-      onSave: () => { if (!changingSession) void persist(); },
+      onSave: () => bar.save(),
       onHistory: controls,
       onGeometry: schedule,
       onFold() { /* one template, never folded */ },
@@ -228,7 +126,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       const gap = parseFloat(getComputedStyle(toolbar).marginBottom) + parseFloat(getComputedStyle(stage).marginTop);
       wrap.style.setProperty('--prompt-sticky-top', `${toolbar.offsetHeight + gap}px`);
       if (side.hidden) return;
-      fitVariableChips(list, chips);
+      column.fit();
       const [g] = editor.blockGeometry();
       if (!g) return;
       const minHeight = Math.ceil(vars.offsetHeight + 16);
@@ -242,137 +140,97 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
     observer.observe(vars);
 
     /** Whether the template ends up saved. */
-    async function persist(): Promise<boolean> {
+    async function persist(anchor: HTMLElement): Promise<boolean> {
       if (saving) return false;
       if (!changed()) return true;
       saving = true;
       controls();
-      say(S.saving);
-      editor.setSaveState('saving');
+      bar.say(COMMON.saving);
       const content = text;
       try {
-        const out = await post<{ error?: string; result?: string; revision?: string }>(
-          '/api/prompts',
-          { key: source.key, content, baseRevision: revision },
-          { signal },
-        );
-        if (out?.error) throw new Error(out.error);
+        const out = await savePrompt(ui, source, content, revision, signal);
+        if (!out) { bar.say(idleText()); return false; }
         source.content = content;
-        revision = out?.revision;
+        revision = out.revision;
         source.origin = 'deployment';
-        pendingApply = true;
-        say(deps.capabilities?.sessionControl ? idleText() : S.savedResult(out?.result ?? S.saved));
+        restored = false;
+        if (deps.capabilities?.sessionControl) pending.add(source.key);
+        bar.say(idleText());
+        if (!pending.has(source.key)) problem(anchor, S.afterReload, 'ok');
         return !changed();
       } catch (err) {
         if (isAbort(err)) return false;
         deps.onError(err);
-        say(idleText());
-        problem(save, S.saveFailed(String((err as Error)?.message ?? err)));
+        bar.say(idleText());
+        problem(anchor, S.saveFailed(errText(err)));
         return false;
       } finally {
         saving = false;
-        if (!signal.aborted) {
-          controls();
-          editor.setSaveState(changed() ? 'dirty' : 'saved');
-        }
-      }
-    }
-
-    /** Saves, then has the conversation take the saved prompt; `restart` clears the conversation first. */
-    async function runSession(button: HTMLButtonElement, restart: boolean): Promise<void> {
-      changingSession = true;
-      controls();
-      try {
-        if (restart && !await ui.confirm({ title: sessionText.title, body: sessionText.body, danger: true })) return;
-        if (signal.aborted || !await persist()) return;
-        say(restart ? sessionText.clearing : S.reloading);
-        await post(restart ? '/api/storage/clear?owner=core&key=session' : '/api/session/reload-prefix', undefined, { signal });
-        if (signal.aborted) return;
-        pendingApply = false;
-        say(restart ? sessionText.cleared : S.prefixReloaded);
-      } catch (err) {
-        if (isAbort(err) || signal.aborted) return;
-        say(idleText());
-        problem(button, String((err as Error)?.message ?? err));
-      } finally {
-        changingSession = false;
         if (!signal.aborted) controls();
       }
     }
 
-    /** Deletes the deployment's copy and loads the template again: the World's own version comes back. */
+    /** Deletes the deployment's copy and loads this template again: the World's own version comes back, and the page's other templates stay as they are. */
     async function restoreDefault(): Promise<void> {
-      if (!await ui.confirm({ title: S.resetTitle(source.title), body: S.resetBody, danger: true })) return;
-      say(S.resetting);
+      if ((!restored || changed()) && !await ui.confirm({ title: S.resetTitle(source.title), body: S.resetBody, danger: true })) return;
+      bar.say(S.resetting);
       try {
-        const out = await post<{ error?: string; result?: string }>('/api/prompts/reset', { key: source.key }, { signal });
-        if (out?.error) throw new Error(out.error);
+        if (!restored) {
+          const out = await post<{ error?: string; result?: string }>('/api/prompts/reset', { key: source.key }, { signal });
+          if (out?.error) throw new Error(out.error);
+          restored = true;
+        }
+        const fresh = (await get<{ prompts: PromptDoc[] }>('/api/prompts', { signal })).prompts.find((p) => p.key === source.key);
+        if (!fresh) throw new Error(S.noTemplatesScoped);
         dirty.delete(source.title);
-        const result = out?.result ?? S.resetDone;
-        resetResults.set(source.key, result);
-        say(result);
-        await load();
+        popups.close();
+        if (deps.capabilities?.sessionControl) pending.add(source.key);
+        const next = editorFor(fresh, titled);
+        wrap.replaceWith(next.el);
+        editors.get(source.key)?.dispose();
+        editors.set(source.key, next);
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        say(idleText());
-        problem(reset, S.resetFailed(String((err as Error)?.message ?? err)));
-      }
-    }
-
-    async function refreshVariables(anchor: HTMLElement): Promise<void> {
-      try {
-        const data = await get<{ prompts?: PromptDoc[] }>('/api/prompts', { signal });
-        const current = data?.prompts?.find((p) => p.key === source.key);
-        if (!current) return;
-        closePopup();
-        source.vars = current.vars;
-        editor.updateVariables(source.key, current.vars ?? []);
-        updateVariables();
-      } catch (err) {
-        if (!isAbort(err)) problem(anchor, S.templatesLoadFailed(String((err as Error)?.message ?? err)));
+        bar.say(idleText());
+        problem(reset, (restored ? S.resetUnread : S.resetFailed)(errText(err)));
       }
     }
 
     controls();
-    say(resetResults.get(source.key) ?? loadedText());
-    resetResults.delete(source.key);
-    updateVariables();
+    bar.say(idleText());
+    column.update(text);
     return {
       el: wrap,
+      idle() { if (!saving) bar.say(idleText()); },
       dispose() { observer.disconnect(); cancelAnimationFrame(frame); editor.dispose(); },
     };
   }
 
-  const readError = ui.h('div', 'read-feedback');
-  const resetResults = new Map<string, string>();
-  let loaded = false;
+  const reading = readFeedback(el.ownerDocument, { signal: signal, words: S.templatesLoadFailed, retry: () => load() });
   async function load(): Promise<void> {
     try {
       const data = await get<{ prompts?: PromptDoc[] }>('/api/prompts', { signal });
       if (signal.aborted) return;
-      loaded = true;
-      readError.replaceChildren();
-      for (const e of editors) e.dispose();
-      editors = [];
+      reading.ok();
+      for (const e of editors.values()) e.dispose();
+      editors.clear();
       el.replaceChildren();
-      el.append(readError);
+      el.append(reading.el);
       dirty.clear();
-      closePopup();
+      popups.close();
       const docs = (data?.prompts ?? []).filter((p) => wanted.has(p.key));
       if (!docs.length) { el.appendChild(ui.placeholder(S.noTemplatesScoped)); return; }
       for (const source of docs) {
         const editor = editorFor(source, docs.length > 1);
-        editors.push(editor);
+        editors.set(source.key, editor);
         el.appendChild(editor.el);
       }
     } catch (err) {
-      if (isAbort(err)) return;
+      if (!reading.failed(err)) return;
+      if (!reading.loaded) el.replaceChildren(reading.el);
+      else el.prepend(reading.el);
       deps.onError(err);
-      const text = S.templatesLoadFailed(String((err as Error)?.message ?? err));
-      if (!loaded) el.replaceChildren(readError);
-      else el.prepend(readError);
-      readError.replaceChildren(listProblem(el.ownerDocument, text, COMMON.retry, load));
     }
   }
 

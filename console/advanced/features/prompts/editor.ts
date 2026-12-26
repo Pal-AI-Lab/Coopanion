@@ -8,6 +8,7 @@ import {
 import { selectNextOccurrence } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { icon } from '../../../base/ui/icons.ts';
 import { createFind, findExtension, findUnits, REPLACE_KEY } from './find.ts';
 import type { PromptVar } from './view.ts';
 import { S } from './strings.ts';
@@ -32,18 +33,6 @@ const setHover = StateEffect.define<number>();
 const hoverField = StateField.define<number>({
   create: () => -1,
   update: (value, tr) => tr.effects.find((e) => e.is(setHover))?.value ?? value,
-});
-type SaveState = 'idle' | 'dirty' | 'saving' | 'saved';
-const setSaveState = StateEffect.define<SaveState>();
-const saveField = StateField.define<{ state: SaveState; at: number }>({
-  create: () => ({ state: 'idle', at: 0 }),
-  update(value, tr) {
-    for (const e of tr.effects) {
-      if (e.is(setSaveState)) return { state: e.value, at: tr.state.selection.main.head };
-      if (e.is(setBlocks)) return value;
-    }
-    return tr.docChanged ? { state: 'dirty', at: tr.state.selection.main.head } : value;
-  },
 });
 /** The section an edit was refused in; `n` counts refusals so a repeated one restarts the animation. */
 const flashSection = StateEffect.define<number>();
@@ -109,7 +98,7 @@ class VariableWidget extends WidgetType {
     const remove = doc.createElement('button');
     remove.type = 'button';
     remove.className = 'prompt-reference-remove';
-    remove.textContent = '×';
+    remove.append(icon(doc, 'close'));
     remove.title = S.removeReference;
     remove.setAttribute('aria-label', `${S.removeReference}: ${this.variable.name}`);
     const range = () => {
@@ -151,11 +140,10 @@ class SectionHeader extends WidgetType {
     const text = view.dom.ownerDocument.createElement('span');
     text.className = 'prefix-comment-text';
     text.textContent = this.description;
-    text.title = this.description;
     const status = view.dom.ownerDocument.createElement('button');
     status.type = 'button';
     status.className = `prefix-fold-status ${this.collapsed ? 'is-collapsed' : 'is-expanded'}`;
-    status.textContent = this.collapsed ? '+' : '−';
+    status.append(Object.assign(view.dom.ownerDocument.createElement('span'), { className: 'chev' }));
     status.setAttribute('aria-label', this.collapsed ? S.collapsed : S.expanded);
     status.setAttribute('aria-expanded', String(!this.collapsed));
     status.title = this.collapsed ? S.collapsed : S.expanded;
@@ -204,7 +192,7 @@ const decorations = StateField.define<DecorationSet>({
   ],
 });
 const interactionDecorations = EditorView.decorations.compute(
-  [blockField, hoverField, saveField, flashField, 'selection', 'doc'],
+  [blockField, hoverField, flashField, 'selection', 'doc'],
   (state) => {
     const ranges: Range<Decoration>[] = [];
     const caret = state.selection.main.head;
@@ -217,12 +205,6 @@ const interactionDecorations = EditorView.decorations.compute(
         ranges.push(Decoration.line({ class: `${active ? 'cm-block-active' : ''} ${hovered ? 'cm-block-hover' : ''}` }).range(state.doc.line(n).from));
       }
     });
-    const save = state.field(saveField);
-    const line = state.doc.lineAt(caret);
-    const label = { idle: '', dirty: S.saveHintDirty, saving: S.saving, saved: S.saved }[save.state];
-    if (label && (save.state !== 'saved' || state.doc.lineAt(Math.min(save.at, state.doc.length)).number === line.number)) {
-      ranges.push(Decoration.line({ class: `cm-save-${save.state}`, attributes: { 'data-save-hint': label } }).range(line.from));
-    }
     const flash = state.field(flashField);
     const flashed = state.field(blockField)[flash.index];
     if (flashed && !flashed.collapsed) {
@@ -393,7 +375,7 @@ export function createPrefixEditor(options: {
   const view = new EditorView({
     parent: options.parent,
     state: EditorState.create({ extensions: [
-      blockHeaders.of(options.headers ?? true), blockField, hoverField, saveField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
+      blockHeaders.of(options.headers ?? true), blockField, hoverField, flashField, decorations, interactionDecorations, sourceGuard, sectionSelection,
       history(), lineNumbers(), dropCursor(), highlightSpecialChars(), EditorView.lineWrapping, findExtension,
       autocompletion({ override: [variableCompletions], icons: false, positionInfo }),
       tooltips({ tooltipSpace }), EditorState.phrases.of(S.editorPhrases),
@@ -521,7 +503,6 @@ export function createPrefixEditor(options: {
       if (changes.length) view.dispatch({ changes, effects: restoreSources.of(null), userEvent: 'input.restore', annotations: isolateHistory.of('full') });
     },
     setPreview(key: string, preview: boolean) { view.dispatch({ effects: setPreview.of({ key, preview }) }); },
-    setSaveState(state: SaveState) { view.dispatch({ effects: setSaveState.of(state) }); },
     /**
      * Replaces the block list outside undo history. A block whose identity and text are unchanged keeps
      * its place in the document, so undo still reaches the edits made in it; fold and preview states

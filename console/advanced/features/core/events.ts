@@ -1,5 +1,4 @@
-import { listProblem } from '../../../base/ui/problem.ts';
-import { S as COMMON } from '../../../base/ui/strings.ts';
+import { readFeedback } from '../../../base/ui/problem.ts';
 /**
  * 事件库翻查界面，按 from/to 游标区间取：追新从已载入的最后一条之后按批往后取，直到服务端说没有更多；
  * 取更早的用 earliest−1。调试通道可用时由 event 帧触发追新，不可用时回落轮询。
@@ -12,6 +11,8 @@ import { S as COMMON } from '../../../base/ui/strings.ts';
 
 import type { WebUi, WebUiTable, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get } from '../../../base/api.ts';
+import { fadeIn } from '../../../base/motion.ts';
+import { atWidth } from '../../../base/ui/fit-row.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { createPager } from './pager.ts';
 import { S } from './strings.ts';
@@ -73,9 +74,10 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   let pollAgain = false;
   let poller: Disposable | null = null;
 
-  const sheet = ui.sheet({ title: S.sectionEvents, desc: S.eventsDesc });
-  const readError = ui.h('div', 'read-feedback');
+  const sheet = ui.sheet({ title: S.sectionEvents });
+  const reading = readFeedback(sheet.el.ownerDocument, { signal: deps.signal, retry: () => (inited ? view.poll() : view.init()) });
   const bar = ui.rowbar();
+  bar.classList.add('is-under-title');
   bar.classList.add('core-filters');
   // 下拉的候选取自已载入的事件:原生 `<datalist>` 的弹层在 Electron 里会画离输入框,这里不用它。
   const sourceSel = ui.select({
@@ -102,13 +104,16 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   const table: WebUiTable = ui.table({
     head: ['#', S.evHeadTime, S.evHeadSource, S.evHeadType, S.evHeadText],
   });
+  table.el.classList.add('core-events');
+  // 窄的时候正文移到第二行(styles.css)
+  atWidth(sheet.el, deps.signal, 760, () => fadeIn(table.el.querySelectorAll<HTMLElement>('td.txt')));
   const pager = createPager(ui, {
     key: 'events',
     sizes: [10, 20, 50, 100],
     defaultSize: 20,
     onChange: (beyond) => { if (beyond) void loadEarlier(); else paint(); },
   });
-  sheet.body.append(bar, readError, table.el, pager.el);
+  sheet.body.append(bar, reading.el, table.el, pager.el);
 
   const rowCells = (e: EventRow): Parameters<WebUiTable['addRow']>[0] => [
     { text: `#${e.cursor}`, cls: 'mono' },
@@ -148,9 +153,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   };
 
   const failed = (err: unknown): void => {
-    if ((err as { name?: string } | null)?.name === 'AbortError') return;
-    readError.replaceChildren(listProblem(readError.ownerDocument, `${S.sectionEvents}: ${err instanceof Error ? err.message : String(err)}`, COMMON.retry, () => view.init()));
-    deps.onError(err);
+    if (reading.failed(err)) deps.onError(err);
   };
 
   async function loadEarlier(): Promise<void> {
@@ -171,7 +174,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
         // 更早的都被过滤条件排除了:当作到头
         earliest = 1;
       }
-      readError.replaceChildren();
+      reading.ok();
       paint();
     } catch (err) {
       if (mine === generation) failed(err);
@@ -183,15 +186,16 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
     el: sheet.el,
     async init() {
       const mine = ++generation;
+      // 换来源或换存档时，旧的一页留到新的到了再换:先清空，页面会缩成一条再弹回来。
+      const first = !inited;
       inited = false;
       polling = false;
       pollAgain = false;
       earliest = null;
       latest = 0;
       rows = [];
-      readError.replaceChildren();
       pager.reset();
-      paint();
+      if (first) paint();
       try {
         const d = await get<EventPage>(query(`limit=${BATCH}`), { signal: deps.signal });
         if (mine !== generation) return;
@@ -201,10 +205,10 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
         latest = Math.max(d?.latest ?? 0, events.length ? events[events.length - 1].cursor : 0);
         inited = true;
         noteSources(events);
-        readError.replaceChildren();
+        reading.ok();
         paint();
       } catch (err) {
-        if (mine === generation) failed(err);
+        if (mine === generation) { paint(); failed(err); }
       }
     },
     async poll() {
@@ -228,7 +232,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
             noteSources(events);
             paint();
           }
-          readError.replaceChildren();
+          reading.ok();
           // 还有下一页时只推进到本页末条;否则区间内剩下的都被过滤条件排除,推进到库尾。
           latest = d?.hasMore && events.length ? events[events.length - 1].cursor : Math.max(d?.latest ?? 0, latest);
           more = (d?.hasMore === true && events.length > 0) || pollAgain;

@@ -18,6 +18,6 @@ export const cooText: Partial<typeof en> = {
     saveFirst: '保存するとサインインできます',
     signOut: 'サインアウト',
     failed: (why: string) => `サインインできませんでした：${why}`,
-    reasons: { access_denied: 'アクセスが許可されませんでした', plan_not_granted: 'このアカウントで ChatGPT プランの利用が許可されませんでした', invalid_token_response: 'サービスは応答しましたが、応答の形式に互換性がありません', unsupported_country_region_territory: 'お住まいの地域はこのサービスに対応していません。対応地域：https://developers.openai.com/api/docs/supported-countries', timeout: 'ブラウザでのサインインがタイムアウトしました' },
+    reasons: { account_mismatch: '別の ChatGPT アカウントです。使うには、新しいプロバイダーを追加してサインインしてください', registration_incomplete: 'ChatGPT でのアプリ登録が完了しませんでした。もう一度お試しください', network_error: 'ChatGPT のサインインサービスに接続できません。ネットワークを確認してください', discovery_failed: 'ChatGPT のサインイン設定を読み込めません。しばらくしてからお試しください', invalid_id_token: 'ChatGPT から返された本人情報を確認できませんでした。もう一度お試しください', access_denied: 'アクセスが許可されませんでした', plan_not_granted: 'このアカウントで ChatGPT プランの利用が許可されませんでした', invalid_token_response: 'サービスは応答しましたが、応答の形式に互換性がありません', unsupported_country_region_territory: 'お住まいの地域はこのサービスに対応していません。対応地域：https://developers.openai.com/api/docs/supported-countries', timeout: 'ブラウザでのサインインがタイムアウトしました' },
   },
 };

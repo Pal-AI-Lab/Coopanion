@@ -167,17 +167,12 @@ describe('continuous prompt document', () => {
     expect(editor.view.state.doc.toString()).toBe(edited);
   });
 
-  it('shows the save state at the end of the caret line', () => {
+  it('draws no save state in the text', () => {
     const { editor } = mount([{ title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'Identity\nVoice' }]);
-    const hints = () => [...editor.view.dom.querySelectorAll('.cm-line')].map((line) => line.dataset.saveHint);
-    expect(hints()).toEqual([undefined, undefined]);
     editor.view.dispatch({ changes: { from: 14, insert: '!' }, selection: { anchor: 15 } });
-    expect(hints()).toEqual([undefined, S.saveHintDirty]);
-    editor.setSaveState('saved');
-    expect(hints()).toEqual([undefined, S.saved]);
-    // "saved" stays on the line it was saved at
-    editor.view.dispatch({ selection: { anchor: 0 } });
-    expect(hints()).toEqual([undefined, undefined]);
+    const lines = [...editor.view.dom.querySelectorAll('.cm-line')];
+    expect(lines.map((line) => line.textContent)).toEqual(['Identity', 'Voice!']);
+    expect(lines.filter((line) => 'saveHint' in line.dataset || /\bcm-save-/.test(line.className))).toEqual([]);
   });
 });
 

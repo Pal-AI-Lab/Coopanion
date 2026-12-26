@@ -149,6 +149,7 @@ export function createFind(view: EditorView, options: { sectionAt(pos: number): 
   count.className = 'prompt-find-count';
   count.setAttribute('aria-live', 'polite');
   const expand = button('chevron-right', S.findToggleReplace, () => setReplacing(!box.classList.contains('is-replacing')), 'prompt-find-expand');
+  expand.replaceChildren(Object.assign(doc.createElement('span'), { className: 'chev' }));
   const findRow = doc.createElement('div');
   findRow.className = 'prompt-find-row';
   findRow.append(findWrap, count, button('arrow-up', S.findPrevious, () => step(-1)), button('arrow-down', S.findNext, () => step(1)), button('close', S.findClose, () => close()));

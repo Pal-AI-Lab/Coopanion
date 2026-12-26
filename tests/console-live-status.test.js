@@ -21,7 +21,7 @@ it('opens the current connection while the page is up and stops listening once i
   expect(opened).toEqual(['main']);
 });
 
-it('names a ChatGPT plan without the address that marks it; any other connection shows its module and address', () => {
+it('names a ChatGPT plan and any other connection by its module', () => {
   const life = new AbortController();
   const ui = createConsoleUi({ doc: document, overlayHost: document.body, signal: life.signal, memo: { get: (_, f) => f, set() {} } });
   const button = createConnectionButton(ui, () => {});
@@ -29,6 +29,6 @@ it('names a ChatGPT plan without the address that marks it; any other connection
   button.render({ modelConnection: { name: 'main', model: 'm', module: kind, moduleTitle: 'X', baseUrl } });
   expect(button.el.title).toBe('ChatGPT');
   button.render({ modelConnection: { name: 'main', model: 'm', module: kind, moduleTitle: 'X', baseUrl: 'https://example.test' } });
-  expect(button.el.title).toBe(`X (${kind})\nhttps://example.test`);
+  expect(button.el.title).toBe('X');
   life.abort();
 });

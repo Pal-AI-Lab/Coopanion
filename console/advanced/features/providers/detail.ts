@@ -1,19 +1,24 @@
+import { S as COMMON } from '../../../base/ui/strings.ts';
+import { connectionTest } from '../../../base/ui/connection-test.ts';
 import { actionProblem } from '../../../base/ui/problem.ts';
+import { errText } from '../../../../shared/ui/errors.ts';
 import type { FeatureContext } from '../feature.ts';
 import { get, post } from '../../../base/api.ts';
 import { Lifecycle } from '../../../base/lifecycle.ts';
-import { configField, type ConfigGroup } from '../config/view.ts';
+import { configField, nameField, type ConfigGroup } from '../config/view.ts';
 import { validateProviderName } from '../../lib/providers/name.ts';
 import { connectionPath, type Detail, type Editing, type ListedModel, type Module } from './types.ts';
 import { pricingEditor } from './pricing.ts';
 import { measureReflow } from '../../../base/motion.ts';
+import { fitRow } from '../../../base/ui/fit-row.ts';
 import type { Disposable } from 'cortico/web/shared/client-panel.ts';
 import type { PriceDefinition } from 'cortico/providers/pricebook.ts';
 import type { ConnectionField } from 'cortico/providers/webui/types.ts';
 import { layoutOf, type Group } from './layout.ts';
 import { S } from './strings.ts';
-import { CHATGPT, COO_MODULE, chatgptEntry, isChatGPT, vendorName } from 'cortico-provider-coo/src/vendors.ts';
-import { inEditor } from 'cortico-provider-coo/src/connect.ts';
+import { CHATGPT, COO_MODULE, chatgptEntry, editedEntry, isChatGPT, vendorName } from 'cortico-provider-coo/src/vendors.ts';
+import { failedTest, inEditor } from 'cortico-provider-coo/src/connect.ts';
+import { cooText } from 'cortico-provider-coo/src/strings.ts';
 import { LANGUAGE } from '../../../base/language.ts';
 
 type Property = NonNullable<ConfigGroup['schema']['properties']>[string];
@@ -26,13 +31,14 @@ interface Options {
   restartNotice?: HTMLElement;
   /** Every edit; `dirty` is false when the form again equals the saved connection. */
   changed(editing: Editing, invalid: boolean, dirty: boolean): void;
-  onSaved(name: string, select?: boolean): Promise<void>; cancelled(): Promise<void>;
+  /** What was `sent` is saved; `select` opens it. */
+  onSaved(saved: Detail, sent: Editing, select: boolean): Promise<void>; cancelled(): Promise<void>;
 }
 type Check = () => { el: HTMLElement; message: string } | null;
 type Spec = NonNullable<Detail['entry']['spec']>;
-const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a save would write; `raw` only carries field text and never reaches the server. */
-const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
+export const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
 /** Numbers the model inputs' suggestion lists, whose ids must be unique in the document. */
 let modelLists = 0;
 /** The type field's value for a ChatGPT plan, which is Coo Pet Provider's module at the plan's base URL. */
@@ -59,6 +65,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   if (persisted) (persisted.entry.spec ??= { model: '', thinking: false });
   const dirty = () => !persisted || snapshot(editing) !== snapshot(persisted);
   const problem = actionProblem(ui, root.ownerDocument, lifecycle.signal);
+  const tested = connectionTest(ui, root.ownerDocument, lifecycle.signal);
   const form = ui.h('div');
   root.append(form);
   /** Each field's check: null when valid, else the control the error popover points at and its message. */
@@ -103,17 +110,25 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** A saved connection shows the discard button only while the form differs from what is saved. */
   let cancel: HTMLButtonElement | null = null;
   let saveButton: HTMLButtonElement | null = null;
+  /** What a test depends on: the prices, which the module may fill in later, are no part of it. */
+  const testable = () => snapshot({ ...editing, entry: { ...editing.entry, pricing: undefined } });
+  /** The form as the last test's result speaks of it. */
+  let shown = testable();
   const change = () => {
+    const now = testable();
+    if (now !== shown) { shown = now; tested.clear(); }
     if (cancel) cancel.hidden = !!saved && !dirty();
     options.changed(editing, !!form.querySelector('[aria-invalid="true"]'), dirty());
   };
   const run = (work: () => Promise<unknown>, source?: HTMLElement) => {
-    void work().catch(error => { if (!lifecycle.disposed) problem(source, String(error)); });
+    void work().catch(error => { if (!lifecycle.disposed) problem(source, errText(error)); });
   };
   /** Preview name for an unsaved connection; the server resolves secrets by it. */
   const identity = saved?.name ?? 'draft';
+  /** Whose key the probe and the model list take: a copy has its source's until a key is typed. */
+  const keyOwner = () => (!saved && editing.copyFrom && editing.entry.secret && !editing.secretValue ? editing.copyFrom.name : identity);
   const prefix = `providers.${identity}.`;
-  /** The probe and the model list run on what the form holds, key included, before anything is saved. */
+  /** The probe, the model list and the module's panels run on what the form holds, key included, before anything is saved. */
   const draftBody = () => ({ entry: editing.entry, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
   /** The module's groups with the entries this connection has: a ChatGPT plan is signed in where the others take an address and a key. */
   const groupsOf = (module: Module, schema: Parameters<typeof layoutOf>[1]) => layoutOf(module, schema)
@@ -125,6 +140,12 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     errors.set(key, check);
     el.addEventListener('change', () => { const failed = check(); if (failed) problem(failed.el, failed.message); }, opts);
     return check;
+  }
+  /** A note beside the field's name. */
+  function labelNote(input: HTMLElement): HTMLElement {
+    const note = ui.h('span', 'connection-label-note inline-status');
+    input.closest('.connection-field')?.querySelector('.fieldlabel')?.append(note);
+    return note;
   }
   function field(body: HTMLElement, key: string, label: string, value: string, set: (value: string) => void, validate?: (value: string) => string | null, type = 'text') {
     const input = ui.input({ value, type: type as 'text' }); input.setAttribute('aria-label', label);
@@ -194,7 +215,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     }, opts);
     const fetch = ui.button(S.fetchModels, { onClick: () => void (async () => {
       fetch.disabled = true;
-      try { const result = await post<{ models: ListedModel[] }>(connectionPath(identity) + '/models', draftBody(), opts);
+      try { const result = await post<{ models: ListedModel[] }>(connectionPath(keyOwner()) + '/models', draftBody(), opts);
         if (lifecycle.disposed) return;
         listedModels = result.models;
         suggestions.replaceChildren(...listedModels.map(item => Object.assign(ui.h('option', null, item.displayName ?? item.id), { value: item.id })));
@@ -203,7 +224,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         // the shared dropdown opens a field's suggestions on a click
         modelInput.focus(); modelInput.click();
       } catch (error) {
-        if (!lifecycle.disposed) problem(fetch, String(error));
+        if (!lifecycle.disposed) problem(fetch, errText(error));
       } finally { fetch.disabled = false; }
     })() });
     const modelRow = modelInput.closest('.connection-field')!;
@@ -221,9 +242,9 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       if (!Number.isFinite(number) || !(name === 'temperature' ? number >= 0 && number <= 2 : Number.isInteger(number) && number > 0)) return S.invalidNumber;
       return name === 'contextWindow' && spec.maxTokens !== undefined && number <= spec.maxTokens ? S.contextAboveOutput : null;
     }, 'number');
-    if (name === 'contextWindow') { contextInput = input; windowNote = ui.msgline(); body.append(windowNote); }
+    if (name === 'contextWindow') { contextInput = input; windowNote = labelNote(input); }
     if (name === 'maxTokens') {
-      outputNote = ui.msgline(); body.append(outputNote);
+      outputNote = labelNote(input);
       input.addEventListener('input', () => { errors.get('contextWindow')?.(); change(); }, opts);
     }
   }
@@ -239,7 +260,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       draft: { mode: editing.raw.pricingMode, manual: editing.raw.pricingManual, advanced: editing.raw.pricing, save: (key, value) => { editing.raw[key] = value; } },
       problem, reveal: () => { if (fold) fold.open = true; },
     });
-    box.querySelector('.connection-step-heading')?.append(prices.modes);
+    const heading = box.querySelector<HTMLElement>('.connection-step-heading');
+    if (heading) { heading.append(prices.modes); fitRow(heading, lifecycle.signal, { steps: 2, parts: 'h3, .seg' }); }
     body.append(prices.body);
     refreshPrices = prices.refresh;
     errors.set('pricing', prices.validate);
@@ -254,7 +276,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
         return;
       case 'key': {
         const key = field(body, 'key', S.key, editing.secretValue, value => { editing.secretValue = value; }, undefined, 'password');
-        key.placeholder = saved?.secretConfigured !== 'none' && saved ? '••••••••' : S.keyEmpty;
+        const kept = saved ? saved.secretConfigured !== 'none' : editing.copyFrom?.keyed;
+        key.placeholder = kept ? '••••••••' : S.keyEmpty;
         return;
       }
       case 'secret':
@@ -318,7 +341,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   function configOption(body: HTMLElement, path: string, at: ReturnType<typeof entryPath>, property: Property) {
     const label = property.title ?? path, unit = property['x-suffix'];
     const control = configField(ui, property, at.get(), () => { if (control.read) { at.set(control.read() ?? undefined); change(); } }, lifecycle.signal);
-    control.node.setAttribute('aria-label', label);
+    nameField(control, label);
     body.append(ui.field(label + (unit ? ` (${unit})` : ''), control.node));
     if (property.description) body.append(ui.h('p', 'tdesc', property.description));
   }
@@ -327,15 +350,10 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     const model = form.querySelector<HTMLInputElement>('.connection-model-row input');
     const failed = errors.get('baseUrl')?.() ?? (model && !model.value.trim() ? { el: model, message: S.required } : null);
     if (failed) { const fold = failed.el.closest('details'); if (fold) fold.open = true; failed.el.focus(); problem(failed.el, failed.message); return; }
-    button.disabled = true;
-    try {
-      const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(identity) + '/test', draftBody(), opts);
-      if (lifecycle.disposed) return;
-      if (result.ok) ui.toast(`${S.testOk} · HTTP ${result.status ?? '—'} · ${(result.elapsedMs / 1000).toFixed(1)}s${result.model ? ` · ${result.model}` : ''}`, 'ok');
-      else problem(button, `${S.testFailed}: ${result.hint ?? result.error ?? ''}`);
-    } catch (error) {
-      if (!lifecycle.disposed) problem(button, `${S.testFailed}: ${String(error)}`);
-    } finally { button.disabled = false; }
+    await tested.run(button, async () => {
+      const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(keyOwner()) + '/test', draftBody(), opts);
+      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.ok ? null : failedTest(result, isChatGPT(editing.entry.kind, editing.entry.baseUrl) ? cooText(LANGUAGE).chatgpt.signedOut : undefined), detail: [`HTTP ${result.status ?? '—'}`, result.model].filter(Boolean).join(' · ') };
+    });
   }
   /** Each group by its type and id: after a type change the old groups leave and the new ones come in, as the lists do. */
   const stepKey = (el: HTMLElement) => el.dataset.step;
@@ -373,6 +391,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
           const module = modules.find(module => module.id === kind);
           // a new connection takes images unless the person says otherwise
           editing.entry = { kind, baseUrl: type === CHATGPT_TYPE ? chatgptEntry().baseUrl : module?.defaultBaseUrl ?? '', multimodal: true, spec: { model: '', thinking: module?.reasoningTiers[0]?.thinking ?? true, ...(module?.reasoningTiers[0]?.effort ? { reasoningEffort: module.reasoningTiers[0].effort } : {}) } };
+          delete editing.copyFrom;
           editing.raw = {}; change(); run(() => render(true));
         } });
       // the empty choice is a placeholder: once a type is chosen it cannot be chosen again
@@ -388,10 +407,10 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     cancel = ui.button(S.cancel, { onClick: () => run(() => options.cancelled()) });
     cancel.hidden = !!saved && !dirty();
     // why the saved connection is not usable, in the server's words
-    const reason = ui.h('span', 'grow connection-reason', saved?.readiness.reason);
-    actions.append(reason, cancel);
+    const reason = ui.h('span', 'connection-reason inline-status', saved?.readiness.reason);
+    actions.append(reason, tested.status, ui.h('span', 'grow'), cancel);
     if (selectedModule) { const probe = ui.button(S.test, { onClick: () => run(() => test(probe), probe) }); actions.append(probe); }
-    saveButton = ui.button(S.save, { variant: 'primary', onClick: ev => run(() => save(ev.currentTarget as HTMLElement), ev.currentTarget as HTMLElement) });
+    saveButton = ui.button(COMMON.save, { variant: 'primary', onClick: ev => run(() => save(ev.currentTarget as HTMLElement), ev.currentTarget as HTMLElement) });
     actions.append(saveButton);
     form.append(actions);
     if (!selectedModule) { reflow?.play(); return; }
@@ -432,9 +451,10 @@ export async function mountDetail(options: Options): Promise<DetailController> {
           change(); return S.unsaved;
         },
         saveConnection: () => save(saveButton ?? host),
+        notice: problem,
         invoke: async <T>(method: string, args?: unknown[]): Promise<T> => {
           const before = JSON.stringify(editing.entry);
-          const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, entry: editing.entry, panel: context.panelId, method, args }, opts);
+          const reply = await post<{ result: T; entry: Detail['entry'] }>('/api/provider-modules/preview', { name: identity, ...draftBody(), panel: context.panelId, method, args }, opts);
           if (before === JSON.stringify(editing.entry) && JSON.stringify(reply.entry) !== before) {
             if (reply.entry.spec) Object.assign(spec, reply.entry.spec);
             editing.entry = { ...reply.entry, spec }; syncSpec?.(); change();
@@ -457,19 +477,30 @@ export async function mountDetail(options: Options): Promise<DetailController> {
       first.el.focus(); problem(first.el, first.message); return false;
     }
     saving = true;
-    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editing.entry, expectedRevision: editing.revision, copyFrom: editing.copyFrom, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) }, opts);
+    // the source of a copy only gives it its key; a typed key, or a source without one, needs none
+    const keySource = () => (editing.copyFrom && editing.copyFrom.keyed !== false && !editing.secretValue ? { copyFrom: { name: editing.copyFrom.name, revision: editing.copyFrom.revision } } : {});
+    // goes on when the editor is left meanwhile, so what the server saved does not stay a draft here
+    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editedEntry(editing.entry), expectedRevision: editing.revision, ...keySource(), ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
     try {
-      let result: Detail;
+      let result: Detail, sent = structuredClone(editing);
       try { result = await send(); } catch (error) {
-        // refused because the saved connection moved on since this edit began
-        const current = saved ? await get<Detail>(connectionPath(saved.name), opts).catch(() => null) : null;
-        if (!current || current.revision === editing.revision) throw error;
-        if (!(editing.base && sameEntry(editing.base, current.entry)) && !await ui.confirm({ title: S.changedElsewhere, body: S.overwrite })) return false;
-        editing.revision = current.revision; editing.base = current.entry; change();
+        if (lifecycle.disposed) throw error;
+        // refused because the saved connection, or the one a copy takes its key from, moved on since this edit began
+        const copied = keySource().copyFrom;
+        const from = saved?.name ?? copied?.name;
+        const current = from ? await get<Detail>(connectionPath(from), opts).catch(() => null) : null;
+        if (!current || lifecycle.disposed || current.revision === (copied ?? editing).revision) throw error;
+        if (copied) editing.copyFrom!.revision = current.revision;
+        else {
+          if (!(editing.base && sameEntry(editing.base, current.entry)) && !await ui.confirm({ title: S.changedElsewhere, body: S.overwrite })) return false;
+          editing.revision = current.revision; editing.base = current.entry;
+        }
+        change();
+        sent = structuredClone(editing);
         result = await send();
       }
-      await options.onSaved(result.name, select); return true;
-    } catch (error) { if (!lifecycle.disposed) problem(source, String(error)); return false; }
+      await options.onSaved(result, sent, select && !lifecycle.disposed); return true;
+    } catch (error) { if (!lifecycle.disposed) problem(source, errText(error)); return false; }
     finally { saving = false; }
   }
   const dispose = () => { clearTimeout(pricesTimer); clearTimeout(defaultsTimer); lifecycle.dispose(); disposePanels(); panelHost?.unmount(); };

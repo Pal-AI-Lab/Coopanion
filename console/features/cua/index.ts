@@ -10,12 +10,14 @@
  * before that), on this page already or not, the section shows the dialog at once, confirmed before or not.
  */
 
+import { errText } from '../../../shared/ui/errors.ts';
 import { actionProblem } from '../../base/ui/problem.ts';
 import { get, setConfig } from '../../base/api.ts';
 import type { PageContext } from '../../base/page.ts';
 import { buildHash, parseHash } from '../../base/router.ts';
 import { confirm } from '../../base/ui/overlay.ts';
 import { S } from './strings.ts';
+import { foldTo } from '../../base/motion.ts';
 
 export const CUA_GROUP = 'world:desktop-pet:cua';
 const K = 'worlds.desktop-pet.cua';
@@ -62,7 +64,6 @@ const GRANT_MAX = 1440;
 
 interface ConfigEntry { group: { id: string }; values?: Record<string, unknown> }
 
-const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** One row of the 「习惯」 page: the label column, the setting, an optional note under it. */
 type Row = (label: string, control: HTMLElement, hint?: HTMLElement | string) => HTMLElement;
@@ -129,7 +130,7 @@ export function cuaSection(ctx: PageContext, row: Row): { el: HTMLElement; sync(
 
   const showLevel = (v: Level) => {
     levelHint.textContent = S.levelHints[v];
-    grantRow.hidden = v !== 'ask-once';
+    foldTo(grantRow, v === 'ask-once');
   };
 
   const anchors: Record<string, HTMLElement> = { [KEYS.enabled]: enabled.el, [KEYS.risksConfirmed]: enabled.el, [KEYS.control]: control.el, [KEYS.permission]: level.el, [KEYS.grantMinutes]: grant };

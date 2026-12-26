@@ -16,7 +16,6 @@ export const S: Partial<typeof en> = {
   copySchema: 'Copier le schéma',
   fullSchema: 'Schéma JSON complet',
   toolsTitle: "Bibliothèque d'outils",
-  toolsDesc: 'Définitions des outils actuellement fournies au modèle. Lecture seule.',
   toolCount: (n: number) => `${n} outil${n > 1 ? 's' : ''}`,
   toolTokens: (n: string) => `${n} tokens estimés`,
   toolsFilter: "Filtrer par nom ou description d'outil…",

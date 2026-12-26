@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 import { actionProblem, listProblem } from '../console/base/ui/problem.ts';
+import { DONE_MS } from '../shared/ui/problem.ts';
 import { ERROR_TOAST_MS, TOAST_MS } from '../console/base/ui/overlay.ts';
 
 let life;
@@ -24,6 +25,18 @@ it('offers selectable text without a second notification when clipboard access f
   await vi.waitFor(() => expect(document.querySelector('.modalcard pre')?.textContent).toBe('Example diagnostic detail'));
   expect(document.querySelector('.modalcard .extension-list-problem')).not.toBeNull();
   expect(document.querySelector('.toast')).toBeNull();
+});
+
+it('a copy button drawn as a picture has its picture back afterwards, also after a second press', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('navigator', { clipboard: { writeText: async () => {} } });
+  const { ui } = setup();
+  const button = ui.copyButton('x'), picture = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  button.replaceChildren(picture); document.body.append(button);
+  button.click(); await vi.advanceTimersByTimeAsync(100);
+  expect(button.contains(picture)).toBe(false);
+  button.click(); await vi.advanceTimersByTimeAsync(2000);
+  expect([...button.childNodes]).toEqual([picture]);
 });
 
 it('does not open manual copy feedback after its page closes while the clipboard request is pending', async () => {
@@ -52,6 +65,27 @@ it('keeps an operation error at its captured control after focus moves and remov
   expect(document.activeElement).toBe(other);
   life.abort(); expect(popup.isConnected).toBe(false);
   report(save, 'Late response'); expect(document.querySelector('[role=alert]:not(.hidden)')).toBeNull();
+});
+
+it('shows a success at its control for a while, longer under the pointer, and an error that replaces it stays', () => {
+  vi.useFakeTimers();
+  const { report } = setup();
+  const button = document.createElement('button'); document.body.append(button);
+  vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(bounds(250, 100, 100, 30));
+  const shown = () => document.querySelector('.extension-problem:not(.hidden)');
+  report(button, 'Works', 'ok');
+  expect(shown().getAttribute('role')).toBe('status');
+  vi.advanceTimersByTime(DONE_MS); expect(shown()).toBeNull();
+  report(button, 'Works', 'ok');
+  const box = shown();
+  box.dispatchEvent(new Event('pointerenter'));
+  vi.advanceTimersByTime(DONE_MS * 2); expect(shown()).toBe(box);
+  box.dispatchEvent(new Event('pointerleave'));
+  vi.advanceTimersByTime(DONE_MS); expect(shown()).toBeNull();
+  report(button, 'Works', 'ok'); report(button, 'Failed');
+  vi.advanceTimersByTime(DONE_MS);
+  expect(shown().getAttribute('role')).toBe('alert');
+  expect(shown().textContent).toBe('Failed');
 });
 
 it('pauses a timed error notification while hovered and expires it after reading', () => {
@@ -121,9 +155,9 @@ it('dismisses a detail panel fallback when the panel closes but its parent page 
   expect(document.querySelector('.toast.bad')).toBeNull();
 });
 
-it('keeps market toolbar errors within its content padding and scrollbar gutter', () => {
+it('keeps an error in a pane within its content padding and scrollbar gutter', () => {
   const { report } = setup();
-  const toolbar = document.createElement('div'); toolbar.className = 'extension-toolbar';
+  const toolbar = document.createElement('div'); toolbar.className = 'world-catalog-scroll';
   toolbar.style.paddingRight = '30px';
   const button = document.createElement('button'); toolbar.append(button); document.body.append(toolbar);
   Object.defineProperty(toolbar, 'clientWidth', { configurable: true, value: 580 });
@@ -134,4 +168,36 @@ it('keeps market toolbar errors within its content padding and scrollbar gutter'
   report(button, 'Market request failed');
   expect(parseFloat(popup.style.left) + 500).toBeLessThanOrEqual(750);
   expect(parseFloat(popup.style.left)).toBeGreaterThanOrEqual(208);
+});
+
+it('moves neither the control nor the popover at low motion', () => {
+  const { report } = setup();
+  const button = document.createElement('button'); document.body.append(button);
+  vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(bounds(250, 100, 100, 30));
+  const moved = [];
+  Element.prototype.animate = function () { moved.push(this); };
+  try {
+    report(button, 'Failed');
+    expect(moved).toContain(button);
+    moved.length = 0;
+    document.documentElement.dataset.motion = 'low';
+    report(button, 'Failed again');
+    expect(moved).toEqual([]);
+  } finally { delete Element.prototype.animate; delete document.documentElement.dataset.motion; }
+});
+
+it('starts a page the same whether or not the place for a failed read stands empty before its first group', () => {
+  setup();
+  const css = readFileSync(join(process.cwd(), 'console', 'styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const style = document.createElement('style');
+  style.textContent = css.match(/[^{}]*\.featureintro \+[^{}]*\.sheet[^{}]*\{[^}]*\}/g).join('\n');
+  document.head.append(style);
+  const first = (between) => {
+    document.body.innerHTML = `<div class="featureslot"><header class="featureintro"></header>${between}<div class="sheet" style="border-top-style:solid"></div></div>`;
+    const { marginTop, paddingTop, borderTopWidth } = getComputedStyle(document.querySelector('.sheet'));
+    return { marginTop, paddingTop, borderTopWidth };
+  };
+  expect(first('')).toMatchObject({ marginTop: '0px', paddingTop: '0px' });
+  expect(first('<div class="read-feedback"></div>')).toEqual(first(''));
+  style.remove();
 });

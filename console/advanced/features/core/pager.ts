@@ -4,7 +4,9 @@
  * `more` 表示已载入的之外还有更早的:最后一页的「下一页」照样能点,由调用方去取。
  */
 
+import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
+import { pageStep } from '../../../../shared/ui/page-step.ts';
 import { S } from './strings.ts';
 
 export interface Pager {
@@ -47,7 +49,7 @@ export function createPager(ui: WebUi, opts: PagerOptions): Pager {
   const shown = ui.h('span', 'core-pager-shown');
   const sizeLabel = ui.h('label', 'core-pager-size');
   sizeLabel.append(
-    ui.h('span', null, S.perPage),
+    ui.h('span', null, COMMON.perPage),
     ui.select({
       value: String(size),
       options: opts.sizes.map((n) => String(n)),
@@ -59,9 +61,9 @@ export function createPager(ui: WebUi, opts: PagerOptions): Pager {
       },
     }),
   );
-  const prev = ui.button(S.prevPage, { size: 'sm', onClick: () => { page = Math.max(0, page - 1); opts.onChange(false); } });
-  const pageOf = ui.h('span', 'core-pager-of');
-  const next = ui.button(S.nextPage, {
+  const prev = pageStep(ui.button(COMMON.prevPage, { size: 'sm', onClick: () => { page = Math.max(0, page - 1); opts.onChange(false); } }), 'prev');
+  const pageOf = ui.h('span', 'core-pager-of page-of');
+  const next = ui.button(COMMON.nextPage, {
     size: 'sm',
     onClick: () => {
       if (page < pages - 1) {
@@ -73,6 +75,7 @@ export function createPager(ui: WebUi, opts: PagerOptions): Pager {
       }
     },
   });
+  pageStep(next, 'next');
   el.append(shown, ui.h('span', 'grow'), sizeLabel, prev, pageOf, next);
 
   return {

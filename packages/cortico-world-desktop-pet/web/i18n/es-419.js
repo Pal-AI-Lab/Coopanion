@@ -1,7 +1,7 @@
 // Español (Latinoamérica): text of the pet page and the dressing page. Keys as in en.js; a key left out reads en.js.
 export default {
   // the pet page
-  'pet.title': 'Mascota de Cortico',
+  'pet.title': 'Mascota de Coopanion',
   'bubble.close': 'Cerrar',
   'bubble.skip': 'Omitir',
   'bubble.ownPlaceholder': 'Escribe tu respuesta…',
@@ -44,8 +44,8 @@ export default {
   'action.voiceAlways': 'siempre escuchando',
   'action.voiceKey': 'tecla para hablar',
   'action.roam': 'Paseos: {name} · clic para cambiar a “{next}”',
-  'action.themeDark': 'Modo nocturno: activado · clic para desactivar',
-  'action.themeLight': 'Modo nocturno: desactivado · clic para activar',
+  'action.themeDark': 'Modo oscuro: activado · clic para desactivar',
+  'action.themeLight': 'Modo oscuro: desactivado · clic para activar',
   'action.soundOn': 'Sonidos: activados · clic para desactivar',
   'action.soundOff': 'Sonidos: desactivados · clic para activar',
   'action.size': 'Tamaño: {pct} %',
@@ -66,8 +66,8 @@ export default {
   'menu.resume': 'Reanudar',
   'menu.pause': 'Pausar',
   'menu.settings': 'Abrir configuración',
-  'theme.toLight': 'Cambiar a modo día',
-  'theme.toDark': 'Cambiar a modo noche',
+  'theme.toLight': 'Cambiar a modo claro',
+  'theme.toDark': 'Cambiar a modo oscuro',
 
   // the tray icon's menu while the pet window runs on its own
   'host.show': 'Mostrar mascota',

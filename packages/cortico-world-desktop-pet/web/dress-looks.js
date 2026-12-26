@@ -8,6 +8,7 @@ import { button, node, quietButton } from './dress-parts.js';
 import { dragGrid } from './drag-grid.js';
 import { t } from './i18n.js';
 import { fetchLooks, lookAvailable, lookPicture, sameLook, writeLooks } from './looks.js';
+import { renameIn } from './rename.js';
 import { ICONS } from './ui.js';
 
 const NAME_MAX = 40;
@@ -17,7 +18,7 @@ const holds = (look, other) => sameLook(look.skin, other.skin) && (look.scale ??
 const lookId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 /**
- * `page`: { box (what the grid is drawn in), scroller, packs(), dark(), draft(), nameLook(skin), say(text), wear(look),
+ * `page`: { box (what the grid is drawn in), scroller, packs(), dark(), draft(), nameLook(skin), say(text, at) (`at`: the control it is about), wear(look),
  * resume(look) (the look kept aside becomes the draft again), confirm(view, go), changed() (the list changed) }.
  */
 export function createFavourites(page) {
@@ -44,15 +45,16 @@ export function createFavourites(page) {
     if (list) { looks = list; read = true; }
     page.changed();
   };
-  /** Writes the list `next` makes of the one kept; false when it was not saved. */
-  const write = async (next) => {
+  /** Writes the list `next` makes of the one kept; false when it was not saved, which is said beside `at`. */
+  const write = async (next, at) => {
     if (!read) await load();
     const kept = read ? await writeLooks(next(looks)) : null;
     if (kept) looks = kept;
-    page.say(kept ? '' : t('dress.notSaved'));
     page.changed();
+    page.say(kept ? '' : t('dress.notSaved'), at);
     return !!kept;
   };
+  const tileById = (id) => [...page.box.querySelectorAll('.look-tile')].find((tile) => tile.dataset.id === id);
   const isDraft = (look) => holds(look, page.draft().now);
   /** The favourite the draft is; of several alike, the one it was put on from. */
   const saved = () => looks.find((l) => l.id === page.draft().now.from && isDraft(l)) ?? looks.find(isDraft) ?? null;
@@ -68,23 +70,11 @@ export function createFavourites(page) {
     input.maxLength = NAME_MAX;
     input.setAttribute('aria-label', t('looks.rename'));
     tile.append(input);
-    input.focus();
-    input.select();
-    let done = false;
-    const finish = (keep) => {
-      if (done) return;
-      done = true;
-      input.remove();
-      const name = input.value.trim();
-      if (keep && name && name !== look.name) void write((list) => list.map((l) => (l.id === look.id ? { ...l, name } : l)));
-      else page.changed();
-    };
-    input.addEventListener('keydown', (e) => {
-      // Enter while an input method is composing takes its text
-      if (e.key === 'Enter' && !e.isComposing) finish(true);
-      else if (e.key === 'Escape') finish(false);
+    renameIn(input, {
+      was: look.name,
+      close: () => { input.remove(); page.changed(); },
+      save: (name) => void write((list) => list.map((l) => (l.id === look.id ? { ...l, name } : l)), () => tileById(look.id)),
     });
-    input.addEventListener('blur', () => finish(true));
   }
 
   /** The tile of the look kept aside. */
@@ -134,7 +124,7 @@ export function createFavourites(page) {
   function drop(look) {
     page.confirm(
       { title: t('looks.deleteTitle', { name: look.name }), body: t('looks.deleteLead'), go: t('looks.deleteGo') },
-      () => void write((list) => list.filter((l) => l.id !== look.id)),
+      () => void write((list) => list.filter((l) => l.id !== look.id), () => tileById(look.id)),
     );
   }
 
@@ -143,20 +133,20 @@ export function createFavourites(page) {
     key: (tile) => tile.dataset.id,
     scroller: () => page.scroller,
     copyClass: 'look-drag-copy',
-    drop: (order) => void write((list) => [...order.map((id) => list.find((l) => l.id === id)).filter(Boolean), ...list.filter((l) => !order.includes(l.id))]),
+    drop: (order) => void write((list) => [...order.map((id) => list.find((l) => l.id === id)).filter(Boolean), ...list.filter((l) => !order.includes(l.id))], () => page.box),
   });
 
   return {
     load, saved, edited, drop,
     /** Saves the draft as a new favourite; false when it was not saved. */
-    add() {
+    add(at) {
       const { skin, scale } = page.draft().now, id = lookId();
-      return write((list) => [...list, { id, name: page.nameLook(skin), skin, scale }]);
+      return write((list) => [...list, { id, name: page.nameLook(skin), skin, scale }], at);
     },
     /** Writes the draft over the favourite it is an edit of. */
-    update() {
+    update(at) {
       const look = edited(), { skin, scale } = page.draft().now;
-      return look ? write((list) => list.map((l) => (l.id === look.id ? { ...l, skin, scale } : l))) : Promise.resolve(false);
+      return look ? write((list) => list.map((l) => (l.id === look.id ? { ...l, skin, scale } : l)), at) : Promise.resolve(false);
     },
     view() {
       follow();

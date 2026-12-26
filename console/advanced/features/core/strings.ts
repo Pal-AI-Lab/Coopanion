@@ -17,9 +17,6 @@ const zh = {
   subRun: '运行',
   subRunlog: '运行日志',
   subData: '数据清理',
-  perPage: '每页显示',
-  prevPage: '‹ 上一页',
-  nextPage: '下一页 ›',
   shown: (from: number, to: number, total: number, more: boolean) => `显示 ${from}–${to}，共 ${total}${more ? '+' : ''} 条`,
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: '会话',
@@ -30,9 +27,6 @@ const zh = {
   subConfig: '配置',
   configEmpty: 'Core 没有可调配置。',
   netOffline: "实时调试连接已断开，正在重连…",
-
-  // events.ts
-  eventsDesc: '事件记录，agent 可查询。',
   allSources: '全部来源',
   sourceTitle: '按来源过滤。候选项取自已加载的事件。',
   showArchive: '显示原始归档',
@@ -46,10 +40,9 @@ const zh = {
   // runlog.ts
   currentRun: '当前 run',
   allLevels: '全部级别',
-  areaPlaceholder: '区域前缀,如 worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀,只是示意文字
-  grepPlaceholder: '正则,匹配内容与 data',
+  areaPlaceholder: '区域前缀，如 worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀，只是示意文字
+  grepPlaceholder: '正则，匹配内容与 data',
   roundPlaceholder: '轮次',
-  refresh: '刷新',
   logHeadTime: '时间',
   logHeadLevel: '级别',
   logHeadArea: '区域',
@@ -58,14 +51,14 @@ const zh = {
   copyEntry: '复制这一条',
 
   // sessions.ts
-  sessionsDesc: '本次进程内各 session 的 token 用量与缓存命中，重启后从零计数；已结束的临时 session 只保留最近 8 个。跨重启的统计见「用量与成本」。',
+  sessionsDesc: '本次进程内各会话的 token 用量与缓存命中，重启后从零计数；已结束的临时会话只保留最近 8 个。跨重启的统计见“用量与成本”。',
   sesHeadStatus: '状态',
   sesHeadCalls: '调用',
-  sesHeadInput: '输入 tok',
+  sesHeadInput: '输入 token',
   sesHeadCache: '缓存命中',
-  sesHeadOutput: '输出 tok',
+  sesHeadOutput: '输出 token',
   sesHeadMsgs: '消息',
-  noSessions: '暂无 session',
+  noSessions: '暂无会话',
   running: '未结束',
   ended: '已结束',
 };
@@ -78,9 +71,6 @@ export const en: typeof zh = {
   subRun: 'Run',
   subRunlog: 'Run log',
   subData: 'Clear data',
-  perPage: 'Per page',
-  prevPage: '‹ Previous',
-  nextPage: 'Next ›',
   shown: (from: number, to: number, total: number, more: boolean) => `Showing ${from}–${to} of ${total}${more ? '+' : ''}`,
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: 'Sessions',
@@ -91,9 +81,6 @@ export const en: typeof zh = {
   subConfig: 'Config',
   configEmpty: 'Core has no tunable settings.',
   netOffline: "Live diagnostics disconnected; reconnecting…",
-
-  // events.ts
-  eventsDesc: 'Event records, queryable by the agent.',
   allSources: 'All sources',
   sourceTitle: 'Filter by source. The choices come from loaded events.',
   showArchive: 'Show raw archive',
@@ -107,10 +94,9 @@ export const en: typeof zh = {
   // runlog.ts
   currentRun: 'Current run',
   allLevels: 'All levels',
-  areaPlaceholder: 'Area prefix, e.g. worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀,只是示意文字
+  areaPlaceholder: 'Area prefix, e.g. worlds.minecraft', // arch-allow: 日志区域筛选框的示例前缀，只是示意文字
   grepPlaceholder: 'Regex, matches message and data',
   roundPlaceholder: 'Round',
-  refresh: 'Refresh',
   logHeadTime: 'Time',
   logHeadLevel: 'Level',
   logHeadArea: 'Area',
@@ -122,9 +108,9 @@ export const en: typeof zh = {
   sessionsDesc: 'Token usage and cache hits for each session in this process. Counts restart from zero on restart, and only the 8 most recent ended temporary sessions are kept. For history across restarts, see "Usage & cost".',
   sesHeadStatus: 'Status',
   sesHeadCalls: 'Calls',
-  sesHeadInput: 'Input tok',
+  sesHeadInput: 'Input tokens',
   sesHeadCache: 'Cache hit',
-  sesHeadOutput: 'Output tok',
+  sesHeadOutput: 'Output tokens',
   sesHeadMsgs: 'Messages',
   noSessions: 'No sessions yet',
   running: 'not ended',

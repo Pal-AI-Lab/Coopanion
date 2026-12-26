@@ -1,0 +1,18 @@
+/* any colour (colour-picker.js): the field, the hues and the numbers. The dressing page and the settings window's colour
+   schemes both show it; the page around it gives --text, --muted, --line, --surface and --accent */
+.picker{display:flex; flex-direction:column; gap:12px; width:100%; max-width:404px; padding:2px 0 4px; scroll-margin-block:14px}
+.picker-shade, .picker-hue{position:relative; cursor:pointer; touch-action:none; outline:none}
+.picker-shade{height:132px; border-radius:var(--radius-md); background:linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent), var(--hue)}
+.picker-hue{height:12px; margin:2px 0; border-radius:var(--radius-full); background:linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)}
+.picker-knob{position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border:2px solid #fff; border-radius:50%; background:var(--picked); box-shadow:0 0 0 1px rgba(0,0,0,.28), 0 1px 4px rgba(0,0,0,.35); pointer-events:none}
+.picker-hue > .picker-knob{top:50%; background:var(--hue)}
+:is(.picker-shade, .picker-hue):focus-visible > .picker-knob{outline:2px solid var(--accent); outline-offset:2px}
+.picker-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px}
+.picker-numbers{display:flex; gap:10px}
+.picker-number{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted)}
+.picker-input{width:42px; min-height:30px; font:inherit; font-size:13px; line-height:1.5; padding:4px 6px; border-radius:var(--radius-md); border:1px solid var(--line); background:var(--surface); color:var(--text); text-align:center; font-variant-numeric:tabular-nums}
+.picker-input.is-hex{width:92px}
+.picker-formats{display:flex; gap:2px; padding:2px; border-radius:var(--radius-md); background:color-mix(in srgb, var(--text) 8%, transparent)}
+.picker-format{flex:none; white-space:nowrap; font:inherit; font-size:13px; line-height:1.5; padding:6px 12px; border:0; border-radius:var(--radius-md); background:transparent; color:var(--muted); cursor:pointer; transition:background-color var(--motion-fast), color var(--motion-fast)}
+.picker-format:hover{color:var(--text)}
+.picker-format[aria-pressed="true"]{background:var(--surface); color:var(--text)}

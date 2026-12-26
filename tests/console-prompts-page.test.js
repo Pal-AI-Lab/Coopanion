@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { S as COMMON } from '../console/base/ui/strings.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { EditorView } from '@codemirror/view';
 import { mountPrompts } from '../console/advanced/features/prompts/index.ts';
@@ -85,7 +86,7 @@ async function mount(loaded = true) {
   if (!loaded) return { root };
   await vi.waitFor(() => expect(root.querySelector(`[data-source="${worldKey}"]`).textContent).toContain('Fixture World'));
   const view = EditorView.findFromDOM(root.querySelector('.cm-editor'));
-  const button = (label) => [...root.querySelectorAll('.prompt-actions button')].find((el) => el.textContent === label);
+  const button = (label) => [...root.querySelectorAll('.prompt-actions button')].find((el) => (el.getAttribute('aria-label') ?? el.textContent) === label);
   const edit = (text) => view.dispatch({ changes: { from: 0, insert: text }, userEvent: 'input.type' });
   return { root, life, router, view, button, edit };
 }
@@ -108,7 +109,7 @@ it('serializes saves and keeps edits made during an apply unsaved, with usable u
   await vi.waitFor(() => expect(button(S.reloadSession).disabled).toBe(false));
   expect(session[0].text).toBe('First Hello {{fixture.name}}');
   expect(view.state.doc.toString()).toContain('Later First Hello');
-  expect(button(S.saveToFile).disabled).toBe(false);
+  expect(button(COMMON.save).disabled).toBe(false);
   expect(button(S.undo).disabled).toBe(false);
   expect(root.querySelector('[role=status]').textContent).toBe(S.dirtyCount(1));
 });
@@ -119,7 +120,7 @@ it('unsaved edits also hold back unloading the window, until they are saved', as
   expect(unloadHeld()).toBe(false);
   edit('Unsaved ');
   expect(unloadHeld()).toBe(true);
-  button(S.saveToFile).click();
+  button(COMMON.save).click();
   await vi.waitFor(() => expect(unloadHeld()).toBe(false));
 });
 
@@ -131,7 +132,7 @@ it('does not apply when a newer edit arrives during saving, and saves that edit 
   edit('Later '); saveGate.resolve();
   await vi.waitFor(() => expect(button(S.reloadSession).disabled).toBe(false));
   expect(sessionWrites).toHaveLength(0);
-  expect(button(S.saveToFile).disabled).toBe(false);
+  expect(button(COMMON.save).disabled).toBe(false);
   const savedRevision = sources[0].revision;
   button(S.reloadSession).click();
   await vi.waitFor(() => expect(session).toHaveLength(3));
@@ -164,7 +165,7 @@ it('reloads templates changed outside the page when applying, so the next save u
   button(S.reloadSession).click();
   await vi.waitFor(() => expect(view.state.doc.toString()).toContain('Rewritten'));
   edit('New ');
-  button(S.saveToFile).click();
+  button(COMMON.save).click();
   await vi.waitFor(() => expect(root.querySelector('[role=status]').textContent).toBe(S.pendingApply));
   expect(writes).toEqual([expect.objectContaining({ key: 'constitution', content: 'New Rewritten {{fixture.name}}', baseRevision: '2' })]);
 });
@@ -280,7 +281,7 @@ it('restores action availability after cancelling a restart without saving or cl
   root.querySelector('.prompt-actions .danger').click();
   await vi.waitFor(() => expect(document.querySelector('.confirm-card')).not.toBeNull());
   document.querySelector('.confirm-card .btn').click();
-  await vi.waitFor(() => expect(button(S.saveToFile).disabled).toBe(false));
+  await vi.waitFor(() => expect(button(COMMON.save).disabled).toBe(false));
   expect(button(S.undo).disabled).toBe(false);
   expect(writes).toHaveLength(0);
   expect(sessionWrites).toHaveLength(0);
@@ -382,7 +383,7 @@ it('gives a World template page the toolbar of the prompts page: revert, then ap
   history.replaceState(null, '', '/#/provider/world%3Afixture/~prompts');
   mounted.push(boot());
   await vi.waitFor(() => expect(document.querySelector('.template-edit .cm-editor')).not.toBeNull());
-  const button = (label) => [...document.querySelectorAll('.template-edit .prompt-actions button')].find((el) => el.textContent === label);
+  const button = (label) => [...document.querySelectorAll('.template-edit .prompt-actions button')].find((el) => (el.getAttribute('aria-label') ?? el.textContent) === label);
   const view = EditorView.findFromDOM(document.querySelector('.template-edit .cm-editor'));
   const edit = (text) => view.dispatch({ changes: { from: 0, insert: text }, userEvent: 'input.type' });
   expect(button(S.undoAll).disabled).toBe(true);
@@ -394,5 +395,48 @@ it('gives a World template page the toolbar of the prompts page: revert, then ap
   await vi.waitFor(() => expect(sessionWrites).toEqual(['/api/session/reload-prefix']));
   expect(writes.map((w) => w.content)).toEqual(['Kept Environment']);
   expect(session.some((segment) => segment.text === 'Kept Environment')).toBe(true);
-  await vi.waitFor(() => expect(document.querySelector('.template-edit .prompt-status').textContent).toBe(S.prefixReloaded));
+  await vi.waitFor(() => expect(document.body.textContent).toContain(S.prefixReloaded));
+  expect(document.querySelector('.template-edit .prompt-status').textContent).toBe(S.loadedFromDeployment);
+});
+
+it('a template back at its default but not read again is only read when pressed again', async () => {
+  const { boot } = await import('../console/index.ts');
+  sources[1].origin = 'deployment';
+  const server = fetch;
+  let unread = false, resets = 0;
+  vi.stubGlobal('fetch', async (path, options) => {
+    if (path === '/api/prompts/reset') { resets++; unread = true; Object.assign(sources[1], { origin: 'module', content: 'Default' }); return json({ result: 'ok' }); }
+    if (unread && path === '/api/prompts') return json({ error: 'offline' }, 500);
+    return server(path, options);
+  });
+  history.replaceState(null, '', '/#/provider/world%3Afixture/~prompts');
+  mounted.push(boot());
+  await vi.waitFor(() => expect(document.querySelector('.template-edit .cm-editor')).not.toBeNull());
+  const reset = () => [...document.querySelectorAll('.template-edit button')].find((el) => (el.getAttribute('aria-label') ?? el.textContent) === S.resetToWorld);
+  reset().click();
+  await vi.waitFor(() => expect(document.querySelector('.confirm-card')).not.toBeNull());
+  [...document.querySelectorAll('.confirm-card button')].at(-1).click();
+  await vi.waitFor(() => expect(document.querySelector('.template-edit .prompt-status').textContent).toBe(S.resetDone));
+  expect(document.querySelector('[role=alert]:not(.hidden)').textContent).toContain(S.resetUnread('offline'));
+  unread = false;
+  reset().click();
+  await vi.waitFor(() => expect(EditorView.findFromDOM(document.querySelector('.template-edit .cm-editor')).state.doc.toString()).toBe('Default'));
+  expect(resets).toBe(1);
+});
+
+it('a template changed elsewhere stays unsaved when saving over it is declined, and is replaced after a yes', async () => {
+  const { button, edit } = await mount();
+  edit('Mine ');
+  sources = sources.map((doc) => ({ ...doc, ...(doc.key === 'constitution' ? { content: 'Theirs', revision: '5' } : {}) }));
+  const card = () => document.querySelector('.confirm-card');
+  button(COMMON.save).click();
+  await vi.waitFor(() => expect(card()?.textContent).toContain(S.conflictBody));
+  card().querySelectorAll('button')[0].click();
+  await vi.waitFor(() => expect(button(COMMON.save).disabled).toBe(false));
+  expect(sources[0].content).toBe('Theirs');
+  button(COMMON.save).click();
+  await vi.waitFor(() => expect(card()).not.toBeNull());
+  [...card().querySelectorAll('button')].at(-1).click();
+  await vi.waitFor(() => expect(sources[0].content).toBe('Mine Hello {{fixture.name}}'));
+  expect(writes.at(-1).baseRevision).toBe('5');
 });

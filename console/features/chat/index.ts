@@ -13,11 +13,15 @@
  * `companion.contextRing` is on (the 「习惯」 page, read when the page opens) and reads `/api/status`
  * (context.ts) then, at each phase change and every few seconds.
  */
+import { timeOfDay } from '../../base/ui/format.ts';
+import { S as COMMON } from '../../base/ui/strings.ts';
+import { openLightbox } from '../../base/ui/lightbox.ts';
+import { stayBottom } from '../../base/ui/stay-bottom.ts';
 import type { WebUiImageAttachment } from 'cortico/web/shared/client-panel.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+
 import { ICONS, linked } from 'cortico-world-desktop-pet/web/ui.js';
 import { get } from '../../base/api.ts';
-import { fold } from '../../base/motion.ts';
+import { foldTo, resize } from '../../base/motion.ts';
 import { baseLanguage, LANGUAGE } from '../../base/language.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { panelStreamRoute } from '../../base/protocol.ts';
@@ -156,7 +160,7 @@ async function mount(ctx: PageContext): Promise<void> {
   const dock = ui.h('div', 'chat-dock');
   const queueBox = ui.h('div', 'chat-queue');
   const problem = actionProblem(ui, doc, ctx.signal);
-  const ring = contextRing(ui, view, ctx.signal);
+  const ring = contextRing(ui);
   const composer = promptInput(doc, ctx.signal, {
     label: S.title,
     draftKey: 'cortico.console.draft.chat',
@@ -166,7 +170,7 @@ async function mount(ctx: PageContext): Promise<void> {
     onSubmit: (text, images) => {
       // a frame queued while the stream is down is gone when the window reloads for a restarted Core
       if (!stream.open) {
-        composer.setFeedback(S.sendDisconnected);
+        problem(composer.sendButton, S.sendDisconnected);
         return false;
       }
       const id = nextSend++;
@@ -175,7 +179,7 @@ async function mount(ctx: PageContext): Promise<void> {
       return true;
     },
   });
-  const jump = ui.button(S.jumpBottom, { size: 'sm', onClick: () => toBottom() });
+  const jump = ui.button(COMMON.jumpBottom, { size: 'sm' });
   jump.classList.add('chat-jump', 'hidden');
   dock.append(jump, queueBox, composer.el);
   view.append(top, scroll, dock);
@@ -187,7 +191,7 @@ async function mount(ctx: PageContext): Promise<void> {
     if (paused) { state = 'paused'; text = S.paused; }
     else if (p?.state === 'model' || p?.state === 'delivering') { state = 'busy'; text = S.thinking(bot); }
     else if (p?.state === 'tools') { const named = shownSteps(p.running); state = 'busy'; text = named.length ? S.doing(stepLabel(named[named.length - 1])) : S.thinking(bot); }
-    else if (p?.state === 'backoff') { state = 'warn'; text = S.retry(p.retryAt ? new Date(p.retryAt).toLocaleTimeString() : '…'); }
+    else if (p?.state === 'backoff') { state = 'warn'; text = S.retry(p.retryAt ? timeOfDay(p.retryAt) : '…'); }
     else if (p?.state === 'handoff') { state = 'busy'; text = S.handoff; }
     phaseEl.dataset.state = state;
     phaseText.textContent = text;
@@ -221,25 +225,23 @@ async function mount(ctx: PageContext): Promise<void> {
     return a;
   };
 
-  const nearBottom = (): boolean => scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
-  const toBottom = (): void => { scroll.scrollTop = scroll.scrollHeight; };
-  scroll.addEventListener('scroll', () => jump.classList.toggle('hidden', nearBottom()), { signal: ctx.signal });
+  const { near: nearBottom, toEnd: toBottom } = stayBottom(scroll, ctx.signal, { jump });
 
   // whether the last render kept the thread at the bottom; a thumbnail that loads after it grows the thread
   let stuck = false;
-  /** One image of a message; a click opens the picture over the page. */
-  const thumb = (img: WireImage): HTMLElement => {
+  /** One image of a message; a click opens the message's pictures over the page, at this one. */
+  const thumb = (img: WireImage, i: number, all: readonly WireImage[]): HTMLElement => {
     const pic = ui.h('img', 'chat-thumb');
     pic.src = blobUrl(img.ref);
     pic.alt = img.name ?? '';
     pic.addEventListener('load', () => { if (stuck) toBottom(); }, { signal: ctx.signal });
-    pic.addEventListener('click', () => ui.lightbox(pic.src, pic.alt), { signal: ctx.signal });
+    pic.addEventListener('click', () => openLightbox(doc, all.map((one) => ({ src: blobUrl(one.ref), alt: one.name ?? '' })), i, ctx.signal), { signal: ctx.signal });
     return pic;
   };
 
   const userNode = (it: UserItem): HTMLElement => {
     const el = ui.h('div', 'msg-user');
-    for (const img of it.images ?? []) el.append(thumb(img));
+    el.append(...(it.images ?? []).map(thumb));
     if (it.text) el.append(ui.h('div', 'bubble', it.text));
     if (it.via === 'voice') el.append(ui.h('span', 'via', S.voice));
     if (discarded.has(it.cursor)) el.append(ui.h('span', 'via bad', S.discarded));
@@ -309,24 +311,15 @@ async function mount(ctx: PageContext): Promise<void> {
   };
 
   /**
-   * A row whose head opens `body` below it. The body opens and closes by its own height (`fold`), so
-   * the rows below move with it; `key` keeps it open across re-renders.
+   * A row whose head opens `body` below it; `key` keeps it open across re-renders.
    */
   const foldRow = (cls: string, key: string, head: readonly Node[], body: HTMLElement): HTMLElement => {
-    const row = ui.h('div', cls);
-    const btn = ui.h('button', 'fold-head');
-    btn.type = 'button';
-    btn.append(...head);
-    const paint = (open: boolean): void => { row.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
-    paint(expanded.has(key));
-    body.hidden = !expanded.has(key);
-    btn.addEventListener('click', () => {
-      const open = !expanded.has(key);
-      if (open) expanded.add(key); else expanded.delete(key);
-      paint(open);
-      fold(body, open, { duration: cssMs(body, '--motion-base', 200), easing: 'ease', fade: false });
-    }, { signal: ctx.signal });
-    row.append(btn, body);
+    const row = ui.h('details', cls);
+    const top = ui.h('summary', 'fold-head');
+    top.append(...head);
+    row.open = expanded.has(key);
+    row.addEventListener('toggle', () => { if (row.open) expanded.add(key); else expanded.delete(key); }, { signal: ctx.signal });
+    row.append(top, body);
     return row;
   };
 
@@ -483,7 +476,7 @@ async function mount(ctx: PageContext): Promise<void> {
         const key = `n:${it.cursor}`;
         const [note] = keep(key, text, () => {
           const n = ui.h('div', 'chat-note');
-          n.append(icon(doc, it.kind === 'touch' ? 'tap' : mine ? 'shirt' : 'warning'), ui.h('span', null, text));
+          n.append(icon(doc, it.kind === 'touch' ? 'tap' : mine ? 'shirt' : 'alert'), ui.h('span', null, text));
           return [n];
         });
         if (!mine) { flushRun(); aside(key, note); continue; }
@@ -560,7 +553,7 @@ async function mount(ctx: PageContext): Promise<void> {
       place(tailRow.lastElementChild!, [node]);
       after.push(tailRow);
     } else if (!node && historyEmpty && !live) {
-      emptyNode ??= ui.h('div', 'chat-empty');
+      emptyNode ??= ui.h('div', 'placeholder chat-empty');
       emptyNode.textContent = S.empty(bot);
       after.push(emptyNode);
     }
@@ -570,9 +563,14 @@ async function mount(ctx: PageContext): Promise<void> {
     if (stick) toBottom();
   };
 
+  /** Closing, the queue keeps its last rows until it has folded. */
   const renderQueue = (): void => {
+    const open = pending.size > 0;
+    if (open) { if (queueBox.hidden) paintQueue(); else resize(queueBox, paintQueue); }
+    foldTo(queueBox, open);
+  };
+  const paintQueue = (): void => {
     queueBox.replaceChildren();
-    if (pending.size === 0) return;
     const head = ui.h('div', 'qhead');
     head.append(ui.h('span', 'spinner'), ui.h('span', null, paused ? S.queuedPaused : S.queued(bot)));
     queueBox.append(head);
@@ -678,7 +676,7 @@ async function mount(ctx: PageContext): Promise<void> {
             const mine = sentById.get(f.id as number);
             sentById.delete(f.id as number);
             if (mine) composer.restore(mine.text, mine.images);
-            composer.setFeedback(String(f.reason ?? ''));
+            problem(composer.sendButton, String(f.reason ?? ''));
             return;
           }
           case 'settled': {
@@ -740,7 +738,7 @@ async function mount(ctx: PageContext): Promise<void> {
     showRing = d.groups?.find((g) => g.group.id === RING_GROUP)?.values?.[RING_KEY] === true;
     readContext();
   }, () => { /* the ring stays hidden */ });
-  thread.append(ui.h('div', 'chat-empty', S.connecting));
+  thread.append(ui.h('div', 'placeholder chat-empty', S.connecting));
 }
 
 export const chatPage: Page = {

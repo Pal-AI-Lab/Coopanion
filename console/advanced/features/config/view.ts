@@ -7,13 +7,16 @@
  */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
-import { actionProblem, listProblem } from '../../../base/ui/problem.ts';
+import { asSwitch, settingRow } from '../../../../shared/ui/setting-row.ts';
+import { errText, isAbort } from '../../../../shared/ui/errors.ts';
+import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get, pickPath, post } from '../../../base/api.ts';
 import { LANGUAGE } from '../../../base/language.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { icon } from '../../../base/ui/icons.ts';
+import { configLook } from '../../../features/pet/config-look.ts';
 import { S } from './strings.ts';
 import { MOTION_GROUP, MOTION_KEY, useMotionChoice } from '../../../base/motion-choice.ts';
 
@@ -112,16 +115,8 @@ const OWNER_LABEL: Record<string, string> = {
   'persona': S.ownerPersona,
 };
 
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
 function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
-}
-
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
 }
 
 /**
@@ -263,6 +258,12 @@ function numberInput(inp: HTMLInputElement): { read: () => number; write: (n: nu
       untouched = inp.value;
     },
   };
+}
+
+/** The name a screen reader says for the field's input, whose visible label stands outside it. */
+export function nameField(field: ConfigField, name: string): void {
+  const { node } = field;
+  (node.matches('input,select,textarea') ? node : node.querySelector('input,select,textarea'))?.setAttribute('aria-label', name);
 }
 
 /** 渲染属性并返回存储单位的取值器；值变化经 onChange 提交。 */
@@ -446,14 +447,14 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
   const el = ui.h('div', 'configview');
   const problem = actionProblem(ui, el.ownerDocument, signal);
   const body = ui.h('div', 'settings-sections');
-  const readError = ui.h('div', 'read-feedback');
+  const reading = readFeedback(el.ownerDocument, { signal, body, words: S.loadFailed, retry: () => load() });
   const bar = ui.actions();
   bar.classList.add('hidden');
   // 保存之前这一行说明修改会自动保存,保存后换成结果。
   const msg = ui.msgline(S.autoSaves);
   msg.classList.add('is-hint');
   bar.append(msg, ui.h('span', 'grow'));
-  el.append(readError, body, bar);
+  el.append(reading.el, body, bar);
   const restart = deps.restart;
   const restartNote = ui.h('span', 'config-restart-note', S.worldRestartPending); restartNote.hidden = true;
   const key = (r: { groupId: string; path: string }) => `${r.groupId}\u0000${r.path}`;
@@ -507,7 +508,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       const sent = readers.filter((r) => r.groupId === groupId);
       const values: Record<string, ConfigValue> = {};
       for (const r of sent) values[r.path] = r.read();
-      setMsg(S.saving);
+      setMsg(COMMON.saving);
       await post<{ result?: string }>(
         '/api/config',
         { group: groupId, values },
@@ -517,15 +518,15 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       for (const r of sent) r.saved = values[r.path];
       unsaved.delete(groupId);
       paintPending();
-      if (unsaved.size) setMsg(S.unsaved, 'bad');
+      if (unsaved.size) setMsg(COMMON.unsaved, 'bad');
       else if (readers.every((r) => sameValue(r.saved, r.loaded))) setMsg(S.autoSaves, 'hint');
-      else setMsg('✓ ' + S.saved);
+      else setMsg(S.saved);
       void refresh(anchor);
       deps.onSaved?.();
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       unsaved.add(groupId);
-      setMsg(S.unsaved, 'bad');
+      setMsg(COMMON.unsaved, 'bad');
       problem(anchor, S.saveFailed(errText(err)));
     } finally {
       saving--;
@@ -578,14 +579,27 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
     }, SAVE_DEBOUNCE_MS));
   }
 
-  let loaded = false;
+  /** Sends what was edited and has not been saved yet as the page is left; nothing waits for the answer. `closing`: the window goes too. */
+  function flush(closing: boolean): void {
+    const groups = new Set([...pending.keys(), ...writes.keys()]);
+    for (const timer of pending.values()) timer.dispose();
+    pending.clear();
+    for (const group of groups) {
+      const own = readers.filter((r) => r.groupId === group);
+      const values = Object.fromEntries(own.map((r) => [r.path, r.read()]));
+      if (own.every((r) => sameValue(r.saved, values[r.path]!))) continue;
+      post('/api/config', { group, values }, { keepalive: closing }).then(() => { for (const r of own) r.saved = values[r.path]!; }, () => {});
+    }
+  }
+  signal.addEventListener('abort', () => flush(false), { once: true });
+  el.ownerDocument.defaultView?.addEventListener('pagehide', () => flush(true), { signal });
+
   async function load(): Promise<void> {
     try {
       const d = await get<{ groups?: ConfigGroupEntry[] }>('/api/config', { signal });
       if (signal.aborted) return;
-      loaded = true;
       if (unsaved.size) { unsaved.clear(); setMsg(S.autoSaves, 'hint'); }
-      readError.replaceChildren();
+      reading.ok();
       const all = Array.isArray(d.groups) ? d.groups : [];
       const groups = deps.filter ? all.filter((entry) => deps.filter!(entry.group)) : all;
       readers = [];
@@ -599,7 +613,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
         ));
         return;
       }
-      // 每组一节;行沿用「习惯」页的 companion-row。
+      // 每组一节;行与「习惯」页相同。
       for (const { group, values } of groups) {
         const card = ui.sheet({ title: group.schema.title || group.id, ...(group.schema.description ? { desc: group.schema.description } : {}) });
         if (showOwner) card.el.querySelector('h3')!.appendChild(ui.h('span', 'ttag', OWNER_LABEL[group.owner] || group.owner));
@@ -624,23 +638,31 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             continue;
           }
           const [path, prop] = entry;
-          const row = ui.h('div', 'companion-row configrow');
-          const label = ui.h('div', prop['x-warning'] ? 'companion-label warning' : 'companion-label', prop.title || path);
-          const control = ui.h('div', 'companion-control');
           const line = ui.h('div', 'configline');
-          control.appendChild(line);
+          const look = configLook(path);
+          const title = look?.title ?? (prop.title || path);
+          const { row, label, control } = settingRow(line.ownerDocument, title, line);
+          row.classList.add('configrow');
+          label.classList.toggle('warning', !!prop['x-warning']);
           let read: (() => ConfigValue) | null;
           let write: ((value: unknown) => void) | null;
           if (prop.type === 'boolean') {
-            const box = ui.checkbox('', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, line) });
-            box.input.setAttribute('aria-label', prop.title || path);
-            // companion-switchbox 把勾选框画成开关
+            const box = ui.checkbox(look?.beside ?? '', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, line) });
+            box.input.setAttribute('aria-label', look?.beside ?? title);
+            asSwitch(box.input);
             line.classList.add('companion-switchbox');
             line.appendChild(box.el);
             read = () => box.checked;
             write = (v) => box.setChecked(!!v);
+          } else if (look?.draw) {
+            const field = look.draw(ui, title, () => queueSave(group.id, line), signal);
+            field.write((values || {})[path]);
+            line.appendChild(field.node);
+            read = field.read;
+            write = field.write;
           } else {
             const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id, line), signal);
+            nameField(field, title);
             const fieldWrap = ui.h('div', 'tfield');
             fieldWrap.appendChild(field.node);
             if (prop['x-suffix']) fieldWrap.appendChild(ui.h('span', 'tunit', prop['x-suffix']));
@@ -652,8 +674,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             // World 的配置在构造时读走:重启那个 World 即生效,不必重启进程。
             line.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
           }
-          if (prop.description) control.appendChild(ui.h('p', 'home-note', prop.description));
-          row.append(label, control);
+          for (const note of look?.notes ?? (prop.description ? [prop.description] : [])) control.appendChild(ui.h('p', 'home-note', note));
           card.body.appendChild(row);
           if (read && write) { const value = read(); readers.push({ groupId: group.id, path, read, write, saved: value, loaded: value, cold: prop['x-hot'] === false }); }
         }
@@ -663,13 +684,10 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       // A restart-only value first seen here is what the running World started with.
       if (restart) { for (const r of readers) if (r.cold && !restart.applied.has(key(r))) restart.applied.set(key(r), r.saved); paintPending(); }
     } catch (err) {
-      if (isAbort(err) || signal.aborted) return;
-      const text = S.loadFailed(errText(err));
-      if (!loaded) body.replaceChildren();
-      readError.replaceChildren(listProblem(el.ownerDocument, text, COMMON.retry, load));
+      reading.failed(err);
     }
   }
 
-  body.appendChild(ui.placeholder(S.loading));
+  body.appendChild(ui.placeholder(COMMON.loading));
   return { el, load };
 }

@@ -1,5 +1,8 @@
 /** 扩展管理页。扩展信息与运行状态由服务端提供；安装、卸载后需重启进程才能生效。World 与供应商页面共用内容。 */
 
+import { S as COMMON } from '../../../base/ui/strings.ts';
+import { errText } from '../../../../shared/ui/errors.ts';
+import { pageStep } from '../../../../shared/ui/page-step.ts';
 import { get, post, pickPath } from '../../../base/api.ts';
 import { icon, brandMark, cooFigure, COO_FACE_NAMES, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { dialogEnvironment, notice } from '../../../base/ui/index.ts';
@@ -12,16 +15,22 @@ import { catalogCategoryIds, inCatalogCategory, isFunctionTag, type CatalogCateg
 import { risingValue, wilsonLower, type Stats } from './storefront/rank.ts';
 import { isSvgUrl, statsOf } from './storefront/data.ts';
 import { categoryTone } from './storefront/category-art.ts';
+import { readable } from '../../../../shared/ui/strings.ts';
+import { placeNear } from '../../../base/ui/popover.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
-import { fold, measureReflow, motionLevel, resize } from '../../../base/motion.ts';
+import { fold, measureReflow, motionLevel, motionTiming, resize, foldTo } from '../../../base/motion.ts';
 import { rise } from './storefront/sheet.ts';
 import { edgeArrows } from './storefront/edges.ts';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { keepScroll, type ScrollKeeper } from '../../../base/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
+import { atWidth } from '../../../base/ui/fit-row.ts';
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
 import { BUILTIN_PACKAGES, isBuiltinPackage } from '../../../../core/builtin-list.ts';
+
+/** The fade at the ends of a row of chips, in pixels (storefront.css `.extension-strip`). */
+const STRIP_FADE = 32;
 
 /** Replies a comment shows before the rest wait behind a button. */
 const REPLY_PREVIEW = 2;
@@ -501,14 +510,13 @@ export const iconUrl = (name: string, version: string | null | undefined): strin
 /** Coopanion 的 Persona 固定是 Coo，只管理 World 与供应商扩展。 */
 type Category = Exclude<ExtensionKindView, 'bot'>;
 const categories: Category[] = ['world', 'provider'];
-const LINK_ICONS = { npm: 'package', repository: 'code', homepage: 'home', bugs: 'alert' } as const;
+const LINK_ICONS = { npm: 'package', repository: 'code', homepage: 'home', bugs: 'message' } as const;
 const stateLabels = { loaded: S.disabled, failed: S.stateFailed, 'pending-restart': S.stateInstalledPendingRestart, removed: S.stateRemoved, idle: S.template };
 export function removalBlockReason(item: ExtensionView | undefined, active = item?.enabled): string {
   if (!item || item.builtin) return S.builtinNote;
   if (item.state === 'removed') return S.stateRemoved;
   return !active ? '' : item.kind === 'provider' ? S.removeInUseProvider : S.removeInUse;
 }
-const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
 /**
  * The installed list with the app's built-in packages marked `builtin`. Where the app registered its own copy of
  * one in place of the installed package, Cortico lists that copy as `builtin:<kind>:<id>`: the copy is shown under
@@ -535,7 +543,7 @@ export interface ExtensionWorkspace {
   onChange(items: readonly ExtensionView[]): void;
   /** `from` is where the package's icon was on screen when the install started. */
   onAdded(name: string, from?: DOMRect): void;
-  /** The package was uninstalled; it stays loaded until the process restarts. */
+  /** The package was uninstalled; it stays loaded until the process restarts. Also called when the page was left meanwhile. */
   onRemoved(name: string): void;
   /** Shows the installed package's row in the World library. */
   reveal(name: string): void;
@@ -715,16 +723,23 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     await Promise.all([work.catch(() => {}), new Promise(resolve => win.setTimeout(resolve, 110))]);
     if (signal.aborted || run !== replays) return;
     grid.classList.remove('is-reloading');
-    grid.querySelectorAll<HTMLElement>(':scope > .extension-market-card').forEach((card, index) => card.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 180, delay: Math.min(index, 10) * 20, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' }));
+    grid.querySelectorAll<HTMLElement>(':scope > .extension-market-card').forEach((card, index) => card.animate?.([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { ...motionTiming(card, 'fast'), delay: Math.min(index, 10) * 20, fill: 'backwards' }));
   }
   /** The list's scroll, kept for this window session (base/places.ts); made with the list. */
   let scrollKeeper: ScrollKeeper | undefined;
   /** 正在安装或删除的包;同一个包的第二次操作等前一次回来。 */
   const busy = new Set<string>();
   let scrollRoot: HTMLElement, panel: HTMLElement;
-  const narrowFilters = root && win.matchMedia?.('(max-width: 760px)');
+  let filterTimer = 0;
+  /** Narrow, the filters start folded and stand over the results. */
+  const narrowFilters = root && atWidth(root.closest<HTMLElement>('.world-workspace') ?? root, signal, 720, (_, first) => {
+    if (first) { syncFilterLayout?.(); return; }
+    // the rail folding on its own passes through narrow widths: only the width that lasts counts
+    win.clearTimeout(filterTimer);
+    filterTimer = win.setTimeout(() => { if (!signal.aborted) syncFilterLayout?.(true); }, 300);
+  });
   let narrowFiltersOpen = false;
-  let syncFilterLayout: (() => void) | undefined;
+  let syncFilterLayout: ((animate?: boolean) => void) | undefined;
   // 历史版本下拉:在同一个抽屉或同一页详情里点别处就收起;确认框等别的浮层里的点击不算
   doc.addEventListener('click', event => { for (const open of doc.querySelectorAll<HTMLDetailsElement>('.extension-releases[open]')) if (!open.contains(event.target as Node) && open.closest('.modalcard, .sf-reader')?.contains(event.target as Node)) open.open = false; }, { signal });
   let marketGrid: HTMLElement, marketPager: HTMLElement;
@@ -739,14 +754,21 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   };
   function message(owner: Category, area: string, text: string, bad = false) {
     states[owner].messages[area] = { text, bad };
-    if (owner === kind && messageNodes[area]) { messageNodes[area].textContent = text; messageNodes[area].className = 'msgline' + (bad ? ' bad' : ''); }
+    if (owner === kind) { paintMessage(area); paintListProblems(); }
+  }
+  function paintMessage(area: string) {
+    const node = messageNodes[area], said = states[kind].messages[area];
+    if (!node || !said) return;
+    // a source that is set but cannot be used is changed in the box above it, not read again
+    if (said.bad) node.replaceChildren(listProblem(doc, said.text, undefined, registrySetting?.registryError ? undefined : loadRegistry));
+    else node.textContent = said.text;
   }
   /** The extension catalog lists one card per row, so it pages in fixed sizes instead of filling columns. */
   const CATALOG_PAGE_SIZES = [10, 20, 30, 50], CATALOG_PAGE_SIZE = 30;
   const pageSize = () => CATALOG_PAGE_SIZES.includes(states[kind].marketSize) ? states[kind].marketSize : CATALOG_PAGE_SIZE;
   function sizePicker() {
     const state = states[kind];
-    const label = ui.h('label', 'extension-size'); label.append(ui.h('span', '', S.perPage));
+    const label = ui.h('label', 'extension-size'); label.append(ui.h('span', '', COMMON.perPage));
     label.append(ui.select({ value: String(pageSize()), options: CATALOG_PAGE_SIZES.map(value => ({ value: String(value), label: String(value) })), onChange: value => {
       state.marketSize = Number(value); state.page = 0; renderMarket(); save();
     } })); return label;
@@ -762,9 +784,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * known yet (a list read page by page): then only the page shows, and 下一页 stays on. Returns 下一页.
    */
   function pageButtons(node: HTMLElement, page: number, last: number | undefined, change: (page: number) => void): HTMLButtonElement {
-    const prev = ui.button(S.prevPage, { onClick: () => change(page - 1) }); prev.disabled = page === 0;
-    const next = ui.button(S.nextPage, { onClick: () => change(page + 1) }); next.disabled = page === last;
-    node.append(prev, ui.h('span', '', last === undefined ? String(page + 1) : S.pageOf(page + 1, last + 1)), next);
+    const prev = pageStep(ui.button(COMMON.prevPage, { onClick: () => change(page - 1) }), 'prev'); prev.disabled = page === 0;
+    const next = pageStep(ui.button(COMMON.nextPage, { onClick: () => change(page + 1) }), 'next'); next.disabled = page === last;
+    node.append(prev, ui.h('span', 'page-of', last === undefined ? String(page + 1) : S.pageOf(page + 1, last + 1)), next);
     return next;
   }
   /** 包文档按 name@version 缓存,失败的也留着:registry 连不上时翻页、筛选不会反复重发。 */
@@ -802,14 +824,17 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const local: PackageDetailView = { name: item.name, version: item.installedVersion ?? item.version ?? '—', versionCount: 0, history: [], warnings: [], frameworkApi: item.api ?? 0, dependencies: [], maintainers: [], links: {}, installed: true, ...item.metadata, description: item.description ?? item.metadata?.description, author: item.author };
     const paint = (data: PackageDetailView) => renderDetail(box, data, kind, states[kind].hits.find(hit => hit.name === item.name), item);
     paint(local);
-    const request = !item.builtin && !/^(link:|file:)/.test(item.spec) && item.state !== 'removed'
-      ? fetchDetail(item.name, undefined, true).then(data => ({ data, error: undefined }), error => ({ data: local, error: errorText(error) }))
+    const read = () => !item.builtin && !/^(link:|file:)/.test(item.spec) && item.state !== 'removed'
+      ? fetchDetail(item.name, undefined, true).then(data => ({ data, error: undefined }), error => ({ data: local, error: errText(error) }))
       : undefined;
-    if (request || catalogReady) void Promise.all([request ?? { data: local, error: undefined }, catalogReady]).then(([{ data, error }]) => {
+    const show = async (request: ReturnType<typeof read>, catalog?: Promise<void>): Promise<void> => {
+      const [{ data, error }] = await Promise.all([request ?? { data: local, error: undefined }, catalog]);
       if (!box.isConnected) return;
-      if (catalogReady || !error) paint(data);
-      if (error !== undefined) detailLoadError(box, error);
-    });
+      if (catalog || error === undefined) paint(data);
+      if (error !== undefined) detailLoadError(box, error, () => show(read()));
+    };
+    const request = read();
+    if (request || catalogReady) void show(request, catalogReady);
   }
   /** 累计、近 30 天、近 7 天;npm 下载统计没答上来的项显示「—」。 */
   function downloadsText(hit: SearchHitView) {
@@ -873,17 +898,19 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   }
   const marketControl = (name: string) => marketGrid?.querySelector(`.extension-market-card[data-name="${CSS.escape(name)}"] .extension-get`);
   const restartControl = () => restartRoot?.querySelector('.extension-restart');
-  /** Failed reads of the installed list, the search and the market data, above the cards, each with its retry; the cards stay. */
+  /** Failed reads of the installed list, the search, the market data and the updates, above the toolbar, each with its retry; the cards stay. */
   function paintListProblems() {
-    const node = messageNodes.list, failed = states[kind].messages.market;
+    const node = messageNodes.list, { market: failed, updates: unchecked, index: incomplete } = states[kind].messages;
     const lines: Array<[string, () => Promise<unknown>]> = [];
     if (listErrorText) lines.push([listErrorText, load]);
     if (failed?.bad) lines.push([failed.text, () => search(kind)]);
     else if (marketIndex.error) lines.push([S.indexFailed(marketIndex.error), () => search(kind)]);
+    for (const text of incomplete?.text.split('\n') ?? []) if (text) lines.push([text, () => search(kind)]);
+    if (unchecked?.bad && unchecked.text) lines.push([unchecked.text, checkUpdates]);
     const shown = JSON.stringify(lines.map(([text]) => text));
     if (!node || node.dataset.shown === shown) return;
     node.dataset.shown = shown;
-    node.replaceChildren(...lines.map(([text, retry]) => listProblem(doc, text, S.refresh, retry)));
+    node.replaceChildren(...lines.map(([text, retry]) => listProblem(doc, text, undefined, retry)));
   }
   function listFeedback(text: string) {
     listErrorText = text; paintListProblems();
@@ -902,29 +929,21 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     span.append(text.slice(last));
     return span;
   }
-  /** 说明框横向能占的范围：`el` 所在页面内容栏(去掉左右内边距)的两边；没有这一栏或它太窄时用窗口两边各留 8px。 */
-  function hintRange(el: HTMLElement, viewWidth: number): [number, number] {
-    const area = el.closest<HTMLElement>('.sf-page, .sf-all, .world-workspace, .featureslot');
-    if (area) {
-      const box = area.getBoundingClientRect(), style = win.getComputedStyle(area);
-      const from = Math.max(8, box.left + parseFloat(style.paddingLeft)), to = Math.min(viewWidth - 8, box.right - parseFloat(style.paddingRight));
-      if (to - from >= hintBox.offsetWidth) return [from, to];
-    }
-    return [8, viewWidth - 8];
-  }
+  /** A name alone is the settings window's common hint (base/ui/hover-hint.ts); with `text` explaining it, the box above, which the pointer can enter. */
   function attachHint(el: HTMLElement, title: string | (() => string), text?: string) {
-    if (text) el.setAttribute('aria-description', plainHint(text));
+    if (!text) {
+      el.dataset.tipFocus = '';
+      if (typeof title === 'string') el.title = title;
+      else el.addEventListener('pointerover', () => { el.title = title(); }, { signal });
+      return;
+    }
+    el.setAttribute('aria-description', plainHint(text));
     const show = () => {
       keepHint(); hintAnchor = el;
       // An empty title shows the text alone (the tags on a package's page, whose name is already on the chip).
-      const heading = typeof title === 'string' ? title : title(); if (!heading && !text) return;
-      hintBox.replaceChildren(...heading ? [ui.h('b', '', heading)] : [], ...(text ? [hintBody(text)] : [])); hintBox.classList.toggle('is-title-only', !text); showTip(hintBox);
-      const target = el.getBoundingClientRect(), tip = hintBox.getBoundingClientRect(), view = doc.documentElement;
-      const below = target.bottom + 8, above = target.top - tip.height - 8;
-      hintBox.style.top = `${below + tip.height > view.clientHeight - 8 && above > 8 ? above : below}px`;
-      // 左右不出内容区(去掉内边距的那一栏),内容区比说明还窄时才退到窗口边
-      const [from, to] = hintRange(el, view.clientWidth);
-      hintBox.style.left = `${Math.max(from, Math.min(target.left, to - tip.width))}px`;
+      const heading = typeof title === 'string' ? title : title();
+      hintBox.replaceChildren(...heading ? [ui.h('b', '', heading)] : [], hintBody(text)); showTip(hintBox);
+      placeNear(hintBox, el);
     };
     el.addEventListener('pointerenter', show, { signal }); el.addEventListener('focus', show, { signal });
     el.addEventListener('pointerleave', hideSoon, { signal }); el.addEventListener('blur', hideHint, { signal });
@@ -1013,7 +1032,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const el = ui.h(opts?.onToggle ? 'button' : 'span', 'extension-tag' + (tag.style ? ' is-' + tag.style : '') + (opts?.active ? ' is-active' : ''));
     el.append(opts?.helpMark ? sidebarName(el, tag.label, tag.hint) : ui.h('span', 'extension-tag-name', tag.label));
     // `bareHint`: the hint is the explanation alone, without repeating the tag's name.
-    if (!opts?.helpMark) attachHint(el, opts?.bareHint ? '' : tag.label, opts?.bareHint ? tag.hint || undefined : tag.hint);
+    if (!opts?.helpMark && tag.hint) attachHint(el, opts?.bareHint ? '' : tag.label, tag.hint);
     if (opts?.count !== undefined) el.append(ui.h('span', 'extension-tag-count', String(opts.count)));
     const toggle = opts?.onToggle;
     if (toggle) {
@@ -1182,23 +1201,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     }, { signal });
     more.addEventListener('keydown', event => event.stopPropagation(), { signal });
   }
-  /**
-   * A `<details>` that opens and closes by folding `body` (its content) instead of jumping; Enter and Space on the summary
-   * too. While it folds shut it is still `open`, marked `is-closing` (an arrow turns back at once).
-   */
-  function foldDetails(details: HTMLDetailsElement, body: HTMLElement) {
-    let leaving: Animation | undefined;
-    const settle = (open: boolean) => { leaving = undefined; details.classList.remove('is-closing'); details.open = open; };
-    details.querySelector('summary')!.addEventListener('click', event => {
-      event.preventDefault();
-      const duration = cssMs(body, '--motion-base', 200);
-      if (!details.open || leaving) { settle(true); fold(body, true, { duration, hide: false }); return; }
-      const motion = leaving = fold(body, false, { duration, hide: false });
-      if (!motion) { settle(false); return; }
-      details.classList.add('is-closing');
-      void motion.finished.then(() => { if (leaving !== motion) return; settle(false); motion.cancel(); }, () => undefined);
-    }, { signal });
-  }
   function describeSection(describe?: ExtensionDescribeView): { title: string; el: HTMLElement } | null {
     if (!describe) return null;
     const section = ui.h('section', 'extension-describe');
@@ -1210,12 +1212,11 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const summary = ui.h('summary');
         const head = ui.h('span', 'extension-tool-head'); head.append(ui.h('code', '', tool.name));
         for (const tag of tool.tags) { const chip = ui.h('span', 'extension-tool-tag', S.toolTagNames[tag as keyof typeof S.toolTagNames] ?? tag); chip.dataset.tag = tag; head.append(chip); }
-        const chevron = icon(doc, 'chevron-right'); chevron.classList.add('extension-tool-chevron');
-        summary.append(head, ui.h('span', 'extension-tool-brief', tool.summary ?? firstSentence(tool.description)), chevron);
+        summary.append(head, ui.h('span', 'extension-tool-brief', tool.summary ?? firstSentence(tool.description)), ui.h('span', 'chev'));
         const full = ui.h('div', 'extension-tool-full');
         if (tool.summary) full.append(ui.h('p', 'extension-tool-summary', tool.summary));
         full.append(ui.h('span', 'extension-tool-label', S.modelDescription), ui.h('p', '', tool.description));
-        row.append(summary, full); foldDetails(row, full); list.append(row);
+        row.append(summary, full); list.append(row);
       }
       return list;
     };
@@ -1289,7 +1290,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     if (next) optimistic.mine = next; else delete optimistic.mine;
     apply(optimistic);
     try { apply(await withGithub(() => post<RatingView>('/api/extensions/vote', { name, vote: next }, { signal }))); }
-    catch (error) { if (signal.aborted) return; apply(before); if (!needsLogin(error)) controlProblem('vote:' + name, () => (scope.isConnected ? scope : marketControl(name)?.closest('.extension-market-card'))?.querySelector(`[data-vote-for] button[aria-label="${CSS.escape(direction === 'up' ? S.like : S.dislike)}"]`), S.voteFailed(errorText(error))); }
+    catch (error) { if (signal.aborted) return; apply(before); if (!needsLogin(error)) controlProblem('vote:' + name, () => (scope.isConnected ? scope : marketControl(name)?.closest('.extension-market-card'))?.querySelector(`[data-vote-for] button[aria-label="${CSS.escape(direction === 'up' ? S.like : S.dislike)}"]`), S.voteFailed(errText(error))); }
   }
   /** 服务端回 428:这个操作要先登录 GitHub。 */
   const needsLogin = (error: unknown) => (error as { status?: number }).status === 428;
@@ -1308,17 +1309,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function signIn(anchor?: Element): Promise<boolean> {
     return signingIn ??= (async () => {
       const box = ui.h('div', 'extension-login');
-      // 底部的状态行：等待时一颗慢慢呼吸的黄灯，出错、过期时红灯红字
+      // 底部的状态行：等待时一颗慢慢呼吸的黄灯；出错、过期时整个对话框换成带「重试」的说明
       const status = ui.h('div', 'extension-login-status'); status.setAttribute('role', 'status');
-      const lamp = ui.h('span', 'navdot warn'), word = ui.h('span', '', S.githubRequesting);
-      status.append(lamp, word);
-      const say = (text: string, bad = false) => { word.textContent = text; lamp.className = bad ? 'navdot bad' : 'navdot warn'; status.classList.toggle('is-bad', bad); };
-      box.append(status);
+      const word = ui.h('span');
+      status.append(ui.h('span', 'navdot warn'), word);
       const handle = ui.drawer(S.githubLoginTitle, box);
       const card = box.closest('.modalcard'); card?.classList.add('extension-login-card');
-      const close = card?.querySelector<HTMLButtonElement>('.modalhead .btn');
-      if (close) { const label = (close.textContent ?? '').replace(/^✕\s*/, ''); close.replaceChildren(icon(doc, 'close')); close.classList.add('extension-icon-button'); close.setAttribute('aria-label', label); attachHint(close, label); }
-      try {
+      /** 走一次登录：登上返回 true，对话框关掉返回 false，出错、过期时返回原因。 */
+      const attempt = async (): Promise<boolean | string> => {
+        word.textContent = S.githubRequesting;
+        box.replaceChildren(status);
         const code = await post<DeviceCodeView>('/api/extensions/github/login', undefined, { signal });
         // 说明里的「GitHub」就是验证页的外链(各语言的说明都含这个词)
         const link = ui.h('a', 'extension-login-link'); link.href = code.verificationUri; link.target = '_blank'; link.rel = 'noopener noreferrer';
@@ -1327,7 +1327,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         step.append(...at < 0 ? [S.githubStep, ' ', link] : [S.githubStep.slice(0, at), link, S.githubStep.slice(at + 'GitHub'.length)]);
         const row = ui.h('div', 'extension-login-code');
         row.append(ui.h('code', '', code.userCode), copyIcon(code.userCode));
-        say(S.githubWaiting);
+        word.textContent = S.githubWaiting;
         box.prepend(step, row);
         const deadline = Date.now() + code.expiresIn * 1000;
         while (box.isConnected && !signal.aborted && Date.now() < deadline) {
@@ -1336,20 +1336,28 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
           const account = await get<GithubAccountView>('/api/extensions/github', { signal });
           if (account.login) { github = Promise.resolve(account); refreshAccounts(); handle.dispose(); return true; }
         }
-        if (box.isConnected) { say(S.githubExpired, true); step.remove(); row.remove(); }
-        return false;
-      } catch (error) {
-        if (box.isConnected) {
-          if (anchor && !box.querySelector('.extension-login-code')) { handle.dispose(); problems.show(anchor, errorText(error)); }
-          else say(errorText(error), true);
+        return box.isConnected && !signal.aborted ? S.githubExpired : false;
+      };
+      try {
+        for (;;) {
+          const outcome = await attempt().catch((error: unknown) => readable(errText(error), doc.documentElement.lang));
+          if (typeof outcome === 'boolean') return outcome;
+          if (!box.isConnected || signal.aborted) return false;
+          if (anchor && !box.querySelector('.extension-login-code')) { handle.dispose(); problems.show(anchor, outcome); return false; }
+          const again = await new Promise<boolean>(resolve => {
+            const gone = new win.MutationObserver(() => { if (!box.isConnected) { gone.disconnect(); resolve(false); } });
+            gone.observe(doc.body, { childList: true, subtree: true });
+            signal.addEventListener('abort', () => { gone.disconnect(); resolve(false); }, { once: true });
+            box.replaceChildren(listProblem(doc, outcome, undefined, async () => { gone.disconnect(); resolve(true); }));
+          });
+          if (!again) return false;
         }
-        return false;
       } finally { signingIn = null; }
     })();
   }
   async function signOut(anchor: Element) {
     try { await post('/api/extensions/github/logout', undefined, { signal }); github = Promise.resolve({}); refreshAccounts(); }
-    catch (error) { if (!signal.aborted) problems.show(anchor, errorText(error)); }
+    catch (error) { if (!signal.aborted) problems.show(anchor, errText(error)); }
   }
   function accountSlot() {
     const slot = ui.h('span', 'extension-github-account'); slot.dataset.githubAccount = '';
@@ -1369,11 +1377,11 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const retry = ui.button(S.githubRetry, { size: 'sm', onClick: async () => {
         const lock = ui.disable(retry);
         try { await githubAccount(); refreshAccounts(); }
-        catch (error) { github = null; if (!signal.aborted) problems.show(retry, errorText(error)); }
+        catch (error) { github = null; if (!signal.aborted) problems.show(retry, errText(error)); }
         finally { lock.dispose(); }
       } });
-      retry.prepend(icon(doc, 'alert')); retry.setAttribute('aria-description', errorText(error));
-      retry.addEventListener('pointerenter', () => problems.show(retry, errorText(error)), { once: true, signal });
+      retry.prepend(icon(doc, 'alert')); retry.setAttribute('aria-description', errText(error));
+      retry.addEventListener('pointerenter', () => problems.show(retry, errText(error)), { once: true, signal });
       slot.replaceChildren(retry);
     });
     return slot;
@@ -1407,7 +1415,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function copyIcon(text: string) {
     const button = ui.copyButton(text, { size: 'sm' });
     button.replaceChildren(icon(doc, 'copy')); button.classList.add('extension-icon-button');
-    button.setAttribute('aria-label', S.copyText); attachHint(button, S.copyText);
+    button.setAttribute('aria-label', COMMON.copy); attachHint(button, COMMON.copy);
     return button;
   }
   function commentBody(text: string) {
@@ -1494,7 +1502,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         if (count) count.total++;
         const first = pages[0]; if (first) { first.nodes = [thread(posted), ...first.nodes.filter(node => !node.classList.contains('extension-comment-empty'))]; show(0); }
         countOne();
-      } catch (error) { if (!signal.aborted && !needsLogin(error)) problems.show(submit, S.commentFailed(errorText(error))); }
+      } catch (error) { if (!signal.aborted && !needsLogin(error)) problems.show(submit, S.commentFailed(errText(error))); }
       finally { lock.dispose(); }
     } });
     const actions = ui.h('div', 'extension-comment-actions'); actions.append(accountSlot(), textBlockButton(input), submit);
@@ -1511,7 +1519,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         box?.remove();
         const field = ui.textarea({ placeholder: S.replyPlaceholder(to.author), rows: 2 }); field.setAttribute('aria-label', S.replyPlaceholder(to.author));
         if (to !== top) field.value = '@' + to.author + ' ';
-        const cancel = ui.button(S.cancelReply, { size: 'sm', onClick: () => { box?.remove(); box = null; } });
+        const cancel = ui.button(COMMON.cancel, { size: 'sm', onClick: () => { box?.remove(); box = null; } });
         const send = ui.button(S.commentSubmit, { variant: 'primary', size: 'sm', onClick: async () => {
           const body = field.value.trim(); if (!body) return;
           const lock = ui.disable(send, field);
@@ -1519,7 +1527,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
             const posted = await withGithub(() => post<CommentView>('/api/extensions/comments', { name, body, replyTo: top.id }, { signal }));
             if (signal.aborted) return;
             replies.append(commentItem(posted, open)); box?.remove(); box = null; countOne();
-          } catch (error) { if (!signal.aborted && !needsLogin(error)) problems.show(send, S.commentFailed(errorText(error))); }
+          } catch (error) { if (!signal.aborted && !needsLogin(error)) problems.show(send, S.commentFailed(errText(error))); }
           finally { lock.dispose(); }
         } });
         const row = ui.h('div', 'extension-comment-actions'); row.append(textBlockButton(field), cancel, send);
@@ -1585,7 +1593,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const data = await get<CommentPageView>('/api/extensions/comments?name=' + encodeURIComponent(name) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), { signal });
         if (signal.aborted) return;
         const nodes = data.comments.map(thread);
-        if (!index && !nodes.length) nodes.push(ui.h('p', 'muted extension-comment-empty', S.noComments));
+        if (!index && !nodes.length) nodes.push(ui.h('p', 'empty-line extension-comment-empty', S.noComments));
         pages[index] = { nodes, ...data.next ? { next: data.next } : {} };
         if (data.pageSize && data.pageSize > 0) count = { total: data.total, size: data.pageSize };
         if (data.discussion && /^https:\/\//.test(data.discussion)) { link.href = data.discussion; link.hidden = false; }
@@ -1595,9 +1603,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       } catch (error) {
         if (signal.aborted) return;
         reading = undefined;
-        if (!index) { listStatus.replaceChildren(listProblem(doc, S.commentsLoadFailed(errorText(error)), undefined, () => turn(0))); return; }
+        if (!index) { listStatus.replaceChildren(listProblem(doc, S.commentsLoadFailed(errText(error)), undefined, () => turn(0))); return; }
         paintNav();
-        if (shows === from && nextButton) problems.show(nextButton, S.commentsLoadFailed(errorText(error)));
+        if (shows === from && nextButton) problems.show(nextButton, S.commentsLoadFailed(errText(error)));
       }
     }
     void turn(0);
@@ -1612,17 +1620,15 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   async function worldDetails(id: string, label: string, anchor: HTMLButtonElement): Promise<void> {
     if (detailDrawer?.box.isConnected) return;
     const box = packageDrawer(label, anchor);
-    const loaded = await load();
-    if (!box.isConnected) return;
-    const item = loaded ? extensionForWorld(id, installed) : undefined;
-    if (!item) {
-      const note = ui.msgline(loaded ? S.notInstalled : listErrorText, true);
-      note.setAttribute('role', 'status');
-      box.replaceChildren(note);
-      return;
-    }
-    showLocal(item, box, states[kind].fetched && !states[kind].messages.market?.bad ? undefined : search(kind));
-    if (!item.builtin && item.state !== 'removed') void checkUpdates();
+    const fill = async (): Promise<void> => {
+      const loaded = await load();
+      if (!box.isConnected) return;
+      const item = loaded ? extensionForWorld(id, installed) : undefined;
+      if (!item) { box.replaceChildren(loaded ? listProblem(doc, S.notInstalled) : listProblem(doc, listErrorText, undefined, fill)); return; }
+      showLocal(item, box, states[kind].fetched && !states[kind].messages.market?.bad ? undefined : search(kind));
+      if (!item.builtin && item.state !== 'removed') void checkUpdates();
+    };
+    await fill();
   }
   function renderRestart() {
     const pending = installed.some(item => (item.kind === kind || !item.kind) && (item.state === 'pending-restart' || item.state === 'removed'));
@@ -1655,9 +1661,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const button = ui.h('button', 'extension-get' + (working ? ' is-working' : update ? ' is-update' : '')) as HTMLButtonElement; button.type = 'button';
     button.setAttribute('aria-label', label);
     if (working) {
-      const svg = 'http://www.w3.org/2000/svg';
-      const ring = doc.createElementNS(svg, 'svg'); ring.setAttribute('viewBox', '0 0 32 32'); ring.setAttribute('class', 'extension-get-ring'); ring.setAttribute('aria-hidden', 'true');
-      for (const cls of ['track', 'arc']) { const circle = doc.createElementNS(svg, 'circle'); for (const [key, value] of Object.entries({ cx: '16', cy: '16', r: '13', class: cls })) circle.setAttribute(key, value); ring.append(circle); }
+      const ring = ui.h('span', 'spinner extension-get-ring'); ring.setAttribute('aria-hidden', 'true');
       button.append(ring); button.disabled = true; return button;
     }
     button.append(icon(doc, update ? 'update' : 'download'));
@@ -1762,7 +1766,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const arrange: ArrangeOptions = { filter: state.filter, tagLabel, sort: state.sort, trend: currentTrend(), hideInstalled: state.installation === 'available', page: state.page, pageSize: pageSize(), tags: state.tags, officialOnly: state.officialOnly, certifiedOnly: state.certifiedOnly, newOnly: state.newOnly, platform: state.platform, ...advancedFilters(state) };
     const result = arrangeHits(hits, arrange); if (state.fetched) state.page = result.page;
     if (result.matched) emptyFace = undefined;
-    if (clearButton) clearButton.disabled = !filtersActive(state);
+    if (clearButton) { clearButton.disabled = !filtersActive(state); clearButton.setAttribute('aria-description', clearButton.disabled ? S.noFilters : ''); }
     if (licenseList) licenseList.replaceChildren(...[...new Set(hits.map(h => h.license).filter(Boolean))].sort().map(value => { const option = ui.h('option') as HTMLOptionElement; option.value = value!; return option; }));
     renderTagBar(hits, unexcluded);
     renderActive(state, exclusions.length ? arrangeHits(unexcluded, { ...arrange, page: 0, pageSize: 1 }).matched - result.matched : 0);
@@ -1788,7 +1792,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       // 署名用 author,悬停 npm 账号;没有 author 时写 `npm@账号`。
       // author 在包文档里,回来之前只写版本。发布者是 GitHub Actions 时改用维护者。
       const byline = ui.h('span', 'extension-card-byline'); let bylineHint = '';
-      attachHint(byline, () => bylineHint);
+      attachHint(byline, () => [byline.scrollWidth > byline.clientWidth ? byline.textContent : '', bylineHint].filter(Boolean).join('\n'));
       const sign = (maintainers: readonly string[] | undefined, author: string | undefined, known: boolean) => {
         const publisher = hit.publisher && hit.publisher !== 'GitHub Actions' ? hit.publisher : undefined;
         const account = hit.maintainers?.[0] ?? publisher ?? maintainers?.[0];
@@ -1895,12 +1899,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       [S.tagGroups.series, ids.filter(id => style(id) === 'official' && (counts.has(id) || state.tags.includes(id))).map(select)],
       [S.tagGroups.cautions, [...cautions.filter(id => style(id)), ...cautions.filter(id => !style(id))].map(exclude)],
     ];
-    tagBar.replaceChildren(...groups.filter(([, items]) => items.length).flatMap(([label, items]) => {
+    const rows = groups.filter(([, items]) => items.length).flatMap(([label, items]) => {
       const row = ui.h('div', 'extension-tag-row'); row.append(...items);
       return [ui.h('span', 'extension-tagbar-label', label), row];
-    }));
+    });
+    // Emptied, it keeps its rows until it has folded; first filled, it folds open to them; between, it goes from height to height.
+    const bar = tagBar;
+    if (rows.length && !bar.hidden && bar.childElementCount) resize(bar, () => bar.replaceChildren(...rows));
+    else if (rows.length) bar.replaceChildren(...rows);
     warningControl?.classList.toggle('is-open', warningsHidden()); warningControl?.setAttribute('aria-pressed', String(warningsHidden()));
-    tagBar.hidden = !tagBar.childElementCount;
+    foldTo(tagBar, !!rows.length);
     // A row redrawn under the pointer (the one just clicked) gets no pointerenter until the pointer moves.
     const under = tagPointer && doc.elementFromPoint(tagPointer.x, tagPointer.y)?.closest('.extension-tag');
     if (under && tagBar.contains(under)) hints.get(under)?.show();
@@ -1944,11 +1952,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       row.append(ui.h('span', 'extension-active-label', label), list);
       return row;
     };
-    activeBar.replaceChildren(
+    // closing, it keeps its rows until it has folded
+    if (chosen.length || excluded.length) activeBar.replaceChildren(
       ...chosen.length ? [line(S.activeChosen, chosen)] : [],
       ...excluded.length ? [line(S.activeExcluded, excluded, hidden ? S.hiddenByExclusions(hidden) : undefined)] : [],
     );
-    activeBar.hidden = !activeBar.childElementCount;
+    foldTo(activeBar, !!(chosen.length || excluded.length));
   }
   function load(): Promise<boolean> { return refreshed(loadList()); }
   async function loadList(): Promise<boolean> {
@@ -1959,30 +1968,30 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (signal.aborted || generation !== loadGeneration) return !signal.aborted;
       installed = withBuiltinPackages(data.extensions); directory = data.dir; platform = data.platform ?? ''; listFeedback('');
       renderRestart(); renderMarket(); workspace?.onChange(installed.filter(item => item.kind === kind || !item.kind)); return true;
-    } catch (error) { if (!signal.aborted && generation === loadGeneration) listFeedback(S.listLoadFailed(errorText(error))); return false; }
+    } catch (error) { if (!signal.aborted && generation === loadGeneration) listFeedback(S.listLoadFailed(errText(error))); return false; }
   }
   async function checkUpdates() {
     if (signal.aborted) return;
     const generation = ++updateGeneration;
     try { const data = await get<UpdateResultView>('/api/extensions/updates', { signal }); if (signal.aborted || generation !== updateGeneration) return; const errors = data.errors.filter(e => !isBuiltinPackage(e.name)); updates = new Map(data.updates.filter(u => !isBuiltinPackage(u.name)).map(u => [u.name, u])); announceUpdates(); renderRestart(); renderMarket(); message(kind, 'updates', errors.length ? S.updateCheckFailed(errors.map(e => `${e.name}: ${e.error}`).join('; ')) : '', true); }
-    catch (error) { if (!signal.aborted && generation === updateGeneration) message(kind, 'updates', S.updateCheckFailed(errorText(error)), true); }
+    catch (error) { if (!signal.aborted && generation === updateGeneration) message(kind, 'updates', S.updateCheckFailed(errText(error)), true); }
   }
   function search(owner: Category) { return refreshed(searchMarket(owner)); }
   async function searchMarket(owner: Category) {
     const state = states[owner], generation = ++state.generation;
-    message(owner, 'market', '');
     try {
       const data = await get<{ hits: SearchHitView[]; partial?: boolean; registry?: string; index?: MarketIndexView }>(`/api/extensions/search?kind=${owner}`, { signal });
       if (signal.aborted || state.generation !== generation) return;
+      message(owner, 'market', '');
       registry = data.registry ?? ''; marketIndex = data.index ?? { tags: {} }; state.hits = data.hits; state.fetched = true;
       // 记着的类别(上次会话的，或从分类页点进来的)索引里没有了时回到全部
       if (!catalogCategoryIds(marketIndex.categories).includes(state.catalogCategory)) state.catalogCategory = 'all';
-      message(owner, 'index', [data.partial ? S.partial : '', data.index?.stale ? S.indexStale(data.index.stale) : ''].filter(Boolean).join('\n')); if (owner === kind) { renderRestart(); renderMarket(); }
-    } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errorText(error)), true); if (owner === kind) renderMarket(); } }
+      message(owner, 'index', [data.partial ? S.partial : '', data.index?.stale ? S.indexStale(data.index.stale) : ''].filter(Boolean).join('\n'), true); if (owner === kind) { renderRestart(); renderMarket(); }
+    } catch (error) { if (!signal.aborted && state.generation === generation) { state.fetched = true; message(owner, 'market', S.searchFailed(errText(error)), true); if (owner === kind) renderMarket(); } }
   }
   async function loadRegistry() {
     try { registrySetting = await get<RegistryView>('/api/extensions/registry', { signal }); }
-    catch (error) { if (!signal.aborted) message(kind, 'registry', errorText(error), true); return; }
+    catch (error) { if (!signal.aborted) message(kind, 'registry', errText(error), true); return; }
     if (signal.aborted) return;
     // An unusable configured source opens the npm source panel, where its error stays.
     if (registrySetting.registryError) {
@@ -2000,15 +2009,16 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   async function saveRegistry(value: string, anchor: Element) {
     const owner = kind;
     try { registrySetting = await post<RegistryView>('/api/extensions/registry', { registry: value }, { signal }); }
-    catch (error) { if (!signal.aborted) problems.show(anchor, errorText(error)); return; }
+    catch (error) { if (!signal.aborted) problems.show(anchor, errText(error)); return; }
     if (signal.aborted) return;
     registryDraft = null; detailsCache.clear(); failedDetails.clear(); updates = new Map(); announceUpdates();
     for (const state of Object.values(states)) {
       state.hits = []; state.fetched = false; state.generation++; delete state.messages.market;
     }
     render();
-    message(owner, 'registry', registrySetting.registry ? S.registrySaved(registrySetting.registry) : '');
-    if (registrySetting.registryError) controlProblem('registry', () => panel.querySelector('.extension-registry .btn'), registrySetting.registryError);
+    message(owner, 'registry', S.registryHelp);
+    const button: Anchor = () => panel.querySelector('.extension-registry .btn');
+    if (registrySetting.registryError) controlProblem('registry', button, registrySetting.registryError);
     void checkUpdates(); void search(owner);
   }
   /** The risk (warning-style) tags the index gives a package that the market lists. */
@@ -2042,12 +2052,12 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * Installation checks the package kind before writing; install and delete take effect after restart.
    * Catalog operations show progress on the action button and errors beside `anchor`.
    */
-  async function operate(action: 'install' | 'delete', target: Target, owner: Category, anchor: Anchor, onFeedback?: (text: string) => void) {
+  async function operate(action: 'install' | 'delete', target: Target, owner: Category, anchor: Anchor, onProgress?: (text: string) => void): Promise<string | undefined> {
     const identity = 'name' in target ? target.name : target.path; if (busy.has(identity)) return;
     const actionLabel = action === 'delete' ? S.deletedAction : isInstalled(identity) ? S.updatedAction : S.installedAction;
     pendingProblems.delete('operation:' + identity); problems.hide();
-    let problem: string | undefined;
-    busy.add(identity); renderRestart(); renderMarket(); onFeedback?.(S.progress(actionLabel, identity));
+    let problem: string | undefined, done: string | undefined;
+    busy.add(identity); renderRestart(); renderMarket(); onProgress?.(S.progress(actionLabel, identity));
     try {
       let name = identity, version: string | undefined, resultKind: string | undefined;
       if (action === 'install') {
@@ -2055,22 +2065,22 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         ({ name, version, kind: resultKind } = checked);
         if (isBuiltinPackage(name)) throw new Error(S.builtinNote);
         // Adding (not updating) a package: the risk warning comes between the check and the install.
-        if (!isInstalled(checked.name) && !await confirmRisk(checked.name, checked.risk, owner)) { onFeedback?.(''); return; }
+        if (!isInstalled(checked.name) && !await confirmRisk(checked.name, checked.risk, owner)) return;
         await post('/api/extensions/install', 'path' in target ? target : { name: checked.name, version: checked.version }, { signal });
       } else {
-        await post('/api/extensions/uninstall', { name: identity }, { signal });
+        // Not aborted with the page: the server finishes the uninstall anyway, and the World layout then drops the package.
+        await post('/api/extensions/uninstall', { name: identity });
+        workspace?.onRemoved(name);
       }
       if (signal.aborted) return;
       const activateHint = actionLabel === S.installedAction && resultKind === 'world' ? ' ' + S.worldActivateHint : '';
-      onFeedback?.(`${S.completed(actionLabel, name)}${version ? ' ' + S.version(version) : ''} ${S.restartNeeded}${activateHint}`);
+      done = `${S.completed(actionLabel, name)}${version ? ' ' + S.version(version) : ''} ${S.restartNeeded}${activateHint}`;
       updateGeneration++; if (updates.delete(name)) announceUpdates();
-      if (action === 'delete') workspace?.onRemoved(name);
       if (action === 'install' && actionLabel === S.installedAction) workspace?.onAdded(name, anchor()?.closest('.extension-market-card')?.querySelector('.extension-avatar')?.getBoundingClientRect());
       if (!await load()) listFeedback(S.completed(actionLabel, name) + ' ' + listErrorText);
-    } catch (error) { if (!signal.aborted) problem = errorText(error); }
-    finally { busy.delete(identity); if (!signal.aborted) { renderRestart(); renderMarket(); } }
-    if (problem === undefined || signal.aborted) return;
-    onFeedback?.('');
+    } catch (error) { if (!signal.aborted) problem = errText(error); }
+    finally { busy.delete(identity); if (!signal.aborted) { onProgress?.(''); renderRestart(); renderMarket(); } }
+    if (problem === undefined || signal.aborted) return done;
     controlProblem('operation:' + identity, () => {
       const control = anchor();
       return problemAnchorVisible(control) ? control : marketControl(identity);
@@ -2166,8 +2176,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const a = ui.h('a', 'btn secondary sm extension-detail-link'); a.href = changelogUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.append(icon(doc, 'text'), ui.h('span', '', S.changelogLink)); if (!page) attachHint(a, S.changelogLink, changelogUrl); links.append(a);
       }
-      const feedback = box.querySelector<HTMLElement>('.extension-operation-feedback') ?? ui.msgline();
-      feedback.classList.add('extension-operation-feedback'); feedback.setAttribute('role', 'status');
       const comments = box.querySelector<HTMLElement>('.extension-detail-side');
       const activeComment = comments?.contains(doc.activeElement) ? doc.activeElement as HTMLElement : null;
       // Side by side, each column scrolls on its own; a repaint keeps where both were. The page scrolls as a whole.
@@ -2249,24 +2257,21 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
           button.disabled = same || incompatible || linked || busy.has(data.name);
           if (linked) button.title = S.localVersionNote;
           const notes = data.changelog?.[release.version];
-          let label: HTMLElement = ui.h('code', '', release.version), body: HTMLElement | null = null;
-          if (notes) {
-            body = ui.h('div', 'extension-history-notes'); body.hidden = true; body.append(renderMarkdown(doc, notes));
-            const toggle = ui.h('button', 'extension-history-version') as HTMLButtonElement; toggle.type = 'button'; toggle.setAttribute('aria-expanded', 'false');
-            toggle.append(ui.h('code', '', release.version));
-            toggle.addEventListener('click', () => { const open = toggle.getAttribute('aria-expanded') !== 'true'; fold(body!, open, { duration: cssMs(body!, '--motion-base', 200) }); toggle.setAttribute('aria-expanded', String(open)); }, { signal });
-            label = toggle;
-          }
           // Left the version over its date; right what can be done with it (or its state: current, incompatible).
-          const main = ui.h('div', 'extension-history-main');
-          main.append(label, ui.h('time', 'extension-history-date', release.date.slice(0, 10) || '—'));
+          const main = ui.h(notes ? 'summary' : 'div', 'extension-history-main');
+          main.append(ui.h('code', '', release.version), ui.h('time', 'extension-history-date', release.date.slice(0, 10) || '—'));
+          if (notes) main.append(ui.h('span', 'chev'));
+          let left: HTMLElement = main;
+          if (notes) {
+            const body = ui.h('div', 'extension-history-notes'); body.append(renderMarkdown(doc, notes));
+            left = ui.h('details', 'extension-history-fold'); left.append(main, body);
+          }
           if (same) button.classList.add('is-current'); else if (incompatible) button.classList.add('is-incompatible');
-          row.append(main, ...local?.builtin ? [] : [button]);
+          row.append(left, ...local?.builtin ? [] : [button]);
           if (incompatible) row.append(ui.h('p', 'extension-history-problem', release.problems!.join(' ')));
-          if (body) row.append(body);
           history.append(row);
         }
-        releases.append(data.history.length ? history : ui.h('p', 'muted extension-history-empty', S.noHistory)); below.append(releases);
+        releases.append(data.history.length ? history : ui.h('p', 'empty-line extension-history-empty', S.noHistory)); below.append(releases);
       }
       const side = indexed ? comments ?? ui.h('aside', 'extension-detail-side') : undefined;
       if (side && !comments) side.append(commentsSection(listed?.name ?? data.name, listed?.rating));
@@ -2277,8 +2282,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const parts: HTMLElement[] = [hero];
         if (tagRow) parts.push(scrollStrip(tagRow, 'extension-page-tags').el);
         if (links.hasChildNodes()) parts.push(links);
-        parts.push(feedback);
-        const facts = factsRow(data, listed, local, item, badgeList);
+        const facts = factsRow(data, listed, item, badgeList);
         if (facts) parts.push(facts);
         if (images.length) parts.push(gallery(doc, images, signal));
         const about = ui.h('section', 'extension-page-section extension-page-about');
@@ -2309,7 +2313,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       }
       const columns = ui.h('div', 'extension-detail-columns');
       const main = ui.h('div', 'extension-detail-main'); columns.append(main);
-      box.replaceChildren(header, ...(links.hasChildNodes() ? [links] : []), feedback, columns);
+      box.replaceChildren(header, ...(links.hasChildNodes() ? [links] : []), columns);
       main.append(...switched);
       info.prepend(ui.h('h4', '', S.introduction), intro, ...tagRow ? [tagRow] : [], ...images.length ? [gallery(doc, images, signal)] : []);
       columns.classList.toggle('is-split', indexed); box.closest('.modalcard')?.classList.toggle('extension-detail-card', indexed);
@@ -2323,7 +2327,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
    * The page's row of facts, as app stores have under the header: author, size, platforms, category and badges, each a
    * small label over its value. A fact the package does not give is left out; with none, there is no row.
    */
-  function factsRow(data: PackageDetailView, listed: SearchHitView | undefined, local: ExtensionView | undefined, item: ExtensionView | undefined, badgeList: HTMLElement[]) {
+  function factsRow(data: PackageDetailView, listed: SearchHitView | undefined, item: ExtensionView | undefined, badgeList: HTMLElement[]) {
     // Every fact is its value, then a line of small type; a long author name may take two lines.
     const facts: Array<{ label: string; value: string | Node; sub?: string; title?: string; line?: boolean }> = [];
     // The first author large; under it the second, the second and third, or the second and how many more. Pointing at
@@ -2381,22 +2385,18 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function scrollStrip(list: HTMLElement, cls: string) {
     const bar = ui.h('div', `extension-strip ${cls}`);
     list.classList.add('extension-strip-list'); bar.append(list);
-    // Chips are of every width: a step of four fifths keeps the last one partly seen on the next view.
-    const { paint } = edgeArrows(list, bar, signal, () => list.clientWidth * .8);
+    const { paint } = edgeArrows(list, bar, signal, STRIP_FADE);
     return { el: bar, paint: () => win.requestAnimationFrame(paint) };
   }
-  function detailLoadError(box: HTMLElement, text: string, unavailable = false) {
+  function detailLoadError(box: HTMLElement, text: string, retry: () => Promise<unknown>, unavailable = false) {
     const info = box.querySelector('.extension-detail-information')!;
-    const note = ui.msgline(text, true); note.setAttribute('role', 'status');
+    const note = listProblem(doc, text, undefined, retry);
     const heading = info.querySelector('h4');
+    info.querySelector(':scope > .extension-list-problem')?.remove();
     if (unavailable) {
       info.replaceChildren(...heading ? [heading] : [], note);
       box.querySelector('.extension-releases')?.remove();
     } else if (heading) heading.after(note); else info.prepend(note);
-  }
-  function detailFeedback(box: HTMLElement, text: string) {
-    const feedback = box.querySelector<HTMLElement>('.extension-operation-feedback');
-    if (feedback) feedback.textContent = text;
   }
   /** 历史版本复用安装流程，保留评论草稿和展开的版本记录。 */
   async function installRelease(box: HTMLElement, data: PackageDetailView, version: string, owner: Category) {
@@ -2405,10 +2405,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const asksRisk = !current && listedRisk(data.name, owner);
     if (busy.has(data.name) || (!asksRisk && !await ui.confirm({ title: S.versionConfirmTitle, body: S.versionConfirmBody(data.name, current?.installedVersion ?? current?.version ?? null, version), danger: true }))) return;
     if (signal.aborted || busy.has(data.name)) return;
-    let result: string | undefined;
-    const done = operate('install', { name: data.name, version }, owner, () => box.querySelector(`.extension-version-action[data-version="${CSS.escape(version)}"]`), note => { result = note; detailFeedback(box, note); });
+    const pressed: Anchor = () => box.querySelector(`.extension-version-action[data-version="${CSS.escape(version)}"]`);
+    const done = operate('install', { name: data.name, version }, owner, pressed);
     box.querySelectorAll<HTMLButtonElement>('.extension-version-action').forEach(button => { button.disabled = true; });
-    await done;
+    const result = await done;
     await checkUpdates();
     if (signal.aborted || !box.isConnected) return;
     const latest = installed.find(entry => entry.name === data.name && entry.state !== 'removed');
@@ -2424,7 +2424,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       }
       const row = [...box.querySelectorAll('tr')].find(row => row.firstElementChild?.textContent === S.fieldInstalledVersion);
       if (row?.lastElementChild) row.lastElementChild.textContent = installedVersion ?? '—';
-      detailFeedback(box, result);
+      problems.show(() => { const button = pressed(); return problemAnchorVisible(button) ? button : box.querySelector('.extension-detail-control .extension-get'); }, result, 'ok');
     }
   }
   /** `toComments`:打开后滚到评论区(从卡片上的评论数点进来)。 */
@@ -2432,13 +2432,14 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const item = installed.find(item => item.name === hit.name && item.state !== 'removed');
     if (kind === 'provider' && item && !toComments) { showLocal(item); return; }
     const box = packageDrawer(item?.metadata?.displayName ?? item?.label ?? hit.name);
-    void fetchDetail(hit.name, hit.version || undefined, true).then(data => {
+    const fill = (): Promise<void> => fetchDetail(hit.name, hit.version || undefined, true).then(data => {
       if (!signal.aborted && box.isConnected) { renderDetail(box, data, owner, hit); if (toComments) box.querySelector('.extension-comments')?.scrollIntoView({ block: 'start' }); }
     }).catch(error => {
       if (signal.aborted || !box.isConnected) return;
       renderDetail(box, { name: hit.name, displayName: hit.displayName, version: hit.version, description: hit.description, links: hit.links, versionCount: 0, history: [], warnings: [], frameworkApi: 0, dependencies: [], maintainers: [], installed: !!item }, owner, hit);
-      detailLoadError(box, errorText(error), true);
+      detailLoadError(box, errText(error), fill, true);
     });
+    void fill();
   }
 
   /**
@@ -2466,7 +2467,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         });
       }
       watchRestart(before);
-    } catch (error) { if (!signal.aborted) { win.sessionStorage.removeItem(storageKey + ':restart'); showRestarting(false); controlProblem('restart', restartControl, errorText(error)); } }
+    } catch (error) { if (!signal.aborted) { win.sessionStorage.removeItem(storageKey + ':restart'); showRestarting(false); controlProblem('restart', restartControl, errText(error)); } }
   }
   /** What the page waits for while the process restarts; empty otherwise. */
   let restartNote = '';
@@ -2502,8 +2503,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const restartButton = canRestart ? ui.button(S.restartProcess, { onClick: () => void restart() }) : undefined;
     restartButton?.classList.add('extension-restart');
     messageNodes.list = ui.msgline(); messageNodes.list.classList.add('extension-list-feedback'); messageNodes.list.setAttribute('role', 'status');
-    // Page state: the restart's wait beside the restart control (a World page has its own place for it); failed update checks and incomplete results above the catalog's body.
-    for (const area of [...workspace ? [] : ['restart'], 'updates', 'index']) { messageNodes[area] = ui.msgline(); messageNodes[area].setAttribute('role', 'status'); }
+    // Page state: the restart's wait beside the restart control (a World page has its own place for it).
+    if (!workspace) { messageNodes.restart = ui.msgline(); messageNodes.restart.classList.add('inline-status'); messageNodes.restart.setAttribute('role', 'status'); }
     const filters = ui.rowbar(); filters.classList.add('extension-toolbar');
     const clear = clearButton = ui.button('', { onClick: () => clearFilters() }); clear.classList.add('extension-clear'); clear.append(icon(doc, 'close'), ui.h('span', '', S.clearFilters));
     filters.append(ui.input({ type: 'search', value: state.filter, placeholder: S.filterPlaceholder, onInput: value => { state.filter = value; state.page = 0; renderMarket(); save(); } }), ui.select({ value: state.sort, options: HIT_SORTS.filter(value => kind === 'world' || !TREND_SORTS.includes(value)).map(value => ({ value, label: S.sortLabel[value] })), onChange: value => { state.sort = value as HitSort; state.page = 0; renderMarket(); save(); } }), sizePicker(), clear, ui.button(S.refresh, { onClick: () => { void replayCards(Promise.all([load(), search(kind)])); void checkUpdates(); } }));
@@ -2527,7 +2528,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const registryBar = ui.rowbar(); registryBar.classList.add('extension-toolbar');
     const registryField = registryInput = ui.input({ value: registryDraft ?? registrySetting?.configured ?? '', placeholder: registrySetting?.registry ?? '', onInput: value => { registryDraft = value; } });
     registryField.setAttribute('aria-label', S.registryLabel);
-    const saveRegistryButton = ui.button(S.registrySave, { onClick: async () => { const lock = ui.disable(saveRegistryButton); try { await saveRegistry(registryField.value, saveRegistryButton); } finally { lock.dispose(); } } });
+    const saveRegistryButton = ui.button(COMMON.save, { onClick: async () => { const lock = ui.disable(saveRegistryButton); try { await saveRegistry(registryField.value, saveRegistryButton); } finally { lock.dispose(); } } });
     registryBar.append(registryField, saveRegistryButton);
     messageNodes.registry = ui.msgline(S.registryHelp); messageNodes.registry.setAttribute('role', 'status');
     const registryPanel = ui.h('div', 'extension-registry'); registryPanel.id = 'extension-registry'; registryPanel.hidden = !registryOpen;
@@ -2541,16 +2542,20 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     let inputRevision = 0;
     const source = ui.segmented([{ value: 'npm', label: S.npm }, { value: 'local', label: S.local }], { value: state.source, onSelect: value => { inputRevision++; problems.hide(); message(kind, 'manual', ''); state.source = value as 'npm' | 'local'; state.input = input.value = ''; syncSource(); save(); } });
     const manualBar = ui.rowbar(); const input = ui.input({ value: state.input, onInput: value => { inputRevision++; state.input = value; } });
-    const folder = ui.button(S.folder, { onClick: async () => { try { const path = await pickPath({ kind: 'directory', currentPath: input.value }, { signal }); if (path) { inputRevision++; state.input = input.value = path; } } catch (error) { if (!signal.aborted) problems.show(folder, errorText(error)); } } });
+    const folder = ui.button(S.folder, { onClick: async () => { try { const path = await pickPath({ kind: 'directory', currentPath: input.value }, { signal }); if (path) { inputRevision++; state.input = input.value = path; } } catch (error) { if (!signal.aborted) problems.show(folder, errText(error)); } } });
     folder.classList.add('extension-manual-folder');
     manualBar.append(input, folder);
     const target = (): Target => { if (state.source === 'local' && state.input.trim()) return { path: state.input.trim() }; const value = parseInstallInput(state.input); if (!value) throw new Error(S.invalidInput); return value; };
     const owner = kind;
-    const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', `${S.checkOk} · ${data.name}@${data.version} · ${data.kind}`); } catch (error) { if (revision === inputRevision && !signal.aborted) problems.show(check, errorText(error)); } finally { lock.dispose(); } } });
+    const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', `${S.checkOk} · ${data.name}@${data.version} · ${data.kind}`); } catch (error) { if (revision === inputRevision && !signal.aborted) problems.show(check, errText(error)); } finally { lock.dispose(); } } });
     const install = ui.button(S.install, { variant: 'primary', onClick: async () => {
       const lock = ui.disable(install, check, input, folder, ...source.el.querySelectorAll<HTMLButtonElement>('button'));
-      try { await operate('install', target(), owner, () => panel.querySelector('.extension-manual-install'), text => message(owner, 'manual', text)); }
-      catch (error) { if (!signal.aborted) problems.show(install, errorText(error)); }
+      const pressed: Anchor = () => panel.querySelector('.extension-manual-install');
+      try {
+        const done = await operate('install', target(), owner, pressed, text => message(owner, 'manual', text));
+        if (done && !signal.aborted) problems.show(pressed, done, 'ok');
+      }
+      catch (error) { if (!signal.aborted) problems.show(install, errText(error)); }
       finally { lock.dispose(); }
     } });
     install.classList.add('extension-manual-install');
@@ -2569,18 +2574,29 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     syncSource();
     const row = ui.h('div', 'world-manual-source'); row.append(source.el, installHelp); manual.body.append(row, manualBar, manualActions);
     {
-      restartRoot.replaceChildren(...(restartButton ? [restartButton] : []));
-      if (!workspace) panel.append(restartRoot, messageNodes.restart);
+      restartRoot.replaceChildren(...(restartButton ? [restartButton] : []), ...(workspace ? [] : [messageNodes.restart]));
+      if (!workspace) panel.append(restartRoot);
       const body = ui.h('div', 'world-catalog-body');
       const side = ui.h('aside', 'world-catalog-filters'); side.id = `${kind}-catalog-filters`;
       const toggle = ui.button(S.filterSidebar, { size: 'sm', onClick: () => {
         const open = side.hidden;
-        if (narrowFilters?.matches) narrowFiltersOpen = open; else state.filtersFolded = !open;
-        fold(side, open, { axis: narrowFilters?.matches ? 'y' : 'x' }); toggle.setAttribute('aria-expanded', String(open)); save();
+        const narrow = !!narrowFilters?.();
+        if (narrow) narrowFiltersOpen = open; else state.filtersFolded = !open;
+        body.classList.toggle('is-narrow', narrow);
+        fold(side, open, { axis: narrow ? 'y' : 'x' }); toggle.setAttribute('aria-expanded', String(open)); save();
       } });
-      syncFilterLayout = () => {
-        side.hidden = narrowFilters?.matches ? !narrowFiltersOpen : state.filtersFolded;
-        toggle.setAttribute('aria-expanded', String(!side.hidden));
+      syncFilterLayout = (animate = false) => {
+        const narrow = !!narrowFilters?.(), open = narrow ? narrowFiltersOpen : !state.filtersFolded;
+        // beside the results they fold sideways, so the column turns into a block on top once it has closed
+        const settle = () => body.classList.toggle('is-narrow', !!narrowFilters?.());
+        const was = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        if (!animate) { settle(); side.hidden = !open; return; }
+        if (open || !was) settle();
+        if (open !== was) {
+          const closing = fold(side, open, { axis: 'x' });
+          if (!open) { if (closing) void closing.finished.then(settle, settle); else settle(); }
+        }
       };
       syncFilterLayout(); toggle.setAttribute('aria-controls', side.id);
       filters.insertBefore(toggle, clear);
@@ -2632,9 +2648,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       }
       // The toolbar's secondary actions are icons with name tags, so the row fits beside the search field.
       const refresh = filters.lastElementChild as HTMLButtonElement;
-      for (const [button, mark, label] of [[toggle, 'sidebar', S.filterSidebar], [clear, 'close', S.clearFilters], [refresh, 'refresh', S.refresh.replace(/^↻\s*/, '')]] as const) {
+      for (const [button, mark, label] of [[toggle, 'sidebar', S.filterSidebar], [clear, 'close', S.clearFilters], [refresh, 'refresh', S.refresh]] as const) {
         button.className = 'world-catalog-toggle'; button.replaceChildren(icon(doc, mark));
-        button.setAttribute('aria-label', label); attachHint(button, label);
+        button.setAttribute('aria-label', label); attachHint(button, () => (button === clear && clear.disabled ? S.noFilters : label));
       }
       clear.classList.add('extension-clear');
       refreshControl = refresh; refresh.classList.toggle('is-spinning', refreshing > 0);
@@ -2653,13 +2669,13 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       });
       installation.el.classList.add('world-catalog-installation');
       side.append(installation.el, tagBar);
-      const manualFold = ui.h('details', 'world-manual') as HTMLDetailsElement; manualFold.addEventListener('toggle', showProblems, { signal }); manualFold.append(ui.h('summary', '', S.manual), manual.body); foldDetails(manualFold, manual.body);
+      const manualFold = ui.h('details', 'world-manual') as HTMLDetailsElement; manualFold.addEventListener('toggle', showProblems, { signal }); manualFold.append(ui.h('summary', '', S.manual), manual.body);
       manualFold.open = manualOpen;
-      scrollRoot.replaceChildren(messageNodes.list, activeBar, marketGrid, marketPager, manualFold);
+      scrollRoot.replaceChildren(activeBar, marketGrid, marketPager, manualFold);
       body.append(side, scrollRoot);
-      panel.append(chipBar, filters, advanced, registryPanel, messageNodes.updates, messageNodes.index, body);
+      panel.append(messageNodes.list, chipBar, filters, advanced, registryPanel, body);
     }
-    for (const [area, value] of Object.entries(state.messages)) if (messageNodes[area]) { messageNodes[area].textContent = value.text; messageNodes[area].className = 'msgline' + (value.bad ? ' bad' : ''); }
+    for (const area of Object.keys(state.messages)) paintMessage(area);
     paintListProblems(); paintRestartNote();
     renderRestart();
     if (!renderMarket()) scrollRoot.scrollTop = keptScroll;
@@ -2676,7 +2692,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const own = scrollerOf(target); if (own && root.contains(own) && own !== root) return;
       wheelInto(scrollRoot, event);
     }, { passive: false, signal });
-    narrowFilters?.addEventListener('change', () => syncFilterLayout?.(), { signal });
     lifecycle.add(save);
     // Kept by the card at the top (the results draw in stages); a filter or the search, outside the list, also ends the wait.
     scrollKeeper = keepScroll(scrollRoot, `catalog:${kind}`, signal, { within: root, anchor: { selector: ':scope .extension-market-card[data-name]', key: card => card.dataset.name } });
