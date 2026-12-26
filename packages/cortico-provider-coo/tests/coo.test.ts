@@ -13,7 +13,7 @@ import { functionCall, functionResult, message } from 'cortico/protocol/open-res
 import { RESERVED_FRAME_NAMES } from 'cortico/core/loop.ts';
 import { blobLine } from 'cortico/core/blobs.ts';
 import COO, { OFF_PEAK, VENDORS, VENDOR_ICONS, protocolOf, vendorEntry, vendorOf } from '../src/index.ts';
-import { PROTOCOLS, endpointName, locate, regionsOf, siteOf } from '../src/vendors.ts';
+import { PROTOCOLS, editedEntry, endpointName, locate, ofStartPage, regionsOf, siteOf } from '../src/vendors.ts';
 import { connectVendor, type WebUiCall } from '../src/connect.ts';
 
 const entry = (patch: Partial<LLMProviderEntry> = {}): LLMProviderEntry => ({
@@ -403,48 +403,79 @@ describe('Coo Pet Provider', () => {
 });
 
 describe('connecting a service through the WebUI routes', () => {
-  /** A console that knows the endpoints in `existing`, records every call, and tests with `testOk`. */
-  function fakeConsole(existing: string[], testOk: boolean) {
-    const calls: Array<[string, unknown]> = [];
-    const call = (async (path: string, body?: unknown) => {
-      calls.push([path, body]);
-      if (path === '/api/providers' && body === undefined) return { providers: existing.map((name) => ({ name })) };
-      if (path.endsWith('/test')) return testOk ? { ok: true, elapsedMs: 42 } : { ok: false, hint: '密钥无效' };
-      if (body === undefined) return { name: path.split('/').pop(), entry: { kind: 'coo', spec: { model: 'mine' } }, revision: 'r1' };
+  /** A console holding `saved` as Core does: it lists, reads, saves and activates them; a test passes with `testOk`. */
+  function fakeConsole(saved: Record<string, LLMProviderEntry>, testOk = true) {
+    const entries = new Map(Object.entries(saved));
+    const keys = new Map(Object.keys(saved).map((name) => [name, 'old']));
+    let active = '';
+    const call = (async (path: string, body?: { name: string; entry: LLMProviderEntry; secretValue?: string }) => {
+      const [name, action] = path.split('/').slice(3).map(decodeURIComponent);
+      if (path === '/api/run/resume') return {};
+      if (!name && !body) return { providers: [...entries].map(([n, e]) => ({ name: n, module: e.kind, model: e.spec?.model ?? null, baseUrl: e.baseUrl, readiness: { state: keys.get(n) ? 'ready' : 'needs-setup' } })) };
+      if (!name || action === 'save') {
+        const target = name ?? body!.name;
+        if (!name && [...entries.keys()].some((n) => n.toLowerCase() === target.toLowerCase())) throw new Error('taken');
+        entries.set(target, body!.entry);
+        if (body!.secretValue) keys.set(target, body!.secretValue);
+      } else if (action === 'test') return testOk ? { ok: true, elapsedMs: 42 } : { ok: false, hint: '密钥无效' };
+      else if (action === 'activate') active = name;
+      else return { name, entry: entries.get(name), revision: 'r1' };
       return {};
     }) as WebUiCall;
-    return { call, calls };
+    return { call, entries, keys, active: () => active };
   }
   const qwen = VENDORS.find((v) => v.id === 'qwen')!;
+  /** An endpoint the endpoint editor saved. */
+  const edited = (model = 'mine') => editedEntry(vendorEntry(qwen, model)) as LLMProviderEntry;
 
-  it('creates the endpoint the first time, tests it, makes it active and resumes', async () => {
-    const { call, calls } = fakeConsole(['deepseek'], true);
-    expect(await connectVendor(call, qwen, 'sk-1')).toEqual({ ok: true, ms: 42, why: null });
-    expect(calls.map(([p]) => p)).toEqual(['/api/providers', '/api/providers', '/api/providers/qwen/test', '/api/providers/qwen/activate', '/api/run/resume']);
-    expect(calls[1]![1]).toEqual({ name: 'qwen', entry: vendorEntry(qwen), secretValue: 'sk-1' });
+  it('creates the endpoint the first time, tests it and makes it active', async () => {
+    const c = fakeConsole({});
+    expect(await connectVendor(c.call, qwen, 'sk-1')).toEqual({ ok: true, ms: 42, why: null });
+    expect(c.entries.get('qwen')).toEqual(vendorEntry(qwen));
+    expect(c.keys.get('qwen')).toBe('sk-1');
+    expect(c.active()).toBe('qwen');
   });
 
-  it("keeps an existing endpoint's own settings and only replaces its key", async () => {
-    const { call, calls } = fakeConsole(['qwen'], true);
-    await connectVendor(call, qwen, 'sk-2');
-    expect(calls[2]).toEqual(['/api/providers/qwen/save', { name: 'qwen', entry: { kind: 'coo', spec: { model: 'mine' } }, expectedRevision: 'r1', secretValue: 'sk-2' }]);
+  it('writes its own endpoint again: the key and the model typed in, the rest and an untyped key kept', async () => {
+    const c = fakeConsole({ qwen: { ...vendorEntry(qwen), pricing: undefined, maxRetryAfterMs: 5 } as LLMProviderEntry });
+    await connectVendor(c.call, qwen, 'sk-2');
+    expect(c.keys.get('qwen')).toBe('sk-2');
+    await connectVendor(c.call, qwen, '', 'qwen3.8-plus');
+    expect([...c.entries.keys()]).toEqual(['qwen']);
+    expect(c.keys.get('qwen')).toBe('sk-2');
+    expect(c.entries.get('qwen')).toMatchObject({ maxRetryAfterMs: 5, spec: { model: 'qwen3.8-plus' } });
   });
 
-  it('sets the model typed in, keeps the saved key when none is typed, and starts a new endpoint on it', async () => {
-    const saved = fakeConsole(['qwen'], true);
-    await connectVendor(saved.call, qwen, '', 'qwen3.8-plus');
-    expect(saved.calls[2]).toEqual(['/api/providers/qwen/save', {
-      name: 'qwen', entry: { kind: 'coo', spec: { model: 'qwen3.8-plus' }, multimodal: false }, expectedRevision: 'r1', secretValue: undefined,
-    }]);
-    const fresh = fakeConsole([], true);
-    await connectVendor(fresh.call, qwen, 'sk-3', 'qwen3.8-flash');
-    expect(fresh.calls[1]![1]).toEqual({ name: 'qwen', entry: vendorEntry(qwen, 'qwen3.8-flash'), secretValue: 'sk-3' });
+  it('leaves an endpoint the editor saved as it is and makes one beside it, once', async () => {
+    const c = fakeConsole({ Qwen: edited(), 'qwen-2': edited() });
+    await connectVendor(c.call, qwen, 'sk-3');
+    await connectVendor(c.call, qwen, 'sk-4');
+    expect([...c.entries.keys()]).toEqual(['Qwen', 'qwen-2', 'qwen-3']);
+    expect(c.entries.get('Qwen')).toEqual(edited());
+    expect(c.keys.get('qwen-3')).toBe('sk-4');
+    expect(c.active()).toBe('qwen-3');
+  });
+
+  it('takes an endpoint from before the mark for its own when it has the name it gives, and no other', () => {
+    const old = { ...vendorEntry(qwen), options: {} };
+    expect(ofStartPage('qwen', old)).toBe(true);
+    expect(ofStartPage('Qwen', old)).toBe(true);
+    expect(ofStartPage('work', old)).toBe(false);
+    expect(ofStartPage('qwen', edited())).toBe(false);
+    expect(ofStartPage('work', vendorEntry(qwen))).toBe(true);
+  });
+
+  it('connects a service while another endpoint cannot be read', async () => {
+    const c = fakeConsole({ broken: vendorEntry(VENDORS.find((v) => v.id === 'kimi')!) as LLMProviderEntry });
+    const call = (async (path, body) => { if (path === '/api/providers/broken') throw new Error('unreadable'); return c.call(path, body); }) as WebUiCall;
+    expect(await connectVendor(call, qwen, 'sk-1')).toMatchObject({ ok: true });
+    expect(c.active()).toBe('qwen');
   });
 
   it('does not switch to an endpoint whose test fails', async () => {
-    const { call, calls } = fakeConsole([], false);
-    expect(await connectVendor(call, qwen, 'bad')).toEqual({ ok: false, ms: null, why: '密钥无效' });
-    expect(calls.some(([p]) => p.endsWith('/activate') || p === '/api/run/resume')).toBe(false);
+    const c = fakeConsole({}, false);
+    expect(await connectVendor(c.call, qwen, 'bad')).toEqual({ ok: false, ms: null, why: '密钥无效' });
+    expect(c.active()).toBe('');
   });
 });
 

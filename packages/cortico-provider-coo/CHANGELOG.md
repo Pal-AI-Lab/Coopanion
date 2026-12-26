@@ -1,3 +1,7 @@
+## Unreleased
+
+- The app's guide and Start page write only the endpoints they made (`options.startPage`), which the endpoint editor's save takes from them; otherwise they make one under a free name. An endpoint without the mark counts as theirs when it has the name they give. Connecting a ChatGPT plan uses the endpoint in use or one already signed in, without a new sign-in.
+
 ## 0.4.0
 
 - The Anthropic SDK is loaded by the first request that uses it, not with the package.
