@@ -2846,6 +2846,8 @@ export class DesktopPetWorld implements World {
       case 'info': return workshop.info(id);
       case 'mine': return workshop.mine();
       case 'status': return this.workshopStatus(workshop);
+      case 'connect': workshop.connect(); return this.workshopStatus(workshop);
+      case 'disconnect': workshop.disconnect(); return this.workshopStatus(workshop);
       case 'subscribe': await workshop.subscribe(id); return workshop.status();
       case 'unsubscribe':
         await workshop.unsubscribe(id);

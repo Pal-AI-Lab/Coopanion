@@ -157,6 +157,7 @@ const en: CoreText = {
   },
 
   steam: {
+    disconnected: 'Not connected to Steam.',
     notRunning: 'Can’t reach Steam: it isn’t running.',
     notLetIn: 'Steam refused the connection: the signed-in account may not have Coopanion.',
     offline: 'Can’t reach Steam’s servers. Check your network and try again.',

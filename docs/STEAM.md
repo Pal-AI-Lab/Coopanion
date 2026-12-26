@@ -94,7 +94,11 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 - `core/steam/connection.ts`：连接、断开后重连、收取 Steam 的回答。Steam 没开时每 15 秒看一次，所以开机自启早于 Steam 也能连上；
 - `core/steam/workshop.ts`：实现 `packages/cortico-world-desktop-pet/src/workshop/source.ts` 的 `FigureWorkshop`。
 
-连上、断开和连不上的原因写在 `core.log` 里，以 `[steam]` 开头。Steam 没开时，已经下载的物品照常加载；上次连上时订阅了哪些记在数据目录的 `steam-subscriptions.json`，没订阅的不加载。
+连上、断开和连不上的原因写在 `core.log` 里，以 `[steam]` 开头。没有连上时，已经下载的物品照常加载；上次连上时订阅了哪些记在数据目录的 `steam.json`，没订阅的不加载。
+
+应用里不登录 Steam 账号，用的是这台电脑上 Steam 客户端登录的那个。没有连上时，「创意工坊」只显示缺什么和对应的按钮：没装 Steam、Steam 没有运行、Steam 不让连接（没登录，或者库里没有 Coopanion，Steam 不区分这两种）、还没有连接。连上后页签栏右边显示头像和名字。Steam 版总是自动连接，不能断开；其他版本要用户点一次「连接 Steam」，选择也记在 `steam.json`，断开后直到再点连接都不找 Steam。
+
+**其他版本现在还没有创意工坊**：`app/main.cjs` 只给 Steam 版设 `COOPANION_WORKSHOP_MODULE`。要接入，还要在安装包里带上 Steam 库、找到创意工坊的下载目录（现在按应用装在 Steam 库里推算），并先确认 Valve 允许这样分发。
 
 Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打包时只留当前系统的那一个，不用这个包的代码。换新版 SDK 的库时，按它附带的 `steam_api.json` 核对 `api.ts` 的 `ACCESSORS`、`FUNCTIONS` 和 `STRUCTS`：接口版本号会变，函数的参数也可能变（1.65 的 `GetNumSubscribedItems` 多了一个参数）。
 
@@ -103,13 +107,15 @@ Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打�
 1. Linux 和 macOS 上能否连接；
 2. 看没订阅的物品时能否下载，取消订阅后形象是否马上从形象库消失；
 3. 发布和更新，包括大的形象包，以及 Steam 要求接受协议时的提示；
-4. 先开 Coopanion 再开 Steam、中途退出 Steam 再打开。
+4. 先开 Coopanion 再开 Steam、中途退出 Steam 再打开；
+5. 用户的头像和名字，没登录和库里没有 Coopanion 时的提示，`steam://` 按钮打开的页面；
+6. 断开连接后，好友那里是否还显示正在玩 Coopanion（可能要等 Core 退出）。
 
 「全部」页的标签：同一组选了几个，有其中任意一个就算符合（`AddRequiredTagGroup`）；各组之间、「功能」的每一项都要满足；「角色」一次选一个。`AddRequiredTagGroup` 还没有连真实的 Steam 核对过。Steam 一页固定 50 个，「每页显示」由 `src/workshop/service.ts` 从这些页里切。
 
 发布表单里点“存草稿”，或者上传没有成功，填写的内容会存成草稿：数据目录里的 `desktop-pet-workshop-drafts.json`，新作品每个形象包一份，更新每个作品一份，只在这台电脑上，发布成功后删除。
 
-没有 Steam 时用 `pnpm run console:test --workshop` 看界面：`scripts/fake-workshop.ts` 是同一接口的假实现，物品全是编的。在 `<数据目录>/workshop/` 下建一个名为 `offline` 的文件，之后的请求都失败，删掉就恢复。发布时标题里带“失败”两个字，上传到一半就会失败。
+没有 Steam 时用 `pnpm run console:test --workshop` 看界面：`scripts/fake-workshop.ts` 是同一接口的假实现，物品全是编的。在 `<数据目录>/workshop/` 下建一个名为 `offline` 的文件，之后的请求都失败，删掉就恢复；建一个名为 `steam` 的文件，内容写 `missing`、`closed`、`refused` 或 `off`，就显示对应的连接提示。发布时标题里带“失败”两个字，上传到一半就会失败。
 
 ### 用 SteamCMD 发布
 

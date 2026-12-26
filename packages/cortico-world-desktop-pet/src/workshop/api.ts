@@ -1,5 +1,5 @@
 /** What the pet panel's `workshop.*` methods take and return (world.ts `invoke`), for the settings window; types only. */
-import type { WorkshopItem, WorkshopQuery, WorkshopVisibility } from './source.ts';
+import type { WorkshopAccount, WorkshopItem, WorkshopQuery, WorkshopVisibility } from './source.ts';
 
 /** A subscribed item on this computer. */
 export interface WorkshopItemState {
@@ -27,7 +27,7 @@ export interface WorkshopPublishing {
   problem?: string;
 }
 
-export interface WorkshopStatus { items: Record<string, WorkshopItemState>; publishing: WorkshopPublishing | null }
+export interface WorkshopStatus { account: WorkshopAccount; items: Record<string, WorkshopItemState>; publishing: WorkshopPublishing | null }
 
 /**
  * 全部's query: `tags` as picked (tags.ts `tagSets`), and `page` of `size` items, up to `WORKSHOP_PAGE`, as many without it. `subscribed`

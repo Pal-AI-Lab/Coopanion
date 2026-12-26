@@ -139,6 +139,7 @@ const fr: Translation<CoreText> = {
   },
 
   steam: {
+    disconnected: 'Steam n’est pas connecté.',
     notRunning: 'Impossible de joindre Steam : il n’est pas lancé.',
     notLetIn: 'Steam a refusé la connexion : le compte connecté n’a peut-être pas Coopanion.',
     offline: 'Impossible de joindre les serveurs de Steam. Vérifiez votre réseau et réessayez.',

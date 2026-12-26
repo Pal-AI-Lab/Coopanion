@@ -1,7 +1,7 @@
 /**
  * The app's one connection to Steam. It is made when Steam is running, at the start or later, and made again after
- * Steam was closed and opened: the app may start at login, before Steam does. While it lasts, Steam's answers are
- * fetched, often while someone waits for one.
+ * Steam was closed and opened: the app may start at login, before Steam does. `disconnect` ends it until `connect`.
+ * While it lasts, Steam's answers are fetched, often while someone waits for one.
  */
 import type { CoreText } from '../i18n/index.ts';
 import type { SteamApi, SteamEvent } from './api.ts';
@@ -28,26 +28,41 @@ interface ConnectionOptions {
   api: SteamApi;
   text(): SteamText;
   log(line: string): void;
+  /** Whether to connect without being told to. */
+  wanted: boolean;
   /** Called each time Steam is reached. */
   onConnect?(): void;
 }
 
 export class SteamConnection {
   private live = false;
+  private wanted: boolean;
   private timer: NodeJS.Timeout | undefined;
   private readonly calls = new Map<string, Waiting>();
   private readonly watchers = new Set<{ hear(event: SteamEvent): void; fail(why: Error): void }>();
   private said = '';
 
-  constructor(private readonly opts: ConnectionOptions) {}
+  constructor(private readonly opts: ConnectionOptions) { this.wanted = opts.wanted; }
 
   get connected(): boolean { return this.live; }
 
   start(): void { this.turn(); }
 
+  connect(): void {
+    this.wanted = true;
+    this.turn();
+  }
+
+  disconnect(): void {
+    this.wanted = false;
+    clearTimeout(this.timer);
+    if (this.live) this.drop('disconnected as asked', this.opts.text().disconnected);
+  }
+
   /** Steam, connected to now if it was not; throws why it cannot be reached. */
   reach(): SteamApi {
     const { api, text } = this.opts;
+    if (!this.wanted) throw new Error(text().disconnected);
     if (this.live && !api.running()) this.drop('Steam closed');
     if (this.live) return api;
     if (!api.running()) { this.say('Steam is not running'); throw new Error(text().notRunning); }
@@ -90,11 +105,13 @@ export class SteamConnection {
 
   private schedule(): void {
     clearTimeout(this.timer);
+    if (!this.wanted) return;
     this.timer = setTimeout(() => this.turn(), !this.live ? AWAY_MS : this.calls.size ? BUSY_MS : this.watchers.size ? WATCHED_MS : IDLE_MS);
     this.timer.unref();
   }
 
   private turn(): void {
+    if (!this.wanted) return;
     try {
       if (!this.live || !this.opts.api.running()) this.reach();
       else for (const event of this.opts.api.poll()) this.hear(event);
@@ -112,11 +129,11 @@ export class SteamConnection {
     else for (const watcher of [...this.watchers]) watcher.hear(event);
   }
 
-  private drop(line: string): void {
+  private drop(line: string, said = this.opts.text().notRunning): void {
     this.live = false;
     this.say(line);
     this.opts.api.shutdown();
-    const why = new Error(this.opts.text().notRunning);
+    const why = new Error(said);
     for (const waiting of [...this.calls.values(), ...this.watchers]) waiting.fail(why);
     this.watchers.clear();
   }

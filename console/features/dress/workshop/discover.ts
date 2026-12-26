@@ -52,5 +52,5 @@ export function discover(kit: Kit, el: HTMLElement): Listing {
     } catch (err) { reading.failed(err); }
   }
   let asked = false;
-  return { show() { if (!asked) { asked = true; void read(); } } };
+  return { show(_query, _entered, again) { if (!asked || again) { asked = true; void read(); } } };
 }

@@ -1,15 +1,18 @@
 /** The Workshop as this page sees it: the World's `workshop.*` methods, and how the subscribed items stand. */
 import type { WorkshopStatus } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
+import type { WorkshopAccount } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import { invokePanel } from '../../../base/api.ts';
 import type { PageLifecycle } from '../../../base/page.ts';
 
 export const PET_PAGE = 'world:desktop-pet';
-/** How often the state is read while something is on its way, and otherwise. */
-const BUSY_MS = 700, IDLE_MS = 5000;
+/** How often the state is read while something is on its way, while Steam is not connected, and otherwise. */
+const BUSY_MS = 700, AWAY_MS = 2000, IDLE_MS = 5000;
 
 export interface Shop {
-  readonly status: WorkshopStatus;
+  readonly status: Omit<WorkshopStatus, 'account'>;
+  /** Undefined until the state was first read. */
+  readonly account: WorkshopAccount | undefined;
   call<T>(method: string, arg?: unknown): Promise<T>;
   /** A call that answers with the new state. */
   act(method: string, arg?: unknown): Promise<void>;
@@ -21,7 +24,7 @@ export interface Shop {
 
 export function createShop(lifecycle: PageLifecycle): Shop {
   const { signal } = lifecycle;
-  let status: WorkshopStatus = { items: {}, publishing: null }, known = false, on = false, timer = 0;
+  let status: Omit<WorkshopStatus, 'account'> & Partial<WorkshopStatus> = { items: {}, publishing: null }, known = false, on = false, timer = 0;
   /** Counts the starts and ends of `act`: a state read across one may be from before it. */
   let acts = 0;
   const followers = new Map<HTMLElement, { draw: () => void; seen: boolean }>();
@@ -42,7 +45,7 @@ export function createShop(lifecycle: PageLifecycle): Shop {
     }
   };
   const busy = () => status.publishing?.state === 'uploading' || Object.values(status.items).some((i) => i.state === 'downloading');
-  const next = () => { window.clearTimeout(timer); if (on && !signal.aborted) timer = window.setTimeout(() => void read(), busy() ? BUSY_MS : IDLE_MS); };
+  const next = () => { window.clearTimeout(timer); if (on && !signal.aborted) timer = window.setTimeout(() => void read(), busy() ? BUSY_MS : status.account?.state === 'connected' ? IDLE_MS : AWAY_MS); };
   async function read(): Promise<void> {
     const from = acts;
     try {
@@ -54,6 +57,7 @@ export function createShop(lifecycle: PageLifecycle): Shop {
   lifecycle.add(() => window.clearTimeout(timer));
   return {
     get status() { return status; },
+    get account() { return status.account; },
     call,
     async act(method, arg) {
       acts++;

@@ -34,6 +34,10 @@ class Shop implements FigureWorkshop {
   subs: WorkshopSubscription[] = [];
   readonly published: Array<WorkshopSubmission & { files: string[]; license?: string }> = [];
   constructor(readonly all: WorkshopItem[], readonly root = mkdtempSync(join(tmpdir(), 'content-'))) {}
+  person = 'me';
+  account() { return { state: 'connected' as const, optional: true, person: { id: this.person, name: '', picture: null, url: '' } }; }
+  connect() {}
+  disconnect() {}
   roots() { return [this.root]; }
   isSubscribed(id: string) { return this.subs.some((s) => s.id === id); }
   async query(q: WorkshopQuery) {
@@ -150,6 +154,19 @@ describe('the Workshop service', () => {
     s.refresh();
     await s.browse({ sort: 'trend' });
     expect(shop.asked).toHaveLength(3);
+  });
+
+  it('forgets one account\'s answers when another is connected', async () => {
+    const shop = new Shop([item(1)]), s = service(shop);
+    await s.status();
+    await s.browse({ sort: 'trend' });
+    await s.status();
+    await s.browse({ sort: 'trend' });
+    expect(shop.asked).toHaveLength(1);
+    shop.person = 'other';
+    await s.status();
+    await s.browse({ sort: 'trend' });
+    expect(shop.asked).toHaveLength(2);
   });
 
   it('cuts pages of any size out of the ones Steam gives, each item once', async () => {

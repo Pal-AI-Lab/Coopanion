@@ -459,7 +459,8 @@ function keepOnConsole(contents) {
   const ours = (url) => !!core.port && url.startsWith(`${coreOrigin()}/`);
   contents.setWindowOpenHandler(({ url }) => {
     if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: WINDOW_ICON } };
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+    // Steam's own window and its page of the app, which the Workshop sends the person to (core/steam/workshop.ts)
+    if (/^https?:|^steam:\/\/(open\/main|store\/\d+)$/.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   contents.on('will-navigate', (e, url) => {

@@ -2,13 +2,15 @@
  * 创意工坊: 发现 (discover.ts), 全部 (browse.ts) and 我发布的 (published.ts), with an item's page (detail.ts) and the publishing
  * form (publish.ts) as sheets over them. Which one shows is in the address after `#/dress/workshop`: `section`,
  * the query of 全部, `item` (its id), `publish` (a new item from the pack of that id, or from one chosen in the form when empty)
- * and `update` (the id of the person's own item to update).
+ * and `update` (the id of the person's own item to update). Without a connection to Steam, what is missing for one shows in place
+ * of all of it (account.ts); the address and a form being filled in stay as they are.
  */
 import { pageSheet } from '../../../advanced/features/extensions/storefront/sheet.ts';
 import type { PageContext } from '../../../base/page.ts';
 import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import type { PageTabs } from '../../../base/ui/page-tabs.ts';
 import { actionProblem } from '../../../base/ui/problem.ts';
+import { accountButton, gate } from './account.ts';
 import { browse } from './browse.ts';
 import { detail } from './detail.ts';
 import { discover } from './discover.ts';
@@ -21,8 +23,11 @@ import { S } from './strings.ts';
 type Section = 'discover' | 'all' | 'mine';
 const SECTIONS: ReadonlyArray<{ id: Section; icon: ConsoleIconName }> = [{ id: 'discover', icon: 'compass' }, { id: 'all', icon: 'grid' }, { id: 'mine', icon: 'shirt' }];
 
-/** One section; `show` is called each time the address changes while it is in front, `entered` when it just came there. */
-export interface Listing { show(query: Record<string, string>, entered: boolean): void }
+/**
+ * One section; `show` is called each time the address changes while it is in front, `entered` when it just came there,
+ * `again` when what it read before may be another account's or have failed for want of a connection.
+ */
+export interface Listing { show(query: Record<string, string>, entered: boolean, again: boolean): void }
 export interface WorkshopView {
   /** The address's query, or null while the other tab shows. */
   show(query: Record<string, string> | null): void;
@@ -48,8 +53,9 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
     buttons.set(id, button);
     nav.append(button);
   }
-  tabs.el.append(nav);
-  tabs.giveWay(4, '.sf-nav-item');
+  const account = accountButton(kit);
+  tabs.el.append(nav, account);
+  tabs.giveWay(4, '.sf-nav-item, .ws-account');
 
   const stage = ui.h('div', 'sf-stage');
   const boxes: Record<Section, HTMLElement> = {
@@ -57,6 +63,9 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
   };
   stage.append(...Object.values(boxes));
   box.append(stage);
+  // beside the box: a sheet hides what it covers
+  const closed = gate(kit);
+  box.before(closed);
   const lists: Record<Section, Listing> = {
     discover: discover(kit, boxes.discover),
     all: browse(kit, boxes.all, (query) => router.replace(['dress', 'workshop'], { section: 'all', ...query })),
@@ -78,25 +87,43 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
     sheet.open(el);
   };
 
-  let front: Section | null = null;
+  let front: Section | null = null, query: Record<string, string> | null = null;
+  /** The account the sections were last shown to; undefined while there is none. */
+  let person: string | undefined;
+  const stale = new Set<Section>();
+  const draw = () => {
+    const at = query;
+    const now = shop.account?.state === 'connected' ? shop.account.person?.id ?? '' : undefined;
+    closed.hidden = !at || !shop.account || now !== undefined;
+    nav.hidden = account.hidden = !at || now === undefined;
+    box.classList.toggle('is-away', now === undefined);
+    if (now !== person) { person = now; front = null; for (const { id } of SECTIONS) stale.add(id); }
+    if (!at || now === undefined) { front = null; return; }
+    const section = SECTIONS.find(({ id }) => id === at.section)?.id ?? 'discover';
+    for (const { id } of SECTIONS) {
+      boxes[id].hidden = id !== section;
+      if (id === section) buttons.get(id)!.setAttribute('aria-current', 'page'); else buttons.get(id)!.removeAttribute('aria-current');
+    }
+    const entered = section !== front;
+    front = section;
+    lists[section].show(at, entered, stale.delete(section));
+    const { item, publish: pack, update } = at;
+    if (item) cover(`item ${item}`, (own) => detail(own, item));
+    else if (update) cover(`update ${update}`, (own) => publishForm(own, { update }, router, () => go({ section: 'mine' })));
+    else if (pack !== undefined) cover(`publish ${pack}`, (own) => publishForm(own, { publish: pack }, router, () => go({ section: 'mine' })));
+    else cover(null, () => box);
+  };
+  /** The account the page was last drawn for. */
+  let drawn = '';
+  shop.follow(box, () => {
+    const now = `${shop.account?.state} ${shop.account?.person?.id}`;
+    if (now !== drawn) { drawn = now; draw(); }
+  });
   return {
-    show(query) {
-      nav.hidden = !query;
+    show(next) {
+      query = next;
       shop.watch(!!query);
-      if (!query) { front = null; return; }
-      const section = SECTIONS.find(({ id }) => id === query.section)?.id ?? 'discover';
-      for (const { id } of SECTIONS) {
-        boxes[id].hidden = id !== section;
-        if (id === section) buttons.get(id)!.setAttribute('aria-current', 'page'); else buttons.get(id)!.removeAttribute('aria-current');
-      }
-      const entered = section !== front;
-      front = section;
-      lists[section].show(query, entered);
-      const { item, publish: pack, update } = query;
-      if (item) cover(`item ${item}`, (own) => detail(own, item));
-      else if (update) cover(`update ${update}`, (own) => publishForm(own, { update }, router, () => go({ section: 'mine' })));
-      else if (pack !== undefined) cover(`publish ${pack}`, (own) => publishForm(own, { publish: pack }, router, () => go({ section: 'mine' })));
-      else cover(null, () => box);
+      draw();
     },
   };
 }

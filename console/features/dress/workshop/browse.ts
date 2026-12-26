@@ -236,15 +236,15 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
     if (again.querySelector('.icon')?.getAnimations?.().length) again.addEventListener('animationiteration', still, { once: true, signal }); else still();
   }
   return {
-    show(next) {
+    show(next, _entered, again) {
       const { section: _, item: __, ...own } = next;
       const key = JSON.stringify(own);
-      if (key === asked) return;
+      if (key === asked && !again) return;
       query = own;
       const named = (own.tag ?? '').split(',');
       tags = TAG_GROUPS.flatMap((g) => tagsIn(g, named).slice(0, g === 'character' ? 1 : undefined));
       drawFilters();
-      if (asked !== null) scroller.scrollTop = 0;
+      if (asked !== null && key !== asked) scroller.scrollTop = 0;
       asked = key;
       void read(true);
     },

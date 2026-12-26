@@ -4,12 +4,13 @@
  * worn into the Workshop's content folder. The person has published a few already (OWN); publishing adds a private item. Never part of a build.
  *
  * Two items do not work on purpose: one needs a newer app, one stops while downloading. While a file named `offline`
- * is in the folder above the content folder, every request fails.
+ * is in the folder above the content folder, every request fails. A file named `steam` there holds the state of the
+ * connection (`missing`, `closed`, `refused`, `off`); connecting deletes it after a moment, disconnecting writes `off`.
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGREEMENT_URL, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription } from '../packages/cortico-world-desktop-pet/src/workshop/source.ts';
+import { AGREEMENT_URL, type FigureWorkshop, type WorkshopAccount, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription } from '../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 
 type Skin = Record<string, unknown>;
 const { COO_CSS, PALETTES, mini, normalizeSkin, skinVars, wear } = await import(new URL('../packages/cortico-world-desktop-pet/web/coo/coo.js', import.meta.url).href) as {
@@ -152,12 +153,19 @@ export function createWorkshop(): FigureWorkshop {
   });
   const mine = new Set(items.slice(-OWN.length).map((i) => i.id));
   const subs = new Map<string, WorkshopSubscription>(readdirSync(root).map((id) => [id, { id, state: 'ready', done: 1, total: 1 }]));
-  const reach = async () => { await wait(250); if (existsSync(join(dirname(root), 'offline'))) throw new Error('连接不上 Steam：客户端没有运行'); };
+  const steamFile = join(dirname(root), 'steam');
+  const reach = async () => { await wait(250); if (existsSync(steamFile)) throw new Error('还没有连接 Steam'); if (existsSync(join(dirname(root), 'offline'))) throw new Error('连接不上 Steam：客户端没有运行'); };
   const indexOf = (id: string) => items.findIndex((i) => i.id === id);
   const value: Record<string, (i: WorkshopItem) => number> = {
     trend: (i) => i.subscribers / (1 + (now - i.created) / DAY / 20), subscribed: (i) => i.subscribers, rating: (i) => i.votesUp / (i.votesUp + i.votesDown + 5), newest: (i) => i.created, updated: (i) => i.updated,
   };
   return {
+    account() {
+      if (!existsSync(steamFile)) return { state: 'connected', optional: true, person: { id: '1', name: '纸灯笼', picture: dataUrl(picture(1, [64, 64], true)), url: 'https://steamcommunity.com/' } };
+      return { state: readFileSync(steamFile, 'utf8').trim() as WorkshopAccount['state'], optional: true };
+    },
+    connect() { setTimeout(() => rmSync(steamFile, { force: true }), 1500); },
+    disconnect() { writeFileSync(steamFile, 'off'); },
     roots: () => [root],
     isSubscribed: (id) => subs.has(id),
     async query({ sort, tags = [], text, from, page = 1 }: WorkshopQuery) {

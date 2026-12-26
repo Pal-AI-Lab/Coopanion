@@ -139,6 +139,7 @@ const ja: Translation<CoreText> = {
   },
 
   steam: {
+    disconnected: 'Steam に接続していません。',
     notRunning: 'Steam に接続できません。Steam が起動していません。',
     notLetIn: 'Steam が接続を受け付けませんでした。ログイン中のアカウントが Coopanion を持っていない可能性があります。',
     offline: 'Steam のサーバーに接続できません。ネットワークを確認してもう一度お試しください。',

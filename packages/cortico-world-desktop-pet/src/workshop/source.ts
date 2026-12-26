@@ -73,7 +73,27 @@ export interface WorkshopSubmission {
   changeNote?: string;
 }
 
+/**
+ * Where the connection to Steam stands. `missing`: Steam is not on this computer; `closed`: it does not run; `refused`: it lets
+ * the app in for no account, because nobody is signed in or the account does not have the app, which Steam does not tell apart; `off`:
+ * the person has not connected, or has disconnected.
+ */
+export interface WorkshopAccount {
+  state: 'connected' | 'missing' | 'closed' | 'refused' | 'off';
+  /** The person may disconnect; otherwise the app always connects. */
+  optional: boolean;
+  /** Where the person does what is missing. */
+  link?: string;
+  /** While connected. `picture`: a data address. */
+  person?: { id: string; name: string; picture: string | null; url: string };
+}
+
 export interface FigureWorkshop {
+  account(): WorkshopAccount;
+  /** Connects now if it can, and otherwise as soon as Steam is there; kept for the next start. */
+  connect(): void;
+  /** Stays away from Steam until `connect`, also after a restart. */
+  disconnect(): void;
   /** The directories that hold items' files: a directory per item, named by the item's id, with a pack at its root. */
   roots(): string[];
   /** False for an item whose files are here though the person does not subscribe to it: it was only looked at, or unsubscribed from. */

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { WorkshopItem } from 'cortico-world-desktop-pet';
-import { openSteam, steamStruct, STRUCTS, type SteamApi, type SteamEvent, type SteamItem, type SteamQuery, type SteamUpdate } from '../core/steam/api.ts';
+import { openSteam, steamStruct, STRUCTS, type SteamApi, type SteamEvent, type SteamItem, type SteamPicture, type SteamQuery, type SteamUpdate } from '../core/steam/api.ts';
 import { SteamWorkshop } from '../core/steam/workshop.ts';
 
 const require = createRequire(import.meta.url);
@@ -107,6 +107,23 @@ describe('calling the Steam library', () => {
     expect(called.find(([name]) => name.endsWith('SetLanguage'))?.slice(2)).toEqual([9007199254740995n, 'schinese']);
   });
 
+  it('reads the picture of the account signed in, and none while Steam has none', () => {
+    let image = -1;
+    const { koffi: k } = fakeLibrary({
+      SteamAPI_InitFlat: () => 0,
+      SteamAPI_ISteamUser_GetSteamID: () => BigInt(ALICE),
+      SteamAPI_ISteamFriends_GetMediumFriendAvatar: () => image,
+      SteamAPI_ISteamUtils_GetImageSize: (_s, _i, width, height) => { koffi.encode(width, 'uint32_t', 2); koffi.encode(height, 'uint32_t', 1); return true; },
+      SteamAPI_ISteamUtils_GetImageRGBA: (_s, _i, out, size) => { koffi.encode(out, koffi.array('uint8_t', size), [1, 2, 3, 4, 5, 6, 7, 8] as never); return true; },
+    });
+    const steam = openSteam('', APP, k);
+    steam.init();
+    expect(steam.self()).toBe(ALICE);
+    expect(steam.selfPicture()).toBeNull();
+    image = 7;
+    expect(steam.selfPicture()).toEqual({ width: 2, height: 1, rgba: Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]) });
+  });
+
   it('asks for one tag by itself, and for any of several as a group', () => {
     const groups: unknown[] = [];
     const { koffi: k, called } = fakeLibrary({
@@ -177,6 +194,8 @@ describe('calling the Steam library', () => {
 /** Steam in memory: calls are answered at the next `poll`. */
 class FakeSteam implements SteamApi {
   on = true;
+  here = true;
+  picture: SteamPicture | null = null;
   refuses: string | null = null;
   inits = 0;
   events: SteamEvent[] = [];
@@ -197,7 +216,10 @@ class FakeSteam implements SteamApi {
     else if (next !== 'never') this.events.push({ kind: 'answer', call, result: 1, ...more, ...next });
     return call;
   }
+  installed() { return this.here; }
   running() { return this.on; }
+  self() { return ALICE; }
+  selfPicture() { return this.picture; }
   init() { this.inits++; return this.refuses; }
   shutdown() { this.events = []; }
   poll() { return this.events.splice(0); }
@@ -223,11 +245,11 @@ const steamItem = (id: string, more: Partial<SteamItem> = {}): SteamItem => ({
 });
 
 describe('the Workshop over Steam', () => {
-  const setUp = (steam = new FakeSteam(), contentDir = mkdtempSync(join(tmpdir(), 'steam-content-'))) => {
+  const setUp = (steam = new FakeSteam(), contentDir = mkdtempSync(join(tmpdir(), 'steam-content-')), optional = false) => {
     vi.useFakeTimers();
     onTestFinished(() => { vi.useRealTimers(); });
     const log: string[] = [];
-    const shop = new SteamWorkshop({ api: steam, appId: APP, language: () => 'en', contentDir, stateFile: join(contentDir, 'subscriptions.json'), log: (line) => { log.push(line); } });
+    const shop = new SteamWorkshop({ api: steam, appId: APP, language: () => 'en', contentDir, stateFile: join(contentDir, 'steam.json'), optional, log: (line) => { log.push(line); } });
     /** What `asked` comes to, `ms` later. */
     const after = async <T>(asked: Promise<T>, ms = 1000): Promise<T | string> => {
       const end = asked.catch((err: Error) => err.message);
@@ -285,6 +307,41 @@ describe('the Workshop over Steam', () => {
     expect(await after(shop.query({ sort: 'newest' }))).toEqual({ items: [], total: 0 });
     expect(steam.inits).toBe(2);
     expect(log.filter((line) => line === 'connected to Steam')).toHaveLength(2);
+  });
+
+  it('leaves Steam alone until the person connects, says what is missing for that, and keeps the choice', async () => {
+    const steam = Object.assign(new FakeSteam(), { on: false, here: false, mine: new Map([['11', 1 | 4]]) });
+    const { shop, contentDir, after } = setUp(steam, undefined, true);
+    expect(shop.account()).toMatchObject({ state: 'missing', link: expect.stringMatching(/^https:/) });
+    steam.here = true;
+    expect(shop.account()).toMatchObject({ state: 'closed', link: 'steam://open/main' });
+    steam.on = true;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(shop.account()).toEqual({ state: 'off', optional: true });
+    expect(await after(shop.query({ sort: 'newest' }))).toMatch(/Not connected/);
+    expect(steam.inits).toBe(0);
+
+    steam.refuses = 'no';
+    shop.connect();
+    expect(shop.account()).toMatchObject({ state: 'refused', link: `steam://store/${APP}` });
+    steam.refuses = null;
+    expect(shop.account()).toMatchObject({ state: 'connected', person: { id: ALICE, name: `name of ${ALICE}`, picture: null } });
+    steam.picture = { width: 1, height: 2, rgba: Buffer.from([255, 0, 0, 255, 0, 0, 255, 128]) };
+    expect(shop.account().person?.picture).toMatch(/^data:image\/png;base64,/);
+
+    const again = (on: boolean) => setUp(Object.assign(new FakeSteam(), { on, mine: steam.mine }), contentDir, true).shop;
+    expect(again(true).account().state).toBe('connected');
+    mkdirSync(join(contentDir, '11'));
+    shop.disconnect();
+    expect(shop.account().state).toBe('off');
+    expect((await shop.subscriptions()).map((s) => s.id)).toEqual(['11']);
+    expect(again(true).account().state).toBe('off');
+  });
+
+  it('stays connected in the build Steam starts', () => {
+    const { shop } = setUp();
+    shop.disconnect();
+    expect(shop.account()).toMatchObject({ state: 'connected', optional: false });
   });
 
   it('says why Steam did not do it', async () => {

@@ -159,6 +159,7 @@ export default {
 
   /** Why Steam did not do what the Workshop pages asked (core/steam/connection.ts). */
   steam: {
+    disconnected: '还没有连接 Steam。',
     notRunning: '连接不上 Steam：Steam 没有运行。',
     notLetIn: 'Steam 没有接受连接：当前登录的账号可能没有 Coopanion。',
     offline: '连接不上 Steam 的服务器，请检查网络后重试。',

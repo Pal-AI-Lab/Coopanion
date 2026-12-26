@@ -139,6 +139,7 @@ const zhHant: Translation<CoreText> = {
   },
 
   steam: {
+    disconnected: '還沒有連接 Steam。',
     notRunning: '連接不上 Steam：Steam 沒有執行。',
     notLetIn: 'Steam 沒有接受連接：目前登入的帳號可能沒有 Coopanion。',
     offline: '連接不上 Steam 的伺服器，請檢查網路後重試。',

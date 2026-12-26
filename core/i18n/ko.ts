@@ -139,6 +139,7 @@ const ko: Translation<CoreText> = {
   },
 
   steam: {
+    disconnected: 'Steam에 연결되어 있지 않습니다.',
     notRunning: 'Steam에 연결할 수 없습니다. Steam이 실행 중이 아닙니다.',
     notLetIn: 'Steam이 연결을 받아들이지 않았습니다. 로그인한 계정에 Coopanion이 없을 수 있습니다.',
     offline: 'Steam 서버에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.',

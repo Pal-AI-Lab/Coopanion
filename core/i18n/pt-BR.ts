@@ -139,6 +139,7 @@ const ptBR: Translation<CoreText> = {
   },
 
   steam: {
+    disconnected: 'O Steam não está conectado.',
     notRunning: 'Não foi possível conectar ao Steam: ele não está aberto.',
     notLetIn: 'O Steam recusou a conexão: a conta atual talvez não tenha o Coopanion.',
     offline: 'Não foi possível conectar aos servidores do Steam. Verifique sua rede e tente de novo.',

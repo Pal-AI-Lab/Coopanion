@@ -13,11 +13,12 @@ type Koffi = typeof import('koffi');
 type KoffiType = ReturnType<Koffi['struct']>;
 
 /** SDK 1.60. */
-const ACCESSORS = { ugc: 'SteamAPI_SteamUGC_v020', user: 'SteamAPI_SteamUser_v023', friends: 'SteamAPI_SteamFriends_v017' };
+const ACCESSORS = { ugc: 'SteamAPI_SteamUGC_v020', user: 'SteamAPI_SteamUser_v023', friends: 'SteamAPI_SteamFriends_v017', utils: 'SteamAPI_SteamUtils_v010' };
 
 /** Name → return type and arguments. `@` is the interface pointer, `strings` a SteamParamStringArray_t*, `out` memory the call writes to. */
 const FUNCTIONS = {
   SteamAPI_IsSteamRunning: ['bool'],
+  SteamAPI_GetSteamInstallPath: ['str'],
   SteamAPI_InitFlat: ['int', 'out'],
   SteamAPI_Shutdown: ['void'],
   SteamAPI_GetHSteamPipe: ['int32_t'],
@@ -30,6 +31,9 @@ const FUNCTIONS = {
   SteamAPI_ISteamUser_GetSteamID: ['uint64_t', '@'],
   SteamAPI_ISteamFriends_GetFriendPersonaName: ['str', '@', 'uint64_t'],
   SteamAPI_ISteamFriends_RequestUserInformation: ['bool', '@', 'uint64_t', 'bool'],
+  SteamAPI_ISteamFriends_GetMediumFriendAvatar: ['int', '@', 'uint64_t'],
+  SteamAPI_ISteamUtils_GetImageSize: ['bool', '@', 'int', 'out', 'out'],
+  SteamAPI_ISteamUtils_GetImageRGBA: ['bool', '@', 'int', 'out', 'int'],
 
   SteamAPI_ISteamUGC_CreateQueryAllUGCRequestPage: ['uint64_t', '@', 'int', 'int', 'uint32_t', 'uint32_t', 'uint32_t'],
   SteamAPI_ISteamUGC_CreateQueryUserUGCRequest: ['uint64_t', '@', 'uint32_t', 'int', 'int', 'int', 'uint32_t', 'uint32_t', 'uint32_t'],
@@ -124,14 +128,22 @@ export interface SteamUpdate {
   item: string; title: string; description: string; visibility: number; tags: readonly string[]; contentDir?: string; previewFile?: string; changeNote?: string;
 }
 
-/** Steam as the connection uses it. Everything but `running` and `init` needs `init` to have succeeded. A method that starts a call returns its id. */
+/** A picture as Steam hands it over: four bytes a pixel, from the top left. */
+export interface SteamPicture { width: number; height: number; rgba: Buffer }
+
+/** Steam as the connection uses it. Everything but `installed`, `running` and `init` needs `init` to have succeeded. A method that starts a call returns its id. */
 export interface SteamApi {
+  installed(): boolean;
   running(): boolean;
   /** Connects; null, or why Steam refused, in English. */
   init(): string | null;
   shutdown(): void;
   poll(): SteamEvent[];
+  /** The account signed in to Steam. */
+  self(): string;
   personName(person: string): string;
+  /** The picture of the account signed in, 64 pixels wide; null when it has none or Steam does not have it yet. */
+  selfPicture(): SteamPicture | null;
   /** Asks for a stranger's name; false when it is here already. */
   askPerson(person: string): boolean;
   query(query: SteamQuery): { handle: string; call: string };
@@ -168,7 +180,7 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
   const accessor = Object.fromEntries(Object.entries(ACCESSORS).map(([name, symbol]) => [name, bind(symbol, ['void *'])])) as Record<keyof typeof ACCESSORS, Call>;
 
   let pipe = 0;
-  let self: Record<keyof typeof ACCESSORS, unknown> = { ugc: null, user: null, friends: null };
+  let self: Record<keyof typeof ACCESSORS, unknown> = { ugc: null, user: null, friends: null, utils: null };
   type Method<P extends string> = keyof typeof FUNCTIONS extends infer K ? K extends `SteamAPI_ISteam${P}_${infer M}` ? M : never : never;
   const ugc = (method: Method<'UGC'>, ...args: unknown[]) => fn[`SteamAPI_ISteamUGC_${method}`](self.ugc, ...args);
 
@@ -190,18 +202,21 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
     return { kind: 'answer', call, result, count, total, agreement, ...(item === undefined ? {} : { item: id(item) }) };
   };
 
+  const me = () => fn.SteamAPI_ISteamUser_GetSteamID(self.user) as bigint;
+
   return {
+    installed: () => !!fn.SteamAPI_GetSteamInstallPath(),
     running: () => fn.SteamAPI_IsSteamRunning() as boolean,
     init() {
       const why = Buffer.alloc(1024);
       if (fn.SteamAPI_InitFlat(why) !== 0) return text(why) || 'SteamAPI_InitFlat failed';
       fn.SteamAPI_ManualDispatch_Init();
       pipe = fn.SteamAPI_GetHSteamPipe() as number;
-      self = { ugc: accessor.ugc(), user: accessor.user(), friends: accessor.friends() };
+      self = { ugc: accessor.ugc(), user: accessor.user(), friends: accessor.friends(), utils: accessor.utils() };
       return null;
     },
     shutdown() {
-      self = { ugc: null, user: null, friends: null };
+      self = { ugc: null, user: null, friends: null, utils: null };
       fn.SteamAPI_Shutdown();
     },
     poll() {
@@ -223,12 +238,21 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
       return events;
     },
 
+    self: () => id(me()),
+    selfPicture() {
+      // 0: none; -1: on its way
+      const image = fn.SteamAPI_ISteamFriends_GetMediumFriendAvatar(self.friends, me()) as number;
+      const width = Buffer.alloc(4), height = Buffer.alloc(4);
+      if (image <= 0 || !fn.SteamAPI_ISteamUtils_GetImageSize(self.utils, image, width, height)) return null;
+      const w = width.readUInt32LE(), h = height.readUInt32LE(), rgba = Buffer.alloc(w * h * 4);
+      return rgba.length && fn.SteamAPI_ISteamUtils_GetImageRGBA(self.utils, image, rgba, rgba.length) ? { width: w, height: h, rgba } : null;
+    },
     personName: (person) => fn.SteamAPI_ISteamFriends_GetFriendPersonaName(self.friends, big(person)) as string,
     askPerson: (person) => fn.SteamAPI_ISteamFriends_RequestUserInformation(self.friends, big(person), true) as boolean,
 
     query(q) {
       const handle = q.kind === 'all' ? ugc('CreateQueryAllUGCRequestPage', q.order, ITEMS, appId, appId, q.page)
-        : q.kind === 'own' ? ugc('CreateQueryUserUGCRequest', Number(BigInt.asUintN(32, BigInt(fn.SteamAPI_ISteamUser_GetSteamID(self.user) as bigint))), PUBLISHED, ITEMS, NEWEST_FIRST, appId, appId, q.page)
+        : q.kind === 'own' ? ugc('CreateQueryUserUGCRequest', Number(BigInt.asUintN(32, BigInt(me()))), PUBLISHED, ITEMS, NEWEST_FIRST, appId, appId, q.page)
         : ugc('CreateQueryUGCDetailsRequest', Buffer.from(BigUint64Array.from(q.ids, big).buffer), q.ids.length);
       ugc('SetReturnLongDescription', handle, true);
       ugc('SetReturnAdditionalPreviews', handle, true);

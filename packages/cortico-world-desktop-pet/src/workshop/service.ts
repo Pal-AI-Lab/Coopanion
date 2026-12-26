@@ -61,6 +61,8 @@ export function featureTags(m: FigureManifest): WorkshopTag[] {
 export class WorkshopService {
   private readonly answers = new Map<string, { at: number; value: Promise<unknown> }>();
   private publishing: WorkshopPublishing | null = null;
+  /** The account the kept answers were given to. */
+  private asked: string | undefined;
   /** What `publishing` uploads, kept so that a failed upload can be tried again. */
   private draft: PublishDraft | null = null;
   private saved: Saved | null = null;
@@ -141,11 +143,15 @@ export class WorkshopService {
 
   async status(): Promise<WorkshopStatus> {
     const packs = this.opts.packs(), problems = this.opts.problems(), worn = this.opts.worn();
-    const items: WorkshopStatus['items'] = {};
+    const items: WorkshopStatus['items'] = {}, account = this.source.account();
+    if (account.person && account.person.id !== this.asked) {
+      if (this.asked !== undefined) this.refresh();
+      this.asked = account.person.id;
+    }
     for (const sub of await this.source.subscriptions()) {
       items[sub.id] = this.stateOf(sub, packs, problems, worn);
     }
-    return { items, publishing: this.publishing };
+    return { account, items, publishing: this.publishing };
   }
 
   private stateOf(sub: WorkshopSubscription, packs: FigurePack[], problems: PackProblem[], worn: string): WorkshopItemState {
@@ -157,6 +163,10 @@ export class WorkshopService {
     if (seen === undefined) this.remember((s) => { s.told[sub.id] = hash; });
     return { ...state, pack: pack.id, ...(pack.id === worn ? { worn: true } : {}), ...(seen !== undefined && seen !== hash ? { changed: true } : {}) };
   }
+
+  connect(): void { this.source.connect(); }
+
+  disconnect(): void { this.source.disconnect(); }
 
   async subscribe(id: string): Promise<void> {
     await this.source.subscribe(id);

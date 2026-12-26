@@ -10,10 +10,11 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import { AGREEMENT_URL, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubmission, type WorkshopSubscription, type WorkshopVisibility } from 'cortico-world-desktop-pet';
+import { AGREEMENT_URL, type FigureWorkshop, type WorkshopAccount, type WorkshopItem, type WorkshopQuery, type WorkshopSubmission, type WorkshopSubscription, type WorkshopVisibility } from 'cortico-world-desktop-pet';
 import type { Language } from 'cortico/core/language.ts';
 import { coreText } from '../i18n/index.ts';
 import { openSteam, type SteamApi, type SteamItem, type SteamQuery } from './api.ts';
+import { png } from './png.ts';
 import { SteamConnection, type SteamText } from './connection.ts';
 
 /** EItemState. */
@@ -44,7 +45,9 @@ interface SteamWorkshopOptions {
   language(): Language;
   /** The directory with a folder per item. */
   contentDir: string;
-  /** Where the ids of the subscribed items are kept for when Steam is not there. */
+  /** The person says whether to connect; otherwise the app always does. */
+  optional: boolean;
+  /** Where the ids of the subscribed items, for when Steam is not there, and the person's choice to connect are kept. */
   stateFile: string;
   log(line: string): void;
 }
@@ -54,21 +57,55 @@ export class SteamWorkshop implements FigureWorkshop {
   private readonly api: SteamApi;
   /** Directories Steam put items into besides the content folder. */
   private readonly elsewhere = new Set<string>();
-  /** The items subscribed to when Steam was last asked; null when it never was on this computer. */
-  private known: string[] | null;
+  /** `subscribed`: the items subscribed to when Steam was last asked; absent when it never was on this computer. */
+  private kept: { subscribed?: string[]; connect?: boolean };
+  /** The account connected as, from the first time it is asked for. */
+  private person: NonNullable<WorkshopAccount['person']> | null = null;
   /** Downloads that failed, with why, until they are asked for again or arrive. */
   private readonly failed = new Map<string, string>();
   private readonly fetching = new Map<string, Promise<string>>();
 
   constructor(private readonly opts: SteamWorkshopOptions) {
     this.api = opts.api;
-    this.known = readIds(opts.stateFile);
-    this.steam = new SteamConnection({ api: opts.api, log: opts.log, text: () => this.text, onConnect: () => this.catchUp() });
+    this.kept = readState(opts.stateFile);
+    this.steam = new SteamConnection({ api: opts.api, log: opts.log, text: () => this.text, wanted: !opts.optional || this.kept.connect === true, onConnect: () => { this.person = null; this.catchUp(); } });
   }
 
   start(): this { this.steam.start(); return this; }
 
   private get text(): SteamText { return coreText(this.opts.language()).steam; }
+
+  /* ---------- the connection ---------- */
+
+  account(): WorkshopAccount {
+    const { optional, appId } = this.opts;
+    try {
+      const api = this.steam.reach();
+      if (!this.person?.picture) {
+        const id = api.self(), picture = api.selfPicture();
+        this.person = { id, name: api.personName(id), picture: picture && png(picture), url: `https://steamcommunity.com/profiles/${id}` };
+      }
+      return { state: 'connected', optional, person: this.person };
+    } catch { /* the rest says what is missing */ }
+    if (!this.api.running()) return this.api.installed() ? { state: 'closed', optional, link: 'steam://open/main' } : { state: 'missing', optional, link: 'https://store.steampowered.com/about/' };
+    return optional && !this.kept.connect ? { state: 'off', optional } : { state: 'refused', optional, link: `steam://store/${appId}` };
+  }
+
+  connect(): void {
+    this.keep({ connect: true });
+    this.steam.connect();
+  }
+
+  disconnect(): void {
+    if (!this.opts.optional) return;
+    this.keep({ connect: false });
+    this.steam.disconnect();
+  }
+
+  private keep(change: SteamWorkshop['kept']): void {
+    this.kept = { ...this.kept, ...change };
+    try { writeFileSync(this.opts.stateFile, JSON.stringify(this.kept) + '\n'); } catch (err) { this.opts.log(`${this.opts.stateFile} could not be written: ${(err as Error).message}`); }
+  }
 
   /* ---------- what is here ---------- */
 
@@ -76,14 +113,14 @@ export class SteamWorkshop implements FigureWorkshop {
 
   isSubscribed(id: string): boolean {
     if (this.steam.connected) return (this.api.itemState(id) & SUBSCRIBED) !== 0;
-    return this.known?.includes(id) ?? true;
+    return this.kept.subscribed?.includes(id) ?? true;
   }
 
   /** Asks Steam what is subscribed to, and keeps it. */
   private subscribedNow(): string[] {
     const ids = this.api.subscribed();
-    if (ids.join() !== this.known?.join()) try { writeFileSync(this.opts.stateFile, JSON.stringify(ids) + '\n'); } catch (err) { this.opts.log(`the subscribed items could not be kept: ${(err as Error).message}`); }
-    return this.known = ids;
+    if (ids.join() !== this.kept.subscribed?.join()) this.keep({ subscribed: ids });
+    return ids;
   }
 
   async subscriptions(): Promise<WorkshopSubscription[]> {
@@ -91,7 +128,7 @@ export class SteamWorkshop implements FigureWorkshop {
     try { api = this.steam.reach(); } catch {
       // without Steam: what is on disk
       const here = this.onDisk();
-      return (this.known ?? here).filter((id) => here.includes(id)).map((id) => ({ id, state: 'ready', done: 0, total: 0 }));
+      return (this.kept.subscribed ?? here).filter((id) => here.includes(id)).map((id) => ({ id, state: 'ready', done: 0, total: 0 }));
     }
     return this.subscribedNow().map((id) => {
       // an item being updated still has its files
@@ -270,12 +307,12 @@ export class SteamWorkshop implements FigureWorkshop {
   }
 }
 
-/** The ids kept in `file`; null when there is none that can be read. */
-function readIds(file: string): string[] | null {
+/** What is kept in `file`, without what cannot be read. */
+function readState(file: string): SteamWorkshop['kept'] {
   try {
-    const ids: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : null;
-  } catch { return null; }
+    const { subscribed, connect } = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    return { ...(Array.isArray(subscribed) ? { subscribed: subscribed.filter((id) => typeof id === 'string') } : {}), ...(typeof connect === 'boolean' ? { connect } : {}) };
+  } catch { return {}; }
 }
 
 /** The Steam library of this platform, which the build carries in the steamworks.js package (scripts/pack.ts). */
@@ -288,7 +325,7 @@ function libraryFile(): string {
 export function createWorkshop({ language, home }: { language(): Language; home: string }): FigureWorkshop | undefined {
   const appId = Number(process.env.COOPANION_STEAM_APP_ID), log = (line: string) => console.log(`[steam] ${line}`);
   try {
-    return new SteamWorkshop({ api: openSteam(libraryFile(), appId), appId, language, contentDir: process.env.COOPANION_WORKSHOP_CONTENT!, stateFile: join(home, 'steam-subscriptions.json'), log }).start();
+    return new SteamWorkshop({ api: openSteam(libraryFile(), appId), appId, language, contentDir: process.env.COOPANION_WORKSHOP_CONTENT!, stateFile: join(home, 'steam.json'), optional: process.env.COOPANION_CHANNEL !== 'steam', log }).start();
   } catch (err) {
     log(`the Steam library did not load: ${(err as Error).message}`);
     return undefined;

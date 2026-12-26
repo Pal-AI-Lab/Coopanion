@@ -145,6 +145,7 @@ const ru: Translation<CoreText> = {
   },
 
   steam: {
+    disconnected: 'Steam не подключён.',
     notRunning: 'Нет связи со Steam: он не запущен.',
     notLetIn: 'Steam отклонил подключение: возможно, на текущем аккаунте нет Coopanion.',
     offline: 'Нет связи с серверами Steam. Проверьте сеть и попробуйте ещё раз.',

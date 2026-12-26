@@ -139,6 +139,7 @@ const es419: Translation<CoreText> = {
   },
 
   steam: {
+    disconnected: 'No hay conexión con Steam.',
     notRunning: 'No se puede conectar con Steam: no está abierto.',
     notLetIn: 'Steam rechazó la conexión: es posible que la cuenta actual no tenga Coopanion.',
     offline: 'No se puede conectar con los servidores de Steam. Revisa tu red e inténtalo de nuevo.',

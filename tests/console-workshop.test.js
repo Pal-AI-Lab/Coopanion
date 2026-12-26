@@ -17,6 +17,7 @@ const item = (id, over = {}) => ({
   created: 1, updated: 2, subscribers: 3, votesUp: 4, votesDown: 1, bytes: 1000, url: `https://steam.test/${id}`, visibility: 'public', ...over,
 });
 const PACK = { id: 'robot', name: '机器人', version: '1.0.0', bytes: 2048, title: '机器人', description: '', tags: ['Robot'], features: ['Sounds'], cover: null, license: '', notes: [] };
+const ON = { state: 'connected', optional: true, person: { id: '1', name: '纸灯笼', picture: null, url: 'https://steam.test/me' } };
 let lives, calls, world;
 
 /** Opens the dress page at `address`; `world` answers the World's methods, and may be changed as the test goes. */
@@ -24,9 +25,9 @@ async function open(address, over = {}) {
   calls = [];
   world = {
     state: () => ({ dressUrl: 'http://127.0.0.1:7797/dress', workshop: true }),
-    'workshop.status': () => ({ items: {}, publishing: null }),
+    'workshop.status': () => ({ account: ON, items: {}, publishing: null }),
     'workshop.discover': () => ({ shelves: [{ kind: 'trend', items: [item('31')], more: { sort: 'trend' } }] }),
-    'workshop.browse': () => ({ items: [item('31'), item('32')], total: 2 }),
+    'workshop.browse': () => ({ account: ON, items: [item('31'), item('32')], total: 2 }),
     'workshop.item': ({ id }) => item(id),
     'workshop.mine': () => [],
     'workshop.publishable': () => [PACK],
@@ -95,7 +96,7 @@ describe('the Workshop', () => {
   it('subscribes and then offers to wear the item', async () => {
     let state;
     const p = await open('#/dress/workshop', {
-      'workshop.status': () => ({ items: state ? { 31: { state, done: 1, total: 4 } } : {}, publishing: null }),
+      'workshop.status': () => ({ account: ON, items: state ? { 31: { state, done: 1, total: 4 } } : {}, publishing: null }),
       'workshop.subscribe': () => { state = 'downloading'; return world['workshop.status'](); },
     });
     (await p.see('.ws-act', S.subscribe)).click();
@@ -104,9 +105,42 @@ describe('the Workshop', () => {
     await vi.waitFor(() => expect(p.find('.ws-act', S.wear)).toBeTruthy(), { timeout: 3000 });
   });
 
+  it('asks for the connection to Steam first, and shows what the address names once it is there', async () => {
+    let account = { state: 'closed', optional: true, link: 'steam://open/main' };
+    const leave = vi.fn();
+    vi.stubGlobal('open', leave);
+    const p = await open('#/dress/workshop?section=mine', {
+      'workshop.status': () => ({ account, items: {}, publishing: null }),
+      'workshop.connect': () => { account = { state: 'refused', optional: true }; return world['workshop.status'](); },
+      'workshop.disconnect': () => { account = { state: 'off', optional: true }; return world['workshop.status'](); },
+    });
+    (await p.see('.ws-gate .btn', S.connecting.closed.action)).click();
+    expect(leave).toHaveBeenCalledWith('steam://open/main', '_blank', 'noopener');
+    await p.see('.ws-gate .btn', S.connecting.refused.action);
+    expect(p.find('.sf-nav-item')).toBeUndefined();
+    expect(p.asked('workshop.mine')).toHaveLength(0);
+    account = ON;
+    const me = await vi.waitFor(() => { const el = p.find('.ws-account'); expect(el).toBeTruthy(); return el; }, { timeout: 4000 });
+    expect(me.textContent).toContain('纸灯笼');
+    await vi.waitFor(() => expect(p.asked('workshop.mine')).toHaveLength(1));
+
+    me.click();
+    [...document.querySelectorAll('.pop-menu button')].find((b) => b.textContent === S.disconnect).click();
+    await p.see('.ws-gate .btn', S.connecting.off.action);
+    expect(p.find('.ws-account')).toBeUndefined();
+  }, 10000);
+
+  it('reads the lists again for another account', async () => {
+    let account = ON;
+    const p = await open('#/dress/workshop', { 'workshop.status': () => ({ account, items: {}, publishing: null }), 'workshop.connect': () => null });
+    await p.see('.ws-act', S.subscribe);
+    account = { ...ON, person: { ...ON.person, id: '2' } };
+    await vi.waitFor(() => expect(p.asked('workshop.discover')).toHaveLength(2), { timeout: 7000 });
+  }, 10000);
+
   it('lets a retry that failed the same way be tried again', async () => {
     const p = await open('#/dress/workshop', {
-      'workshop.status': () => ({ items: { 31: { state: 'failed', done: 0, total: 0, problem: 'P' } }, publishing: null }),
+      'workshop.status': () => ({ account: ON, items: { 31: { state: 'failed', done: 0, total: 0, problem: 'P' } }, publishing: null }),
       'workshop.subscribe': () => world['workshop.status'](),
     });
     const retry = await p.see('.ws-act', COMMON.retry);
@@ -117,13 +151,14 @@ describe('the Workshop', () => {
   it('does not let a state read before an action undo what the action answered', async () => {
     let answer;
     const slow = new Promise((ok) => { answer = ok; });
+    let first = true;
     const p = await open('#/dress/workshop', {
-      'workshop.status': () => slow,
-      'workshop.subscribe': () => ({ items: { 31: { state: 'ready', done: 1, total: 1 } }, publishing: null }),
+      'workshop.status': () => { if (!first) return slow; first = false; return { account: ON, items: {}, publishing: null }; },
+      'workshop.subscribe': () => ({ account: ON, items: { 31: { state: 'ready', done: 1, total: 1 } }, publishing: null }),
     });
     (await p.see('.ws-act', S.subscribe)).click();
     await p.see('.ws-act', S.wear);
-    answer({ items: {}, publishing: null });
+    answer({ account: ON, items: {}, publishing: null });
     await new Promise((ok) => setTimeout(ok, 20));
     expect(p.find('.ws-act', S.wear)).toBeTruthy();
   });
@@ -162,7 +197,7 @@ describe('the Workshop', () => {
   });
 
   it('shows as many items to a page as picked, from the first page, and keeps the choice', async () => {
-    const answer = { 'workshop.browse': () => ({ items: [item('1')], total: 75 }) };
+    const answer = { 'workshop.browse': () => ({ account: ON, items: [item('1')], total: 75 }) };
     const p = await open('#/dress/workshop?section=all&page=2', answer);
     await vi.waitFor(() => expect(p.asked('workshop.browse').at(-1)).toMatchObject({ page: 2, size: 30 }));
     const size = p.root.querySelector('.extension-size select');
@@ -178,7 +213,7 @@ describe('the Workshop', () => {
   });
 
   it('pages through a list, starts a new choice at its first page, and leaves a page that is gone', async () => {
-    const p = await open('#/dress/workshop?section=all&page=9', { 'workshop.browse': ({ page }) => ({ items: page > 3 ? [] : [item(`${page}1`)], total: 75 }) });
+    const p = await open('#/dress/workshop?section=all&page=9', { 'workshop.browse': ({ page }) => ({ account: ON, items: page > 3 ? [] : [item(`${page}1`)], total: 75 }) });
     const pages = () => p.asked('workshop.browse').map((ask) => ask.page);
     await vi.waitFor(() => expect(p.root.querySelector('.page-of')?.textContent).toBe('3 / 3'));
     expect(p.find('button', COMMON.nextPage).disabled).toBe(true);
@@ -207,7 +242,7 @@ describe('the Workshop', () => {
   it('publishes once what Steam needs is there', async () => {
     const p = await open('#/dress/workshop?section=mine&publish=robot', {
       'workshop.publishable': () => [{ ...PACK, cover: 'data:image/png;base64,AA==' }],
-      'workshop.publish': () => ({ items: {}, publishing: { title: '机器人', state: 'uploading', share: 0 } }),
+      'workshop.publish': () => ({ account: ON, items: {}, publishing: { title: '机器人', state: 'uploading', share: 0 } }),
     });
     const send = await p.see('button', S.send);
     expect(send.disabled).toBe(true);
@@ -259,7 +294,7 @@ describe('the Workshop', () => {
   it('shows on the draft\'s card how far its upload is, and why it failed', async () => {
     const draft = { key: 'pack:robot', pack: 'robot', title: '铁皮', description: '', tags: [], visibility: 'private', at: 1 };
     let publishing = { title: '铁皮', draft: 'pack:robot', state: 'uploading', share: .42 };
-    const p = await open('#/dress/workshop?section=mine', { 'workshop.drafts': () => [draft], 'workshop.status': () => ({ items: {}, publishing }) });
+    const p = await open('#/dress/workshop?section=mine', { 'workshop.drafts': () => [draft], 'workshop.status': () => ({ account: ON, items: {}, publishing }) });
     await p.see('.ws-draft .sf-lockup-sub', S.uploadingShare(42));
     expect(p.root.querySelector('.ws-draft .sf-tile-open').disabled).toBe(true);
     publishing = { ...publishing, state: 'failed', problem: '空间不够' };
@@ -269,7 +304,7 @@ describe('the Workshop', () => {
 
   it('updates an item whose pack is not on this computer, its files kept', async () => {
     const mine = item('31', { title: '旧名', tags: ['Robot', 'Cartoon', 'Original', 'Everyone', 'Sounds'], preview: 'data:image/png;base64,AA==' });
-    const p = await open('#/dress/workshop?section=mine', { 'workshop.mine': () => [mine], 'workshop.publish': () => ({ items: {}, publishing: null }) });
+    const p = await open('#/dress/workshop?section=mine', { 'workshop.mine': () => [mine], 'workshop.publish': () => ({ account: ON, items: {}, publishing: null }) });
     (await p.see('.ws-published .ws-corner')).click();
     const send = await p.see('button', S.sendUpdate);
     expect(p.router.route.query).toEqual({ section: 'mine', update: '31' });
