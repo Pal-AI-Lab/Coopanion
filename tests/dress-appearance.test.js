@@ -54,15 +54,27 @@ describe('embedded dressing appearance', () => {
 
 describe('the way to the settings window\'s Workshop', () => {
   /** The page in a frame of the settings window; `address` is its own. */
-  const framed = (address) => {
-    const sent = [], parent = { postMessage: (message, origin) => sent.push([message, origin]) };
-    return { sent, host: hostWorkshop({ referrer: 'http://127.0.0.1:17788/' }, { parent, location: new URL(address) }) };
+  const framed = (address, onImport) => {
+    const sent = [], parent = { postMessage: (message, origin) => sent.push([message, origin]) }, win = Object.assign(new EventTarget(), { parent, location: new URL(address) });
+    const say = (from) => win.dispatchEvent(Object.assign(new Event('message'), { source: parent, origin: 'http://127.0.0.1:17788', data: { type: 'companion:import' }, ...from }));
+    return { sent, say, host: hostWorkshop({ referrer: 'http://127.0.0.1:17788/' }, win, onImport) };
   };
   it('asks the window that embeds the page, and only that one', () => {
     const { host, sent } = framed('http://127.0.0.1:7797/dress?workshop=1');
     host.item('31');
     host.publish('robot');
     expect(sent).toEqual([[{ type: 'companion:workshop-item', item: '31' }, 'http://127.0.0.1:17788'], [{ type: 'companion:workshop-publish', pack: 'robot' }, 'http://127.0.0.1:17788']]);
+  });
+  it('imports a pack when that window asks, and tells it what came', () => {
+    let asked = 0;
+    const { host, sent, say } = framed('http://127.0.0.1:7797/dress?workshop=1', () => { asked++; });
+    say({ origin: 'http://127.0.0.1:1' });
+    say({ source: {} });
+    expect(asked).toBe(0);
+    say({});
+    expect(asked).toBe(1);
+    host.imported(['robot']);
+    expect(sent).toEqual([[{ type: 'companion:imported', packs: ['robot'] }, 'http://127.0.0.1:17788']]);
   });
   it('is not there without a Workshop', () => {
     expect(framed('http://127.0.0.1:7797/dress').host).toBeNull();

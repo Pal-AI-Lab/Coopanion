@@ -30,6 +30,7 @@ async function open(address, over = {}) {
     'workshop.item': ({ id }) => item(id),
     'workshop.mine': () => [],
     'workshop.publishable': () => [PACK],
+    'workshop.drafts': () => [],
     ...over,
   };
   vi.stubGlobal('fetch', async (url, init) => {
@@ -223,7 +224,7 @@ describe('the Workshop', () => {
   it('keeps what is filled in as a draft when asked to, and takes it up again', async () => {
     let kept;
     const p = await open('#/dress/workshop?section=mine&publish=robot', {
-      'workshop.publishable': () => [{ ...PACK, ...(kept ? { draft: { ...kept, at: 1 } } : {}) }],
+      'workshop.drafts': () => (kept ? [{ ...kept, key: 'pack:robot', at: 1 }] : []),
       'workshop.saveDraft': (draft) => { kept = draft; },
     });
     const title = () => vi.waitFor(() => { const el = p.root.querySelector('.ws-form input:not([type=file])'); expect(el).toBeTruthy(); return el; });
@@ -253,14 +254,53 @@ describe('the Workshop', () => {
   });
 
   it('shows on the draft\'s card how far its upload is, and why it failed', async () => {
-    const pack = { ...PACK, draft: { pack: 'robot', title: '铁皮', description: '', tags: [], visibility: 'private', at: 1 } };
-    let publishing = { title: '铁皮', pack: 'robot', state: 'uploading', share: .42 };
-    const p = await open('#/dress/workshop?section=mine', { 'workshop.publishable': () => [pack], 'workshop.status': () => ({ items: {}, publishing }) });
+    const draft = { key: 'pack:robot', pack: 'robot', title: '铁皮', description: '', tags: [], visibility: 'private', at: 1 };
+    let publishing = { title: '铁皮', draft: 'pack:robot', state: 'uploading', share: .42 };
+    const p = await open('#/dress/workshop?section=mine', { 'workshop.drafts': () => [draft], 'workshop.status': () => ({ items: {}, publishing }) });
     await p.see('.ws-draft .sf-lockup-sub', S.uploadingShare(42));
     expect(p.root.querySelector('.ws-draft .sf-tile-open').disabled).toBe(true);
     publishing = { ...publishing, state: 'failed', problem: '空间不够' };
     await p.see('.ws-draft.is-failed .sf-lockup-sub', '空间不够');
     expect(p.root.querySelector('.ws-draft .ws-act').hidden).toBe(false);
+  });
+
+  it('updates an item whose pack is not on this computer, its files kept', async () => {
+    const mine = item('31', { title: '旧名', tags: ['Robot', 'Cartoon', 'Original', 'Everyone', 'Sounds'], preview: 'data:image/png;base64,AA==' });
+    const p = await open('#/dress/workshop?section=mine', { 'workshop.mine': () => [mine], 'workshop.publish': () => ({ items: {}, publishing: null }) });
+    (await p.see('.ws-published .ws-corner')).click();
+    const send = await p.see('button', S.sendUpdate);
+    expect(p.router.route.query).toEqual({ section: 'mine', update: '31' });
+    const which = p.find('.ws-source select');
+    expect([...which.options].map((o) => o.textContent)).toEqual([S.keepFiles, '机器人 1.0.0']);
+    expect(which.value).toBe('');
+    // the files change, what is filled in stays
+    const title = p.root.querySelector('.ws-form input:not([type=file])');
+    title.value = '新名';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    which.value = 'robot';
+    which.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => expect(p.root.querySelector('.ws-source select')).not.toBe(which));
+    expect(p.root.querySelector('.ws-form input:not([type=file])').value).toBe('新名');
+    const again = p.find('.ws-source select');
+    again.value = '';
+    again.dispatchEvent(new Event('change', { bubbles: true }));
+    await vi.waitFor(() => expect(p.find('.ws-source select')).not.toBe(again));
+    expect(send.isConnected).toBe(false);
+    p.find('button', S.sendUpdate).click();
+    await vi.waitFor(() => expect(p.asked('workshop.publish')).toEqual([{ item: '31', title: '新名', description: '', tags: expect.arrayContaining(['Robot', 'Cartoon', 'Original', 'Everyone']), visibility: 'public' }]));
+  });
+
+  it('imports a pack from the form and goes on with it', async () => {
+    let packs = [];
+    const p = await open('#/dress/workshop?section=mine&publish=', { 'workshop.publishable': () => packs });
+    const frame = p.root.querySelector('iframe'), asked = vi.fn();
+    vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(asked);
+    frame.dispatchEvent(new Event('load'));
+    (await p.see('button', S.importPack)).click();
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledWith({ type: 'companion:import' }, 'http://127.0.0.1:7797'));
+    packs = [PACK];
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'companion:imported', packs: ['robot'] }, source: frame.contentWindow, origin: 'http://127.0.0.1:7797' }));
+    await vi.waitFor(() => expect(p.find('.ws-source select')?.value).toBe('robot'));
   });
 
   it('lists the person\'s items again each time the section is entered, not when a sheet over it closes', async () => {

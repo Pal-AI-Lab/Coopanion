@@ -2860,8 +2860,9 @@ export class DesktopPetWorld implements World {
       }
       case 'publishable': return workshop.publishable();
       case 'publish': await workshop.publish(raw as unknown as PublishDraft); return workshop.status();
+      case 'drafts': return workshop.savedDrafts();
       case 'saveDraft': await workshop.saveDraft(raw as unknown as PublishDraft); return null;
-      case 'dropDraft': await workshop.dropDraft(typeof raw.pack === 'string' ? raw.pack : ''); return workshop.status();
+      case 'dropDraft': await workshop.dropDraft(typeof raw.key === 'string' ? raw.key : ''); return workshop.status();
       case 'retryPublishing': await workshop.retryPublishing(); return workshop.status();
       case 'dismissPublishing': workshop.dismissPublishing(); return workshop.status();
     }

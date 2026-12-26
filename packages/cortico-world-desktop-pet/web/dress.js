@@ -172,21 +172,24 @@ async function loadPacks() {
   dressPage();
 }
 
+/** Whether the import under way was asked for by the settings window's Workshop page, which this page stands behind. */
+let forHost = false;
+const host = hostWorkshop(document, window, async () => { if (!packStatus.importable) await loadPacks(); forHost = true; importer.choose(); });
 const importer = createImporter({
   dialogs: hostDressDialogs(document, window) ?? localDressDialogs(document, stop.signal),
   stop, status: () => packStatus,
   async installed(chosen) {
     const inUse = chosen.some((p) => p.id === body?.pack);
     say('');
-    sfx.sparkle();
+    if (forHost) host.imported(chosen.map((p) => p.id)); else sfx.sparkle();
     if (inUse) { body.dispose(); body = null; }
     broken = null;
-    openLibrary();
+    if (!forHost) openLibrary();
     await loadPacks();
   },
   removed: () => { say(''); library.leave(); void loadPacks(); },
 });
-acceptDrops(importer, () => packStatus, $('#dropHint'));
+acceptDrops({ drop: (items) => { forHost = false; return importer.drop(items); } }, () => packStatus, $('#dropHint'));
 
 /* ---------- the preview ---------- */
 
@@ -571,8 +574,8 @@ const slots = createSlots({
 });
 const library = createLibrary({
   packs: () => packs, status: () => packStatus, skin: () => draft.now.skin, worn: () => draft.worn.skin.figure,
-  tryOn, import: () => importer.choose(), remove: (pack) => importer.remove(pack),
-  host: hostWorkshop(document, window), redraw: () => drawChoices(), reshape: easePanel,
+  tryOn, import: () => { forHost = false; importer.choose(); }, remove: (pack) => importer.remove(pack),
+  host, redraw: () => drawChoices(), reshape: easePanel,
   opened: () => { panel.scrollTop = 0; panel.focus({ preventScroll: true }); },
 });
 /** Pixels kept clear above and below the bubbles and the panel; and from the panel's corners to the middle of its tail. */

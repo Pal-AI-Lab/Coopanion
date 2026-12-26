@@ -1,7 +1,8 @@
 /**
  * 创意工坊: 发现 (discover.ts), 全部 (browse.ts) and 我发布的 (published.ts), with an item's page (detail.ts) and the publishing
  * form (publish.ts) as sheets over them. Which one shows is in the address after `#/dress/workshop`: `section`,
- * the query of 全部, `item` (its id) and `publish` (a pack id, or empty for the first one).
+ * the query of 全部, `item` (its id), `publish` (a new item from the pack of that id, or from one chosen in the form when empty)
+ * and `update` (the id of the person's own item to update).
  */
 import { pageSheet } from '../../../advanced/features/extensions/storefront/sheet.ts';
 import type { PageContext } from '../../../base/page.ts';
@@ -12,7 +13,7 @@ import { browse } from './browse.ts';
 import { detail } from './detail.ts';
 import { discover } from './discover.ts';
 import type { Kit } from './parts.ts';
-import { publishForm } from './publish.ts';
+import { publishForm, type PublishGoal } from './publish.ts';
 import { published } from './published.ts';
 import { createShop } from './shop.ts';
 import { S } from './strings.ts';
@@ -27,14 +28,14 @@ export interface WorkshopView {
   show(query: Record<string, string> | null): void;
 }
 
-export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, box: HTMLElement, tabs: PageTabs): WorkshopView {
+export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycle' | 'router'>, box: HTMLElement, tabs: PageTabs, importPacks: Kit['importPacks']): WorkshopView {
   const { ui, signal, router } = ctx, doc = box.ownerDocument;
   const shop = createShop(ctx.lifecycle);
   const go = (query: Record<string, string>) => router.navigate(['dress', 'workshop'], query);
   /** The address without the sheet over the section. */
-  const under = () => { const { item: _, publish: __, ...rest } = router.route.query; return rest; };
-  const kit: Kit = { ui, signal, shop, problem: actionProblem(ui, doc, signal), open: (id) => go({ ...under(), item: id }), browse: (query) => go({ section: 'all', ...query }) };
-  const publish = (pack: string) => go({ ...under(), publish: pack });
+  const under = () => { const { item: _, publish: __, update: ___, ...rest } = router.route.query; return rest; };
+  const kit: Kit = { ui, signal, shop, importPacks, problem: actionProblem(ui, doc, signal), open: (id) => go({ ...under(), item: id }), browse: (query) => go({ section: 'all', ...query }) };
+  const publish = (goal: PublishGoal) => go({ ...under(), ...goal });
 
   const nav = ui.h('nav', 'sf-nav');
   nav.setAttribute('aria-label', S.sectionsLabel);
@@ -91,9 +92,10 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
       const entered = section !== front;
       front = section;
       lists[section].show(query, entered);
-      const { item, publish: pack } = query;
+      const { item, publish: pack, update } = query;
       if (item) cover(`item ${item}`, (own) => detail(own, item));
-      else if (pack !== undefined) cover(`publish ${pack}`, (own) => publishForm(own, pack, router, () => go({ section: 'mine' })));
+      else if (update) cover(`update ${update}`, (own) => publishForm(own, { update }, router, () => go({ section: 'mine' })));
+      else if (pack !== undefined) cover(`publish ${pack}`, (own) => publishForm(own, { publish: pack }, router, () => go({ section: 'mine' })));
       else cover(null, () => box);
     },
   };

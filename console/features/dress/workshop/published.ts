@@ -11,11 +11,12 @@ import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { Listing } from './index.ts';
+import type { PublishGoal } from './publish.ts';
 import { cardBones, nothing, tile, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
-/** `publish` opens the form for a pack; empty for one to be chosen there. */
-export function published(kit: Kit, el: HTMLElement, publish: (pack: string) => void): Listing {
+/** `publish` opens the form. */
+export function published(kit: Kit, el: HTMLElement, publish: (goal: PublishGoal) => void): Listing {
   const { ui, signal, shop, problem } = kit, doc = el.ownerDocument;
   const asks = ui.h('div', 'ws-asks'), list = ui.h('div', 'ws-grid');
   asks.setAttribute('role', 'status');
@@ -54,30 +55,30 @@ export function published(kit: Kit, el: HTMLElement, publish: (pack: string) => 
     card.type = 'button';
     mark.append(icon(doc, 'plus'));
     card.append(mark, ui.h('span', 'sf-lockup-name', S.publishNew));
-    card.addEventListener('click', () => publish(''), { signal });
+    card.addEventListener('click', () => publish({ publish: '' }), { signal });
     return card;
   }
 
-  function draftCard(pack: PublishPack, draft: SavedDraft, item: WorkshopItem | undefined): HTMLElement {
-    const title = draft.title.trim() || pack.name, kind = draft.item ? S.draftUpdate : S.draft;
+  function draftCard(pack: PublishPack | undefined, draft: SavedDraft, item: WorkshopItem | undefined): HTMLElement {
+    const title = draft.title.trim() || (item?.title ?? pack?.name ?? ''), kind = draft.item ? S.draftUpdate : S.draft;
     const retry = round('refresh', COMMON.retry, title, (button) => {
       button.disabled = true;
       shop.act('retryPublishing').catch((err) => problem(button, errText(err))).finally(() => { button.disabled = false; });
     });
-    const card = tile(kit, { title, preview: draft.cover ?? item?.preview ?? pack.cover }, kind, () => publish(pack.id));
+    const card = tile(kit, { title, preview: draft.cover ?? item?.preview ?? pack?.cover ?? null }, kind, () => publish(draft.item ? { update: draft.item } : { publish: draft.pack! }));
     card.classList.add('ws-draft');
     const over = ui.h('span', 'ws-sending'), plate = ui.h('span', 'ws-plate'), ring = ui.h('span', 'ws-share'), sub = card.querySelector<HTMLElement>('.sf-lockup-sub')!;
     plate.append(ring, retry);
     over.append(plate);
     const drop = round('trash', S.dropDraft, title, async (button) => {
       if (!await ui.confirm({ title: S.dropDraftTitle(title), body: S.dropDraftBody, danger: true })) return;
-      try { await shop.act('dropDraft', { pack: pack.id }); } catch (err) { problem(button, errText(err)); return; }
+      try { await shop.act('dropDraft', { key: draft.key }); } catch (err) { problem(button, errText(err)); return; }
       void read();
-    }, 'ws-drop');
+    }, 'ws-corner is-danger');
     card.append(over, drop);
     const open = card.querySelector<HTMLButtonElement>('.sf-tile-open')!;
     shop.follow(card, () => {
-      const now = shop.status.publishing, own = now?.pack === pack.id ? now : null;
+      const now = shop.status.publishing, own = now?.draft === draft.key ? now : null;
       const sending = own?.state === 'uploading', failed = own?.state === 'failed';
       over.hidden = !own || own.state === 'done';
       ring.hidden = !sending;
@@ -90,9 +91,11 @@ export function published(kit: Kit, el: HTMLElement, publish: (pack: string) => 
     return card;
   }
 
-  function itemCard(item: WorkshopItem, pack: string | undefined): HTMLElement {
+  function itemCard(item: WorkshopItem): HTMLElement {
     const note = `${S.visibilities[item.visibility]} · ${S.subscribers(ui.fmt.count(item.subscribers))}`;
-    return tile(kit, item, note, () => kit.open(item.id), ...(pack === undefined ? [] : [round('pencil', S.update, item.title, () => publish(pack))]));
+    const card = tile(kit, item, note, () => kit.open(item.id));
+    card.append(round('pencil', S.update, item.title, () => publish({ update: item.id }), 'ws-corner'));
+    return card;
   }
 
   /** Counts the readings: an answer to an earlier one is dropped. */
@@ -101,22 +104,21 @@ export function published(kit: Kit, el: HTMLElement, publish: (pack: string) => 
     const mine = ++reads;
     if (!list.childElementCount) list.append(...cardBones(kit, 4));
     try {
-      const [items, packs] = await Promise.all([shop.call<WorkshopItem[]>('mine'), shop.call<PublishPack[]>('publishable')]);
+      const [items, packs, drafts] = await Promise.all([shop.call<WorkshopItem[]>('mine'), shop.call<PublishPack[]>('publishable'), shop.call<SavedDraft[]>('drafts')]);
       if (mine !== reads || signal.aborted) return;
-      const started = packs.filter((p) => p.draft).sort((a, b) => b.draft!.at - a.draft!.at);
       const cards = [
-        ...started.map((p) => draftCard(p, p.draft!, items.find((i) => i.id === p.draft!.item))),
-        ...[...items].sort((a, b) => b.created - a.created).map((item) => itemCard(item, packs.find((p) => p.item === item.id)?.id)),
+        ...drafts.sort((a, b) => b.at - a.at).map((d) => draftCard(packs.find((p) => p.id === d.pack), d, items.find((i) => i.id === d.item))),
+        ...[...items].sort((a, b) => b.created - a.created).map(itemCard),
       ];
-      list.replaceChildren(...cards.length ? [newCard(), ...cards] : [nothing(kit, S.nonePublished, ui.button(S.publishNew, { variant: 'primary', onClick: () => publish('') }))]);
+      list.replaceChildren(...cards.length ? [newCard(), ...cards] : [nothing(kit, S.nonePublished, ui.button(S.publishNew, { variant: 'primary', onClick: () => publish({ publish: '' }) }))]);
       reading.ok();
     } catch (err) { if (mine === reads) reading.failed(err); }
   }
   let form = false;
   return {
     show(query, entered) {
-      const closed = form && query.publish === undefined;
-      form = query.publish !== undefined;
+      const shown = query.publish !== undefined || query.update !== undefined, closed = form && !shown;
+      form = shown;
       if (entered || closed) void read();
     },
   };

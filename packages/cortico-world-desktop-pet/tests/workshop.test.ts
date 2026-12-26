@@ -47,9 +47,10 @@ class Shop implements FigureWorkshop {
   async subscribe(id: string) { this.put(id); this.subs = [...this.subs, { id, state: 'ready', done: 1, total: 1 }]; }
   async unsubscribe(id: string) { this.subs = this.subs.filter((s) => s.id !== id); }
   async contents(id: string) { this.put(id); return join(this.root, id); }
-  async mine() { return []; }
+  async mine() { return this.own; }
+  own: WorkshopItem[] = [];
   async publish(s: WorkshopSubmission) {
-    this.published.push({ ...s, files: readdirSync(s.contentDir) });
+    this.published.push({ ...s, files: s.contentDir ? readdirSync(s.contentDir) : [] });
     return { id: '900' };
   }
   put(id: string, raw: object = manifest) {
@@ -259,8 +260,19 @@ describe('publishing a pack', () => {
     await s.publish(draft);
     await vi.waitFor(async () => expect((await s.status()).publishing).toMatchObject({ state: 'done', id: '900' }));
     expect(shop.published[0]).toMatchObject({ title: 'Robot', tags: ['Robot', 'Pixel', 'Original', 'Everyone', 'Colours'], visibility: 'private', files: ['figure.json'] });
-    await vi.waitFor(() => expect(existsSync(shop.published[0]!.contentDir)).toBe(false));
+    await vi.waitFor(() => expect(existsSync(shop.published[0]!.contentDir!)).toBe(false));
     expect((await s.publishable())[0]).toHaveProperty('item', '900');
+  });
+
+  it('updates an item without a pack: its files, features and picture stay', async () => {
+    const { shop, s } = setUp();
+    shop.own = [item(9, { tags: ['Robot', 'Sounds', 'Everyone'] })];
+    const { pack: _, cover: __, ...words } = draft;
+    await expect(s.publish(words)).rejects.toThrow();
+    await s.publish({ ...words, item: '9' });
+    await vi.waitFor(async () => expect((await s.status()).publishing).toHaveProperty('state', 'done'));
+    expect(shop.published).toEqual([{ item: '9', title: 'Robot', description: 'x', tags: ['Robot', 'Pixel', 'Original', 'Everyone', 'Sounds'], visibility: 'private', files: [] }]);
+    expect((await s.publishable())[0]).not.toHaveProperty('item');
   });
 
   it('keeps a pack\'s draft across a restart until it is published or deleted', async () => {
@@ -268,14 +280,17 @@ describe('publishing a pack', () => {
     const { cover: _, ...held } = { ...draft, title: 'Half', tags: ['Robot', 'Nonsense'] };
     await s.saveDraft(held);
     const later = again();
-    expect((await later.publishable())[0]!.draft).toEqual({ ...held, tags: ['Robot'], at: NOW });
+    expect(later.savedDrafts()).toEqual([{ ...held, key: 'pack:robot', tags: ['Robot'], at: NOW }]);
     await later.publish(draft);
     await vi.waitFor(async () => expect((await later.status()).publishing).toHaveProperty('state', 'done'));
-    expect((await later.publishable())[0]).not.toHaveProperty('draft');
-    expect((await again().publishable())[0]).not.toHaveProperty('draft');
+    expect(later.savedDrafts()).toEqual([]);
+    expect(again().savedDrafts()).toEqual([]);
     await later.saveDraft(held);
-    await later.dropDraft('robot');
-    expect((await again().publishable())[0]).not.toHaveProperty('draft');
+    // an update of an item is another draft, and needs no pack
+    await later.saveDraft({ ...held, pack: undefined, item: '9' });
+    expect(again().savedDrafts().map((d) => d.key)).toEqual(['pack:robot', 'item:9']);
+    await later.dropDraft('pack:robot');
+    expect(again().savedDrafts().map((d) => d.key)).toEqual(['item:9']);
     await expect(later.saveDraft({ ...held, pack: 'coo' })).rejects.toThrow();
     expect(shop.published).toHaveLength(1);
   });
@@ -285,7 +300,7 @@ describe('publishing a pack', () => {
     writeFileSync(draftsFile, '{ half');
     await s.saveDraft(draft);
     expect(existsSync(`${draftsFile}.unreadable`)).toBe(true);
-    expect((await s.publishable())[0]!.draft).toMatchObject({ title: 'Robot' });
+    expect(s.savedDrafts()).toMatchObject([{ title: 'Robot' }]);
   });
 
   it('tries a failed upload again with what was changed in the draft since', async () => {
@@ -293,13 +308,13 @@ describe('publishing a pack', () => {
     const publish = shop.publish = vi.fn(() => Promise.reject(new Error('no quota')));
     await s.publish(draft);
     await vi.waitFor(async () => expect((await s.status()).publishing).toHaveProperty('state', 'failed'));
-    expect((await again().publishable())[0]!.draft).toMatchObject({ title: 'Robot' });
+    expect(again().savedDrafts()).toMatchObject([{ title: 'Robot' }]);
     await s.saveDraft({ ...draft, title: 'Better' });
     await s.retryPublishing();
     await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
     expect(publish.mock.calls.map((call) => (call as unknown as [WorkshopSubmission])[0].title)).toEqual(['Robot', 'Better']);
     await vi.waitFor(async () => expect((await s.status()).publishing).toHaveProperty('state', 'failed'));
-    await s.dropDraft('robot');
+    await s.dropDraft('pack:robot');
     expect((await s.status()).publishing).toBeNull();
   });
 

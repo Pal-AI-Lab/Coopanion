@@ -50,7 +50,7 @@ async function mount(ctx: PageContext): Promise<void> {
     tabs.setValue(inWorkshop ? 'workshop' : 'mine');
     mineBox.hidden = inWorkshop;
     shopBox.hidden = !inWorkshop;
-    if (inWorkshop) workshop ??= mountWorkshop(ctx, shopBox, tabs);
+    if (inWorkshop) workshop ??= mountWorkshop(ctx, shopBox, tabs, mine.import);
     workshop?.show(inWorkshop ? router.route.query : null);
   };
   ctx.lifecycle.own(router.onChange(show));

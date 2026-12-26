@@ -185,7 +185,7 @@ export class WorkshopService {
       const every = (n: Names | undefined) => [...new Set(Object.values(n ?? {}))].join(' / ');
       const found = [every(m.series), every(m.character)].filter(Boolean);
       const cover = await this.coverOf(p);
-      const item = this.memory().published[p.id], draft = this.kept()[p.id];
+      const item = this.memory().published[p.id];
       return {
         id: p.id, name: nameIn(m.name, language), version: m.version, bytes: await sizeOf(p.dir),
         title: nameIn(m.name, language),
@@ -197,7 +197,7 @@ export class WorkshopService {
           ...(m.license ? [] : [this.t.noLicense]),
           ...skipped,
         ],
-        ...(item === undefined ? {} : { item }), ...(draft ? { draft } : {}),
+        ...(item === undefined ? {} : { item }),
       };
     }));
   }
@@ -220,7 +220,7 @@ export class WorkshopService {
   async publish(draft: PublishDraft): Promise<void> {
     if (this.publishing?.state === 'uploading') throw new Error(this.t.busy);
     const pack = this.theirPacks().find((p) => p.id === draft.pack);
-    if (!pack) throw new Error(this.t.gone);
+    if (!pack && (draft.pack || !draft.item)) throw new Error(this.t.gone);
     const title = draft.title.trim(), description = draft.description.trim();
     if (!title) throw new Error(this.t.noTitle);
     if (Buffer.byteLength(title) > TITLE_MAX) throw new Error(this.t.longTitle);
@@ -235,34 +235,41 @@ export class WorkshopService {
     // an update without a picture leaves the item the one it has
     if (bytes ? bytes.length >= COVER_MAX : draft.item === undefined || draft.cover !== undefined) throw new Error(this.t.noCover);
 
-    const state: WorkshopPublishing = { title, pack: pack.id, state: 'uploading', share: 0 };
+    const state: WorkshopPublishing = { title, draft: draftKey(draft), state: 'uploading', share: 0 };
     this.publishing = state;
     this.draft = draft;
     // kept until Steam has it all; one that cannot be written does not hold up the upload
     await this.saveDraft(draft).catch(() => {});
-    const kept = this.kept()[pack.id];
+    const kept = this.kept()[state.draft];
     void (async () => {
       const dir = await mkdtemp(join(tmpdir(), 'figure-publish-'));
       try {
-        const contentDir = join(dir, 'content'), previewFile = picture && join(dir, `preview.${picture[1] === 'jpeg' ? 'jpg' : picture[1]}`);
-        // hidden files (.git, .DS_Store, an editor's folder) are the author's own business
-        await mkdir(contentDir);
-        await cp(pack.dir, contentDir, { recursive: true, filter: (from) => from === pack.dir || !basename(from).startsWith('.') });
+        const contentDir = pack && join(dir, 'content'), previewFile = picture && join(dir, `preview.${picture[1] === 'jpeg' ? 'jpg' : picture[1]}`);
+        if (contentDir) {
+          // hidden files (.git, .DS_Store, an editor's folder) are the author's own business
+          await mkdir(contentDir);
+          await cp(pack.dir, contentDir, { recursive: true, filter: (from) => from === pack.dir || !basename(from).startsWith('.') });
+        }
+        // the files that stay have the features they had
+        const features = pack ? featureTags(pack.manifest) : tagsIn('feature', (await this.mine()).find((i) => i.id === draft.item)?.tags ?? []);
         if (previewFile) await writeFile(previewFile, bytes!);
         const done = await this.source.publish({
-          ...(draft.item === undefined ? {} : { item: draft.item }), contentDir, ...(previewFile ? { previewFile } : {}), title, description,
-          tags: [...tags, ...featureTags(pack.manifest)], visibility: draft.visibility, ...(draft.changeNote?.trim() ? { changeNote: draft.changeNote.trim() } : {}),
+          ...(draft.item === undefined ? {} : { item: draft.item }), ...(contentDir ? { contentDir } : {}), ...(previewFile ? { previewFile } : {}), title, description,
+          tags: [...tags, ...features], visibility: draft.visibility, ...(draft.changeNote?.trim() ? { changeNote: draft.changeNote.trim() } : {}),
         }, (share) => { state.share = share; }, (id) => {
-          this.remember((s) => { s.published[pack.id] = id; });
-          this.draft = { ...draft, item: id };
+          if (pack) this.remember((s) => { s.published[pack.id] = id; });
           this.refresh();
-          if (this.kept()[pack.id] === kept) void this.saveDraft(this.draft).catch(() => {});
+          // from here on it is an update of that item
+          const from = state.draft, now = this.kept()[from];
+          this.draft = { ...draft, item: id };
+          state.draft = draftKey(this.draft);
+          if (now) { delete this.kept()[from]; void this.saveDraft({ ...now, item: id }).catch(() => {}); }
         });
-        this.remember((s) => { s.published[pack.id] = done.id; });
+        if (pack) this.remember((s) => { s.published[pack.id] = done.id; });
         this.refresh();
         // one changed while it uploaded stays
-        const now = this.kept()[pack.id];
-        if (now && sameDraft(now, kept)) await this.dropDraft(pack.id).catch(() => {});
+        const now = this.kept()[state.draft];
+        if (now && sameDraft(now, kept)) await this.dropDraft(state.draft).catch(() => {});
         Object.assign(state, done, { state: 'done', share: 1 });
       } catch (err) {
         Object.assign(state, { state: 'failed', problem: (err as Error).message });
@@ -275,7 +282,7 @@ export class WorkshopService {
   /** Uploads again what failed, with what the person changed in it since. */
   async retryPublishing(): Promise<void> {
     if (this.publishing?.state !== 'failed' || !this.draft) return;
-    const { at: _, ...changed } = this.kept()[this.draft.pack] ?? { ...this.draft, at: 0 };
+    const { at: _, key: __, ...changed } = this.kept()[this.publishing.draft] ?? { ...this.draft, at: 0, key: '' };
     await this.publish({ ...(this.draft.cover ? { cover: this.draft.cover } : {}), ...changed });
   }
 
@@ -284,23 +291,30 @@ export class WorkshopService {
     if (this.publishing?.state !== 'uploading') this.publishing = this.draft = null;
   }
 
+  /** The drafts, except one of a new item whose pack is gone. */
+  savedDrafts(): SavedDraft[] {
+    const packs = this.theirPacks();
+    return Object.values(this.kept()).filter((d) => d.item || packs.some((p) => p.id === d.pack));
+  }
+
   /** Keeps what the publishing form holds; what is not of the right kind is left out. */
   async saveDraft(raw: PublishDraft): Promise<void> {
-    if (!this.theirPacks().some((p) => p.id === raw.pack)) throw new Error(this.t.gone);
+    if (raw.pack ? !this.theirPacks().some((p) => p.id === raw.pack) : !raw.item) throw new Error(this.t.gone);
+    const key = draftKey(raw);
     const text = (v: unknown) => (typeof v === 'string' ? v : ''), tags = Array.isArray(raw.tags) ? raw.tags : [];
-    this.kept()[raw.pack] = {
-      pack: raw.pack, ...(raw.item ? { item: text(raw.item) } : {}), title: text(raw.title), description: text(raw.description),
+    this.kept()[key] = {
+      key, ...(raw.pack ? { pack: text(raw.pack) } : {}), ...(raw.item ? { item: text(raw.item) } : {}), title: text(raw.title), description: text(raw.description),
       tags: TAG_GROUPS.flatMap((g) => tagsIn(g, tags)), visibility: VISIBILITIES.includes(raw.visibility) ? raw.visibility : 'private',
       ...(raw.changeNote ? { changeNote: text(raw.changeNote) } : {}), ...(PICTURE.test(raw.cover ?? '') ? { cover: raw.cover } : {}), at: this.now(),
     };
     await this.writeDrafts();
   }
 
-  /** Forgets a pack's draft, and with it why its upload failed. */
-  async dropDraft(pack: string): Promise<void> {
-    if (this.publishing?.state === 'failed' && this.publishing.pack === pack) this.publishing = this.draft = null;
-    if (!this.kept()[pack]) return;
-    delete this.kept()[pack];
+  /** Forgets a draft, and with it why its upload failed. */
+  async dropDraft(key: string): Promise<void> {
+    if (this.publishing?.state === 'failed' && this.publishing.draft === key) this.publishing = this.draft = null;
+    if (!this.kept()[key]) return;
+    delete this.kept()[key];
     await this.writeDrafts();
   }
 
@@ -316,7 +330,7 @@ export class WorkshopService {
       // drafts are the person's work: a file that cannot be read is put aside, not written over
       try { raw = JSON.parse(readTextFile(file)); } catch { try { renameSync(file, `${file}.unreadable`); } catch { /* it stays where it is */ } }
     }
-    const drafts = Object.entries(raw && typeof raw === 'object' ? raw : {}).filter((e): e is [string, SavedDraft] => (e[1] as SavedDraft | null)?.pack === e[0]);
+    const drafts = Object.entries(raw && typeof raw === 'object' ? raw : {}).filter((e): e is [string, SavedDraft] => (e[1] as SavedDraft | null)?.key === e[0]);
     return this.drafts = Object.fromEntries(drafts);
   }
 
@@ -355,9 +369,13 @@ export class WorkshopService {
   }
 }
 
+const draftKey = (d: PublishDraft): string => (d.item ? `item:${d.item}` : `pack:${d.pack}`);
+
 /** Whether two drafts say the same, whichever item they go to. */
-const sameDraft = (a: SavedDraft, b: SavedDraft | undefined): boolean =>
-  !!b && JSON.stringify({ ...a, item: '', at: 0 }) === JSON.stringify({ ...b, item: '', at: 0 });
+const sameDraft = (a: SavedDraft, b: SavedDraft | undefined): boolean => {
+  const said = ({ item: _, key: __, at: ___, ...rest }: SavedDraft) => JSON.stringify(rest);
+  return !!b && said(a) === said(b);
+};
 
 /** A digest of everything `m` tells the bot. */
 const toldHash = (m: FigureManifest): string =>

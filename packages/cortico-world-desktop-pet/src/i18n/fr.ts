@@ -203,7 +203,7 @@ const fr: Translation<PetText> = {
     gone: 'Ce personnage n’existe plus',
     noPack: 'L’élément ne contient aucun pack de personnage',
     oneLanguage: 'Décrivez l’apparence en chinois et en anglais : si Coo utilise l’autre langue, seul le texte présent sera lu',
-    noLicense: 'Aucune licence indiquée : les autres ignorent s’ils peuvent le modifier ou le republier',
+    noLicense: 'Aucune licence indiquée',
     busy: 'Un autre personnage est en cours d’envoi',
     noTitle: 'Un titre est requis',
     longTitle: 'Titre trop long : 128 octets maximum',

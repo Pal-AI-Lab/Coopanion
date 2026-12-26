@@ -70,7 +70,7 @@
 .ws-new-mark .icon{width:20px;height:20px}
 .ws-draft{box-shadow:none}
 .ws-draft::after{content:'';position:absolute;inset:0;z-index:2;border:1px dashed var(--line-strong);border-radius:inherit;pointer-events:none}
-.ws-draft :is(.ws-act,.ws-share,.ws-sending)[hidden],.ws-drop[hidden]{display:none}
+.ws-draft :is(.ws-act,.ws-share,.ws-sending)[hidden],.ws-corner[hidden]{display:none}
 /* the second line is as high with a button beside it, or a reason of two lines, as without */
 .ws-published .sf-tile-foot{grid-template-rows:auto 36px}
 .ws-published .sf-lockup-sub{align-self:center}
@@ -79,11 +79,13 @@
 .ws-plate{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--sheet);box-shadow:var(--shadow-1)}
 .ws-plate>.ws-share{--spinner:36px}
 .ws-card .ws-plate>.ws-act{width:48px;height:48px;pointer-events:auto}
-.ws-drop{position:absolute;top:8px;right:8px;z-index:3;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--sheet);box-shadow:var(--shadow-1);color:var(--ink-soft);cursor:pointer;opacity:0;transition:opacity var(--motion-fast),color var(--motion-fast)}
-.ws-drop .icon{width:16px;height:16px}
-.ws-drop:hover{color:var(--danger)}
-.ws-draft:is(:hover,:focus-within) .ws-drop{opacity:1}
-@media (hover:none){.ws-drop{opacity:1}}
+/* a button in the corner of a card's picture, there while the card is pointed at or worked by the keyboard */
+.ws-corner{position:absolute;top:8px;right:8px;z-index:3;display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--sheet);box-shadow:var(--shadow-1);color:var(--ink-soft);cursor:pointer;opacity:0;transition:opacity var(--motion-fast),color var(--motion-fast)}
+.ws-corner .icon{width:16px;height:16px}
+.ws-corner:hover{color:var(--ink)}
+.ws-corner.is-danger:hover{color:var(--danger)}
+.ws-card:is(:hover,:focus-within,.is-bare)>.ws-corner{opacity:1}
+@media (hover:none){.ws-corner{opacity:1}}
 .ws-form{display:grid;gap:20px}
 .ws-form-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:32px;align-items:start}
 .ws-form-act{display:flex;align-items:center;gap:12px;margin-top:12px}
@@ -94,8 +96,10 @@
 .ws-note{margin:6px 0 0;padding:0;list-style:none;font-size:var(--text-detail);line-height:1.5;color:var(--ink-dim)}
 .ws-caution{color:var(--warn)}
 .ws-terms{margin-top:16px}
-/* its words stand under the picture's left edge */
-.ws-form-side>.btn{margin-left:-12px}
+.ws-form-fields select.field{width:100%}
+.ws-source{display:flex;gap:8px}
+.ws-source>select{flex:1;min-width:0}
+.ws-source>.btn{flex:none}
 .ws-pick{min-width:0;padding:0;border:0}
 .ws-pick>legend{padding:0}
 .ws-pick>.world-catalog-categories{flex-wrap:wrap}

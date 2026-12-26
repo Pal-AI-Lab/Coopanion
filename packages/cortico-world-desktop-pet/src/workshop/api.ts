@@ -17,8 +17,8 @@ export interface WorkshopItemState {
 
 export interface WorkshopPublishing {
   title: string;
-  /** The pack it uploads. */
-  pack: string;
+  /** The key of the draft it uploads. */
+  draft: string;
   state: 'uploading' | 'done' | 'failed';
   /** 0–1. */
   share: number;
@@ -52,12 +52,11 @@ export interface PublishPack {
   notes: string[];
   /** The item it was published as from this computer. */
   item?: string;
-  /** What the form held when it was left, or what is being uploaded. */
-  draft?: SavedDraft;
 }
 
+/** A new item made from `pack`, or an update of `item`, whose files stay as they are without a `pack`. */
 export interface PublishDraft {
-  pack: string;
+  pack?: string;
   item?: string;
   title: string;
   description: string;
@@ -68,7 +67,10 @@ export interface PublishDraft {
   cover?: string;
 }
 
-/** A draft kept on this computer, one to a pack at most, and when it last changed. `cover` is there only when it is not the pack's own. */
-export interface SavedDraft extends PublishDraft { at: number }
+/**
+ * A draft kept on this computer, one at most for a new item from each pack and for an update of each item, which `key` tells apart;
+ * and when it was last kept. `cover` is there only when it is not the pack's own.
+ */
+export interface SavedDraft extends PublishDraft { key: string; at: number }
 
 export interface WorkshopListing { items: WorkshopItem[]; total: number }

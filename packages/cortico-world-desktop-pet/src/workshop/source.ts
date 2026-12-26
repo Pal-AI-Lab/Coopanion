@@ -62,8 +62,8 @@ export interface WorkshopSubscription {
 /** What is published: a new item, or with `item` an update of that one. */
 export interface WorkshopSubmission {
   item?: string;
-  /** The directory whose files become the item's, `figure.json` at its root. */
-  contentDir: string;
+  /** The directory whose files become the item's, `figure.json` at its root; an update may leave it out to keep the item's. */
+  contentDir?: string;
   /** The card's picture, a file under 1 MB; an update may leave it out to keep the item's. */
   previewFile?: string;
   title: string;

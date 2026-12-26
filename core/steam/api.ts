@@ -121,7 +121,7 @@ export type SteamQuery =
   | { kind: 'own'; page: number };
 
 export interface SteamUpdate {
-  item: string; title: string; description: string; visibility: number; tags: readonly string[]; contentDir: string; previewFile?: string; changeNote?: string;
+  item: string; title: string; description: string; visibility: number; tags: readonly string[]; contentDir?: string; previewFile?: string; changeNote?: string;
 }
 
 /** Steam as the connection uses it. Everything but `running` and `init` needs `init` to have succeeded. A method that starts a call returns its id. */
@@ -283,7 +283,7 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
     submit(u) {
       const h = ugc('StartItemUpdate', appId, big(u.item));
       const taken = ugc('SetItemTitle', h, u.title) && ugc('SetItemDescription', h, u.description) && ugc('SetItemVisibility', h, u.visibility)
-        && ugc('SetItemTags', h, strings(u.tags), false) && ugc('SetItemContent', h, u.contentDir)
+        && ugc('SetItemTags', h, strings(u.tags), false) && (!u.contentDir || ugc('SetItemContent', h, u.contentDir))
         && (!u.previewFile || ugc('SetItemPreview', h, u.previewFile));
       return taken ? { handle: id(h), call: id(ugc('SubmitItemUpdate', h, u.changeNote ?? null)) } : null;
     },

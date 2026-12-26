@@ -226,7 +226,7 @@ export default {
     gone: '这个形象已经不在了',
     noPack: '物品里没有形象包',
     oneLanguage: '长相描述最好中文和英文都有：Coo 使用另一种语言时只能读到现有的这一种',
-    noLicense: '没有写许可证，别人不知道能否修改和再发布',
+    noLicense: '没有写许可证',
     busy: '上一个形象还在上传',
     noTitle: '需要填写标题',
     longTitle: '标题太长：最多 128 字节，约 40 个汉字',
