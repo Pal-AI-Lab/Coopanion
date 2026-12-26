@@ -102,6 +102,7 @@ pnpm 11 在使用者之后每次安装扩展时，都会向 npm 源重新解析 
 | 不能撤销的操作 | `ui.confirm` |
 | 没有内容 | 整页或整块用居中的 `.placeholder`，小范围用靠左的 `.empty-line` |
 | 弹层 | `placeNear` 定位，下面放不下就翻到上面；`dismissable` 处理点外面和 Esc 关闭，焦点回到控件 |
+| 按钮的菜单 | `popMenu`（`console/base/ui/menu.ts`），方向键选择 |
 | 改名 | `renameIn`：回车或离开输入框保存，Esc 取消，输入法拼字时的回车不保存，失败退回原名 |
 | 搜索 | `search.js`：按空格分词，每个词都包含才算命中 |
 | 横排滚动 | `strip.js`：停在整格；滚轮横滚只用在页面本身不需要上下滚动的地方 |
