@@ -230,6 +230,12 @@ describe('the Workshop', () => {
     await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'all', tag: 'Girl' }));
   });
 
+  it('says so when Steam no longer has the item of the address', async () => {
+    const p = await open('#/dress/workshop?item=31', { 'workshop.item': () => null });
+    await p.see('.ws-detail > .ws-none > p', S.itemGone);
+    expect(p.find('button', COMMON.retry)).toBeUndefined();
+  });
+
   it('says why a list did not come, and reads it again', async () => {
     let down = true;
     const p = await open('#/dress/workshop?section=all', { 'workshop.browse': () => { if (down) throw new Error('offline'); return { items: [item('31')], total: 1 }; } });

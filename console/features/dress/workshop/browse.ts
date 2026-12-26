@@ -209,7 +209,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   }
   function empty(): HTMLElement {
     const plain = !tags.length && !query.text && !query.subscribed;
-    return plain ? nothing(kit, S.noItems) : nothing(kit, S.noMatch, ui.button(MARKET.clearFilters, { size: 'sm', onClick: () => clear.click() }));
+    return plain ? nothing(kit, S.noItems) : nothing(kit, S.noMatch, ui.button(MARKET.clearFilters, { onClick: () => clear.click() }));
   }
   function drawPages(page: number, last: number, here: number, total: number): void {
     const from = (page - 1) * pageSize();

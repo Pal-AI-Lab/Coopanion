@@ -6,11 +6,20 @@
 .companion-dressframe{flex:0 1 clamp(600px,74vh,790px);width:calc(100% + 56px);margin-inline:-28px;min-height:0;border:0;background:transparent}
 .dress-workshop{position:relative;min-height:0;container:console-content/inline-size}
 .dress-workshop .ws-published{padding-top:24px}
-.ws-gate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:16px}
+.ws-gate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:24px}
 .ws-gate[hidden],.dress-workshop.is-away{display:none}
-.ws-gate>.extension-empty-coo>p{max-width:460px;margin:0;text-wrap:balance}
-.ws-gate>.extension-empty-coo>p:first-of-type{color:var(--ink)}
-.ws-gate .btn{margin-top:8px}
+.ws-none>p{max-width:460px;margin:0;text-wrap:balance}
+.ws-none>p:first-of-type{color:var(--ink)}
+.ws-none>.btn{margin-top:8px}
+/* Nothing to show is said in the middle of the room there is, on every page as high as the prompt to connect */
+.dress-workshop :is(.sf-page,.sf-reader,.world-catalog-scroll):has(.ws-none){display:flex;flex-direction:column}
+.dress-workshop :is(.sf-page,.sf-reader):has(.ws-none){padding-bottom:0}
+.dress-workshop :is(.sf-page,.world-catalog-scroll)>:has(>.ws-none){flex:1;display:grid}
+.sf-reader:has(.ws-none)>.sf-sheet-column{flex:1;display:grid;width:100%}
+.sf-sheet-column .ws-none{align-self:center}
+.sf-sheet-column>:has(>.ws-detail>.ws-none){display:flex;flex-direction:column}
+.ws-detail:has(>.ws-none){flex:1;display:grid}
+.ws-form:has(>.ws-none){grid-template-rows:auto 1fr;padding-bottom:56px}
 /* The Steam account at the tabs' right end; a full bar first leaves only its picture. */
 .ws-account{align-self:flex-start;flex:none;display:flex;align-items:center;gap:8px;height:32px;margin:8px 0 0 auto;padding:0 10px 0 4px;border:0;border-radius:var(--radius-full);background:none;color:var(--ink-soft);font:600 13px/1 var(--sans);cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
 .ws-account[hidden]{display:none}
@@ -40,6 +49,10 @@
 .ws-row-img{flex:none;width:44px;height:44px;border-radius:var(--radius-md)}
 .ws-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:12px}
 .ws-bone{aspect-ratio:7/10;border-radius:var(--radius-lg)}
+.ws-form-side>.ws-bone{width:100%}
+.ws-bone-field{height:56px}
+.ws-bone-block{height:240px;border-radius:var(--radius-lg)}
+.ws-detail>.ws-bone-block{margin-top:24px}
 /* 发现: four large cards to a view, or six small ones; the ranking close together, all of it in one view */
 .ws-small .sf-shelf-row{--shelf-cols:6;--gap:12px}
 .ws-chart .sf-shelf-row{--shelf-cols:4}

@@ -121,7 +121,7 @@ export function itemRow(kit: Kit, item: WorkshopItem, rank: number): HTMLElement
 
 /** Nothing to show: Coo, what is the case, and what can be done about it. */
 export function nothing({ ui }: Pick<Kit, 'ui'>, line: string, ...more: HTMLElement[]): HTMLElement {
-  const box = ui.h('div', 'extension-empty-coo');
+  const box = ui.h('div', 'extension-empty-coo ws-none');
   box.append(cooFigure(box.ownerDocument, COO_FACE_NAMES[Math.floor(Math.random() * COO_FACE_NAMES.length)]), ui.h('p', null, line), ...more);
   return box;
 }

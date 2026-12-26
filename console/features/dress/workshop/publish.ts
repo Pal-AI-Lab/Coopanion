@@ -11,7 +11,7 @@ import { normalizeImage } from '../../../base/ui/images.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { S as DRESS } from '../strings.ts';
-import { nothing, picture, type Kit } from './parts.ts';
+import { cardBones, nothing, picture, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
 type Picked = Exclude<TagGroup, 'feature'>;
@@ -41,7 +41,11 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
   const reading = readFeedback(doc, { signal, retry: () => read() });
   async function read(): Promise<void> {
     const heading = ui.h('h1', 'sf-page-title', S.publishNew);
-    page.replaceChildren(heading, ui.placeholder(S.reading));
+    const bones = ui.h('div', 'ws-form-layout'), fields = ui.h('div', 'ws-form'), side = ui.h('div', 'ws-form-side');
+    fields.append(...['ws-bone-field', 'ws-bone-field', 'ws-bone-block'].map((cls) => ui.h('span', `sf-bone ${cls}`)));
+    side.append(...cardBones(kit, 1));
+    bones.append(fields, side);
+    page.replaceChildren(heading, bones);
     let packs: PublishPack[] = [], items: WorkshopItem[] = [], drafts: SavedDraft[] = [];
     const load = async () => { [packs, items, drafts] = await Promise.all([shop.call<PublishPack[]>('publishable'), shop.call<WorkshopItem[]>('mine'), shop.call<SavedDraft[]>('drafts')]); };
     try { await load(); } catch (err) {

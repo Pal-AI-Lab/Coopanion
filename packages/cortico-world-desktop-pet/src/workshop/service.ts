@@ -131,10 +131,9 @@ export class WorkshopService {
     return { items: [...items].sort((a, b) => by(b) - by(a)).slice(from, to), total: items.length };
   }
 
-  async item(id: string): Promise<WorkshopItem> {
-    const [item] = await this.keep(`items ${id}`, () => this.source.items([id]));
-    if (!item) throw new Error(this.t.gone);
-    return item;
+  /** Null: Steam has no such item, or no longer. */
+  async item(id: string): Promise<WorkshopItem | null> {
+    return (await this.keep(`items ${id}`, () => this.source.items([id])))[0] ?? null;
   }
 
   mine(): Promise<WorkshopItem[]> {

@@ -10,7 +10,7 @@ import { foldTo, motionLevel, resize } from '../../../base/motion.ts';
 import { icon } from '../../../base/ui/icons.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
-import { day, itemButton, picture, type Kit } from './parts.ts';
+import { day, itemButton, nothing, picture, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
 /** A pack not on this computer is downloaded to be read: above this size, or when Steam does not say, a button asks first. */
@@ -25,11 +25,14 @@ export function detail(kit: Kit, id: string): HTMLElement {
   const reading = readFeedback(doc, { signal, body: page, retry: () => read() });
   box.append(reading.el, page);
   async function read(): Promise<void> {
-    page.replaceChildren(ui.h('span', 'sf-bone ws-bone'));
+    const head = ui.h('header', 'ws-detail-head extension-page-hero'), name = ui.h('div');
+    name.append(ui.h('span', 'sf-bone sf-bone-title'));
+    head.append(ui.h('span', 'sf-bone ws-detail-img'), name);
+    page.replaceChildren(head, ui.h('span', 'sf-bone ws-bone-block'));
     try {
-      const item = await shop.call<WorkshopItem>('item', { id });
+      const item = await shop.call<WorkshopItem | null>('item', { id });
       if (signal.aborted) return;
-      page.replaceChildren(...drawn(kit, item));
+      page.replaceChildren(...item ? drawn(kit, item) : [nothing(kit, S.itemGone)]);
       reading.ok();
     } catch (err) { reading.failed(err); }
   }
