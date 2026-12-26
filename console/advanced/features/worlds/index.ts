@@ -10,7 +10,7 @@ import { markReturn, navHidden, setNavHidden, setNavOrder } from '../../../base/
 import { actionProblem, problemPopover, listProblem } from '../../../base/ui/problem.ts';
 import { brandMark, icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../../base/ui/lamp.ts';
-import { dismissable, placeNear } from '../../../base/ui/popover.ts';
+import { popMenu } from '../../../base/ui/menu.ts';
 import { pageIntro } from '../../../base/ui/page.ts';
 import { atWidth } from '../../../base/ui/fit-row.ts';
 import { pageTabs } from '../../../base/ui/page-tabs.ts';
@@ -149,47 +149,22 @@ export function mountWorlds(ctx: FeatureContext): void {
   ], onChange: value => { filterState = value; applyFilter(true); } });
   const newGroup = ui.button('', { size: 'sm', onClick: () => createGroup() });
   newGroup.classList.add('world-new-group'); newGroup.append(icon(doc, 'plus'), ui.h('span', '', S.newGroup));
-  const menuButton = iconButton('more', S.groupMenu, 'world-group-menu-button', () => { if (groupMenu.hidden) openGroupMenu(); else closeGroupMenu(); });
-  menuButton.setAttribute('aria-haspopup', 'menu'); menuButton.setAttribute('aria-expanded', 'false');
+  const menuButton = iconButton('more', S.groupMenu, 'world-group-menu-button', () => {});
   tools.append(search, stateFilter, newGroup, menuButton);
   const outcome = actionProblem(ui, doc, signal);
   readyHeading.after(tools);
-  const groupMenu = ui.h('div', 'combo-list world-group-menu'); groupMenu.setAttribute('role', 'menu'); groupMenu.hidden = true;
-  const menuItem = (name: ConsoleIconName, label: string, run: () => void) => {
-    const item = ui.h('button', 'combo-option'); item.type = 'button'; item.setAttribute('role', 'menuitem');
-    item.append(icon(doc, name), ui.h('span', 'combo-label', label));
-    item.addEventListener('click', () => { closeGroupMenu(true); run(); }, { signal });
-    return item;
-  };
-  const picker = doc.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json';
-  picker.addEventListener('change', () => { const file = picker.files?.[0]; picker.value = ''; if (file) void importGroups(file); }, { signal });
-  const exportItem = menuItem('download', S.exportGroups, exportGroups);
-  groupMenu.append(exportItem, menuItem('folder-open', S.importGroups, () => picker.click()));
-  doc.body.append(groupMenu); lifecycle.add(() => groupMenu.remove());
-  function openGroupMenu() {
+  const groupMenu = popMenu(menuButton, signal, () => {
     // A layout that could not be read has nothing to export; importing one replaces it. Without both
     // lists, what is installed is unknown.
     const listFailed = listErrors.has('layout') || listErrors.has('worlds') || listErrors.has('extensions');
     exportItem.disabled = savedText === undefined || !worldsReady || !extensionsListed || listFailed;
     exportItem.title = !exportItem.disabled ? '' : listFailed ? S.exportListFailed : S.exportReading;
-    groupMenu.hidden = false; menuButton.setAttribute('aria-expanded', 'true');
-    placeNear(groupMenu, menuButton, { align: 'end' });
-    groupMenu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-  }
-  function closeGroupMenu(refocus = false) {
-    if (groupMenu.hidden) return;
-    groupMenu.hidden = true; menuButton.setAttribute('aria-expanded', 'false');
-    if (refocus) menuButton.focus();
-  }
-  dismissable(doc, signal, { box: () => (groupMenu.hidden ? null : groupMenu), trigger: () => menuButton, close: () => closeGroupMenu() });
-  groupMenu.addEventListener('focusout', event => { const next = event.relatedTarget as Node | null; if (next && !groupMenu.contains(next) && !menuButton.contains(next)) closeGroupMenu(); }, { signal });
-  groupMenu.addEventListener('keydown', event => {
-    const items = [...groupMenu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
-    const at = items.indexOf(doc.activeElement as HTMLButtonElement);
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
-    else return;
-    event.preventDefault(); event.stopPropagation();
-  }, { signal });
+  });
+  groupMenu.el.classList.add('world-group-menu');
+  const picker = doc.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json';
+  picker.addEventListener('change', () => { const file = picker.files?.[0]; picker.value = ''; if (file) void importGroups(file); }, { signal });
+  const exportItem = groupMenu.add('download', S.exportGroups, exportGroups);
+  groupMenu.add('folder-open', S.importGroups, () => picker.click());
   const noMatches = ui.h('p', 'world-no-matches', S.noMatches); noMatches.hidden = true; readyGroup.append(noMatches);
   const groupNodes = new Map<string, { el: HTMLElement; head: HTMLElement; name: HTMLElement; count: HTMLElement; list: HTMLElement }>();
   const catalog = ui.h('div', 'world-pane world-market');
