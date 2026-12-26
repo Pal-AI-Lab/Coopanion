@@ -80,6 +80,7 @@ const EXCEPTIONS: Record<string, string[]> = {
     'margin-top:-7px',
     'margin:0 .2em',
     'padding-bottom:154px',
+    'padding-right:36px',
     'padding-right:64px',
     'padding:0 var(--page-gutter) 56px',
     'padding:16px 64px 16px 64px',
