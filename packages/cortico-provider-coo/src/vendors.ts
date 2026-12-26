@@ -98,10 +98,7 @@ export interface Vendor {
    * `reasoning_content` only where this is true (`roundReasoning`).
    */
   syntheticReasoning?: boolean;
-  /**
-   * Connected by signing in instead of with a key: the endpoint is the `chatgpt` module's (`chatgptEntry`);
-   * `keyHint`, `secret` and the site's `keyUrl` are not used.
-   */
+  /** Connected by signing in instead of with a key (`chatgptEntry`); `keyHint`, `secret` and the site's `keyUrl` are empty. */
   signIn?: true;
 }
 
@@ -275,17 +272,19 @@ export const VENDORS: readonly Vendor[] = [
   },
 ];
 
-/** The provider module of a signed-in ChatGPT plan's endpoint (`chatgpt/index.ts`). */
-export const CHATGPT_MODULE = 'chatgpt';
+/** The provider module's id, the `kind` of every endpoint here. */
+export const COO_MODULE = 'coo';
 
 /**
- * A ChatGPT plan, signed in with the account (Sign in with ChatGPT): OpenAI's API and models, billed
- * to the plan. Its endpoint is the `chatgpt` module's, so it is listed for people (`vendorsFor`) but
- * kept out of `VENDORS`, which `locate` reads: the base URL is OpenAI's.
+ * A ChatGPT plan, signed in with the account (Sign in with ChatGPT): OpenAI's models, billed to the
+ * plan. The base URL only names the plan: `.invalid` is reserved, so no service can have it (RFC 2606),
+ * and nothing is sent to it. The requests go to OpenAI's API with the account's tokens
+ * (`CHATGPT_SERVICE` in chatgpt/auth.ts), whose address is the `openai` service's.
+ * It is listed for people (`vendorsFor`) and kept out of `VENDORS`, the services that take a key.
  */
 export const CHATGPT: Vendor = {
   ...OPENAI, id: 'chatgpt', names: brand('ChatGPT'), keyHint: brand(''), secret: '', signIn: true,
-  sites: { global: { ...(OPENAI.sites as { global: Site }).global, keyUrl: 'https://chatgpt.com/' } },
+  sites: { global: { baseUrl: 'https://chatgpt-plan.invalid', protocol: 'responses', keyUrl: '' } },
 };
 
 const vendorById = (id: string): Vendor | null => (id === CHATGPT.id ? CHATGPT : VENDORS.find((v) => v.id === id) ?? null);
@@ -313,19 +312,25 @@ export interface Located {
   site: Site;
 }
 
-/** The service and platform an endpoint's base URL points at, or null for any other URL. */
+/** The service and platform an endpoint's base URL points at, a ChatGPT plan included, or null for any other URL. */
 export function locate(baseUrl: string | undefined): Located | null {
   if (!baseUrl) return null;
   const url = trimSlash(baseUrl.trim());
-  for (const vendor of VENDORS) {
+  for (const vendor of [...VENDORS, CHATGPT]) {
     const sites: Array<[Region | null, Site]> = 'global' in vendor.sites ? [[null, vendor.sites.global]] : REGIONS.map((r) => [r, siteOf(vendor, r)]);
     for (const [region, site] of sites) if (url === site.baseUrl || url.startsWith(`${site.baseUrl}/`)) return { vendor, region, site };
   }
   return null;
 }
 
+/** The protocol of an endpoint with none set: the listed service's own, Responses for any other URL. */
+export const defaultProtocol = (baseUrl: string | undefined): Protocol => locate(baseUrl)?.site.protocol ?? 'responses';
+
 /** The service an endpoint's base URL points at, or null for any other URL. */
 export const vendorOf = (baseUrl: string | undefined): Vendor | null => locate(baseUrl)?.vendor ?? null;
+
+/** The endpoint is a ChatGPT plan's: this module's, at the plan's base URL. `kind` is the entry's, `module` in the WebUI's lists. */
+export const isChatGPT = (kind: string | undefined, baseUrl: string | undefined): boolean => kind === COO_MODULE && vendorOf(baseUrl) === CHATGPT;
 
 /** Mainland China for Chinese, the international platforms for every other language. */
 export const defaultRegion = (language: Language): Region => (language === 'zh' ? 'cn' : 'intl');
@@ -344,16 +349,10 @@ export function vendorsFor(language: Language): { shown: Vendor[]; more: Vendor[
 /** The service a new install for `language` starts on. */
 export const firstVendor = (language: Language): Vendor => vendorsFor(language).shown[0]!;
 
-/** The service of the active endpoint as `/api/status` reports it: a ChatGPT plan by its module, the rest by base URL. */
-export function connectionVendor(connection: { module?: string; baseUrl?: string }): Located | null {
-  if (connection.module === CHATGPT_MODULE) return { vendor: CHATGPT, region: null, site: siteOf(CHATGPT, 'cn') };
-  return locate(connection.baseUrl);
-}
-
-/** A new ChatGPT plan endpoint with `model`; it has no key, the sign-in writes the account's tokens to its `.env`. */
+/** A new ChatGPT plan endpoint with `model`; it has no key, the sign-in writes the account's tokens to its `account.env`. */
 export function chatgptEntry(model = CHATGPT.model) {
   return {
-    kind: CHATGPT_MODULE,
+    kind: COO_MODULE,
     baseUrl: siteOf(CHATGPT, 'cn').baseUrl,
     spec: { model, thinking: true, reasoningEffort: 'high', maxTokens: 8192 },
     multimodal: (CHATGPT.vision ?? []).includes(model),
@@ -362,10 +361,10 @@ export function chatgptEntry(model = CHATGPT.model) {
   };
 }
 
-/** A new endpoint's config for `v` on `region` (`kind: 'coo'`) with `model`; the key goes into its `.env` under `v.secret`. */
+/** A new endpoint's config for `v` on `region` with `model`; the key goes into its `.env` under `v.secret`. */
 export function vendorEntry(v: Vendor, model = v.model, region: Region = 'cn') {
   return {
-    kind: 'coo',
+    kind: COO_MODULE,
     baseUrl: siteOf(v, region).baseUrl,
     secret: v.secret,
     spec: { model, thinking: true, reasoningEffort: v.defaultEffort ?? 'high', maxTokens: 8192 },

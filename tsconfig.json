@@ -1,5 +1,5 @@
 {
-  // Node side of the app: the Core entry, build scripts, the DeepSeek provider and tests.
+  // Node side of the app: the Core entry, build scripts, the DeepSeek provider, Coo's bot package and tests.
   // The browser overlay (console/) is checked in its staged place by tsconfig.web.json.
   "compilerOptions": {
     "target": "ES2022",
@@ -17,6 +17,6 @@
     // at run time the staged Cortico's module hook resolves the same prefix
     "paths": { "cortico/*": ["./vendor/cortico/src/*"] }
   },
-  "include": ["core/**/*.ts", "scripts/**/*.ts", "packages/cortico-provider-coo/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["node_modules", "build", "dist", "vendor", "core/webui/client.ts"]
+  "include": ["core/**/*.ts", "scripts/**/*.ts", "packages/cortico-provider-coo/**/*.ts", "packages/cortico-bot-coo/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["node_modules", "build", "dist", "vendor", "packages/cortico-provider-coo/src/webui/**"]
 }

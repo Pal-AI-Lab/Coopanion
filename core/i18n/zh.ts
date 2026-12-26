@@ -41,8 +41,6 @@ export default {
 
   /** 桌宠菜单头上的电源键 */
   quit: '退出应用',
-  /** 左栏里应用通知这个 World 的名字 */
-  noticeLabel: '应用通知',
 
   /** 状态气泡:Coo 正在用的工具 */
   status: {

@@ -174,6 +174,30 @@ const de: Translation<PetText> = {
     failed: (why: string) => `Löschen fehlgeschlagen: ${why}`,
   },
 
+  packInfo: {
+    about: 'Aussehen und Charakter',
+    words: 'Wörter',
+    word: (names: string, kind: string, seconds: number, about: string) => `${names} (${kind}, ${seconds} s): ${about}`,
+    motion: 'Bewegung',
+    expression: 'Ausdruck',
+    moves: 'Ziele',
+    parts: 'Körperteile',
+    axes: 'Aussehen anpassen',
+    named: (name: string, about: string) => `${name}: ${about}`,
+    param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
+    sep: ', ',
+    version: 'Version',
+    format: 'Formatversion',
+    author: 'Autor',
+    license: 'Lizenz',
+    noLicense: 'Nicht angegeben',
+    credits: 'Mitwirkende',
+    sounds: 'Klänge',
+    needs: 'Gelesene Desktopdaten',
+    needsWindows: 'Position und Größe anderer Fenster',
+    needsNothing: 'Keine',
+  },
+
   consent: {
     question: (items: string[]) => `Darf ich ${items.join(', ')}?`,
     choices: ['Ja', 'Ja, immer', 'Lieber nicht'] as [yes: string, always: string, no: string],
@@ -211,6 +235,7 @@ const de: Translation<PetText> = {
     panels: {
       pet: { title: 'Desktop-Haustier', description: 'Das Fenster, das Outfit und die Fenster-Laufzeit.' },
       voice: { title: 'Spracheingabe', description: 'Erkennungs-Engine, Eingangspegel und was gehört wurde.' },
+      alarms: { title: 'Wecker', description: 'Wecker, die Coo gestellt hat. Coo erfährt es, wenn du hier einen löschst.' },
     },
     envPrompt: { title: 'Desktop-Haustier-Umgebung', description: 'Beschreibt den Körper des Haustiers, die Tools und die Eingabeereignisse.' },
     vars: {
@@ -315,7 +340,6 @@ const de: Translation<PetText> = {
     runtime: 'Fenster-Laufzeit',
     install: 'Installieren',
     dress: 'Einkleiden',
-    dressHint: 'Änderungen werden sofort gespeichert und erreichen das Haustier-Fenster',
     connected: 'Verbunden',
     starting: 'Startet',
     cannotOpen: 'Lässt sich nicht öffnen',
@@ -330,7 +354,6 @@ const de: Translation<PetText> = {
 
     enable: 'Spracheingabe einschalten',
     enabledHint: 'Das Mikrofon bleibt offen; was du sagst, geht je nach Zuhörmodus an Coo',
-    enabledHintOnPress: 'Das Mikrofon öffnet sich, solange die Sprechtaste gehalten wird, und schließt sich nach dem Loslassen',
     disabledHint: 'Aus: Das Mikrofon bleibt geschlossen, und die Einstellungen unten warten',
     engine: 'Erkennungs-Engine',
     funasr: 'FunASR (auf diesem Computer)',
@@ -340,7 +363,6 @@ const de: Translation<PetText> = {
     funasrHint: 'SenseVoiceSmall auf diesem Computer, für Chinesisch, Englisch, Japanisch, Koreanisch und Kantonesisch',
     whisperHint: 'Whisper small auf diesem Computer, für Französisch, Deutsch, Spanisch, Portugiesisch, Italienisch, Russisch und mehr; der Text erscheint, sobald ein Satz endet',
     api: 'Transkriptionsdienst (OpenAI-kompatibel)',
-    apiName: 'Transkriptionsdienst',
     apiHint: 'Jeder Satz geht an den unten eingetragenen Dienst; der Text erscheint, sobald ein Satz endet',
     apiUrl: 'Adresse',
     apiModel: 'Modell',
@@ -377,8 +399,6 @@ const de: Translation<PetText> = {
     recordingMax: 'Aufnahmegrenze',
     recordingMaxHint: 'Ein Sprachabschnitt mit längerer Aufnahme wird nur als Text gesendet',
     minutes: 'Min.',
-    switchOn: 'An',
-    switchOff: 'Aus',
     presses: {
       2: { hold: 'Zweimal drücken und halten', toggle: 'Zweimal drücken zum Starten, wieder zum Beenden' },
       1: { hold: 'Einfach halten', toggle: 'Drücken zum Starten, erneut drücken zum Beenden' },
@@ -395,6 +415,25 @@ const de: Translation<PetText> = {
     level: 'Eingangspegel',
     thresholdHint: 'Nur Schall, der lauter als dieser Strich ist, zählt als Sprache; spricht jemand anderes so laut wie du, wird das auch erkannt',
     noResults: 'Noch nichts erkannt',
+    voiceLabel: 'Spracheingabe',
+    sections: { listen: 'Zuhören', recognize: 'Erkennung', recording: 'Aufnahme' },
+  },
+
+  alarms: {
+    setAt: 'Gestellt am',
+    daily: 'Täglich',
+    empty: 'Coo hat keine Wecker gestellt.',
+    remove: 'Löschen',
+    confirmTitle: (when) => `Wecker für ${when} löschen?`,
+    failed: (msg) => `Löschen fehlgeschlagen: ${msg}`,
+    loadFailed: (msg) => `Laden fehlgeschlagen: ${msg}`,
+    search: 'Notiz oder Uhrzeit suchen',
+    noMatch: 'Kein Wecker passt.',
+    perPage: 'Pro Seite',
+    shown: (from: number, to: number, total: number) => `${from}–${to} von ${total}`,
+    prevPage: '‹ Zurück',
+    nextPage: 'Weiter ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

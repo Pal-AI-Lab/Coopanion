@@ -6,6 +6,7 @@
  *
  * Coordinates: logo units, facing right, ground at y=256 (the kit's space, web/kit/body.js).
  */
+import { melts, oklab, rgbOf } from '../near-colour.js';
 import { DEFAULT_HITS, DROP, FACES, LEG_W, STAND, f, heartD } from '../kit/body.js';
 
 const EYES = [[113, 117], [163, 117]];
@@ -48,7 +49,8 @@ function eyePath(e, cx, cy) {
    Every part is painted through a color channel: c-<slot>-main / c-<slot>-acc. The names people see
    are in figure.json (palettes and accessories) and the pages' tables (`color.<id>`).
    A palette is [ink, eyes] per theme; ink draws the body and the pages' lines and buttons. Its `fixed` colours are
-   the figure's alone and the same in both themes: `body` in place of ink, `inside` filling the C, `pupils` the eyes. */
+   the figure's alone and the same in both themes: `body` in place of ink, `inside` filling the C, `pupils` the eyes.
+   A skin's own `body` colour goes before both. */
 export const PALETTES = [
   { id: 'mint',      l: ['#1B1626', '#00A870'], d: ['#FFFFFF', '#2FD59B'] },
   { id: 'mono',      l: ['#1B1626', '#1B1626'], d: ['#FFFFFF', '#FFFFFF'] },
@@ -71,7 +73,8 @@ export const HEADS = ['none', 'cat', 'bear', 'bunny', 'antenna', 'halo', 'tophat
 export const SIDES = ['none', 'headphones', 'feather', 'earring', 'clip', 'bow'];
 export const GLASSES = ['none', 'round', 'square', 'monocle'];
 export const NECKS = ['none', 'bowtie', 'bell', 'scarf'];
-export const HEAD_TOP = { none: 12, cat: -14, bear: -4, bunny: -34, antenna: -34, halo: -8, tophat: -28, party: -34, sailor: -20 };
+/** How large a head piece can be worn (`skin.headScale`), 1 as drawn for Coo. */
+export const HEAD_SCALE = { min: .5, max: 2 };
 
 /* color mapping: channel -> source. 'body' / 'eye' follow the palette; the rest are fixed accessory colors with a dark twin */
 export const ACC_COLORS = [
@@ -106,40 +109,85 @@ export const ROLES = {
 
 const mount = (a, r = 96) => `translate(${pt(pol(a, r))}) rotate(${f(90 - a)})`;
 const TOPHAT_MOUNT = 104;
-const CROWN = { top: -48, halfWidth: 22, height: 46 };
-/** Coo's hit circles with the top hat on: the kit's body circle and one round the crown, which reaches above it. Neither
- *  follows the pose: with the hat swung its 8° at most and Coo sitting, under 3% of the crown falls outside them. */
-const TOPHAT_HITS = [...DEFAULT_HITS, [...pol(TOPHAT_MOUNT, 96 - CROWN.top - CROWN.height / 2), Math.hypot(CROWN.halfWidth, CROWN.height / 2)]];
 const stroke = (cls, w) => `class="${cls}" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
 // solid shape with rounded corners: filled and stroked in the same channel color
 const blob = (slot, ch, w) => `class="f-${slot}-${ch} c-${slot}-${ch}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 
-function headBack(id, sw) {
+/*
+ * A head piece at the scale `k` keeps its foot on the head and does not simply grow. Lengths follow `k`; widths follow a
+ * lower power of it, lines a lower one still and never under 10. Large, ears stand further apart, a hat towers and is worn
+ * a little deeper; small, a hat perches further back on the head.
+ */
+const line = (w, k) => Math.max(10, w * k ** .5);
+const deeper = (k) => Math.max(0, k - 1) * 9;
+const perched = (a, k) => a + Math.max(0, 1 - k) * 26;
+/** The top hat's sizes in its own space, the head's outline at y=-6. */
+function hatSize(k) {
+  const w = k ** .75, brim = 12 * k ** .5, foot = 5 + deeper(k), crown = 46 * k;
+  return { a: perched(TOPHAT_MOUNT, k), brimHalf: 40 * w, brim, brimTop: foot - brim, half: 22 * w, crown, top: foot - brim + 5 - crown, w, band: 10 * k };
+}
+/** Coo's hit circles with the top hat on: the kit's body circle and one round the crown, which reaches above it. Neither
+ *  follows the pose: with the hat swung its 8° at most and Coo sitting, under 3% of the crown falls outside them. */
+function hatHits(k) {
+  const h = hatSize(k);
+  return [...DEFAULT_HITS, [...pol(h.a, 96 - h.top - h.crown / 2), Math.hypot(h.half, h.crown / 2)]];
+}
+
+function headBack(id, sw, k) {
+  const apart = Math.max(0, k - 1);
   switch (id) {
-    case 'cat':
-      return [126, 82].map(a => `<path ${blob('head', 'main', 10)} transform="${mount(a)}" d="M-17 8L0 -28L17 8Z"/>`).join('');
+    case 'cat': {
+      const w = f(17 * k ** .8);
+      return [126 + 8 * apart, 82 - 8 * apart].map(a => `<path ${blob('head', 'main', f(10 * k ** .5))} transform="${mount(a)}" d="M-${w} 8L0 ${f(-28 * k)}L${w} 8Z"/>`).join('');
+    }
     case 'bear':
-      return [128, 80].map(a => `<circle class="f-head-main" transform="${mount(a)}" cx="0" cy="-8" r="18"/>`).join('');
-    case 'bunny':
-      return [[116, -10, .7], [92, 6, 1]].map(([a, off, k]) =>
-        `<g transform="${mount(a)} rotate(${f(off + sw * k)})"><ellipse class="f-head-main" cx="0" cy="-28" rx="14" ry="30"/></g>`).join('');
-    case 'antenna':
-      return `<g transform="${mount(98)} rotate(${f(sw)})"><path ${stroke('c-head-main', 14)} d="M0 0Q5 -20 0 -38"/><circle class="f-head-acc" cx="0" cy="-50" r="12"/></g>`;
+      return [128 + 6 * apart, 80 - 6 * apart].map(a => `<circle class="f-head-main" transform="${mount(a)}" cx="0" cy="${f(-8 - 12 * apart - 5 * Math.max(0, 1 - k))}" r="${f(18 * k)}"/>`).join('');
+    case 'bunny': {
+      const ry = 30 * k;
+      return [[116, -10 - 8 * apart, .7], [92, 6 + 8 * apart, 1]].map(([a, off, s]) =>
+        `<g transform="${mount(a)} rotate(${f(off + sw * s)})"><ellipse class="f-head-main" cx="0" cy="${f(2 - ry)}" rx="${f(14 * k ** .6)}" ry="${f(ry)}"/></g>`).join('');
+    }
+    case 'antenna': {
+      const l = 38 * k, r = 12 * k ** .7;
+      return `<g transform="${mount(98)} rotate(${f(sw)})"><path ${stroke('c-head-main', f(line(14, k)))} d="M0 0Q${f(5 * k)} ${f(-20 * k)} 0 ${f(-l)}"/><circle class="f-head-acc" cx="0" cy="${f(-l - r)}" r="${f(r)}"/></g>`;
+    }
   }
   return '';
 }
-function headFront(id, sw, t) {
+function headFront(id, sw, t, k) {
   switch (id) {
-    case 'sailor':
-      return `<g transform="${mount(106)} rotate(${f(sw * .2)})"><path class="f-head-main" d="M-34 3L-38 -30Q0 -40 38 -30L34 3Q0 -3 -34 3Z"/><path class="f-head-acc" d="M-37.1 -23Q0 -31 37.1 -23L36.1 -15Q0 -23 -36.1 -15ZM-35.6 -11Q0 -19 35.6 -11L34.8 -4Q0 -12 -34.8 -4Z"/></g>`;
-    case 'halo':
-      return `<g transform="${mount(98)}"><ellipse ${stroke('c-head-acc', 12)} cx="0" cy="${f(-28 + 3 * Math.sin(t * 2.2))}" rx="36" ry="9"/></g>`;
-    case 'tophat':
-      return `<g transform="${mount(TOPHAT_MOUNT)} rotate(${f(sw * .2)})"><rect class="f-head-main" x="-40" y="-7" width="80" height="12" rx="6"/><rect class="f-head-main" x="${-CROWN.halfWidth}" y="${CROWN.top}" width="${CROWN.halfWidth * 2}" height="${CROWN.height}" rx="7"/><rect class="f-head-acc" x="-22" y="-20" width="44" height="10"/></g>`;
-    case 'party':
-      return `<g transform="${mount(110)} rotate(${f(sw * .3)})"><path ${blob('head', 'main', 8)} d="M-24 2L0 -46L24 2Z"/><circle class="f-head-acc" cx="0" cy="-55" r="11"/></g>`;
+    case 'sailor': {
+      const size = k === 1 ? '' : ` translate(0 ${f(1.7 * deeper(k))}) scale(${f(k ** .75 * 100) / 100} ${f(k ** .85 * 100) / 100})`;
+      return `<g transform="${mount(perched(106, k))} rotate(${f(sw * .2)})${size}"><path class="f-head-main" d="M-34 3L-38 -30Q0 -40 38 -30L34 3Q0 -3 -34 3Z"/><path class="f-head-acc" d="M-37.1 -23Q0 -31 37.1 -23L36.1 -15Q0 -23 -36.1 -15ZM-35.6 -11Q0 -19 35.6 -11L34.8 -4Q0 -12 -34.8 -4Z"/></g>`;
+    }
+    case 'halo': {
+      // the gap to the head stays, so a large ring floats higher
+      const w = line(12, k), ry = 9 * k ** .8;
+      return `<g transform="${mount(98)}"><ellipse ${stroke('c-head-acc', f(w))} cx="0" cy="${f(-13 - ry - w / 2 + 3 * Math.sin(t * 2.2))}" rx="${f(36 * k)}" ry="${f(ry)}"/></g>`;
+    }
+    case 'tophat': {
+      const h = hatSize(k), half = f(h.half);
+      return `<g transform="${mount(h.a)} rotate(${f(sw * .2)})"><rect class="f-head-main" x="${f(-h.brimHalf)}" y="${f(h.brimTop)}" width="${f(2 * h.brimHalf)}" height="${f(h.brim)}" rx="${f(h.brim / 2)}"/><rect class="f-head-main" x="-${half}" y="${f(h.top)}" width="${f(2 * h.half)}" height="${f(h.crown)}" rx="${f(7 * h.w)}"/><rect class="f-head-acc" x="-${half}" y="${f(h.brimTop - 3 - h.band)}" width="${f(2 * h.half)}" height="${f(h.band)}"/></g>`;
+    }
+    case 'party': {
+      const w = f(24 * k ** .65), foot = 2 + deeper(k), tip = -46 * k, r = 11 * k ** .7;
+      return `<g transform="${mount(perched(110, k))} rotate(${f(sw * .3)})"><path ${blob('head', 'main', f(8 * k ** .5))} d="M-${w} ${f(foot)}L0 ${f(tip)}L${w} ${f(foot)}Z"/><circle class="f-head-acc" cx="0" cy="${f(tip - r * 9 / 11)}" r="${f(r)}"/></g>`;
+    }
   }
   return '';
+}
+/** Per head piece: the top of Coo's box with it on, and how far it reaches from its mount, at the scale 1. */
+const HEAD_TOP = { none: 12, cat: -14, bear: -4, bunny: -34, antenna: -34, halo: -8, tophat: -28, party: -34, sailor: -20 };
+const HEAD_REACH = {
+  cat: (k) => 28 * k + 5 * k ** .5, bear: (k) => 8 + 12 * Math.max(0, k - 1) + 5 * Math.max(0, 1 - k) + 18 * k, bunny: (k) => 60 * k - 2, antenna: (k) => 38 * k + 24 * k ** .7,
+  halo: (k) => 13 + 18 * k ** .8 + line(12, k), tophat: (k) => -hatSize(k).top, party: (k) => 46 * k + 20 * k ** .7, sailor: (k) => 38 * k ** .85 - 1.7 * deeper(k),
+};
+/** The left of Coo's box: large ears stand out past the body's. */
+const headLeft = ({ head, headScale: k = 1 }) => (['cat', 'bear', 'bunny'].includes(head) ? 20 - 22 * Math.max(0, k - 1) : 20);
+/** The top of Coo's box with the head piece of `skin` on, at its size. */
+export function headTop({ head, headScale: k = 1 }) {
+  const reach = HEAD_REACH[head];
+  return reach ? Math.min(HEAD_TOP.none, HEAD_TOP[head] - (reach(k) - reach(1))) : HEAD_TOP.none;
 }
 // Side pieces sit where an ear would be on this profile: the back of the head, around 130–172°.
 function sideBack(id, sw) {
@@ -193,8 +241,8 @@ function neckD(id, sw) {
   return '';
 }
 
-/** A fixed body colour in place of the theme's ink, also on the accessory channels that follow the body. */
-function fixedBody(acc, body) {
+/** A body colour in place of the theme's ink, also on the accessory channels that follow the body. */
+function inBody(acc, body) {
   let v = `--skin-ink:${body}`;
   for (const slot of SLOTS) for (const ch of ['main', 'acc']) if (acc.colors[slot][ch] === 'body') v += `;--c-${slot}-${ch}:${body}`;
   return v;
@@ -204,12 +252,13 @@ function fixedBody(acc, body) {
 export function figure(fc, o) {
   const t = o.t, lx = o.look[0], ly = o.look[1], acc = o.acc, sw = o.swing || 0;
   const fixed = PALETTES.find(p => p.id === acc.palette)?.fixed;
-  let s = fixed?.body ? `<g style="${fixedBody(acc, fixed.body)}">` : '<g>';
+  const body = ownBody(acc) ? 'var(--c-body)' : fixed?.body, k = acc.headScale ?? 1;
+  let s = body ? `<g style="${inBody(acc, body)}">` : '<g>';
   s += `<g class="ink" fill="none" stroke-width="${LEG_W}" stroke-linecap="round">`;
   for (const l of o.legs) s += `<path d="M${f(l[0])} ${f(l[1])}L${f(l[2])} ${f(l[3])}"/>`;
   s += `</g><g transform="translate(0 ${f(o.low)})">`;
   s += sideBack(acc.side, sw);
-  s += headBack(acc.head, sw);
+  s += headBack(acc.head, sw, k);
   // reaches 2 under the body's inner edge (84 - 36 / 2) so no seam shows; the mouth shows its rim
   if (fixed?.inside) s += `<circle fill="${fixed.inside}" cx="128" cy="128" r="68"/>`;
   s += `<path class="ink" fill="none" stroke-width="${BODY_W}" stroke-linecap="round" d="${cPath(fc.gap[0], fc.gap[1])}"/>`;
@@ -236,9 +285,9 @@ export function figure(fc, o) {
     s += `<path class="ink" fill="none" stroke-width="9" stroke-linecap="round" d="${d}"/>`;
   }
   s += sideFront(acc.side, sw);
-  s += headFront(acc.head, sw, t);
+  s += headFront(acc.head, sw, t, k);
   if (fc.orbit) {
-    const top = HEAD_TOP[acc.head] ?? 12;
+    const top = headTop(acc);
     for (let i = 0; i < 3; i++) {
       const a = t * 3.2 + i * 2.094, sn = Math.sin(a);
       s += `<circle class="eye" fill="none" stroke-width="4" cx="${f(128 + 62 * Math.cos(a))}" cy="${f(top + 12 * sn)}" r="${sn < 0 ? 5 : 7}" opacity="${sn < 0 ? .55 : 1}"/>`;
@@ -296,9 +345,13 @@ export function mini(face, acc, t = 0, extra = {}) {
  */
 const FIGURE_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 export function defaultSkin() {
-  return { figure: 'coo', scheme: 'deepseek', palette: 'mint', head: 'none', side: 'none', glasses: 'none', neck: 'none', colors: JSON.parse(JSON.stringify(CHANNEL_DEFAULT)) };
+  return { figure: 'coo', scheme: 'deepseek', palette: 'mint', head: 'none', side: 'none', glasses: 'none', neck: 'none', body: 'palette', headScale: 1, colors: JSON.parse(JSON.stringify(CHANNEL_DEFAULT)) };
 }
-const validColor = (slot, v) => (v === 'eye' || (v === 'body' && !NO_BODY[slot]) || ACC_COLORS.some(c => c.id === v));
+/** A colour of its own: one of ACC_COLORS by its id, or any as `#rrggbb`, the same in both themes. */
+const ownColor = (v) => ACC_COLORS.some(c => c.id === v) || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v));
+const validColor = (slot, v) => (v === 'eye' || (v === 'body' && !NO_BODY[slot]) || ownColor(v));
+/** Whether the skin has a body colour of its own (`skin.body`) in place of the palette's. */
+const ownBody = (skin) => ownColor(skin.body);
 /** Keeps what is valid in `raw`, defaults the rest. */
 export function normalizeSkin(raw) {
   const skin = defaultSkin();
@@ -309,6 +362,8 @@ export function normalizeSkin(raw) {
   if (typeof raw.scheme === 'string' && /^[a-z0-9-]*$/.test(raw.scheme)) skin.scheme = raw.scheme;
   if (PALETTES.some(p => p.id === raw.palette)) skin.palette = raw.palette;
   for (const slot of SLOTS) if (SLOT_LISTS[slot].includes(raw[slot])) skin[slot] = raw[slot];
+  if (ownBody(raw)) skin.body = raw.body;
+  if (typeof raw.headScale === 'number') skin.headScale = Math.min(HEAD_SCALE.max, Math.max(HEAD_SCALE.min, raw.headScale)) || 1;
   for (const slot of SLOTS) for (const ch of ['main', 'acc']) {
     const v = raw.colors?.[slot]?.[ch];
     if (validColor(slot, v)) skin.colors[slot][ch] = v;
@@ -325,14 +380,25 @@ export function wear(skin, slot, id) {
 function channelValue(skin, slot, ch, dark) {
   const v = skin.colors[slot][ch];
   if (v === 'body') return 'var(--skin-ink)';
-  if (v === 'eye') return 'var(--skin-eye)';
-  const c = ACC_COLORS.find(x => x.id === v);
-  return dark ? c.d : c.l;
+  const colour = v === 'eye' ? 'var(--skin-eye)' : shown(v, dark);
+  if (!NO_BODY[slot]) return colour;
+  // lying on the body in about its colour, a piece takes a lighter or darker shade of its own
+  const own = oklab(rgbOf(colorOf(skin, v, dark)));
+  return melts(own, oklab(rgbOf(colorOf(skin, 'body', dark)))) ? `color-mix(in srgb, ${colour} 66%, ${own[0] > .55 ? '#000' : '#fff'})` : colour;
 }
-/** CSS custom properties for one theme side. */
+/** A colour of its own (`ownColor`) as CSS. */
+const shown = (v, dark) => ACC_COLORS.find(c => c.id === v)?.[dark ? 'd' : 'l'] ?? v;
+/** What `v`, a channel's source or the body's, is drawn in on `skin`, as `#rrggbb`. */
+export function colorOf(skin, v, dark) {
+  const p = PALETTES.find(x => x.id === skin.palette) || PALETTES[0];
+  if (v === 'eye') return p[dark ? 'd' : 'l'][1];
+  if (v !== 'body' && v !== 'palette') return shown(v, dark);
+  return v === 'body' && ownBody(skin) ? shown(skin.body, dark) : p.fixed?.body ?? p[dark ? 'd' : 'l'][0];
+}
+/** CSS custom properties for one theme side; `--c-body` only for a body in a colour of its own. */
 export function skinVars(skin, dark) {
   const p = PALETTES.find(x => x.id === skin.palette) || PALETTES[0];
-  let s = `--skin-ink:${p[dark ? 'd' : 'l'][0]};--skin-eye:${p[dark ? 'd' : 'l'][1]};`;
+  let s = `--skin-ink:${p[dark ? 'd' : 'l'][0]};--skin-eye:${p[dark ? 'd' : 'l'][1]};${ownBody(skin) ? `--c-body:${shown(skin.body, dark)};` : ''}`;
   for (const slot of SLOTS) for (const ch of ['main', 'acc']) s += `--c-${slot}-${ch}:${channelValue(skin, slot, ch, dark)};`;
   return s;
 }
@@ -365,7 +431,6 @@ export const COO_CSS = `
  */
 export function cooFigure() {
   let skin = defaultSkin();
-  const top = () => HEAD_TOP[skin.head] ?? 12;
   /** The markup last put in the group: a body at rest gives the same markup frame after frame. */
   let drawn = '';
   return {
@@ -377,8 +442,8 @@ export function cooFigure() {
       drawn = s;
     },
     setSkin(s) { if (s) skin = s; },
-    get anchors() { return { tears: [[116, 136], [166, 136]], bubble: [146, top() - 8] }; },
-    get extent() { return [20, Math.min(20, top()), 236, 256]; },
-    get hits() { return skin.head === 'tophat' ? TOPHAT_HITS : DEFAULT_HITS; },
+    get anchors() { return { tears: [[116, 136], [166, 136]], bubble: [146, headTop(skin) - 8] }; },
+    get extent() { return [headLeft(skin), Math.min(20, headTop(skin)), 236, 256]; },
+    get hits() { return skin.head === 'tophat' ? hatHits(skin.headScale ?? 1) : DEFAULT_HITS; },
   };
 }

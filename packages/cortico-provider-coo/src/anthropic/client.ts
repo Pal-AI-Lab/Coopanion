@@ -1,11 +1,12 @@
 /**
  * Anthropic Messages API client on the official SDK. The SDK carries the HTTP and SSE; this class
  * keeps the framework's attempt contract: up to three retries with backoff (`Retry-After` when the
- * API sends one) on connection errors, 408, 409, 429, 5xx and 529, never after an irreversible
+ * API sends one, held to `maxRetryAfterMs`) on connection errors, 408, 409, 429, 5xx and 529, never after an irreversible
  * delta, and one `ProviderAttempt` with meters and charges for every request sent. The SDK's own
  * retries are off so each attempt is recorded.
  */
-import Anthropic from '@anthropic-ai/sdk';
+import { createRequire } from 'node:module';
+import type Anthropic from '@anthropic-ai/sdk';
 import type { Logger } from 'cortico/core/types.ts';
 import { nullLogger } from 'cortico/core/util.ts';
 import { BaseProvider } from 'cortico/providers/base.ts';
@@ -17,6 +18,10 @@ import type { CompatMediaOptions } from 'cortico/providers/transport/history.ts'
 import { ClaudeResponseAssembly, claudeRequest, parseClaudeMessage } from './wire.ts';
 
 const DEFAULT_BASE_URL = 'https://api.anthropic.com';
+
+let loaded: typeof Anthropic | null = null;
+/** The SDK, some 120 modules, loaded by the first request that uses it. */
+const sdk = () => (loaded ??= createRequire(import.meta.url)('@anthropic-ai/sdk') as typeof Anthropic);
 
 /** Waits before the second, third and fourth attempt. */
 const RETRY_DELAYS_MS = [1000, 4000, 10000];
@@ -58,7 +63,7 @@ export class ClaudeProvider extends BaseProvider {
   client(): Anthropic {
     if (!this.opts.apiKey) throw new LLMError('Claude 缺密钥(端点的密钥变量未设置)', 401, '');
     // a redirect fails the request: the x-api-key header would follow it to the new address
-    this.sdk ??= new Anthropic({ apiKey: this.opts.apiKey, baseURL: this.opts.baseUrl || DEFAULT_BASE_URL, maxRetries: 0, fetch: (url, init) => fetch(url, { ...init, redirect: 'error' }) });
+    this.sdk ??= new (sdk())({ apiKey: this.opts.apiKey, baseURL: this.opts.baseUrl || DEFAULT_BASE_URL, maxRetries: 0, fetch: (url, init) => fetch(url, { ...init, redirect: 'error' }) });
     return this.sdk;
   }
 
@@ -72,14 +77,15 @@ export class ClaudeProvider extends BaseProvider {
     let partial: Response | null = null;
     let lastError: unknown;
     let retryAfterMs: number | null = null;
+    const waitSignal = AbortSignal.any([options.signal, options.retryWaitSignal].filter((signal) => signal !== undefined));
     const fail = (error: unknown): GenerationError => new GenerationError((error instanceof Error ? error.message : String(error)) + reqIdSuffix(attempts.at(-1)?.requestId),
       attempts, partial, origin, error instanceof LLMError ? error.status : 0, error instanceof LLMError ? error.body : '', { cause: error });
 
     for (let ordinal = 0; ordinal <= delays.length; ordinal++) {
       try {
         if (options.signal?.aborted) throw abortError(options.signal);
-        if (ordinal) await retryDelay(retryAfterMs ?? delays[ordinal - 1], options.signal);
-      } catch (error) { throw fail(error); }
+        if (ordinal) await retryDelay(retryAfterMs === null ? delays[ordinal - 1] : Math.min(retryAfterMs, options.maxRetryAfterMs ?? Infinity), waitSignal);
+      } catch (error) { throw fail(options.signal?.aborted ? error : lastError); }
       retryAfterMs = null;
       const attempt: ProviderAttempt = {
         id: crypto.randomUUID(), generationId, ordinal, origin: structuredClone(origin), startedAt: new Date().toISOString(), elapsedMs: 0,
@@ -149,12 +155,12 @@ export class ClaudeProvider extends BaseProvider {
           lastError = abortError(options.signal);
           break;
         }
-        const error = raw instanceof Anthropic.APIError && !(raw instanceof Anthropic.APIUserAbortError)
+        const error = raw instanceof sdk().APIError && !(raw instanceof sdk().APIUserAbortError)
           ? new LLMError(`Claude API ${raw.status ?? 0}: ${raw.message}`, raw.status ?? 0, JSON.stringify(raw.error ?? raw.message))
-          : raw instanceof Anthropic.APIUserAbortError && controller.signal.aborted
+          : raw instanceof sdk().APIUserAbortError && controller.signal.aborted
             ? new LLMError(String(controller.signal.reason ?? 'Provider aborted'), 0, '')
             : raw;
-        if (raw instanceof Anthropic.APIError) {
+        if (raw instanceof sdk().APIError) {
           attempt.status = raw.status ?? attempt.status;
           attempt.requestId = raw.requestID ?? attempt.requestId;
           retryAfterMs = parseRetryAfter(raw.headers?.get('retry-after') ?? null);

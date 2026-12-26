@@ -10,8 +10,9 @@ const section = dress.slice(dress.indexOf('/* ---------- frames ---------- */'))
 function preview(rates) {
   const body = { layout: { moving: false, cursor: '' }, drawn: [], tick(dt, draw) { this.drawn.push(draw); } };
   const clock = { t: 0 };
-  const page = new Function('body', 'preview', 'rates', 'RESTING_FPS', 'performance', `
+  const page = new Function('body', 'spot', 'rates', 'RESTING_FPS', 'performance', `
     let smoothUntil = -Infinity, frameOf = null;
+    const drawn = { moving: false, step: () => false }, learnReach = () => {};
     const runFrames = (frame) => { frameOf = frame; };
     ${section}
     return { next: (steps) => frameOf(steps), smoothUntil: (ms) => { smoothUntil = ms; } };

@@ -180,6 +180,30 @@ const ru: Translation<PetText> = {
     failed: (why: string) => `Не удалось удалить: ${why}`,
   },
 
+  packInfo: {
+    about: 'Внешность и характер',
+    words: 'Словарь',
+    word: (names: string, kind: string, seconds: number, about: string) => `${names} (${kind}, ${seconds} с): ${about}`,
+    motion: 'движение',
+    expression: 'выражение',
+    moves: 'Куда может пойти',
+    parts: 'Части тела',
+    axes: 'Наряды',
+    named: (name: string, about: string) => `${name}: ${about}`,
+    param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
+    sep: ', ',
+    version: 'Версия',
+    format: 'Версия формата',
+    author: 'Автор',
+    license: 'Лицензия',
+    noLicense: 'Не указана',
+    credits: 'Благодарности',
+    sounds: 'Звуки',
+    needs: 'Какие данные рабочего стола читает',
+    needsWindows: 'Положение и размер других окон',
+    needsNothing: 'Никакие',
+  },
+
   consent: {
     question: (items: string[]) => `Можно мне ${items.join(', ')}?`,
     choices: ['Можно', 'Можно всегда', 'Не надо'] as [yes: string, always: string, no: string],
@@ -217,6 +241,7 @@ const ru: Translation<PetText> = {
     panels: {
       pet: { title: 'Настольный питомец', description: 'Окно, гардероб и среда выполнения окна.' },
       voice: { title: 'Голосовой ввод', description: 'Движок распознавания, уровень входного сигнала и распознанное.' },
+      alarms: { title: 'Будильники', description: 'Будильники, которые поставил Coo. Если удалить будильник здесь, Coo получит уведомление.' },
     },
     envPrompt: { title: 'Окружение настольного питомца', description: 'Описывает тело и инструменты питомца, а также входные события.' },
     vars: {
@@ -321,7 +346,6 @@ const ru: Translation<PetText> = {
     runtime: 'Среда выполнения окна',
     install: 'Установить',
     dress: 'Гардероб',
-    dressHint: 'Изменения сохраняются сразу и попадают в окно питомца',
     connected: 'Подключено',
     starting: 'Запуск',
     cannotOpen: 'Не открывается',
@@ -336,7 +360,6 @@ const ru: Translation<PetText> = {
 
     enable: 'Включить голосовой ввод',
     enabledHint: 'Микрофон остаётся открытым; сказанное отправляется Coo по настройке «Как слушать»',
-    enabledHintOnPress: 'Микрофон открывается, пока удерживается клавиша разговора, и закрывается, когда её отпускают',
     disabledHint: 'Выключено: микрофон закрыт, настройки ниже ждут',
     engine: 'Движок распознавания',
     funasr: 'FunASR (на этом компьютере)',
@@ -346,7 +369,6 @@ const ru: Translation<PetText> = {
     funasrHint: 'SenseVoiceSmall на этом компьютере, для китайского, английского, японского, корейского и кантонского',
     whisperHint: 'Whisper small на этом компьютере, для французского, немецкого, испанского, португальского, итальянского, русского и других; текст появляется, когда фраза закончена',
     api: 'Сервис транскрибации (совместимый с OpenAI)',
-    apiName: 'Сервис транскрибации',
     apiHint: 'Каждая фраза отправляется в сервис, заданный ниже; текст появляется, когда фраза закончена',
     apiUrl: 'Адрес',
     apiModel: 'Модель',
@@ -383,8 +405,6 @@ const ru: Translation<PetText> = {
     recordingMax: 'Предел записи',
     recordingMaxHint: 'Порция речи с более длинной записью отправляется только текстом',
     minutes: 'мин',
-    switchOn: 'Включено',
-    switchOff: 'Выключено',
     presses: {
       2: { hold: 'Двойное нажатие и удержание', toggle: 'Двойное нажатие: старт, ещё одно: стоп' },
       1: { hold: 'Просто удерживать', toggle: 'Нажатие: старт, ещё одно: стоп' },
@@ -401,6 +421,25 @@ const ru: Translation<PetText> = {
     level: 'Уровень входа',
     thresholdHint: 'Речью считается только звук громче этой черты; если кто-то другой говорит так же громко, как вы, его тоже распознают',
     noResults: 'Пока ничего не распознано',
+    voiceLabel: 'Голосовой ввод',
+    sections: { listen: 'Микрофон', recognize: 'Распознавание', recording: 'Запись' },
+  },
+
+  alarms: {
+    setAt: 'Поставлен',
+    daily: 'Каждый день',
+    empty: 'У Coo нет будильников.',
+    remove: 'Удалить',
+    confirmTitle: (when) => `Удалить будильник на ${when}?`,
+    failed: (msg) => `Не удалось удалить: ${msg}`,
+    loadFailed: (msg) => `Не удалось загрузить: ${msg}`,
+    search: 'Поиск по тексту или времени',
+    noMatch: 'Подходящих будильников нет.',
+    perPage: 'На странице',
+    shown: (from: number, to: number, total: number) => `${from}–${to} из ${total}`,
+    prevPage: '‹ Назад',
+    nextPage: 'Вперёд ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

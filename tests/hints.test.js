@@ -71,6 +71,32 @@ describe('hover hints on the pet pages', () => {
     expect(box.hidden).toBe(false);
   });
 
+  it('goes at once on a key or a scroll, which moves its element away from under it', () => {
+    for (const type of ['keydown', 'wheel', 'scroll']) {
+      const { size, box, over } = page({});
+      over(size);
+      vi.advanceTimersByTime(DELAY_MS);
+      expect(box.hidden).toBe(false);
+      size.dispatchEvent(new win.Event(type));
+      expect(box.hidden, type).toBe(true);
+      win.close();
+    }
+  });
+
+  it('shows text cut short whole with cutText, unless a title stands over it', () => {
+    const { size, box, over, out } = page({ cutText: true });
+    const name = win.document.createElement('span');
+    name.textContent = 'A very long name';
+    name.style.textOverflow = 'ellipsis';
+    win.document.body.append(name);
+    const pointed = () => { over(name); vi.advanceTimersByTime(DELAY_MS); const text = box.hidden ? null : box.textContent; out(name); vi.advanceTimersByTime(LEAVE_MS); return text; };
+    expect(pointed()).toBeNull();
+    Object.defineProperty(name, 'scrollWidth', { value: 90 });
+    expect(pointed()).toBe('A very long name');
+    size.append(name);
+    expect(pointed()).toBe('大小');
+  });
+
   it('does not show beside a button hidden or fading out before the delay ends', () => {
     const { size, dress, box, over } = page();
     over(size);

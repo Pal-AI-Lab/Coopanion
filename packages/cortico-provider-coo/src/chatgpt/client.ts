@@ -9,9 +9,10 @@
  * The plan's usage limit (`subscription_sharing_usage_limit_exceeded`, an HTTP 429 or a failed stream)
  * stays inside the client: it logs each pause, sends nothing for `USAGE_PAUSE_MS`, and sends the
  * request again after it, for as long as the limit lasts, so to Core the request is only slow and no
- * failure is counted. A new event that preempts the request ends the wait. Two cases still fail with
- * the 429: a request that had already streamed output, which cannot be taken back, and a diagnostic
- * request (the console's connection test), which reports it. A failed stream starts the pause as its
+ * failure is counted. A new event that preempts the request ends the wait. Three cases still fail with
+ * the 429: a wait Core ends because another endpoint was made current (`retryWaitSignal`), a request
+ * that had already streamed output, which cannot be taken back, and a diagnostic request (the
+ * console's connection test), which reports it. A failed stream starts the pause as its
  * event arrives, and the transport's retries in the pause fail without a connection; an HTTP 429 is
  * seen after the transport's own retries of it.
  */
@@ -23,6 +24,7 @@ import type { ResponseAssembly } from 'cortico/providers/transport/response-asse
 import { LLMError, retryDelay } from 'cortico/providers/transport/errors.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
 import { VendorResponses, type VendorQuirks } from '../responses.ts';
+import { COO_MODULE } from '../vendors.ts';
 import { ChatGPTAuthError, type ChatGPTAccount } from './auth.ts';
 
 /** The error code of the plan's usage limit. */
@@ -38,6 +40,9 @@ const UNSUPPORTED = [
 export const TOOL_NAMESPACE = { name: 'app', description: "The app's functions." };
 
 type Item = Record<string, unknown>;
+
+/** What a request fails with when it is not sent because of the pause. */
+const pausedError = () => new LLMError('ChatGPT plan usage limit reached; requests are paused', 429, JSON.stringify({ error: { code: USAGE_LIMIT } }));
 
 /** The request failed on the plan's usage limit, before the stream or inside it. */
 export function usageLimited(err: unknown): boolean {
@@ -83,12 +88,21 @@ export class ChatGPTResponses extends VendorResponses {
   }
 
   override async respond(request: Request, options: GenerateOptions = {}): Promise<Generation> {
+    const origin = options.origin ?? { instance: 'chatgpt', module: COO_MODULE, model: request.model ?? '', compatibilityDomain: this.baseUrl };
+    const waitSignal = AbortSignal.any([options.signal, options.retryWaitSignal].filter((signal) => signal !== undefined));
+    let limited: unknown = null;
     for (;;) {
-      if (!options.diagnostic) for (let left; (left = this.account.pausedUntil - Date.now()) > 0;) await retryDelay(Math.min(left, 1000), options.signal);
+      try {
+        if (!options.diagnostic) for (let left; (left = this.account.pausedUntil - Date.now()) > 0;) await retryDelay(Math.min(left, 1000), waitSignal);
+      } catch (err) {
+        if (options.signal?.aborted) throw err;
+        // the limit was reached by an earlier request when this one has no failure of its own
+        const paused = pausedError();
+        throw limited ?? new GenerationError(paused.message, [], null, origin, paused.status, paused.body, { cause: paused });
+      }
       try {
         this.token = await this.account.accessToken();
       } catch (err) {
-        const origin = options.origin ?? { instance: 'chatgpt', module: 'chatgpt', model: request.model ?? '', compatibilityDomain: this.baseUrl };
         // a signed-out account or a refused refresh is 401 / 400 and ends the batch; an unreachable token endpoint is retried
         const status = err instanceof ChatGPTAuthError ? err.status : 0;
         throw new GenerationError(`ChatGPT sign-in: ${err instanceof Error ? err.message : String(err)}`, [], null, origin, status, '', { cause: err });
@@ -100,6 +114,7 @@ export class ChatGPTResponses extends VendorResponses {
         if (!usageLimited(err)) throw err;
         this.pause((err as GenerationError).attempts.at(-1)?.requestId ?? null);
         if (options.diagnostic || options.signal?.aborted || (err as GenerationError).partial?.output.length) throw err;
+        limited = err;
       }
     }
   }
@@ -148,7 +163,7 @@ export class ChatGPTResponses extends VendorResponses {
 
   protected override headers(): Record<string, string> {
     if (Date.now() < this.account.pausedUntil)
-      throw new LLMError('ChatGPT plan usage limit reached; requests are paused', 429, JSON.stringify({ error: { code: USAGE_LIMIT } }));
+      throw pausedError();
     return { ...super.headers(), Authorization: `Bearer ${this.token}` };
   }
 

@@ -51,6 +51,7 @@ import { comboLabel, hotkeyBadge, hotkeyLabel, parseHotkey, splitTaps, TAP_MAX_M
 import { joinSpeech, looksHallucinated } from './asr/result.ts';
 import { toSimplified } from './asr/simplify.ts';
 import { estimateSeconds, parseActions, parseScript, vocabChange, vocabTable, type VocabWord } from './script.ts';
+import { AppNotices, type GuideRecord, type PetAppAssembly } from './notice.ts';
 import { ActivityGroup, ChatSockets, SELF_TYPE, chatHistory, chatItem, chatRefs, type ChatFigure } from './chat.ts';
 import { ASK_OPTION_MAX, petToolDecls } from './tools.ts';
 import { COO, figurePacks, lookOf, modelName, nameIn, packFor, type FigurePack, type MoveTarget, type PackProblem, type PackScan } from './packs.ts';
@@ -59,15 +60,17 @@ import { Cua } from './cua/cua.ts';
 import { CUA_OFF_TOOL_DECLS } from './cua/tools.ts';
 import type { Answer } from './cua/engine-ipc.ts';
 import { PackImporter } from './pack-import.ts';
+import { packInfo, type PackInfo } from './pack-info.ts';
 import { dressTable, planSettings, sayScale, type SettingChange } from './self.ts';
 import { FIREWORKS_WORD, MODEL_TEXT, type ModelLanguage, type ModelText, type NoPortrait } from './model-text.ts';
 
-/** The console panels, titled in `language`. */
-function desktopPetPanelDecls(language: Language = 'zh'): WorldPanelDecl[] {
+/** The console panels, titled in `language`; `alarms` with what the app lends for it. */
+function desktopPetPanelDecls(language: Language = 'zh', alarms = false): WorldPanelDecl[] {
   const p = petText(language).console.panels;
   return [
     { id: 'pet', ...p.pet, getMethods: ['state'] },
     { id: 'voice', ...p.voice, getMethods: ['state'] },
+    ...(alarms ? [{ id: 'alarms', ...p.alarms, getMethods: ['list'] }] : []),
   ];
 }
 
@@ -88,6 +91,8 @@ const ENV_PROMPT_FILES: Record<ModelLanguage, string> = {
 const QUIET_MAX_MIN = 24 * 60;
 const FRAME_MS = 20;
 const WALK_TIMEOUT_MS = 30_000;
+/** The longest `pet_set` waits for the figure it put on: as long as the pages wait before they say it takes long (body-host.js SLOW_MS). */
+const FIGURE_WAIT_MS = 20_000;
 /**
  * How long `pet_see_self` waits for the pet page's picture. The page waits up to 400 ms for its frame and the
  * display's (web/pet-app.js), the window takes about 50 ms to copy a frame (host/overlay.cjs) and less than that
@@ -280,6 +285,8 @@ export interface DesktopPetWorldOptions {
   replyLanguage?: () => string | null;
   /** Called with each answer to computer use's question, asked in the pet's bubble. */
   onCuaAnswer?: (answer: Answer) => void;
+  /** What the embedding app lends for its notices to the bot and the bot's alarms (`notice.ts`); without it the World has neither. */
+  app?: PetAppAssembly;
 }
 
 type SherpaEngine = Exclude<AsrEngine, 'system' | 'api'>;
@@ -521,6 +528,10 @@ export class DesktopPetWorld implements World {
 
   /** Installs packs the dressing page sends, when the app named a directory for them. */
   private readonly importer: PackImporter | null;
+  /** The app's notices to the bot and the bot's alarms, when the app lends what they need and their files can be read. */
+  private readonly notices: AppNotices | null;
+  /** Why `notices` could not be made, for the log once there is one. */
+  private noticesError: unknown = null;
 
   constructor(private readonly opts: DesktopPetWorldOptions) {
     this.cfg = opts.cfg;
@@ -538,6 +549,11 @@ export class DesktopPetWorld implements World {
         return said;
       },
     });
+    let notices: AppNotices | null = null;
+    // an alarms file that cannot be read stays as it is, and the pet runs without the alarms and the app's notices
+    try { if (opts.app) notices = new AppNotices(opts.app, { timezone: opts.timezone, language: () => this.language, petConnected: () => this.server.petConnected }); }
+    catch (err) { this.noticesError = err; }
+    this.notices = notices;
     this.importer = opts.packDir ? new PackImporter({ packDir: opts.packDir, packs: () => this.packs(), text: () => this.ui }) : null;
     this.status = new StatusTracker((status) => this.server.sendPet({ t: 'status', status }), opts.describeTool, () => this.ui.busy);
     this.segmenter = new Segmenter(this.segmentConfig(), FRAME_MS);
@@ -558,6 +574,9 @@ export class DesktopPetWorld implements World {
       packs: () => this.packs(),
       packProblems: () => this.packProblemsNow(),
       importer: this.importer ?? undefined,
+      removable: (pack) => this.importer?.removable(pack) ?? false,
+      removePack: (id) => this.removePack(id),
+      packInfo: (id) => this.packInfo(id),
       language: () => this.appLanguage,
       text: () => this.ui,
       overlay: () => this.cfg.window.exportOverlay,
@@ -571,8 +590,10 @@ export class DesktopPetWorld implements World {
   private readonly packProblems = new Set<string>();
   /** The figure (and a pack's pick, `id:scheme`) the pet page last said it shows, null before it said. */
   private figureShown: string | null = null;
-  /** The figure the page said would not run, while the skin still names it: the page shows Coo meanwhile. */
-  private figureFailed: string | null = null;
+  /** The skin last on screen as it was picked: it comes back when a figure picked after it does not load. */
+  private skinShown: PetSkin | null = null;
+  /** `pet_set` calls waiting to hear how the figure they put on came out. */
+  private readonly figureWaits = new Set<() => void>();
   /** Why each pack would not run when the pet page last loaded it, by pack id; a pack leaves when the page shows it. */
   private readonly runFailures = new Map<string, string>();
   /** Why Coo, the last stand-in, would not run on the connected page, which then shows no figure at all. */
@@ -605,16 +626,40 @@ export class DesktopPetWorld implements World {
     return scan;
   }
 
+  /** Uninstalls the pack `id`; the pet wearing it changes to Coo, and the pages ask for the packs again. */
+  private async removePack(id: string): Promise<{ removed: string } | { error: string }> {
+    const out = await this.importer?.remove(id) ?? { error: this.ui.removing.notInstalled(id) };
+    if ('error' in out) return out;
+    if (this.cfg.skin.figure === id) this.saveSkin({ ...this.cfg.skin, figure: COO });
+    this.server.broadcast({ t: 'figures' });
+    return out;
+  }
+
+  /** What the installed pack `id` holds. */
+  private packInfo(id: string): PackInfo | null {
+    const pack = this.packs().find((p) => p.id === id);
+    return pack ? packInfo(pack.manifest, this.appLanguage) : null;
+  }
+
   /** What the scan found wrong, then the packs that scanned well and would not run on the pet page. */
   private packProblemsNow(): PackProblem[] {
     const { packs, problems } = this.packScan();
     return [...problems, ...packs.flatMap((p) => { const reason = this.runFailures.get(p.id); return reason === undefined ? [] : [{ dir: p.dir, reason, loaded: false }]; })];
   }
 
-  /** The pack of the figure the skin asks for (Coo for one that is not installed); null only when even Coo's would not load. */
+  /** The pack of the figure on screen (Coo for one that is not installed); null only when even Coo's would not load. */
   private currentPack(): FigurePack | null {
-    const figure = this.cfg.skin.figure ?? COO;
-    return packFor(this.packs(), figure === this.figureFailed ? COO : figure);
+    return packFor(this.packs(), this.skinOnScreen.figure);
+  }
+  /**
+   * The skin the body on screen wears. While a figure just picked is loading, the one before it is still there, with the
+   * scheme the page last reported; with no page connected, or before its first report, the one picked.
+   */
+  private get skinOnScreen(): PetSkin {
+    const { skin } = this.cfg;
+    if (!this.server.petConnected || this.figureShown === null) return skin;
+    const [figure, scheme = ''] = this.figureShown.split(':');
+    return figure === (skin.figure ?? COO) ? skin : { ...skin, figure, scheme };
   }
   /** The words the body on screen does: its pack's vocabulary, less the words its body said it does not know. */
   private vocab(): VocabWord[] {
@@ -676,11 +721,12 @@ export class DesktopPetWorld implements World {
   }
 
   /** What the body looks like now, with its picked options. */
-  private bodyText(pack: FigurePack | null): string {
+  private bodyText(): string {
+    const pack = this.currentPack();
     if (!pack) return '';
     const { language, t } = this;
     const m = pack.manifest;
-    const scheme = lookOf(pack, this.cfg.skin);
+    const scheme = lookOf(pack, this.skinOnScreen);
     const picks = scheme.split('-');
     const preset = m.presets.find((p) => p.id === scheme);
     const chosen = m.axes.map((a, i) => {
@@ -692,8 +738,9 @@ export class DesktopPetWorld implements World {
 
   /**
    * The pet page's report of the figure it shows: a switch the bot did not see in its prompt is told
-   * after the debounce (changes in a row come as one batch); a pack that would not load (the page then
-   * shows Coo) is told at once. Either way the bot hears how the words it may use changed, the words
+   * after the debounce (changes in a row come as one batch); a pack that would not load is told at once.
+   * The page then keeps the figure on screen (`kept`), whose skin is put back in the config, or shows Coo
+   * when there is none. Either way the bot hears how the words it may use changed, the words
    * a newly loaded body says it does not know among them (`words`, the kit's bodies send it).
    */
   private onFigure(msg: PageMessage): void {
@@ -702,17 +749,22 @@ export class DesktopPetWorld implements World {
     const packs = this.packs();
     const pack = packs.find((p) => p.id === id) ?? null;
     if (msg.ok !== true) {
-      this.figureShown = COO;
-      this.figureFailed = id;
+      this.botLook = null;
+      if (msg.kept !== true) this.figureShown = COO;
+      else if (id === this.cfg.skin.figure) {
+        // a figure that stands in for a broken one was never picked: it is known by what the page reported
+        const there = this.skinOnScreen, kept = this.skinShown?.figure === there.figure ? this.skinShown! : there;
+        // the pack of the figure kept may be gone by now
+        this.saveSkin(packs.some((p) => p.id === (kept.figure ?? COO)) ? kept : { ...kept, figure: COO });
+      }
+      this.figureCameOut(id, false);
       const reason = typeof msg.reason === 'string' ? msg.reason.slice(0, 200) : this.t.reasonUnknown;
       this.runFailures.set(id, reason);
       this.log?.warn(`形象包 ${id} 没能显示:${reason}`);
       if (id === COO) this.bodyMissing = reason;
-      // the page shows Coo instead, whose words then hold too
-      const coo = packs.find((p) => p.id === COO) ?? null;
       const note = this.vocabNote();
       const name = modelName(pack?.manifest.name, id, this.language);
-      void this.push('desktop-pet.figure', 'desktop-pet.figure', this.t.figureFailed(name, reason, this.bodyText(coo), note), 'flush',
+      void this.push('desktop-pet.figure', 'desktop-pet.figure', this.t.figureFailed(name, reason, this.bodyText(), note), 'flush',
         { meta: { figure: { kind: 'failed', name: { ...pack?.manifest.name, id }, reason } } });
       return;
     }
@@ -725,23 +777,58 @@ export class DesktopPetWorld implements World {
     const problem = `形象包 ${id} 的词表里有身体不认得的词,没给 bot 用:${unknown.join('、')}`;
     if (unknown.length && !this.packProblems.has(problem)) { this.packProblems.add(problem); this.log?.warn(problem); }
     this.runFailures.delete(id);
-    if (id === this.cfg.skin.figure) this.figureFailed = null;
+    if (id === (this.cfg.skin.figure ?? COO)) this.skinShown = { ...this.cfg.skin, figure: id };
     this.bodyMissing = null;
     const shown = id === COO ? COO : `${id}:${typeof msg.scheme === 'string' ? msg.scheme : ''}`;
     this.figureShown = shown;
+    const awaited = this.figureWaits.size > 0 && shown === this.botLook;
+    this.figureCameOut(id, true);
+    // the receipt of the call that put it on says it, the words included
+    if (awaited) { this.botLook = null; return; }
     let look: string | null = null;
     // what the chat page says of a switch the person made: another figure, or another dress of the same one
     let change: ChatFigure | null = null;
     if (before !== null && before !== shown) {
       if (shown === this.botLook) this.botLook = null;
       else {
-        look = this.t.figureNow(this.bodyText(pack));
+        look = this.t.figureNow(this.bodyText());
         change = { kind: before.split(':')[0] === id ? 'dress' : 'figure', name: { ...pack?.manifest.name, id } };
       }
     }
     const note = this.vocabNote();
     const text = look && note ? `${look}\n${note}` : look ?? (note ? this.t.figureNote(note) : null);
     if (text) void this.push('desktop-pet.figure', 'desktop-pet.figure', text, 'debounce', change ? { meta: { figure: change } } : {});
+  }
+
+  /** Tells the dressing pages, and the `pet_set` calls waiting for it, how the figure `id` came out on the pet page. */
+  private figureCameOut(id: string, ok: boolean): void {
+    this.server.broadcast({ t: 'figure', id, ok });
+    // a report of the figure on screen before, on its way when another was put on, ends no wait
+    if (!ok || id === (this.cfg.skin.figure ?? COO)) this.endFigureWaits();
+  }
+
+  private endFigureWaits(): void {
+    for (const done of [...this.figureWaits]) done();
+  }
+
+  /** Waits until the figure just picked is on screen or did not load, FIGURE_WAIT_MS at most; whether it is on screen. */
+  private async figureOnScreen(signal?: AbortSignal): Promise<boolean> {
+    const picked = this.cfg.skin.figure ?? COO;
+    const there = (): boolean => (this.skinOnScreen.figure ?? COO) === picked;
+    if (!there()) {
+      await new Promise<void>((resolve) => {
+        const done = (): void => {
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', done);
+          this.figureWaits.delete(done);
+          resolve();
+        };
+        const timer = setTimeout(done, FIGURE_WAIT_MS);
+        signal?.addEventListener('abort', done);
+        this.figureWaits.add(done);
+      });
+    }
+    return there();
   }
 
   /* ---------- lifecycle ---------- */
@@ -793,9 +880,14 @@ export class DesktopPetWorld implements World {
     this.prefsKey = this.prefsSignature();
     this.prefsTimer = setInterval(() => this.syncPrefs(), PREFS_SYNC_MS);
     this.holidayTimer = setInterval(() => { if (this.desktopTold) this.tellHoliday(); }, HOLIDAY_CHECK_MS);
+    if (this.noticesError) host.log.warn(`闹钟文件读不了,这次运行没有闹钟和应用通知:${(this.noticesError as Error).message}`);
+    // a state file that cannot be read: nothing is told about the update this run
+    try { this.notices?.start(host); }
+    catch (err) { host.log.warn(`应用通知的状态文件读不了,这次运行不转告更新:${(err as Error).message}`); }
   }
 
   async stop(): Promise<void> {
+    this.notices?.stop();
     this.discardSpeech();
     this.voiceGeneration++;
     this.runningEngine = null;
@@ -843,6 +935,11 @@ export class DesktopPetWorld implements World {
     await this.server.stop();
     await this.cua.stop();
     this.host = null;
+  }
+
+  /** Hands the bot the introduction's record, delivered at once (held, like everything, while events are paused). */
+  guideEnded(end: GuideRecord): void {
+    this.notices?.guideEnded(end);
   }
 
   onTurnEnded(): void {
@@ -1034,6 +1131,8 @@ export class DesktopPetWorld implements World {
       cua: this.cuaButton(),
       doubleClickChat: this.cfg.doubleClickChat,
       scale: this.cfg.window.scale,
+      // the dressing page puts another figure on at the size it last had
+      figureScales: this.cfg.figureScales,
       bubbleSize: this.cfg.window.bubbleSize,
       fontSize: this.cfg.window.fontSize,
       bubbleSpeed: this.cfg.window.bubbleSpeed,
@@ -1050,6 +1149,8 @@ export class DesktopPetWorld implements World {
       overTaskbar: this.cfg.window.overTaskbar,
       hideFromCapture: this.cfg.window.hideFromCapture,
       clickThrough: this.clickThrough,
+      // the dressing page leaves a figure to the desktop while it is there (web/dress.js)
+      onDesktop: this.onDesktop,
       language: this.appLanguage,
       user: this.userName,
       mic: this.micOpen(),
@@ -1485,9 +1586,14 @@ export class DesktopPetWorld implements World {
     this.saveSkin({ ...this.cfg.skin, ...patch });
   }
 
+  /** The pet window is connected and shown. */
+  private get onDesktop(): boolean {
+    return this.server.petInWindow && !this.petHidden;
+  }
+
   /** Tells `onDesktopChange` when the pet window's place on the desktop changed since it was last told. */
   private tellDesktop(): void {
-    const on = this.server.petInWindow && !this.petHidden;
+    const on = this.onDesktop;
     if (on === this.desktopTold) return;
     this.desktopTold = on;
     this.opts.onDesktopChange?.(on);
@@ -1511,6 +1617,7 @@ export class DesktopPetWorld implements World {
   private onPageGone(): void {
     this.log?.info('桌宠页面断开');
     this.holdPreRoll.length = 0;
+    this.endFigureWaits();
     this.tellDesktop();
     for (const [id, d] of this.dialogs) { d({ unavailable: true }); this.dialogs.delete(id); }
     for (const [id, w] of this.walks) { clearTimeout(w.timer); w.resolve(this.t.walkWindowGone); this.walks.delete(id); }
@@ -2316,13 +2423,14 @@ export class DesktopPetWorld implements World {
       pet_move_to: (args, ctx) => this.moveTo(args, ctx),
       pet_act: (args) => this.act(args),
       pet_see_self: () => this.seeSelf(),
-      pet_set: (args) => this.setSettings(args),
+      pet_set: (args, ctx) => this.setSettings(args, ctx),
       pet_quiet: (args) => this.setQuiet(args),
       pet_cua_open_settings: async () => this.openCuaSettings(),
     };
     const own = petToolDecls(this.appLanguage).map((decl) => ({ ...decl, handler: handlers[decl.name], ...(decl.name === 'pet_move_to' ? { interruptible: true } : {}) }));
-    if (this.cuaOn) return [...own, ...this.cua.tools()];
-    return this.cuaCanOpen ? [...own, ...CUA_OFF_TOOL_DECLS.map((decl) => ({ ...decl, handler: handlers[decl.name] }))] : own;
+    const alarms = this.notices?.tools() ?? [];
+    if (this.cuaOn) return [...own, ...this.cua.tools(), ...alarms];
+    return this.cuaCanOpen ? [...own, ...CUA_OFF_TOOL_DECLS.map((decl) => ({ ...decl, handler: handlers[decl.name] })), ...alarms] : [...own, ...alarms];
   }
 
   private notConnected(tool: string): ToolOutcome {
@@ -2428,7 +2536,7 @@ export class DesktopPetWorld implements World {
     return { text };
   }
 
-  private async setSettings(args: Record<string, unknown>): Promise<ToolOutcome> {
+  private async setSettings(args: Record<string, unknown>, ctx?: ToolCallContext): Promise<ToolOutcome> {
     const t = this.t;
     if (selfAdjustMode(this.cfg.selfAdjust) === 'off') return { text: t.selfAdjustOff('pet_set', this.userName), failed: true };
     const packs = this.packs();
@@ -2447,6 +2555,8 @@ export class DesktopPetWorld implements World {
       const skin = this.cfg.skin;
       if (list.some((c) => c.key === 'figure' || c.key === 'scheme')) this.botLook = (skin.figure ?? COO) === COO ? COO : `${skin.figure}:${skin.scheme ?? ''}`;
       this.syncPrefs();
+      // the settings as they are now are the bot's own doing: nothing to tell it
+      this.notices?.acceptCurrent();
       this.opts.onBotChange?.();
       const after = this.cfg.window.scale;
       return !given && after !== before ? [sayScale(before, after, this.language)] : [];
@@ -2469,7 +2579,9 @@ export class DesktopPetWorld implements World {
       else lines.push(t.setNotChanged(answer === 'unavailable' || answer === 'timeout' ? answer : 'no', this.userName, says(asked)));
     }
     if (mine.some((c) => c.key === 'figure' || c.key === 'scheme')) {
-      lines.push(t.lookNow(this.bodyText(this.currentPack())));
+      const figure = this.cfg.skin.figure ?? COO;
+      if (!await this.figureOnScreen(ctx?.signal)) lines.push(t.figureNotOn(modelName(packs.find((p) => p.id === figure)?.manifest.name, figure, this.language)));
+      lines.push(t.lookNow(this.bodyText()));
       const note = this.vocabNote();
       if (note) lines.push(note);
     }
@@ -2535,7 +2647,7 @@ export class DesktopPetWorld implements World {
     if (typeof portrait === 'string') return { text: t.selfNot(portrait, PORTRAIT_TIMEOUT_MS / 1000), failed: true };
     const { png, width, height } = portrait;
     return {
-      text: t.selfSeen(width, height, this.bodyText(this.currentPack())),
+      text: t.selfSeen(width, height, this.bodyText()),
       blobs: [{ bytes: png, mime: 'image/png', name: 'self.png', fallbackText: t.selfFallback(width, height) }],
     };
   }
@@ -2552,7 +2664,7 @@ export class DesktopPetWorld implements World {
       'pet.vocab': vocabTable(this.vocab(), language),
       'pet.moves': moveTable(this.moves(), language),
       'pet.voice': this.cfg.asr.enabled ? t.on : t.off,
-      'pet.body': this.bodyText(this.currentPack()),
+      'pet.body': this.bodyText(),
       'pet.dress': dressTable(this.packs(), language),
       'pet.self': this.selfText(),
       'pet.chat': this.opts.controls?.openChat ? t.chatPage(user) : '',
@@ -2599,7 +2711,7 @@ export class DesktopPetWorld implements World {
     return {
       label: c.label,
       lamps,
-      panels: desktopPetPanelDecls(language),
+      panels: desktopPetPanelDecls(language, this.notices !== null),
       invoke: (panel, method, args) => this.invoke(panel, method, args),
       stream: (panel, socket) => {
         // `chat` has no panel: the embedding app draws its chat page from this stream
@@ -2726,6 +2838,7 @@ export class DesktopPetWorld implements World {
         }
       }
     }
+    if (panel === 'alarms' && this.notices) return this.notices.invoke(method, args);
     throw new Error(this.ui.console.unknownMethod(`${panel}.${method}`));
   }
 
@@ -2748,7 +2861,7 @@ export class DesktopPetWorld implements World {
       /** The connected pet page is the window's, not a browser page standing in for it. */
       inWindow: this.server.petInWindow,
       /** The pet window is connected and shown (hidden from its menu or the tray, it stays connected). */
-      onDesktop: this.server.petInWindow && !this.petHidden,
+      onDesktop: this.onDesktop,
       url: this.server.port ? this.petUrl : null,
       dressUrl: this.server.port ? `${this.server.origin}/dress` : null,
       /** The OBS overlay page while `window.exportOverlay` is on. */

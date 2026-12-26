@@ -7,11 +7,13 @@
  * - `/dress`: the dressing page; changes go through `POST /api/skin` and `POST /api/prefs`, and the saved
  *   looks are read at `GET /api/looks` and written whole through `POST /api/looks`.
  * - `POST /api/speech` (`{ text }`): the syllables the pet page's speech plays for a bubble's text (src/speech).
- * - `/api/figures`: the figure packs (src/packs.ts) the pages may load, Coo's first, each with whether it
- *   can be uninstalled (`removable`); `/packs/<id>/…`: an installed pack's files (a built-in one is under
- *   `/web/`). `/api/figures/status`: the installed packs that did not load and why, and whether packs can be
- *   imported here; `POST /api/figures/import` (a zip, or the page's framing of folders), `…/import/install`
- *   and `…/import/cancel` import them, `POST /api/figures/remove` (`{ id }`) uninstalls one (src/pack-import.ts).
+ * - `/api/figures`: the figure packs (src/packs.ts) the pages may load, Coo's first, each with where it
+ *   came from and whether it can be uninstalled (`source`, `removable`); `/api/figures/info?id=`: all one tells
+ *   the bot, for the person to read (src/pack-info.ts); `/packs/<id>/…`: an installed pack's files (a built-in one is under
+ *   `/web/`). `/api/figures/status`: the installed packs that did not load, why and what they look like (their
+ *   pictures at `/api/figures/unloaded?dir=`), and whether packs can be imported here; `POST /api/figures/import` (a zip, or the page's framing of folders), `…/import/install`
+ *   and `…/import/cancel` import them, `POST /api/figures/remove` (`{ id }`) uninstalls one
+ *   (src/pack-import.ts).
  * - `/figure-frame?pack=<id>`: the sandbox a pack's code runs in. Its own CSP sandboxes it (an opaque
  *   origin) and lets it connect only to `/packs/<id>/` of an installed pack, nowhere for any other id;
  *   scripts and images come from this server only. Files
@@ -30,12 +32,14 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { basename, extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { languageTag, type Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
-import { packFile, type FigurePack, type PackProblem } from './packs.ts';
+import { MANIFEST_FILE, glimpse, packFile, type FigurePack, type PackProblem } from './packs.ts';
+import type { PackInfo } from './pack-info.ts';
 import { BUNDLE_TYPE, IMPORT_LARGE, PACK_DEPTH, filesFromBundle, filesFromZip, type PackImporter } from './pack-import.ts';
 import { petText, type PetText } from './i18n/index.ts';
 import type { SpeechUnit } from './speech/index.ts';
@@ -82,10 +86,15 @@ export interface PetServerOptions {
   /** The saved looks, and the list a dressing page writes back whole. */
   looks(): unknown[];
   onLooks(looks: unknown): void;
-  /** The figure packs, looked up again for each request. */
+  /** A scan of the figure packs. The server asks for one per listing, and when a pack it is asked for is not where the last scan found it. */
   packs?(): FigurePack[];
   /** What was wrong in the pack directories, looked up again for each request. */
   packProblems?(): PackProblem[];
+  /** Whether the person can uninstall `pack` here, and doing it. */
+  removable?(pack: FigurePack): boolean;
+  removePack?(id: string): Promise<{ removed: string } | { error: string }>;
+  /** What an installed pack holds, for the dressing page's details (src/pack-info.ts). */
+  packInfo?(id: string): PackInfo | null;
   /** Installs packs the dressing page sends; without it the page offers no import. */
   importer?: PackImporter;
   /** The app language, stamped on each page's `<html lang>` as it is served; the page loads its text in it. `zh` when absent. */
@@ -112,6 +121,8 @@ export class PetServer {
   private overlayTold: boolean | null = null;
   private boundPort = 0;
   private readonly windowKey = randomUUID();
+  /** The installed packs by id as last scanned. */
+  private installed = new Map<string, FigurePack>();
 
   constructor(private readonly opts: PetServerOptions) {}
 
@@ -302,41 +313,72 @@ export class PetServer {
     this.syncOverlay();
   }
 
+  /** Scans the packs and keeps the installed ones for `installedPack`. */
+  private scanPacks(): FigurePack[] {
+    const packs = this.opts.packs?.() ?? [];
+    this.installed = new Map(packs.filter((p) => !p.builtin).map((p) => [p.id, p]));
+    return packs;
+  }
+
+  /** The installed pack `id`, scanning again when it is not known or its folder is no longer there. */
+  private installedPack(id: string): FigurePack | undefined {
+    const known = this.installed.get(id);
+    if (known && existsSync(join(known.dir, MANIFEST_FILE))) return known;
+    this.scanPacks();
+    return this.installed.get(id);
+  }
+
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!this.allowed(req, req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(421).end(); return; }
     const url = new URL(req.url ?? '/', 'http://x');
     const path = url.pathname;
     if (req.method === 'GET' && path === '/api/figures') {
-      const importer = this.opts.importer;
-      return json(res, 200, (this.opts.packs?.() ?? []).map((pack) => {
+      return json(res, 200, this.scanPacks().map((pack) => {
         const { id, base, manifest: m } = pack;
         return {
           id, base, name: m.name, thumb: m.thumb ?? null, entry: m.entry, export: m.export, model: m.model ?? null, axes: m.axes, presets: m.presets,
           vocab: m.vocab.map(({ id: w, kind, seconds, lasting }) => ({ id: w, kind, seconds, ...(lasting ? { lasting } : {}) })), sounds: m.sounds, can: m.can, needs: m.needs,
           voice: m.voice, effects: m.effects, intrinsicScale: m.intrinsicScale, bubble: m.bubble ?? null,
-          removable: importer?.removable(pack) ?? false,
+          source: pack.builtin ? 'builtin' : 'imported', version: m.version, author: m.author ?? null, summary: m.summary ?? null,
+          removable: this.opts.removable?.(pack) ?? false,
         };
       }));
     }
     if (req.method === 'GET' && path === '/api/figures/status') {
+      const packs = this.opts.packs?.() ?? [];
       return json(res, 200, {
         importable: !!this.opts.importer, large: IMPORT_LARGE, depth: PACK_DEPTH,
-        problems: (this.opts.packProblems?.() ?? []).filter((p) => !p.loaded).map((p) => ({ dir: basename(p.dir), reason: p.reason })),
+        problems: (this.opts.packProblems?.() ?? []).filter((p) => !p.loaded).map((p) => {
+          const dir = basename(p.dir), ran = packs.find((one) => one.dir === p.dir);
+          if (ran) return { dir, reason: p.reason, pack: ran.id };
+          const { name, author, thumb } = glimpse(p.dir);
+          return { dir, reason: p.reason, source: 'imported', name: name ?? null, author: author ?? null, thumb: thumb ? `/api/figures/unloaded?${new URLSearchParams({ dir })}` : null };
+        }),
       });
     }
+    if (req.method === 'GET' && path === '/api/figures/unloaded') {
+      const dir = url.searchParams.get('dir'), found = (this.opts.packProblems?.() ?? []).find((p) => !p.loaded && basename(p.dir) === dir);
+      const thumb = found && glimpse(found.dir).thumb, full = thumb ? packFile(found, thumb) : null;
+      if (!full || !MIME[extname(full)]?.startsWith('image/')) { res.writeHead(404).end(); return; }
+      return this.sendFile(res, full, PACK_CSP);
+    }
     if (req.method === 'POST' && path.startsWith('/api/figures/import') && this.opts.importer) return this.importRequest(req, res, path, this.opts.importer);
-    if (req.method === 'POST' && path === '/api/figures/remove' && this.opts.importer) {
+    if (req.method === 'POST' && path === '/api/figures/remove' && this.opts.removePack) {
       const msg = parse(await readBody(req) ?? '');
       if (typeof msg?.id !== 'string') return json(res, 400, { error: 'bad json' });
-      const out = await this.opts.importer.remove(msg.id);
+      const out = await this.opts.removePack(msg.id);
       return json(res, 'error' in out ? 400 : 200, out);
+    }
+    if (req.method === 'GET' && path === '/api/figures/info') {
+      const info = this.opts.packInfo?.(url.searchParams.get('id') ?? '');
+      return info ? json(res, 200, info) : json(res, 404, { error: this.t.removing.notInstalled(url.searchParams.get('id') ?? '') });
     }
     if (req.method === 'GET' && path === '/figure-frame') {
       const self = `http://${req.headers.host}`;
       // an installed pack (`?pack=<id>`) may fetch its own folder, which never redirects (a CSP path stops holding after
       // a redirect); a built-in pack, an unknown id or none connects nowhere
       const id = url.searchParams.get('pack');
-      const own = id && (this.opts.packs?.() ?? []).some((p) => p.id === id && !p.builtin) ? `${self}/packs/${id}/` : "'none'";
+      const own = id && this.installedPack(id) ? `${self}/packs/${id}/` : "'none'";
       return this.sendFile(res, join(this.opts.webDir, 'figure-frame.html'), [
         'sandbox allow-scripts', "default-src 'none'", `script-src ${self}`, `img-src ${self} data: blob:`, "style-src 'unsafe-inline'", `connect-src ${own}`,
         // the pet page holds it, and the console that shows the pet page in its own frames (another local port) is an ancestor too
@@ -345,7 +387,7 @@ export class PetServer {
     }
     if (req.method === 'GET' && path.startsWith('/packs/')) {
       const [, , id, ...rest] = path.split('/');
-      const pack = (this.opts.packs?.() ?? []).find((p) => p.id === id && !p.builtin);
+      const pack = this.installedPack(id!);
       const full = pack ? packFile(pack, decodeURIComponent(rest.join('/'))) : null;
       if (!full) { res.writeHead(404).end(); return; }
       return this.sendFile(res, full, PACK_CSP, req.headers.origin === 'null');

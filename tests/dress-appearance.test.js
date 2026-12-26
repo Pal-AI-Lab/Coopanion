@@ -3,41 +3,51 @@ import { JSDOM } from 'jsdom';
 import { bindAppearance } from '../packages/cortico-world-desktop-pet/web/appearance.js';
 
 function fixture(referrer = 'http://127.0.0.1:17788/') {
-  const dom = new JSDOM('<html data-theme="dark"></html>', { url: 'http://127.0.0.1:7797/dress?appearance=light', ...(referrer ? { referrer } : {}) });
+  const dom = new JSDOM('<html data-theme="dark"></html>', { url: 'http://127.0.0.1:7797/dress', ...(referrer ? { referrer } : {}) });
   const { window: win } = dom;
-  const dispose = bindAppearance(win.document, win);
-  const send = (origin, mode, source = win.parent, accent) => win.dispatchEvent(new win.MessageEvent('message', { origin, source, data: { type: 'companion:appearance', mode, accent } }));
-  return { dom, win, dispose, send };
+  const colour = (name) => win.document.documentElement.style.getPropertyValue(`--host-${name}`);
+  let turned = 0;
+  const dispose = bindAppearance(win.document, win, () => { turned++; });
+  const send = (origin, accent, source = win.parent, mode, colours) => win.dispatchEvent(new win.MessageEvent('message', { origin, source, data: { type: 'companion:appearance', accent, mode, colours } }));
+  return { dom, dispose, send, accent: () => colour('accent'), colour, mode: () => win.document.documentElement.dataset.window, turned: () => turned };
 }
 
 describe('embedded dressing appearance', () => {
-  it('follows the console without changing the pet palette, and removes its listener', () => {
-    const { dom, win, dispose, send } = fixture();
-    expect(win.document.documentElement.dataset.uiTheme).toBe('light');
-    send('http://127.0.0.1:17788', 'dark');
-    expect(win.document.documentElement.dataset.uiTheme).toBe('dark');
-    send('http://127.0.0.1:17788', 'light');
-    expect(win.document.documentElement.dataset.theme).toBe('dark');
-    send('http://127.0.0.1:17788', 'light', win.parent, '#d97757');
-    send('http://127.0.0.1:17788', 'light', win.parent, 'red;background:url(x)');
-    expect(win.document.documentElement.style.getPropertyValue('--host-accent')).toBe('#d97757');
-    dispose(); send('http://127.0.0.1:17788', 'dark');
-    expect(win.document.documentElement.dataset.uiTheme).toBe('light');
+  it('takes the accent of the settings window, a colour only, until it is disposed of', () => {
+    const { dom, dispose, send, accent } = fixture();
+    send('http://127.0.0.1:17788', '#d97757');
+    send('http://127.0.0.1:17788', 'red;background:url(x)');
+    expect(accent()).toBe('#d97757');
+    dispose();
+    send('http://127.0.0.1:17788', '#112233');
+    expect(accent()).toBe('#d97757');
     dom.window.close();
   });
-  it('rejects other origins, ports, sources and invalid appearance values', () => {
-    const { dom, win, send } = fixture();
-    send('http://evil.test', 'dark');
-    send('http://127.0.0.1:9999', 'dark');
-    send('http://127.0.0.1:17788', 'dark', null);
-    send('http://127.0.0.1:17788', 'invalid');
-    expect(win.document.documentElement.dataset.uiTheme).toBe('light');
+  it('takes the light or dark of the settings window beside the pet\'s own, and says when it turned', () => {
+    const { dom, send, mode, turned } = fixture();
+    for (const said of ['light', 'light', 'sepia', undefined]) send('http://127.0.0.1:17788', '#d97757', dom.window.parent, said);
+    expect([mode(), turned()]).toEqual(['light', 1]);
+    send('http://127.0.0.1:17788', '#d97757', dom.window.parent, 'dark');
+    expect([mode(), turned()]).toEqual(['dark', 2]);
+    expect(dom.window.document.documentElement.dataset.theme).toBe('dark');
     dom.window.close();
   });
-  it('does not accept theme messages without an embedding console referrer', () => {
-    const { dom, win, send } = fixture('');
-    send('http://127.0.0.1:17788', 'dark');
-    expect(win.document.documentElement.dataset.uiTheme).toBe('light');
+  it('takes the window\'s other colours by name, and nothing that is no colour or that it does not know', () => {
+    const { dom, send, colour } = fixture();
+    send('http://127.0.0.1:17788', '#d97757', dom.window.parent, 'light', { surface: '#ffffff', text: 'red;x:y', bg: '#000000' });
+    expect(['accent', 'surface', 'text', 'bg'].map(colour)).toEqual(['#d97757', '#ffffff', '', '']);
     dom.window.close();
+  });
+  it('rejects other origins, ports and sources, and any without a settings window around it', () => {
+    const { dom, send, accent } = fixture();
+    send('http://evil.test', '#112233');
+    send('http://127.0.0.1:9999', '#112233');
+    send('http://127.0.0.1:17788', '#112233', null);
+    expect(accent()).toBe('');
+    dom.window.close();
+    const alone = fixture('');
+    alone.send('http://127.0.0.1:17788', '#112233');
+    expect(alone.accent()).toBe('');
+    alone.dom.window.close();
   });
 });
