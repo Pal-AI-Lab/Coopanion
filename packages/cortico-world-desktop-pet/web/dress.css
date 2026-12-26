@@ -291,10 +291,11 @@ html.is-list-dragging, html.is-list-dragging *{cursor:none !important; user-sele
 .search{flex:1 1 140px; min-width:0; max-width:220px; min-height:34px; font:inherit; font-size:var(--t-text); line-height:1.4; padding:6px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text)}
 /* one figure: a small picture, and all that is known of its package beside it */
 .figure-detail{display:grid; grid-template-columns:67px minmax(0, 1fr); gap:16px; align-items:start; user-select:text; -webkit-user-select:text}
-/* clear of .pop-close */
-.figure-detail-title{display:flex; align-items:flex-start; gap:8px; padding-right:36px}
+/* its buttons stand in a row with .pop-close: as large, and as far from its circle as from each other */
+.figure-detail-title{display:flex; align-items:flex-start; gap:8px; padding-right:34px}
 .figure-detail h2{flex:1; min-width:0; margin:0 0 2px; font-size:var(--t-title); line-height:24px; font-weight:600; overflow-wrap:anywhere}
-.figure-detail-acts{flex:none; display:flex; gap:2px}
+.figure-detail-acts{flex:none; display:flex; margin-block:-2px}
+.figure-detail-acts > .tile-act{width:28px; height:28px}
 .figure-detail-acts > .tile-act:hover{background:color-mix(in srgb, currentColor 9%, transparent)}
 .figure-detail-summary{margin:8px 0 0; font-size:var(--t-text); line-height:1.6; overflow-wrap:anywhere}
 .facts{display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:4px 18px; margin:10px 0 0; font-size:var(--t-small); line-height:1.55}
