@@ -158,29 +158,25 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     pickCover.type = 'button';
     pickCover.title = S.changeCover;
     pickCover.setAttribute('aria-label', S.changeCover);
-    pickCover.append(icon(doc, 'pencil'));
+    pickCover.append(icon(doc, 'image'));
     pickCover.addEventListener('click', () => file.click(), { signal });
 
     const group = (g: Picked) => {
-      const { min, max } = TAG_LIMITS[g], box = ui.h('fieldset', 'fieldrow ws-pick'), row = ui.h('div', 'world-catalog-categories');
+      const one = TAG_LIMITS[g].max === 1, box = ui.h('fieldset', 'fieldrow ws-pick'), row = ui.h('div', 'world-catalog-categories');
       const buttons = WORKSHOP_TAGS[g].map((tag) => {
         const b = ui.h('button', 'btn', S.tags[tag]);
         b.type = 'button';
         b.addEventListener('click', () => {
-          const others = tagsIn(g, [...tags]).filter((t) => t !== tag);
-          if (tags.has(tag)) { if (min === 1 && max === 1) return; tags.delete(tag); }
-          else { if (max === 1) for (const t of others) tags.delete(t); else if (others.length >= max) return; tags.add(tag); }
+          if (one) for (const t of tagsIn(g, [...tags])) tags.delete(t);
+          if (!one && tags.has(tag)) tags.delete(tag); else tags.add(tag);
           draw(); check(); edited();
         }, { signal });
         return { b, tag };
       });
-      const draw = () => {
-        const full = max > 1 && tagsIn(g, [...tags]).length >= max;
-        for (const { b, tag } of buttons) { b.setAttribute('aria-pressed', String(tags.has(tag))); b.disabled = full && !tags.has(tag); b.title = b.disabled ? S.pickTags(min, max) : ''; }
-      };
+      const draw = () => { for (const { b, tag } of buttons) b.setAttribute('aria-pressed', String(tags.has(tag))); };
       draw();
       row.append(...buttons.map(({ b }) => b));
-      box.append(ui.h('legend', 'fieldlabel', `${S.groups[g]} · ${S.pickTags(min, max)}`), row);
+      box.append(ui.h('legend', 'fieldlabel', S.groups[g]), row);
       return box;
     };
 
@@ -190,10 +186,10 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
       const box = ui.h('fieldset', 'fieldrow ws-pick'), row = ui.h('div', 'world-catalog-categories');
       row.append(...tagsIn('feature', features).map((tag) => {
         const b = ui.h('button', 'btn is-fixed', S.tags[tag]);
-        b.type = 'button'; b.disabled = true; b.setAttribute('aria-pressed', 'true');
+        b.type = 'button'; b.disabled = true; b.title = S.autoTags; b.setAttribute('aria-pressed', 'true');
         return b;
       }));
-      box.append(ui.h('legend', 'fieldlabel', `${S.groups.feature} · ${S.autoTags}`), row);
+      box.append(ui.h('legend', 'fieldlabel', S.groups.feature), row);
       return box;
     };
 

@@ -103,10 +103,9 @@ const zh = {
   readSize: (of: string) => `下载并查看（${of}）`,
   needsAgreement: (name: string) => `“${name}”已上传。接受 Steam 创意工坊协议以后，别人才能看到它。`,
   uploadFailed: (name: string) => `“${name}”没有发布成功。`,
-  pickTags: (min: number, max: number) => (max === 1 ? '选 1 个' : min ? `选 ${min}–${max} 个` : `最多 ${max} 个，可不选`),
   lacks: (what: string[]) => `还需要：${what.join('、')}`,
   updateTitle: (name: string) => `更新“${name}”`,
-  autoTags: '自动加上，不能取消',
+  autoTags: '从形象包中自动获取',
 };
 
 export const en: typeof zh = {
@@ -201,10 +200,9 @@ export const en: typeof zh = {
   readSize: (of: string) => `Download and read (${of})`,
   needsAgreement: (name: string) => `“${name}” is uploaded. Others can see it once you accept the Steam Workshop agreement.`,
   uploadFailed: (name: string) => `“${name}” was not published.`,
-  pickTags: (min: number, max: number) => (max === 1 ? 'pick 1' : min ? `pick ${min}–${max}` : `up to ${max}, optional`),
   lacks: (what: string[]) => `Still needed: ${what.join(', ')}`,
   updateTitle: (name: string) => `Update “${name}”`,
-  autoTags: 'added for you, cannot be removed',
+  autoTags: 'Taken from the figure pack automatically',
 };
 
 export const S = pick({

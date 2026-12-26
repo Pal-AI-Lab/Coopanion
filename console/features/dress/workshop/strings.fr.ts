@@ -93,8 +93,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `Télécharger et lire (${of})`,
   needsAgreement: (name: string) => `« ${name} » est envoyée. Les autres la verront quand vous aurez accepté l'accord du Workshop Steam.`,
   uploadFailed: (name: string) => `« ${name} » n'a pas été publiée.`,
-  pickTags: (min: number, max: number) => (max === 1 ? '1 au choix' : min ? `${min} à ${max}` : `${max} au plus, facultatif`),
   lacks: (what: string[]) => `Il manque : ${what.join(', ')}`,
   updateTitle: (name: string) => `Mettre à jour « ${name} »`,
-  autoTags: 'ajoutées d’office, non modifiables',
+  autoTags: 'Tirée automatiquement du pack',
 };

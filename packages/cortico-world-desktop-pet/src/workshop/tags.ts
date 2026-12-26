@@ -16,12 +16,15 @@ export type TagGroup = keyof typeof WORKSHOP_TAGS;
 export type WorkshopTag = typeof WORKSHOP_TAGS[TagGroup][number];
 export const TAG_GROUPS = Object.keys(WORKSHOP_TAGS) as TagGroup[];
 
-/** How many tags of each group an item takes. `feature` is worked out from the manifest and never picked. */
+/**
+ * How many tags of each group an item takes: at least one of what people look for by, and one rating. `feature` is worked
+ * out from the manifest and never picked. Steam keeps 1024 characters of tags for an item, more than the whole table has.
+ */
 export const TAG_LIMITS: Record<Exclude<TagGroup, 'feature'>, { min: number; max: number }> = {
-  character: { min: 1, max: 2 },
-  style: { min: 1, max: 2 },
-  source: { min: 1, max: 1 },
-  theme: { min: 0, max: 3 },
+  character: { min: 1, max: Infinity },
+  style: { min: 1, max: Infinity },
+  source: { min: 1, max: Infinity },
+  theme: { min: 0, max: Infinity },
   rating: { min: 1, max: 1 },
 };
 

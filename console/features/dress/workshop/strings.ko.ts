@@ -93,8 +93,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `다운로드하여 보기(${of})`,
   needsAgreement: (name: string) => `‘${name}’ 업로드됨. Steam 창작마당 약관에 동의해야 다른 사람에게 보입니다.`,
   uploadFailed: (name: string) => `‘${name}’ 게시에 실패했습니다.`,
-  pickTags: (min: number, max: number) => (max === 1 ? '1개 선택' : min ? `${min}~${max}개 선택` : `최대 ${max}개, 선택 사항`),
   lacks: (what: string[]) => `더 필요한 항목: ${what.join(', ')}`,
   updateTitle: (name: string) => `‘${name}’ 업데이트`,
-  autoTags: '자동으로 붙으며 뺄 수 없음',
+  autoTags: '캐릭터 팩에서 자동으로 가져옴',
 };

@@ -93,8 +93,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `ダウンロードして見る（${of}）`,
   needsAgreement: (name: string) => `「${name}」をアップロードしました。Steam ワークショップの規約に同意すると、ほかの人にも表示されます。`,
   uploadFailed: (name: string) => `「${name}」を公開できませんでした。`,
-  pickTags: (min: number, max: number) => (max === 1 ? '1 つ選択' : min ? `${min}～${max} つ選択` : `${max} つまで、省略可`),
   lacks: (what: string[]) => `あと必要なもの：${what.join('、')}`,
   updateTitle: (name: string) => `「${name}」を更新`,
-  autoTags: '自動で付き、外せません',
+  autoTags: 'パックから自動で取得',
 };

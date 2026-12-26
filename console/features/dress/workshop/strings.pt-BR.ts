@@ -93,8 +93,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `Baixar e ler (${of})`,
   needsAgreement: (name: string) => `“${name}” foi enviada. Os outros só poderão vê-la depois que você aceitar o contrato da Oficina Steam.`,
   uploadFailed: (name: string) => `“${name}” não foi publicada.`,
-  pickTags: (min: number, max: number) => (max === 1 ? 'escolha 1' : min ? `escolha de ${min} a ${max}` : `até ${max}, opcional`),
   lacks: (what: string[]) => `Ainda falta: ${what.join(', ')}`,
   updateTitle: (name: string) => `Atualizar “${name}”`,
-  autoTags: 'adicionadas automaticamente, fixas',
+  autoTags: 'Obtida automaticamente do pacote',
 };

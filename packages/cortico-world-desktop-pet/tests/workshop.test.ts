@@ -13,7 +13,7 @@ const manifest = {
   manifest: 2, api: 2, id: 'robot', name: { zh: '机器人', en: 'Robot' }, about: { zh: '一个机器人', en: 'A robot' }, entry: 'figure.js', export: 'createBody', presets: [],
   axes: [{ id: 'tone', name: { zh: '色调' }, kind: 'color', options: [{ id: 'day', name: { zh: '白天' } }, { id: 'night', name: { zh: '夜晚' } }] }],
   vocab: [{ id: 'beep', kind: 'motion', names: { zh: ['哔'], en: ['chirp'] }, about: { zh: '亮一下灯', en: 'Flashes its lamp' }, seconds: 1 }],
-  tags: { character: ['Robot', 'Nonsense'], style: 'Pixel', source: ['Original', 'Game'], rating: ['Everyone'] },
+  tags: { character: ['Robot', 'Nonsense'], style: 'Pixel', source: ['Original', 'Game'], rating: ['Everyone', 'Mature'] },
 };
 const read = (raw: object): FigureManifest => {
   const dir = mkdtempSync(join(tmpdir(), 'pack-'));
@@ -65,7 +65,7 @@ const service = (shop: Shop, more: { roots?: string[]; stateFile?: string; worn?
 
 describe('what a manifest says for the Workshop', () => {
   it('keeps the tags of the table, as many as a group takes, and drops the rest', () => {
-    expect(read(manifest).tags).toEqual({ character: ['Robot'], style: ['Pixel'], source: ['Original'], rating: ['Everyone'] });
+    expect(read(manifest).tags).toEqual({ character: ['Robot'], style: ['Pixel'], source: ['Original', 'Game'], rating: ['Everyone'] });
   });
 
   it('loads a pack whose listing is wrong, without that part', () => {
@@ -250,7 +250,7 @@ describe('publishing a pack', () => {
     await s.subscribe('11');
     const [pack, ...more] = await s.publishable();
     expect(more).toEqual([]);
-    expect(pack).toMatchObject({ id: 'robot', title: 'Robot', tags: ['Robot', 'Pixel', 'Original', 'Everyone'], features: ['Colours'], cover: null });
+    expect(pack).toMatchObject({ id: 'robot', title: 'Robot', tags: ['Robot', 'Pixel', 'Original', 'Game', 'Everyone'], features: ['Colours'], cover: null });
     expect(pack!.description).toBe('It beeps\n\nMetropolis / 大都会');
     expect(shop.published).toEqual([]);
   });
