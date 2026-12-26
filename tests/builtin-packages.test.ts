@@ -24,7 +24,8 @@ let tmp: string;
 let count = 0;
 
 beforeAll(() => { tmp = mkdtempSync(join(tmpdir(), 'coo-builtin-')); });
-afterAll(() => { rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); });
+// a busy Windows runner takes longer than the 10 s default to delete the pnpm stores
+afterAll(() => { rmSync(tmp, { recursive: true, force: true, maxRetries: 3 }); }, 60_000);
 
 /** An extensions directory and the environment pnpm runs in for it. */
 function sandbox(): { dir: string; env: NodeJS.ProcessEnv; logs: string[]; log: (line: string) => void } {

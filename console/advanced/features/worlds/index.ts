@@ -15,7 +15,7 @@ import type { FeatureContext, FrameworkFeature } from '../feature.ts';
 import { mountExtensionContent, iconUrl, removalBlockReason, type ExtensionView, type ExtensionController } from '../extensions/index.ts';
 import { S as E } from '../extensions/strings.ts';
 import { worldLibrary, needsRestart, updatePending, type WorldLibraryItem } from './library.ts';
-import { addGroup, arrangeLayout, forgetItem, groupToken, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
+import { addGroup, arrangeLayout, forgetItem, groupToken, layoutKeys, layoutOf, moveGroup, moveItem, readLegacyLayout, removeGroup, LAYOUT_FILE_NAME, LAYOUT_VERSION, type WorldGroup, type WorldLayout } from './groups.ts';
 import { downloadJson } from '../../../base/download.ts';
 import { S } from './strings.ts';
 import { S as UI } from '../../../base/ui/strings.ts';
@@ -70,6 +70,9 @@ export interface WorldView {
 function errText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
+
+/** Sent on the window when an uninstall ends after its page was left; an open World page takes it by cancelling it. */
+const REMOVED_EVENT = 'coopanion:world-extension-removed';
 
 function isAbort(err: unknown): boolean {
   return (err as { name?: unknown } | null)?.name === 'AbortError';
@@ -163,8 +166,9 @@ export function mountWorlds(ctx: FeatureContext): void {
   groupMenu.append(exportItem, menuItem('folder-open', S.importGroups, () => picker.click()));
   doc.body.append(groupMenu); lifecycle.add(() => groupMenu.remove());
   function openGroupMenu() {
-    // A layout that could not be read has nothing to export; importing one replaces it.
-    exportItem.disabled = savedText === undefined;
+    // A layout that could not be read has nothing to export; importing one replaces it. Without both
+    // lists, what is installed is unknown.
+    exportItem.disabled = savedText === undefined || !worldsReady || !extensionsListed || listErrors.has('worlds') || listErrors.has('extensions');
     groupMenu.hidden = false; menuButton.setAttribute('aria-expanded', 'true');
     const at = menuButton.getBoundingClientRect();
     groupMenu.style.left = `${Math.max(8, at.right - groupMenu.offsetWidth)}px`; groupMenu.style.top = `${at.bottom + 6}px`;
@@ -287,7 +291,10 @@ export function mountWorlds(ctx: FeatureContext): void {
     onLoadError: text => { extensionsReady = true; listError('extensions', text); render(); },
     onUpdates: next => { updatable = next; render(); },
     reveal: name => { const item = worldLibrary(worlds, extensions, recent).find(entry => entry.key === name); if (item) reveal(item); },
-    onRemoved: name => { const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1); if (layout) { forgetItem(layout, name); void saveLayout(); } },
+    onRemoved: name => {
+      if (!signal.aborted) forget(name);
+      else if (win.dispatchEvent(new CustomEvent(REMOVED_EVENT, { detail: name, cancelable: true }))) void forgetStored(name);
+    },
     onAdded: (name, from) => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name, from }; railList.scrollTop = 0; },
   });
   function listError(source: 'worlds' | 'extensions', text: string): void {
@@ -833,9 +840,27 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
     void saveLayout();
   }
-  /** Downloads the layout as the deployment stores it. */
+  function forget(name: string): void {
+    const at = recent.indexOf(name); if (at >= 0) recent.splice(at, 1);
+    if (layout) { forgetItem(layout, name); void saveLayout(); }
+  }
+  win.addEventListener(REMOVED_EVENT, event => { event.preventDefault(); forget((event as CustomEvent<string>).detail); void market?.refresh(); }, { signal });
+  /**
+   * Takes an item out of the deployment's layout once this page is gone. The layout is read again:
+   * another page may have changed it since. A failure leaves the item in, with no page to report it on.
+   */
+  async function forgetStored(name: string): Promise<void> {
+    try {
+      const { layout: stored } = await get<{ layout: WorldLayout | null }>('/api/worlds/layout');
+      if (!stored || !layoutKeys(stored).includes(name)) return;
+      forgetItem(stored, name);
+      await post('/api/worlds/layout', stored);
+    } catch { /* No page is left to show it. */ }
+  }
+  const installedKeys = () => new Set(worldLibrary(worlds, extensions, recent).filter(item => item.extension?.state !== 'removed').map(item => item.key));
+  /** Downloads the layout, with the installed extensions only. */
   function exportGroups() {
-    if (layout && savedText !== undefined) downloadJson(doc, LAYOUT_FILE_NAME, { version: LAYOUT_VERSION, ...layout });
+    if (layout && savedText !== undefined) downloadJson(doc, LAYOUT_FILE_NAME, { version: LAYOUT_VERSION, ...layoutOf(layout, installedKeys()) });
   }
   /**
    * Replaces the deployment's layout with the file's, once confirmed. Keys of extensions not installed
@@ -849,8 +874,8 @@ export function mountWorlds(ctx: FeatureContext): void {
       const out = await post<{ layout: WorldLayout }>('/api/worlds/layout', value, { signal });
       if (signal.aborted) return;
       layout = out.layout; savedText = JSON.stringify(out.layout);
-      const installed = new Set(worldLibrary(worlds, extensions, recent).map(item => item.key));
-      const missing = [...layout.top, ...Object.values(layout.groups).flatMap(group => group.items)].filter(key => !key.startsWith('group:') && !installed.has(key)).length;
+      const installed = installedKeys();
+      const missing = layoutKeys(layout).filter(key => !installed.has(key)).length;
       reorder();
       ui.toast(missing ? S.importedMissing(missing) : S.imported, 'ok');
     } catch (error) {
