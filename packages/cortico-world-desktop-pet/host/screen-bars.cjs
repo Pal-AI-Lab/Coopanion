@@ -3,11 +3,12 @@
  * no room for: on Windows a taskbar (or another app bar) set to hide itself, on macOS the Dock set to hide itself.
  * `coverArea` is the part of a display the pet window covers around them.
  *
- * `createScreenBars({ screen, systemPreferences })` returns null where no such bar can be read (Linux, or koffi not
+ * `createScreenBars({ screen, systemPreferences, log })` returns null where no such bar can be read (Linux, or koffi not
  * loading), else `{ on(display), watch(cb) }`: the bars on that display's edges as `{ left, top, right, bottom }`,
  * each absent or `{ size, reach }`. `size`: the DIP the bar covers from its edge once out. `reach()`: the DIP it covers now,
  * 0 while hidden. `watch(cb)`: `cb` is called when the bars may have changed without the
  * work area changing (Explorer or the Dock restarted, the Dock's settings changed), for the window to be placed again.
+ * `log(line)`: Windows, a bar that is kept off by the gap alone (`windowsBar`), once for each.
  */
 const EDGES = ['left', 'top', 'right', 'bottom'];
 
@@ -52,6 +53,17 @@ function coverArea(d, overTaskbar, bars, platform = process.platform) {
   return { x: left, y: top, width: right - left, height: bottom - top + below, below, rise, barTop: bar ? b.y + b.height - bar.size : null };
 }
 
+/** The window classes of Explorer's taskbars: the primary display's, and the others'. */
+const TASKBARS = ['Shell_TrayWnd', 'Shell_SecondaryTrayWnd'];
+
+/**
+ * What `on` gives for a hiding bar whose window is of class `name` and `size` DIP deep, on a display `across` DIP deep
+ * that way. The window of another program's bar may be far larger than what it draws, and Windows lets a taskbar take
+ * half the display at most: such a bar is kept off by AUTOHIDE_TASKBAR_GAP and not followed.
+ */
+const windowsBar = (name, size, across, reach) =>
+  (TASKBARS.includes(name) && size <= across / 2 ? { size, reach } : { size: AUTOHIDE_TASKBAR_GAP, reach: () => 0 });
+
 /**
  * Windows: the app bars that hide themselves, by ABM_GETAUTOHIDEBAREX for each edge of the display's monitor. Their
  * places are measured in the monitor's own pixels: a hidden bar lies almost wholly off it, maybe on a neighbour with
@@ -60,7 +72,7 @@ function coverArea(d, overTaskbar, bars, platform = process.platform) {
  * while `reach()` finds its window gone it is 0, and the edge is asked again every RELOOK_MS until a bar with a
  * window is there; then the watcher is called.
  */
-function windowsBars(screen) {
+function windowsBars(screen, log) {
   /** Milliseconds between the searches for a bar's new window while the last one is gone. Each is a message to Explorer, and `reach()` is read every 15 ms. */
   const RELOOK_MS = 500;
   const koffi = require('koffi');
@@ -69,11 +81,19 @@ function windowsBars(screen) {
   const APPBARDATA = koffi.struct('PetAppBarData', { cbSize: 'uint32_t', hWnd: 'void *', uCallbackMessage: 'uint32_t', uEdge: 'uint32_t', rc: RECT, lParam: 'intptr_t' });
   const SHAppBarMessage = shell32.func('uintptr_t __stdcall SHAppBarMessage(uint32_t msg, _Inout_ PetAppBarData *data)');
   const GetWindowRect = user32.func('int __stdcall GetWindowRect(uintptr_t hwnd, _Out_ PetBarRect *rect)');
+  const GetClassNameW = user32.func('int __stdcall GetClassNameW(uintptr_t hwnd, _Out_ uint16_t *name, int max)');
   const ABM_GETAUTOHIDEBAREX = 11;
+  /** The most characters a window class name has, with its end. */
+  const CLASS_MAX = 257;
+  const classOf = (hwnd) => {
+    const name = Buffer.alloc(CLASS_MAX * 2), length = GetClassNameW(hwnd, name, CLASS_MAX);
+    return name.toString('utf16le', 0, length * 2);
+  };
   const rectOf = (hwnd) => { const r = {}; return GetWindowRect(hwnd, r) ? r : null; };
   /** The window of the bar that hides on edge `i` of the monitor whose pixel rect is `m`, 0 for none. */
   const barOn = (m, i) => SHAppBarMessage(ABM_GETAUTOHIDEBAREX, { cbSize: koffi.sizeof(APPBARDATA), hWnd: null, uCallbackMessage: 0, uEdge: i, rc: m, lParam: 0 });
   let changed = () => {}, lookedAt = 0;
+  const logged = new Set();
   return {
     on(d) {
       const px = screen.dipToScreenRect(null, d.bounds), scale = d.scaleFactor;
@@ -84,7 +104,8 @@ function windowsBars(screen) {
       EDGES.forEach((edge, i) => {
         const hwnd = barOn(m, i), r = hwnd ? rectOf(hwnd) : null;
         if (!r) return;
-        const size = (edge === 'left' || edge === 'right' ? r.right - r.left : r.bottom - r.top) / scale;
+        const sideways = edge === 'left' || edge === 'right';
+        const size = (sideways ? r.right - r.left : r.bottom - r.top) / scale, across = sideways ? d.bounds.width : d.bounds.height;
         const reach = () => {
           const now = rectOf(hwnd);
           if (now) return Math.min(size, Math.max(0, depth(now, edge) / scale));
@@ -96,7 +117,9 @@ function windowsBars(screen) {
           }
           return 0;
         };
-        out[edge] = { size, reach };
+        const name = classOf(hwnd), bar = out[edge] = windowsBar(name, size, across, reach);
+        const line = `自动隐藏的栏只留 ${AUTOHIDE_TASKBAR_GAP} DIP：窗口类 ${name}，${edge}，深 ${Math.round(size)}/${across} DIP，缩放 ${scale}`;
+        if (bar.size !== size && !logged.has(line)) { logged.add(line); log(line); }
       });
       return out;
     },
@@ -261,14 +284,14 @@ function macBars(screen, systemPreferences) {
   };
 }
 
-function createScreenBars({ screen, systemPreferences }) {
+function createScreenBars({ screen, systemPreferences, log }) {
   if (process.platform === 'darwin') return macBars(screen, systemPreferences);
   if (process.platform !== 'win32') return null;
   try {
-    return windowsBars(screen);
+    return windowsBars(screen, log);
   } catch {
     return null;
   }
 }
 
-module.exports = { coverArea, createScreenBars, dockNative, AUTOHIDE_TASKBAR_GAP };
+module.exports = { coverArea, createScreenBars, windowsBar, dockNative, AUTOHIDE_TASKBAR_GAP };

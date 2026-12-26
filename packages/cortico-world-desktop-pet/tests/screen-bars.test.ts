@@ -13,8 +13,9 @@ interface Dock {
   state(id: number): { shown: boolean; bounds: Rect } | null;
   settings(): { autohide: boolean; edge: string; tile: number | null };
 }
-const { coverArea, dockNative, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
+const { coverArea, windowsBar, dockNative, AUTOHIDE_TASKBAR_GAP: GAP } = require_('../host/screen-bars.cjs') as {
   coverArea: (d: { bounds: Rect; workArea: Rect }, overTaskbar: boolean, bars: { on(d: unknown): Edges } | null, platform?: string) => Area;
+  windowsBar: (name: string, size: number, across: number, reach: () => number) => Bar;
   dockNative: (domain?: string) => Dock | null;
   AUTOHIDE_TASKBAR_GAP: number;
 };
@@ -62,6 +63,26 @@ describe('coverArea', () => {
     const a = coverArea(d, false, bars({ bottom: { size: 48, reach: () => 48 } }), 'win32');
     expect(rect(a)).toEqual(d.workArea);
     expect(a.rise!()).toBe(0);
+  });
+});
+
+describe('windowsBar', () => {
+  const reach = () => 40;
+
+  it("keeps a taskbar's size and follows it, up to half the display", () => {
+    for (const name of ['Shell_TrayWnd', 'Shell_SecondaryTrayWnd']) {
+      expect(windowsBar(name, 48, 1440, reach)).toEqual({ size: 48, reach });
+      expect(windowsBar(name, 720, 1440, reach)).toEqual({ size: 720, reach });
+    }
+  });
+
+  it("leaves the window its room beside another program's bar and a taskbar deeper than half the display", () => {
+    for (const bar of [windowsBar('Dock', 48, 1440, reach), windowsBar('Dock', 1300, 1440, reach), windowsBar('Shell_TrayWnd', 1300, 1440, reach)]) {
+      expect(rect(coverArea(whole, true, bars({ top: bar }), 'win32'))).toEqual({ ...bounds, y: GAP, height: 1440 - GAP });
+      const bottom = coverArea(whole, true, bars({ bottom: bar }), 'win32');
+      expect(rect(bottom)).toEqual({ ...bounds, height: 1440 - GAP });
+      expect(bottom.rise!()).toBe(0);
+    }
   });
 });
 
