@@ -52,7 +52,6 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 .parts, .pop{transition:opacity var(--motion-base), translate var(--motion-base), visibility var(--motion-base)}
 .is-off > .parts, .is-off > .pop{opacity:0; visibility:hidden; translate:24px 0}
 :where(:root[data-motion="low"]) :is(.podium, .parts, .pop){transition:none}
-/* a pack's picture in place of its body, and the button that loads the body (dress.js showCover) */
 /* the note over the head moves with the body inside the spot */
 .spot .note{position:absolute}
 .stage-tools{position:absolute; z-index:2; top:12px; left:12px; max-width:calc(var(--spot) - 12px); display:flex; flex-wrap:wrap; gap:6px}
