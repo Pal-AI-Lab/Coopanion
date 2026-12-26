@@ -32,6 +32,12 @@
         "effort": "low"
       },
       {
+        "id": "medium",
+        "label": "Thinking · medium",
+        "thinking": true,
+        "effort": "medium"
+      },
+      {
         "id": "high",
         "label": "Thinking · standard",
         "thinking": true,

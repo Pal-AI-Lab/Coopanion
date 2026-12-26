@@ -117,9 +117,16 @@ describe('Coo Pet Provider', () => {
         return bodies.at(-1)!.reasoning;
       };
       expect(await send('deepseek', 'max')).toEqual({ effort: 'max' });
+      expect(await send('openai', 'medium')).toEqual({ effort: 'medium' });
+      expect(await send('qwen', 'medium')).toEqual({ effort: 'medium' });
       expect(await send('qwen', 'high')).toEqual({ effort: 'medium' });
       expect(await send('qwen', 'none')).toEqual({ effort: 'none' });
       expect(await send('kimi', 'none')).toEqual({ effort: 'low' });
+      expect(await send('kimi', 'medium')).toEqual({ effort: 'high' });
+      expect(await send('kimi', 'medium', 'kimi-k3.1-pro')).toEqual({ effort: 'high' });
+      expect(await send('kimi', 'medium', 'kimi-k3.2-flash')).toEqual({ effort: 'medium' });
+      expect(await send('glm', 'medium')).toEqual({ effort: 'high' });
+      expect(await send('glm', 'medium', 'glm-4.6v-flash')).toBeUndefined();
       expect(await send('stepfun', 'max')).toEqual({ effort: 'high' });
       expect(await send('glm', 'high', 'glm-4.6v-flashx')).toBeUndefined();
       expect(await send('openai', 'none')).toEqual({ effort: 'none' });
@@ -189,7 +196,7 @@ describe('Coo Pet Provider', () => {
     }
   });
 
-  it('sends Step Plan over Chat under /step_plan with the thinking level it takes, and reads its reasoning', async () => {
+  it.each([['medium', 'medium'], ['max', 'high']])('sends %s as %s over Step Plan Chat and reads its reasoning', async (effort, expected) => {
     const sent: Array<{ url: string; body: Record<string, unknown> }> = [];
     const reply = { id: 'c', model: 'step-5-preview', choices: [{ index: 0, message: { role: 'assistant', content: 'ok', reasoning_content: '想' }, finish_reason: 'stop' }],
       usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } };
@@ -198,11 +205,11 @@ describe('Coo Pet Provider', () => {
       return new Response(JSON.stringify(reply), { status: 200, headers: { 'content-type': 'application/json' } });
     });
     const v = VENDORS.find((x) => x.id === 'stepfun-plan')!;
-    const instance = COO.create(v.id, entry({ baseUrl: siteOf(v, 'cn').baseUrl, spec: { model: v.model, thinking: true, reasoningEffort: 'max' } }), host() as never);
+    const instance = COO.create(v.id, entry({ baseUrl: siteOf(v, 'cn').baseUrl, spec: { model: v.model, thinking: true, reasoningEffort: effort } }), host() as never);
     try {
-      const out = await instance.client.respond({ model: v.model, input: [message('user', '在吗').item], reasoning: { effort: 'max' } } as unknown as Request, {});
+      const out = await instance.client.respond({ model: v.model, input: [message('user', '在吗').item], reasoning: { effort } } as unknown as Request, {});
       expect(sent[0].url).toBe('https://api.stepfun.com/step_plan/v1/chat/completions');
-      expect(sent[0].body).toMatchObject({ model: 'step-5-preview', reasoning_effort: 'high' });
+      expect(sent[0].body).toMatchObject({ model: 'step-5-preview', reasoning_effort: expected });
       expect(out.response.output[0]).toMatchObject({ type: 'reasoning', content: [{ text: '想' }] });
     } finally {
       vi.unstubAllGlobals();

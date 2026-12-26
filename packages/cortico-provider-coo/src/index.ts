@@ -8,9 +8,9 @@
  * An endpoint at the ChatGPT plan's base URL has no key: it is signed in with the account, and its
  * availability, sign-in panel and client are the plan's (chatgpt/index.ts).
  *
- * Thinking is a four-step choice: off sends `reasoning.effort = none`, the others low / high /
- * max, each rewritten to the value a service documents where it takes other ones (`effortOf`); the
- * Messages and Gemini APIs get the levels in their own form. Images are sent only when the endpoint
+ * Thinking levels are none, low, medium, high and max. `effortOf` maps them to the values each
+ * service accepts. The Messages and Gemini APIs get the levels in their own form.
+ * Images are sent only when the endpoint
  * is marked multimodal, and on the Gemini API so are audio, video and documents, on Responses services marked `audioInput` audio,
  * which stays in the message or tool result that carries it; tool results may carry images too, which move to a user message after the
  * results on Chat and for `toolOutputText` services on Responses. Every attachment in the context goes out with each request;
@@ -44,10 +44,10 @@ const SAME_LANGUAGES: [Language, VendorLanguage] extends [VendorLanguage, Langua
 
 type CooText = ReturnType<typeof cooText>;
 
-/** The four thinking levels, labelled from `t`. */
 const tiers = (t: CooText['tiers']): ReasoningTier[] => [
   { id: 'off', label: t.off, thinking: false },
   { id: 'low', label: t.low, thinking: true, effort: 'low' },
+  { id: 'medium', label: t.medium, thinking: true, effort: 'medium' },
   { id: 'high', label: t.high, thinking: true, effort: 'high' },
   { id: 'max', label: t.max, thinking: true, effort: 'max' },
 ];

@@ -12,8 +12,8 @@ import { cooText as ru } from './strings.ru.ts';
 /** What the console shows of this provider: its description, the thinking levels, the protocol setting and its error. */
 const zh = {
   /** `names`: the services' names in the console's language. */
-  description: (names: readonly string[]) => `一个模块接 ${names.join('、')};按接口地址识别是哪一家、走哪种协议。思考可调节四档。`,
-  tiers: { off: '不思考', low: '思考 · 快', high: '思考 · 标准', max: '思考 · 最深' },
+  description: (names: readonly string[]) => `一个模块接 ${names.join('、')};按接口地址识别是哪一家、走哪种协议。思考可调节五档。`,
+  tiers: { off: '不思考', low: '思考 · 快', medium: '思考 · 中等', high: '思考 · 标准', max: '思考 · 最深' },
   protocol: '协议',
   protocolHint: '默认按地址选:列出的服务用它自己的协议,其他地址用 responses。responses:POST <地址>/responses;chat:POST <地址>/chat/completions;anthropic:Messages API,地址填写 /v1 之前的部分;gemini:Gemini API,地址填写 /models 之前的部分。',
   badProtocol: (protocols: string) => `协议只能是 ${protocols}`,
@@ -39,8 +39,8 @@ const zh = {
 };
 
 export const en: typeof zh = {
-  description: (names: readonly string[]) => `One module for ${names.join(', ')}; the base URL tells which service it is and which protocol it takes. Thinking has four levels.`,
-  tiers: { off: 'No thinking', low: 'Thinking · fast', high: 'Thinking · standard', max: 'Thinking · deepest' },
+  description: (names: readonly string[]) => `One module for ${names.join(', ')}; the base URL tells which service it is and which protocol it takes. Thinking has five levels.`,
+  tiers: { off: 'No thinking', low: 'Thinking · fast', medium: 'Thinking · medium', high: 'Thinking · standard', max: 'Thinking · deepest' },
   protocol: 'Protocol',
   protocolHint: 'By default it follows the URL: a listed service uses its own protocol, any other URL uses responses. responses: POST <URL>/responses; chat: POST <URL>/chat/completions; anthropic: the Messages API, with the URL before /v1; gemini: the Gemini API, with the URL before /models.',
   badProtocol: (protocols: string) => `The protocol must be one of ${protocols}`,

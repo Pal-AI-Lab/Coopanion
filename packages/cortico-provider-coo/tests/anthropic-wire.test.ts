@@ -38,7 +38,8 @@ describe('claudeInput', () => {
       thought('FOREIGN', { ...origin, model: 'claude-opus-5-5' }), { ...message('assistant', 'b'), context: { responseId: 'FOREIGN', origin } },
       message('user', 'last'),
     ];
-    const on = claudeRequest(request, { context, origin, nativeSpec: { model: origin.model, thinking: true } });
+    const on = claudeRequest(request, { context, origin, nativeSpec: { model: origin.model, thinking: true, reasoningEffort: 'medium' } });
+    expect(on.params.output_config).toMatchObject({ effort: 'medium' });
     const blocks = on.params.messages.filter(m => m.role === 'assistant').map(m => (m.content as Array<{ type: string }>).map(b => b.type));
     expect(blocks).toEqual([['thinking', 'text'], ['text']]);
     expect(on.betas).toContain(THINKING_BINDING_BETA);

@@ -336,6 +336,19 @@ async function signedInEndpoint(api: (req: IncomingMessage, res: ServerResponse,
 const stream = (res: ServerResponse, body: string) => res.writeHead(200, { 'content-type': 'text/event-stream' }).end(body);
 
 describe('requests billed to a ChatGPT plan', () => {
+  it('sends the medium effort selected between fast and standard', async () => {
+    const seen: unknown[] = [];
+    const { module, create } = await signedInEndpoint((_req, res, body) => {
+      seen.push(body?.reasoning);
+      stream(res, COMPLETED);
+    });
+    const tiers = module.localize('zh').reasoningTiers;
+    expect(tiers.map(t => t.id)).toEqual(['off', 'low', 'medium', 'high', 'max']);
+    const tier = tiers.find(t => t.id === 'medium')!;
+    await create().client.respond({ model: 'm', reasoning: { effort: tier.effort } } as unknown as Request, { context: [message('user', 'hi')] });
+    expect(seen).toMatchObject([{ effort: 'medium' }]);
+  });
+
   it('streams with store off, instructions for system text, no sampling or output caps, tools and past calls in one namespace', async () => {
     const seen: Array<{ auth?: string; body: Record<string, unknown> }> = [];
     const { create } = await signedInEndpoint((req, res, body) => {
