@@ -223,12 +223,11 @@ const steamItem = (id: string, more: Partial<SteamItem> = {}): SteamItem => ({
 });
 
 describe('the Workshop over Steam', () => {
-  const setUp = (steam = new FakeSteam()) => {
+  const setUp = (steam = new FakeSteam(), contentDir = mkdtempSync(join(tmpdir(), 'steam-content-'))) => {
     vi.useFakeTimers();
     onTestFinished(() => { vi.useRealTimers(); });
     const log: string[] = [];
-    const contentDir = mkdtempSync(join(tmpdir(), 'steam-content-'));
-    const shop = new SteamWorkshop({ api: steam, appId: APP, language: () => 'en', contentDir, log: (line) => { log.push(line); } });
+    const shop = new SteamWorkshop({ api: steam, appId: APP, language: () => 'en', contentDir, stateFile: join(contentDir, 'subscriptions.json'), log: (line) => { log.push(line); } });
     /** What `asked` comes to, `ms` later. */
     const after = async <T>(asked: Promise<T>, ms = 1000): Promise<T | string> => {
       const end = asked.catch((err: Error) => err.message);
@@ -333,6 +332,14 @@ describe('the Workshop over Steam', () => {
     for (const name of ['11', 'temp']) mkdirSync(join(contentDir, name));
     expect(await shop.subscriptions()).toEqual([{ id: '11', state: 'ready', done: 0, total: 0 }]);
     expect(shop.isSubscribed('11')).toBe(true);
+  });
+
+  it('keeps an item only looked at apart from the subscribed ones when started without Steam', async () => {
+    const { contentDir } = setUp(Object.assign(new FakeSteam(), { mine: new Map([['11', 1 | 4], ['12', 4]]) }));
+    for (const name of ['11', '12']) mkdirSync(join(contentDir, name));
+    const { shop } = setUp(Object.assign(new FakeSteam(), { on: false }), contentDir);
+    expect((await shop.subscriptions()).map((s) => s.id)).toEqual(['11']);
+    expect([shop.isSubscribed('11'), shop.isSubscribed('12')]).toEqual([true, false]);
   });
 
   it('makes a new item, tells its id before the upload, and points to the terms Steam wants accepted', async () => {

@@ -94,7 +94,7 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 - `core/steam/connection.ts`：连接、断开后重连、收取 Steam 的回答。Steam 没开时每 15 秒看一次，所以开机自启早于 Steam 也能连上；
 - `core/steam/workshop.ts`：实现 `packages/cortico-world-desktop-pet/src/workshop/source.ts` 的 `FigureWorkshop`。
 
-连上、断开和连不上的原因写在 `core.log` 里，以 `[steam]` 开头。Steam 没开时，已经下载的物品照常加载。
+连上、断开和连不上的原因写在 `core.log` 里，以 `[steam]` 开头。Steam 没开时，已经下载的物品照常加载；上次连上时订阅了哪些记在数据目录的 `steam-subscriptions.json`，没订阅的不加载。
 
 Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打包时只留当前系统的那一个，不用这个包的代码。换新版 SDK 的库时，按它附带的 `steam_api.json` 核对 `api.ts` 的 `ACCESSORS`、`FUNCTIONS` 和 `STRUCTS`：接口版本号会变，函数的参数也可能变（1.65 的 `GetNumSubscribedItems` 多了一个参数）。
 
@@ -129,6 +129,6 @@ Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打�
 }
 ```
 
-然后运行 `steamcmd +login <账号> +workshop_build_item <vdf 的绝对路径> +quit`。第一次发布时 `publishedfileid` 填 `0`，成功后 SteamCMD 会输出物品 ID，把它填回 vdf，以后更新这个物品就用它。`visibility` 的取值：`0` 公开，`1` 仅好友，`2` 隐藏，`3` 不公开列出。
+然后运行 `steamcmd +login <账号> +workshop_build_item <vdf 的绝对路径> +quit`。第一次发布时 `publishedfileid` 填 `0`，成功后 SteamCMD 会输出物品 ID，把它填回 vdf，以后更新这个物品就用它。这样发布的物品没有标签，而「发现」和「全部」默认只列带 `Everyone` 标签的物品，所以还要在应用的「我发布的」里更新一次，选好标签。`visibility` 的取值：`0` 公开，`1` 仅好友，`2` 隐藏，`3` 不公开列出。
 
 大肥鱼的形象包目录是 `packages/cortico-world-desktop-pet/web/whale`，预览图可以用其中的 `thumbs/deepseek.png`。第一次发布后把物品 ID 填进 `packages/cortico-world-desktop-pet/src/packs.ts` 的 `OWN_ITEMS`（`'<物品 ID>': 'whale'`），它在应用里的 id 才是 `whale`，和 GitHub 版内置的那份一致，装扮设置（`skin.figure`）在两个版本之间通用。这一步要在物品公开前完成。

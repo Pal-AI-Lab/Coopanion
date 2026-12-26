@@ -434,10 +434,10 @@ export async function main(): Promise<void> {
   };
   /** The app language as the live config has it, Chinese before the config is loaded. */
   const language = () => appLanguage(config?.language);
+  const home = deploymentRoot();
   /** The module whose `createWorkshop()` gives the 创意工坊 page its Workshop (docs/STEAM.md); without one there is no such page. */
   const workshopModule = process.env.COOPANION_WORKSHOP_MODULE;
-  const workshop = workshopModule ? ((await import(pathToFileURL(workshopModule).href)) as { createWorkshop(opts: { language: typeof language }): FigureWorkshop | undefined }).createWorkshop({ language }) : undefined;
-  const home = deploymentRoot();
+  const workshop = workshopModule ? ((await import(pathToFileURL(workshopModule).href)) as { createWorkshop(opts: { language: typeof language; home: string }): FigureWorkshop | undefined }).createWorkshop({ language, home }) : undefined;
   const deployDir = join(home, DEPLOYMENT);
   const DESKTOP_PET = desktopPetDefinition({
     // `displayName` of the live config: a rename reaches the menu header, the chat page and computer use's question without a restart
