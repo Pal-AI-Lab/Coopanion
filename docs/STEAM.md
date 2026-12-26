@@ -94,7 +94,7 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 - `core/steam/connection.ts`：连接、断开后重连、收取 Steam 的回答。Steam 没开时每 15 秒看一次，所以开机自启早于 Steam 也能连上；
 - `core/steam/workshop.ts`：实现 `packages/cortico-world-desktop-pet/src/workshop/source.ts` 的 `FigureWorkshop`。
 
-连上、断开和连不上的原因写在 `core.log` 里，以 `[steam]` 开头。没有连上时，已经下载的物品照常加载；上次连上时订阅了哪些记在数据目录的 `steam.json`，没订阅的不加载。
+连上、断开和连不上的原因写在 `core.log` 里，以 `[steam]` 开头。Steam 的库连接时会打印账号的 Steam ID，写进 `core.log` 之前会去掉（`app/log-scrub.cjs`）。没有连上时，已经下载的物品照常加载；上次连上时订阅了哪些记在数据目录的 `steam.json`，没订阅的不加载。
 
 应用里不登录 Steam 账号，用的是这台电脑上 Steam 客户端登录的那个。没有连上时，「创意工坊」只显示缺什么和对应的按钮：没装 Steam、Steam 没有运行、Steam 不让连接（没登录，或者库里没有 Coopanion，Steam 不区分这两种）、还没有连接。连上后页签栏右边显示头像和名字。Steam 版总是自动连接，不能断开；其他版本要用户点一次「连接 Steam」，选择也记在 `steam.json`，断开后直到再点连接都不找 Steam。
 

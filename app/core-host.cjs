@@ -25,6 +25,7 @@
  */
 const { fork } = require('node:child_process');
 const { coreEnvironment, lookupProxy, proxySource } = require('./core-env.cjs');
+const { logScrub } = require('./log-scrub.cjs');
 const { EventEmitter } = require('node:events');
 const { appendFileSync, createWriteStream, existsSync, mkdirSync, renameSync, statSync } = require('node:fs');
 const { join } = require('node:path');
@@ -107,8 +108,8 @@ class CoreHost extends EventEmitter {
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
     this.unexpectedExit = null;
-    child.stdout.pipe(log, { end: false });
-    child.stderr.pipe(log, { end: false });
+    child.stdout.pipe(logScrub()).pipe(log, { end: false });
+    child.stderr.pipe(logScrub()).pipe(log, { end: false });
     let missingModule = false;
     let tail = '';
     child.stderr.on('data', (chunk) => {
