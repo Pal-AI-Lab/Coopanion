@@ -93,7 +93,7 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     const item = items.find((i) => i.id === goal.update);
     if (item) update(item); else page.replaceChildren(heading, nothing(kit, S.itemGone));
   }
-  const option = (p: PublishPack) => ({ value: p.id, label: `${p.name} ${p.version}` });
+  const option = (p: PublishPack) => ({ value: p.id, label: `${p.name} ${p.version} · ${ui.fmt.bytes(p.bytes)}` });
 
   interface Packs {
     options: Array<{ value: string; label: string }>;
@@ -116,15 +116,20 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     const source = ui.h('div', 'ws-source');
     source.append(which, add);
     const title = ui.input({ value: start.title }), description = ui.textarea({ value: start.description, rows: 6 });
+    // written into the pack, so it changes only with the files
+    const license = ui.input({ value: held?.license ?? pack?.license ?? '', placeholder: S.licenseHint }), licenses = ui.h('datalist');
+    licenses.id = 'ws-licenses';
+    license.setAttribute('list', licenses.id);
+    licenses.append(...S.licenses.map(({ name, means }) => { const o = ui.h('option'); o.value = name; o.label = `${name} · ${means}`; return o; }));
     const visibility = ui.select({ value: held?.visibility ?? item?.visibility ?? 'private', options: VISIBILITIES.map((v) => ({ value: v, label: S.visibilities[v] })) });
     const note = ui.textarea({ value: held?.changeNote ?? '', rows: 2, placeholder: S.changeNoteHint });
 
     const current = (): PublishDraft => ({
-      ...(pack ? { pack: pack.id } : {}), ...(item ? { item: item.id } : {}), ...(item && note.value ? { changeNote: note.value } : {}), title: title.value, description: description.value,
+      ...(pack ? { pack: pack.id } : {}), ...(pack && license.value !== pack.license ? { license: license.value } : {}), ...(item ? { item: item.id } : {}), ...(item && note.value ? { changeNote: note.value } : {}), title: title.value, description: description.value,
       tags: [...tags], visibility: visibility.value as WorkshopVisibility, ...(chosenCover ? { cover: chosenCover } : {}),
     });
-    const says = (d: Pick<PublishDraft, 'title' | 'description' | 'tags' | 'pack' | 'visibility' | 'changeNote' | 'cover'>) =>
-      JSON.stringify([d.pack ?? '', d.title, d.description, TAG_GROUPS.flatMap((g) => (g === 'feature' ? [] : tagsIn(g, d.tags))), d.visibility, d.changeNote ?? '', d.cover ?? '']);
+    const says = (d: Pick<PublishDraft, 'title' | 'description' | 'tags' | 'pack' | 'license' | 'visibility' | 'changeNote' | 'cover'>) =>
+      JSON.stringify([d.pack ?? '', d.title, d.description, TAG_GROUPS.flatMap((g) => (g === 'feature' ? [] : tagsIn(g, d.tags))), d.visibility, d.changeNote ?? '', d.license ?? null, d.cover ?? '']);
     /** What leaving the form gives back: the draft, or what the item or the pack says. */
     const before = draft ?? own;
     const kept = says({ ...draft, pack: from.started, title: before.title, description: before.description, tags: withRating(before.tags), visibility: draft?.visibility ?? item?.visibility ?? 'private' });
@@ -247,15 +252,16 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
       packs,
       ui.field(S.title, title), ui.field(S.description, description),
       group('character'), group('style'), group('source'), group('theme'), ...(tagsIn('feature', features).length ? [fixed()] : []), group('rating'),
+      ...(pack ? [ui.field(S.license, license), licenses] : []),
       ui.field(S.visibility, visibility),
       ...(item ? [ui.field(S.changeNote, note)] : []),
       terms, act,
     );
     const preview = ui.h('div', 'fieldrow');
     preview.append(ui.h('span', 'fieldlabel', S.preview), card);
-    right.append(preview, file, ...(pack ? [ui.h('p', 'ws-note', S.packSize(ui.fmt.bytes(pack.bytes)))] : []), ...(pack?.notes.length ? [notes] : []));
+    right.append(preview, file, ...(pack?.notes.length ? [notes] : []));
     layout.append(left, right);
-    for (const el of [title, description, visibility, note]) el.addEventListener('input', edited, { signal });
+    for (const el of [title, description, license, visibility, note]) el.addEventListener('input', edited, { signal });
     drawCard(); check(); edited();
     return [ui.h('h1', 'sf-page-title', item ? S.updateTitle(item.title) : S.publishNew), layout];
   }

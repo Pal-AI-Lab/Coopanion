@@ -68,6 +68,14 @@ export const S: Partial<typeof en> = {
   description: '介紹',
   cover: '封面',
   changeCover: '更換封面',
+  license: '授權條款',
+  licenseHint: '選一個，或自己寫（可不填）',
+  licenses: [
+    { name: 'CC BY 4.0', means: '可以改、可以再發佈，要署名' },
+    { name: 'CC BY-NC 4.0', means: '可以改、可以再發佈，要署名，不能商用' },
+    { name: 'CC BY-NC-ND 4.0', means: '只能原樣分享，要署名，不能商用' },
+    { name: '保留所有權利', means: '不能改，也不能再發佈' },
+  ],
   coverType: '封面需要是 PNG、JPG 或 GIF 圖片',
   visibility: '誰能看到',
   changeNote: '更新說明',
@@ -88,6 +96,5 @@ export const S: Partial<typeof en> = {
   pickTags: (min: number, max: number) => (max === 1 ? '選 1 個' : min ? `選 ${min}–${max} 個` : `最多 ${max} 個，可不選`),
   lacks: (what: string[]) => `還需要：${what.join('、')}`,
   updateTitle: (name: string) => `更新「${name}」`,
-  packSize: (of: string) => `大小 ${of}`,
   autoTags: '自動加上，不能取消',
 };

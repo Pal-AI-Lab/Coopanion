@@ -78,6 +78,14 @@ const zh = {
   description: '介绍',
   cover: '封面',
   changeCover: '更换封面',
+  license: '许可证',
+  licenseHint: '选一个，或自己写（可不填）',
+  licenses: [
+    { name: 'CC BY 4.0', means: '可以改、可以再发布，要署名' },
+    { name: 'CC BY-NC 4.0', means: '可以改、可以再发布，要署名，不能商用' },
+    { name: 'CC BY-NC-ND 4.0', means: '只能原样分享，要署名，不能商用' },
+    { name: '保留所有权利', means: '不能改，也不能再发布' },
+  ],
   coverType: '封面需要是 PNG、JPG 或 GIF 图片',
   visibility: '谁能看到',
   changeNote: '更新说明',
@@ -98,7 +106,6 @@ const zh = {
   pickTags: (min: number, max: number) => (max === 1 ? '选 1 个' : min ? `选 ${min}–${max} 个` : `最多 ${max} 个，可不选`),
   lacks: (what: string[]) => `还需要：${what.join('、')}`,
   updateTitle: (name: string) => `更新“${name}”`,
-  packSize: (of: string) => `大小 ${of}`,
   autoTags: '自动加上，不能取消',
 };
 
@@ -169,6 +176,14 @@ export const en: typeof zh = {
   description: 'Description',
   cover: 'Cover',
   changeCover: 'Change cover',
+  license: 'License',
+  licenseHint: 'Pick one or write your own (optional)',
+  licenses: [
+    { name: 'CC BY 4.0', means: 'may be changed and republished with credit' },
+    { name: 'CC BY-NC 4.0', means: 'may be changed and republished with credit, not commercially' },
+    { name: 'CC BY-NC-ND 4.0', means: 'may only be shared unchanged with credit, not commercially' },
+    { name: 'All rights reserved', means: 'may not be changed or republished' },
+  ],
   coverType: 'The cover must be a PNG, JPG or GIF picture',
   visibility: 'Who can see it',
   changeNote: 'Change note',
@@ -189,7 +204,6 @@ export const en: typeof zh = {
   pickTags: (min: number, max: number) => (max === 1 ? 'pick 1' : min ? `pick ${min}–${max}` : `up to ${max}, optional`),
   lacks: (what: string[]) => `Still needed: ${what.join(', ')}`,
   updateTitle: (name: string) => `Update “${name}”`,
-  packSize: (of: string) => `Size ${of}`,
   autoTags: 'added for you, cannot be removed',
 };
 

@@ -11,7 +11,7 @@ import type { Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 import { petText } from '../i18n/index.ts';
 import { packInfo, type PackInfo } from '../pack-info.ts';
-import { nameIn, readManifest, type FigureManifest, type FigurePack, type Names, type PackProblem } from '../packs.ts';
+import { MANIFEST_FILE, nameIn, readManifest, type FigureManifest, type FigurePack, type Names, type PackProblem } from '../packs.ts';
 import type { PublishDraft, PublishPack, SavedDraft, WorkshopBrowse, WorkshopItemState, WorkshopListing, WorkshopPublishing, WorkshopStatus } from './api.ts';
 import { discoverShelves, votesRank, type WorkshopShelf } from './shelves.ts';
 import { WORKSHOP_PAGE, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription, type WorkshopVisibility } from './source.ts';
@@ -33,12 +33,13 @@ interface WorkshopServiceOptions {
   /** The figure the pet wears. */
   worn(): string;
   language(): Language;
-  /** Where what the person last saw of each item, and which item each pack was published as, is kept; their drafts are in a file beside it. */
+  /** Where what the person last saw of each item, which item each pack was published as, and the license given to it then, is kept; their drafts are in a file beside it. */
   stateFile?: string;
   now?(): number;
 }
 
-interface Saved { told: Record<string, string>; published: Record<string, string> }
+/** `licenses`: by `licenseKey`, what was published in place of what the manifest says. */
+interface Saved { told: Record<string, string>; published: Record<string, string>; licenses: Record<string, string> }
 
 const VISIBILITIES: readonly WorkshopVisibility[] = ['public', 'unlisted', 'friends', 'private'];
 const PICTURE = /^data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+/=]+)$/;
@@ -191,15 +192,18 @@ export class WorkshopService {
         title: nameIn(m.name, language),
         description: [m.summary ? nameIn(m.summary, language) : '', ...found].filter(Boolean).join('\n\n'),
         tags: Object.values(m.tags ?? {}).flat(), features: featureTags(m),
-        cover,
+        cover, license: this.licenseOf(p),
         notes: [
           ...(m.about.zh && m.about.en ? [] : [this.t.oneLanguage]),
-          ...(m.license ? [] : [this.t.noLicense]),
           ...skipped,
         ],
         ...(item === undefined ? {} : { item }),
       };
     }));
+  }
+
+  private licenseOf(p: FigurePack): string {
+    return this.memory().licenses[licenseKey(p)] ?? p.manifest.license ?? '';
   }
 
   private theirPacks(): FigurePack[] {
@@ -235,6 +239,7 @@ export class WorkshopService {
     // an update without a picture leaves the item the one it has
     if (bytes ? bytes.length >= COVER_MAX : draft.item === undefined || draft.cover !== undefined) throw new Error(this.t.noCover);
 
+    const license = pack && (draft.license?.trim() ?? this.licenseOf(pack));
     const state: WorkshopPublishing = { title, draft: draftKey(draft), state: 'uploading', share: 0 };
     this.publishing = state;
     this.draft = draft;
@@ -249,6 +254,10 @@ export class WorkshopService {
           // hidden files (.git, .DS_Store, an editor's folder) are the author's own business
           await mkdir(contentDir);
           await cp(pack.dir, contentDir, { recursive: true, filter: (from) => from === pack.dir || !basename(from).startsWith('.') });
+          if (license !== (pack.manifest.license ?? '')) {
+            const file = join(contentDir, MANIFEST_FILE), { license: _, ...raw } = JSON.parse(readTextFile(file)) as Record<string, unknown>;
+            await writeFile(file, JSON.stringify({ ...raw, ...(license ? { license } : {}) }, null, 2) + '\n');
+          }
         }
         // the files that stay have the features they had
         const features = pack ? featureTags(pack.manifest) : tagsIn('feature', (await this.mine()).find((i) => i.id === draft.item)?.tags ?? []);
@@ -265,7 +274,7 @@ export class WorkshopService {
           state.draft = draftKey(this.draft);
           if (now) { delete this.kept()[from]; void this.saveDraft({ ...now, item: id }).catch(() => {}); }
         });
-        if (pack) this.remember((s) => { s.published[pack.id] = done.id; });
+        if (pack) this.remember((s) => { s.published[pack.id] = done.id; s.licenses[licenseKey(pack)] = license!; });
         this.refresh();
         // one changed while it uploaded stays
         const now = this.kept()[state.draft];
@@ -305,7 +314,7 @@ export class WorkshopService {
     this.kept()[key] = {
       key, ...(raw.pack ? { pack: text(raw.pack) } : {}), ...(raw.item ? { item: text(raw.item) } : {}), title: text(raw.title), description: text(raw.description),
       tags: TAG_GROUPS.flatMap((g) => tagsIn(g, tags)), visibility: VISIBILITIES.includes(raw.visibility) ? raw.visibility : 'private',
-      ...(raw.changeNote ? { changeNote: text(raw.changeNote) } : {}), ...(PICTURE.test(raw.cover ?? '') ? { cover: raw.cover } : {}), at: this.now(),
+      ...(raw.pack && typeof raw.license === 'string' ? { license: raw.license } : {}), ...(raw.changeNote ? { changeNote: text(raw.changeNote) } : {}), ...(PICTURE.test(raw.cover ?? '') ? { cover: raw.cover } : {}), at: this.now(),
     };
     await this.writeDrafts();
   }
@@ -355,7 +364,7 @@ export class WorkshopService {
     // nothing here is the person's work: a file that cannot be read starts over
     if (file && existsSync(file)) try { raw = JSON.parse(readTextFile(file)) as Partial<Saved>; } catch { raw = {}; }
     const texts = (v: unknown) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter((e): e is [string, string] => typeof e[1] === 'string'));
-    return this.saved = { told: texts(raw?.told), published: texts(raw?.published) };
+    return this.saved = { told: texts(raw?.told), published: texts(raw?.published), licenses: texts(raw?.licenses) };
   }
 
   private writes: Promise<unknown> = Promise.resolve();
@@ -368,6 +377,9 @@ export class WorkshopService {
     this.writes = this.writes.then(() => mkdir(dirname(file), { recursive: true })).then(() => writeFile(file, text)).catch(() => {});
   }
 }
+
+/** A license given while publishing counts for as long as the pack's manifest says what it said then. */
+const licenseKey = (p: FigurePack): string => `${p.id} ${p.manifest.license ?? ''}`;
 
 const draftKey = (d: PublishDraft): string => (d.item ? `item:${d.item}` : `pack:${d.pack}`);
 

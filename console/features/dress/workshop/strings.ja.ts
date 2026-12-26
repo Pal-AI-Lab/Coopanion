@@ -68,6 +68,14 @@ export const S: Partial<typeof en> = {
   description: '説明',
   cover: 'カバー',
   changeCover: 'カバーを変更',
+  license: 'ライセンス',
+  licenseHint: '選ぶか自分で書く（省略可）',
+  licenses: [
+    { name: 'CC BY 4.0', means: '改変・再配布可、クレジット必須' },
+    { name: 'CC BY-NC 4.0', means: '改変・再配布可、クレジット必須、商用不可' },
+    { name: 'CC BY-NC-ND 4.0', means: '改変せずに共有のみ可、クレジット必須、商用不可' },
+    { name: '無断転載・改変禁止', means: '改変も再配布も不可' },
+  ],
   coverType: 'カバーは PNG、JPG、GIF の画像にしてください',
   visibility: '公開範囲',
   changeNote: '変更内容',
@@ -88,6 +96,5 @@ export const S: Partial<typeof en> = {
   pickTags: (min: number, max: number) => (max === 1 ? '1 つ選択' : min ? `${min}～${max} つ選択` : `${max} つまで、省略可`),
   lacks: (what: string[]) => `あと必要なもの：${what.join('、')}`,
   updateTitle: (name: string) => `「${name}」を更新`,
-  packSize: (of: string) => `サイズ ${of}`,
   autoTags: '自動で付き、外せません',
 };

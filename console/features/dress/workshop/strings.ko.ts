@@ -68,6 +68,14 @@ export const S: Partial<typeof en> = {
   description: '설명',
   cover: '표지',
   changeCover: '표지 변경',
+  license: '라이선스',
+  licenseHint: '고르거나 직접 입력 (선택 사항)',
+  licenses: [
+    { name: 'CC BY 4.0', means: '수정·재배포 가능, 저작자 표시' },
+    { name: 'CC BY-NC 4.0', means: '수정·재배포 가능, 저작자 표시, 상업적 이용 불가' },
+    { name: 'CC BY-NC-ND 4.0', means: '그대로 공유만 가능, 저작자 표시, 상업적 이용 불가' },
+    { name: '모든 권리 보유', means: '수정과 재배포 불가' },
+  ],
   coverType: '표지는 PNG, JPG, GIF 이미지여야 합니다',
   visibility: '공개 범위',
   changeNote: '변경 사항',
@@ -88,6 +96,5 @@ export const S: Partial<typeof en> = {
   pickTags: (min: number, max: number) => (max === 1 ? '1개 선택' : min ? `${min}~${max}개 선택` : `최대 ${max}개, 선택 사항`),
   lacks: (what: string[]) => `더 필요한 항목: ${what.join(', ')}`,
   updateTitle: (name: string) => `‘${name}’ 업데이트`,
-  packSize: (of: string) => `크기 ${of}`,
   autoTags: '자동으로 붙으며 뺄 수 없음',
 };

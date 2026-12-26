@@ -68,6 +68,14 @@ export const S: Partial<typeof en> = {
   description: 'Beschreibung',
   cover: 'Titelbild',
   changeCover: 'Titelbild ändern',
+  license: 'Lizenz',
+  licenseHint: 'Auswählen oder selbst schreiben (optional)',
+  licenses: [
+    { name: 'CC BY 4.0', means: 'ändern und weitergeben erlaubt, mit Namensnennung' },
+    { name: 'CC BY-NC 4.0', means: 'ändern und weitergeben erlaubt, mit Namensnennung, nicht kommerziell' },
+    { name: 'CC BY-NC-ND 4.0', means: 'nur unverändert teilen, mit Namensnennung, nicht kommerziell' },
+    { name: 'Alle Rechte vorbehalten', means: 'weder ändern noch weitergeben' },
+  ],
   coverType: 'Das Titelbild muss ein PNG-, JPG- oder GIF-Bild sein',
   visibility: 'Sichtbar für',
   changeNote: 'Änderungshinweis',
@@ -88,6 +96,5 @@ export const S: Partial<typeof en> = {
   pickTags: (min: number, max: number) => (max === 1 ? '1 wählen' : min ? `${min}–${max} wählen` : `bis zu ${max}, optional`),
   lacks: (what: string[]) => `Es fehlt noch: ${what.join(', ')}`,
   updateTitle: (name: string) => `„${name}“ aktualisieren`,
-  packSize: (of: string) => `Größe ${of}`,
   autoTags: 'automatisch ergänzt, nicht abwählbar',
 };

@@ -203,7 +203,6 @@ const ko: Translation<PetText> = {
     gone: '이 캐릭터는 더 이상 없습니다',
     noPack: '아이템에 캐릭터 팩이 없습니다',
     oneLanguage: '생김새 설명은 중국어와 영어로 모두 쓰는 것이 좋습니다. Coo가 다른 언어를 쓸 때는 적힌 언어만 읽을 수 있습니다',
-    noLicense: '라이선스가 적혀 있지 않습니다',
     busy: '다른 캐릭터를 업로드하는 중입니다',
     noTitle: '제목을 입력하세요',
     longTitle: '제목이 너무 깁니다(최대 128바이트)',

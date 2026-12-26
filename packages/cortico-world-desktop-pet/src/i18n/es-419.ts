@@ -203,7 +203,6 @@ const es419: Translation<PetText> = {
     gone: 'Este personaje ya no está',
     noPack: 'El artículo no contiene un paquete de personaje',
     oneLanguage: 'Describe el aspecto en chino y en inglés: cuando Coo usa el otro idioma, solo puede leer el que escribiste',
-    noLicense: 'No se indica una licencia',
     busy: 'Todavía se está subiendo otro personaje',
     noTitle: 'Falta el título',
     longTitle: 'El título es demasiado largo: 128 bytes como máximo',

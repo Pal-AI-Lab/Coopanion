@@ -32,7 +32,7 @@ const item = (n: number, more: Partial<WorkshopItem> = {}): WorkshopItem => ({
 class Shop implements FigureWorkshop {
   readonly asked: WorkshopQuery[] = [];
   subs: WorkshopSubscription[] = [];
-  readonly published: Array<WorkshopSubmission & { files: string[] }> = [];
+  readonly published: Array<WorkshopSubmission & { files: string[]; license?: string }> = [];
   constructor(readonly all: WorkshopItem[], readonly root = mkdtempSync(join(tmpdir(), 'content-'))) {}
   roots() { return [this.root]; }
   isSubscribed(id: string) { return this.subs.some((s) => s.id === id); }
@@ -50,7 +50,7 @@ class Shop implements FigureWorkshop {
   async mine() { return this.own; }
   own: WorkshopItem[] = [];
   async publish(s: WorkshopSubmission) {
-    this.published.push({ ...s, files: s.contentDir ? readdirSync(s.contentDir) : [] });
+    this.published.push({ ...s, files: s.contentDir ? readdirSync(s.contentDir) : [], ...(s.contentDir ? { license: JSON.parse(readFileSync(join(s.contentDir, 'figure.json'), 'utf8')).license } : {}) });
     return { id: '900' };
   }
   put(id: string, raw: object = manifest) {
@@ -242,7 +242,7 @@ describe('publishing a pack', () => {
     writeFileSync(join(root, 'robot', 'figure.json'), JSON.stringify({ ...manifest, summary: { en: 'It beeps' }, series: { en: 'Metropolis', zh: '大都会' } }));
     const shop = new Shop([]);
     const stateFile = join(root, 'state.json');
-    return { shop, s: service(shop, { roots: [root], stateFile }), again: () => service(shop, { roots: [root], stateFile }), draftsFile: join(root, 'state-drafts.json') };
+    return { root, shop, s: service(shop, { roots: [root], stateFile }), again: () => service(shop, { roots: [root], stateFile }), draftsFile: join(root, 'state-drafts.json') };
   };
 
   it('offers the imported packs with the form filled in from the manifest', async () => {
@@ -262,6 +262,22 @@ describe('publishing a pack', () => {
     expect(shop.published[0]).toMatchObject({ title: 'Robot', tags: ['Robot', 'Pixel', 'Original', 'Everyone', 'Colours'], visibility: 'private', files: ['figure.json'] });
     await vi.waitFor(() => expect(existsSync(shop.published[0]!.contentDir!)).toBe(false));
     expect((await s.publishable())[0]).toHaveProperty('item', '900');
+  });
+
+  it('writes the license given into the upload only, and into later ones until the pack says another', async () => {
+    const { shop, s, again, root } = setUp();
+    const done = (of: WorkshopService) => vi.waitFor(async () => expect((await of.status()).publishing).toHaveProperty('state', 'done'));
+    await s.publish({ ...draft, license: ' CC BY 4.0 ' });
+    await done(s);
+    const file = join(root, 'robot', 'figure.json');
+    expect(JSON.parse(readFileSync(file, 'utf8'))).not.toHaveProperty('license');
+    await vi.waitFor(async () => expect((await again().publishable())[0]).toHaveProperty('license', 'CC BY 4.0'));
+    const later = again();
+    await later.publish(draft);
+    await done(later);
+    expect(shop.published.map((p) => p.license)).toEqual(['CC BY 4.0', 'CC BY 4.0']);
+    writeFileSync(file, JSON.stringify({ ...manifest, license: 'MIT' }));
+    expect((await again().publishable())[0]).toHaveProperty('license', 'MIT');
   });
 
   it('updates an item without a pack: its files, features and picture stay', async () => {

@@ -68,6 +68,14 @@ export const S: Partial<typeof en> = {
   description: 'Descrição',
   cover: 'Capa',
   changeCover: 'Trocar capa',
+  license: 'Licença',
+  licenseHint: 'Escolha uma ou escreva a sua (opcional)',
+  licenses: [
+    { name: 'CC BY 4.0', means: 'pode modificar e republicar, com crédito' },
+    { name: 'CC BY-NC 4.0', means: 'pode modificar e republicar, com crédito, sem uso comercial' },
+    { name: 'CC BY-NC-ND 4.0', means: 'só compartilhar sem alterações, com crédito, sem uso comercial' },
+    { name: 'Todos os direitos reservados', means: 'não pode modificar nem republicar' },
+  ],
   coverType: 'A capa precisa ser uma imagem PNG, JPG ou GIF',
   visibility: 'Quem pode ver',
   changeNote: 'Nota de alteração',
@@ -88,6 +96,5 @@ export const S: Partial<typeof en> = {
   pickTags: (min: number, max: number) => (max === 1 ? 'escolha 1' : min ? `escolha de ${min} a ${max}` : `até ${max}, opcional`),
   lacks: (what: string[]) => `Ainda falta: ${what.join(', ')}`,
   updateTitle: (name: string) => `Atualizar “${name}”`,
-  packSize: (of: string) => `Tamanho ${of}`,
   autoTags: 'adicionadas automaticamente, fixas',
 };

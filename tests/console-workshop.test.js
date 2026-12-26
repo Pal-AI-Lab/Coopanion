@@ -16,7 +16,7 @@ const item = (id, over = {}) => ({
   id, title: `T${id}`, description: '', author: { id: '1', name: 'A' }, preview: null, screenshots: [], tags: ['Girl', 'Everyone'],
   created: 1, updated: 2, subscribers: 3, votesUp: 4, votesDown: 1, bytes: 1000, url: `https://steam.test/${id}`, visibility: 'public', ...over,
 });
-const PACK = { id: 'robot', name: '机器人', version: '1.0.0', bytes: 2048, title: '机器人', description: '', tags: ['Robot'], features: ['Sounds'], cover: null, notes: [] };
+const PACK = { id: 'robot', name: '机器人', version: '1.0.0', bytes: 2048, title: '机器人', description: '', tags: ['Robot'], features: ['Sounds'], cover: null, license: '', notes: [] };
 let lives, calls, world;
 
 /** Opens the dress page at `address`; `world` answers the World's methods, and may be changed as the test goes. */
@@ -214,11 +214,14 @@ describe('the Workshop', () => {
     expect(p.root.querySelector('.ws-missing').textContent).toBe(S.lacks([S.groups.style, S.groups.source]));
     const fixed = p.find('.ws-pick button', S.tags.Sounds);
     expect([fixed.disabled, fixed.getAttribute('aria-pressed')]).toEqual([true, 'true']);
+    const license = p.root.querySelector(`.ws-form [placeholder="${S.licenseHint}"]`);
+    license.value = 'CC BY 4.0';
+    license.dispatchEvent(new Event('input', { bubbles: true }));
     for (const tag of ['Cartoon', 'Original']) p.find('.ws-pick button', S.tags[tag]).click();
     expect(send.disabled).toBe(false);
     send.click();
     await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'mine' }));
-    expect(p.asked('workshop.publish')).toEqual([{ pack: 'robot', title: '机器人', description: '', tags: expect.arrayContaining(['Robot', 'Cartoon', 'Original', 'Everyone']), visibility: 'private', cover: 'data:image/png;base64,AA==' }]);
+    expect(p.asked('workshop.publish')).toEqual([{ pack: 'robot', license: 'CC BY 4.0', title: '机器人', description: '', tags: expect.arrayContaining(['Robot', 'Cartoon', 'Original', 'Everyone']), visibility: 'private', cover: 'data:image/png;base64,AA==' }]);
   });
 
   it('keeps what is filled in as a draft when asked to, and takes it up again', async () => {
@@ -271,8 +274,10 @@ describe('the Workshop', () => {
     const send = await p.see('button', S.sendUpdate);
     expect(p.router.route.query).toEqual({ section: 'mine', update: '31' });
     const which = p.find('.ws-source select');
-    expect([...which.options].map((o) => o.textContent)).toEqual([S.keepFiles, '机器人 1.0.0']);
+    expect([...which.options].map((o) => o.textContent)).toEqual([S.keepFiles, '机器人 1.0.0 · 2.0 KB']);
     expect(which.value).toBe('');
+    // the license is in the files that stay
+    expect(p.root.querySelector(`[placeholder="${S.licenseHint}"]`)).toBeNull();
     // the files change, what is filled in stays
     const title = p.root.querySelector('.ws-form input:not([type=file])');
     title.value = '新名';

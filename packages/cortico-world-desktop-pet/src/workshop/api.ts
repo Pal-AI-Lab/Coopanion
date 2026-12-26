@@ -48,6 +48,8 @@ export interface PublishPack {
   features: string[];
   /** The pack's own picture as a data address; null when it has none the Workshop takes. */
   cover: string | null;
+  /** What others may do with it, as its manifest says or as it was last published; empty when neither says. */
+  license: string;
   /** What to look at before publishing. */
   notes: string[];
   /** The item it was published as from this computer. */
@@ -63,6 +65,8 @@ export interface PublishDraft {
   tags: string[];
   visibility: WorkshopVisibility;
   changeNote?: string;
+  /** Written into the uploaded `pack`'s manifest in place of its own; the pack on this computer stays as it is. */
+  license?: string;
   /** The card's picture as a data address; an update may leave it out to keep the item's. */
   cover?: string;
 }

@@ -203,7 +203,6 @@ const zhHant: Translation<PetText> = {
     gone: '這個形象已經不在了',
     noPack: '物品裡沒有形象包',
     oneLanguage: '長相描述最好中文和英文都有：Coo 使用另一種語言時只能讀到現有的這一種',
-    noLicense: '沒有寫授權條款',
     busy: '上一個形象還在上傳',
     noTitle: '需要填寫標題',
     longTitle: '標題太長：最多 128 位元組，約 40 個漢字',

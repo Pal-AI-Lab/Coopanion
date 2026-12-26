@@ -203,7 +203,6 @@ const de: Translation<PetText> = {
     gone: 'Diese Figur gibt es nicht mehr',
     noPack: 'Das Objekt enthält kein Figurenpaket',
     oneLanguage: 'Beschreibe das Aussehen auf Chinesisch und Englisch: Nutzt Coo die andere Sprache, ist nur der vorhandene Text lesbar',
-    noLicense: 'Keine Lizenz angegeben',
     busy: 'Eine andere Figur wird noch hochgeladen',
     noTitle: 'Ein Titel fehlt',
     longTitle: 'Titel zu lang: höchstens 128 Byte',

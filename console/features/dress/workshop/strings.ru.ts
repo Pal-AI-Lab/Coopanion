@@ -71,6 +71,14 @@ export const S: Partial<typeof en> = {
   description: 'Описание',
   cover: 'Обложка',
   changeCover: 'Сменить обложку',
+  license: 'Лицензия',
+  licenseHint: 'Выберите или напишите свою (необязательно)',
+  licenses: [
+    { name: 'CC BY 4.0', means: 'можно менять и публиковать с указанием автора' },
+    { name: 'CC BY-NC 4.0', means: 'можно менять и публиковать с указанием автора, не в коммерческих целях' },
+    { name: 'CC BY-NC-ND 4.0', means: 'только делиться без изменений с указанием автора, не в коммерческих целях' },
+    { name: 'Все права защищены', means: 'нельзя ни менять, ни публиковать' },
+  ],
   coverType: 'Обложка должна быть изображением PNG, JPG или GIF',
   visibility: 'Кто увидит',
   changeNote: 'Описание изменений',
@@ -91,6 +99,5 @@ export const S: Partial<typeof en> = {
   pickTags: (min: number, max: number) => (max === 1 ? 'выберите 1' : min ? `от ${min} до ${max}` : `до ${max}, необязательно`),
   lacks: (what: string[]) => `Ещё нужно: ${what.join(', ')}`,
   updateTitle: (name: string) => `Обновить «${name}»`,
-  packSize: (of: string) => `Размер ${of}`,
   autoTags: 'добавляются сами, убрать нельзя',
 };

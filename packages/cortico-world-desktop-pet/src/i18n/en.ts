@@ -228,7 +228,6 @@ const en: PetText = {
     gone: 'This figure is no longer there',
     noPack: 'The item holds no figure pack',
     oneLanguage: 'Describe its looks in both Chinese and English: when Coo uses the other language, it only has the one you wrote',
-    noLicense: 'No license is stated',
     busy: 'Another figure is still uploading',
     noTitle: 'A title is needed',
     longTitle: 'The title is too long: 128 bytes at most',
