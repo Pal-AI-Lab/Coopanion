@@ -186,6 +186,7 @@ const de: Translation<PetText> = {
     named: (name: string, about: string) => `${name}: ${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
     sep: ', ',
+    item: 'Workshop-Objekt',
     version: 'Version',
     format: 'Formatversion',
     author: 'Autor',
@@ -196,6 +197,18 @@ const de: Translation<PetText> = {
     needs: 'Gelesene Desktopdaten',
     needsWindows: 'Position und Größe anderer Fenster',
     needsNothing: 'Keine',
+  },
+
+  workshop: {
+    gone: 'Diese Figur gibt es nicht mehr',
+    noPack: 'Das Objekt enthält kein Figurenpaket',
+    oneLanguage: 'Beschreibe das Aussehen auf Chinesisch und Englisch: Nutzt Coo die andere Sprache, ist nur der vorhandene Text lesbar',
+    busy: 'Eine andere Figur wird noch hochgeladen',
+    noTitle: 'Ein Titel fehlt',
+    longTitle: 'Titel zu lang: höchstens 128 Byte',
+    longDescription: 'Beschreibung zu lang: höchstens 8000 Byte',
+    badTags: 'Die Tags sind nicht vollständig',
+    noCover: 'Ein Titelbild (PNG, JPG oder GIF) unter 1 MB wird benötigt',
   },
 
   consent: {

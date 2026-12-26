@@ -16,6 +16,7 @@ async function app(): Promise<string> {
     'package.json': '{"type":"module"}',
     'core/boot.ts': `const { main } = await import('./companion.ts');\nawait main();\n`,
     'core/system-proxy.ts': 'export {};\n',
+    'core/steam/workshop.ts': 'export {};\n',
     'core/companion.ts': [
       `import { shared } from 'cortico/shared.ts';`,
       `import { named } from 'pack';`,

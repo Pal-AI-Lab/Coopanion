@@ -180,3 +180,22 @@ describe('notice dialogs', () => {
     expect(buttons()).toEqual([S.cancel, S.confirm]);
   });
 });
+
+describe('suggestions of a text field', () => {
+  it('say what their label says, fill in their value, and stay closed once one is picked', async () => {
+    const { mountDropdowns } = await import('../console/base/ui/dropdown.ts');
+    const life = new AbortController(); lives.push(life);
+    mountDropdowns(document, life.signal);
+    const input = document.createElement('input'), list = document.createElement('datalist');
+    input.className = 'field'; list.id = 'names'; input.setAttribute('list', 'names');
+    // one name is part of another, and a plain text is not a label
+    list.innerHTML = '<option value="CC BY" label="CC BY · 要署名"></option><option value="CC BY-NC">别的名字</option>';
+    document.body.append(input, list);
+    input.click();
+    const box = document.querySelector('.combo-list');
+    expect([...box.querySelectorAll('.combo-label')].map((el) => el.textContent)).toEqual(['CC BY · 要署名', 'CC BY-NC']);
+    box.querySelector('.combo-option').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+    expect(input.value).toBe('CC BY');
+    expect(box.hidden).toBe(true);
+  });
+});

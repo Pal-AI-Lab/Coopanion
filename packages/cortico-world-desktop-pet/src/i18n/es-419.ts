@@ -186,6 +186,7 @@ const es419: Translation<PetText> = {
     named: (name: string, about: string) => `${name}: ${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
     sep: ', ',
+    item: 'artículo del Workshop',
     version: 'Versión',
     format: 'Versión del formato',
     author: 'Autor',
@@ -196,6 +197,18 @@ const es419: Translation<PetText> = {
     needs: 'Datos del escritorio que lee',
     needsWindows: 'Posición y tamaño de otras ventanas',
     needsNothing: 'Ninguno',
+  },
+
+  workshop: {
+    gone: 'Este personaje ya no está',
+    noPack: 'El artículo no contiene un paquete de personaje',
+    oneLanguage: 'Describe el aspecto en chino y en inglés: cuando Coo usa el otro idioma, solo puede leer el que escribiste',
+    busy: 'Todavía se está subiendo otro personaje',
+    noTitle: 'Falta el título',
+    longTitle: 'El título es demasiado largo: 128 bytes como máximo',
+    longDescription: 'La descripción es demasiado larga: 8000 bytes como máximo',
+    badTags: 'Las etiquetas no están completas',
+    noCover: 'Se necesita una portada PNG, JPG o GIF de menos de 1 MB',
   },
 
   consent: {

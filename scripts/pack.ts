@@ -21,8 +21,9 @@
  *
  * `COOPANION_CHANNEL=steam` with `STEAM_APP_ID` builds for Steam instead: the app directory without an
  * installer (`dist/win-unpacked`, `dist/linux-unpacked`, `dist/mac-universal/Coopanion.app`), which Steam installs
- * and updates, carrying steamworks.js for the Workshop (app/steam.cjs) and without the whale and kitten packs.
- * steamworks.js has x64 libraries for Windows and Linux, and both architectures' for macOS. Steam starts the Mac
+ * and updates, carrying Valve's Steam library for the Workshop (core/steam/) and without the whale and kitten packs.
+ * That library comes in the npm package steamworks.js, of which nothing else is used: x64 for Windows and Linux, both
+ * architectures in one file for macOS. Steam starts the Mac
  * build by its app bundle and macOS picks the architecture to run, so that build is one universal app: Electron's
  * binaries hold both architectures, and the one app directory holds the native packages of both, each a package
  * of its own that is picked by `process.arch` where it is loaded.
@@ -37,7 +38,7 @@
  * notarize it as `APPLE_ID` with `APPLE_APP_SPECIFIC_PASSWORD` in the team `APPLE_TEAM_ID`.
  */
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -60,7 +61,7 @@ if (STEAM && !(Number.isInteger(STEAM_APP_ID) && STEAM_APP_ID > 0)) {
   process.exit(1);
 }
 if (STEAM && !MAC && ARCH !== 'x64') {
-  console.error('Windows 和 Linux 的 Steam 版只有 x64:steamworks.js 没有这两个系统其他架构的库');
+  console.error('Windows 和 Linux 的 Steam 版只有 x64:带的 Steam 库没有这两个系统的其他架构');
   process.exit(1);
 }
 /** The Mac Steam build: both architectures in one app. `ARCH` is then the architecture npm installs first. */
@@ -86,7 +87,7 @@ const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as 
 const WORKSPACE = ['cortico-world-desktop-pet', 'cortico-provider-coo', 'cortico-bot-coo'];
 /**
  * Runtime dependencies: Core (express, ws, undici for the per-host system proxy), the TypeScript loader, pnpm for extension installs, the updater
- * (app/updater.cjs, not in the portable build) or for Steam steamworks.js (app/steam.cjs), and the workspace packages' own.
+ * (app/updater.cjs, not in the portable build) or for Steam the package with its library (core/steam/), and the workspace packages' own.
  */
 const DEPS: Record<string, string> = {
   express: '^4.22.3', ws: '^8.21.3', undici: '7.29.1', tsx: '^4.23.15', pnpm: '11.28.6',
@@ -174,12 +175,13 @@ writeFileSync(join(OUT, 'package.json'), JSON.stringify({
 const NPM_INSTALL = ['install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error', `--os=${process.platform}`];
 run('npm', [...NPM_INSTALL, `--cpu=${ARCH}`], OUT);
 if (STEAM) {
-  // steamworks.js carries the Steam library of every platform; this build loads its own platform's
+  // the package has every platform's Steam library beside an addon of its own; this build loads its own platform's library
   const own = process.platform === 'win32' ? 'win64' : MAC ? 'osx' : 'linux64';
   const dist = join(OUT, 'node_modules', 'steamworks.js', 'dist');
   for (const dir of ['win64', 'linux64', 'osx']) if (dir !== own) rmSync(join(dist, dir), { recursive: true, force: true });
+  for (const file of readdirSync(join(dist, own))) if (!/^(lib)?steam_api(64)?\.(dll|so|dylib)$/.test(file)) rmSync(join(dist, own, file));
 }
-/** The native packages the Core loads, for the target platform and one architecture: esbuild (tsx), koffi (computer use), sherpa-onnx (speech). */
+/** The native packages the Core loads, for the target platform and one architecture: esbuild (tsx), koffi (computer use, Steam), sherpa-onnx (speech). */
 const native = (arch: string) => [`@esbuild/${process.platform}-${arch}`, `@koromix/koffi-${process.platform}-${arch}`, `sherpa-onnx-${process.platform === 'win32' ? 'win' : process.platform}-${arch}`];
 if (UNIVERSAL) {
   // npm installs one architecture's native packages; the other's come from the same lock file, installed beside

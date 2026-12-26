@@ -54,13 +54,16 @@ import { estimateSeconds, parseActions, parseScript, vocabChange, vocabTable, ty
 import { AppNotices, type GuideRecord, type PetAppAssembly } from './notice.ts';
 import { ActivityGroup, ChatSockets, SELF_TYPE, chatHistory, chatItem, chatRefs, type ChatFigure } from './chat.ts';
 import { ASK_OPTION_MAX, petToolDecls } from './tools.ts';
-import { COO, figurePacks, lookOf, modelName, nameIn, packFor, type FigurePack, type MoveTarget, type PackProblem, type PackScan } from './packs.ts';
+import { COO, figurePacks, lookOf, modelName, nameIn, packFor, workshopPackId, type FigurePack, type MoveTarget, type PackProblem, type PackScan } from './packs.ts';
 import { moveChange, moveTable, readMove } from './moves.ts';
 import { Cua } from './cua/cua.ts';
 import { CUA_OFF_TOOL_DECLS } from './cua/tools.ts';
 import type { Answer } from './cua/engine-ipc.ts';
 import { PackImporter } from './pack-import.ts';
 import { packInfo, type PackInfo } from './pack-info.ts';
+import { WorkshopService } from './workshop/service.ts';
+import type { FigureWorkshop } from './workshop/source.ts';
+import type { PublishDraft, WorkshopBrowse, WorkshopStatus } from './workshop/api.ts';
 import { dressTable, planSettings, sayScale, type SettingChange } from './self.ts';
 import { FIREWORKS_WORD, MODEL_TEXT, type ModelLanguage, type ModelText, type NoPortrait } from './model-text.ts';
 
@@ -265,6 +268,9 @@ export interface DesktopPetWorldOptions {
   packRoots?: () => string[];
   /** The one of them the dressing page installs packs into (src/pack-import.ts); without it the page offers no import. */
   packDir?: () => string;
+  /** The Workshop, and the file its service keeps what it remembers in (src/workshop/). */
+  workshop?: FigureWorkshop;
+  workshopState?: string;
   /** Called after the bot changed settings itself (`pet_set`), so an app watching the config knows it was not the person. */
   onBotChange?: () => void;
   /** Called when the pet window comes onto the desktop or leaves it: shown or hidden, opened or closed. */
@@ -528,6 +534,7 @@ export class DesktopPetWorld implements World {
 
   /** Installs packs the dressing page sends, when the app named a directory for them. */
   private readonly importer: PackImporter | null;
+  private readonly workshop: WorkshopService | null;
   /** The app's notices to the bot and the bot's alarms, when the app lends what they need and their files can be read. */
   private readonly notices: AppNotices | null;
   /** Why `notices` could not be made, for the log once there is one. */
@@ -555,6 +562,10 @@ export class DesktopPetWorld implements World {
     catch (err) { this.noticesError = err; }
     this.notices = notices;
     this.importer = opts.packDir ? new PackImporter({ packDir: opts.packDir, packs: () => this.packs(), text: () => this.ui }) : null;
+    this.workshop = opts.workshop ? new WorkshopService({
+      source: opts.workshop, stateFile: opts.workshopState, language: () => this.appLanguage,
+      scan: () => this.scanPacks(), worn: () => this.cfg.skin.figure ?? COO,
+    }) : null;
     this.status = new StatusTracker((status) => this.server.sendPet({ t: 'status', status }), opts.describeTool, () => this.ui.busy);
     this.segmenter = new Segmenter(this.segmentConfig(), FRAME_MS);
     this.segmenter.setSink(this.sink);
@@ -574,7 +585,7 @@ export class DesktopPetWorld implements World {
       packs: () => this.packs(),
       packProblems: () => this.packProblemsNow(),
       importer: this.importer ?? undefined,
-      removable: (pack) => this.importer?.removable(pack) ?? false,
+      removable: (pack) => !!this.importer?.removable(pack) || (pack.item !== undefined && !!this.workshop),
       removePack: (id) => this.removePack(id),
       packInfo: (id) => this.packInfo(id),
       language: () => this.appLanguage,
@@ -618,7 +629,14 @@ export class DesktopPetWorld implements World {
 
   /** `packs()` with what was wrong in the pack directories, each problem logged once. */
   private packScan(): PackScan {
-    const scan = figurePacks(this.opts.packRoots?.() ?? [], this.appLanguage);
+    const { packs, problems } = this.scanPacks();
+    const here = (one: { item?: string }) => one.item === undefined || (this.workshop?.isTheirs(one.item) ?? true);
+    return { packs: packs.filter(here), problems: problems.filter(here) };
+  }
+
+  /** `packScan()` with the packs of Workshop items the person does not subscribe to, whose files are there all the same. */
+  private scanPacks(): PackScan {
+    const scan = figurePacks(this.opts.packRoots?.() ?? [], this.appLanguage, this.opts.workshop?.roots() ?? []);
     for (const { dir, reason, loaded } of scan.problems) {
       const line = `${loaded ? '形象包有一部分没用上' : '形象包没加载'}:${dir}:${reason}`;
       if (!this.packProblems.has(line)) { this.packProblems.add(line); this.log?.warn(line); }
@@ -626,19 +644,29 @@ export class DesktopPetWorld implements World {
     return scan;
   }
 
-  /** Uninstalls the pack `id`; the pet wearing it changes to Coo, and the pages ask for the packs again. */
+  /** Uninstalls the pack `id`: an imported one is deleted, a Workshop item unsubscribed from. */
   private async removePack(id: string): Promise<{ removed: string } | { error: string }> {
-    const out = await this.importer?.remove(id) ?? { error: this.ui.removing.notInstalled(id) };
-    if ('error' in out) return out;
+    const item = this.packs().find((p) => p.id === id)?.item;
+    if (item === undefined || !this.workshop) {
+      const out = await this.importer?.remove(id) ?? { error: this.ui.removing.notInstalled(id) };
+      if ('removed' in out) this.packGone(id);
+      return out;
+    }
+    try { await this.workshop.unsubscribe(item); } catch (err) { return { error: (err as Error).message }; }
+    this.packGone(id);
+    return { removed: id };
+  }
+
+  /** After the pack `id` is gone: the pet wearing it changes to Coo, and the pages ask for the packs again. */
+  private packGone(id: string): void {
     if (this.cfg.skin.figure === id) this.saveSkin({ ...this.cfg.skin, figure: COO });
     this.server.broadcast({ t: 'figures' });
-    return out;
   }
 
   /** What the installed pack `id` holds. */
   private packInfo(id: string): PackInfo | null {
     const pack = this.packs().find((p) => p.id === id);
-    return pack ? packInfo(pack.manifest, this.appLanguage) : null;
+    return pack ? packInfo(pack.manifest, this.appLanguage, pack.item) : null;
   }
 
   /** What the scan found wrong, then the packs that scanned well and would not run on the pet page. */
@@ -2786,6 +2814,7 @@ export class DesktopPetWorld implements World {
         }
       }
     }
+    if (panel === 'pet' && this.workshop && method.startsWith('workshop.')) return this.invokeWorkshop(this.workshop, method.slice('workshop.'.length), args[0]);
     if (panel === 'voice') {
       switch (method) {
         case 'state': return this.voiceState();
@@ -2854,8 +2883,56 @@ export class DesktopPetWorld implements World {
     else this.syncPrefs();
   }
 
+  /** The Workshop's packs that were here when last asked; one that has arrived since is told to the pages. */
+  private arrived = '';
+  private async workshopStatus(workshop: WorkshopService): Promise<WorkshopStatus> {
+    const status = await workshop.status();
+    const here = Object.values(status.items).flatMap((i) => i.pack ?? []).sort().join(' ');
+    if (here !== this.arrived) { this.arrived = here; this.server.broadcast({ t: 'figures' }); }
+    return status;
+  }
+
+  /** The settings window's 创意工坊 page: `workshop.<method>` with one argument (src/workshop/api.ts). */
+  private async invokeWorkshop(workshop: WorkshopService, method: string, arg: unknown): Promise<unknown> {
+    const raw = arg && typeof arg === 'object' ? arg as Record<string, unknown> : {};
+    const id = typeof raw.id === 'string' ? raw.id : '';
+    switch (method) {
+      case 'discover': return workshop.discover();
+      case 'browse': return workshop.browse(raw as unknown as WorkshopBrowse);
+      case 'refresh': workshop.refresh(); return null;
+      case 'item': return workshop.item(id);
+      case 'info': return workshop.info(id);
+      case 'mine': return workshop.mine();
+      case 'status': return this.workshopStatus(workshop);
+      case 'connect': workshop.connect(); return this.workshopStatus(workshop);
+      case 'disconnect': workshop.disconnect(); return this.workshopStatus(workshop);
+      case 'subscribe': await workshop.subscribe(id); return workshop.status();
+      case 'unsubscribe':
+        await workshop.unsubscribe(id);
+        this.packGone(workshopPackId(id));
+        return workshop.status();
+      case 'wear': {
+        const pack = this.packs().find((p) => p.item === id);
+        if (!pack) throw new Error(this.ui.workshop.gone);
+        this.saveSkin({ ...this.cfg.skin, figure: pack.id, scheme: pack.manifest.presets[0]?.id ?? pack.manifest.axes.map((a) => a.options[0]!.id).join('-') });
+        this.server.broadcast({ t: 'figures' });
+        return workshop.status();
+      }
+      case 'publishable': return workshop.publishable();
+      case 'publish': await workshop.publish(raw as unknown as PublishDraft); return workshop.status();
+      case 'drafts': return workshop.savedDrafts();
+      case 'saveDraft': await workshop.saveDraft(raw as unknown as PublishDraft); return null;
+      case 'dropDraft': await workshop.dropDraft(typeof raw.key === 'string' ? raw.key : ''); return workshop.status();
+      case 'retryPublishing': await workshop.retryPublishing(); return workshop.status();
+      case 'dismissPublishing': workshop.dismissPublishing(); return workshop.status();
+    }
+    throw new Error(this.ui.console.unknownMethod(`pet.workshop.${method}`));
+  }
+
   petState(): Record<string, unknown> {
     return {
+      /** The app lent a Workshop: the settings window shows 创意工坊. */
+      workshop: !!this.workshop,
       connected: this.server.petConnected,
       clickThrough: this.clickThrough,
       /** The connected pet page is the window's, not a browser page standing in for it. */

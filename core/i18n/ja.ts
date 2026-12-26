@@ -137,6 +137,20 @@ const ja: Translation<CoreText> = {
     noModelGo: 'つなぎに行く',
     noModelLater: 'あとで',
   },
+
+  steam: {
+    disconnected: 'Steam に接続していません。',
+    notRunning: 'Steam に接続できません。Steam が起動していません。',
+    notLetIn: 'Steam が接続を受け付けませんでした。ログイン中のアカウントが Coopanion を持っていない可能性があります。',
+    offline: 'Steam のサーバーに接続できません。ネットワークを確認してもう一度お試しください。',
+    stalled: 'ダウンロードが 1 分間進んでいません。Steam が一時停止している可能性があります。',
+    busy: 'Steam が混み合っています。しばらくしてからもう一度お試しください。',
+    gone: 'このアイテムはもうワークショップにありません。',
+    denied: 'このアカウントではこの操作を Steam が許可していません。',
+    full: 'プレビュー画像が大きすぎるか、Steam クラウドの容量が足りません。',
+    disk: 'ディスクの空き容量が足りません。',
+    refused: (code: number) => `Steam がこの操作を完了できませんでした（エラー ${code}）。`,
+  },
 };
 
 export default ja;

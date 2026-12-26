@@ -208,6 +208,7 @@ export default {
     named: (name: string, about: string) => `${name}：${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id}（${min}–${max}）：${about}`,
     sep: '、',
+    item: '工坊物品',
     version: '版本',
     format: '格式版本',
     author: '作者',
@@ -218,6 +219,19 @@ export default {
     needs: '读取的桌面信息',
     needsWindows: '其他窗口的位置和大小',
     needsNothing: '无',
+  },
+
+  /** 创意工坊：不能换上或发布的原因 */
+  workshop: {
+    gone: '这个形象已经不在了',
+    noPack: '物品里没有形象包',
+    oneLanguage: '长相描述最好中文和英文都有：Coo 使用另一种语言时只能读到现有的这一种',
+    busy: '上一个形象还在上传',
+    noTitle: '需要填写标题',
+    longTitle: '标题太长：最多 128 字节，约 40 个汉字',
+    longDescription: '介绍太长：最多 8000 字节，约 2600 个汉字',
+    badTags: '标签没有选对',
+    noCover: '需要一张小于 1 MB 的 PNG、JPG 或 GIF 封面',
   },
 
   /** 桌宠想改设置、要先征得同意时的气泡:问句、三个按钮,以及每项改动的说法 */

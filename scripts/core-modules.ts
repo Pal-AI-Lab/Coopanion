@@ -9,7 +9,7 @@ import * as esbuild from 'esbuild';
 
 /** The Core's entries: its own, and the modules it imports by path at run time. */
 const ENTRIES = [
-  'core/boot.ts', 'core/companion.ts', 'core/system-proxy.ts', 'build/cortico/src/extensions/runtime.ts',
+  'core/boot.ts', 'core/companion.ts', 'core/system-proxy.ts', 'core/steam/workshop.ts', 'build/cortico/src/extensions/runtime.ts',
   'build/cortico/bots/cormini/index.ts', 'build/cortico/bots/cormini/persona/persona.ts', 'build/cortico/bots/cormini/persona/config.ts',
 ];
 

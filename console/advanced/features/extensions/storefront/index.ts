@@ -20,7 +20,8 @@ import { fallbackHero } from './fallback.ts';
 import { isSvgUrl } from './data.ts';
 import { categoryArt, categoryTone } from './category-art.ts';
 import { pageSheet } from './sheet.ts';
-import { edgeArrow, edgeArrows } from './edges.ts';
+import { edgeArrow } from './edges.ts';
+import { hintCut, shelfOf, type ShelfOptions } from './shelf.ts';
 import { keepScroll } from '../../../../base/places.ts';
 import { get } from '../../../../base/api.ts';
 import { listProblem } from '../../../../base/ui/problem.ts';
@@ -314,33 +315,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     row.append(main, getSlot(hit));
     return row;
   }
-  /**
-   * 一条货架：标题、可选的「查看全部」,内容横向滚动；左右翻页和头图一样，是贴在两侧留白里的竖条。
-   * `link` 时没有「查看全部」,标题本身带个箭头，点了做 `more`(榜单页)。
-   */
-  function shelf(heading: string, items: HTMLElement[], opts: { sub?: string; more?: () => void; link?: boolean; cls?: string; tint?: string; color?: string } = {}) {
-    const box = ui.h('section', `sf-shelf ${opts.cls ?? ''}`);
-    // 有底色的货架放在一块淡淡的色底上，标题也带一点这个颜色
-    if (opts.tint) { box.classList.add('sf-panel'); box.style.setProperty('--sf-tint', opts.tint); }
-    // 布局给了文字颜色时，标题和「查看全部」都用它，盖过上面带的底色
-    if (opts.color) { box.dataset.color = ''; box.style.setProperty('--sf-color', opts.color); }
-    const head = ui.h('header', 'sf-shelf-head');
-    const titles = ui.h('div', 'sf-shelf-titles');
-    const h2 = ui.h('h2', 'sf-shelf-title');
-    if (opts.link && opts.more) {
-      const link = ui.h('button', 'sf-shelf-link'); link.type = 'button';
-      link.append(ui.h('span', '', heading), icon(doc, 'chevron-right')); link.addEventListener('click', opts.more, { signal });
-      h2.append(link);
-    } else h2.textContent = heading;
-    titles.append(h2, ...opts.sub ? [ui.h('p', 'sf-shelf-sub', opts.sub)] : []);
-    head.append(titles);
-    const row = ui.h('div', 'sf-shelf-row'); row.append(...items);
-    if (opts.more && !opts.link) { const more = ui.h('button', 'sf-more', S.seeAll); more.type = 'button'; more.addEventListener('click', opts.more, { signal }); head.append(more); }
-    const body = ui.h('div', 'sf-shelf-body'); body.append(row);
-    edgeArrows(row, body, signal);
-    box.append(head, body);
-    return box;
-  }
+  const shelf = (heading: string, items: HTMLElement[], opts?: ShelfOptions) => shelfOf(ui, signal, heading, items, opts);
   /** 加载中的灰块。 */
   const bone = (cls: string) => ui.h('span', `sf-bone ${cls}`);
   function lockupBones(n: number) {
@@ -852,23 +827,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       default: return undefined;
     }
   }
-  /**
-   * 大卡片与榜单卡整张被点开用的按钮盖住，指针碰不到下面的文字，截断的文字也就没有悬停说明。指针在按钮上移动时按位置
-   * 把进出文字的事件转给 `texts`,和别处一样：指到被截断的那段文字才显示它的全文(hover-hint.ts),点击照旧是按钮的。
-   * 「正在发生」的稿子卡与文章末尾的扩展卡不要悬停说明，不用它。
-   */
-  function hintCut(open: HTMLElement, ...texts: HTMLElement[]) {
-    let inside: HTMLElement | null = null;
-    const move = (to: HTMLElement | null) => {
-      if (to === inside) return;
-      const from = inside; inside = to;
-      from?.dispatchEvent(new win.MouseEvent('pointerout', { bubbles: true, relatedTarget: to ?? open }));
-      to?.dispatchEvent(new win.MouseEvent('pointerover', { bubbles: true, relatedTarget: from ?? open }));
-    };
-    const at = (x: number, y: number) => texts.find(el => { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }) ?? null;
-    open.addEventListener('pointermove', event => move(at(event.clientX, event.clientY)), { signal });
-    open.addEventListener('pointerleave', () => move(null), { signal });
-  }
   function featureTile(hit: ListedHit) {
     const tile = ui.h('article', 'sf-tile');
     const open = ui.h('button', 'card-open sf-tile-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
@@ -878,7 +836,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const text = ui.h('span', 'sf-lockup-text'); text.append(name, desc);
     foot.append(access!.avatar(hit), text, getSlot(hit));
     tile.append(cover(hit, 'sf-tile-img'), open, foot);
-    hintCut(open, name, desc);
+    hintCut(signal, open, name, desc);
     return tile;
   }
 
@@ -992,7 +950,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const head = ui.h('span', 'sf-rank-head'); head.append(name);
     if (hit.certified) head.append(access!.certifiedMark());
     card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit), head, desc, getSlot(hit));
-    hintCut(open, name, desc);
+    hintCut(signal, open, name, desc);
     return card;
   }
   function rankBones() {

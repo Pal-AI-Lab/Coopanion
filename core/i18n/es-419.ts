@@ -137,6 +137,20 @@ const es419: Translation<CoreText> = {
     noModelGo: 'Conectar',
     noModelLater: 'Más tarde',
   },
+
+  steam: {
+    disconnected: 'No hay conexión con Steam.',
+    notRunning: 'No se puede conectar con Steam: no está abierto.',
+    notLetIn: 'Steam rechazó la conexión: es posible que la cuenta actual no tenga Coopanion.',
+    offline: 'No se puede conectar con los servidores de Steam. Revisa tu red e inténtalo de nuevo.',
+    stalled: 'La descarga lleva un minuto sin avanzar; es posible que Steam la haya pausado.',
+    busy: 'Steam está ocupado. Inténtalo de nuevo en un momento.',
+    gone: 'Este artículo ya no está en el Workshop.',
+    denied: 'Steam no le permite hacer esto a esta cuenta.',
+    full: 'La imagen de vista previa es demasiado grande o no queda espacio en Steam Cloud.',
+    disk: 'No hay suficiente espacio en el disco.',
+    refused: (code: number) => `Steam no pudo hacerlo (error ${code}).`,
+  },
 };
 
 export default es419;

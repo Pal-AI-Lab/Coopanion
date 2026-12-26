@@ -336,7 +336,7 @@ Windows 上桌宠窗口从前台窗口拿走键盘，打字框关掉后还回去
 | `name`、`about` | 按语言的名字;`about` 写这个身体长什么样,原样放进 bot 的环境提示词 |
 | `entry`、`export` | 模块路径和它导出的工厂函数 |
 | `model` | 交给工厂的 JSON(`opts.model`),可省 |
-| `axes` | 打扮的维度,每维一组选项(`id`、`name`、`thumb`);装扮页每维是一个部位。|
+| `axes` | 打扮的维度,每维一组选项(`id`、`name`、`thumb`);装扮页每维是一个部位。`kind` 说明这一维改什么：`color`、`outfit`、`hair`、`head`、`glasses`、`neck`、`prop`,用来算出工坊的功能标签,可省 |
 | `presets` | 维度组合的命名,可带 `accent`、设置窗口配色 `console` 和气泡配色 `bubble`(同下) |
 | `vocab` | 这个身体做的全部表情和动作,也就是它在场时 bot 的整张词表:每个词 `id`、`kind`(`expression` / `motion`)、`names`(按语言的名字列表)、`about`(它做这个词的样子)、`seconds`(连着做时等多久再做下一个),`lasting: true` 表示保持到下一个动作;`kind` 是这一版不认识的值时跳过那个词 |
 | `sounds` | 包自带的音频:名字 → `{ file, kind, volume, repeat }`,文件是包里的 `.ogg` `.mp3` `.wav`,`kind` 是 `move` `touch` `face` `snore` `talk` 之一;`talk` 的声音在气泡打字时逐字轮流响，代替页面合成的叽咕声，同一个字总是同一个声音;`repeat` 是同一个声音上一次还没放完时又要放的做法:`restart` 让上一次在 30 ms 内淡出后从头放,`finish` 不放这一次,`overlap`(默认)叠着放,`talk` 的声音不看它;不存在的文件、这一版不认识的 `kind` 或文件类型,在扫描时记一条问题,那个声音不响;不认识的 `repeat` 值也记一条问题,按 `overlap` 放 |
@@ -350,7 +350,10 @@ Windows 上桌宠窗口从前台窗口拿走键盘，打字框关掉后还回去
 | `needs` | 包要桌宠页额外交给身体的桌面数据,这一版只有 `windows`,见下文;不认识的值跳过并记一条问题;可省 |
 | `thumb` | 这个包的图:装扮页「形象库」和导入列表都显示它,不随各维的选择变化 |
 | `author`、`license`、`credits`、`version` | 署名与展示 |
-| `summary` | 按语言的一句话介绍，显示在形象库的详情里;不交给 bot;可省 |
+| `summary` | 按语言的一句话介绍，显示在形象库的详情里，也是发布时「介绍」的初值;不交给 bot;可省 |
+| `series`、`character` | 按语言的出处作品名和角色名，发布时写进介绍，让人搜得到;可省 |
+| `tags` | 创意工坊标签：`{ character, style, source, theme, rating }`,每组一个或一列英文标签名,取值和每组的数量见 `src/workshop/tags.ts`,不认识的跳过;发布时是初值,作者可以改;可省 |
+| `cover` | 发布用的封面(包里的 PNG、JPG 或 GIF,小于 1 MB),没有时用 `thumb`;可省 |
 
 `skin.scheme` 是一个预设的 id,或者各维的选项 id 按维度顺序用 `-` 连起来(所以选项 id 里不能有 `-`)。词的名字不能带
 `【】<>`、逗号、顿号或空白,也不能长过行内标记能装下的长度,不然脚本里写不出来。
@@ -473,13 +476,23 @@ Coopanion 在 Linux 上固定跑在 X11 上;Wayland 会话里经 XWayland 只看
 
 ### 卸载
 
-`/api/figures` 给每个包标上 `removable`:只有装在 `packDir`(数据目录的 `figures/`)里的包能卸载,内置形象和 `packRoots` 其余目录里的包不能。
+`/api/figures` 给每个包标上 `removable`:装在 `packDir`(数据目录的 `figures/`)里的包能卸载;创意工坊的形象能取消订阅(要有应用给的 `workshop`);内置形象和 `packRoots` 其余目录里的包不能。
 能卸载的包,在形象库里点它的 ⓘ 打开详情,那里有卸载按钮,确认后 `POST /api/figures/remove`(`{ id }`)删掉这个包所在的整个文件夹;
 删的是正在用的形象时,装扮页把装扮换回 Coo。内置的、不在 `packDir` 里的或不存在的 id 返回 400 和原因,不删任何文件。
 
-### 技术信息
+### 创意工坊
 
-形象库的详情列出这个包会告诉 bot 的全部文字和包本身的信息(`src/pack-info.ts`,`GET /api/figures/info?id=`),从清单里读,长度不限、不删减。
+应用给了 `workshop`(`src/workshop/source.ts` 的 `FigureWorkshop`)时,设置窗口的「装扮」页多出「创意工坊」一栏;没给时没有这一栏,从 zip 和文件夹导入不受影响。
+World 经 pet 面板的 `workshop.*` 方法(`src/workshop/api.ts`)供设置窗口使用:列表的回答保留 15 分钟,「刷新」清掉它;「发现」的栏目由订阅数、评价、时间和标签算出来(`src/workshop/shelves.ts`),没有人工挑选。
+
+`workshop.roots()` 的每个目录里,一个子目录是一个物品,目录名就是物品 ID。没订阅的(只是看过,或刚取消订阅)不进形象库。这里的包不用清单里的 `id`,而是叫 `ws-<物品 ID>`,所以不同作者的包不会重名;应用自己发布的物品在 `src/packs.ts` 的 `OWN_ITEMS` 里对应回原来的 id。
+取消订阅后包马上从形象库里消失,正穿着它时换回 Coo;文件由 Steam 自己删除。
+
+详情页的「技术信息」和形象库的详情列出这个包会告诉 bot 的全部文字和包本身的信息(`src/pack-info.ts`),从包的文件里读,长度不限、不删减。物品更新后这些文字变了的,在打开看过之前标「有改动」。
+没订阅的形象要先下载才能读，超过 10 MB 或不知道大小时，点了按钮才下载。
+
+发布的是导入过的包(内置的和别人的物品不能):复制到临时目录,去掉名字以 `.` 开头的文件,再交给 `workshop.publish`。标题最多 128 字节、介绍最多 8000 字节、封面小于 1 MB,是 Steam 的限制。
+包和物品的对应关系记在数据目录里;换了电脑时在「我发布的」里点物品上的更新按钮，再选形象包。
 
 ### 形象包兼容承诺
 

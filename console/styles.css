@@ -1616,8 +1616,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
    restart. Its list is one card per World, up to five tall; more scroll in a column that keeps its scrollbar's room
    (scrollbar-gutter), so the cards are as wide with a scrollbar as without. */
 .world-cart{align-self:flex-start;margin:8px 0 0 auto}
-/* A full tab bar sends the cart up beside the page title, centred on it (the 16px between them is half the cart's height); then the sections lose their icons, then close up. */
-.pagetabs[data-fit]:not([data-fit="0"])>.world-cart{position:absolute;right:0;bottom:calc(100% + .65*22px);margin:0}
+/* A full tab bar sends the cart, or 创意工坊's account, up beside the page title, centred on it (the 16px between them is half the button's height); then the sections lose their icons, then close up. */
+.pagetabs[data-fit]:not([data-fit="0"])>:is(.world-cart,.ws-account){position:absolute;right:0;bottom:calc(100% + .65*22px);margin:0}
 .pagetabs:is([data-fit="2"],[data-fit="3"],[data-fit="wrap"]) .sf-nav-item .icon{display:none}
 .pagetabs:is([data-fit="3"],[data-fit="wrap"]) .sf-nav{gap:0;padding-left:10px}
 .pagetabs:is([data-fit="3"],[data-fit="wrap"]) .sf-nav-item{padding-inline:6px}
@@ -1925,11 +1925,6 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-new-group{display:inline-flex;align-items:center;gap:6px}
 .world-new-group .icon{flex:none;width:16px;height:16px}
 .world-group-menu-button{flex:none}
-.world-group-menu{min-width:160px}
-.world-group-menu .combo-option{width:100%;border:0;background:none;font:inherit;text-align:left}
-.world-group-menu .combo-option:is(:hover,:focus-visible){background:var(--sheet-2)}
-.world-group-menu .combo-option:disabled{color:var(--ink-dim);background:none;cursor:default}
-.world-group-menu .combo-option .icon{flex:none;width:16px;height:16px;color:var(--ink-dim)}
 .world-workspace[data-view=mine] .is-filtered-out{display:none}
 /* Groups: a header row, then its rows. */
 .world-ready-group{position:relative}
@@ -1975,6 +1970,12 @@ input.field:is([list],[data-combo-list])::-webkit-calendar-picker-indicator{disp
 .combo-option[aria-selected=true]{font-weight:600}
 .combo-option[aria-selected=true]::after{content:"";flex:none;width:9px;height:5px;margin-left:auto;border:solid var(--ink-dim);border-width:0 0 1.5px 1.5px;transform:translateY(-2px) rotate(-45deg)}
 .combo-option[aria-disabled=true]{color:var(--ink-dim);cursor:default}
+/* What a button's menu (base/ui/menu.ts) adds to the list. */
+.pop-menu{min-width:160px}
+.pop-menu .combo-option{width:100%;border:0;background:none;font:inherit;text-align:left}
+.pop-menu .combo-option:is(:hover,:focus-visible){background:var(--sheet-2)}
+.pop-menu .combo-option:disabled{color:var(--ink-dim);background:none;cursor:default}
+.pop-menu .combo-option .icon{flex:none;width:16px;height:16px;color:var(--ink-dim)}
 /* a select left on its disabled first option shows it as a placeholder */
 select.field:has(> option:first-child:disabled:checked){color:var(--ink-dim)}
 :where(:root[data-motion="low"]) {.combo-list{transition:none}}

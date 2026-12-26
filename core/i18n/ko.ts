@@ -137,6 +137,20 @@ const ko: Translation<CoreText> = {
     noModelGo: '연결하러 가기',
     noModelLater: '이따가',
   },
+
+  steam: {
+    disconnected: 'Steam에 연결되어 있지 않습니다.',
+    notRunning: 'Steam에 연결할 수 없습니다. Steam이 실행 중이 아닙니다.',
+    notLetIn: 'Steam이 연결을 받아들이지 않았습니다. 로그인한 계정에 Coopanion이 없을 수 있습니다.',
+    offline: 'Steam 서버에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.',
+    stalled: '1분 동안 다운로드가 진행되지 않았습니다. Steam이 일시 중지했을 수 있습니다.',
+    busy: 'Steam이 바쁩니다. 잠시 후 다시 시도하세요.',
+    gone: '이 항목은 더 이상 창작마당에 없습니다.',
+    denied: 'Steam이 이 계정에 이 작업을 허용하지 않습니다.',
+    full: '미리보기 이미지가 너무 크거나 Steam 클라우드 공간이 부족합니다.',
+    disk: '디스크 공간이 부족합니다.',
+    refused: (code: number) => `Steam이 이 작업을 완료하지 못했습니다(오류 ${code}).`,
+  },
 };
 
 export default ko;

@@ -12,8 +12,8 @@
  *   the bot, for the person to read (src/pack-info.ts); `/packs/<id>/…`: an installed pack's files (a built-in one is under
  *   `/web/`). `/api/figures/status`: the installed packs that did not load, why and what they look like (their
  *   pictures at `/api/figures/unloaded?dir=`), and whether packs can be imported here; `POST /api/figures/import` (a zip, or the page's framing of folders), `…/import/install`
- *   and `…/import/cancel` import them, `POST /api/figures/remove` (`{ id }`) uninstalls one
- *   (src/pack-import.ts).
+ *   and `…/import/cancel` import them, `POST /api/figures/remove` (`{ id }`) uninstalls one, or unsubscribes from a
+ *   Workshop item (src/pack-import.ts, src/workshop/).
  * - `/figure-frame?pack=<id>`: the sandbox a pack's code runs in. Its own CSP sandboxes it (an opaque
  *   origin) and lets it connect only to `/packs/<id>/` of an installed pack, nowhere for any other id;
  *   scripts and images come from this server only. Files
@@ -339,7 +339,8 @@ export class PetServer {
           id, base, name: m.name, thumb: m.thumb ?? null, entry: m.entry, export: m.export, model: m.model ?? null, axes: m.axes, presets: m.presets,
           vocab: m.vocab.map(({ id: w, kind, seconds, lasting }) => ({ id: w, kind, seconds, ...(lasting ? { lasting } : {}) })), sounds: m.sounds, can: m.can, needs: m.needs,
           voice: m.voice, effects: m.effects, intrinsicScale: m.intrinsicScale, bubble: m.bubble ?? null,
-          source: pack.builtin ? 'builtin' : 'imported', version: m.version, author: m.author ?? null, summary: m.summary ?? null,
+          source: pack.builtin ? 'builtin' : pack.item === undefined ? 'imported' : 'workshop',
+          item: pack.item ?? null, version: m.version, author: m.author ?? null, summary: m.summary ?? null,
           removable: this.opts.removable?.(pack) ?? false,
         };
       }));
@@ -352,7 +353,7 @@ export class PetServer {
           const dir = basename(p.dir), ran = packs.find((one) => one.dir === p.dir);
           if (ran) return { dir, reason: p.reason, pack: ran.id };
           const { name, author, thumb } = glimpse(p.dir);
-          return { dir, reason: p.reason, source: 'imported', name: name ?? null, author: author ?? null, thumb: thumb ? `/api/figures/unloaded?${new URLSearchParams({ dir })}` : null };
+          return { dir, reason: p.reason, source: p.item === undefined ? 'imported' : 'workshop', name: name ?? null, author: author ?? null, thumb: thumb ? `/api/figures/unloaded?${new URLSearchParams({ dir })}` : null };
         }),
       });
     }
@@ -371,7 +372,7 @@ export class PetServer {
     }
     if (req.method === 'GET' && path === '/api/figures/info') {
       const info = this.opts.packInfo?.(url.searchParams.get('id') ?? '');
-      return info ? json(res, 200, info) : json(res, 404, { error: this.t.removing.notInstalled(url.searchParams.get('id') ?? '') });
+      return info ? json(res, 200, info) : json(res, 404, { error: this.t.workshop.gone });
     }
     if (req.method === 'GET' && path === '/figure-frame') {
       const self = `http://${req.headers.host}`;

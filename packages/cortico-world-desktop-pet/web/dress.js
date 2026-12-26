@@ -33,10 +33,10 @@ import { strip, wheelTurns } from './strip.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
 import { HALO_STRENGTH, announcePainted, glowColor, hiddenOnWall, lightWall, modeButton, setGlow } from './stage.js';
-import { bindAppearance, hostDressDialogs } from './appearance.js';
+import { bindAppearance, hostDressDialogs, hostWorkshop } from './appearance.js';
 import { localDressDialogs, problemPopover } from './dist/dress-dialog.js';
 import { mountHints } from './hints.js';
-import { approachShare, cssMs, growFrom, motionTiming } from './motion-frames.js';
+import { approachShare, growFrom, motionTiming } from './motion-frames.js';
 import { motionLevel, setMotionChoice, watchMotion } from './motion-level.js';
 
 watchMotion(window);
@@ -175,21 +175,24 @@ async function loadPacks() {
   dressPage();
 }
 
+/** Whether the import under way was asked for by the settings window's Workshop page, which this page stands behind. */
+let forHost = false;
+const host = hostWorkshop(document, window, async () => { if (!packStatus.importable) await loadPacks(); forHost = true; importer.choose(); });
 const importer = createImporter({
   dialogs: hostDressDialogs(document, window) ?? localDressDialogs(document, stop.signal),
   stop, status: () => packStatus,
   async installed(chosen) {
     const inUse = chosen.some((p) => p.id === body?.pack);
     say('');
-    sfx.sparkle();
+    if (forHost) host.imported(chosen.map((p) => p.id)); else sfx.sparkle();
     if (inUse) { body.dispose(); body = null; }
     failed = false;
-    openLibrary();
+    if (!forHost) openLibrary();
     await loadPacks();
   },
   removed: () => { say(''); library.leave(); void loadPacks(); },
 });
-acceptDrops(importer, () => packStatus, $('#dropHint'));
+acceptDrops({ drop: (items) => { forHost = false; return importer.drop(items); } }, () => packStatus, $('#dropHint'));
 
 /* ---------- the preview ---------- */
 
@@ -596,15 +599,15 @@ leaveBtn.innerHTML = ICONS.close;
 pop.append(leaveBtn);
 pop.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !leaveBtn.hidden) leaveBtn.click(); });
 /** A change within the panel, which then eases to its new height. */
-const easePanel = (change) => reshape(() => { change(); lightBubble(); });
+const easePanel = (change, time) => reshape(() => { change(); fitChips(); lightBubble(); }, time);
 const slots = createSlots({
   pack: () => packOf(draft.now.skin), skin: () => draft.now.skin, dark: () => theme === 'dark', pick: change, adjust, reshape: easePanel,
   reveal(selector) { sfx.tick(); reveal = selector; drawChoices(); reveal = null; },
 });
 const library = createLibrary({
   packs: () => packs, status: () => packStatus, skin: () => draft.now.skin, worn: () => draft.worn.skin.figure,
-  tryOn, import: () => importer.choose(), remove: (pack) => importer.remove(pack),
-  redraw: () => drawChoices(), reshape: easePanel,
+  tryOn, import: () => { forHost = false; importer.choose(); }, remove: (pack) => importer.remove(pack),
+  host, redraw: () => drawChoices(), reshape: easePanel,
   opened: () => { panel.scrollTop = 0; panel.focus({ preventScroll: true }); },
 });
 /** Pixels kept clear above and below the bubbles and the panel; and from the panel's corners to the middle of its tail. */
@@ -669,12 +672,12 @@ function placePanel(travel = 0) {
 /** The panel on its way to the height and the place of what it shows now, and whether it has shown the figures yet. */
 let growing = null, filled = false;
 /** Runs `change`, which draws the panel anew and places it, and eases the panel there; its tail stays at the lit bubble. */
-function reshape(change) {
+function reshape(change, time = 'base') {
   const was = { h: pop.offsetHeight, top: pop.offsetTop };
   growing?.cancel();
   pop.classList.remove('is-growing');
   change();
-  const mine = growing = filled ? growFrom(pop, was, { duration: cssMs(root, '--motion-base', 200) }) ?? null : null;
+  const mine = growing = filled ? growFrom(pop, was, motionTiming(root, time)) ?? null : null;
   filled = packs.length > 0;
   if (!mine) return;
   pop.classList.add('is-growing');

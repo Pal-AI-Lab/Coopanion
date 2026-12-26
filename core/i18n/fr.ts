@@ -137,6 +137,20 @@ const fr: Translation<CoreText> = {
     noModelGo: 'Connecter',
     noModelLater: 'Plus tard',
   },
+
+  steam: {
+    disconnected: 'Steam n’est pas connecté.',
+    notRunning: 'Impossible de joindre Steam : il n’est pas lancé.',
+    notLetIn: 'Steam a refusé la connexion : le compte connecté n’a peut-être pas Coopanion.',
+    offline: 'Impossible de joindre les serveurs de Steam. Vérifiez votre réseau et réessayez.',
+    stalled: 'Le téléchargement n’avance plus depuis une minute ; Steam l’a peut-être mis en pause.',
+    busy: 'Steam est occupé. Réessayez dans un moment.',
+    gone: 'Cet objet n’est plus dans le Workshop.',
+    denied: 'Steam n’autorise pas ce compte à faire cela.',
+    full: 'L’image d’aperçu est trop grande, ou le Steam Cloud n’a plus de place.',
+    disk: 'Espace disque insuffisant.',
+    refused: (code: number) => `Steam n’a pas pu effectuer cette action (erreur ${code}).`,
+  },
 };
 
 export default fr;

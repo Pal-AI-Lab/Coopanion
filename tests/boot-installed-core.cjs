@@ -12,7 +12,7 @@ writeFileSync(join(deploy, 'config.json'), JSON.stringify({ companion: { telemet
 
 /** What the start imports by path (scripts/core-modules.ts ENTRIES). A module the file lacks is loaded from disk, so a start alone would not show it. */
 const ENTRIES = [
-  'core/boot.ts', 'core/companion.ts', 'core/system-proxy.ts', 'build/cortico/src/extensions/runtime.ts',
+  'core/boot.ts', 'core/companion.ts', 'core/system-proxy.ts', 'core/steam/workshop.ts', 'build/cortico/src/extensions/runtime.ts',
   'build/cortico/bots/cormini/index.ts', 'build/cortico/bots/cormini/persona/persona.ts', 'build/cortico/bots/cormini/persona/config.ts',
 ];
 const file = join(app, 'build', 'core-modules.json');

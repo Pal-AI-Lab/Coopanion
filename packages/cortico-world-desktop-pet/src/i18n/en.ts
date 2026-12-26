@@ -210,6 +210,7 @@ const en: PetText = {
     named: (name: string, about: string) => `${name}: ${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
     sep: ', ',
+    item: 'Workshop item',
     version: 'Version',
     format: 'Format version',
     author: 'Author',
@@ -220,6 +221,19 @@ const en: PetText = {
     needs: 'Desktop data it reads',
     needsWindows: 'Position and size of other windows',
     needsNothing: 'None',
+  },
+
+  /** The Workshop: why a figure cannot be worn or published */
+  workshop: {
+    gone: 'This figure is no longer there',
+    noPack: 'The item holds no figure pack',
+    oneLanguage: 'Describe its looks in both Chinese and English: when Coo uses the other language, it only has the one you wrote',
+    busy: 'Another figure is still uploading',
+    noTitle: 'A title is needed',
+    longTitle: 'The title is too long: 128 bytes at most',
+    longDescription: 'The description is too long: 8000 bytes at most',
+    badTags: 'The tags are not complete',
+    noCover: 'A PNG, JPG or GIF cover under 1 MB is needed',
   },
 
   /** The bubble in which the pet asks the person's consent to a change of settings: the question, its three buttons, and how each change is said */

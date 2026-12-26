@@ -6,6 +6,9 @@
  */
 import { nameIn, t } from './i18n.js';
 
+/** The texts of taking a pack away, by where it came from. */
+export const removeWords = (pack) => (pack.source === 'workshop' ? 'unsubscribe' : 'remove');
+
 const MB = (n) => `${Math.round(n / 1048576)} MB`;
 
 /** The page's framing of files for `POST /api/figures/import` (src/pack-import.ts `filesFromBundle`). */
@@ -127,15 +130,15 @@ export function createImporter({ dialogs, stop, status, installed, removed }) {
     installed(chosen);
   }
 
-  async function uninstall(pack) {
-    working = true; busy(t('remove.go') + '…');
+  async function uninstall(pack, words) {
+    working = true; busy(t(`${words}.go`) + '…');
     let res;
     try {
       res = await (await fetch('/api/figures/remove', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: pack.id }), signal: stop.signal })).json();
     } catch { res = { error: t('import.offline') }; }
     finally { working = false; }
     if (stop.signal.aborted) return;
-    if (res.error) return note(t('remove.failed'), res.error);
+    if (res.error) return note(t(`${words}.failed`), res.error);
     close();
     removed(pack);
   }
@@ -147,9 +150,10 @@ export function createImporter({ dialogs, stop, status, installed, removed }) {
       close();
       show({ title, body, actions: [cancel(), { key: 'go', label: go, kind: 'danger' }] }, result => { close(); if (result.action === 'go') yes(); });
     },
-    /** Asks before an installed pack is uninstalled. */
+    /** Asks before an installed pack is uninstalled, or its Workshop item unsubscribed from. */
     remove(pack) {
-      this.confirm({ title: t('remove.title', { name: nameIn(pack.name) }), body: t('remove.lead'), go: t('remove.go') }, () => void uninstall(pack));
+      const words = removeWords(pack);
+      this.confirm({ title: t(`${words}.title`, { name: nameIn(pack.name) }), body: t(`${words}.lead`), go: t(`${words}.go`) }, () => void uninstall(pack, words));
     },
     choose() {
       if (working) return;

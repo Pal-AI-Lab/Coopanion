@@ -155,6 +155,20 @@ const en: CoreText = {
     noModelGo: 'Connect',
     noModelLater: 'Later',
   },
+
+  steam: {
+    disconnected: 'Not connected to Steam.',
+    notRunning: 'Can’t reach Steam: it isn’t running.',
+    notLetIn: 'Steam refused the connection: the signed-in account may not have Coopanion.',
+    offline: 'Can’t reach Steam’s servers. Check your network and try again.',
+    stalled: 'The download hasn’t moved for a minute; Steam may have paused it.',
+    busy: 'Steam is busy. Try again in a moment.',
+    gone: 'This item is no longer in the Workshop.',
+    denied: 'Steam doesn’t let this account do that.',
+    full: 'The preview image is too large, or Steam Cloud is out of space.',
+    disk: 'Not enough disk space.',
+    refused: (code: number) => `Steam couldn’t do that (error ${code}).`,
+  },
 };
 
 export default en;

@@ -186,6 +186,7 @@ const it: Translation<PetText> = {
     named: (name: string, about: string) => `${name}: ${about}`,
     param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
     sep: ', ',
+    item: 'oggetto del Workshop',
     version: 'Versione',
     format: 'Versione del formato',
     author: 'Autore',
@@ -196,6 +197,18 @@ const it: Translation<PetText> = {
     needs: 'Dati del desktop letti',
     needsWindows: 'Posizione e dimensioni delle altre finestre',
     needsNothing: 'Nessuno',
+  },
+
+  workshop: {
+    gone: 'Questo personaggio non c’è più',
+    noPack: 'L’oggetto non contiene un pacchetto personaggio',
+    oneLanguage: 'Descrivi l’aspetto in cinese e in inglese: quando Coo usa l’altra lingua può leggere solo quella che hai scritto',
+    busy: 'Un altro personaggio è ancora in caricamento',
+    noTitle: 'Serve un titolo',
+    longTitle: 'Titolo troppo lungo: massimo 128 byte',
+    longDescription: 'Descrizione troppo lunga: massimo 8000 byte',
+    badTags: 'I tag non sono completi',
+    noCover: 'Serve una copertina PNG, JPG o GIF sotto 1 MB',
   },
 
   consent: {

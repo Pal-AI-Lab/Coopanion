@@ -13,7 +13,7 @@
  *
  * A build is for one channel, `coopanion.channel` in the app's package.json (scripts/pack.ts): `github`
  * (the default) updates itself from the GitHub releases; `steam` is installed and updated by Steam, does
- * not run the updater, and reads figure packs from the Steam Workshop (`steam.cjs`); `portable` is the
+ * not run the updater, and has the Core connect to Steam for the Workshop (core/steam/); `portable` is the
  * Windows zip, which runs from wherever it is unpacked, writes nothing outside its folder but its login item,
  * and is updated by hand.
  *
@@ -245,6 +245,7 @@ const { CoreHost } = require('./core-host.cjs');
 const { configuredLanguage, systemLanguage, textOf } = require('./i18n/index.cjs');
 const { RELEASES_URL, canUpdate, relinkAutostart, startUpdater } = require('./updater.cjs');
 const { takeInstallerFailure } = require('./installer-events.cjs');
+const { workshopContentDir } = require('./steam.cjs');
 const { watchRenderer } = require(require.resolve('cortico-world-desktop-pet/host/renderer-gone.cjs'));
 /** Steam updates its build, and the portable one is updated by hand: only the others run the updater. */
 const SELF_UPDATE = !STEAM && !PORTABLE && canUpdate();
@@ -439,10 +440,10 @@ function forward(request, url, origin) {
 
 /** The latest Coopanion release, for the update status in the settings window's title bar. */
 const RELEASE_CHECK = 'https://api.github.com/repos/Pal-AI-Lab/Coopanion/releases/latest';
-/** Images of the extension market: package icons and screenshots of the official index, and GitHub avatars. */
-const MARKET_IMAGES = ['https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/', 'https://avatars.githubusercontent.com/'];
+/** Images of the extension market (package icons and screenshots of the official index, GitHub avatars) and, in the Steam build, of Workshop items. */
+const MARKET_IMAGES = ['https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/', 'https://avatars.githubusercontent.com/', ...STEAM ? ['https://images.steamusercontent.com/'] : []];
 const isLocal = (url) => /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(url);
-/** Requests of the settings session leave the machine only for the release check and the market's images. */
+/** Requests of the settings session leave the machine only for the release check and the images of the market and the Workshop. */
 function keepRemoteOut(ses) {
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, answer) => {
     const marketImage = details.resourceType === 'image' && MARKET_IMAGES.some((prefix) => details.url.startsWith(prefix));
@@ -458,7 +459,8 @@ function keepOnConsole(contents) {
   const ours = (url) => !!core.port && url.startsWith(`${coreOrigin()}/`);
   contents.setWindowOpenHandler(({ url }) => {
     if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, icon: WINDOW_ICON } };
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+    // Steam's own window and its page of the app, which the Workshop sends the person to (core/steam/workshop.ts)
+    if (/^https?:|^steam:\/\/(open\/main|store\/\d+)$/.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   contents.on('will-navigate', (e, url) => {
@@ -810,8 +812,12 @@ app.whenReady().then(() => {
       type: 'warning', title: 'Coopanion', message: T().installUpdateFailed(failure.version), detail: failure.logFile,
     });
   }
-  // figure packs from the Workshop: more pack directories for the desktop-pet World (core/companion.ts)
-  if (STEAM) core.opts.env.COOPANION_PACK_ROOTS = require('./steam.cjs').workshopPackRoots(BUILD.steamAppId, join(userData, 'logs')).join(delimiter);
+  // the Core holds the connection to Steam (core/steam/workshop.ts)
+  if (STEAM) Object.assign(core.opts.env, {
+    COOPANION_STEAM_APP_ID: String(BUILD.steamAppId),
+    COOPANION_WORKSHOP_MODULE: join(APP_ROOT, 'core', 'steam', 'workshop.ts'),
+    COOPANION_WORKSHOP_CONTENT: workshopContentDir(BUILD.steamAppId, process.execPath, process.platform),
+  });
   buildTray();
   noteAutostart();
   void core.start();

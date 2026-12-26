@@ -63,7 +63,7 @@ const EXCEPTIONS: Record<string, string[]> = {
     'padding:24px var(--page-gutter) 230px',
   ],
   'console/features/cost/cost.css': ['border-radius:min(3px, 25%)'],
-  'console/features/dress/dress.css': ['margin-inline:-28px'],
+  'console/features/dress/dress.css': ['margin-inline:-28px', 'padding-bottom:56px'],
   'console/features/home/home.css': ['border-radius:calc(18px * var(--bubble-size, 1))'],
   'console/styles.css': [
     'animation-duration:var(--toast-duration, 2000ms) !important',

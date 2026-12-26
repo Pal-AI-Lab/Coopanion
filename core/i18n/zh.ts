@@ -156,4 +156,19 @@ export default {
     noModelGo: '去接通',
     noModelLater: '等会儿',
   },
+
+  /** Why Steam did not do what the Workshop pages asked (core/steam/connection.ts). */
+  steam: {
+    disconnected: '还没有连接 Steam。',
+    notRunning: '连接不上 Steam：Steam 没有运行。',
+    notLetIn: 'Steam 没有接受连接：当前登录的账号可能没有 Coopanion。',
+    offline: '连接不上 Steam 的服务器，请检查网络后重试。',
+    stalled: '下载一分钟没有进展，可能被 Steam 暂停了。',
+    busy: 'Steam 正忙，请过一会儿再试。',
+    gone: '这个物品已经不在创意工坊里了。',
+    denied: 'Steam 不允许当前账号做这个操作。',
+    full: '预览图太大，或者 Steam 云的空间不够。',
+    disk: '磁盘空间不足。',
+    refused: (code: number) => `Steam 没有完成这个操作（错误 ${code}）。`,
+  },
 };

@@ -1,4 +1,4 @@
-<!-- Owner: .github/workflows/release.yml (steam-build, steam-upload); scripts/pack.ts; app/steam.cjs; installer/mac-entitlements.plist -->
+<!-- Owner: .github/workflows/release.yml (steam-build, steam-upload); scripts/pack.ts; core/steam/; app/steam.cjs; installer/mac-entitlements.plist -->
 # Steam 版
 
 Steam 版和 GitHub 版用同一份代码，构建时用 `COOPANION_CHANNEL=steam` 区分：
@@ -7,7 +7,7 @@ Steam 版和 GitHub 版用同一份代码，构建时用 `COOPANION_CHANNEL=stea
 - 数据在 `%APPDATA%\Coopanion`（Windows）、`~/.config/Coopanion`（Linux）、`~/Library/Application Support/Coopanion`（macOS）。Steam 卸载时会删除整个安装目录，所以数据不放在安装目录里。
 - 支持 Windows x64、Linux x64 和 macOS。macOS 版是一个通用应用，Apple 芯片和 Intel 都能运行。
 - 不内置大肥鱼和哈基米，大肥鱼作为形象包发在创意工坊。
-- 带 steamworks.js，启动时读取已订阅的创意工坊物品，每个物品当作一个形象包（`app/steam.cjs`）。
+- 连接 Steam，读取已订阅的创意工坊物品，每个物品当作一个形象包；设置窗口的「装扮」页有「创意工坊」（`core/steam/`）。
 
 ## Steamworks 后台（一次性）
 
@@ -30,7 +30,7 @@ Steam 版和 GitHub 版用同一份代码，构建时用 `COOPANION_CHANNEL=stea
 
    macOS 填应用包，不填包里的可执行文件：用应用包启动时，macOS 会按机器的芯片选择架构。
 4. **分支**：新建 `staging` 分支并设密码，CI 上传的构建会自动设到这个分支上。
-5. **创意工坊**：在「工作坊」设置里启用 ISteamUGC 文件传输，物品可见性按需要设。
+5. **创意工坊**：在「工作坊」设置里启用 ISteamUGC 文件传输，物品可见性按需要设。在 Steam 云设置里填每个用户的空间和文件数，预览图存在那里，不填时发布会失败。按 `packages/cortico-world-desktop-pet/src/workshop/tags.ts` 建标签，名字用那里的英文名；有物品用过的标签删不掉。
 6. **构建账号**：新建一个只用于上传的 Steam 账号，在「用户与权限」里只给它上传构建所需的权限，并开启 Steam 令牌。
 7. **支持的操作系统**：macOS 版在 `staging` 上装好并确认能运行后，在「支持的操作系统」里勾选 macOS，以及它下面 Intel 二进制和 Apple 芯片二进制两项。已公证那一项在仓库配好 Apple 的 Secret、上传过公证的构建之后再勾选。
 8. 改完在「发布」页发布这些设置，否则不生效。
@@ -84,9 +84,40 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 
 ## 创意工坊里的形象包
 
-物品根目录就是一个形象包的目录，`figure.json` 必须在根目录下。Steam 把每个已订阅物品放在应用所在 Steam 库的 `steamapps/workshop/content/<App ID>/<物品 ID>/`，应用把这个目录当作形象包目录之一，规则和数据目录下的 `figures/` 相同：内置包的 id 优先，`coo` 只能是内置的。
+物品根目录就是一个形象包的目录，`figure.json` 必须在根目录下。Steam 把每个已订阅物品放在应用所在 Steam 库的 `steamapps/workshop/content/<App ID>/<物品 ID>/`，主进程把这个目录和 App ID 交给 Core。物品目录名是物品 ID，这里的包在应用里的 id 是 `ws-<物品 ID>`，不看 `figure.json` 的 `id`。只是看过详情、没有订阅的物品，文件也在这个目录里，但不进形象库。
 
-用 SteamCMD 发布或更新一个物品，先写一个 vdf 文件（路径都要写绝对路径）：
+### 与 Steam 的连接
+
+连接在 Core 进程里，只有一个，分三层：
+
+- `core/steam/api.ts`：用 koffi 直接调用 Valve 的 Steam 库，只包装创意工坊用到的函数和结构；
+- `core/steam/connection.ts`：连接、断开后重连、收取 Steam 的回答。Steam 没开时每 15 秒看一次，所以开机自启早于 Steam 也能连上；
+- `core/steam/workshop.ts`：实现 `packages/cortico-world-desktop-pet/src/workshop/source.ts` 的 `FigureWorkshop`。
+
+连上、断开和连不上的原因写在 `core.log` 里，以 `[steam]` 开头。Steam 的库连接时会打印账号的 Steam ID，写进 `core.log` 之前会去掉（`app/log-scrub.cjs`）。没有连上时，已经下载的物品照常加载；上次连上时订阅了哪些记在数据目录的 `steam.json`，没订阅的不加载。
+
+应用里不登录 Steam 账号，用的是这台电脑上 Steam 客户端登录的那个。没有连上时，「创意工坊」只显示缺什么和对应的按钮：没装 Steam、Steam 没有运行、Steam 不让连接（没登录，或者库里没有 Coopanion，Steam 不区分这两种）、还没有连接。连上后页签栏右边显示头像和名字，放不下时挪到页面标题的最右边。Steam 版总是自动连接，不能断开；其他版本要用户点一次「连接 Steam」，选择也记在 `steam.json`，断开后直到再点连接都不找 Steam。
+
+**其他版本现在还没有创意工坊**：`app/main.cjs` 只给 Steam 版设 `COOPANION_WORKSHOP_MODULE`。要接入，还要在安装包里带上 Steam 库、找到创意工坊的下载目录（现在按应用装在 Steam 库里推算），并先确认 Valve 允许这样分发。
+
+Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打包时只留当前系统的那一个，不用这个包的代码。换新版 SDK 的库时，按它附带的 `steam_api.json` 核对 `api.ts` 的 `ACCESSORS`、`FUNCTIONS` 和 `STRUCTS`：接口版本号会变，函数的参数也可能变（1.65 的 `GetNumSubscribedItems` 多了一个参数）。
+
+`tests/steam-workshop.test.ts` 用假的 Steam 库测这三层。在 Windows 上用 Spacewar（App ID 480）连真实的 Steam 核对过连接和只读的查询：各种排序、翻页、搜索、标签、按 ID 读取，以及作者名、截图和大小；同时发 12 个查询没有被限制。有了自己的 App ID 后还要核对：
+
+1. Linux 和 macOS 上能否连接；
+2. 看没订阅的物品时能否下载，取消订阅后形象是否马上从形象库消失；
+3. 发布和更新，包括大的形象包，以及 Steam 要求接受协议时的提示；
+4. 先开 Coopanion 再开 Steam、中途退出 Steam 再打开；
+5. 用户的头像和名字，没登录和库里没有 Coopanion 时的提示，`steam://` 按钮打开的页面；
+6. 断开连接后，好友那里是否还显示正在玩 Coopanion（可能要等 Core 退出）。
+
+「全部」页的标签：同一组选了几个，有其中任意一个就算符合（`AddRequiredTagGroup`）；各组之间、「功能」的每一项都要满足；「角色」一次选一个。`AddRequiredTagGroup` 还没有连真实的 Steam 核对过。Steam 一页固定 50 个，「每页显示」由 `src/workshop/service.ts` 从这些页里切。
+
+发布表单里点“存草稿”，或者上传没有成功，填写的内容会存成草稿：数据目录里的 `desktop-pet-workshop-drafts.json`，新作品每个形象包一份，更新每个作品一份，只在这台电脑上，发布成功后删除。
+
+### 用 SteamCMD 发布
+
+发布或更新一个物品，先写一个 vdf 文件（路径都要写绝对路径）：
 
 ```
 "workshopitem"
@@ -102,6 +133,6 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 }
 ```
 
-然后运行 `steamcmd +login <账号> +workshop_build_item <vdf 的绝对路径> +quit`。第一次发布时 `publishedfileid` 填 `0`，成功后 SteamCMD 会输出物品 ID，把它填回 vdf，以后更新这个物品就用它。`visibility` 的取值：`0` 公开，`1` 仅好友，`2` 隐藏，`3` 不公开列出。
+然后运行 `steamcmd +login <账号> +workshop_build_item <vdf 的绝对路径> +quit`。第一次发布时 `publishedfileid` 填 `0`，成功后 SteamCMD 会输出物品 ID，把它填回 vdf，以后更新这个物品就用它。这样发布的物品没有标签，而「发现」和「全部」默认只列带 `Everyone` 标签的物品，所以还要在应用的「我发布的」里更新一次，选好标签。`visibility` 的取值：`0` 公开，`1` 仅好友，`2` 隐藏，`3` 不公开列出。
 
-大肥鱼的形象包目录是 `packages/cortico-world-desktop-pet/web/whale`，预览图可以用其中的 `thumbs/deepseek.png`。形象包的 id 保持 `whale`，和 GitHub 版内置的那份一致，装扮设置（`skin.figure`）在两个版本之间通用。
+大肥鱼的形象包目录是 `packages/cortico-world-desktop-pet/web/whale`，预览图可以用其中的 `thumbs/deepseek.png`。第一次发布后把物品 ID 填进 `packages/cortico-world-desktop-pet/src/packs.ts` 的 `OWN_ITEMS`（`'<物品 ID>': 'whale'`），它在应用里的 id 才是 `whale`，和 GitHub 版内置的那份一致，装扮设置（`skin.figure`）在两个版本之间通用。这一步要在物品公开前完成。
