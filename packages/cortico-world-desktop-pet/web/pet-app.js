@@ -11,11 +11,12 @@
  * language (i18n.js): the one stamped on the page, then the one the World's prefs carry.
  */
 import { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from './ui.js';
-import { language, t, useLanguage } from './i18n.js';
+import { language, nameIn, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
 import { createSpeech, textSteps } from './speech.js';
 import { COO_CSS, PALETTES, colorOf, normalizeSkin, skinCss } from './coo/coo.js';
 import { loadBody } from './body-host.js';
+import { createLoadNote } from './load-note.js';
 import { fetchLooks, lookAvailable, lookPicture, sameLook } from './looks.js';
 import { SIZE, scaleSlider, sizeEcho } from './scale-slider.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
@@ -245,7 +246,7 @@ function overlayRect() {
   const room = bodyRoom();
   if (!room) return null;
   const parts = [room];
-  for (const el of [bubble, ...lines.map((l) => l.el)]) if (!el.hidden) parts.push(partRect(el));
+  for (const el of [bubble, noteEl, ...lines.map((l) => l.el)]) if (!el.hidden) parts.push(partRect(el));
   return onPage(parts);
 }
 host?.onOverlay?.((on) => { overlayOn = on; });
@@ -306,28 +307,47 @@ void useLanguage().then(() => { document.title = t('pet.title'); host?.setLangua
 /*
  * ---------- the body: a figure pack (src/packs.ts; Coo is one) run in a sandboxed frame ----------
  * The World hears which body is on screen (`figure`), so the bot is told of a switch, and of a pack that
- * would not load or broke while running (no usable WebGL, a missing texture, a bug in its code): the page
- * then shows Coo instead. A body just loaded also says which words of its vocabulary it knows (`words`,
- * null when it does not say).
+ * would not load or broke while running (no usable WebGL, a missing texture, a bug in its code). The body on
+ * screen then stays (`kept`); with none, Coo stands in. A body just loaded also says which words of its
+ * vocabulary it knows (`words`, null when it does not say).
  */
 let skin = normalizeSkin(null), wanted = null;
 function reportFigure(id, ok, reason, scheme, known) {
-  send({ t: 'figure', id, ok, ...(scheme ? { scheme } : {}), ...(reason ? { reason } : {}), ...(known !== undefined ? { words: known } : {}) });
+  send({ t: 'figure', id, ok, ...(!ok && body ? { kept: true } : {}), ...(scheme ? { scheme } : {}), ...(reason ? { reason } : {}), ...(known !== undefined ? { words: known } : {}) });
 }
+const noteEl = $('#note'), note = createLoadNote(noteEl);
+/** The installed packs, as last read for a switch. */
+let packs = [];
+/** Says over the body's head what became of the figure `id`, as the text `key` puts it. */
+const noteFigure = (key, id) => { noteFor = 0; note.show(id, t(key, { name: nameIn(packs.find((p) => p.id === id)?.name) || id })); };
 function bodyFailed(id, err) {
   console.error(err);
+  if (body?.pack === id) {
+    // it broke on screen and its frame is gone: the next body starts where it stood
+    firstX = at()?.x ?? firstX;
+    firstY = at()?.y ?? null;
+    endWalks();
+    body = null;
+  }
   reportFigure(id, false, String(err?.message ?? err));
-  // Coo stands in; when Coo itself will not run there is nothing left to show
-  if (id !== 'coo' && wanted === id) showFigure({ ...skin, figure: 'coo' }).catch((e) => console.error(e));
+  // another figure is on its way
+  if (wanted !== id) return;
+  noteFigure('figure.failed', id);
+  // when Coo itself will not run there is nothing left to show
+  wanted = body?.pack ?? 'coo';
+  if (!body && id !== 'coo') void applyFigure({ ...skin, figure: 'coo' });
 }
-/** Where the first body stands: the spot the World remembered (`restorePosition`), facing the middle of the screen; `firstY` for a body off the floor. */
+/** Where a body that takes no other's place stands: the first one at the spot the World remembered (`restorePosition`), facing the middle of the screen; `firstY` for one off the floor. */
 let firstX = null, firstY = null;
+/** Where the first body stands with no spot remembered, as a share of the width. */
+const FIRST_AT = .7;
 /**
  * The body being loaded, `{ figure, stop }`: skins of that figure that come meanwhile wait for it (`skin` holds the latest),
  * another figure cancels it.
  */
 let loading = null;
 async function showFigure(s) {
+  if (wanted !== s.figure) note.clear();
   wanted = s.figure;
   if (loading?.figure === s.figure) return;
   loading?.stop.abort();
@@ -346,11 +366,15 @@ async function showFigure(s) {
     return;
   }
   const mine = loading = { figure: s.figure, stop: new AbortController() };
-  try { await swapBody(s, mine.stop.signal); } finally { if (loading === mine) loading = null; }
-  if (mine.stop.signal.aborted) return;
-  // a pick that came while the body was loading
-  if (body?.pack === skin.figure && skin !== s) await showFigure(skin);
+  try {
+    await swapBody(s, mine.stop.signal);
+  } catch (err) {
+    // what fails once another figure was picked is nobody's concern
+    if (!mine.stop.signal.aborted) throw err;
+  } finally { if (loading === mine) loading = null; }
 }
+/** How often a loaded body looks whether the one it takes the place of was let go of, in ms. */
+const HELD_POLL_MS = 50;
 /** The look last put on the body on screen, so a look that comes again (a reconnect's `init`) is not animated. */
 let shownLook = null;
 /** Until when (performance.now(), ms) the page draws at the moving rate though the body stands: a switch is under way. */
@@ -359,11 +383,12 @@ const smoothFor = (ms) => { smoothUntil = Math.max(smoothUntil, performance.now(
 /** Until when (performance.now(), ms) the body has no halo: a figure switch is under way. */
 let haloAfter = -Infinity;
 async function swapBody(s, signal) {
-  const pack = (await (await fetch('/api/figures')).json()).find((p) => p.id === s.figure);
+  packs = await (await fetch('/api/figures')).json();
   if (signal.aborted) return;
+  const pack = packs.find((p) => p.id === s.figure);
   if (!pack) throw new Error(t('figure.notInstalled'));
   const was = at();
-  const x = was?.x ?? firstX ?? innerWidth * .7, y = was ? was.y : firstY;
+  const x = was?.x ?? firstX ?? innerWidth * FIRST_AT, y = was ? was.y : firstY;
   const holder = {};
   const next = await loadBody({
     layer: $('#figureLayer'), pack, signal, theme: prefs.theme, bounds: host ? bounds() : bounds(tabFit(pack)),
@@ -372,21 +397,33 @@ async function swapBody(s, signal) {
     onEvent: (kind, d) => { if (body === holder.body) onBody(kind, d); },
     onSound: (name, kind, ...args) => { if (body === holder.body) sfx.play(name, kind, ...args); },
     onError: (err) => { if (body === holder.body) bodyFailed(pack.id, err); },
+    onSlow: () => noteFigure('figure.slow', pack.id),
   });
   if (!next) return;
   holder.body = next;
-  // the theme may have changed while the body was loading, and the old body walked
-  next.set({ roam: prefs.roam, theme: prefs.theme, ...bodyState });
-  const now = at();
-  if (now && (now.x !== was?.x || now.y !== was?.y)) next.place(now.x, now.facing, now.y);
-  // the old body fades out as the new one fades in; the first one drops in as it is
-  const old = body;
-  body = next;
+  // a body in the person's hand is let go of first; what was picked of this figure while it loaded is on it before it shows
+  while (pressing || (skin !== s && skin.figure === pack.id)) {
+    if (pressing) await new Promise((r) => setTimeout(r, HELD_POLL_MS));
+    else {
+      s = skin;
+      next.set({ skin: s });
+      if (pack.id !== 'coo') await next.setScheme(s.scheme);
+    }
+    if (signal.aborted) return;
+  }
+  const now = at(), old = body;
   if (!host) { tabPack = pack; tabS = tabFit(pack); }
-  shownLook = JSON.stringify(s);
   // the new body comes in at the size it is put on at; the switch carries the change of size (swap-motion.js)
   const ratio = host ? prefs.scale / drawnScale.value : 1;
-  if (drawnScale.value !== prefs.scale) { drawnScale.jump(prefs.scale); next.set({ bounds: bounds() }); }
+  drawnScale.jump(prefs.scale);
+  // the window, the theme and the old body's place may have changed while this one was loading
+  next.set({ roam: prefs.roam, theme: prefs.theme, ...bodyState, bounds: bounds() });
+  if (now) next.place(now.x, now.facing, now.y);
+  endWalks();
+  // the old body fades out as the new one fades in; the first one drops in as it is
+  body = next;
+  shownLook = JSON.stringify(s);
+  if (note.figure === pack.id) note.clear();
   if (old) {
     haloAfter = performance.now() + SWAP_MS;
     next.setHalo(0, 0);
@@ -404,7 +441,7 @@ async function swapBody(s, signal) {
 /** Whether another figure is on its way to the screen. */
 const switching = () => !!body && !!wanted && body.pack !== wanted;
 async function applyFigure(s) {
-  try { await showFigure(s); } catch (err) { bodyFailed(s.figure, err); }
+  try { await showFigure(s); } catch (err) { bodyFailed(s.figure, err); return; }
   // a size that waited for a figure that did not come
   if (!switching() && drawnScale.target !== prefs.scale) toSize(prefs.scale);
 }
@@ -578,6 +615,11 @@ function onBody(kind, d) {
     // a word that ends on its own (a walk across the screen) lets the next one start at once
     if (d.word === actWord) actUntil = T;
   }
+}
+
+/** The body on screen goes: what it was walking to it will not reach. */
+function endWalks() {
+  for (const walkId of [...walkTargets.keys()]) onBody('interrupted', { walkId, by: 'figure changed' });
 }
 
 /** A walk to a default target, or a `move` to one of the pack's own, which the body is handed as the World sent it. */
@@ -1744,7 +1786,7 @@ function statusParts(s) {
 const statusLabel = (s) => Object.values(statusParts(s)).join('');
 function stepStatus() {
   // Never replace dialogue with activity, including while a queued line waits for the body or for the place over the head.
-  if (!prefs.statusBubble || listen.phase || item || queue.length || headShown()) {
+  if (!prefs.statusBubble || (note.figure && noteFor < NOTE_FIRST) || listen.phase || item || queue.length || headShown()) {
     if (bubble.classList.contains('status')) bubble.hidden = true;
     status.shown = null; status.fadeAt = null;
     return;
@@ -1767,6 +1809,17 @@ function stepStatus() {
       bubble.classList.add('fading');
     }
   }
+}
+
+/* ---------- the note about a figure (load-note.js): over the head while nothing is said there ---------- */
+/** How long the note comes before the activity bubble, in seconds shown; then it gives way to it, and goes for good when clicks pass through the pet and none can close it. */
+const NOTE_FIRST = 10;
+let noteFor = 0;
+function stepNote(dt) {
+  if (!note.figure) return;
+  noteEl.hidden = !!(listen.phase || item || queue.length || headShown()) || !bubble.hidden;
+  if (!noteEl.hidden) noteFor += dt;
+  if (noteFor >= NOTE_FIRST && clicksPass()) note.clear();
 }
 
 /* ---------- microphone: open while `prefs.mic`, which the World turns on and off with a held talk key in hold mode ---------- */
@@ -2954,7 +3007,11 @@ function placeTools(l) {
 }
 function layout(dt = 0) {
   const l = at();
-  if (!l) return;
+  if (!l) {
+    // no body has come yet: the note stands where the first one will
+    if (!noteEl.hidden) place(noteEl, { x: firstX ?? innerWidth * FIRST_AT, y: bounds().floorY }, 18);
+    return;
+  }
   stage.style.cursor = l.cursor;
   // the sounds come from where Coo is on its display: screenX and availLeft (the left of the work area the pet window
   // covers) count from the same origin across all displays
@@ -2974,7 +3031,7 @@ function layout(dt = 0) {
   let sayBox = null;
   // choice cards and a World's confirmation keep their bubble where it was; its tail follows Coo along the bottom edge
   if (!bubble.hidden && item?.pinX !== undefined) sayBox = placeTalk(item, a);
-  else if (!bubble.hidden) sayBox = place(bubble, a, 18 * prefs.bubbleSize);
+  else if (!bubble.hidden || !noteEl.hidden) sayBox = place(noteEl.hidden ? bubble : noteEl, a, 18 * prefs.bubbleSize);
   placeLines(a, sayBox, dt);
 }
 
@@ -3039,7 +3096,7 @@ async function probeBackdrop() {
   const near = inflate({ x: b.x, y: b.y, width: b.w, height: b.h }, Math.max(4 + 34 * S, 4 + 2 * prefs.glow)), far = inflate(near, 8 + 40 * S);
   const x = Math.max(0, far.x), y = Math.max(0, far.y);
   const rect = { x, y, width: Math.min(innerWidth, far.x + far.width) - x, height: Math.min(innerHeight, far.y + far.height) - y };
-  const covers = [bubble, ...(menu.hidden ? [] : menu.children), tools, wheel, ...lines.map((l) => l.el)].filter((el) => !el.hidden).map((el) => shadowed(partRect(el)));
+  const covers = [bubble, noteEl, ...(menu.hidden ? [] : menu.children), tools, wheel, ...lines.map((l) => l.el)].filter((el) => !el.hidden).map((el) => shadowed(partRect(el)));
   const px = await host.sampleBackdrop(rect, [near, ...covers]);
   // this platform cannot read the screen cheaply: the halo just stays
   if (px === null) { backdrop.on = true; backdrop.fixed = true; return; }
@@ -3112,6 +3169,7 @@ function frame(steps, now, last) {
       stepTalkMotion();
       stepLines();
       stepStatus();
+      stepNote(dt);
       const optionCount = item?.kind === 'ask' && !item.confirm && item.optsShown && !item.answered ? item.options.length : 0;
       setBody({ dialogOpen: !!item || !!listen.phase, optionCount, still: !menu.hidden });
       const resized = drawnScale.step(dt);

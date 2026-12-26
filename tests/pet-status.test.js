@@ -8,6 +8,7 @@ import { t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
 import { SIZE, scaleSlider, sizeEcho } from '../packages/cortico-world-desktop-pet/web/scale-slider.js';
 import { sameLook as realSameLook } from '../packages/cortico-world-desktop-pet/web/looks.js';
 import { restyle, springSize, swapIn, swapOut } from '../packages/cortico-world-desktop-pet/web/swap-motion.js';
+import { createLoadNote } from '../packages/cortico-world-desktop-pet/web/load-note.js';
 import { tipOf, tipWithoutNote } from '../packages/cortico-world-desktop-pet/web/hints.js';
 import { motionLevel, setMotionChoice, watchMotion } from '../packages/cortico-world-desktop-pet/web/motion-level.js';
 import { cssMs, growFrom } from '../packages/cortico-world-desktop-pet/web/motion-frames.js';
@@ -48,7 +49,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     createSfx: () => ({ unlock() {}, pop() {}, alert() {}, babble() {}, blub() {}, configure() {}, set() {}, setPan() {}, listenStart() {}, listenEnd() {}, select() {}, tick() {}, ...sfx }),
     createSpeech: () => ({ configure() {}, begin() {}, reveal() { return false; }, stop() {}, active: false, ...speech }),
     textSteps: () => 1,
-    loadBody: async () => body, body,
+    loadBody: async () => body, body, createLoadNote, nameIn: (name) => name?.zh,
     t, language: () => 'zh', useLanguage: async () => {},
     // the tab's stage (stage.js) is decoration the activity bubble does not depend on
     lightWall() {}, dressFloor() {}, modeButton: () => ({ show() {} }), glowColor: () => null, setGlow() {}, bindAppearance() {}, announcePainted() {},
@@ -61,8 +62,8 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     mountHints() {}, tipOf, tipWithoutNote,
     motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide,
   };
-  win.eval(`const { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, colorOf, mini, normalizeSkin, skinCss, melts, oklab, rgbOf, hiddenOnWall, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
-  return { ...win.page, bubble: win.document.querySelector('#bubble'), bodyChanges, doc: win.document, sockets, win };
+  win.eval(`const { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, colorOf, mini, normalizeSkin, skinCss, melts, oklab, rgbOf, hiddenOnWall, createSfx, createSpeech, textSteps, loadBody, createLoadNote, nameIn, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); stepNote(dt); layout(dt); }, noteFigure, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
+  return { ...win.page, bubble: win.document.querySelector('#bubble'), noteEl: win.document.querySelector('#note'), bodyChanges, doc: win.document, sockets, win };
 }
 
 describe('pet page connection', () => {
@@ -435,6 +436,35 @@ describe("the person's lines above Coo", () => {
     expect(up(p)).toHaveLength(1);
     p.onOrder({ t: 'listen', phase: 'heard', text: '今天天气怎么样' });
     expect(up(p)).toHaveLength(0);
+  });
+});
+
+describe('the note about a figure that is not there', () => {
+  it('comes before activity for ten seconds, gives way to it after that, and closes at a click', () => {
+    const p = page();
+    p.noteFigure('figure.failed', 'kero');
+    show(p, think); p.step(1);
+    expect(p.noteEl.textContent).toBe(t('figure.failed', { name: 'kero' }));
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([false, true]);
+    p.step(10); p.step(1);
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([true, false]);
+    show(p, null); p.step(2); p.step(1); p.step(.01);
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([false, true]);
+    p.noteEl.click(); p.step(1);
+    expect(p.noteEl.hidden).toBe(true);
+  });
+
+  it('gives way to what Coo says, and goes by itself when clicks pass through the pet', () => {
+    const p = page();
+    p.noteFigure('figure.slow', 'kero');
+    p.onOrder({ t: 'say', id: 'a', beats: [{ text: '你好' }] }); p.step(.1); p.step(.1);
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([true, false]);
+    for (let i = 0; i < 30 && !p.bubble.hidden; i++) p.step(1);
+    p.step(.1);
+    expect(p.noteEl.hidden).toBe(false);
+    p.onOrder({ t: 'prefs', clickThrough: true });
+    p.step(10); p.step(.1);
+    expect(p.noteEl.hidden).toBe(true);
   });
 });
 

@@ -10,23 +10,24 @@
  * (sessionStorage), so leaving the page and coming back finds it. What changes elsewhere arrives over
  * `/socket?role=dress`.
  *
- * While the pet window runs an installed pack in the look shown, its picture stands in for a second copy of the body
- * until the person asks for the live one or changes something (`coverStands`).
+ * A figure picked here loads in the preview only. One put on the pet loads in the pet window first and here after it
+ * (`holdFor`), so the two do not slow each other down.
  *
  * Text follows the app language (i18n.js); the names of figures, parts and picks come from the packs' manifests.
  */
-import { ICONS } from './ui.js';
+import { ICONS, tailAt } from './ui.js';
 import { applyText, language, nameIn, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
 import { COO_CSS, normalizeSkin, skinCss } from './coo/coo.js';
-import { loadBody } from './body-host.js';
+import { SLOW_MS, loadBody } from './body-host.js';
+import { createLoadNote } from './load-note.js';
 import { createDraft } from './dress-draft.js';
 import { acceptDrops, createImporter } from './dress-import.js';
 import { createLibrary } from './dress-library.js';
 import { createFavourites } from './dress-looks.js';
 import { button, node, quietButton, textButton } from './dress-parts.js';
 import { createSlots } from './dress-slots.js';
-import { picksOf, randomSkin, wearPack } from './picks.js';
+import { randomSkin, wearPack } from './picks.js';
 import { SIZE, scaleSlider } from './scale-slider.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
 import { RESTING_FPS, runFrames } from './frame-loop.js';
@@ -79,15 +80,17 @@ let saving = 0, heardMeanwhile = null;
 /** Puts the look on the pet. */
 async function putOn({ skin, scale }) {
   const look = { skin, scale };
+  if (skin.figure !== draft.worn.skin.figure) holdFor(skin.figure);
   saving++;
   const ok = await post('/api/skin', look);
   saving--;
-  if (ok) draft.wore(look);
+  if (ok) draft.wore(look); else release();
   if (!saving && heardMeanwhile) { const heard = heardMeanwhile; heardMeanwhile = null; hear(heard); }
   return ok;
 }
 function hear(look) {
   if (saving) { heardMeanwhile = look; return; }
+  if (met && look.skin.figure !== draft.worn.skin.figure) holdFor(look.skin.figure);
   draft.heard(look);
   if (met) return;
   met = true;
@@ -146,9 +149,9 @@ function change(skin, sound = 'sparkle') {
   body?.cue('cheer');
   body?.cue('bounce');
 }
-/** Another figure goes on at the size it was last worn at. */
+/** Another figure goes on at the size it was last worn at; the one that did not load is tried again. */
 const tryOn = (pack) => {
-  if (pack.id === draft.now.skin.figure) return;
+  if (pack.id === draft.now.skin.figure) { if (failed) retry(); return; }
   say('');
   edit({ skin: wearPack(pack, draft.now.skin), scale: figureScales[pack.id] ?? draft.now.scale });
   sfx.sparkle();
@@ -175,7 +178,7 @@ const importer = createImporter({
     say('');
     sfx.sparkle();
     if (inUse) { body.dispose(); body = null; }
-    broken = null;
+    failed = false;
     openLibrary();
     await loadPacks();
   },
@@ -362,36 +365,45 @@ async function putBack() {
 
 /** The body being loaded, `{ figure, stop }`; picking another figure cancels it. */
 let loading = null;
-/** The figure that did not load or broke, previewed as Coo until another is picked. */
-let broken = null;
-/** Whether the pet window is on the desktop, as the World last said. */
-let onDesktop = false;
-/** The figure whose live preview the person asked for, by the cover's button; until another figure is shown. */
-let livePick = null;
-const cover = $('#cover'), coverImage = $('#coverImage');
-cover.querySelector('.cover-icon').innerHTML = ICONS.play;
-/** Whether `pack`'s own picture, which shows the first option of every part, can stand in for its body. */
-function coverStands(pack) {
-  if (!onDesktop || draft.dirty || !pack.thumb || !pack.base.startsWith('/packs/') || livePick === pack.id || body?.pack === pack.id) return false;
-  const picks = picksOf(pack, draft.now.skin.scheme);
-  return pack.axes.every((a) => picks[a.id] === a.options[0].id);
-}
-function showCover(pack) {
+function cancelLoading() {
   loading?.stop.abort();
   loading = null;
-  body?.dispose();
-  body = null;
-  const src = pack.base + pack.thumb;
-  if (coverImage.getAttribute('src') !== src) coverImage.src = src;
-  cover.hidden = false;
 }
-function hideCover() {
-  cover.hidden = true;
-  coverImage.removeAttribute('src');
+/** The figure the draft last had, and whether it did not load or broke here: it is not tried again until it is picked anew. */
+let picked = null, failed = false;
+const noteEl = $('#note'), note = createLoadNote(noteEl);
+const noteFigure = (key, id) => note.show(id, t(key, { name: nameIn(packs.find((p) => p.id === id)?.name) || id }));
+/** Whether the pet window is on the desktop, as the World last said. */
+let onDesktop = false;
+/**
+ * The figure being put on the pet, `{ figure, timer }`: the pet window loads it first, and the preview loads it once that
+ * is done, did not work out or takes long. Whatever else is picked meanwhile is previewed at once.
+ */
+let held = null;
+function holdFor(figure) {
+  if (!onDesktop) return;
+  clearTimeout(held?.timer);
+  held = { figure, timer: setTimeout(() => { release(); if (picked === figure) noteFigure('figure.slow', figure); }, SLOW_MS) };
+  if (loading?.figure === figure) cancelLoading();
 }
-const goLive = () => { livePick = draft.now.skin.figure; void showFigure(); };
-cover.addEventListener('click', goLive);
-coverImage.addEventListener('error', () => { hideCover(); goLive(); });
+function release() {
+  if (!held) return;
+  clearTimeout(held.timer);
+  const { figure } = held;
+  held = null;
+  if (figure === picked) retry();
+}
+/** Loads the figure picked, also after it did not load here. */
+function retry() {
+  failed = false;
+  if (note.figure === picked) note.clear();
+  void showFigure();
+}
+/** The pet page says how the figure `id` came out there. */
+function cameOut({ id, ok }) {
+  if (held?.figure === id) release();
+  if (!ok && body?.pack !== id) noteFigure('figure.failed', id);
+}
 /** The pet window's frame rate settings, which the preview draws by; the resting rate until the World's `init` brings them. */
 const rates = { frameRate: RESTING_FPS, lockFrameRate: false };
 /** Until when (performance.now(), ms) the preview draws at the moving rate though the body stands: a switch is under way. */
@@ -400,22 +412,25 @@ const smoothFor = (ms) => { smoothUntil = Math.max(smoothUntil, performance.now(
 
 function previewFailed(id, err) {
   console.error(err);
-  if (id === 'coo' || broken === id) return;
-  broken = id;
-  say(t('dress.brokenPreview', { name: nameIn(packs.find((p) => p.id === id)?.name) || id }));
-  void showFigure();
+  // it broke while shown: its frame is gone
+  if (body?.pack === id) body = null;
+  if (picked === id) { failed = true; noteFigure('figure.failed', id); }
+  if (!body && id !== 'coo') void showFigure();
 }
-/** Shows the draft in the preview; a figure that will not load or breaks shows as Coo, as on the desktop. */
+/** How far the note stays from the preview's edges, and its bottom over the head, in pixels. */
+const NOTE_EDGE = 10, NOTE_OVER = 18;
+/** Shows the draft in the preview. The body there stays until the figure picked has loaded, and when it does not load; with none there, Coo stands in. */
 async function showFigure() {
   const { skin } = draft.now;
-  if (livePick !== skin.figure) livePick = null;
-  if (broken !== skin.figure) broken = null;
-  const pack = packs.find((p) => p.id === (broken ? 'coo' : skin.figure));
-  if (!pack) return;
-  if (coverStands(pack)) { showCover(pack); return; }
-  if (loading?.figure === pack.id) return;
-  loading?.stop.abort();
-  loading = null;
+  if (picked !== skin.figure) {
+    picked = skin.figure;
+    failed = false;
+    note.clear();
+  }
+  if (failed && body) return;
+  const pack = packs.find((p) => p.id === (failed ? 'coo' : skin.figure));
+  if (!pack || loading?.figure === pack.id) return;
+  cancelLoading();
   if (body?.pack === pack.id) {
     if (fitSize !== draft.now.scale) refit();
     const look = JSON.stringify(skin);
@@ -427,8 +442,10 @@ async function showFigure() {
     if (pack.id !== 'coo') await body.setScheme(skin.scheme, { fade: .4 }).catch((err) => previewFailed(pack.id, err));
     return;
   }
+  if (held?.figure === pack.id) return;
   const mine = { figure: pack.id, stop: new AbortController() }, { signal } = mine.stop;
   loading = mine;
+  let look = skin;
   try {
     const was = body?.layout, holder = {};
     const next = await loadBody({
@@ -437,19 +454,27 @@ async function showFigure() {
       onEvent: () => {},
       onSound: (name, kind, ...args) => { if (body === holder.body) sfx.play(name, kind, ...args); },
       onError: (err) => { if (body === holder.body) previewFailed(pack.id, err); },
+      onSlow: () => noteFigure('figure.slow', pack.id),
     });
     if (!next) return;
     holder.body = next;
+    // what was picked of this figure while it loaded is on it before it shows
+    while (look !== draft.now.skin && draft.now.skin.figure === pack.id) {
+      look = draft.now.skin;
+      next.set({ skin: look });
+      if (pack.id !== 'coo') await next.setScheme(look.scheme);
+      if (signal.aborted) return;
+    }
     // the theme may have arrived while the body was loading
     next.set({ roam: onPodium ? 'off' : 'free', bounds: bounds(fitFor(pack)), theme, motion: motionChoice });
     const old = body;
     body = next;
     endCarry();
     showPodium();
-    hideCover();
+    if (note.figure === pack.id) note.clear();
     fitPack = pack;
     refit(true);
-    shownLook = JSON.stringify(skin);
+    shownLook = JSON.stringify(look);
     if (old) {
       haloAfter = performance.now() + SWAP_MS;
       old.setHalo(0, 0);
@@ -464,8 +489,15 @@ async function showFigure() {
   } finally {
     if (loading === mine) loading = null;
   }
-  // a pick that came while the body was loading
-  if (body?.pack === draft.now.skin.figure) await showFigure();
+}
+/** Puts the note over the head of the body, or over the podium while none stands there. */
+function placeNote() {
+  if (noteEl.hidden) return;
+  const at = body?.layout?.bubble ?? { x: side / 2, y: podiumTop() }, w = noteEl.offsetWidth;
+  const left = Math.max(NOTE_EDGE, Math.min(spot.clientWidth - w - NOTE_EDGE, at.x - w / 2));
+  noteEl.style.left = `${left}px`;
+  noteEl.style.top = `${Math.max(NOTE_EDGE, at.y - NOTE_OVER - noteEl.offsetHeight)}px`;
+  noteEl.style.setProperty('--tail', `${tailAt(w, at.x - left)}px`);
 }
 
 /* ---------- the size, the tools and what to do with the look ---------- */
@@ -886,10 +918,9 @@ function onPrefs(m) {
   if (typeof m.lockFrameRate === 'boolean') rates.lockFrameRate = m.lockFrameRate;
   if (m.sounds && typeof m.sounds === 'object') sfx.configure({ volume: m.sounds.volume });
   if (m.figureScales) figureScales = m.figureScales;
-  const cameOrWent = typeof m.onDesktop === 'boolean' && m.onDesktop !== onDesktop;
-  if (cameOrWent) onDesktop = m.onDesktop;
+  if (typeof m.onDesktop === 'boolean') onDesktop = m.onDesktop;
+  if (!onDesktop) release();
   if (m.skin && typeof m.scale === 'number') hear({ skin: normalizeSkin(m.skin), scale: m.scale });
-  if (cameOrWent) void showFigure();
   if (typeof m.language === 'string' && m.language !== language()) void useLanguage(m.language).then(() => { showText(); dressPage(); });
 }
 function connect() {
@@ -897,6 +928,7 @@ function connect() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.t === 'init' || m.t === 'prefs') onPrefs(m);
+    if (m.t === 'figure') cameOut(m);
     if (m.t === 'init' || m.t === 'figures') void loadPacks();
     if (m.t === 'init') { void favourites.load(); announcePainted(); }
   };
@@ -925,6 +957,7 @@ function frame(steps) {
     const passed = steps.reduce((sum, dt) => sum + dt, 0);
     steps.forEach((dt, i) => body?.tick(dt, i === steps.length - 1));
     stepHalo(passed);
+    placeNote();
     const l = body?.layout;
     spot.style.cursor = l?.cursor ?? '';
     if (body && drawn.step(passed)) { scaledAt = performance.now(); body.set({ bounds: bounds() }); }

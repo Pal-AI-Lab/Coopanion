@@ -77,7 +77,8 @@ export default {
 
   // why a figure pack did not load (the bot is told)
   'figure.notInstalled': '이 외형은 설치되어 있지 않습니다',
-  'figure.notReady': '외형이 {seconds}초 안에 준비되지 않았습니다',
+  'figure.failed': '‘{name}’을(를) 불러오지 못했습니다',
+  'figure.slow': '‘{name}’을(를) 불러오는 데 시간이 너무 오래 걸립니다',
   'figure.imageFailed': '이미지를 불러오지 못했습니다: {url}',
   'figure.notFunction': '{name}은(는) 함수가 아닙니다',
   'figure.missingMethod': '외형에 {name}이(가) 없습니다',
@@ -85,7 +86,6 @@ export default {
   // the dressing page
   'dress.title': '꾸미기',
   'dress.preview': '미리 보기',
-  'dress.livePreview': '움직이는 미리 보기',
   'dress.size': '크기',
   'dress.notSaved': '저장 안 됨',
   'dress.offline': '저장 안 됨: 펫 서비스에 연결할 수 없음',
@@ -167,7 +167,6 @@ export default {
   'dress.backOnPodium': '무대로 돌아가기',
   'dress.changeFigure': '캐릭터 변경',
   'dress.noOptions': '이 캐릭터에는 바꿀 수 있는 부분이 없습니다.',
-  'dress.brokenPreview': '‘{name}’을(를) 불러오지 못해 Coo로 대신 표시합니다.',
   'looks.missing': '설치되어 있지 않은 캐릭터입니다',
   'library.all': '전체',
   'library.imported': '가져옴',

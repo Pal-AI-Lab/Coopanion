@@ -77,7 +77,8 @@ export default {
 
   // why a figure pack did not load (the bot is told)
   'figure.notInstalled': 'このアバターはインストールされていません',
-  'figure.notReady': 'アバターが {seconds} 秒以内に準備できませんでした',
+  'figure.failed': '「{name}」を読み込めませんでした',
+  'figure.slow': '「{name}」の読み込みに時間がかかりすぎています',
   'figure.imageFailed': '画像を読み込めませんでした：{url}',
   'figure.notFunction': '{name} は関数ではありません',
   'figure.missingMethod': 'アバターに {name} がありません',
@@ -85,7 +86,6 @@ export default {
   // the dressing page
   'dress.title': '着せ替え',
   'dress.preview': 'プレビュー',
-  'dress.livePreview': '動くプレビュー',
   'dress.size': 'サイズ',
   'dress.notSaved': '保存されていません',
   'dress.offline': '保存されていません：ペットのサービスに接続できません',
@@ -167,7 +167,6 @@ export default {
   'dress.backOnPodium': 'ステージに戻す',
   'dress.changeFigure': 'キャラクターを変更',
   'dress.noOptions': 'このキャラクターには着せ替えできるパーツがありません。',
-  'dress.brokenPreview': '「{name}」を読み込めませんでした。代わりに Coo を表示しています。',
   'looks.missing': 'このキャラクターはインストールされていません',
   'library.all': 'すべて',
   'library.imported': 'インポート',
