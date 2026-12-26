@@ -2012,7 +2012,7 @@ function laidAt(b) {
 /** Where the controls around the body are held (ui.js `holdControls`); null while none of them is shown. */
 let controlSpot = null;
 /** A body being drawn at a new size is moving: the controls go with it, and are taken anew once the size settles. */
-const spotOf = (l) => (controlSpot = holdControls(controlSpot, drawnScale.moving ? { ...l, moving: true } : l));
+const spotOf = (l) => (controlSpot = holdControls(controlSpot, drawnScale.moving ? { ...l, moving: true } : l, body));
 
 /** The run controls on the body's left and the actions on its right; the two swap when the right runs off the screen. */
 function placeMenu(l) {

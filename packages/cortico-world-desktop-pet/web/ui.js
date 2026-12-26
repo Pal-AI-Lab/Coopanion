@@ -66,23 +66,24 @@ export const CONTROL_GAP = 10;
  * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: each side's reach out from
  * where it stands (`left`, `right`; `side.reachLeft`, `side.reachRight`), its side point's height (`y`, followed every
  * frame, so the controls rise and fall with its breath), over its head (`head`) and its box's top (`top`).
- * Taken when `held` is null (the controls were just shown), when the body is picked up, flies or comes down, and when
- * it comes to rest after moving, they otherwise move only as far as the body moves: with where it stands, or with its
- * side point while it is carried or in the air. Breath, a squash, a swinging tail or a sway in place leave them where
- * they are across; a side that comes to reach further (the figure's `extent`) pushes them out at once. `taken` says
- * these were taken anew from controls already shown, which the page glides to their new place.
+ * Taken when `held` is null (the controls were just shown), when another `body` is on screen, when the body is picked
+ * up, flies or comes down, when it starts or stops giving a `y`, and when it comes to rest after moving, they
+ * otherwise move only as far as the body moves: with where it stands, or with its side point while it is carried or in
+ * the air. Breath, a squash, a swinging tail or a sway in place leave them where they are across; a side that comes to
+ * reach further (the figure's `extent`) pushes them out at once. `taken` says these were taken anew from controls
+ * already shown, which the page glides to their new place.
  */
-export function holdControls(held, l) {
+export function holdControls(held, l, body = null) {
   const { box, side } = l, carried = l.mode === 'drag' || l.mode === 'air';
-  const at = carried ? { x: side.x, y: side.y } : { x: l.x, y: l.y ?? 0 };
+  const at = carried ? { x: side.x, y: side.y } : { x: l.x, y: l.y ?? null };
   const moving = !!l.moving, left = at.x - side.reachLeft - CONTROL_GAP, right = at.x + side.reachRight + CONTROL_GAP;
-  if (!held || held.carried !== carried || (held.moving && !moving)) {
+  if (!held || held.body !== body || held.carried !== carried || (held.at.y === null) !== (at.y === null) || (held.moving && !moving)) {
     const head = l.head ?? { x: box.x + box.w / 2, y: box.y };
-    return { carried, moving, taken: !!held, at, left, right, y: side.y, top: box.y, head };
+    return { body, carried, moving, taken: !!held, at, left, right, y: side.y, top: box.y, head };
   }
-  const dx = at.x - held.at.x, dy = at.y - held.at.y;
+  const dx = at.x - held.at.x, dy = at.y === null ? 0 : at.y - held.at.y;
   return {
-    carried, moving, taken: false, at, y: side.y, top: held.top + dy, head: { x: held.head.x + dx, y: held.head.y + dy },
+    body, carried, moving, taken: false, at, y: side.y, top: held.top + dy, head: { x: held.head.x + dx, y: held.head.y + dy },
     left: Math.min(held.left + dx, left), right: Math.max(held.right + dx, right),
   };
 }
