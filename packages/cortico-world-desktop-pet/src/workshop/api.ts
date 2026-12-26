@@ -73,7 +73,7 @@ export interface PublishDraft {
 
 /**
  * A draft kept on this computer, one at most for a new item from each pack and for an update of each item, which `key` tells apart;
- * and when it was last kept. `cover` is there only when it is not the pack's own.
+ * and when it was last kept. `cover` is the picture the person chose, or the one an upload was started with.
  */
 export interface SavedDraft extends PublishDraft { key: string; at: number }
 

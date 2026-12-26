@@ -87,7 +87,6 @@ export const S: Partial<typeof en> = {
   downloadingShare: (percent: number) => `Baixando ${percent}%`,
   subscribers: (n: string) => `${n} ${n === '1' ? 'inscrito' : 'inscritos'}`,
   votesCount: (n: string) => `${n} avaliações`,
-  updatedOn: (on: string) => `Atualizado em ${on}`,
   unsubscribeTitle: (name: string) => `Cancelar a inscrição em “${name}”?`,
   chars: (n: number) => `${n} caracteres no total`,
   readSize: (of: string) => `Baixar e ler (${of})`,

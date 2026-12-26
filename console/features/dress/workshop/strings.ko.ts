@@ -87,7 +87,6 @@ export const S: Partial<typeof en> = {
   downloadingShare: (percent: number) => `다운로드 중 ${percent}%`,
   subscribers: (n: string) => `구독자 ${n}명`,
   votesCount: (n: string) => `평가 ${n}개`,
-  updatedOn: (on: string) => `${on} 업데이트`,
   unsubscribeTitle: (name: string) => `‘${name}’ 구독을 취소할까요?`,
   chars: (n: number) => `총 ${n}자`,
   readSize: (of: string) => `다운로드하여 보기(${of})`,

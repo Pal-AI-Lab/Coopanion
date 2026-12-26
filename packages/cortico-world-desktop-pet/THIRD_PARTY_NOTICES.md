@@ -34,7 +34,7 @@ DeepSeek 女仆装二创参考 ZipZipPipe。围裙上的标志是 DeepSeek、Ope
 
 ## Steam 标志
 
-装扮页里标明来自创意工坊的图标(`web/ui.js` 的 `steam`)是照 Steam 标志的样子自己画的线条图标。
+装扮页里标明来自创意工坊的图标(`web/icons.js` 的 `steam`)是照 Steam 标志的样子自己画的线条图标。
 Steam 和它的标志是 Valve Corporation 的商标，只用来标明形象来自 Steam 创意工坊，与 Valve 没有关联，也不代表其认可。
 
 ## 说话声

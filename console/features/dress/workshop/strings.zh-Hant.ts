@@ -87,7 +87,6 @@ export const S: Partial<typeof en> = {
   downloadingShare: (percent: number) => `下載中 ${percent}%`,
   subscribers: (n: string) => `訂閱 ${n}`,
   votesCount: (n: string) => `${n} 人評價`,
-  updatedOn: (on: string) => `${on} 更新`,
   unsubscribeTitle: (name: string) => `取消訂閱「${name}」？`,
   chars: (n: number) => `共 ${n} 字`,
   readSize: (of: string) => `下載並檢視（${of}）`,

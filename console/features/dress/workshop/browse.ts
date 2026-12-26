@@ -237,7 +237,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   }
   return {
     show(next) {
-      const { section: _, item: __, publish: ___, ...own } = next;
+      const { section: _, item: __, ...own } = next;
       const key = JSON.stringify(own);
       if (key === asked) return;
       query = own;

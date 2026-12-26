@@ -90,7 +90,6 @@ export const S: Partial<typeof en> = {
   downloadingShare: (percent: number) => `Загрузка ${percent}%`,
   subscribers: (n: string) => `${n} ${/^\d+$/.test(n) ? count(Number(n)) : 'подписчиков'}`,
   votesCount: (n: string) => `Оценок: ${n}`,
-  updatedOn: (on: string) => `Обновлено ${on}`,
   unsubscribeTitle: (name: string) => `Отписаться от «${name}»?`,
   chars: (n: number) => `Всего символов: ${n}`,
   readSize: (of: string) => `Загрузить и прочитать (${of})`,
