@@ -92,8 +92,13 @@ export async function createWhaleFigure(base = new URL('./', import.meta.url), o
   const schemeInfo = id => SCHEMES.find(sc => sc.id === id) || SCHEMES[0];
   // an outfit is its own part list: the maid dress is model.parts; another lists the parts it keeps from it and
   // its own, whose `src` is the texture file (drawn in the outfit's colours, which no scheme changes); an own part
-  // without `src` has a texture in every scheme, beside the maid dress's
-  const OUTFITS = model.outfits || [{ id: 'maid' }];
+  // without `src` has a texture in every scheme, beside the maid dress's. A `*` in `src` stands for the set of the
+  // outfit's colours that goes with the scheme (`colours`). `extends` names the outfit whose parts, pivots, colours
+  // and hanging pieces this one has, with its own `parts` added
+  const OUTFITS = (model.outfits || [{ id: 'maid' }]).map((o, _, all) => {
+    const from = all.find(b => b.id === o.extends);
+    return from ? { ...from, ...o, parts: [...from.parts, ...o.parts] } : o;
+  });
   const outfitInfo = id => OUTFITS.find(o => o.id === id) || OUTFITS[0];
   const pickOf = id => { const [c, o] = String(id ?? '').split('-'); return { scheme: schemeInfo(c).id, outfit: outfitInfo(o).id }; };
   const partsOf = id => outfitInfo(id).parts || model.parts;
@@ -106,8 +111,7 @@ export async function createWhaleFigure(base = new URL('./', import.meta.url), o
     const dir = sc === SCHEMES[0].id ? '' : `schemes/${sc}/`;
     const set = { tex: {}, img: {} };
     loaded[key] = Promise.all([
-      // an outfit's own part with a `src` is drawn in the outfit's colours
-      ...partsOf(of).map(async p => { set.tex[p.tex] = await load(asset(p.src || `${dir}tex/${p.tex}.png`)); }),
+      ...partsOf(of).map(async p => { set.tex[p.tex] = await load(asset(p.src?.replace('*', outfitInfo(of).colours?.[sc]) ?? `${dir}tex/${p.tex}.png`)); }),
       ...featNames.map(async n => { set.img[n] = await load(asset(`${dir}feat/${n}.png`)); }),
       // a scheme with `eyeHighlights` has each eye's highlights as their own sprite and an iris without them
       ...(schemeInfo(sc).eyeHighlights ? EYES.map(async k => { set.img[`${k}_hl`] = await load(asset(`${dir}feat/${k}_hl.png`)); }) : []),
