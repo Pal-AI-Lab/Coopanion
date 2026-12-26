@@ -360,6 +360,65 @@ describe('what the page holds a pack to', () => {
     expect(haloRect(mid, size, 7, 1)).toEqual({ x: 192, y: 192, w: 236, h: 236 });
   });
 
+  it("the halo's window holds the shadow and what is in the air until it is gone, and does not move with each heart", () => {
+    const lift = (pet, i) => {
+      const from = pet.held ??= pet.toStage(128, 128), y = from.y - Math.min(300, i * 6);
+      if (i === 0) pet.pointerDown({ ...from, t: 0 });
+      pet.pointerMove({ x: from.x, y, t: (i + 1) * 16 });
+    };
+    const love = (pet, i) => { if (i === 0) pet.setExpr('love'); };
+    for (const { S = .42, each, most = 6 } of [
+      { S: .21, each: love }, { each: love }, { S: 1.2, each: love }, { each: (pet, i) => { if (i === 0) pet.doWord('sleep'); } },
+      { each: (pet, i) => { if (i === 0) pet.doWord('dance'); } }, { each: lift, most: Infinity },
+      { each: (pet, i) => { love(pet, i); if (i === 40) pet.walkTo(1100, true); }, most: Infinity },
+    ]) {
+      const el = () => ({ setAttribute() {}, innerHTML: '' }), size = { W: 1200, H: 900, S }, fxG = el(), shadow = {};
+      const shadowEl = { setAttribute: (name, v) => { shadow[name] = Number(v); } };
+      const pet = createPet({ petG: el(), shadowEl, fxG }, { sfx: { play() {} }, onEvent() {}, figure: cooFigure(), skin: defaultSkin(), roam: 'off', startX: 500, bounds: () => ({ ...size, floorY: 880 }) });
+      pet.step(1 / 60); pet.render();
+      let held = null, moves = 0;
+      for (let i = 0; i < 240; i++) {
+        each(pet, i); pet.step(1 / 60); pet.render();
+        const r = haloRect(readLayout(pet.layout(), size, 1), size, 7, 0, held);
+        if (held && (r.x !== held.x || r.y !== held.y || r.w !== held.w || r.h !== held.h)) moves++;
+        held = r;
+        const drawn = [[shadow.cx, shadow.cy, shadow.rx, shadow.ry]];
+        // a heart's lines reach 20.5 of its own units from its spot, a z's and a note's 12
+        for (const [, x, y, k, d] of fxG.innerHTML.matchAll(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)"(?: d="(M[^"]*))?/g)) drawn.push([+x, +y, (d?.includes('C') ? 20.5 : 12) * k]);
+        for (const [, x, y, reach] of fxG.innerHTML.matchAll(/cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)" opacity/g)) drawn.push([+x, +y, +reach]);
+        for (const [x, y, across, down = across] of drawn) {
+          // the attributes are rounded to a tenth
+          expect(x - across).toBeGreaterThanOrEqual(r.x - .2); expect(x + across).toBeLessThanOrEqual(r.x + r.w + .2);
+          expect(y - down).toBeGreaterThanOrEqual(r.y - .2); expect(y + down).toBeLessThanOrEqual(r.y + r.h + .2);
+        }
+      }
+      expect(moves).toBeLessThan(most);
+    }
+  });
+
+  it("each floater's room holds the farthest one of its kind may go", () => {
+    const random = Math.random;
+    try {
+      for (const share of [0, 1 - 1e-9]) {
+        Math.random = () => share;
+        const pet = barePet(() => {}, { bounds: () => ({ W: 1200, H: 900, floorY: 880, S: .42 }) });
+        pet.step(1 / 60); pet.render();
+        pet.emitHeart();
+        const { extras } = pet.layout(), p = pet.toStage(share < .5 ? 90 : 175, 34);
+        const end = p.x + (share < .5 ? -20 : 20) * 1.6;
+        expect(end - 12).toBeGreaterThanOrEqual(extras.x); expect(end + 12).toBeLessThanOrEqual(extras.x + extras.w);
+      }
+    } finally { Math.random = random; }
+  });
+
+  it("a body's `extras` is cut to the stage, and left out when none of it is there", () => {
+    const size = { W: 1470, H: 859, S: .42 }, box = { x: 700, y: 400, w: 100, h: 100 };
+    const extras = (e) => readLayout({ box, extras: e }, size, 1).extras;
+    expect(extras({ x: 650, y: 300, w: 200, h: 90 })).toEqual({ x: 650, y: 300, w: 200, h: 90 });
+    expect(extras({ x: -1e6, y: -1e6, w: 2e6, h: 2e6 })).toEqual({ x: 0, y: 0, w: 1470, h: 859 });
+    for (const e of [undefined, {}, { x: NaN, y: 0, w: 5, h: 'a' }, { x: 5000, y: 0, w: 10, h: 10 }]) expect(extras(e)).toBeUndefined();
+  });
+
   it("the halo's window stays put while the body's outline changes a little in it, and moves once the body nears its edge", () => {
     const size = { W: 1470, H: 859, S: .42 };
     const at = (held, x, y, w = 120, h = 114) => haloRect(readLayout({ box: { x, y, w, h } }, size, 1), size, 7, 0, held);

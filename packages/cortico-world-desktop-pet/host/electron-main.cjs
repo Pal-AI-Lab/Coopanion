@@ -600,7 +600,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     });
     // requestingOrigin ends with '/'; a check that fails leaves the page one input with no id or label
     session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin) => permission === 'media' && ours(requestingOrigin));
-    bars = createScreenBars({ screen, systemPreferences });
+    bars = createScreenBars({ screen, systemPreferences, log: warn });
     create();
     bars?.watch(place);
     screen.on('display-metrics-changed', () => (process.platform === 'win32' ? rescaled('metrics') : place()));

@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Hearts, z's, notes, dust and the shadow of a lifted body are no longer cut off while the halo is on, nor hearts in the OBS picture and in `pet_see_self`. A body's `layout()` may give `extras`, a box around what it draws beside its `box`; the kit's bodies give it.
+- Windows: the pet window keeps off another program's auto-hidden app bar, and off a taskbar deeper than half the display, by 3 DIP, and logs the bar's window class and depth. It kept off the bar's whole window, which left a strip where that window was large.
 - The whale has a Christmas outfit (`xmas`), whose colours follow her colour scheme, and the same with a reindeer's red nose (`xmasnose`).
 - Windows: computer use fails with the reason, naming the window, when Windows would drop its input because a program runs as administrator and Coopanion does not: any input while that program's window is in the foreground, and a click on its window at any time. Before, a pointer move failed with "a window with higher privileges may be in the way", and keys, text, scrolling and clicks that never arrived were reported as sent. Elevation is read from each process's token; when it cannot be read, or the UAC prompt has the input, nothing changes.
 - Dressing page: the night/day button on the preview takes the preview's night or day face. Its glass and sheen were worked out at the page's root from the settings window's own colors, so with the window light and the preview at night it was a white disc with a light icon on it, and the other way round.
