@@ -115,6 +115,17 @@ const boxAround = (a, b) => {
  * `toStage` and `travelTarget`. What the layout, the bounds, `set` and the manifest gained is not listed.
  */
 export const FEATURES = new Set(['drawsPose', 'outline', 'poke', 'particles', 'holdsAltitude', 'anchors.head', 'travelSpeed', 'toStage', 'travelTarget']);
+/**
+ * What floats up from the body: its speed `ahead` (the way the body faces) and `up` in pixels a second, each drawn from
+ * a range, its `life` in seconds, and how far its drawing reaches from its spot: `reach` logo units and `sway` pixels.
+ */
+const FLOATERS = {
+  heart: { ahead: [-20, 20], up: [45, 70], life: 1.6, reach: 36, sway: 5 },
+  z: { ahead: [16, 16], up: [26, 26], life: 2.4, reach: 28, sway: 6 },
+  note: { ahead: [10, 30], up: [34, 34], life: 1.8, reach: 28, sway: 8 },
+};
+/** How far a puff of dust goes from where it starts, in pixels, and reaches in logo units. */
+const DUST_WAY = 28, DUST_REACH = 25;
 /** Where a picked-up body hangs from, in logo units: the scruff, over the middle line. */
 const SCRUFF_Y = 36;
 
@@ -430,12 +441,22 @@ export function createPet(els, opts) {
 
   /* particles */
   function emit(type, p, o = {}) { if (custom?.particles === false) return; P.push({ type, x: p.x, y: p.y, vx: 0, vy: 0, age: 0, life: 1, ...o }); }
-  function emitHeart() {
-    emit('heart', toStage(rnd(A.hearts[0], A.hearts[1]), A.hearts[2] + pet.low), { vx: rnd(-20, 20), vy: rnd(-70, -45), life: 1.6 });
+  /**
+   * One of FLOATERS from between logo x `x0` and `x1` at `y`. Its `room`, the stage box it stays in until it is gone, is
+   * that of any of its kind from there: the halo's window holds it (body-host.js haloRect) and would move with each otherwise.
+   */
+  function emitFloater(type, x0, x1, y) {
+    const { ahead, up, life, reach, sway } = FLOATERS[type], m = reach * S + sway;
+    const a = toStage(x0, y + pet.low), b = toStage(x1, y + pet.low), way = ahead.map((v) => v * pet.facing * life);
+    const x = Math.min(a.x, b.x) + Math.min(0, ...way) - m, top = Math.min(a.y, b.y) - up[1] * life - m;
+    const room = { x, y: top, w: Math.max(a.x, b.x) + Math.max(0, ...way) + m - x, h: Math.max(a.y, b.y) + m - top };
+    emit(type, toStage(rnd(x0, x1), y + pet.low), { vx: pet.facing * rnd(...ahead), vy: -rnd(...up), life, room });
   }
+  const emitHeart = () => emitFloater('heart', ...A.hearts);
   function dustAt(lx, n, spread) {
     for (let i = 0; i < n; i++) {
-      emit('dust', toStage(lx, 250), { vx: rnd(-spread, spread) - pet.facing * rnd(10, 40), vy: rnd(-30, -8), life: rnd(.4, .65) });
+      const p = toStage(lx, 250), m = DUST_REACH * S + DUST_WAY;
+      emit('dust', p, { room: { x: p.x - m, y: p.y - m, w: 2 * m, h: 2 * m }, vx: rnd(-spread, spread) - pet.facing * rnd(10, 40), vy: rnd(-30, -8), life: rnd(.4, .65) });
     }
   }
 
@@ -605,7 +626,7 @@ export function createPet(els, opts) {
         const half = Math.floor(pet.phase / Math.PI);
         if (half !== pet.lastHalf) play('step', 'move', false, half & 1);
         pet.lastHalf = half;
-        if (T > pet.noteAt) { emit('note', toStage(A.z[0], A.z[1] + pet.low), { vx: pet.facing * rnd(10, 30), vy: -34, life: 1.8 }); pet.noteAt = T + .6; }
+        if (T > pet.noteAt) { emitFloater('note', A.z[0], A.z[0], A.z[1]); pet.noteAt = T + .6; }
         if (mt > pet.dur) { setMode('idle'); pet.nextAt = T + rnd(1.5, 3); }
         break;
       }
@@ -709,7 +730,7 @@ export function createPet(els, opts) {
 
     if (fc.emit && T > pet.emitAt) {
       if (fc.emit === 'heart') { emitHeart(); pet.emitAt = T + .45; }
-      if (fc.emit === 'z') { emit('z', toStage(A.z[0], A.z[1] + pet.low), { vx: pet.facing * 16, vy: -26, life: 2.4 }); pet.emitAt = T + 1.3; play('snore', 'snore', pet.modeT); }
+      if (fc.emit === 'z') { emitFloater('z', A.z[0], A.z[0], A.z[1]); pet.emitAt = T + 1.3; play('snore', 'snore', pet.modeT); }
       if (fc.emit === 'tear') { emit('drop', toStage(A.tear[0] + pet.look[0], A.tear[1] + pet.low), { vx: pet.facing * rnd(10, 30), vy: -20, life: 3 }); pet.emitAt = T + .8; }
       if (fc.emit === 'tears') {
         // both eyes cry, taking turns; a figure that names only its one tear spot cries from there
@@ -746,6 +767,8 @@ export function createPet(els, opts) {
 
   /** What render last wrote into the group's transform, the shadow and the particles; the same value is not written again. */
   const drawn = { xf: '', shadow: '', fx: '' };
+  /** The stage box of the shadow as render last drew it, null before. */
+  let shadowBox = null;
   /**
    * Places the body for this frame (`pet.xf`, which `layout` and the hit tests read) and, unless `draw` is false,
    * draws it: the figure into `petG`, the shadow and the particles.
@@ -814,7 +837,9 @@ export function createPet(els, opts) {
     // a free body held up casts its shadow just under it, there being no floor below it to fall to
     const shadowY = freeGround && drag ? footY + 40 * S : groundY();
     const k = clamp(1 - (shadowY - footY) / 420, .3, 1);
-    const shadow = [f(AX), f(shadowY - 2), f(72 * S * k * (1 + pet.sq * .5)), f(10 * S * k + 1), f(k)];
+    const rx = 72 * S * k * (1 + pet.sq * .5), ry = 10 * S * k + 1;
+    shadowBox = { x: AX - rx, y: shadowY - 2 - ry, w: 2 * rx, h: 2 * ry };
+    const shadow = [f(AX), f(shadowY - 2), f(rx), f(ry), f(k)];
     if (shadow.join() !== drawn.shadow) {
       ['cx', 'cy', 'rx', 'ry', 'opacity'].forEach((name, i) => shadowEl.setAttribute(name, shadow[i]));
       drawn.shadow = shadow.join();
@@ -985,6 +1010,7 @@ export function createPet(els, opts) {
    * Where the body is and what it is doing, in stage pixels, for the page around it: its box and hit
    * circles, the bubble's spot, the point the hover buttons sit beside (`side`, with `reachLeft` and `reachRight`
    * from where the body stands to its edge on each side, and `reach`, the wider of the two), and the cursor to show.
+   * `extras`: the box around what is drawn beside the body, its shadow and the hearts, z's, notes and dust in the air.
    */
   function layout() {
     const extent = figureExtent();
@@ -996,10 +1022,11 @@ export function createPet(els, opts) {
     const reachLeft = narrow ? Math.max(left * S, pet.x - box.x) : left * S;
     const reachRight = narrow ? Math.max(right * S, box.x + box.w - pet.x) : right * S;
     const reach = narrow ? Math.max(half * S, reachLeft, reachRight) : half * S;
+    const extras = P.reduce((all, p) => (p.room ? boxAround(p.room, all) : all), shadowBox);
     return {
       x: pet.x, ...(freeGround ? { y: pet.gy } : {}), facing: pet.facing, mode: pet.mode, busy: busy(), pressing: !!press, cursor: pet.cursor,
       moving: !!press || MOVING_MODES.has(pet.mode) || !!pet.pulse || Math.abs(pet.faceVis - pet.facing) > .05,
-      box, hit: hits(), bubble: anchor(), ...(custom?.anchors?.head && { head: toStage(...custom.anchors.head) }), side: { x: side.x, y: side.y, reach, reachLeft, reachRight },
+      box, ...(extras && { extras }), hit: hits(), bubble: anchor(), ...(custom?.anchors?.head && { head: toStage(...custom.anchors.head) }), side: { x: side.x, y: side.y, reach, reachLeft, reachRight },
     };
   }
 

@@ -15,7 +15,7 @@ import { language, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
 import { createSpeech, textSteps } from './speech.js';
 import { COO_CSS, PALETTES, normalizeSkin, skinCss } from './coo/coo.js';
-import { loadBody } from './body-host.js';
+import { cutTo, loadBody } from './body-host.js';
 import { fetchLooks, lookAvailable, lookPicture, sameLook } from './looks.js';
 import { SIZE, scaleSlider, sizeEcho } from './scale-slider.js';
 import { RESTYLE_MS, SWAP_MS, restyle, springSize, swapIn, swapOut } from './swap-motion.js';
@@ -239,11 +239,14 @@ function onPage(parts) {
   const right = Math.min(innerWidth, Math.max(...parts.map((r) => r.x + r.width))), bottom = Math.min(innerHeight, Math.max(...parts.map((r) => r.y + r.height)));
   return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : null;
 }
-/** The body's room joined with the bubbles shown; null with no body. */
+/** A layout box as a rect. */
+const boxRect = (b) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
+/** The body's room joined with its layout's `extras` and the bubbles shown; null with no body. */
 function overlayRect() {
   const room = bodyRoom();
   if (!room) return null;
-  const parts = [room];
+  const parts = [room], { extras } = at();
+  if (extras) parts.push(boxRect(extras));
   for (const el of [bubble, ...lines.map((l) => l.el)]) if (!el.hidden) parts.push(partRect(el));
   return onPage(parts);
 }
@@ -257,6 +260,11 @@ const OVER_STAGE = '.bubble, .menu > *, .tools, .wheel, .head-slider, .hint';
  * display refreshes at 60 a second. A page that gets no refresh (its window wholly covered) goes on after it.
  */
 const PORTRAIT_FRAME_MS = 200;
+/**
+ * Pixels past the body's room the picture may grow for its layout's `extras`: hearts over a standing body fit at any size,
+ * and the far shadow of a body held high does not leave the body small in it.
+ */
+const PORTRAIT_MORE = 64;
 /** Waiting for the page's next frame (the frame loop calls them once it has stepped the orders and the body). */
 const afterFrame = [];
 /** Resolves when `wait` calls back, after PORTRAIT_FRAME_MS at the latest. */
@@ -276,7 +284,9 @@ async function takePortrait(id) {
   if (!host?.portrait) return fail('tab');
   if (!windowShown) return fail('hidden');
   await soon((done) => afterFrame.push(done));
-  const room = bodyRoom(), rect = room && onPage([room]);
+  const room = bodyRoom(), near = room && inflate(room, PORTRAIT_MORE);
+  const more = near && cutTo(at().extras, { x: near.x, y: near.y, w: near.width, h: near.height });
+  const rect = room && onPage(more ? [room, boxRect(more)] : [room]);
   if (!rect) return fail('no-body');
   const over = [...document.querySelectorAll(OVER_STAGE)].filter((el) => !el.closest('[hidden]') && overlaps(shadowed(partRect(el)), rect));
   for (const el of over) el.style.visibility = 'hidden';

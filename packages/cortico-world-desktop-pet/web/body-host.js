@@ -54,7 +54,7 @@ const clampTo = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /**
  * A body's layout report as the page takes it (`size`: the stage, { W, H, S }; `scale`: the pack's `intrinsicScale`):
- * numbers where numbers belong, and the limits above. A box past the longest side keeps its middle.
+ * numbers where numbers belong, and the limits above. A box past the longest side keeps its middle. `extras` is cut to the stage.
  * `y`, where a body that stands off the floor has its feet, is kept only when the body gives one.
  */
 export function readLayout(l, size, scale) {
@@ -65,15 +65,23 @@ export function readLayout(l, size, scale) {
   const w = Math.min(bw, side), h = Math.min(bh, side);
   const x0 = clampTo(num(b.x) + (bw - w) / 2, -w, W), y0 = clampTo(num(b.y) + (bh - h) / 2, -h, H);
   const box = { x: Math.max(0, x0), y: Math.max(0, y0), w: Math.min(W, x0 + w) - Math.max(0, x0), h: Math.min(H, y0 + h) - Math.max(0, y0) };
+  const extras = cutTo(l.extras, { x: 0, y: 0, w: W, h: H });
   const pt = (p) => ({ x: clampTo(num(p?.x), 0, W), y: clampTo(num(p?.y), 0, H) });
   return {
     x: clampTo(num(l.x, W / 2), 0, W), ...(typeof l.y === 'number' && Number.isFinite(l.y) ? { y: clampTo(l.y, 0, H) } : {}), facing: l.facing === -1 ? -1 : 1, mode: typeof l.mode === 'string' ? l.mode.slice(0, 32) : 'idle',
     busy: !!l.busy, moving: !!l.moving, pressing: !!l.pressing,
     cursor: l.cursor === 'grab' || l.cursor === 'grabbing' ? l.cursor : '',
-    box,
+    box, ...(extras && { extras }),
     hit: (Array.isArray(l.hit) ? l.hit : []).map((c) => ({ x: num(c?.x), y: num(c?.y), r: Math.max(0, num(c?.r)) })),
     bubble: pt(l.bubble), ...(l.head && Number.isFinite(l.head.x) && Number.isFinite(l.head.y) && { head: pt(l.head) }), side: sideOf(l.side, pt, side / 2),
   };
+}
+
+/** The part of box `a` inside box `b`, or null when there is none. */
+export function cutTo(a, b) {
+  const x = Math.max(b.x, num(a?.x)), y = Math.max(b.y, num(a?.y));
+  const w = Math.min(b.x + b.w, num(a?.x) + num(a?.w)) - x, h = Math.min(b.y + b.h, num(a?.y) + num(a?.h)) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
 }
 
 /** The point the hover buttons sit beside and how far the body reaches from where it stands, each side at most `most`; a side not given reaches as far as `reach`. */
@@ -93,18 +101,19 @@ export function onBody(layout, p) {
  * One axis of the halo's window: `pad` either side of a box `len` long from `from`, in whole pixels on a stage `end`
  * long. `held` ({ lo, hi }, that axis of the window shown) is kept while each of its ends is at least half the pad
  * past the box, or on the stage's edge where that is nearer, and at most half the pad past where the window would end now.
+ * `also` ({ lo, hi }) lies on the stage and is always inside the window.
  */
-function haloSpan(from, len, pad, end, held) {
-  const lo = Math.max(0, Math.floor(from - pad)), hi = Math.min(end, Math.ceil(from + len + pad));
-  const kept = held && held.lo <= Math.max(0, from - pad / 2) && held.lo >= lo - pad / 2
-    && held.hi >= Math.min(end, from + len + pad / 2) && held.hi <= hi + pad / 2;
+function haloSpan(from, len, pad, end, held, also = { lo: end, hi: 0 }) {
+  const start = (p) => Math.max(0, Math.min(from - p, also.lo)), stop = (p) => Math.min(end, Math.max(from + len + p, also.hi));
+  const lo = Math.floor(start(pad)), hi = Math.ceil(stop(pad));
+  const kept = held && held.lo <= start(pad / 2) && held.lo >= lo - pad / 2 && held.hi >= stop(pad / 2) && held.hi <= hi + pad / 2;
   return kept ? held : { lo, hi };
 }
 
 /**
  * The window the halo is drawn in for a body with `layout` (readLayout's) on a `size` stage: its box with HALO_PAD
  * around it, and at least HALO_REACH, three times the halo's `reach`, or the pack's `effects` reach (`fx`, in 256-unit
- * squares), in whole pixels inside the stage; null when there is no box to draw around.
+ * squares), and the layout's `extras`, in whole pixels inside the stage; null when there is no box to draw around.
  *
  * With `held`, the window shown last frame, each axis keeps its ends while the box has moved or changed by less than
  * half that room (haloSpan). Moving the window shifts the body inside it by a device pixel on a scaled display, so a
@@ -117,8 +126,9 @@ export function haloRect(layout, size, reach = 7, fx = 0, held = null) {
   if (!b || !(b.w > 0) || !(b.h > 0)) return null;
   // the drop shadows spread about three times their blur: a wider halo needs a wider window
   const room = Math.max(HALO_REACH, reach * 3, clampTo(num(fx), 0, BOX_MAX) * 256 * size.S);
-  const across = haloSpan(b.x, b.w, Math.max(room, b.w * HALO_PAD), Math.ceil(size.W), held && { lo: held.x, hi: held.x + held.w });
-  const down = haloSpan(b.y, b.h, Math.max(room, b.h * HALO_PAD), Math.ceil(size.H), held && { lo: held.y, hi: held.y + held.h });
+  const ex = layout.extras;
+  const across = haloSpan(b.x, b.w, Math.max(room, b.w * HALO_PAD), Math.ceil(size.W), held && { lo: held.x, hi: held.x + held.w }, ex && { lo: ex.x, hi: ex.x + ex.w });
+  const down = haloSpan(b.y, b.h, Math.max(room, b.h * HALO_PAD), Math.ceil(size.H), held && { lo: held.y, hi: held.y + held.h }, ex && { lo: ex.y, hi: ex.y + ex.h });
   const w = across.hi - across.lo, h = down.hi - down.lo;
   return w > 0 && h > 0 ? { x: across.lo, y: down.lo, w, h } : null;
 }
