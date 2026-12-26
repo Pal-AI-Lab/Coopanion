@@ -82,7 +82,8 @@ export default {
 
   // why a figure pack did not load (the bot is told)
   'figure.notInstalled': 'This figure is not installed',
-  'figure.notReady': 'The figure was not ready within {seconds} seconds',
+  'figure.failed': '“{name}” failed to load',
+  'figure.slow': '“{name}” is taking too long to load',
   'figure.imageFailed': 'An image did not load: {url}',
   'figure.notFunction': '{name} is not a function',
   'figure.missingMethod': 'The figure has no {name}',
@@ -90,7 +91,6 @@ export default {
   // the dressing page
   'dress.title': 'Dress up',
   'dress.preview': 'Preview',
-  'dress.livePreview': 'Live preview',
   'dress.size': 'Size',
   'dress.notSaved': 'Not saved',
   'dress.offline': 'Not saved: cannot reach the pet service',
@@ -174,7 +174,6 @@ export default {
   'dress.backOnPodium': 'Back to the stage',
   'dress.changeFigure': 'Change figure',
   'dress.noOptions': 'This figure has nothing to change.',
-  'dress.brokenPreview': '“{name}” did not load. Coo stands in for it.',
   'looks.missing': 'This figure is no longer installed',
   'library.all': 'All',
   'library.imported': 'Imported',

@@ -80,7 +80,6 @@ const EXCEPTIONS: Record<string, string[]> = {
     'margin-top:-7px',
     'margin:0 .2em',
     'padding-bottom:154px',
-    'padding-right:36px',
     'padding-right:64px',
     'padding:0 var(--page-gutter) 56px',
     'padding:16px 64px 16px 64px',
@@ -95,7 +94,6 @@ const EXCEPTIONS: Record<string, string[]> = {
   ],
   'packages/cortico-world-desktop-pet/web/dress.css': [
     'margin-right:-5px',
-    'padding-right:36px',
     'padding:0 28px',
     'padding:1.25px',
   ],

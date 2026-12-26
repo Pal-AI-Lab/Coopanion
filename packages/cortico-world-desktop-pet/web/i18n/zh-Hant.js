@@ -77,7 +77,8 @@ export default {
 
   // why a figure pack did not load (the bot is told)
   'figure.notInstalled': '沒有安裝這個形象',
-  'figure.notReady': '形象 {seconds} 秒內沒有準備好',
+  'figure.failed': '「{name}」載入失敗',
+  'figure.slow': '「{name}」載入時間過長',
   'figure.imageFailed': '圖片沒有載入：{url}',
   'figure.notFunction': '{name} 不是函式',
   'figure.missingMethod': '形象沒有 {name}',
@@ -85,7 +86,6 @@ export default {
   // the dressing page
   'dress.title': '桌寵裝扮',
   'dress.preview': '預覽',
-  'dress.livePreview': '動態預覽',
   'dress.size': '大小',
   'dress.notSaved': '沒有儲存',
   'dress.offline': '沒有儲存：連不上桌寵服務',
@@ -167,7 +167,6 @@ export default {
   'dress.backOnPodium': '回到舞台',
   'dress.changeFigure': '更換形象',
   'dress.noOptions': '這個形象沒有可以更換的部位。',
-  'dress.brokenPreview': '「{name}」沒有載入，先用 Coo 預覽。',
   'looks.missing': '形象包已不在',
   'library.all': '全部',
   'library.imported': '匯入',

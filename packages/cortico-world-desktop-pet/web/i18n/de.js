@@ -77,7 +77,8 @@ export default {
 
   // why a figure pack did not load (the bot is told)
   'figure.notInstalled': 'Diese Figur ist nicht installiert',
-  'figure.notReady': 'Die Figur war nach {seconds} Sekunden nicht bereit',
+  'figure.failed': '„{name}“ konnte nicht geladen werden',
+  'figure.slow': '„{name}“ lädt ungewöhnlich lange',
   'figure.imageFailed': 'Ein Bild wurde nicht geladen: {url}',
   'figure.notFunction': '{name} ist keine Funktion',
   'figure.missingMethod': 'Der Figur fehlt {name}',
@@ -85,7 +86,6 @@ export default {
   // the dressing page
   'dress.title': 'Outfit',
   'dress.preview': 'Vorschau',
-  'dress.livePreview': 'Live-Vorschau',
   'dress.size': 'Größe',
   'dress.notSaved': 'Nicht gespeichert',
   'dress.offline': 'Nicht gespeichert: Der Haustier-Dienst ist nicht erreichbar',
@@ -167,7 +167,6 @@ export default {
   'dress.backOnPodium': 'Zurück auf die Bühne',
   'dress.changeFigure': 'Figur wechseln',
   'dress.noOptions': 'An dieser Figur lässt sich nichts ändern.',
-  'dress.brokenPreview': '„{name}“ wurde nicht geladen. Die Vorschau zeigt Coo.',
   'looks.missing': 'Diese Figur ist nicht mehr installiert',
   'library.all': 'Alle',
   'library.imported': 'Importiert',
