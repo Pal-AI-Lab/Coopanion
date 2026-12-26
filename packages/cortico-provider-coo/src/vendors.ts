@@ -12,8 +12,8 @@
  * This file imports nothing, so the browser console and the app's first-run seed can use it.
  */
 
-/** The four thinking levels the provider offers; see `TIERS` in index.ts. */
-export type Effort = 'none' | 'low' | 'high' | 'max';
+/** Thinking levels exposed by `tiers` in index.ts. */
+export type Effort = 'none' | 'low' | 'medium' | 'high' | 'max';
 
 /** The effort value a service takes for each level where it differs; null leaves the effort out. */
 export type EffortMap = Partial<Record<Effort, string | null>>;
@@ -146,7 +146,7 @@ export const VENDORS: readonly Vendor[] = [
     toolOutputText: true,
   },
   {
-    // the Responses endpoints serve kimi-k3 only, which takes low / high / max
+    // K3 and K3.1 Pro take low / high / max. K3.2 Flash also accepts medium.
     id: 'kimi', names: brand('Kimi'), keyHint: hint('sk-'), secret: 'KIMI_API_KEY',
     sites: {
       cn: { baseUrl: 'https://api.moonshot.cn/v1', protocol: 'responses', keyUrl: 'https://platform.kimi.com/console/api-keys' },
@@ -155,6 +155,10 @@ export const VENDORS: readonly Vendor[] = [
     model: 'kimi-k3',
     vision: ['kimi-k3'], contextWindows: { 'kimi-k3': 1_048_576 },
     effort: { none: 'low' },
+    modelEffort: {
+      'kimi-k3': { none: 'low', medium: 'high' },
+      'kimi-k3.1-pro': { none: 'low', medium: 'high' },
+    },
     assistantTextRequired: true,
   },
   {
@@ -170,11 +174,11 @@ export const VENDORS: readonly Vendor[] = [
     model: 'glm-5.3-flash', models: ['glm-5.3', 'glm-4.6v-flashx', 'glm-4.6v-flash'],
     vision: ['glm-5.3-flash', 'glm-4.6v-flashx', 'glm-4.6v-flash'], contextWindows: { 'glm-5.3': 1_000_000, 'glm-4.6v-flashx': 128_000 },
     modelEffort: {
-      'glm-5.3': { none: 'low' },
-      'glm-5.3-flash': { none: 'low' },
-      'glm-5.3-flashx': { none: 'low' },
-      'glm-4.6v-flashx': { none: null, low: null, high: null, max: null },
-      'glm-4.6v-flash': { none: null, low: null, high: null, max: null },
+      'glm-5.3': { none: 'low', medium: 'high' },
+      'glm-5.3-flash': { none: 'low', medium: 'high' },
+      'glm-5.3-flashx': { none: 'low', medium: 'high' },
+      'glm-4.6v-flashx': { none: null, low: null, medium: null, high: null, max: null },
+      'glm-4.6v-flash': { none: null, low: null, medium: null, high: null, max: null },
     },
     toolOutputText: true,
   },
@@ -224,7 +228,7 @@ export const VENDORS: readonly Vendor[] = [
     sites: { global: { baseUrl: 'https://qianfan.baidubce.com/v2', protocol: 'chat', keyUrl: 'https://console.bce.baidu.com/iam/#/iam/apikey/list' } },
     model: 'glm-5.3-flash', models: ['deepseek-v4.1-flash', 'ernie-4.5-turbo-vl', 'glm-5.1'],
     vision: ['glm-5.3-flash', 'deepseek-v4.1-flash', 'ernie-4.5-turbo-vl'], contextWindows: { 'glm-5.3-flash': 1_000_000 },
-    effort: { none: null, low: null, high: null, max: null },
+    effort: { none: null, low: null, medium: null, high: null, max: null },
     toolOutputText: true,
   },
   {
