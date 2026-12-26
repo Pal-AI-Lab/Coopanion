@@ -12,6 +12,8 @@ export interface WorkshopShelf { kind: ShelfKind; tag?: WorkshopTag; items: Work
 const COLD = 20;
 const SHELF = 12;
 const TAG_SHELVES = 3;
+/** How many tags are asked for at once while looking for them; Steam took twelve queries at a time. */
+const TAGS_AT_ONCE = 6;
 /** A tag shelf needs this many items, and says nothing when more than this share of the Workshop carries the tag. */
 const TAG_MIN = 6;
 const TAG_SHARE_MAX = .4;
@@ -69,15 +71,16 @@ export async function discoverShelves(query: (q: WorkshopQuery) => Promise<Works
   add({ kind: 'new', items: fresh(newest.items), more: { sort: 'newest' } }, NEW_MIN);
   // a ranking is whole: items of the shelves above stay in it, and it takes none away from those below
   if (subscribed.items.length) shelves.push({ kind: 'subscribed', items: subscribed.items.slice(0, SHELF), more: { sort: 'subscribed' } });
-  let tagged = 0;
-  for (const tag of tagsOfDay(now)) {
-    if (tagged === TAG_SHELVES) break;
-    const page = await ask({ sort: 'trend', tags: [[tag]] });
-    if (page.total > total * TAG_SHARE_MAX) continue;
-    const items = fresh(page.items);
-    if (items.length < TAG_MIN) continue;
-    add({ kind: 'tag', tag, items, more: { sort: 'trend', tag } });
-    tagged++;
+  const candidates = tagsOfDay(now);
+  for (let from = 0, tagged = 0; from < candidates.length && tagged < TAG_SHELVES; from += TAGS_AT_ONCE) {
+    const pages = await Promise.all(candidates.slice(from, from + TAGS_AT_ONCE).map(async (tag) => ({ tag, ...await ask({ sort: 'trend', tags: [[tag]] }) })));
+    for (const { tag, ...page } of pages) {
+      if (tagged === TAG_SHELVES) break;
+      const items = fresh(page.items);
+      if (page.total > total * TAG_SHARE_MAX || items.length < TAG_MIN) continue;
+      add({ kind: 'tag', tag, items, more: { sort: 'trend', tag } });
+      tagged++;
+    }
   }
   const good = rated.items.filter((i) => i.votesUp + i.votesDown >= VOTES_MIN).sort((a, b) => votesRank(b.votesUp, b.votesDown) - votesRank(a.votesUp, a.votesDown));
   add({ kind: 'rated', items: fresh(good), more: { sort: 'rating' } }, RATED_MIN);

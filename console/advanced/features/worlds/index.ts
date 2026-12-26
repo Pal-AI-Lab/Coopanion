@@ -149,7 +149,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   ], onChange: value => { filterState = value; applyFilter(true); } });
   const newGroup = ui.button('', { size: 'sm', onClick: () => createGroup() });
   newGroup.classList.add('world-new-group'); newGroup.append(icon(doc, 'plus'), ui.h('span', '', S.newGroup));
-  const menuButton = iconButton('more', S.groupMenu, 'world-group-menu-button', () => {});
+  const menuButton = iconButton('more', S.groupMenu, 'world-group-menu-button');
   tools.append(search, stateFilter, newGroup, menuButton);
   const outcome = actionProblem(ui, doc, signal);
   readyHeading.after(tools);
@@ -282,14 +282,14 @@ export function mountWorlds(ctx: FeatureContext): void {
     name: ConsoleIconName,
     label: string,
     cls: string,
-    onClick: () => void,
+    onClick?: () => void,
   ): HTMLButtonElement {
     const btn = ui.h('button', `iobtn ${cls}`);
     btn.type = 'button';
     btn.title = label;
     btn.setAttribute('aria-label', label);
     btn.appendChild(icon(doc, name));
-    btn.addEventListener('click', onClick, { signal: ctx.signal });
+    if (onClick) btn.addEventListener('click', onClick, { signal: ctx.signal });
     return btn;
   }
 

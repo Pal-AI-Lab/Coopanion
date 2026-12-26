@@ -55,6 +55,11 @@ export const SHAPES = {
     ['path', { d: 'm7 10 5 5 5-5' }],
     ['path', { d: 'M5 21h14' }],
   ],
+  upload: [
+    ['path', { d: 'M12 15V3' }],
+    ['path', { d: 'm7 8 5-5 5 5' }],
+    ['path', { d: 'M5 21h14' }],
+  ],
   cpu: [
     ['rect', { x: '5', y: '5', width: '14', height: '14', rx: '2' }],
     ['rect', { x: '9', y: '9', width: '6', height: '6', rx: '1' }],
@@ -353,6 +358,7 @@ export const ICONS = {
   send: icon('<path d="M12 18.5v-13M6.5 11 12 5.5l5.5 5.5"/>'),
   // a page that opens in the browser
   external: shape('external'),
+  upload: shape('upload'),
   // Steam's crank in a ring, in the lines of these icons: what comes from the Workshop
   steam: icon('<circle cx="12" cy="12" r="8.5"/><circle cx="14.7" cy="9.7" r="2.6"/><path d="m12.6 11.6-3.4 3.2M4 13.3l5 2.2"/><circle cx="9" cy="15.3" r="1.1" fill="currentColor"/>'),
   // three stacked layers: the list of Worlds

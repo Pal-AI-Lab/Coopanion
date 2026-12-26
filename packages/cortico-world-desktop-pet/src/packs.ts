@@ -158,9 +158,8 @@ export interface FigureManifest {
   series?: Names;
   character?: Names;
   tags?: PackTags;
-  /** The picture on a Workshop card, and more pictures, relative to the pack. */
+  /** The picture on a Workshop card, relative to the pack. */
   cover?: string;
-  screenshots?: string[];
   author?: string;
   license?: string;
   credits?: Array<{ role: string; name: string; url?: string }>;
@@ -351,12 +350,11 @@ function readTags(raw: unknown): PackTags | undefined {
 }
 
 /** What the pages show about a pack beyond its name; a field that is not usable is left out, as an unknown one is. */
-function readListing(raw: Record<string, unknown>): Pick<FigureManifest, 'summary' | 'series' | 'character' | 'tags' | 'cover' | 'screenshots'> {
+function readListing(raw: Record<string, unknown>): Pick<FigureManifest, 'summary' | 'series' | 'character' | 'tags' | 'cover'> {
   const summary = namesOf(raw.summary), series = namesOf(raw.series), character = namesOf(raw.character), tags = readTags(raw.tags);
-  const screenshots = Array.isArray(raw.screenshots) ? raw.screenshots.filter(inside) : [];
   return {
     ...(summary ? { summary } : {}), ...(series ? { series } : {}), ...(character ? { character } : {}), ...(tags ? { tags } : {}),
-    ...(inside(raw.cover) ? { cover: raw.cover } : {}), ...(screenshots.length ? { screenshots } : {}),
+    ...(inside(raw.cover) ? { cover: raw.cover } : {}),
   };
 }
 

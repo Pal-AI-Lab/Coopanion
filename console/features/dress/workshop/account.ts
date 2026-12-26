@@ -4,15 +4,15 @@ import { popMenu } from '../../../base/ui/menu.ts';
 import { nothing, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
-/** What is missing, and the button for it: it leads to where that is done, and has the app connect as soon as it is. */
+/** What is missing, or why that cannot be told, and the button for it: it leads to where that is done, and has the app connect as soon as it is. */
 export function gate(kit: Kit): HTMLElement {
   const { ui, shop, problem } = kit, box = ui.h('div', 'ws-gate');
   let shown = '';
   shop.follow(box, () => {
-    const state = shop.account?.state ?? 'connected', link = shop.account?.link;
-    if (state === shown) return;
-    shown = state;
-    if (state === 'connected') { box.replaceChildren(); return; }
+    const state = shop.account?.state ?? 'connected', link = shop.account?.link, now = shop.trouble || state;
+    if (now === shown) return;
+    shown = now;
+    if (state === 'connected') { box.replaceChildren(...shop.trouble ? [nothing(kit, shop.trouble)] : []); return; }
     const { line, note, action } = S.connecting[state];
     const go = ui.button(action, {
       variant: 'primary',

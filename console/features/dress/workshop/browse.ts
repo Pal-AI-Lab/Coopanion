@@ -7,7 +7,8 @@
 import type { WorkshopBrowse, WorkshopListing } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
 import type { WorkshopSort } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
 import { WORKSHOP_TAGS, TAG_GROUPS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
-import { edgeArrows } from '../../../advanced/features/extensions/storefront/edges.ts';
+import { edgeArrows, revealChip, STRIP_FADE } from '../../../advanced/features/extensions/storefront/edges.ts';
+import { wheelToList } from '../../../advanced/features/extensions/catalog-wheel.ts';
 import { S as MARKET } from '../../../advanced/features/extensions/strings.ts';
 import { pageStep } from '../../../../shared/ui/page-step.ts';
 import { fold, foldTo, resize } from '../../../base/motion.ts';
@@ -39,7 +40,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   let query: Query = {}, tags: WorkshopTag[] = [], sorts: string[] = [];
   /** Another choice starts at its first page. */
   const change = (next: Partial<Record<string, string | null>>) => {
-    const merged: Record<string, string | null | undefined> = { ...query, page: null, ...next };
+    const merged: Record<string, string | null | undefined> = { ...query, page: null, ...typed(), ...next };
     go(Object.fromEntries(Object.entries(merged).filter((e): e is [string, string] => !!e[1])));
   };
   const toggle = (group: TagGroup, tag: WorkshopTag) => {
@@ -57,15 +58,22 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   };
   const search = ui.input({ type: 'search', placeholder: S.search });
   search.setAttribute('aria-label', S.search);
+  /** Running while what stands in the field was not asked for yet; 0 otherwise. */
   let typing = 0;
-  const searchNow = () => { win.clearTimeout(typing); if (search.value.trim() !== (query.text ?? '')) change({ text: search.value.trim(), sort: search.value.trim() ? 'relevance' : null }); };
-  search.addEventListener('input', (e) => { win.clearTimeout(typing); if (!(e as InputEvent).isComposing) typing = win.setTimeout(searchNow, TYPING_MS); }, { signal });
+  const settle = () => { win.clearTimeout(typing); typing = 0; };
+  /** What the field asks for that the address does not: a search begins with the closest matches, and keeps the order picked since. */
+  const words = (): Partial<Record<string, string | null>> => { const text = search.value.trim(); return text === (query.text ?? '') ? {} : { text, ...query.text ? {} : { sort: null } }; };
+  /** Those words, when another choice comes before their time is up. */
+  const typed = () => { if (!typing) return {}; settle(); return words(); };
+  const searchNow = () => { settle(); const next = words(); if ('text' in next) change(next); };
+  search.addEventListener('input', (e) => { settle(); if (!(e as InputEvent).isComposing) typing = win.setTimeout(searchNow, TYPING_MS); }, { signal });
   search.addEventListener('compositionend', searchNow, { signal });
   search.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) searchNow(); }, { signal });
   const sort = ui.h('select', 'field');
   sort.setAttribute('aria-label', S.sort);
   sort.addEventListener('change', () => change({ sort: sort.value }), { signal });
   const clear = tool('close', MARKET.clearFilters, () => { search.value = ''; change(NOTHING); });
+  clear.classList.add('extension-clear');
   const hideMature = tool('warning', S.hideMature, () => change({ mature: query.mature === '1' ? null : '1' }));
   const again = tool('refresh', S.refresh, () => void refresh());
   const size = ui.h('label', 'extension-size');
@@ -73,30 +81,32 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
     memo.set('size', Number(n));
     if (query.page) change({}); else void read(true);
   } }));
-  // beside the list the filters start open; over it, where the page is narrow (console/styles.css .is-narrow), folded
+  // beside the list the filters stand as they were left; over it, where the page is narrow (console/styles.css .is-narrow), folded
+  const folded = () => memo.get('filtersFolded', false);
   const narrow = atWidth(el.closest<HTMLElement>('.dress-workshop') ?? el, signal, 720, () => layFilters());
   const layFilters = () => {
     body.classList.toggle('is-narrow', narrow());
-    side.hidden = narrow();
-    aside.setAttribute('aria-expanded', String(!narrow()));
+    side.hidden = narrow() || folded();
+    aside.setAttribute('aria-expanded', String(!side.hidden));
   };
   const aside = tool('sidebar', MARKET.filterSidebar, () => {
     const open = side.hidden;
+    if (!narrow()) memo.set('filtersFolded', !open);
     fold(side, open, { axis: narrow() ? 'y' : 'x' });
     aside.setAttribute('aria-expanded', String(open));
   });
-  const words = ui.h('div', 'world-catalog-query'), actions = ui.h('div', 'world-catalog-actions'), buttons = ui.h('div', 'world-catalog-buttons');
-  words.append(search);
+  const field = ui.h('div', 'world-catalog-query'), actions = ui.h('div', 'world-catalog-actions'), buttons = ui.h('div', 'world-catalog-buttons');
+  field.append(search);
   buttons.append(aside, clear, hideMature, again);
   actions.append(sort, size, buttons);
-  toolbar.append(words, actions);
+  toolbar.append(field, actions);
 
   const chips = ui.h('div', 'world-catalog-categories'), bar = ui.h('div', 'extension-strip world-catalog-chipbar');
   chips.classList.add('extension-strip-list');
   chips.setAttribute('role', 'group');
   chips.setAttribute('aria-label', S.groups.character);
   bar.append(chips);
-  edgeArrows(chips, bar, signal);
+  edgeArrows(chips, bar, signal, STRIP_FADE);
   const side = ui.h('aside', 'world-catalog-filters'), sideTags = ui.h('div');
   const standing = ui.segmented([{ value: '', label: S.everything }, { value: 'yes', label: S.isSubscribed }, { value: 'no', label: S.notSubscribed }], { onSelect: (value) => change({ subscribed: value || null }) });
   standing.el.classList.add('world-catalog-installation');
@@ -112,6 +122,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   body.append(side, scroller);
   el.append(bar, toolbar, body);
   layFilters();
+  wheelToList(el, scroller, signal);
   const kept = keepScroll(scroller, 'workshop:all', signal, { within: el });
 
   const press = (cls: string, label: string, on: boolean, run: () => void) => {
@@ -123,6 +134,8 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
     return b;
   };
   const filter = (label: string, on: boolean, run: () => void) => press(on ? 'extension-tag is-active' : 'extension-tag', label, on, run);
+  /** The kind of character whose chip was last brought into view: another one is, the row is otherwise left where it was dragged. */
+  let seen: string | undefined;
   function drawFilters(): void {
     const focused = el.contains(doc.activeElement) ? (doc.activeElement as HTMLElement).dataset.key?.split(':').at(-1) : undefined;
     const picked = tagsIn('character', tags)[0];
@@ -130,6 +143,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
       press('btn', S.everything, !picked, () => { if (picked) toggle('character', picked); }),
       ...WORKSHOP_TAGS.character.map((tag) => press('btn', S.tags[tag], picked === tag, () => toggle('character', tag))),
     );
+    if (picked !== seen && revealChip(chips, chips.querySelector<HTMLElement>('[aria-pressed=true]')!)) seen = picked;
     const group = (title: string, buttons: HTMLElement[]) => {
       const box = ui.h('div', 'extension-tagbar'), row = ui.h('div', 'extension-tag-row');
       box.setAttribute('role', 'group'); box.setAttribute('aria-label', title);
@@ -196,7 +210,8 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
       if (mine !== reads || signal.aborted) return;
       const last = Math.max(1, Math.ceil(total / ask.size!));
       // an address from when there were more
-      if (page > last) { change({ page: last === 1 ? null : String(last) }); return; }
+      // and read again on coming back when the section was left meanwhile
+      if (page > last) { asked = null; change({ page: last === 1 ? null : String(last) }); return; }
       reading.ok();
       grid.replaceChildren(...items.map((i) => itemCard(kit, i, ask.sort === 'newest' ? day(i.created, true) : ask.sort === 'updated' ? day(i.updated, true) : undefined)));
       none.replaceChildren(...items.length ? [] : [empty()]);
@@ -209,7 +224,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
   }
   function empty(): HTMLElement {
     const plain = !tags.length && !query.text && !query.subscribed;
-    return plain ? nothing(kit, S.noItems) : nothing(kit, S.noMatch, ui.button(MARKET.clearFilters, { onClick: () => clear.click() }));
+    return plain ? nothing(kit, S.noItems) : nothing(kit, MARKET.noHitLines);
   }
   function drawPages(page: number, last: number, here: number, total: number): void {
     const from = (page - 1) * pageSize();
@@ -224,7 +239,7 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
     }
     foot.replaceChildren(...parts);
   }
-  signal.addEventListener('abort', () => win.clearTimeout(typing), { once: true });
+  signal.addEventListener('abort', settle, { once: true });
 
   async function refresh(): Promise<void> {
     if (again.classList.contains('is-spinning')) return;
@@ -236,10 +251,14 @@ export function browse(kit: Kit, el: HTMLElement, go: (query: Query) => void): L
     if (again.querySelector('.icon')?.getAnimations?.().length) again.addEventListener('animationiteration', still, { once: true, signal }); else still();
   }
   return {
-    show(next, _entered, again) {
+    show(next, entered, again) {
       const { section: _, item: __, ...own } = next;
       const key = JSON.stringify(own);
-      if (key === asked && !again) return;
+      if (key === asked && !again) {
+        // typed just before the section was left
+        if (entered) search.value = query.text ?? '';
+        return;
+      }
       query = own;
       const named = (own.tag ?? '').split(',');
       tags = TAG_GROUPS.flatMap((g) => tagsIn(g, named).slice(0, g === 'character' ? 1 : undefined));

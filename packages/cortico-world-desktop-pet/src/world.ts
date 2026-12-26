@@ -562,7 +562,7 @@ export class DesktopPetWorld implements World {
     this.importer = opts.packDir ? new PackImporter({ packDir: opts.packDir, packs: () => this.packs(), text: () => this.ui }) : null;
     this.workshop = opts.workshop ? new WorkshopService({
       source: opts.workshop, stateFile: opts.workshopState, language: () => this.appLanguage,
-      packs: () => this.scanPacks().packs, problems: () => this.scanPacks().problems, worn: () => this.cfg.skin.figure ?? COO,
+      scan: () => this.scanPacks(), worn: () => this.cfg.skin.figure ?? COO,
     }) : null;
     this.status = new StatusTracker((status) => this.server.sendPet({ t: 'status', status }), opts.describeTool, () => this.ui.busy);
     this.segmenter = new Segmenter(this.segmentConfig(), FRAME_MS);

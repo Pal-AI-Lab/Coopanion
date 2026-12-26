@@ -96,7 +96,7 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=<App ID> pnpm run build:installer
 
 连上、断开和连不上的原因写在 `core.log` 里，以 `[steam]` 开头。Steam 的库连接时会打印账号的 Steam ID，写进 `core.log` 之前会去掉（`app/log-scrub.cjs`）。没有连上时，已经下载的物品照常加载；上次连上时订阅了哪些记在数据目录的 `steam.json`，没订阅的不加载。
 
-应用里不登录 Steam 账号，用的是这台电脑上 Steam 客户端登录的那个。没有连上时，「创意工坊」只显示缺什么和对应的按钮：没装 Steam、Steam 没有运行、Steam 不让连接（没登录，或者库里没有 Coopanion，Steam 不区分这两种）、还没有连接。连上后页签栏右边显示头像和名字。Steam 版总是自动连接，不能断开；其他版本要用户点一次「连接 Steam」，选择也记在 `steam.json`，断开后直到再点连接都不找 Steam。
+应用里不登录 Steam 账号，用的是这台电脑上 Steam 客户端登录的那个。没有连上时，「创意工坊」只显示缺什么和对应的按钮：没装 Steam、Steam 没有运行、Steam 不让连接（没登录，或者库里没有 Coopanion，Steam 不区分这两种）、还没有连接。连上后页签栏右边显示头像和名字，放不下时挪到页面标题的最右边。Steam 版总是自动连接，不能断开；其他版本要用户点一次「连接 Steam」，选择也记在 `steam.json`，断开后直到再点连接都不找 Steam。
 
 **其他版本现在还没有创意工坊**：`app/main.cjs` 只给 Steam 版设 `COOPANION_WORKSHOP_MODULE`。要接入，还要在安装包里带上 Steam 库、找到创意工坊的下载目录（现在按应用装在 Steam 库里推算），并先确认 Valve 允许这样分发。
 

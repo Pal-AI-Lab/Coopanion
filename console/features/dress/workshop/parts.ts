@@ -119,10 +119,10 @@ export function itemRow(kit: Kit, item: WorkshopItem, rank: number): HTMLElement
   return row;
 }
 
-/** Nothing to show: Coo, what is the case, and what can be done about it. */
-export function nothing({ ui }: Pick<Kit, 'ui'>, line: string, ...more: HTMLElement[]): HTMLElement {
-  const box = ui.h('div', 'extension-empty-coo ws-none');
-  box.append(cooFigure(box.ownerDocument, COO_FACE_NAMES[Math.floor(Math.random() * COO_FACE_NAMES.length)]), ui.h('p', null, line), ...more);
+/** Nothing to show: Coo, what is the case (or a line for each of its faces), and what can be done about it. */
+export function nothing({ ui }: Pick<Kit, 'ui'>, line: string | readonly string[], ...more: HTMLElement[]): HTMLElement {
+  const box = ui.h('div', 'extension-empty-coo ws-none'), face = Math.floor(Math.random() * COO_FACE_NAMES.length);
+  box.append(cooFigure(box.ownerDocument, COO_FACE_NAMES[face]), ui.h('p', null, typeof line === 'string' ? line : line[face]), ...more);
   return box;
 }
 

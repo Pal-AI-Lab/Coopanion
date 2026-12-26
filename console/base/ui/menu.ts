@@ -40,7 +40,7 @@ export function popMenu(button: HTMLButtonElement, signal: AbortSignal, opening?
   el.addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     const list = items(), at = list.indexOf(doc.activeElement as HTMLButtonElement);
-    list[(at + (event.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length]?.focus();
+    list.at(event.key === 'ArrowDown' ? (at + 1) % list.length : Math.max(at, 0) - 1)?.focus();
     event.preventDefault();
     event.stopPropagation();
   }, { signal });

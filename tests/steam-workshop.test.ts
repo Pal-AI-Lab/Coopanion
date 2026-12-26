@@ -380,6 +380,10 @@ describe('the Workshop over Steam', () => {
     expect(shop.isSubscribed('7')).toBe(false);
     expect(await after(shop.contents('7'))).toBe('C:\\Steam\\content\\7');
     expect(await after(shop.contents('8'), 62_000)).toMatch(/hasn’t moved/);
+    const again = shop.contents('8');
+    steam.arrive('8');
+    expect(await after(again)).toBe('C:\\Steam\\content\\8');
+    expect(steam.requested).toEqual(['7', '8', '8']);
   });
 
   it('has the items on disk without Steam', async () => {

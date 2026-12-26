@@ -37,8 +37,9 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
   const { ui, signal, router } = ctx, doc = box.ownerDocument;
   const shop = createShop(ctx.lifecycle);
   const go = (query: Record<string, string>) => router.navigate(['dress', 'workshop'], query);
-  /** The address without the sheet over the section. */
+  /** The address without the sheet over the section, and that sheet alone. */
   const under = () => { const { item: _, publish: __, update: ___, ...rest } = router.route.query; return rest; };
+  const over = () => Object.fromEntries(Object.entries(router.route.query).filter(([key]) => ['item', 'publish', 'update'].includes(key)));
   const kit: Kit = { ui, signal, shop, importPacks, problem: actionProblem(ui, doc, signal), open: (id) => go({ ...under(), item: id }), browse: (query) => go({ section: 'all', ...query }) };
   const publish = (goal: PublishGoal) => go({ ...under(), ...goal });
 
@@ -68,22 +69,24 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
   box.before(closed);
   const lists: Record<Section, Listing> = {
     discover: discover(kit, boxes.discover),
-    all: browse(kit, boxes.all, (query) => router.replace(['dress', 'workshop'], { section: 'all', ...query })),
+    all: browse(kit, boxes.all, (query) => { if (front === 'all') router.replace(['dress', 'workshop'], { ...over(), section: 'all', ...query }); }),
     mine: published(kit, boxes.mine, publish),
   };
 
   const sheet = pageSheet(doc, signal, box, 'ws-sheet', { onBack: () => go(under()) });
   /** What the sheet shows, and what ends it. */
-  let over: { key: string; el: HTMLElement; end(): void } | null = null;
-  const cover = (key: string | null, make: (kit: Kit) => HTMLElement) => {
-    if (over?.key === key) return;
-    over?.end();
-    over = null;
+  let shown: { key: string; end(): void } | null = null;
+  const cover = (what: string | null, make: (kit: Kit) => HTMLElement) => {
+    // another account's form or item is not taken over
+    const key = what && `${person} ${what}`;
+    if ((shown?.key ?? null) === key) return;
+    shown?.end();
+    shown = null;
     if (key === null) { sheet.close(); return; }
     const life = new AbortController();
     const until = AbortSignal.any([signal, life.signal]);
     const el = make({ ...kit, signal: until, problem: actionProblem(ui, doc, until) });
-    over = { key, el, end: () => life.abort() };
+    shown = { key, end: () => life.abort() };
     sheet.open(el);
   };
 
@@ -94,7 +97,7 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
   const draw = () => {
     const at = query;
     const now = shop.account?.state === 'connected' ? shop.account.person?.id ?? '' : undefined;
-    closed.hidden = !at || !shop.account || now !== undefined;
+    closed.hidden = !at || (!shop.account && !shop.trouble) || now !== undefined;
     nav.hidden = account.hidden = !at || now === undefined;
     box.classList.toggle('is-away', now === undefined);
     if (now !== person) { person = now; front = null; for (const { id } of SECTIONS) stale.add(id); }
@@ -116,7 +119,7 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
   /** The account the page was last drawn for. */
   let drawn = '';
   shop.follow(box, () => {
-    const now = `${shop.account?.state} ${shop.account?.person?.id}`;
+    const now = `${shop.account?.state} ${shop.account?.person?.id} ${shop.trouble}`;
     if (now !== drawn) { drawn = now; draw(); }
   });
   return {

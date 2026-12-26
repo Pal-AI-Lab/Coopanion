@@ -11,7 +11,7 @@ import type { Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 import { petText } from '../i18n/index.ts';
 import { packInfo, type PackInfo } from '../pack-info.ts';
-import { MANIFEST_FILE, nameIn, readManifest, type FigureManifest, type FigurePack, type Names, type PackProblem } from '../packs.ts';
+import { MANIFEST_FILE, nameIn, readManifest, type FigureManifest, type FigurePack, type Names, type PackProblem, type PackScan } from '../packs.ts';
 import type { PublishDraft, PublishPack, SavedDraft, WorkshopBrowse, WorkshopItemState, WorkshopListing, WorkshopPublishing, WorkshopStatus } from './api.ts';
 import { discoverShelves, votesRank, type WorkshopShelf } from './shelves.ts';
 import { WORKSHOP_PAGE, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription, type WorkshopVisibility } from './source.ts';
@@ -28,8 +28,7 @@ const COVER_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'imag
 interface WorkshopServiceOptions {
   source: FigureWorkshop;
   /** The packs as the World scans them, those of items not subscribed to included, and why packs did not load. */
-  packs(): FigurePack[];
-  problems(): PackProblem[];
+  scan(): PackScan;
   /** The figure the pet wears. */
   worn(): string;
   language(): Language;
@@ -81,8 +80,9 @@ export class WorkshopService {
 
   /** `ask`'s answer, or the one it gave under `key` within KEEP_MS; a failure is not kept. */
   private keep<T>(key: string, ask: () => Promise<T>): Promise<T> {
+    for (const [old, { at }] of this.answers) if (this.now() - at >= KEEP_MS) this.answers.delete(old);
     const had = this.answers.get(key);
-    if (had && this.now() - had.at < KEEP_MS) return had.value as Promise<T>;
+    if (had) return had.value as Promise<T>;
     const value = ask();
     const entry = { at: this.now(), value };
     this.answers.set(key, entry);
@@ -141,7 +141,7 @@ export class WorkshopService {
   }
 
   async status(): Promise<WorkshopStatus> {
-    const packs = this.opts.packs(), problems = this.opts.problems(), worn = this.opts.worn();
+    const { packs, problems } = this.opts.scan(), worn = this.opts.worn();
     const items: WorkshopStatus['items'] = {}, account = this.source.account();
     if (account.person && account.person.id !== this.asked) {
       if (this.asked !== undefined) this.refresh();
@@ -216,7 +216,7 @@ export class WorkshopService {
   }
 
   private theirPacks(): FigurePack[] {
-    return this.opts.packs().filter((p) => !p.builtin && p.item === undefined);
+    return this.opts.scan().packs.filter((p) => !p.builtin && p.item === undefined);
   }
 
   private async coverOf(p: FigurePack): Promise<string | null> {

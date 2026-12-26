@@ -12,7 +12,7 @@ import { readFeedback } from '../../../base/ui/problem.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { Listing } from './index.ts';
 import type { PublishGoal } from './publish.ts';
-import { cardBones, nothing, tile, type Kit } from './parts.ts';
+import { cardBones, tile, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
 /** `publish` opens the form. */
@@ -110,7 +110,7 @@ export function published(kit: Kit, el: HTMLElement, publish: (goal: PublishGoal
         ...drafts.sort((a, b) => b.at - a.at).map((d) => draftCard(packs.find((p) => p.id === d.pack), d, items.find((i) => i.id === d.item))),
         ...[...items].sort((a, b) => b.created - a.created).map(itemCard),
       ];
-      list.replaceChildren(...cards.length ? [newCard(), ...cards] : [nothing(kit, S.nonePublished, ui.button(S.publishNew, { variant: 'primary', onClick: () => publish({ publish: '' }) }))]);
+      list.replaceChildren(newCard(), ...cards);
       reading.ok();
     } catch (err) { if (mine === reads) reading.failed(err); }
   }

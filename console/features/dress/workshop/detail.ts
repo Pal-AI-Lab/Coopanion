@@ -5,7 +5,7 @@ import { TAG_GROUPS, tagsIn } from '../../../../packages/cortico-world-desktop-p
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { gallery } from '../../../advanced/features/extensions/gallery.ts';
 import { longText } from '../../../advanced/features/extensions/long-text.ts';
-import { edgeArrows } from '../../../advanced/features/extensions/storefront/edges.ts';
+import { edgeArrows, STRIP_FADE } from '../../../advanced/features/extensions/storefront/edges.ts';
 import { foldTo, motionLevel, resize } from '../../../base/motion.ts';
 import { icon } from '../../../base/ui/icons.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
@@ -85,7 +85,7 @@ function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
     row.append(chip);
   }
   tags.append(row);
-  edgeArrows(row, tags, signal);
+  edgeArrows(row, tags, signal, STRIP_FADE);
 
   shop.follow(head, () => {
     const at = shop.status.items[item.id];
@@ -150,7 +150,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
     const strip = ui.h('div', 'extension-strip ws-tech-tabs');
     tabs.el.classList.add('extension-strip-list');
     strip.append(tabs.el);
-    edgeArrows(tabs.el, strip, signal);
+    edgeArrows(tabs.el, strip, signal, STRIP_FADE);
     show(0);
     frame.append(...parts.map(({ el }) => el));
     note.title = `${S.techNote} ${S.chars(info.chars)}`;

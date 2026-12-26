@@ -247,7 +247,7 @@ export class SteamWorkshop implements FigureWorkshop {
       let last = -1, since = Date.now();
       timer = setInterval(() => {
         const done = this.steam.connected ? api.downloaded(id).done : last;
-        if (done !== last) { last = done; since = Date.now(); } else if (Date.now() - since >= STALLED_MS) reject(new Error(this.text.stalled));
+        if (done !== last) { last = done; since = Date.now(); } else if (Date.now() - since >= STALLED_MS) { this.fetching.delete(id); reject(new Error(this.text.stalled)); }
       }, 1000);
     });
     try { return await Promise.race([this.fetch(id), stalled]); } finally { clearInterval(timer); }
@@ -257,7 +257,8 @@ export class SteamWorkshop implements FigureWorkshop {
   private fetch(id: string): Promise<string> {
     const had = this.fetching.get(id);
     if (had) return had;
-    const fetched = this.download(id).finally(() => { this.fetching.delete(id); });
+    // one that stood still is no longer waited for: asked again, Steam is asked again
+    const fetched: Promise<string> = this.download(id).finally(() => { if (this.fetching.get(id) === fetched) this.fetching.delete(id); });
     this.fetching.set(id, fetched);
     return fetched;
   }

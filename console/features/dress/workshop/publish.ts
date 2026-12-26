@@ -75,20 +75,27 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
         add: (button, now) => importInto(button, (id) => update(item, id, now())),
       }));
     };
-    /** A new item from `pack`; one that was published already is updated instead. */
-    const start = (pack: string) => {
+    /** A new item from `pack`; one that was published already is updated instead. `typed`: what was filled in before there was a pack. */
+    const start = (pack: string, typed?: PublishDraft) => {
       const free = packs.filter((p) => !itemOf(p)), draftOf = (p: PublishPack) => drafts.find((d) => !d.item && d.pack === p.id);
       const named = packs.find((p) => p.id === pack), as = itemOf(named);
-      if (as) { update(as, pack); return; }
+      const picked = (tags: string[]) => tags.filter((t) => !tagsIn('rating', [t]).length);
+      const filled = (own: Pick<PublishDraft, 'title' | 'description' | 'tags'>): PublishDraft | undefined => typed && {
+        ...typed, title: typed.title.trim() ? typed.title : own.title, description: typed.description.trim() ? typed.description : own.description,
+        tags: [...picked(typed.tags).length ? picked(typed.tags) : picked(own.tags), [...typed.tags, ...own.tags].includes('Mature') ? 'Mature' : 'Everyone'],
+      };
+      if (as) { update(as, pack, filled(as)); return; }
       const chosen = named ?? [...free].sort((a, b) => (draftOf(b)?.at ?? 0) - (draftOf(a)?.at ?? 0))[0];
       const leave = async () => !unsaved || await ui.confirm({ title: S.leaveForm });
-      const add = async (button: HTMLElement) => { if (await leave()) importInto(button, start); };
       if (!chosen) {
-        const button = ui.button(S.importPack, { variant: 'primary', onClick: () => void add(button) });
-        page.replaceChildren(heading, nothing(kit, S.noPacks, button));
+        page.replaceChildren(...form(undefined, undefined, undefined, undefined, {
+          options: [{ value: '', label: S.noPacks }], started: undefined, choose: () => {},
+          add: (button, now) => importInto(button, (id) => start(id, now())),
+        }));
         return;
       }
-      page.replaceChildren(...form(chosen, undefined, draftOf(chosen), undefined, {
+      const add = async (button: HTMLElement) => { if (await leave()) importInto(button, start); };
+      page.replaceChildren(...form(chosen, undefined, draftOf(chosen), filled(chosen), {
         options: free.map(option), started: chosen.id, add,
         choose: async (id) => { if (await leave()) { start(id); return true; } return false; },
       }));
@@ -107,8 +114,9 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     choose(id: string, now: PublishDraft): unknown;
     add(button: HTMLElement, now: () => PublishDraft): unknown;
   }
+  /** Without a `pack` or an `item` it can be filled in, and neither sent nor kept. */
   function form(pack: PublishPack | undefined, item: WorkshopItem | undefined, draft: SavedDraft | undefined, filled: PublishDraft | undefined, from: Packs): HTMLElement[] {
-    const own = item ?? pack!, held = filled ?? draft, start = held ?? own;
+    const own = item ?? pack ?? { title: '', description: '', tags: [] }, bare = !item && !pack, held = filled ?? draft, start = held ?? own;
     /** The person's own picture. */
     let chosenCover = held?.cover;
     /** The picture to send; null keeps the item's. */
@@ -117,6 +125,7 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
 
     const which = ui.select({ value: pack?.id ?? '', options: from.options, onChange: async (id) => { if (await from.choose(id, current()) === false) which.value = pack!.id; } });
     const add = ui.button(S.importPack, { onClick: () => void from.add(add, current) });
+    which.disabled = bare;
     const source = ui.h('div', 'ws-source');
     source.append(which, add);
     const title = ui.input({ value: start.title }), description = ui.textarea({ value: start.description, rows: 6 });
@@ -203,9 +212,10 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     const send = ui.button(item ? S.sendUpdate : S.send, { variant: 'primary', onClick: () => void submit() });
     /** What is still missing; the World checks again. */
     const check = () => {
-      const lacks = (Object.keys(TAG_LIMITS) as Picked[]).filter((g) => tagsIn(g, [...tags]).length < TAG_LIMITS[g].min).map((g) => S.groups[g]);
-      if (!title.value.trim()) lacks.unshift(S.title);
-      if (!cover() && !item) lacks.unshift(S.cover);
+      // a pack brings a title, a picture and tags of its own
+      const lacks = bare ? [S.pack] : (Object.keys(TAG_LIMITS) as Picked[]).filter((g) => tagsIn(g, [...tags]).length < TAG_LIMITS[g].min).map((g) => S.groups[g]);
+      if (!bare && !title.value.trim()) lacks.unshift(S.title);
+      if (!bare && !cover() && !item) lacks.unshift(S.cover);
       missing.textContent = lacks.length ? S.lacks(lacks) : '';
       send.disabled = lacks.length > 0;
     };
@@ -235,6 +245,9 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
       unsaved = false;
       sent();
     } });
+
+    keep.disabled = bare;
+    if (bare) keep.title = S.lacks([S.pack]);
 
     const notes = ui.h('ul', 'ws-note ws-caution');
     notes.append(...(pack?.notes ?? []).map((line) => ui.h('li', null, line)));

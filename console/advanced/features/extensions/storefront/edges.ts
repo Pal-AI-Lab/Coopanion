@@ -5,6 +5,9 @@ import { icon } from '../../../../base/ui/icons.ts';
 import { strip } from 'cortico-world-desktop-pet/web/strip.js';
 import { S } from './strings.ts';
 
+/** `.extension-strip` 两头渐隐的宽度，px(console/styles.css)。 */
+export const STRIP_FADE = 32;
+
 /** 一根翻页竖条，`dir` 是方向；翻不动时设 `disabled`(样式里看不见)。 */
 export function edgeArrow(doc: Document, signal: AbortSignal, dir: -1 | 1, run: () => void): HTMLButtonElement {
   const label = dir < 0 ? S.prev : S.next;
@@ -29,4 +32,13 @@ export function edgeArrows(row: HTMLElement, bar: HTMLElement, signal: AbortSign
   const prev = edgeArrow(doc, signal, -1, () => turn(-1)), next = edgeArrow(doc, signal, 1, () => turn(1));
   bar.append(prev, next);
   return { paint };
+}
+
+/** 把 `list` 里的 `chip` 滚进看得见的地方，两头留出渐隐的宽度；`list` 还没排出来时什么也不做，返回 false。 */
+export function revealChip(list: HTMLElement, chip: HTMLElement): boolean {
+  if (!list.clientWidth) return false;
+  const room = STRIP_FADE + 4, box = list.getBoundingClientRect(), at = chip.getBoundingClientRect();
+  const shift = at.left < box.left + room ? at.left - box.left - room : at.right > box.right - room ? at.right - box.right + room : 0;
+  if (shift) list.scrollLeft += shift;
+  return true;
 }

@@ -21,7 +21,8 @@ import { placeNear } from '../../../base/ui/popover.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
 import { fold, measureReflow, motionLevel, motionTiming, resize, foldTo } from '../../../base/motion.ts';
 import { rise } from './storefront/sheet.ts';
-import { edgeArrows } from './storefront/edges.ts';
+import { edgeArrows, revealChip, STRIP_FADE } from './storefront/edges.ts';
+import { wheelToList } from './catalog-wheel.ts';
 import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { keepScroll, type ScrollKeeper } from '../../../base/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
@@ -29,9 +30,6 @@ import { atWidth } from '../../../base/ui/fit-row.ts';
 import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
 import { BUILTIN_PACKAGES, isBuiltinPackage } from '../../../../core/builtin-list.ts';
-
-/** The fade at the ends of a row of chips, in pixels (storefront.css `.extension-strip`). */
-const STRIP_FADE = 32;
 
 /** Replies a comment shows before the rest wait behind a button. */
 const REPLY_PREVIEW = 2;
@@ -2618,11 +2616,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const revealCategory = (value: CatalogCategory, tries: number) => {
         const button = categoryButtons.find(item => item.dataset.category === value);
         if (!button || button.hidden || signal.aborted) return;
-        if (!categoryList.clientWidth) { if (tries) win.requestAnimationFrame(() => revealCategory(value, tries - 1)); return; }
+        if (!revealChip(categoryList, button)) { if (tries) win.requestAnimationFrame(() => revealCategory(value, tries - 1)); return; }
         shownCategory = value;
-        const room = 36, list = categoryList.getBoundingClientRect(), chip = button.getBoundingClientRect();
-        const shift = chip.left < list.left + room ? chip.left - list.left - room : chip.right > list.right - room ? chip.right - list.right + room : 0;
-        if (shift) categoryList.scrollLeft += shift;
       };
       paintCategories = () => {
         buildCategories();
@@ -2680,12 +2675,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     scrollRoot = ui.h('div', 'world-catalog-scroll');
     restartRoot = workspace?.restartRoot ?? ui.h('div', 'extension-catalog-restart');
     root.append(panel);
-    root.addEventListener('wheel', event => {
-      const target = event.target as Element;
-      if (target.closest('.world-catalog-scroll, .world-catalog-filters, select, textarea')) return;
-      const own = scrollerOf(target); if (own && root.contains(own) && own !== root) return;
-      wheelInto(scrollRoot, event);
-    }, { passive: false, signal });
+    wheelToList(root, scrollRoot, signal);
     lifecycle.add(save);
     // Kept by the card at the top (the results draw in stages); a filter or the search, outside the list, also ends the wait.
     scrollKeeper = keepScroll(scrollRoot, `catalog:${kind}`, signal, { within: root, anchor: { selector: ':scope .extension-market-card[data-name]', key: card => card.dataset.name } });

@@ -63,8 +63,7 @@ class Shop implements FigureWorkshop {
   }
 }
 const service = (shop: Shop, more: { roots?: string[]; stateFile?: string; worn?: string } = {}) => {
-  const scan = () => figurePacks(more.roots ?? [], 'en', [shop.root]);
-  return new WorkshopService({ source: shop, packs: () => scan().packs, problems: () => scan().problems, worn: () => more.worn ?? 'coo', language: () => 'en', stateFile: more.stateFile, now: () => NOW });
+  return new WorkshopService({ source: shop, scan: () => figurePacks(more.roots ?? [], 'en', [shop.root]), worn: () => more.worn ?? 'coo', language: () => 'en', stateFile: more.stateFile, now: () => NOW });
 };
 
 describe('what a manifest says for the Workshop', () => {
@@ -73,11 +72,10 @@ describe('what a manifest says for the Workshop', () => {
   });
 
   it('loads a pack whose listing is wrong, without that part', () => {
-    const m = read({ ...manifest, tags: 'Robot', cover: '../secret.png', screenshots: ['a.png', '/etc/passwd'], summary: 3 });
+    const m = read({ ...manifest, tags: 'Robot', cover: '../secret.png', summary: 3 });
     expect(m).not.toHaveProperty('tags');
     expect(m).not.toHaveProperty('cover');
     expect(m).not.toHaveProperty('summary');
-    expect(m.screenshots).toEqual(['a.png']);
   });
 
   it('works the feature tags out from what the pack has', () => {
@@ -361,15 +359,12 @@ describe('publishing a pack', () => {
     expect(shop.published).toEqual([]);
   });
 
-  it('keeps why an upload failed until it is tried again or the person has read it', async () => {
+  it('keeps why an upload failed until the person has read it', async () => {
     const { shop, s } = setUp();
     const failing = () => vi.waitFor(async () => expect((await s.status()).publishing).toMatchObject({ title: 'Robot', state: 'failed', problem: 'no quota' }));
-    const publish = shop.publish = vi.fn(() => Promise.reject(new Error('no quota')));
+    shop.publish = () => Promise.reject(new Error('no quota'));
     await s.publish(draft);
     await failing();
-    await s.retryPublishing();
-    await failing();
-    expect(publish).toHaveBeenCalledTimes(2);
     s.dismissPublishing();
     await s.retryPublishing();
     expect((await s.status()).publishing).toBeNull();

@@ -27,7 +27,7 @@ async function open(address, over = {}) {
     state: () => ({ dressUrl: 'http://127.0.0.1:7797/dress', workshop: true }),
     'workshop.status': () => ({ account: ON, items: {}, publishing: null }),
     'workshop.discover': () => ({ shelves: [{ kind: 'trend', items: [item('31')], more: { sort: 'trend' } }] }),
-    'workshop.browse': () => ({ account: ON, items: [item('31'), item('32')], total: 2 }),
+    'workshop.browse': () => ({ items: [item('31'), item('32')], total: 2 }),
     'workshop.item': ({ id }) => item(id),
     'workshop.mine': () => [],
     'workshop.publishable': () => [PACK],
@@ -138,6 +138,23 @@ describe('the Workshop', () => {
     await vi.waitFor(() => expect(p.asked('workshop.discover')).toHaveLength(2), { timeout: 7000 });
   }, 10000);
 
+  it('does not hand one account\'s open form to another', async () => {
+    let account = ON;
+    const p = await open('#/dress/workshop?section=mine&publish=robot', { 'workshop.status': () => ({ account, items: {}, publishing: null }) });
+    await p.see('.ws-source select');
+    account = { ...ON, person: { ...ON.person, id: '2' } };
+    await vi.waitFor(() => expect(p.asked('workshop.publishable')).toHaveLength(2), { timeout: 7000 });
+  }, 10000);
+
+  it('says why nothing shows while the World does not answer, and goes on once it does', async () => {
+    let down = true;
+    const p = await open('#/dress/workshop', { 'workshop.status': () => { if (down) throw new Error('no answer'); return { account: ON, items: {}, publishing: null }; } });
+    await vi.waitFor(() => expect(p.find('.ws-gate')?.textContent).toContain('no answer'));
+    down = false;
+    await vi.waitFor(() => expect(p.find('.ws-act', S.subscribe)).toBeTruthy(), { timeout: 4000 });
+    expect(p.find('.ws-gate')).toBeUndefined();
+  }, 10000);
+
   it('lets a retry that failed the same way be tried again', async () => {
     const p = await open('#/dress/workshop', {
       'workshop.status': () => ({ account: ON, items: { 31: { state: 'failed', done: 0, total: 0, problem: 'P' } }, publishing: null }),
@@ -173,6 +190,46 @@ describe('the Workshop', () => {
     expect(p.router.route.query).toMatchObject({ section: 'all' });
   });
 
+  const type = (el, words) => { el.value = words; el.dispatchEvent(new Event('input', { bubbles: true })); };
+
+  it('searches for what was typed together with a tag picked before its time was up', async () => {
+    const p = await open('#/dress/workshop?section=all');
+    await p.see('button', S.tags.Robot);
+    type(p.root.querySelector('.sf-all input[type=search]'), '猫');
+    p.find('button', S.tags.Robot).click();
+    await vi.waitFor(() => expect(p.asked('workshop.browse').at(-1)).toMatchObject({ text: '猫', tags: ['Robot'], sort: 'relevance' }));
+  });
+
+  it('does not come back to 全部 for a search typed just before it was left', async () => {
+    const p = await open('#/dress/workshop?section=all');
+    await p.see('button', S.tags.Robot);
+    const search = p.root.querySelector('.sf-all input[type=search]');
+    type(search, '猫');
+    p.router.navigate(['dress', 'workshop'], {});
+    await new Promise((ok) => setTimeout(ok, 450));
+    expect(p.router.route.query).toEqual({});
+    p.router.navigate(['dress', 'workshop'], { section: 'all' });
+    await vi.waitFor(() => expect(search.value).toBe(''));
+  });
+
+  it('keeps an item\'s page open when a search typed before it is carried out', async () => {
+    const p = await open('#/dress/workshop?section=all');
+    await p.see('button', S.tags.Robot);
+    type(p.root.querySelector('.sf-all input[type=search]'), '猫');
+    p.router.navigate(['dress', 'workshop'], { section: 'all', item: '31' });
+    await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'all', item: '31', text: '猫' }));
+  });
+
+  it('keeps the filters folded once they were folded', async () => {
+    const side = (p) => p.root.querySelector('.sf-all .world-catalog-filters'), toggle = (p) => p.root.querySelector(`[aria-label="${MARKET.filterSidebar}"]`);
+    const p = await open('#/dress/workshop?section=all');
+    expect(side(p).hidden).toBe(false);
+    toggle(p).click();
+    const again = await open('#/dress/workshop?section=all');
+    expect([side(again).hidden, toggle(again).getAttribute('aria-expanded')]).toEqual([true, 'false']);
+    toggle(again).click();
+  });
+
   it('names what is picked over the list, and drops one or all of it there', async () => {
     const p = await open('#/dress/workshop?section=all&tag=Robot,Pixel&subscribed=no');
     const chosen = () => [...p.root.querySelectorAll('.extension-active-item')].map((b) => b.textContent);
@@ -197,7 +254,7 @@ describe('the Workshop', () => {
   });
 
   it('shows as many items to a page as picked, from the first page, and keeps the choice', async () => {
-    const answer = { 'workshop.browse': () => ({ account: ON, items: [item('1')], total: 75 }) };
+    const answer = { 'workshop.browse': () => ({ items: [item('1')], total: 75 }) };
     const p = await open('#/dress/workshop?section=all&page=2', answer);
     await vi.waitFor(() => expect(p.asked('workshop.browse').at(-1)).toMatchObject({ page: 2, size: 30 }));
     const size = p.root.querySelector('.extension-size select');
@@ -213,7 +270,7 @@ describe('the Workshop', () => {
   });
 
   it('pages through a list, starts a new choice at its first page, and leaves a page that is gone', async () => {
-    const p = await open('#/dress/workshop?section=all&page=9', { 'workshop.browse': ({ page }) => ({ account: ON, items: page > 3 ? [] : [item(`${page}1`)], total: 75 }) });
+    const p = await open('#/dress/workshop?section=all&page=9', { 'workshop.browse': ({ page }) => ({ items: page > 3 ? [] : [item(`${page}1`)], total: 75 }) });
     const pages = () => p.asked('workshop.browse').map((ask) => ask.page);
     await vi.waitFor(() => expect(p.root.querySelector('.page-of')?.textContent).toBe('3 / 3'));
     expect(p.find('button', COMMON.nextPage).disabled).toBe(true);
@@ -234,6 +291,12 @@ describe('the Workshop', () => {
     const p = await open('#/dress/workshop?item=31', { 'workshop.item': () => null });
     await p.see('.ws-detail > .ws-none > p', S.itemGone);
     expect(p.find('button', COMMON.retry)).toBeUndefined();
+  });
+
+  it('starts 我发布的 with the way to the form, also while nothing is published', async () => {
+    const p = await open('#/dress/workshop?section=mine');
+    await p.see('.ws-grid > .ws-new', S.publishNew);
+    expect(p.find('.ws-none')).toBeUndefined();
   });
 
   it('says why a list did not come, and reads it again', async () => {
@@ -272,7 +335,6 @@ describe('the Workshop', () => {
       'workshop.saveDraft': (draft) => { kept = draft; },
     });
     const title = () => vi.waitFor(() => { const el = p.root.querySelector('.ws-form input:not([type=file])'); expect(el).toBeTruthy(); return el; });
-    const type = (el, words) => { el.value = words; el.dispatchEvent(new Event('input', { bubbles: true })); };
     type(await title(), '铁皮');
     // neither kept nor sent: not left without a word, and nothing kept by itself
     p.router.navigate(['dress', 'workshop'], {});
@@ -336,17 +398,28 @@ describe('the Workshop', () => {
     await vi.waitFor(() => expect(p.asked('workshop.publish')).toEqual([{ item: '31', title: '新名', description: '', tags: expect.arrayContaining(['Robot', 'Cartoon', 'Original', 'Everyone']), visibility: 'public' }]));
   });
 
-  it('imports a pack from the form and goes on with it', async () => {
+  it('shows the form without a pack, imports one from it and keeps what was filled in', async () => {
     let packs = [];
     const p = await open('#/dress/workshop?section=mine&publish=', { 'workshop.publishable': () => packs });
     const frame = p.root.querySelector('iframe'), asked = vi.fn();
     vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation(asked);
     frame.dispatchEvent(new Event('load'));
-    (await p.see('button', S.importPack)).click();
+    const none = await p.see('.ws-source select');
+    expect([none.disabled, none.selectedOptions[0].textContent]).toEqual([true, S.noPacks]);
+    expect([p.find('button', S.send).disabled, p.find('button', S.saveDraft).disabled, p.find('.ws-missing').textContent]).toEqual([true, true, S.lacks([S.pack])]);
+    const words = p.root.querySelector('.ws-form textarea');
+    words.value = '我写的介绍';
+    words.dispatchEvent(new Event('input', { bubbles: true }));
+    p.find('button', S.importPack).click();
     await vi.waitFor(() => expect(asked).toHaveBeenCalledWith({ type: 'companion:import' }, 'http://127.0.0.1:7797'));
+    p.find('.ws-pick button', S.tags.Mature).click();
     packs = [PACK];
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'companion:imported', packs: ['robot'] }, source: frame.contentWindow, origin: 'http://127.0.0.1:7797' }));
     await vi.waitFor(() => expect(p.find('.ws-source select')?.value).toBe('robot'));
+    expect([p.root.querySelector('.ws-form input.field, .ws-form input[type=text]')?.value, p.root.querySelector('.ws-form textarea').value]).toEqual(['机器人', '我写的介绍']);
+    // the pack's tags come in beside the rating picked before it
+    expect(['Robot', 'Mature', 'Everyone'].map((t) => p.find('.ws-pick button', S.tags[t]).getAttribute('aria-pressed'))).toEqual(['true', 'true', 'false']);
+    expect(p.find('button', S.saveDraft).disabled).toBe(false);
   });
 
   it('lists the person\'s items again each time the section is entered, not when a sheet over it closes', async () => {

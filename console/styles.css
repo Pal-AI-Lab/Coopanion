@@ -1616,8 +1616,8 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
    restart. Its list is one card per World, up to five tall; more scroll in a column that keeps its scrollbar's room
    (scrollbar-gutter), so the cards are as wide with a scrollbar as without. */
 .world-cart{align-self:flex-start;margin:8px 0 0 auto}
-/* A full tab bar sends the cart up beside the page title, centred on it (the 16px between them is half the cart's height); then the sections lose their icons, then close up. */
-.pagetabs[data-fit]:not([data-fit="0"])>.world-cart{position:absolute;right:0;bottom:calc(100% + .65*22px);margin:0}
+/* A full tab bar sends the cart, or 创意工坊's account, up beside the page title, centred on it (the 16px between them is half the button's height); then the sections lose their icons, then close up. */
+.pagetabs[data-fit]:not([data-fit="0"])>:is(.world-cart,.ws-account){position:absolute;right:0;bottom:calc(100% + .65*22px);margin:0}
 .pagetabs:is([data-fit="2"],[data-fit="3"],[data-fit="wrap"]) .sf-nav-item .icon{display:none}
 .pagetabs:is([data-fit="3"],[data-fit="wrap"]) .sf-nav{gap:0;padding-left:10px}
 .pagetabs:is([data-fit="3"],[data-fit="wrap"]) .sf-nav-item{padding-inline:6px}
