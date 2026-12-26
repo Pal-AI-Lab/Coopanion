@@ -52,14 +52,8 @@ button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px so
 .parts, .pop{transition:opacity var(--motion-base), translate var(--motion-base), visibility var(--motion-base)}
 .is-off > .parts, .is-off > .pop{opacity:0; visibility:hidden; translate:24px 0}
 :where(:root[data-motion="low"]) :is(.podium, .parts, .pop){transition:none}
-/* a pack's picture in place of its body, and the button that loads the body (dress.js showCover) */
-.spot .cover{position:absolute; top:56px; bottom:calc(100% - var(--podium)); left:calc(var(--spot) / 2); translate:-50% 0; width:min(calc(var(--spot) * .6), 220px); padding:0; border:0; background:none;
-  display:flex; flex-direction:column; align-items:center; color:var(--text); font:inherit; cursor:pointer}
-.spot .cover img{flex:1; min-height:0; width:100%; object-fit:contain; object-position:center bottom}
-.cover-play{position:absolute; top:calc(100% + 44px); display:flex; align-items:center; gap:6px; padding:6px 12px; border:1px solid var(--line); border-radius:var(--radius-xl);
-  background:var(--surface); font-size:var(--t-text); line-height:1.5; white-space:nowrap; transition:border-color var(--motion-fast)}
-.cover:hover .cover-play, .cover:focus-visible .cover-play{border-color:var(--accent)}
-.cover-icon svg{display:block; width:16px; height:16px}
+/* the note over the head moves with the body inside the spot */
+.spot .note{position:absolute}
 .stage-tools{position:absolute; z-index:2; top:12px; left:12px; max-width:calc(var(--spot) - 12px); display:flex; flex-wrap:wrap; gap:6px}
 .stage-tool{display:grid; place-items:center; width:32px; height:32px; padding:0; border-radius:50%; cursor:pointer;
   border:1px solid var(--line); background:var(--sheen), var(--glass); box-shadow:var(--shadow-2); color:var(--text);

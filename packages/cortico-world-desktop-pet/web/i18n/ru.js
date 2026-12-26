@@ -77,7 +77,8 @@ export default {
 
   // why a figure pack did not load (the bot is told)
   'figure.notInstalled': 'Этот персонаж не установлен',
-  'figure.notReady': 'Подготовка персонажа не завершилась за {seconds} с',
+  'figure.failed': 'Не удалось загрузить «{name}»',
+  'figure.slow': '«{name}» загружается слишком долго',
   'figure.imageFailed': 'Не загрузилось изображение: {url}',
   'figure.notFunction': '{name} не является функцией',
   'figure.missingMethod': 'У персонажа нет {name}',
@@ -85,7 +86,6 @@ export default {
   // the dressing page
   'dress.title': 'Гардероб',
   'dress.preview': 'Предпросмотр',
-  'dress.livePreview': 'Живой предпросмотр',
   'dress.size': 'Размер',
   'dress.notSaved': 'Не сохранено',
   'dress.offline': 'Не сохранено: нет связи со службой питомца',
@@ -167,7 +167,6 @@ export default {
   'dress.backOnPodium': 'Вернуть на сцену',
   'dress.changeFigure': 'Сменить персонажа',
   'dress.noOptions': 'У этого персонажа нечего менять.',
-  'dress.brokenPreview': '«{name}» не загрузился. Вместо него показан Coo.',
   'looks.missing': 'Этот персонаж больше не установлен',
   'library.all': 'Все',
   'library.imported': 'Импортированные',

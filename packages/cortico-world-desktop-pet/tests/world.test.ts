@@ -385,6 +385,67 @@ describe('with a pet page', () => {
     expect(await tool(world, 'pet_act').handler({ actions: ['哔哔'] }, ctx)).toMatchObject({ failed: true });
   });
 
+  /** A World with the pack `robot`, whose one word is 哔哔, and a pet page that shows Coo. */
+  async function besideRobot() {
+    const root = mkdtempSync(join(tmpdir(), 'packs-'));
+    mkdirSync(join(root, 'robot'));
+    writeFileSync(join(root, 'robot', 'figure.json'), JSON.stringify({
+      manifest: 2, api: 2, id: 'robot', name: { zh: '机器人' }, about: { zh: '一个机器人' }, entry: 'figure.js', export: 'createBody', axes: [], presets: [],
+      vocab: [{ id: 'beep', kind: 'motion', names: { zh: ['哔哔'] }, about: { zh: '哔一声' }, seconds: 1 }],
+    }));
+    const made = await mounted(undefined, { packRoots: () => [root] });
+    const page = await FakePage.open(origin(made.world)), dress = await FakePage.open(origin(made.world), 'role=dress');
+    cleanup.push(() => page.close(), () => dress.close());
+    page.send({ t: 'figure', id: 'coo', ok: true });
+    await dress.next((m) => m.t === 'figure' && m.id === 'coo');
+    return { ...made, page, dress, act: tool(made.world, 'pet_act').handler };
+  }
+
+  it('keeps the words of the figure on screen until the one picked is there', async () => {
+    const { world, page, dress, cfg, act } = await besideRobot();
+    await fetch(`${origin(world)}/api/skin`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ skin: { ...cfg.skin, figure: 'robot' } }) });
+    expect(cfg.skin.figure).toBe('robot');
+    expect(await act({ actions: ['哔哔'] }, ctx)).toMatchObject({ failed: true });
+    page.send({ t: 'figure', id: 'robot', ok: true });
+    await dress.next((m) => m.t === 'figure' && m.id === 'robot');
+    expect(await act({ actions: ['哔哔'] }, ctx)).not.toHaveProperty('failed');
+  });
+
+  it('puts the figure kept on screen back in the config when the one picked does not load', async () => {
+    const { world, page, dress, cfg, host } = await besideRobot();
+    await fetch(`${origin(world)}/api/skin`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ skin: { ...cfg.skin, figure: 'robot' }, scale: 1.5 }) });
+    page.send({ t: 'figure', id: 'robot', ok: false, kept: true, reason: 'broken' });
+    expect(await dress.next((m) => m.t === 'figure' && m.id === 'robot')).toMatchObject({ ok: false });
+    expect(cfg.skin.figure ?? 'coo').toBe('coo');
+    expect(cfg.window.scale).toBe(1);
+    expect(host.events.at(-1)!.text).toMatch(/^\[figure\] 机器人没能显示出来\(broken\),你现在是Coo/);
+  });
+
+  it('puts back Coo, not the figure that broke, when Coo stood in for that one', async () => {
+    const { world, page, dress, cfg } = await besideRobot();
+    const put = (figure: string) => fetch(`${origin(world)}/api/skin`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ skin: { ...cfg.skin, figure } }) });
+    const came = async (m: Record<string, unknown>) => { page.send({ t: 'figure', ...m }); await dress.next((x) => x.t === 'figure' && x.id === m.id); };
+    await put('robot');
+    await came({ id: 'robot', ok: true });
+    await came({ id: 'robot', ok: false });
+    await came({ id: 'coo', ok: true });
+    expect(cfg.skin.figure).toBe('robot');
+    await put('whale');
+    await came({ id: 'whale', ok: false, kept: true });
+    expect(cfg.skin.figure).toBe('coo');
+  });
+
+  it('pet_set answers once the figure it put on is there, and says when it is not', async () => {
+    const { world, page, host } = await besideRobot();
+    const put = tool(world, 'pet_set').handler({ figure: 'robot' }, ctx) as Promise<{ text: string }>;
+    await page.next((m) => m.t === 'prefs' && !!m.skin);
+    page.send({ t: 'figure', id: 'robot', ok: true, scheme: '' });
+    expect((await put).text).toContain('| beep | 哔哔 | 哔一声 |');
+    expect(host.events).toEqual([]);
+    page.send({ t: 'figure', id: 'coo', ok: true });
+    await expect.poll(() => host.events.length).toBe(1);
+  });
+
   it('merges repeated pokes into one touch event', async () => {
     const { world, host } = await mounted();
     const page = await FakePage.open(origin(world));

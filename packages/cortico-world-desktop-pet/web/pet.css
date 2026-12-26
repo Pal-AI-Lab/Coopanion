@@ -110,12 +110,16 @@ body.desk .floor{display:none}
 .figure-layer iframe{position:absolute; inset:0; width:100%; height:100%; border:0; background:transparent; color-scheme:normal; pointer-events:none}
 
 
-/* activity borrows the speech bubble, but never takes the pointer or competes with dialogue */
-.bubble.status{
-  display:flex; align-items:center; gap:6px;
+/* activity, and the note about a figure that is not there (load-note.js), borrow the speech bubble */
+.bubble.status, .bubble.note{
   max-width:min(calc(220px * var(--bubble-size, 1)), calc(100vw - 20px)); padding:calc(6px * var(--bubble-size, 1)) calc(10px * var(--bubble-size, 1));
-  font-size:calc(13px * var(--bubble-font, 1)); line-height:1.5; pointer-events:none; user-select:none; transition:opacity var(--motion-base);
+  font-size:calc(13px * var(--bubble-font, 1)); line-height:1.5; user-select:none;
 }
+/* activity never takes the pointer or competes with dialogue */
+.bubble.status{display:flex; align-items:center; gap:6px; pointer-events:none; transition:opacity var(--motion-base)}
+.bubble.note{cursor:pointer; transition:border-color var(--motion-fast)}
+.bubble.note:hover{border-color:var(--skin-eye)}
+.bubble.note:hover::before{background:var(--skin-eye)}
 .status[hidden]{display:none}
 .status.fading{opacity:0}
 .bubble.status.pop{animation:rise-in var(--motion-base) var(--motion-pop-soft); --rise:3px}

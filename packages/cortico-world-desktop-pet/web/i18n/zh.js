@@ -80,7 +80,8 @@ export default {
 
   // 形象包加载失败的原因(会告诉 bot)
   'figure.notInstalled': '没有装这个形象',
-  'figure.notReady': '形象 {seconds} 秒内没有准备好',
+  'figure.failed': '“{name}” 加载失败',
+  'figure.slow': '“{name}” 加载时间过长',
   'figure.imageFailed': '图片没加载出来：{url}',
   'figure.notFunction': '{name} 不是函数',
   'figure.missingMethod': '形象没有 {name}',
@@ -88,7 +89,6 @@ export default {
   // 装扮页
   'dress.title': '桌宠装扮',
   'dress.preview': '预览',
-  'dress.livePreview': '动态预览',
   'dress.size': '大小',
   'dress.notSaved': '保存失败',
   'dress.offline': '保存失败：无法连接桌宠服务',
@@ -172,7 +172,6 @@ export default {
   'dress.backOnPodium': '回到舞台',
   'dress.changeFigure': '更换形象',
   'dress.noOptions': '这个形象没有可以更换的部位。',
-  'dress.brokenPreview': '“{name}”没有加载出来，先用 Coo 预览。',
   'looks.missing': '形象包已不在',
   'library.all': '全部',
   'library.imported': '导入',

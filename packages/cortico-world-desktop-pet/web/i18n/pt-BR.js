@@ -77,7 +77,8 @@ export default {
 
   // why a figure pack did not load (the bot is told)
   'figure.notInstalled': 'Este personagem não está instalado',
-  'figure.notReady': 'O personagem não ficou pronto em {seconds} segundos',
+  'figure.failed': 'Falha ao carregar “{name}”',
+  'figure.slow': '“{name}” está demorando demais para carregar',
   'figure.imageFailed': 'Uma imagem não carregou: {url}',
   'figure.notFunction': '{name} não é uma função',
   'figure.missingMethod': 'O personagem não tem {name}',
@@ -85,7 +86,6 @@ export default {
   // the dressing page
   'dress.title': 'Guarda-roupa',
   'dress.preview': 'Prévia',
-  'dress.livePreview': 'Prévia animada',
   'dress.size': 'Tamanho',
   'dress.notSaved': 'Não foi salvo',
   'dress.offline': 'Não foi salvo: sem conexão com o serviço do pet',
@@ -167,7 +167,6 @@ export default {
   'dress.backOnPodium': 'Voltar ao palco',
   'dress.changeFigure': 'Trocar personagem',
   'dress.noOptions': 'Este personagem não tem nada para trocar.',
-  'dress.brokenPreview': '“{name}” não carregou. Coo aparece no lugar.',
   'looks.missing': 'Este personagem não está mais instalado',
   'library.all': 'Todos',
   'library.imported': 'Importados',
