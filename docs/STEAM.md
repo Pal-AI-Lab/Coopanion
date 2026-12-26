@@ -115,8 +115,6 @@ Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打�
 
 发布表单里点“存草稿”，或者上传没有成功，填写的内容会存成草稿：数据目录里的 `desktop-pet-workshop-drafts.json`，新作品每个形象包一份，更新每个作品一份，只在这台电脑上，发布成功后删除。
 
-没有 Steam 时用 `pnpm run console:test --workshop` 看界面：`scripts/fake-workshop.ts` 是同一接口的假实现，物品全是编的。在 `<数据目录>/workshop/` 下建一个名为 `offline` 的文件，之后的请求都失败，删掉就恢复；建一个名为 `steam` 的文件，内容写 `missing`、`closed`、`refused` 或 `off`，就显示对应的连接提示。发布时标题里带“失败”两个字，上传到一半就会失败。
-
 ### 用 SteamCMD 发布
 
 发布或更新一个物品，先写一个 vdf 文件（路径都要写绝对路径）：
