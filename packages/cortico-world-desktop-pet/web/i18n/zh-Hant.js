@@ -77,8 +77,8 @@ export default {
 
   // why a figure pack did not load (the bot is told)
   'figure.notInstalled': '沒有安裝這個形象',
-  'figure.failed': '“{name}” 載入失敗',
-  'figure.slow': '“{name}” 載入時間過長',
+  'figure.failed': '「{name}」載入失敗',
+  'figure.slow': '「{name}」載入時間過長',
   'figure.imageFailed': '圖片沒有載入：{url}',
   'figure.notFunction': '{name} 不是函式',
   'figure.missingMethod': '形象沒有 {name}',
