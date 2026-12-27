@@ -2,7 +2,7 @@
   "name": "cortico-provider-coo",
   "version": "0.4.0",
   "type": "module",
-  "description": "Coo Pet Provider: DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, OpenAI, Anthropic, Gemini and xAI for Cortico, over Responses, Chat Completions, the Messages API or the Gemini API; and a ChatGPT plan through Sign in with ChatGPT",
+  "description": "Coo Pet Provider: DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, TrustedRouter, OpenAI, Anthropic, Gemini and xAI for Cortico, over Responses, Chat Completions, the Messages API or the Gemini API; and a ChatGPT plan through Sign in with ChatGPT",
   "author": "Pal AI Lab",
   "license": "AGPL-3.0-or-later",
   "repository": {

@@ -18,7 +18,7 @@
       "video"
     ],
     "title": "Coo Pet Provider",
-    "description": "DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, OpenAI, Anthropic, Gemini and xAI by API key; a ChatGPT plan by signing in.",
+    "description": "DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, TrustedRouter, OpenAI, Anthropic, Gemini and xAI by API key; a ChatGPT plan by signing in.",
     "reasoningTiers": [
       {
         "id": "off",

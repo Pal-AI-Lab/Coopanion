@@ -261,6 +261,39 @@ describe('Coo Pet Provider', () => {
     }
   });
 
+  it('names the app to TrustedRouter in requests and the model list, sends the levels its models take, and names it to no other service', async () => {
+    const seen: Array<{ url: string; headers: Headers; body: Record<string, unknown> | null }> = [];
+    const reply = { id: 'c', model: 'm', choices: [{ index: 0, message: { role: 'assistant', content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } };
+    const list = { data: [{ id: 'm', name: 'M', context_length: 1000, architecture: { input_modalities: ['text', 'image'] } }] };
+    vi.stubGlobal('fetch', async (url: string, init: { headers: Record<string, string>; body?: string }) => {
+      seen.push({ url: String(url), headers: new Headers(init.headers), body: init.body ? JSON.parse(init.body) as Record<string, unknown> : null });
+      return new Response(JSON.stringify(init.body ? reply : list), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    const create = (id: string) => {
+      const v = VENDORS.find((x) => x.id === id)!;
+      return COO.create(id, entry({ baseUrl: siteOf(v, 'cn').baseUrl, options: { protocol: 'chat' }, spec: { model: v.model, thinking: true } }), host() as never);
+    };
+    const effort = async (model: string, level: string) => {
+      await create('trustedrouter').client.respond({ model, input: [], reasoning: { effort: level } } as unknown as Request, { context: [message('user', '在吗')] });
+      return seen.at(-1)!.body!.reasoning_effort;
+    };
+    try {
+      expect(await effort('deepseek/deepseek-v4.1-flash', 'max')).toBe('max');
+      expect(await effort('google/gemini-3.1-flash-lite', 'max')).toBe('high');
+      expect(await effort('google/gemini-3.1-flash-lite', 'none')).toBe('minimal');
+      expect(await effort('anthropic/claude-haiku-5.5', 'max')).toBe('high');
+      expect(await effort('z-ai/glm-5.3-flash', 'none')).toBe('low');
+      expect(await create('trustedrouter').listModels!()).toMatchObject([{ id: 'm', contextWindow: 1000, inputImages: true }]);
+      expect(new Set(seen.map((s) => s.url))).toEqual(new Set(['https://api.trustedrouter.com/v1/chat/completions', 'https://api.trustedrouter.com/v1/models']));
+      for (const s of seen) expect([s.headers.get('x-title'), s.headers.get('authorization')], s.url).toEqual(['Coopanion', 'Bearer sk-test']);
+      await create('openrouter').listModels!();
+      await create('openrouter').client.respond({ model: 'm', input: [] } as unknown as Request, { context: [message('user', '在吗')] });
+      for (const s of seen.slice(-2)) expect(s.headers.has('x-title'), s.url).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('leaves blank assistant messages out of what Kimi is sent, and sends them to a service without the quirk', async () => {
     const bodies: Array<Record<string, unknown>> = [];
     const reply = { id: 'r', object: 'response', model: 'm', status: 'completed', created_at: 1, output: [], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
