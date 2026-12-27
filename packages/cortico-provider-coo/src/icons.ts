@@ -26,3 +26,6 @@ VENDOR_ICONS.chatgpt = VENDOR_ICONS.openai!;
 
 /** Step Plan is StepFun's and takes the same mark. */
 VENDOR_ICONS['stepfun-plan'] = VENDOR_ICONS.stepfun!;
+
+/** A plain padlock drawn for this list, not a brand's mark. */
+VENDOR_ICONS.trustedrouter = '<svg fill="currentColor" fill-rule="evenodd" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M7 10V7a5 5 0 0110 0v3h1a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2v-8a2 2 0 012-2h1zm2 0h6V7a3 3 0 00-6 0v3z"/></svg>';

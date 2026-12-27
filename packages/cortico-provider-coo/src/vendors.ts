@@ -98,6 +98,8 @@ export interface Vendor {
    * `reasoning_content` only where this is true (`roundReasoning`).
    */
   syntheticReasoning?: boolean;
+  /** Fixed headers sent to the service with every request and model listing. */
+  headers?: Readonly<Record<string, string>>;
   /** Connected by signing in instead of with a key (`chatgptEntry`); `keyHint`, `secret` and the site's `keyUrl` are empty. */
   signIn?: true;
 }
@@ -239,6 +241,21 @@ export const VENDORS: readonly Vendor[] = [
     modelEffort: { 'z-ai/glm-5.3-flash': { none: 'low' } },
     syntheticReasoning: false,
   },
+  {
+    // thinking levels are each model's `reasoning.supported_efforts` in the service's own model list, read 2026-12-27
+    id: 'trustedrouter', names: brand('TrustedRouter'), keyHint: hint('sk-tr-'), secret: 'TRUSTEDROUTER_API_KEY',
+    sites: { global: { baseUrl: 'https://api.trustedrouter.com/v1', protocol: 'chat', keyUrl: 'https://trustedrouter.com/console/api-keys?utm_source=coopanion' } },
+    model: 'deepseek/deepseek-v4.1-flash',
+    models: ['z-ai/glm-5.3-flash', 'google/gemini-3.1-flash-lite', 'openai/gpt-6-luna', 'anthropic/claude-haiku-5.5'],
+    vision: ['deepseek/deepseek-v4.1-flash', 'z-ai/glm-5.3-flash', 'google/gemini-3.1-flash-lite', 'openai/gpt-6-luna', 'anthropic/claude-haiku-5.5'],
+    contextWindows: { 'deepseek/deepseek-v4.1-flash': 1_048_576 },
+    modelEffort: {
+      'z-ai/glm-5.3-flash': { none: 'low' },
+      'google/gemini-3.1-flash-lite': { none: 'minimal', max: 'high' },
+      'anthropic/claude-haiku-5.5': { max: 'high' },
+    },
+    headers: { 'X-Title': 'Coopanion' },
+  },
   OPENAI,
   {
     // thinking and effort are sent in the Messages API's own form (`thinkingParams` in anthropic/wire.ts)
@@ -335,8 +352,8 @@ export const isChatGPT = (kind: string | undefined, baseUrl: string | undefined)
 /** Mainland China for Chinese, the international platforms for every other language. */
 export const defaultRegion = (language: Language): Region => (language === 'zh' ? 'cn' : 'intl');
 
-const ORDER_ZH = ['deepseek', 'qwen', 'kimi', 'glm', 'doubao', 'minimax', 'stepfun', 'stepfun-plan', 'qianfan', 'openrouter', 'openai', 'chatgpt', 'anthropic', 'gemini', 'xai'];
-const ORDER_OTHER = ['openai', 'chatgpt', 'anthropic', 'gemini', 'xai', 'openrouter', 'deepseek', 'kimi', 'qwen', 'minimax', 'glm'];
+const ORDER_ZH = ['deepseek', 'qwen', 'kimi', 'glm', 'doubao', 'minimax', 'stepfun', 'stepfun-plan', 'qianfan', 'openrouter', 'trustedrouter', 'openai', 'chatgpt', 'anthropic', 'gemini', 'xai'];
+const ORDER_OTHER = ['openai', 'chatgpt', 'anthropic', 'gemini', 'xai', 'openrouter', 'trustedrouter', 'deepseek', 'kimi', 'qwen', 'minimax', 'glm'];
 /** Services that take mainland China accounts only. */
 const MAINLAND_ONLY = ['doubao', 'qianfan', 'stepfun', 'stepfun-plan'];
 

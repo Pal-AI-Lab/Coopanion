@@ -40,7 +40,7 @@ The interface comes in 11 languages: 简体中文, 繁體中文, English, 日本
 
 ## Features
 
-- Works with OpenAI, Anthropic, Gemini, xAI, OpenRouter, DeepSeek, Kimi, Qwen, MiniMax, Zhipu GLM, Doubao, Baidu Qianfan and StepFun: pick one and paste an API key. You can also sign in with a ChatGPT account and use its ChatGPT plan.
+- Works with OpenAI, Anthropic, Gemini, xAI, OpenRouter, TrustedRouter, DeepSeek, Kimi, Qwen, MiniMax, Zhipu GLM, Doubao, Baidu Qianfan and StepFun: pick one and paste an API key. You can also sign in with a ChatGPT account and use its ChatGPT plan.
 - Hold the talk key and speak, or type. Coo answers in a bubble. Speech is recognized on your machine by default, or by a transcription service you set up.
 - Coo remembers you. What it knows about you is written to `PARTNER.md`, and longer memories are organized by topic and date. When Git is available, every change Coo makes to its text keeps a history; Windows ships with Git, macOS and Linux use the one installed on the system.
 - With your permission, Coo can look at the screen, click, type and switch windows. This is off by default and you decide when it asks first. It pauses as soon as you touch the mouse or keyboard, and talking with the talk key interrupts it.
@@ -113,6 +113,7 @@ Choose a service in Coo's bubble or on the Start page, create an API key on its 
 | Gemini (Google AI Studio) | [aistudio.google.com](https://aistudio.google.com/apikey) | `gemini-4-hydrogen` |
 | xAI | [console.x.ai](https://console.x.ai/team/default/api-keys) | `grok-4.3` |
 | OpenRouter | [openrouter.ai](https://openrouter.ai/settings/keys) | `deepseek/deepseek-v4.1-flash` |
+| TrustedRouter | [trustedrouter.com](https://trustedrouter.com/console/api-keys?utm_source=coopanion) | `deepseek/deepseek-v4.1-flash` |
 | DeepSeek | [platform.deepseek.com](https://platform.deepseek.com/api_keys) | `deepseek-flash` |
 | Kimi (Moonshot) | international [platform.kimi.ai](https://platform.kimi.ai/console/api-keys), mainland China [platform.kimi.com](https://platform.kimi.com/console/api-keys) | `kimi-k3` |
 | Qwen (Alibaba Cloud Model Studio) | international [modelstudio.console.alibabacloud.com](https://modelstudio.console.alibabacloud.com/ap-southeast-1/model/settings/api-key), mainland China [bailian.console.aliyun.com](https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key) | `qwen3.8-flash` |

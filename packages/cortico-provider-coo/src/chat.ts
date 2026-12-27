@@ -24,6 +24,7 @@ export interface VendorChatOptions {
   effort?: (model: string) => EffortMap | undefined;
   /** With thinking on, the service rejects a tool call after the newest user message that has no reasoning (`Vendor.syntheticReasoning`). */
   syntheticReasoning?: boolean;
+  extraHeaders?: Readonly<Record<string, string>>;
 }
 
 /** Text of a tool result that held images only, once they move to the next user message. */
@@ -114,6 +115,6 @@ export class VendorChat extends OpenAIHttpClient {
   }
 
   protected headers(): Record<string, string> {
-    return { 'Content-Type': 'application/json', ...(this.opts.apiKey ? { Authorization: `Bearer ${this.opts.apiKey}` } : {}) };
+    return { 'Content-Type': 'application/json', ...this.opts.extraHeaders, ...(this.opts.apiKey ? { Authorization: `Bearer ${this.opts.apiKey}` } : {}) };
   }
 }

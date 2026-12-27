@@ -128,7 +128,7 @@ const layout = (t: ReturnType<typeof cooText>): ConnectionLayoutGroup[] => [
 export const cooModule = (plan: ChatGPTPlan = chatgptPlan()) => ({
   id: COO_MODULE,
   title: 'Coo Pet Provider',
-  description: 'DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, OpenAI, Anthropic, Gemini and xAI by API key; a ChatGPT plan by signing in.',
+  description: 'DeepSeek, Qwen, Kimi, GLM, Doubao, MiniMax, StepFun, Baidu Qianfan, OpenRouter, TrustedRouter, OpenAI, Anthropic, Gemini and xAI by API key; a ChatGPT plan by signing in.',
   describe: { protocols: ['openai-responses', 'openai-chat', 'anthropic-messages', 'gemini'], auth: ['api-key', 'oauth'], local: false, input: ['text', 'image', 'audio', 'video'] },
   localize: (language) => {
     const t = cooText(language);
@@ -213,17 +213,18 @@ export const cooModule = (plan: ChatGPTPlan = chatgptPlan()) => ({
       };
     }
     const effort = (model: string) => (located ? effortOf(located.vendor, located.site, model) : undefined);
-    const headers: Record<string, string> = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
+    const headers: Record<string, string> = { ...vendor?.headers, ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) };
     const catalog = new ModelCatalog(() => ({ baseUrl: entry.baseUrl, headers }));
     return {
       listModels: async () => withStated(await catalog.list()),
       contextWindow: (model) => stated(model) ?? catalog.contextWindow(model),
       compatibilityKey,
       ...withFallback(protocol === 'chat'
-        ? new VendorChat({ baseUrl: entry.baseUrl, apiKey, media, keepThinking: host.keepThinking, log: host.log, effort, syntheticReasoning: vendor?.syntheticReasoning })
+        ? new VendorChat({ baseUrl: entry.baseUrl, apiKey, media, keepThinking: host.keepThinking, log: host.log, effort, syntheticReasoning: vendor?.syntheticReasoning, extraHeaders: vendor?.headers })
         : new VendorResponses({
           baseUrl: entry.baseUrl,
           apiKey,
+          extraHeaders: vendor?.headers,
           log: host.log,
           media,
           keepThinking: host.keepThinking,

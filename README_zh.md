@@ -40,7 +40,7 @@ Coopanion 是一只住在屏幕底边的桌宠，名叫 Coo。它在底边走来
 
 ## 功能
 
-- 支持 DeepSeek、通义千问、Kimi、智谱 GLM、豆包、MiniMax、阶跃星辰、百度千帆、OpenRouter、OpenAI、Anthropic、Gemini、xAI，选一家，贴上 API Key 就能用。也可以登录 ChatGPT 账号，用你的 ChatGPT 套餐。
+- 支持 DeepSeek、通义千问、Kimi、智谱 GLM、豆包、MiniMax、阶跃星辰、百度千帆、OpenRouter、TrustedRouter、OpenAI、Anthropic、Gemini、xAI，选一家，贴上 API Key 就能用。也可以登录 ChatGPT 账号，用你的 ChatGPT 套餐。
 - 按住说话键说话，或者打字，Coo 在气泡里回你。语音默认在本机识别，也可以交给你配置的转写服务。
 - Coo 会记住你。它对你的了解写在 `PARTNER.md`，更长的记忆按主题和日期整理。电脑上有 Git 时，Coo 改过的文字都留有历史版本；Windows 版自带 Git，macOS 和 Linux 用系统里装的 Git。
 - 你允许后，Coo 可以看屏幕、点击、打字、切换窗口。这个功能默认关着，什么时候问你可以自己定；你一动鼠标或键盘它就先停手，按说话键开口能直接打断它。
@@ -118,6 +118,7 @@ App Store 在前台时，Coo 会退到其他窗口后面，免得挡住购买时
 | 阶跃 Step Plan | [platform.stepfun.com](https://platform.stepfun.com/interface-key) | `step-5-preview`（扣 Step Plan 套餐额度） |
 | 百度千帆 | [console.bce.baidu.com](https://console.bce.baidu.com/iam/#/iam/apikey/list) | `glm-5.3-flash` |
 | OpenRouter | [openrouter.ai](https://openrouter.ai/settings/keys) | `deepseek/deepseek-v4.1-flash` |
+| TrustedRouter | [trustedrouter.com](https://trustedrouter.com/console/api-keys?utm_source=coopanion) | `deepseek/deepseek-v4.1-flash` |
 | OpenAI | [platform.openai.com](https://platform.openai.com/settings/organization/api-keys) | `gpt-6-luna` |
 | Anthropic | [platform.claude.com](https://platform.claude.com/settings/keys) | `claude-haiku-5-5` |
 | Gemini（Google AI Studio） | [aistudio.google.com](https://aistudio.google.com/apikey) | `gemini-4-hydrogen` |
