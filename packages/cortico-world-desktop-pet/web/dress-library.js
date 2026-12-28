@@ -2,6 +2,7 @@
  * The 形象库 of the dressing page: every installed figure, wherever it came from, to try on with a click, and a page
  * for each with what it is, everything it tells the bot (src/pack-info.ts), and how to take it away.
  */
+import { GAP, joined } from './punctuation.js';
 import { matchesText } from './search.js';
 import { button, node, quietButton, textButton } from './dress-parts.js';
 import { cooPicture } from './dress-slots.js';
@@ -57,7 +58,7 @@ export function createLibrary(page) {
     // it can still be tried on: that is how one that failed once comes back
     const failed = page.status().problems.find((p) => p.pack === pack.id)?.reason;
     if (failed) b.title = failed;
-    b.setAttribute('aria-label', [name, worn && t('library.using'), failed].filter(Boolean).join(' · '));
+    b.setAttribute('aria-label', joined(language(), [name, worn && t('library.using'), failed]));
     b.classList.toggle('is-unloaded', !!failed);
     if (worn) pic.append(Object.assign(node('span', 'using'), { innerHTML: ICONS.check }));
     b.setAttribute('aria-pressed', String(page.skin().figure === pack.id));
@@ -155,7 +156,7 @@ export function createLibrary(page) {
     title.append(node('h2', '', nameIn(pack.name)), acts);
     const act = (icon, label, go, cls = '') => { const b = button(`tile-act ${cls}`, label, go); b.innerHTML = icon; acts.append(b); };
     if (pack.removable) act(ICONS.trash, t('remove.go'), () => page.remove(pack), 'danger');
-    text.append(node('p', 'tile-note', [pack.author, pack.version].filter(Boolean).join(' · ')));
+    text.append(node('p', 'tile-note', [pack.author, pack.version].filter(Boolean).join(GAP)));
     if (pack.summary) text.append(node('p', 'figure-detail-summary', nameIn(pack.summary)));
     const facts = node('dl', 'facts');
     for (const { id, label, value } of info?.facts ?? []) {

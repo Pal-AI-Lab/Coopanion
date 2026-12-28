@@ -45,7 +45,7 @@ const ja: Translation<CoreText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `ペットが ${figure} の「${preset}」に変わったときに適用`,
   },
 

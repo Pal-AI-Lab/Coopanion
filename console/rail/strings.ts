@@ -29,7 +29,7 @@ const zh = {
   resultUnverified: '关闭步骤已执行，状态未确认',
   resultDefault: '关闭步骤已执行。',
   noReceipt: (msg: string) =>
-    `未收到关闭结果（${msg}）；进程可能已退出。`,
+    `未收到关闭结果（${msg}），进程可能已退出。`,
   docTitle: (name: string) => `设置 · ${name}`,
   renameTitle: '重新命名',
   renameFailed: (msg: string) => `展示名没保存成：${msg}`,
@@ -67,7 +67,7 @@ export const en: typeof zh = {
   resultUnverified: 'Shutdown steps executed; state unverified',
   resultDefault: 'Shutdown steps executed.',
   noReceipt: (msg: string) =>
-    `No shutdown result received (${msg}); the process may have exited.`,
+    `No shutdown result received (${msg}). The process may have exited.`,
   docTitle: (name: string) => `Settings · ${name}`,
   renameTitle: 'Rename',
   renameFailed: (msg: string) => `Display name not saved: ${msg}`,

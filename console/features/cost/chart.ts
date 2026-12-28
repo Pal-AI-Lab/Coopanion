@@ -3,6 +3,7 @@
  * 组合、取值、配色、格式化和桶标签均为独立导出的纯函数；renderChart 仅操作自身创建的 SVG。
  */
 
+import { GAP } from '../../base/ui/punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { consoleFormat } from '../../base/ui/format.ts';
 import { esc } from '../../base/ui/dom.ts';
@@ -196,7 +197,7 @@ export function compId(comp: UsageComposite): string {
 
 /** 组合的显示名。要 `d` 是因为角色/模型的人话名只能从数据里取（见 `dimKeyLabel`）。 */
 export function compLabel(d: UsageAggregate, comp: UsageComposite): string {
-  return comp.length ? comp.map((c) => partLabel(d, c)).join(' · ') : S.total;
+  return comp.length ? comp.map((c) => partLabel(d, c)).join(GAP) : S.total;
 }
 
 /**
@@ -338,7 +339,7 @@ export function uTipHtml(
       const v = compVal(p, comp, o.metric);
       s += `<div class="tt-cur"><span class="tt-sw" style="background:${colorOf[o.curId]}"></span>`
         + `<span class="tt-l">${esc(compLabel(d, comp))}</span>`
-        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)} · ${pctOf(v)}%</span></div>`;
+        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)}${GAP}${pctOf(v)}%</span></div>`;
     }
   }
   s += `<div class="tt-tot">${o.stacked ? S.totalPrefix : ''}${fmtMetric(total, o.metric, o.cur)}</div>`;
@@ -356,7 +357,7 @@ export function uTipHtml(
       const cur = o.curId && cid === o.curId ? ' cur' : '';
       s += `<div class="tt-row${cur}"><span class="tt-sw" style="background:${colorOf[cid]}"></span>`
         + `<span class="tt-l">${esc(compLabel(d, comp))}</span>`
-        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)} · ${pctOf(v)}%</span></div>`;
+        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)}${GAP}${pctOf(v)}%</span></div>`;
       if (!comp.some((c) => c.keys)) continue;
       const members = expandComposite(comp)
         .map((m) => ({ m, v: compVal(p, m, o.metric) }))
@@ -368,7 +369,7 @@ export function uTipHtml(
           break rows;
         }
         s += `<div class="tt-row tt-sub"><span></span><span class="tt-l">${esc(compLabel(d, m))}</span>`
-          + `<span class="tt-v">${fmtMetric(mv, o.metric, o.cur)} · ${pctOf(mv)}%</span></div>`;
+          + `<span class="tt-v">${fmtMetric(mv, o.metric, o.cur)}${GAP}${pctOf(mv)}%</span></div>`;
       }
     }
   }

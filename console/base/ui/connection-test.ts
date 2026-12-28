@@ -2,6 +2,7 @@
  * What a test of a model connection says: beside its button that it runs and that it passed; why it failed opens in a
  * popover at the button.
  */
+import { joined } from './punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { errText } from '../../../shared/ui/errors.ts';
 import { actionProblem } from './problem.ts';
@@ -42,7 +43,7 @@ export function connectionTest(ui: WebUi, doc: Document, signal: AbortSignal): C
         const result = await test().catch((err: unknown): TestResult => ({ ok: false, ms: null, why: errText(err) }));
         if (mine === current) show('');
         if (left()) return null;
-        if (result.ok) { if (!words.quiet) show([S.testOk(result.ms), result.detail].filter(Boolean).join(' · '), true); }
+        if (result.ok) { if (!words.quiet) show(joined(S.testOk(result.ms), result.detail), true); }
         else problem(button, S.testFailed(result.why ?? ''));
         return result;
       } finally { if (mine === current) { button.disabled = false; running = null; } }

@@ -31,8 +31,8 @@ export const S: Partial<typeof en> = {
   toggleFailed: (msg: string) => `No se pudo cambiar: ${msg}`,
   visibilityTitle: (name: string, visible: boolean) => visible ? `¿Mostrar «${name}» a Coo?` : `¿Ocultar «${name}» a Coo?`,
   visibilityBody: (visible: boolean): string => visible
-    ? "Coo podrá usar las herramientas y la información de este World y recibirá sus mensajes. El cambio se aplica de inmediato a la conversación actual; el historial del chat se conserva."
-    : "Coo ya no verá las herramientas ni la información de este World ni recibirá sus mensajes; el World sigue funcionando. El cambio se aplica de inmediato a la conversación actual; el historial del chat se conserva.",
+    ? "Coo podrá usar las herramientas y la información de este World y recibirá sus mensajes. El cambio se aplica de inmediato a la conversación actual. El historial del chat se conserva."
+    : "Coo ya no verá las herramientas ni la información de este World ni recibirá sus mensajes. El World sigue funcionando. El cambio se aplica de inmediato a la conversación actual. El historial del chat se conserva.",
   deactivateTitle: (name: string) => `¿Desactivar “${name}”?`,
   deactivateBody: "El World se detiene de inmediato y sus herramientas e información de contexto dejan de estar disponibles para Coo.",
   restartTitle: (name: string) => `¿Reiniciar “${name}”?`,

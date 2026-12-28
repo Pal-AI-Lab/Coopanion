@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Text of the package has no middle dot between its parts: a value goes after a colon, items after a comma, a note in brackets. `web/punctuation.js` joins them by language. A menu label (`action.*`) has what a click does on its second line.
 - Coo's skin takes `body` (`palette`, a colour's id or `#rrggbb`), the body's own colour, and `headScale` (.5 to 2), the size of its head piece; the channels in `colors` take `#rrggbb` as well. The dressing page has a 身体 part, a picker for any colour at the end of each colour row and a size slider under the head pieces. A changed body colour or head size is told to the bot with the other settings. Skins without the fields look as before.
 - What is about the colour of its ground is set off from it: Coo has its halo on the dressing page and in a browser tab too when its body is near the wall's colour, colours and pictures of figures have a hairline of the text's colour around them, and a neck or side piece near the body's colour is drawn a shade lighter or darker (with the mono palette it could not be seen).
 - Dressing page: each drag of a slider or in the picker is a step to undo of its own. A favourite saved by an older version goes on whole from the look wheel, with nothing left of the look before.

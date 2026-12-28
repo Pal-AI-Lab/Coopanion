@@ -10,6 +10,7 @@
  * Colors follow the World's `theme` through `data-theme` on the root element, and text the app
  * language (i18n.js): the one stamped on the page, then the one the World's prefs carry.
  */
+import { joined, named } from './punctuation.js';
 import { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from './ui.js';
 import { language, nameIn, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
@@ -1744,8 +1745,8 @@ function drawStatus(next, pop) {
 function statusParts(s) {
   const seconds = s.endsAt === undefined ? 0 : Math.ceil((s.endsAt - Date.now()) / 1000);
   return {
-    head: s.text + (s.endsAt === undefined && s.detail ? ` · ${s.detail}` : ''),
-    left: seconds > 0 ? ` · ${t('status.seconds', { seconds })}` : '',
+    head: s.endsAt === undefined && s.detail ? named(language(), s.text, s.detail) : s.text,
+    left: seconds > 0 ? named(language(), '', t('status.seconds', { seconds })) : '',
     tail: s.count > 1 ? t('status.more', { others: s.count - 1 }) : '',
   };
 }
@@ -1936,7 +1937,7 @@ function drawAction(b, id) {
   b.classList.toggle('on', on === true);
   b.classList.toggle('off', on === false);
   b.classList.toggle('waiting', !!a.waiting?.());
-  b.setAttribute('aria-label', a.state());
+  b.setAttribute('aria-label', joined(language(), a.state().split('\n')));
   b.dataset.tip = a.tip?.() ?? tipOf(a.state());
   if (on !== undefined) b.setAttribute('aria-pressed', String(on));
   else b.removeAttribute('aria-pressed');

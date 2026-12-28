@@ -42,7 +42,7 @@ const zh = {
   resultDefault: '关闭步骤已执行。',
   reloadWait: '等待 Coo 的新进程就绪…',
   otherBot: '此端口已由另一 Bot 使用，已停止恢复。',
-  restartManual: '进程已退出，请在命令行手动启动；此页面会等待就绪。',
+  restartManual: '进程已退出，请在命令行手动启动，此页面会等待就绪。',
 
   updateVersions: (current: string, latest: string) => `${current} → ${latest}`,
   updateAction: '更新',
@@ -80,7 +80,7 @@ const zh = {
   noPackages: 'npm 上还没有这一类的包',
   noPackagesAt: (registry: string) => `npm 源 ${registry} 上没有这一类的包`,
   registryLabel: 'npm 源',
-  registryHelp: '立即用于搜索、更新和安装；留空恢复默认。',
+  registryHelp: '立即用于搜索、更新和安装，留空恢复默认。',
   noHitLines: ["这下什么都没有了，库！", "库？怎么什么都没有了？", "结果什么都没有了，库..."] as [string, string, string],
   hitsElsewhere: (n: number) => `去掉其他筛选后有 ${n} 个`,
   clearOtherFilters: '清除其他筛选',
@@ -105,7 +105,7 @@ const zh = {
   fieldReleases: '发布',
   releaseCount: (n: number, created: string) => `${n} 个版本${created ? `，首发 ${created}` : ''}`,
   fieldSize: '体积',
-  sizeAndFiles: (size: string, files: number) => `${size} · ${files} 个文件`,
+  sizeAndFiles: (size: string, files: number) => `${size}，${files} 个文件`,
   fieldMaintainers: '维护者',
   fieldNode: 'Node',
   fieldDeps: '依赖',
@@ -128,7 +128,7 @@ const zh = {
 
   npm: '从 npm 安装',
   local: '从本机目录安装',
-  npmHelp: '输入 npm 包名，可附带 @版本或标签；不要填写网页链接。',
+  npmHelp: '输入 npm 包名，可附带 @版本或标签，不要填写网页链接。',
   localHelp: '选择运行 Coopanion 的电脑上包含 package.json 的扩展目录。',
   folder: '选择文件夹',
   pathLabel: '扩展项目目录',
@@ -138,8 +138,7 @@ const zh = {
   invalidInput: '请输入有效的 npm 包名，可附带明确版本或标签。',
 
   version: (v: string) => `版本：${v}`,
-  downloads: (total: string, month: string, week: string) => `累计 ${total} · 30 天 ${month} · 7 天 ${week}`,
-  metaSeparator: '　',
+  downloads: (total: string, month: string, week: string) => `累计 ${total}，30 天 ${month}，7 天 ${week}`,
   listSeparator: '、',
 
   certified: '认证',
@@ -260,7 +259,7 @@ export const en: typeof zh = {
   resultDefault: 'Shutdown steps executed.',
   reloadWait: "Waiting for Coo's new process to become ready…",
   otherBot: 'Another Bot is using this port. Recovery stopped.',
-  restartManual: 'The process exited. Start it manually from the command line; this page will wait for readiness.',
+  restartManual: 'The process exited. Start it manually from the command line. This page will wait for readiness.',
 
   updateVersions: (current: string, latest: string) => `${current} → ${latest}`,
   updateAction: 'Update',
@@ -298,7 +297,7 @@ export const en: typeof zh = {
   noPackages: 'No packages of this kind on npm yet',
   noPackagesAt: (registry: string) => `No packages of this kind on the npm registry ${registry}.`,
   registryLabel: 'npm registry',
-  registryHelp: 'Applies to search, updates and installs at once; empty restores the default.',
+  registryHelp: 'Applies to search, updates and installs at once. Empty restores the default.',
   noHitLines: ["Now there's nothing left. Coo!", "Coo? Why is there nothing here?", "Nothing at all, in the end. Coo..."] as [string, string, string],
   hitsElsewhere: (n: number) => `${n} without the other filters`,
   clearOtherFilters: 'Clear other filters',
@@ -323,7 +322,7 @@ export const en: typeof zh = {
   fieldReleases: 'Releases',
   releaseCount: (n: number, created: string) => `${n} versions${created ? `, first ${created}` : ''}`,
   fieldSize: 'Size',
-  sizeAndFiles: (size: string, files: number) => `${size} · ${files} files`,
+  sizeAndFiles: (size: string, files: number) => `${size}, ${files} files`,
   fieldMaintainers: 'Maintainers',
   fieldNode: 'Node',
   fieldDeps: 'Dependencies',
@@ -356,8 +355,7 @@ export const en: typeof zh = {
   invalidInput: 'Enter a valid npm package name, optionally with an exact version or tag.',
 
   version: (v: string) => `Version: ${v}`,
-  downloads: (total: string, month: string, week: string) => `Total ${total} · 30d ${month} · 7d ${week}`,
-  metaSeparator: ' · ',
+  downloads: (total: string, month: string, week: string) => `Total ${total}, 30d ${month}, 7d ${week}`,
   listSeparator: ', ',
 
   certified: 'Certified',

@@ -32,7 +32,7 @@ export const S: Partial<typeof en> = {
   visibilityTitle: (name: string, visible: boolean) => visible ? `對 Coo 顯示「${name}」？` : `對 Coo 隱藏「${name}」？`,
   visibilityBody: (visible: boolean): string => visible
     ? "顯示後，Coo 可以使用這個 World 提供的工具和資訊，並收到它傳來的訊息。變更會立即套用到目前的對話，聊天紀錄不受影響。"
-    : "隱藏後，Coo 將看不到這個 World 提供的工具和資訊，也不再收到它傳來的訊息；這個 World 本身仍會繼續執行。變更會立即套用到目前的對話，聊天紀錄不受影響。",
+    : "隱藏後，Coo 將看不到這個 World 提供的工具和資訊，也不再收到它傳來的訊息。這個 World 本身仍會繼續執行。變更會立即套用到目前的對話，聊天紀錄不受影響。",
   deactivateTitle: (name: string) => `停用「${name}」？`,
   deactivateBody: "停用後，該 World 會立即停止執行，它提供的工具和環境資訊將不再提供給 Coo。",
   restartTitle: (name: string) => `重新啟動「${name}」？`,

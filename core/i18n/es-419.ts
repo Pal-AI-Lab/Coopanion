@@ -45,7 +45,7 @@ const es419: Translation<CoreText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Se aplica cuando la mascota cambia a “${preset}” de ${figure}`,
   },
 
@@ -120,10 +120,10 @@ const es419: Translation<CoreText> = {
     personaMark: 'Prompt del sistema',
     personaOk: 'Comprendido',
     finish: MAC
-      ? '¡Todo listo! Mi ícono también está en la barra de menús; haz clic en él para cambiar la configuración.'
+      ? '¡Todo listo! Mi ícono también está en la barra de menús. Haz clic en él para cambiar la configuración.'
       : process.platform === 'linux'
-        ? '¡Todo listo! Para cambiar la configuración, haz clic derecho sobre mí para abrir el menú; si mi ícono está en la bandeja, hacer clic en él también funciona.'
-        : '¡Todo listo! Mi ícono también está en la bandeja, abajo a la derecha de la barra de tareas; haz clic en él para cambiar la configuración.',
+        ? '¡Todo listo! Para cambiar la configuración, haz clic derecho sobre mí para abrir el menú. Si mi ícono está en la bandeja, hacer clic en él también funciona.'
+        : '¡Todo listo! Mi ícono también está en la bandeja, abajo a la derecha de la barra de tareas. Haz clic en él para cambiar la configuración.',
     go: '¡Vamos!',
     dress: 'Primero vísteme',
     back: 'Atrás',

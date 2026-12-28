@@ -20,7 +20,7 @@ export const S: Partial<typeof en> = {
   presetCustom: 'Период',
   metricCost: 'Стоимость',
   liveRefresh: 'Автообновление',
-  liveRefreshTitle: (sec: number) => `Запрашивает данные каждые ${sec} с; останавливается, когда вы уходите с этой страницы`,
+  liveRefreshTitle: (sec: number) => `Запрашивает данные каждые ${sec} с. Останавливается, когда вы уходите с этой страницы`,
   granularity: 'Детализация',
   autoCurrency: 'Валюта автоматически',
   rateBuiltin: (date: string) => `встроенный ${date}`,
@@ -79,7 +79,7 @@ export const S: Partial<typeof en> = {
   compUnpriced: (n: string) => `Вызовов без полной цены при текущей основе расчёта: ${n}; стоимость включает только известную часть.`,
   stale: (err: string, at: string) => `Не удалось обновить: ${err}. Ниже результаты, полученные в ${at}.`,
   billingHint: 'Рассчитано по снимку цен на момент запроса. ' +
-    'Итоги включают неудачные, вытесненные и диагностические запросы; валюты и основы стоимости суммируются отдельно.',
+    'Итоги включают неудачные, вытесненные и диагностические запросы. Валюты и основы стоимости суммируются отдельно.',
   unknownUsage: (n: string) => ` Запросов с неполной разбивкой расхода или кэша: ${n}.`,
   ledgerError: (pending: number, error: string) => ` Ошибка хранилища журнала (ожидают записи: ${pending}): ${error}`,
   loadFailed: (msg: string) => 'Не удалось загрузить расход: ' + msg,
@@ -93,7 +93,7 @@ export const S: Partial<typeof en> = {
   monthFull: (bucket: string) => bucket + ' · месяц',
   restOmitted: '… остальное опущено',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `вызовы ${calls} · попадания ${hitRate} · рассуждение ${reasoning}`,
+    `вызовы ${calls}, попадания ${hitRate}, рассуждение ${reasoning}`,
   tipUnpriced: (n: string) => `Вызовов без полной цены: ${n}; столбец стоимости включает только известную часть`,
   noCalls: 'В этом диапазоне нет вызовов',
 

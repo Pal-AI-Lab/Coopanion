@@ -60,7 +60,7 @@ export const S: Partial<typeof en> = {
   mainLabel: 'メインセッション',
   forkViewing: "バックグラウンドセッションを表示中 ",
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count} 件 · ~${tok} token · ` + (ended ? '終了（固定）' : `未終了（${sec} 秒ごとに更新）`),
+    `、${count} 件、~${tok} token、` + (ended ? '終了（固定）' : `未終了（${sec} 秒ごとに更新）`),
   forkReadOnly: 'この表示は読み取り専用です。入力欄から送信したメッセージはメインセッションに届きます。',
   forkBack: 'メインセッションに戻る',
   forkEmpty: '（このセッションにはまだメッセージがありません）',
@@ -90,7 +90,7 @@ export const S: Partial<typeof en> = {
   visibleReasoning: (n: number) => `表示される思考 ${n} 文字`,
   encryptedReasoning: (n: number) => `暗号化された思考 ${n} 文字`,
   summary: '要約',
-  monologTitle: (phase: string) => `assistant 本文${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `assistant 本文${phase ? `（${phase}）` : ''}`,
   refusal: '拒否',
   synthetic: '合成',
   encryptedPayload: (n: number) => `暗号化されたペイロード ${n} 文字`,
@@ -117,7 +117,7 @@ export const S: Partial<typeof en> = {
   ctxNone: 'コンテキストのデータはまだありません。',
   ctxUsage: 'コンテキストの推定内訳',
   ctxSub: (budgetPct: string | null, keepOn: boolean) =>
-    `${budgetPct === null ? '予算不明' : `予算の ${budgetPct}`}　·　過去の思考を保持：${keepOn ? 'オン' : 'オフ'}`,
+    `${budgetPct === null ? '予算不明' : `予算の ${budgetPct}`}、過去の思考を保持：${keepOn ? 'オン' : 'オフ'}`,
   toolCount: (n: number) => `　${n} 個`,
   footCountedPre: '合計は上流のカウントに従います（直前の呼び出しで ',
   footCountedPost: ' と集計、それ以降の追加分はローカル推定）。分類はローカル推定から按分した値なので、比率としてのみ見てください。',

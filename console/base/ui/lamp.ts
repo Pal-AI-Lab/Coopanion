@@ -1,5 +1,6 @@
 /** 渲染贡献方自报的四态灯；导航与 World 总览共用非重叠轮询，隐藏页面跳过取数。 */
 
+import { joined, named } from './punctuation.ts';
 import { get } from '../api.ts';
 import { CONSOLE_LAMPS_ROUTE, toDisposable, type Disposable } from '../protocol.ts';
 import type { WebUiLamp, WebUiLampsResponse } from 'cortico/web/shared/webui-protocol.ts';
@@ -32,8 +33,7 @@ const LAMP_WORD: Record<WebUiLamp['state'], string> = {
  * ——一排七个同样大小的点，颜色说得清严重程度，说不清是哪条链路。
  */
 function lampTitle(lamp: WebUiLamp): string {
-  const head = `${lamp.label} ${LAMP_WORD[lamp.state]}`;
-  return lamp.hint ? `${head} · ${lamp.hint}` : head;
+  return named(lamp.label, joined(LAMP_WORD[lamp.state], lamp.hint));
 }
 
 function paintDot(el: HTMLElement, lamp: WebUiLamp): void {

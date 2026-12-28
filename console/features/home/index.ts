@@ -20,6 +20,7 @@
  * the console already uses. Styles are in home.css, which scripts/stage.ts adds to the console stylesheet.
  */
 
+import { withModel } from '../../base/ui/punctuation.ts';
 import { errText } from '../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../base/ui/problem.ts';
 import { invokePanel } from '../../base/api.ts';
@@ -159,17 +160,16 @@ async function mount(ctx: PageContext): Promise<void> {
   /** Puts the service in use on the first row and the rest on the second; the picked one is lit. */
   const placeVendors = () => {
     const current = active.vendor;
-    const label = (v: Vendor) => (v === current && active.model ? `${vendorName(v, LANGUAGE)} · ${active.model}` : vendorName(v, LANGUAGE));
     vendorButtons.forEach((b, i) => {
       const v = listed[i]!;
       const name = b.lastElementChild;
-      if (name) name.textContent = label(v);
+      name?.replaceChildren(...withModel(root.ownerDocument, vendorName(v, LANGUAGE), v === current ? active.model : null));
       b.classList.toggle('on', v === vendor);
     });
     if (current) fill(currentBox, [vendorButtons[listed.indexOf(current)]!, test, tested.status]);
     else if (elsewhere) {
       const b = elsewhereButton ??= vendorButton('', '');
-      b.lastElementChild!.textContent = elsewhere.model ? `${elsewhere.title} · ${elsewhere.model}` : elsewhere.title;
+      b.lastElementChild!.replaceChildren(...withModel(root.ownerDocument, elsewhere.title, elsewhere.model));
       b.classList.add('on');
       b.disabled = true;
       fill(currentBox, [b, test, tested.status]);

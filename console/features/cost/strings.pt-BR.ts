@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   presetCustom: 'Período',
   metricCost: 'Custo',
   liveRefresh: 'Atualização automática',
-  liveRefreshTitle: (sec: number) => `Busca de novo a cada ${sec} s; para ao sair desta página`,
+  liveRefreshTitle: (sec: number) => `Busca de novo a cada ${sec} s. Para ao sair desta página`,
   granularity: 'Granularidade',
   autoCurrency: 'Moeda automática',
   rateBuiltin: (date: string) => `embutido ${date}`,
@@ -81,7 +81,7 @@ export const S: Partial<typeof en> = {
   compUnpriced: (n: string) => `${n} ${pl(n, 'chamada não tem', 'chamadas não têm')} preço completo na base de custo atual; os custos incluem só a parte conhecida.`,
   stale: (err: string, at: string) => `Falha ao atualizar: ${err}. Os resultados abaixo são de ${at}.`,
   billingHint: 'Calculado com o snapshot de preços do momento da requisição. ' +
-    'Os totais incluem requisições com falha, interrompidas e de diagnóstico; moedas e bases de custo são somadas separadamente.',
+    'Os totais incluem requisições com falha, interrompidas e de diagnóstico. Moedas e bases de custo são somadas separadamente.',
   unknownUsage: (n: string) => ` ${n} ${pl(n, 'requisição tem', 'requisições têm')} um detalhamento de uso ou de cache incompleto.`,
   ledgerError: (pending: number, error: string) => ` Erro no armazenamento do registro, ${pending} ${pl(String(pending), 'entrada pendente', 'entradas pendentes')}: ${error}`,
   loadFailed: (msg: string) => 'Falha ao carregar o uso: ' + msg,
@@ -95,7 +95,7 @@ export const S: Partial<typeof en> = {
   monthFull: (bucket: string) => bucket + ' · mês',
   restOmitted: '… restante omitido',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `chamadas ${calls} · taxa de acerto ${hitRate} · raciocínio ${reasoning}`,
+    `chamadas ${calls}, taxa de acerto ${hitRate}, raciocínio ${reasoning}`,
   tipUnpriced: (n: string) => `${n} ${pl(n, 'chamada sem preço completo', 'chamadas sem preço completo')}; a barra de custo inclui só a parte conhecida`,
   noCalls: 'Nenhuma chamada registrada neste intervalo',
 

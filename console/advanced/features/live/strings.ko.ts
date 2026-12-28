@@ -60,7 +60,7 @@ export const S: Partial<typeof en> = {
   mainLabel: '기본 세션',
   forkViewing: "백그라운드 세션 보는 중 ",
   forkInfo: (count: number, tok: string, ended: boolean, sec: number) =>
-    ` · ${count}개 · ~${tok} token · ` + (ended ? '종료됨(고정)' : `진행 중(${sec}초마다 새로 고침)`),
+    `, ${count}개, ~${tok} token, ` + (ended ? '종료됨(고정)' : `진행 중(${sec}초마다 새로 고침)`),
   forkReadOnly: '이 보기는 읽기 전용이며, 입력란에서 보낸 메시지는 기본 세션으로 갑니다.',
   forkBack: '기본 세션으로 돌아가기',
   forkEmpty: '(이 세션에는 아직 메시지가 없습니다)',
@@ -90,7 +90,7 @@ export const S: Partial<typeof en> = {
   visibleReasoning: (n: number) => `보이는 추론 ${n}자`,
   encryptedReasoning: (n: number) => `암호화된 추론 ${n}자`,
   summary: '요약',
-  monologTitle: (phase: string) => `assistant 본문${phase ? ` · ${phase}` : ''}`,
+  monologTitle: (phase: string) => `assistant 본문${phase ? `(${phase})` : ''}`,
   refusal: '거부',
   synthetic: '합성',
   encryptedPayload: (n: number) => `암호화된 페이로드 ${n}자`,
@@ -117,7 +117,7 @@ export const S: Partial<typeof en> = {
   ctxNone: '아직 컨텍스트 데이터가 없습니다.',
   ctxUsage: '컨텍스트 추정 구성',
   ctxSub: (budgetPct: string | null, keepOn: boolean) =>
-    `${budgetPct === null ? '예산 알 수 없음' : `예산의 ${budgetPct}`} · 이전 추론 유지: ${keepOn ? '켬' : '끔'}`,
+    `${budgetPct === null ? '예산 알 수 없음' : `예산의 ${budgetPct}`}, 이전 추론 유지: ${keepOn ? '켬' : '끔'}`,
   toolCount: (n: number) => ` (${n}개)`,
   footCountedPre: '합계는 업스트림 집계를 따릅니다(직전 호출 집계 ',
   footCountedPost: ', 이후 추가분은 로컬 추정). 분류는 로컬 추정치로 비례 배분한 값이므로 비율로만 보세요.',
@@ -129,7 +129,7 @@ export const S: Partial<typeof en> = {
   footHardPre: '입력이 ',
   footHardPost: '(모델 입력 한도: 컨텍스트 창에서 출력 예약분을 뺀 값)을 넘으면 Core가 인계를 강제합니다.',
   footSoftPre: 'Persona 소프트 임계값: ',
-  footSoftPost: (max: string) => `; 단계 예산 ${max}.`,
+  footSoftPost: (max: string) => `, 단계 예산 ${max}.`,
 
   // onboarding.ts
   obWho: 'Coopanion',

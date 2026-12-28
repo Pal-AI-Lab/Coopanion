@@ -21,7 +21,7 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `約 ${used} token`,
   contextLimit: (limit: string) => `達到 ${limit} 時整理之前的對話`,
   contextLast: (when: string) => `上次整理：${when}`,
-  paused: '已暫停 · 訊息在繼續後送達',
+  paused: '已暫停，訊息在繼續後送達',
   queued: (bot: string) => `排隊中，${bot} 完成目前步驟後查看`,
   queuedPaused: '已暫停，繼續後送達',
   sendNow: '立即傳送',

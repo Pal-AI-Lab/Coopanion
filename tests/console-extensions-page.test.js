@@ -732,7 +732,7 @@ describe('restart', () => {
     expect(calls.some(c => c.url === '/api/run/lifecycle')).toBe(true);
     const dialog = document.querySelector('.modal');
     expect(dialog.textContent).toContain(extensionStrings.doneRestartSupervised);
-    expect(dialog.textContent).toContain('✗ 外部直播平台 · 需手动结束');
+    expect(dialog.textContent).toContain('✗ 外部直播平台：需手动结束');
     expect(dialog.querySelectorAll('button')).toHaveLength(1);
     expect(document.querySelector('.extension-problem:not(.hidden)')).toBeNull();
     expect(root.querySelector('.extension-restart').disabled).toBe(true);
@@ -796,7 +796,7 @@ describe('extension review interactions', () => {
     expect(byline).toContain('3.1.0');
     const downloads = card.querySelector('.extension-stat-downloads');
     expect(downloads.textContent).toBe('42');
-    expect(downloads.getAttribute('aria-description')).toBe('累计 130 · 30 天 42 · 7 天 9');
+    expect(downloads.getAttribute('aria-description')).toBe('累计 130，30 天 42，7 天 9');
   });
   it('keeps installed metadata available when registry details fail', async () => {
     stub({ detailStatus: 503, list: { dir: LIST.dir, extensions: [{ ...LIST.extensions[0], metadata: { license: 'MIT', dependencies: ['example-dependency'], links: { repository: 'https://git.example/module' } } }] } });
@@ -925,7 +925,7 @@ describe('provider connection cards', () => {
     const { root } = await openConnections({ active: 'a', providers: [connection('a'), { ...connection('b'), readiness: { state: 'needs-setup', reason: 'API Key is required.' } }, connection('c')] });
     const mark = (name) => root.querySelector(`.connection-card[data-provider="${name}"] .connection-state`);
     expect(['a', 'b', 'c'].map(name => mark(name).dataset.mode)).toEqual(['current', 'problem', 'connect']);
-    expect(mark('b').getAttribute('aria-label')).toBe(`${providerStrings.readiness['needs-setup']} · API Key is required.`);
+    expect(mark('b').getAttribute('aria-label')).toBe(`${providerStrings.readiness['needs-setup']}：API Key is required.`);
     expect(root.querySelector('.connection-status')).toBeNull();
   });
   it('copies a connection into a new card under a free name each time, the newest on top, and a new card has nothing to copy', async () => {
@@ -1201,7 +1201,7 @@ describe('World library and catalog', () => {
     expect(pop.hidden).toBe(true);
     button.dispatchEvent(new MouseEvent('mouseenter')); await flush();
     expect(pop.hidden).toBe(false);
-    expect(pop.querySelector('.world-cart-title').textContent).toBe('已下载，重启后生效 · 1');
+    expect(pop.querySelector('.world-cart-title').textContent).toBe('已下载，重启后生效（1）');
     expect([...pop.querySelectorAll('.world-cart-name')].map(node => node.textContent)).toEqual(['新扩展']);
     expect(pop.querySelector('.world-cart-desc').textContent).toBe('新来的');
     // Only the trash button has a hover hint; the cart button and the cards have none.
@@ -1441,7 +1441,7 @@ describe('World library and catalog', () => {
     const worlds = [{ id: 'alpha', status: 'active', visible: true, tools: ['read'], lamps: [{ label: 'Link', state: 'online', hint: '2 clients' }] }];
     const { root } = await openWorlds({ worlds }, { worlds: true, worldVisibility: true, worldActivation: true });
     const row = root.querySelector('.world-blade');
-    expect(row.textContent).toContain('Link · 2 clients');
+    expect(row.textContent).toContain('Link：2 clients');
     expect(row.querySelector('.world-modes')).toBeNull();
     row.querySelector('[aria-label="停用 World"]').click(); await flush();
     expect(calls.some(call => call.url === '/api/worlds/activation')).toBe(false);

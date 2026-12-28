@@ -31,8 +31,8 @@ export const S: Partial<typeof en> = {
   toggleFailed: (msg: string) => `Umschalten fehlgeschlagen: ${msg}`,
   visibilityTitle: (name: string, visible: boolean) => visible ? `„${name}“ Coo zeigen?` : `„${name}“ vor Coo verbergen?`,
   visibilityBody: (visible: boolean): string => visible
-    ? "Coo kann die Werkzeuge und Informationen dieser World nutzen und erhält ihre Nachrichten. Die Änderung gilt sofort für das aktuelle Gespräch; der Chatverlauf bleibt erhalten."
-    : "Coo sieht die Werkzeuge und Informationen dieser World nicht mehr und erhält ihre Nachrichten nicht mehr; die World selbst läuft weiter. Die Änderung gilt sofort für das aktuelle Gespräch; der Chatverlauf bleibt erhalten.",
+    ? "Coo kann die Werkzeuge und Informationen dieser World nutzen und erhält ihre Nachrichten. Die Änderung gilt sofort für das aktuelle Gespräch. Der Chatverlauf bleibt erhalten."
+    : "Coo sieht die Werkzeuge und Informationen dieser World nicht mehr und erhält ihre Nachrichten nicht mehr. Die World selbst läuft weiter. Die Änderung gilt sofort für das aktuelle Gespräch. Der Chatverlauf bleibt erhalten.",
   deactivateTitle: (name: string) => `„${name}“ deaktivieren?`,
   deactivateBody: "Die World wird sofort beendet; ihre Werkzeuge und Kontextinformationen stehen Coo dann nicht mehr zur Verfügung.",
   restartTitle: (name: string) => `„${name}“ neu starten?`,

@@ -1,3 +1,4 @@
+import { named } from '../../../base/ui/punctuation.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { actionProblem, listProblem, readFeedback } from '../../../base/ui/problem.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
@@ -201,7 +202,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       // one mark: a problem first, then unsaved edits, then current (a tick) or the way to make a ready connection current
       const drafted = isNew || drafts.has(identity);
       const mode = readiness !== 'ready' && readiness !== 'draft' ? 'problem' : drafted ? 'draft' : active ? 'current' : 'connect';
-      const label = mode === 'problem' ? [S.readiness[readiness] ?? readiness, ...item.readiness.reason ? [item.readiness.reason] : []].join(' · ') : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
+      const label = mode === 'problem' ? item.readiness.reason ? named(S.readiness[readiness] ?? readiness, item.readiness.reason) : S.readiness[readiness] ?? readiness : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
       if (node.state.dataset.mode !== mode) {
         node.state.dataset.mode = mode;
         node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : ['⇄']);

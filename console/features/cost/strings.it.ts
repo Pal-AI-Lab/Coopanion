@@ -20,7 +20,7 @@ export const S: Partial<typeof en> = {
   presetCustom: 'Periodo',
   metricCost: 'Costo',
   liveRefresh: 'Aggiornamento automatico',
-  liveRefreshTitle: (sec: number) => `Ricarica ogni ${sec} s; si ferma quando lasci questa pagina`,
+  liveRefreshTitle: (sec: number) => `Ricarica ogni ${sec} s. Si ferma quando lasci questa pagina`,
   granularity: 'Granularità',
   autoCurrency: 'Valuta automatica',
   rateBuiltin: (date: string) => `integrato ${date}`,
@@ -79,7 +79,7 @@ export const S: Partial<typeof en> = {
   compUnpriced: (n: string) => `${n} ${n === '1' ? 'chiamata non è del tutto prezzata' : 'chiamate non sono del tutto prezzate'} con la base di costo attuale; i costi includono solo la parte nota.`,
   stale: (err: string, at: string) => `Aggiornamento non riuscito: ${err}. I risultati qui sotto risalgono a ${at}.`,
   billingHint: "Calcolato dall'istantanea dei prezzi al momento della richiesta. " +
-    'I totali includono richieste non riuscite, interrotte per prelazione e di diagnostica; valute e basi di costo sono sommate separatamente.',
+    'I totali includono richieste non riuscite, interrotte per prelazione e di diagnostica. Valute e basi di costo sono sommate separatamente.',
   unknownUsage: (n: string) => ` ${n} ${n === '1' ? 'richiesta ha' : 'richieste hanno'} una ripartizione di uso o cache incompleta.`,
   ledgerError: (pending: number, error: string) => ` Errore di archiviazione del registro, ${pending} ${pending === 1 ? 'voce' : 'voci'} in attesa: ${error}`,
   loadFailed: (msg: string) => "Caricamento dell'uso non riuscito: " + msg,
@@ -93,7 +93,7 @@ export const S: Partial<typeof en> = {
   monthFull: (bucket: string) => bucket + ' · mese',
   restOmitted: '… resto omesso',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `chiamate ${calls} · tasso di hit ${hitRate} · ragionamento ${reasoning}`,
+    `chiamate ${calls}, tasso di hit ${hitRate}, ragionamento ${reasoning}`,
   tipUnpriced: (n: string) => `${n} ${n === '1' ? 'chiamata non del tutto prezzata' : 'chiamate non del tutto prezzate'}; la barra del costo contiene solo la parte nota`,
   noCalls: 'Nessuna chiamata registrata in questo intervallo',
 

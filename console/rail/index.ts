@@ -9,6 +9,7 @@
  * page, with a backdrop that folds it again. Pause and resume, shutting down and renaming go to Core
  * through `/api/run/*` and `/api/config`.
  */
+import { joined, named } from '../base/ui/punctuation.ts';
 import { renameIn } from 'cortico-world-desktop-pet/web/rename.js';
 import { errText, isAbort } from '../../shared/ui/errors.ts';
 import type { WebUiMemo, WebUi } from 'cortico/web/shared/client-panel.ts';
@@ -402,7 +403,7 @@ export function createRail(deps: RailDeps): Rail {
       const steps = out?.steps ?? [];
       const localComplete = out?.localComplete ?? steps.every((step) => step.ok);
       const externalUnverified = (out?.externalChecks ?? []).some((check) => check.status !== 'verified-ended');
-      const lines = steps.map((s) => `${s.label} · ${(s.elapsedMs / 1000).toFixed(1)}s${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
+      const lines = steps.map((s) => named(s.label, joined(`${(s.elapsedMs / 1000).toFixed(1)}s`, !s.ok && (s.detail ?? S.stepIncomplete))));
       void notice(ui, {
         title: !localComplete ? S.resultLocalIncomplete
           : externalUnverified ? S.resultExternalUnverified

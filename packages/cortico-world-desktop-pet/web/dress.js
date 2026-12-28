@@ -15,6 +15,7 @@
  *
  * Text follows the app language (i18n.js); the names of figures, parts and picks come from the packs' manifests.
  */
+import { named } from './punctuation.js';
 import { ICONS, tailAt } from './ui.js';
 import { applyText, language, nameIn, t, useLanguage } from './i18n.js';
 import { createSfx } from './sound.js';
@@ -573,7 +574,7 @@ const favourites = createFavourites({
   nameLook(skin) {
     const pack = packOf(skin), name = nameIn(pack?.name) || 'Coo';
     const pick = pack?.id === 'coo' ? pack.axes[0].options.find((o) => o.id === skin.palette) : pack?.presets.find((p) => p.id === skin.scheme);
-    return pick ? `${name} · ${nameIn(pick.name)}` : name;
+    return pick ? `${name} ${nameIn(pick.name)}` : name;
   },
   async wear(look) {
     const next = { skin: normalizeSkin(look.skin), scale: look.scale ?? draft.now.scale };
@@ -737,7 +738,7 @@ partsView.prepend(partsRow);
 
 /** One bubble: `key`, `label` and `pic`; `hint` what it stands for, `faint` a picture that is not of what is worn. */
 function bubble({ key, label, hint, pic, faint }, go) {
-  const b = quietButton('bubble-btn', hint && hint !== label ? `${label} · ${hint}` : label, () => { sfx.tick(); go(key); });
+  const b = quietButton('bubble-btn', hint && hint !== label ? named(language(), label, hint) : label, () => { sfx.tick(); go(key); });
   b.dataset.key = key;
   b.classList.toggle('is-faint', !!faint);
   b.append(pic, node('span', 'bubble-name', label));

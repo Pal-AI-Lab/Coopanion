@@ -1,5 +1,6 @@
 /** 扩展管理页。扩展信息与运行状态由服务端提供；安装、卸载后需重启进程才能生效。World 与供应商页面共用内容。 */
 
+import { GAP, joined, named as labelled } from '../../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { pageStep } from '../../../../shared/ui/page-step.ts';
@@ -1798,7 +1799,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         const account = hit.maintainers?.[0] ?? publisher ?? maintainers?.[0];
         const name = author ?? (account ? `npm@${account}` : S.authorMissing);
         const version = local?.builtin ? S.builtin : hit.version ? `v${hit.version}` : '';
-        byline.textContent = [known ? name : '', version].filter(Boolean).join(S.metaSeparator);
+        byline.textContent = [known ? name : '', version].filter(Boolean).join(GAP);
         bylineHint = author && account ? `npm: @${account}` : '';
         if (bylineHint) byline.setAttribute('aria-description', bylineHint); else byline.removeAttribute('aria-description');
       };
@@ -2232,7 +2233,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const rows = [
         { k: S.authorLabel, v: item?.author ?? data.author ?? S.unknownAuthor },
         ...(item ? [{ k: S.fieldInstalledVersion, v: item.installedVersion ?? item.version ?? '—' }, { k: S.directory, v: item.location ?? directory }] : []),
-        { k: item?.builtin ? S.runtime : S.fieldVersion, v: data.published ? `${data.version}${S.metaSeparator}${data.published.slice(0, 10)}` : data.version }, { k: S.fieldLicense, v: data.license ?? '—' },
+        { k: item?.builtin ? S.runtime : S.fieldVersion, v: data.published ? `${data.version}${GAP}${data.published.slice(0, 10)}` : data.version }, { k: S.fieldLicense, v: data.license ?? '—' },
         { k: S.fieldReleases, v: data.versionCount ? S.releaseCount(data.versionCount, data.created?.slice(0, 10) ?? '') : '—' },
         { k: S.fieldSize, v: data.unpackedSize === undefined ? '—' : S.sizeAndFiles(ui.fmt.bytes(data.unpackedSize), data.fileCount ?? 0) },
         { k: S.fieldMaintainers, v: data.maintainers.join(S.listSeparator) || '—' },
@@ -2463,7 +2464,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (report && incomplete.length) {
         void notice(ui, {
           title: supervised ? S.doneRestartSupervised : S.doneRestart,
-          body: [report.result ?? S.resultDefault, '', ...incomplete.map(step => `✗ ${step.label} · ${step.detail ?? S.stepIncomplete}`)].join('\n'),
+          body: [report.result ?? S.resultDefault, '', ...incomplete.map(step => `✗ ${labelled(step.label, step.detail ?? S.stepIncomplete)}`)].join('\n'),
         });
       }
       watchRestart(before);
@@ -2547,7 +2548,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     manualBar.append(input, folder);
     const target = (): Target => { if (state.source === 'local' && state.input.trim()) return { path: state.input.trim() }; const value = parseInstallInput(state.input); if (!value) throw new Error(S.invalidInput); return value; };
     const owner = kind;
-    const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', `${S.checkOk} · ${data.name}@${data.version} · ${data.kind}`); } catch (error) { if (revision === inputRevision && !signal.aborted) problems.show(check, errText(error)); } finally { lock.dispose(); } } });
+    const check = ui.button(S.check, { onClick: async () => { const revision = inputRevision, lock = ui.disable(check); try { const data = await post<{ name: string; version: string; kind: string }>('/api/extensions/check', { target: target(), kind: owner }, { signal }); if (revision === inputRevision && !signal.aborted) message(owner, 'manual', labelled(S.checkOk, joined(`${data.name}@${data.version}`, data.kind))); } catch (error) { if (revision === inputRevision && !signal.aborted) problems.show(check, errText(error)); } finally { lock.dispose(); } } });
     const install = ui.button(S.install, { variant: 'primary', onClick: async () => {
       const lock = ui.disable(install, check, input, folder, ...source.el.querySelectorAll<HTMLButtonElement>('button'));
       const pressed: Anchor = () => panel.querySelector('.extension-manual-install');

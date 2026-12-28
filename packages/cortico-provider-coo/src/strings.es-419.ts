@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const cooText: Partial<typeof en> = {
-  description: (names: readonly string[]) => `Un solo módulo para ${names.join(', ')}; la URL base indica qué servicio es y qué protocolo usa. El razonamiento tiene cuatro niveles.`,
+  description: (names: readonly string[]) => `Un solo módulo para ${names.join(', ')}. La URL base indica qué servicio es y qué protocolo usa. El razonamiento tiene cuatro niveles.`,
   tiers: { off: 'Sin razonamiento', low: 'Razonamiento · rápido', high: 'Razonamiento · estándar', max: 'Razonamiento · máximo' },
   protocol: 'Protocolo',
   protocolHint: 'De forma predeterminada, según la URL: un servicio de la lista usa su propio protocolo y cualquier otra URL usa responses. responses: POST <URL>/responses; chat: POST <URL>/chat/completions; anthropic: la Messages API, con la URL anterior a /v1; gemini: la Gemini API, con la URL anterior a /models.',
@@ -18,6 +18,6 @@ export const cooText: Partial<typeof en> = {
     saveFirst: 'Guarda la conexión para iniciar sesión',
     signOut: 'Cerrar sesión',
     failed: (why: string) => `No se pudo iniciar sesión: ${why}`,
-    reasons: { account_mismatch: 'es otra cuenta de ChatGPT; para usarla, agrega un proveedor nuevo e inicia sesión ahí', registration_incomplete: 'ChatGPT no completó el registro de la aplicación; vuelve a intentarlo', network_error: 'no se pudo conectar con el servicio de inicio de sesión de ChatGPT; revisa tu red', discovery_failed: 'no se pudo leer la configuración de inicio de sesión de ChatGPT; inténtalo más tarde', invalid_id_token: 'no se pudo verificar la identidad que devolvió ChatGPT; vuelve a intentarlo', access_denied: 'no se concedió el acceso', plan_not_granted: 'la cuenta no permitió usar su plan de ChatGPT', invalid_token_response: 'el servicio respondió, pero el formato de la respuesta no es compatible', unsupported_country_region_territory: 'tu región no es compatible con este servicio; regiones admitidas: https://developers.openai.com/api/docs/supported-countries', timeout: 'el inicio de sesión en el navegador expiró' },
+    reasons: { account_mismatch: 'es otra cuenta de ChatGPT. Para usarla, agrega un proveedor nuevo e inicia sesión ahí', registration_incomplete: 'ChatGPT no completó el registro de la aplicación. Vuelve a intentarlo', network_error: 'no se pudo conectar con el servicio de inicio de sesión de ChatGPT. Revisa tu red', discovery_failed: 'no se pudo leer la configuración de inicio de sesión de ChatGPT. Inténtalo más tarde', invalid_id_token: 'no se pudo verificar la identidad que devolvió ChatGPT. Vuelve a intentarlo', access_denied: 'no se concedió el acceso', plan_not_granted: 'la cuenta no permitió usar su plan de ChatGPT', invalid_token_response: 'el servicio respondió, pero el formato de la respuesta no es compatible', unsupported_country_region_territory: 'tu región no es compatible con este servicio. Regiones admitidas: https://developers.openai.com/api/docs/supported-countries', timeout: 'el inicio de sesión en el navegador expiró' },
   },
 };

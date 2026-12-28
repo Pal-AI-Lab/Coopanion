@@ -1,5 +1,6 @@
 /** 使用运行时 token 估算口径，将标准 Item 按显示类别汇总。 */
 
+import { named } from '../../../base/ui/punctuation.ts';
 import type { ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 import { itemText } from '../../lib/protocol/open-responses/context.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
@@ -221,7 +222,7 @@ export function buildCtxPanel(ui: WebUi, d: ContextBreakdown | null): HTMLElemen
     if (c.tok <= 0) continue;
     const sp = ui.h('span');
     sp.setAttribute('style', `width:${(c.tok / d.total) * 100}%;background:${c.color}`);
-    sp.title = `${c.label} · ${ui.fmt.count(c.tok)}`;
+    sp.title = named(c.label, ui.fmt.count(c.tok));
     bar.appendChild(sp);
   }
   box.appendChild(bar);

@@ -20,7 +20,7 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Etapas de desligamento executadas; estado não verificado',
   resultDefault: 'Etapas de desligamento executadas.',
   noReceipt: (msg: string) =>
-    `Nenhum resultado de desligamento recebido (${msg}); o processo pode ter sido encerrado.`,
+    `Nenhum resultado de desligamento recebido (${msg}). O processo pode ter sido encerrado.`,
   docTitle: (name: string) => `Configurações · ${name}`,
   renameTitle: 'Renomear',
   renameFailed: (msg: string) => `Nome de exibição não salvo: ${msg}`,

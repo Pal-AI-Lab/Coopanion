@@ -1,3 +1,4 @@
+import { joined } from '../../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { connectionTest } from '../../../base/ui/connection-test.ts';
 import { actionProblem } from '../../../base/ui/problem.ts';
@@ -352,7 +353,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     if (failed) { const fold = failed.el.closest('details'); if (fold) fold.open = true; failed.el.focus(); problem(failed.el, failed.message); return; }
     await tested.run(button, async () => {
       const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(keyOwner()) + '/test', draftBody(), opts);
-      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.ok ? null : failedTest(result, isChatGPT(editing.entry.kind, editing.entry.baseUrl) ? cooText(LANGUAGE).chatgpt.signedOut : undefined), detail: [`HTTP ${result.status ?? '—'}`, result.model].filter(Boolean).join(' · ') };
+      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.ok ? null : failedTest(result, isChatGPT(editing.entry.kind, editing.entry.baseUrl) ? cooText(LANGUAGE).chatgpt.signedOut : undefined), detail: joined(`HTTP ${result.status ?? '—'}`, result.model) };
     });
   }
   /** Each group by its type and id: after a type change the old groups leave and the new ones come in, as the lists do. */

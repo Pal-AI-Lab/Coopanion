@@ -45,7 +45,7 @@ const zhHant: Translation<CoreText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `桌寵更換為${figure}的「${preset}」時自動換上`,
   },
 
@@ -116,13 +116,13 @@ const zhHant: Translation<CoreText> = {
     gotIt: '知道了',
     buttons: '滑鼠停在我身上，旁邊會冒出幾個按鈕；在我身上按右鍵也是這幾個，再加上設定、暫停和結束。挑幾個你常用的吧，之後在設定裡也能改。',
     ok: '好',
-    persona: '我是什麼個性、怎麼說話，都寫在設定視窗的「系統提示詞」頁裡。想讓我換個樣子，可以去那裡改；直接告訴我也行，我自己來改。',
+    persona: '我是什麼個性、怎麼說話，都寫在設定視窗的「系統提示詞」頁裡。想讓我換個樣子，可以去那裡改。直接告訴我也行，我自己來改。',
     personaMark: '系統提示詞',
     personaOk: '明白了',
     finish: MAC
       ? '都準備好囉！選單列裡也有我的圖示，想改設定點它就好。'
       : process.platform === 'linux'
-        ? '都準備好囉！想改設定的話，在我身上按右鍵開啟選單就好；桌面的系統匣裡要是有我的圖示，點它也可以。'
+        ? '都準備好囉！想改設定的話，在我身上按右鍵開啟選單就好。桌面的系統匣裡要是有我的圖示，點它也可以。'
         : '都準備好囉！工作列右下角的系統匣裡也有我的圖示，想改設定點它就好。',
     go: '開始吧',
     dress: '先幫我換身衣服',

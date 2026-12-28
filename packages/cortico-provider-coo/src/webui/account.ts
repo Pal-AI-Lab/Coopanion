@@ -38,7 +38,7 @@ export function accountBox(ui: WebUi, text: { signedOut: string; signOut: string
       // the name, when the sign-in carried one, with the address beside it; else the address alone
       title.textContent = signedIn ? state.name ?? address : text.signedOut;
       email.textContent = signedIn && state.name ? address : '';
-      head.title = [title.textContent, email.textContent].filter(Boolean).join(' · ');
+      head.title = [title.textContent, email.textContent].filter(Boolean).join('\u2003');
       avatar.replaceChildren();
       if (!signedIn) { avatar.innerHTML = PERSON; return; }
       const initial = ((state.name ?? address)[0] ?? '?').toUpperCase();

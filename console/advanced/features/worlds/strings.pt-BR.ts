@@ -31,8 +31,8 @@ export const S: Partial<typeof en> = {
   toggleFailed: (msg: string) => `Falha ao alternar: ${msg}`,
   visibilityTitle: (name: string, visible: boolean) => visible ? `Mostrar "${name}" ao Coo?` : `Ocultar "${name}" do Coo?`,
   visibilityBody: (visible: boolean): string => visible
-    ? "O Coo poderá usar as ferramentas e as informações deste World e receber as mensagens dele. A mudança vale na hora para a conversa atual; o histórico do chat é mantido."
-    : "O Coo não verá mais as ferramentas e as informações deste World nem receberá as mensagens dele; o World continua funcionando. A mudança vale na hora para a conversa atual; o histórico do chat é mantido.",
+    ? "O Coo poderá usar as ferramentas e as informações deste World e receber as mensagens dele. A mudança vale na hora para a conversa atual. O histórico do chat é mantido."
+    : "O Coo não verá mais as ferramentas e as informações deste World nem receberá as mensagens dele. O World continua funcionando. A mudança vale na hora para a conversa atual. O histórico do chat é mantido.",
   deactivateTitle: (name: string) => `Desativar “${name}”?`,
   deactivateBody: "O World para imediatamente, e suas ferramentas e informações de contexto deixam de estar disponíveis para o Coo.",
   restartTitle: (name: string) => `Reiniciar “${name}”?`,

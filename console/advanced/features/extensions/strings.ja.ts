@@ -90,7 +90,7 @@ export const S: Partial<typeof en> = {
   fieldReleases: 'リリース',
   releaseCount: (n: number, created: string) => `${n} バージョン${created ? `、初回公開 ${created}` : ''}`,
   fieldSize: 'サイズ',
-  sizeAndFiles: (size: string, files: number) => `${size} · ${files} ファイル`,
+  sizeAndFiles: (size: string, files: number) => `${size}、${files} ファイル`,
   fieldMaintainers: 'メンテナー',
   fieldNode: 'Node',
   fieldDeps: '依存関係',
@@ -122,8 +122,7 @@ export const S: Partial<typeof en> = {
   invalidInput: '有効な npm パッケージ名を入力してください。明確なバージョンまたはタグを付けられます。',
 
   version: (v: string) => `バージョン：${v}`,
-  downloads: (total: string, month: string, week: string) => `累計 ${total} · 30 日 ${month} · 7 日 ${week}`,
-  metaSeparator: '　',
+  downloads: (total: string, month: string, week: string) => `累計 ${total}、30 日 ${month}、7 日 ${week}`,
   listSeparator: '、',
   feedbackTags: 'タグを報告',
   incompatible: '非互換',

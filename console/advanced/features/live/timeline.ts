@@ -345,7 +345,6 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
     const labels: HTMLElement[] = [];
     if (body) labels.push(ui.h('span', 'think-label', S.visibleReasoning(body.length)));
     if (item.encrypted_content != null) {
-      if (body) labels.push(ui.h('span', 'meta', '·'));
       labels.push(ui.h('span', 'think-label think-enc', S.encryptedReasoning(item.encrypted_content.length)));
     }
     if (!body) {

@@ -42,7 +42,7 @@ export const S: Partial<typeof en> = {
   copyEntry: '複製這一條',
 
   // sessions.ts
-  sessionsDesc: '本次處理程序內各會話的 token 用量與快取命中，重新啟動後從零計數；已結束的臨時會話只保留最近 8 個。跨重新啟動的統計見「用量與成本」。',
+  sessionsDesc: '本次處理程序內各會話的 token 用量與快取命中，重新啟動後從零計數。已結束的臨時會話只保留最近 8 個。跨重新啟動的統計見「用量與成本」。',
   sesHeadStatus: '狀態',
   sesHeadCalls: '呼叫',
   sesHeadInput: '輸入 token',

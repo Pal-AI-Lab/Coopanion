@@ -21,7 +21,7 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `約 ${used} token`,
   contextLimit: (limit: string) => `${limit} に達すると以前の会話を整理します`,
   contextLast: (when: string) => `前回の整理：${when}`,
-  paused: '一時停止中 · メッセージは再開後に届きます',
+  paused: '一時停止中、メッセージは再開後に届きます',
   queued: (bot: string) => `順番待ち。${bot} はこのステップのあとに読みます`,
   queuedPaused: '一時停止中。再開後に届きます',
   sendNow: '今すぐ送信',

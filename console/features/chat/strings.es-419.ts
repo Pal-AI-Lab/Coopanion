@@ -21,7 +21,7 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `Unos ${used} tokens`,
   contextLimit: (limit: string) => `Al llegar a ${limit} se ordena la conversación anterior`,
   contextLast: (when: string) => `Se ordenó por última vez: ${when}`,
-  paused: 'En pausa · los mensajes llegan al reanudar',
+  paused: 'En pausa, los mensajes llegan al reanudar',
   queued: (bot: string) => `En cola; ${bot} lo lee después de este paso`,
   queuedPaused: 'En pausa; se entrega al reanudar',
   sendNow: 'Enviar ahora',

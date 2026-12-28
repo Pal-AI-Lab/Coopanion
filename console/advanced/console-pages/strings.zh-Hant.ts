@@ -27,7 +27,7 @@ export const S: Partial<typeof en> = {
   reloadBody: '重新讀取系統提示詞並取代目前會話的前綴，保留既有對話。',
   prefixReloaded: '前綴已重新載入',
   noBundle: (pageId: string) =>
-    `「${pageId}」缺少面板建置產物。儲存庫內頁面請先停止 bot，再執行 pnpm build:web；`
+    `「${pageId}」缺少面板建置產物。儲存庫內頁面請先停止 bot，再執行 pnpm build:web。`
     + 'extensions/ 下的擴充功能請在套件目錄建置，再重新啟動處理程序。',
   badBundleUrl: (pageId: string) => `「${pageId}」的面板產物位址不合法，已拒絕載入`,
   bundleLoadFailed: (pageId: string, err: string) => `「${pageId}」的面板產物載入失敗：${err}`,

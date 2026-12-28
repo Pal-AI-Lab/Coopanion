@@ -5,6 +5,7 @@
  * 这一版不做个性化：每个用户看到的货架相同，只由市场列表、下载统计与编辑内容(editorial.ts)决定。
  * 页面和榜单类型记在路由里(`section`、`chart`),返回与刷新都回到原处。
  */
+import { GAP, joined } from '../../../../base/ui/punctuation.ts';
 import { dateTime } from '../../../../base/ui/format.ts';
 import { backButton } from '../../../../base/ui/back.ts';
 import { icon, type ConsoleIconName } from '../../../../base/ui/icons.ts';
@@ -482,7 +483,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const slide = ui.h('article', 'sf-hero');
       // 封面到之前，毛玻璃先用封面左下角(文字所在)的底色
       if (entry.posterColors?.[2]) slide.style.setProperty('--sf-hero-tint', entry.posterColors[2]);
-      const open = ui.h('button', 'card-open sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', name ? `${entry.title} · ${name}` : entry.title); open.dataset.story = entry.id;
+      const open = ui.h('button', 'card-open sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', joined(entry.title, name)); open.dataset.story = entry.id;
       open.addEventListener('click', () => openStory(entry.id, 'hero'), { signal });
       const copy = ui.h('div', 'sf-hero-copy');
       copy.append(ui.h('span', 'sf-hero-eyebrow', labelOf(entry)), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
@@ -685,7 +686,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const by = ui.h(hit ? 'button' : 'div', 'sf-article-by');
     if (by instanceof win.HTMLButtonElement) by.type = 'button';
     const who = ui.h('span', 'sf-article-who');
-    who.append(ui.h('span', 'sf-article-app', byline(item)), ui.h('span', 'sf-article-meta', [hit?.author, item.note, S.readingTime(readingMinutes(words))].filter(Boolean).join(' · ')));
+    who.append(ui.h('span', 'sf-article-app', byline(item)), ui.h('span', 'sf-article-meta', [hit?.author, item.note, S.readingTime(readingMinutes(words))].filter(Boolean).join(GAP)));
     by.append(bylineAvatar(item), who);
     if (hit) { by.addEventListener('click', () => access!.open(hit), { signal }); line.append(by, getSlot(hit)); }
     else line.append(by);
@@ -985,7 +986,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /** 榜单的一张卡：左上角名次，正中大图标、名字、两行简介，底下安装；整张点开详情。 */
   function rankCard(hit: ListedHit, rank: number) {
     const card = ui.h('article', 'sf-rank-card'); card.dataset.rank = String(rank);
-    const open = ui.h('button', 'card-open sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', `${rank} · ${title(hit)}`);
+    const open = ui.h('button', 'card-open sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', joined(String(rank), title(hit)));
     open.addEventListener('click', () => access!.open(hit), { signal });
     // 名字后面跟认证标，悬停它看说明
     const name = ui.h('span', 'sf-rank-name', title(hit)), desc = ui.h('span', 'sf-rank-desc', hit.description);

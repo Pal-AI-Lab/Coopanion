@@ -4,6 +4,7 @@
  * from the current files.
  */
 
+import { joined } from '../../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
@@ -81,7 +82,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
     for (const { doc, badge } of sections) {
       const changed = !!doc && dirty.has(doc.key);
       badge.textContent = changed ? COMMON.unsaved : doc ? S.editable : S.readOnly;
-      if (doc && !segments.some((s) => s.sourceKey === doc.key)) badge.textContent += ` · ${S.outsidePrefix}`;
+      if (doc && !segments.some((s) => s.sourceKey === doc.key)) badge.textContent = joined(badge.textContent, S.outsidePrefix);
       badge.classList.toggle('is-dirty', changed);
     }
   }

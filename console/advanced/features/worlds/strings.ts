@@ -41,7 +41,7 @@ const zh = {
   visibilityTitle: (name: string, visible: boolean) => visible ? `对 Coo 显示“${name}”？` : `对 Coo 隐藏“${name}”？`,
   visibilityBody: (visible: boolean): string => visible
     ? "显示后，Coo 可以使用这个 World 提供的工具和信息，并收到它发来的消息。更改会立即用于当前对话，聊天记录不受影响。"
-    : "隐藏后，Coo 将看不到这个 World 提供的工具和信息，也不再收到它发来的消息；这个 World 本身仍会继续运行。更改会立即用于当前对话，聊天记录不受影响。",
+    : "隐藏后，Coo 将看不到这个 World 提供的工具和信息，也不再收到它发来的消息。这个 World 本身仍会继续运行。更改会立即用于当前对话，聊天记录不受影响。",
   deactivateTitle: (name: string) => `停用“${name}”？`,
   deactivateBody: "停用后，该 World 会立即停止运行，它提供的工具和环境信息将不再提供给 Coo。",
   restartTitle: (name: string) => `重启“${name}”？`,
@@ -100,8 +100,8 @@ export const en: typeof zh = {
   toggleFailed: (msg: string) => `Toggle failed: ${msg}`,
   visibilityTitle: (name: string, visible: boolean) => visible ? `Show "${name}" to Coo?` : `Hide "${name}" from Coo?`,
   visibilityBody: (visible: boolean): string => visible
-    ? "Coo will be able to use this World’s tools and information and receive its messages. The change applies to the current conversation right away; the chat history stays."
-    : "Coo will no longer see this World’s tools and information or receive its messages; the World itself keeps running. The change applies to the current conversation right away; the chat history stays.",
+    ? "Coo will be able to use this World’s tools and information and receive its messages. The change applies to the current conversation right away. The chat history stays."
+    : "Coo will no longer see this World’s tools and information or receive its messages. The World itself keeps running. The change applies to the current conversation right away. The chat history stays.",
   deactivateTitle: (name: string) => `Disable "${name}"?`,
   deactivateBody: "The World stops running immediately, and its tools and context are no longer available to Coo.",
   restartTitle: (name: string) => `Restart "${name}"?`,

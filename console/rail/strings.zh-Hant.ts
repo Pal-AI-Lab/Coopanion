@@ -20,7 +20,7 @@ export const S: Partial<typeof en> = {
   resultUnverified: '關閉步驟已執行，狀態未確認',
   resultDefault: '關閉步驟已執行。',
   noReceipt: (msg: string) =>
-    `未收到關閉結果（${msg}）；處理程序可能已結束。`,
+    `未收到關閉結果（${msg}）。處理程序可能已結束。`,
   docTitle: (name: string) => `設定 · ${name}`,
   renameTitle: '重新命名',
   renameFailed: (msg: string) => `顯示名稱未能儲存：${msg}`,

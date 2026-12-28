@@ -55,7 +55,7 @@ export default {
 
   /** 设置窗口「开始」页「配色方案」里跟着桌宠形象的配色方案 */
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `桌宠更换为${figure}的“${preset}”时自动换上`,
   },
 
@@ -133,14 +133,14 @@ export default {
     gotIt: '知道了',
     buttons: '鼠标停在我身上，旁边会冒出几个按钮；右键我也是这几个，再加上设置、暂停和退出。挑几个你常用的吧，以后在设置里也能改。',
     ok: '好',
-    persona: '我是什么性子、怎么说话，都写在设置窗口的“系统提示词”页里。想让我换个样子，可以去那里改；直接告诉我也行，我自己来改。',
+    persona: '我是什么性子、怎么说话，都写在设置窗口的“系统提示词”页里。想让我换个样子，可以去那里改。直接告诉我也行，我自己来改。',
     /** persona 那句里用主题色标出的词 */
     personaMark: '系统提示词',
     personaOk: '明白了',
     finish: MAC
       ? '都准备好啦！菜单栏里也有我的图标，想改设置点它就行。'
       : process.platform === 'linux'
-        ? '都准备好啦！想改设置的话，右键我打开菜单就行；桌面的托盘区里要是有我的图标，点它也可以。'
+        ? '都准备好啦！想改设置的话，右键我打开菜单就行。桌面的托盘区里要是有我的图标，点它也可以。'
         : '都准备好啦！任务栏右下角的托盘里也有我的图标，想改设置点它就行。',
     go: '开始吧',
     dress: '先给我换身衣服',

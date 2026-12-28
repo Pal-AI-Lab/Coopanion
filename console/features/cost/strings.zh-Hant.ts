@@ -20,7 +20,7 @@ export const S: Partial<typeof en> = {
   presetCustom: '自訂',
   metricCost: '成本',
   liveRefresh: '自動重新整理',
-  liveRefreshTitle: (sec: number) => `每 ${sec} 秒重新取得一次；離開本頁自動停止`,
+  liveRefreshTitle: (sec: number) => `每 ${sec} 秒重新取得一次，離開本頁自動停止`,
   granularity: '粒度',
   autoCurrency: '自動幣別',
   rateBuiltin: (date: string) => `內建 ${date}`,
@@ -79,7 +79,7 @@ export const S: Partial<typeof en> = {
   compUnpriced: (n: string) => `${n} 次呼叫在目前計費口徑未完整計價，成本只含已知部分。`,
   stale: (err: string, at: string) => `重新整理失敗：${err}。下方是 ${at} 取回的結果。`,
   billingHint: '依請求時的報價快照統計。' +
-    '總量包含失敗、搶占與診斷請求；幣別和費用口徑分別彙總。',
+    '總量包含失敗、搶占與診斷請求。幣別和費用口徑分別彙總。',
   unknownUsage: (n: string) => ` ${n} 次請求的用量或快取分布不完整。`,
   ledgerError: (pending: number, error: string) => ` 帳目儲存異常，${pending} 筆待寫入：${error}`,
   loadFailed: (msg: string) => '用量載入失敗：' + msg,
@@ -93,7 +93,7 @@ export const S: Partial<typeof en> = {
   monthFull: (bucket: string) => bucket + ' · 月',
   restOmitted: '… 其餘從略',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `呼叫 ${calls} · 命中率 ${hitRate} · 思維鏈 ${reasoning}`,
+    `呼叫 ${calls}，命中率 ${hitRate}，思維鏈 ${reasoning}`,
   tipUnpriced: (n: string) => `${n} 次未完整計價，成本柱只含已知部分`,
   noCalls: '這個範圍內沒有呼叫記錄',
 

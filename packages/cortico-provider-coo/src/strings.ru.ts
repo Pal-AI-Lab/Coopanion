@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const cooText: Partial<typeof en> = {
-  description: (names: readonly string[]) => `Один модуль для ${names.join(', ')}; по базовому URL определяется, какой это сервис и какой протокол он использует. У рассуждения четыре уровня.`,
+  description: (names: readonly string[]) => `Один модуль для ${names.join(', ')}. По базовому URL определяется, какой это сервис и какой протокол он использует. У рассуждения четыре уровня.`,
   tiers: { off: 'Без рассуждения', low: 'Рассуждение · быстро', high: 'Рассуждение · стандартно', max: 'Рассуждение · максимально' },
   protocol: 'Протокол',
   protocolHint: 'По умолчанию выбирается по URL: сервис из списка использует свой протокол, а любой другой URL использует responses. responses: POST <URL>/responses; chat: POST <URL>/chat/completions; anthropic: Messages API, URL до /v1; gemini: Gemini API, URL до /models.',
@@ -18,6 +18,6 @@ export const cooText: Partial<typeof en> = {
     saveFirst: 'Сохраните подключение, чтобы войти',
     signOut: 'Выйти',
     failed: (why: string) => `Войти не получилось: ${why}`,
-    reasons: { account_mismatch: 'это другой аккаунт ChatGPT; чтобы использовать его, добавьте нового провайдера и войдите там', registration_incomplete: 'ChatGPT не завершил регистрацию приложения; попробуйте ещё раз', network_error: 'служба входа ChatGPT недоступна; проверьте сеть', discovery_failed: 'не удалось прочитать настройки входа ChatGPT; попробуйте позже', invalid_id_token: 'не удалось проверить личность, которую вернул ChatGPT; попробуйте ещё раз', access_denied: 'доступ не предоставлен', plan_not_granted: 'аккаунт не разрешил использовать тариф ChatGPT', invalid_token_response: 'сервис ответил, но формат ответа несовместим', unsupported_country_region_territory: 'ваш регион не поддерживается этим сервисом; поддерживаемые регионы: https://developers.openai.com/api/docs/supported-countries', timeout: 'время входа в браузере истекло' },
+    reasons: { account_mismatch: 'это другой аккаунт ChatGPT. Чтобы использовать его, добавьте нового провайдера и войдите там', registration_incomplete: 'ChatGPT не завершил регистрацию приложения. Попробуйте ещё раз', network_error: 'служба входа ChatGPT недоступна. Проверьте сеть', discovery_failed: 'не удалось прочитать настройки входа ChatGPT. Попробуйте позже', invalid_id_token: 'не удалось проверить личность, которую вернул ChatGPT. Попробуйте ещё раз', access_denied: 'доступ не предоставлен', plan_not_granted: 'аккаунт не разрешил использовать тариф ChatGPT', invalid_token_response: 'сервис ответил, но формат ответа несовместим', unsupported_country_region_territory: 'ваш регион не поддерживается этим сервисом. Поддерживаемые регионы: https://developers.openai.com/api/docs/supported-countries', timeout: 'время входа в браузере истекло' },
   },
 };

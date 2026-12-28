@@ -15,7 +15,7 @@ export const S: Partial<typeof en> = {
   partnerTitle: "사용자 프로필",
   partnerDesc: '나에 관한 장기 정보를 제공합니다.',
   generatedDesc: "실행 상태에서 생성되어 시스템 프롬프트에 포함됩니다.",
-  prefixStats: (n: number, tok: string) => `블록 ${n}개 · 렌더링 후 약 ${tok} token`,
+  prefixStats: (n: number, tok: string) => `블록 ${n}개, 렌더링 후 약 ${tok} token`,
   pendingApply: "저장됨, 아직 적용 안 됨",
   applyHint: "수정을 저장하고 Coo의 시스템 프롬프트를 즉시 업데이트합니다. 현재 대화는 유지합니다.",
   expanded: "펼쳐짐",
@@ -46,7 +46,6 @@ export const S: Partial<typeof en> = {
   varEmpty: '(지금은 비어 있어 기본 문구가 쓰임)',
   varUnreported: '이 변수는 제공되지 않았습니다. 자리 표시자는 그대로 남습니다.',
   listSep: ', ',
-  warnSep: '; ',
   prefixEmpty: '시스템 프롬프트가 지금 비어 있습니다',
   loadFailed: (msg: string) => `불러오지 못했습니다: ${msg}`,
 

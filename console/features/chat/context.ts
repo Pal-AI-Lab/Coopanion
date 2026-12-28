@@ -3,6 +3,7 @@
  * conversation is tidied up (Core's context handoff), read from `/api/status`. Hovering or focusing
  * it shows the reading; during a handoff it spins.
  */
+import { joined } from '../../base/ui/punctuation.ts';
 import { consoleFormat, dateTime } from '../../base/ui/format.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { S } from './strings.ts';
@@ -74,7 +75,7 @@ export function contextRing(ui: WebUi): ContextRing {
             : [S.contextTokens(consoleFormat.count(gauge.tokens))];
       if (gauge?.lastAt) lines.push(S.contextLast(dateTime(gauge.lastAt)));
       el.dataset.tip = lines.join('\n');
-      el.setAttribute('aria-label', lines.join(' · '));
+      el.setAttribute('aria-label', joined(...lines));
     },
   };
 }

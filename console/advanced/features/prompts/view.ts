@@ -142,7 +142,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
     const state = ui.msgline(resetResults.get(doc.key) ?? loadedText());
     resetResults.delete(doc.key);
     state.className += ' prompt-state';
-    const warn = ui.msgline('');
+    const warn = ui.msgline(''); warn.classList.add('prompt-warn');
     warn.className += ' prompt-warn inline-status';
     const area = ui.textarea({
       value: doc.content,
@@ -162,7 +162,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
 
     function refreshWarn(): void {
       const msgs = varWarnings(area.value, doc.vars ?? []);
-      warn.textContent = msgs.join(S.warnSep);
+      warn.textContent = msgs.join('\n');
     }
 
     async function save(): Promise<void> {

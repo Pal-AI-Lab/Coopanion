@@ -13,6 +13,7 @@
  * `companion.contextRing` is on (the 「习惯」 page, read when the page opens) and reads `/api/status`
  * (context.ts) then, at each phase change and every few seconds.
  */
+import { joined } from '../../base/ui/punctuation.ts';
 import { timeOfDay } from '../../base/ui/format.ts';
 import { S as COMMON } from '../../base/ui/strings.ts';
 import { openLightbox } from '../../base/ui/lightbox.ts';
@@ -86,7 +87,7 @@ function activityIcon(steps: readonly string[]): ConsoleIconName {
 
 /** One folded row's title: a run of computer steps, one step by name, or a count. */
 function activityTitle(steps: readonly string[]): string {
-  if (steps.every((s) => s.startsWith('pet_cua_'))) return `${S.computer} · ${S.steps(steps.length)}`;
+  if (steps.every((s) => s.startsWith('pet_cua_'))) return joined(S.computer, S.steps(steps.length));
   return steps.length === 1 ? stepLabel(steps[0]) : S.things(steps.length);
 }
 

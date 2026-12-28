@@ -7,6 +7,7 @@
  *
  * 设了字数上限时,文本(去掉首尾空白后)超出上限后留在框里,发送钮停用,发送钮旁显示字数,提示行写明超出多少。
  */
+import { GAP } from './punctuation.ts';
 import { consoleFormat } from './format.ts';
 import { errText } from '../../../shared/ui/errors.ts';
 import * as React from 'react';
@@ -92,7 +93,7 @@ interface Attached {
 }
 
 function sizeCaption(image: WebUiImageAttachment): string {
-  return `${consoleFormat.bytes(image.bytes)} · ${image.width}×${image.height}`;
+  return `${consoleFormat.bytes(image.bytes)}${GAP}${image.width}×${image.height}`;
 }
 
 const FORM_CLASS =

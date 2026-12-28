@@ -36,7 +36,7 @@ const zh = {
   reloadBody: '重新读取系统提示词并替换当前会话的前缀，保留已有对话。',
   prefixReloaded: '前缀已重载',
   noBundle: (pageId: string) =>
-    `“${pageId}”缺少面板构建产物。仓内页面请先停止 bot，再运行 pnpm build:web；`
+    `“${pageId}”缺少面板构建产物。仓内页面请先停止 bot，再运行 pnpm build:web。`
     + 'extensions/ 下的扩展请在包目录构建，再重启进程。',
   badBundleUrl: (pageId: string) => `“${pageId}”的面板产物地址不合法，已拒绝加载`,
   bundleLoadFailed: (pageId: string, err: string) => `“${pageId}”的面板产物加载失败：${err}`,

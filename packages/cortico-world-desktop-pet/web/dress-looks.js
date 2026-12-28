@@ -4,9 +4,10 @@
  * As in the look wheel over the pet, the last look put together that is no favourite leads the row, dashed, so putting
  * a favourite on loses nothing; it is kept in localStorage until it becomes a favourite or another takes its place.
  */
+import { noted } from './punctuation.js';
 import { button, node, quietButton } from './dress-parts.js';
 import { dragGrid } from './drag-grid.js';
-import { t } from './i18n.js';
+import { language, t } from './i18n.js';
 import { fetchLooks, lookAvailable, lookPicture, sameLook, writeLooks } from './looks.js';
 import { renameIn } from './rename.js';
 import { ICONS } from './ui.js';
@@ -80,7 +81,7 @@ export function createFavourites(page) {
   /** The tile of the look kept aside. */
   function stashTile(packs) {
     const tile = node('div', 'look-tile is-stash');
-    const b = quietButton('tile look', `${page.nameLook(stash.skin)} · ${t('looks.unsaved')}`, () => page.resume(stash));
+    const b = quietButton('tile look', noted(language(), page.nameLook(stash.skin), t('looks.unsaved')), () => page.resume(stash));
     b.innerHTML = lookPicture(stash.skin, packs, page.dark(), stash.scale);
     b.append(node('span', 'tile-name', t('looks.unsaved')));
     b.dataset.key = 'look:stash';

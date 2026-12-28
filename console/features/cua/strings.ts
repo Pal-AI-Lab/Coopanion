@@ -18,7 +18,7 @@ const zh = {
   levels: { 'ask-each-turn': '每轮询问', 'ask-before-acting': '操作前询问', 'ask-once': '询问一次', 'never-ask': '从不询问' },
   levelHints: {
     'ask-each-turn': '每轮首次查看屏幕或操作鼠标键盘前询问。',
-    'ask-before-acting': '查看屏幕不询问；每轮首次操作鼠标键盘前询问。',
+    'ask-before-acting': '查看屏幕不询问，每轮首次操作鼠标键盘前询问。',
     'ask-once': '查看屏幕不询问；操作前询问一次，有效期内不再询问。',
     'never-ask': '查看屏幕和操作都不询问。',
   },
@@ -51,7 +51,7 @@ export const en: typeof zh = {
   levels: { 'ask-each-turn': 'Every turn', 'ask-before-acting': 'Before acting', 'ask-once': 'Once', 'never-ask': 'Never' },
   levelHints: {
     'ask-each-turn': 'Asks every turn before first looking at the screen or using the mouse and keyboard.',
-    'ask-before-acting': 'Looking is not asked; asks every turn before first using the mouse and keyboard.',
+    'ask-before-acting': 'Looking is not asked. Asks every turn before first using the mouse and keyboard.',
     'ask-once': 'Looking is not asked; asks once before acting, then not again while the yes lasts.',
     'never-ask': 'Never asks.',
   },

@@ -29,7 +29,7 @@ const zh = {
   presetCustom: '自定义',
   metricCost: '成本',
   liveRefresh: '自动刷新',
-  liveRefreshTitle: (sec: number) => `每 ${sec} 秒重新获取一次；离开本页自动停止`,
+  liveRefreshTitle: (sec: number) => `每 ${sec} 秒重新获取一次，离开本页自动停止`,
   granularity: '粒度',
   autoCurrency: '自动币种',
   rateBuiltin: (date: string) => `内置 ${date}`,
@@ -89,7 +89,7 @@ const zh = {
   compUnpriced: (n: string) => `${n} 次调用在当前计费口径未完整计价，成本只含已知部分。`,
   stale: (err: string, at: string) => `刷新失败：${err}。下方是 ${at} 取回的结果。`,
   billingHint: '按请求时的报价快照统计。' +
-    '总量包含失败、抢占与诊断请求；币种和费用口径分别汇总。',
+    '总量包含失败、抢占与诊断请求。币种和费用口径分别汇总。',
   unknownUsage: (n: string) => ` ${n} 次请求的用量或缓存分布不完整。`,
   ledgerError: (pending: number, error: string) => ` 账目存储异常，${pending} 条待写入：${error}`,
   loadFailed: (msg: string) => '用量加载失败：' + msg,
@@ -103,7 +103,7 @@ const zh = {
   monthFull: (bucket: string) => bucket + ' · 月',
   restOmitted: '… 其余从略',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `调用 ${calls} · 命中率 ${hitRate} · 思维链 ${reasoning}`,
+    `调用 ${calls}，命中率 ${hitRate}，思维链 ${reasoning}`,
   tipUnpriced: (n: string) => `${n} 次未完整计价，成本柱只含已知部分`,
   noCalls: '这个范围内没有调用记录',
 
@@ -134,7 +134,7 @@ export const en: typeof zh = {
   presetCustom: 'Custom',
   metricCost: 'Cost',
   liveRefresh: 'Auto refresh',
-  liveRefreshTitle: (sec: number) => `Refetches every ${sec} s; stops when you leave this page`,
+  liveRefreshTitle: (sec: number) => `Refetches every ${sec} s. Stops when you leave this page`,
   granularity: 'Granularity',
   autoCurrency: 'Auto currency',
   rateBuiltin: (date: string) => `built-in ${date}`,
@@ -193,7 +193,7 @@ export const en: typeof zh = {
   compUnpriced: (n: string) => `${n} calls are not fully priced under the current cost basis; costs include the known part only.`,
   stale: (err: string, at: string) => `Refresh failed: ${err}. Results below were fetched at ${at}.`,
   billingHint: 'Computed from the price snapshot at request time. ' +
-    'Totals include failed, preempted and diagnostic requests; currencies and cost bases are summed separately.',
+    'Totals include failed, preempted and diagnostic requests. Currencies and cost bases are summed separately.',
   unknownUsage: (n: string) => ` ${n} requests have an incomplete usage or cache breakdown.`,
   ledgerError: (pending: number, error: string) => ` Ledger storage error, ${pending} entries pending: ${error}`,
   loadFailed: (msg: string) => 'Failed to load usage: ' + msg,
@@ -207,7 +207,7 @@ export const en: typeof zh = {
   monthFull: (bucket: string) => bucket + ' · month',
   restOmitted: '… rest omitted',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `calls ${calls} · hit rate ${hitRate} · reasoning ${reasoning}`,
+    `calls ${calls}, hit rate ${hitRate}, reasoning ${reasoning}`,
   tipUnpriced: (n: string) => `${n} calls not fully priced; the cost bar holds the known part only`,
   noCalls: 'No calls recorded in this range',
 

@@ -93,7 +93,7 @@ export const S: Partial<typeof en> = {
   monthFull: (bucket: string) => bucket + ' · 月',
   restOmitted: '… 残りは省略',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `呼び出し ${calls} · ヒット率 ${hitRate} · 思考 ${reasoning}`,
+    `呼び出し ${calls}、ヒット率 ${hitRate}、思考 ${reasoning}`,
   tipUnpriced: (n: string) => `${n} 回は料金を完全には計算できていないため、コストの棒には判明している部分だけを含みます`,
   noCalls: 'この範囲に呼び出しの記録はありません',
 

@@ -3,6 +3,7 @@
  * revert, save, clearing the conversation, applying the prompt to it) and the variables of one template. Each page adds
  * its own buttons and lays the parts out.
  */
+import { noted } from '../../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
@@ -62,7 +63,7 @@ export function toolButton(ui: WebUi, mark: ConsoleIconName, name: string, onCli
 export function setTool(button: HTMLButtonElement, mark: ConsoleIconName, name: string, keys?: string): void {
   button.replaceChildren(icon(button.ownerDocument, mark));
   button.setAttribute('aria-label', name);
-  button.title = keys ? `${name} · ${keys}` : name;
+  button.title = noted(name, keys);
 }
 
 export function promptToolbar(deps: {

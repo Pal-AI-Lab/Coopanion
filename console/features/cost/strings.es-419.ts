@@ -22,7 +22,7 @@ export const S: Partial<typeof en> = {
   presetCustom: 'Período',
   metricCost: 'Costo',
   liveRefresh: 'Actualización automática',
-  liveRefreshTitle: (sec: number) => `Vuelve a consultar cada ${sec} s; se detiene al salir de esta página`,
+  liveRefreshTitle: (sec: number) => `Vuelve a consultar cada ${sec} s. Se detiene al salir de esta página`,
   granularity: 'Granularidad',
   autoCurrency: 'Moneda automática',
   rateBuiltin: (date: string) => `integrado ${date}`,
@@ -81,7 +81,7 @@ export const S: Partial<typeof en> = {
   compUnpriced: (n: string) => `${n} ${pl(n, 'llamada no tiene', 'llamadas no tienen')} precio completo con la base de costo actual; los costos solo incluyen la parte conocida.`,
   stale: (err: string, at: string) => `Falló la actualización: ${err}. Los resultados de abajo son de ${at}.`,
   billingHint: 'Calculado con la instantánea de precios del momento de la solicitud. ' +
-    'Los totales incluyen solicitudes fallidas, interrumpidas y de diagnóstico; las monedas y las bases de costo se suman por separado.',
+    'Los totales incluyen solicitudes fallidas, interrumpidas y de diagnóstico. Las monedas y las bases de costo se suman por separado.',
   unknownUsage: (n: string) => ` ${n} ${pl(n, 'solicitud tiene', 'solicitudes tienen')} un desglose de uso o de caché incompleto.`,
   ledgerError: (pending: number, error: string) => ` Error en el almacenamiento del libro, ${pending} ${pl(String(pending), 'entrada pendiente', 'entradas pendientes')}: ${error}`,
   loadFailed: (msg: string) => 'No se pudo cargar el uso: ' + msg,
@@ -95,7 +95,7 @@ export const S: Partial<typeof en> = {
   monthFull: (bucket: string) => bucket + ' · mes',
   restOmitted: '… resto omitido',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `llamadas ${calls} · tasa de aciertos ${hitRate} · razonamiento ${reasoning}`,
+    `llamadas ${calls}, tasa de aciertos ${hitRate}, razonamiento ${reasoning}`,
   tipUnpriced: (n: string) => `${n} ${pl(n, 'llamada sin precio completo', 'llamadas sin precio completo')}; la barra de costo solo incluye la parte conocida`,
   noCalls: 'No hay llamadas registradas en este rango',
 

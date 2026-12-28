@@ -140,23 +140,23 @@ describe('hint text of the pet buttons in every language', () => {
     const zh = (await import(new URL('zh.js', dir).href)).default, en = (await import(new URL('en.js', dir).href)).default;
     for (const c of codes) tables[c] = { ...(c === 'zh-Hant' ? zh : en), ...(await import(new URL(`${c}.js`, dir).href)).default };
   });
-  // the labels whose part after ' · ' says what a click does; the hint keeps what comes before
+  // the labels whose second line says what a click does; the hint keeps the first
   const SWITCHES = ['action.voiceOff', 'action.voiceNotReady', 'action.voiceOn', 'action.roam', 'action.themeDark', 'action.themeLight', 'action.soundOn', 'action.soundOff'];
   const PLAIN = ['action.chat', 'action.chatDoubleClick', 'action.dress', 'action.worlds'];
 
   it('covers the eleven app languages', () => { expect(codes).toHaveLength(11); });
 
-  it('cuts a switch label at its one dot, keeping the name and the state', () => {
+  it('cuts a switch label at its one line break, keeping the name and the state', () => {
     for (const c of codes) for (const key of SWITCHES) {
       const label = tables[c][key];
-      expect(label.split('·'), `${c} ${key}`).toHaveLength(2);
+      expect(label.split('\n'), `${c} ${key}`).toHaveLength(2);
       const tip = tipOf(label);
       expect(tip.length, `${c} ${key}`).toBeGreaterThan(0);
       expect(label.startsWith(tip), `${c} ${key}`).toBe(true);
     }
   });
 
-  it('keeps a label with no dot whole, and the hide button without its closing note', () => {
+  it('keeps a label of one line whole, and the hide button without its closing note', () => {
     for (const c of codes) {
       for (const key of PLAIN) expect(tipOf(tables[c][key]), `${c} ${key}`).toBe(tables[c][key].trim());
       const hide = tables[c]['action.hide'], tip = tipWithoutNote(hide);

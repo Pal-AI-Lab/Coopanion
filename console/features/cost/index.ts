@@ -5,6 +5,7 @@
  * 柱图由 chart.ts 提供，活跃度格子图由 activity.ts 提供。
  */
 
+import { GAP, joined } from '../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../base/ui/strings.ts';
 import type { WebUi, WebUiSheet, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get } from '../../base/api.ts';
@@ -355,7 +356,7 @@ export function mountUsage(ctx: PageContext): void {
       {
         k: S.cardCalls, v: consoleFormat.count(calls),
         unit: failed > 0
-          ? `${S.cardFailed} ${S.failedCalls(consoleFormat.count(failed))} · ${S.burned(consoleFormat.count((f.promptTokens || 0) + (f.completionTokens || 0)))}`
+          ? joined(`${S.cardFailed} ${S.failedCalls(consoleFormat.count(failed))}`, S.burned(consoleFormat.count((f.promptTokens || 0) + (f.completionTokens || 0))))
           : '',
       },
       { k: S.cardInput, v: consoleFormat.count(t.promptTokens || 0), unit: S.hitRate(consoleFormat.percent(t.cacheHitRate)) },
@@ -399,7 +400,7 @@ export function mountUsage(ctx: PageContext): void {
       seg.style.width = (p.val / total) * 100 + '%';
       seg.style.background = p.color;
       const it = ui.h('span', 'compitem');
-      const tipHtml = `<div class="tt-h">${esc(p.label)}</div><div class="tt-tot">${consoleFormat.money(p.val, cur)} · ${consoleFormat.percent(p.val / total)}</div>`;
+      const tipHtml = `<div class="tt-h">${esc(p.label)}</div><div class="tt-tot">${consoleFormat.money(p.val, cur)}${GAP}${consoleFormat.percent(p.val / total)}</div>`;
       seg.addEventListener('mouseenter', () => { focus(seg, it); tip.show(tipHtml, p.label); }, { signal: ctx.signal });
       seg.addEventListener('mousemove', (ev) => tip.move(ev), { signal: ctx.signal });
       seg.addEventListener('mouseleave', () => { focus(null, null); tip.hide(); }, { signal: ctx.signal });

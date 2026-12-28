@@ -3,6 +3,7 @@
  * 按后端 owner 分组并保留装配顺序，前端不维护具体 World 名单；复制由 ui.copyButton 处理。
  */
 
+import { joined } from '../../../base/ui/punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import type { ToolSchemaDoc } from '../../features/live/protocol.ts';
 import { estimateTokens } from '../../lib/protocol/open-responses/tokens.ts';
@@ -193,7 +194,7 @@ export function createToolsView(ui: WebUi): ToolsView {
         }
       }
       sec.el.classList.toggle('hidden', shown === 0);
-      sec.count.textContent = `${S.toolCount(shown)} · ${S.toolTokens(ui.fmt.count(tokens))}`;
+      sec.count.textContent = joined(S.toolCount(shown), S.toolTokens(ui.fmt.count(tokens)));
     }
   }
 

@@ -246,3 +246,5 @@ details.sheet.fold.prefix-preview > .foldbody { margin-top:16px; }
 .prefix-host .cm-completionInfo.cm-completionInfo-right { left:100%; margin-left:8px; }
 .prefix-host .cm-completionInfo.cm-completionInfo-left { right:100%; margin-right:8px; }
 .prefix-host .cm-completionInfo.cm-completionInfo-below, .prefix-host .cm-completionInfo.cm-completionInfo-above { left:-1px; }
+/* one warning a line */
+.prompt-warn { white-space:pre-line; }

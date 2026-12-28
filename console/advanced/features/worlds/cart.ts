@@ -4,6 +4,7 @@
  * pointer goes elsewhere and is pressed, or Escape. Each card has the package's icon, its name, its description and
  * a trash button that removes the download at once (nothing of it runs yet, so there is nothing to confirm).
  */
+import { noted } from '../../../base/ui/punctuation.ts';
 import type { FeatureContext } from '../feature.ts';
 import { icon } from '../../../base/ui/icons.ts';
 import { overflowPopover } from '../../../base/ui/overflow-popover.ts';
@@ -73,7 +74,7 @@ export function pendingCart(
     count.hidden = !items.length;
     button.classList.toggle('has-items', items.length > 0);
     button.setAttribute('aria-label', S.cartLabel(items.length));
-    title.textContent = items.length ? `${S.cartTitle} · ${items.length}` : S.cartTitle;
+    title.textContent = items.length ? noted(S.cartTitle, String(items.length)) : S.cartTitle;
     if (same && list.childElementCount) return;
     // A card that goes with focus in it hands focus on first, to the next card's trash button or the list: a focused
     // element that leaves the page takes focus out of the popup, which closes it.

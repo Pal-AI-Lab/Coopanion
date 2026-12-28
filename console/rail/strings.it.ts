@@ -20,7 +20,7 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Passaggi di arresto eseguiti; stato non verificato',
   resultDefault: 'Passaggi di arresto eseguiti.',
   noReceipt: (msg: string) =>
-    `Nessun risultato di arresto ricevuto (${msg}); il processo potrebbe essere terminato.`,
+    `Nessun risultato di arresto ricevuto (${msg}). Il processo potrebbe essere terminato.`,
   docTitle: (name: string) => `Impostazioni · ${name}`,
   renameTitle: 'Rinomina',
   renameFailed: (msg: string) => `Nome visualizzato non salvato: ${msg}`,

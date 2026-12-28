@@ -90,7 +90,7 @@ export async function currentConnection(call: WebUiCall): Promise<Connection> {
 /** Why a test failed: what to do about it, then the service's own words. `signedOut` says it for a ChatGPT plan refused with 401, which has no key to check. */
 export function failedTest(r: { error?: string; status?: number | null; hint?: string }, signedOut?: string): string {
   const hint = r.status === 401 && signedOut || r.hint;
-  return [hint, r.error].filter(Boolean).join(' · ') || `HTTP ${r.status ?? '?'}`;
+  return [hint, r.error].filter(Boolean).join('\u2003') || `HTTP ${r.status ?? '?'}`;
 }
 
 /** Tests the endpoint `name` as it is saved; `signedOut` as in `failedTest`. */

@@ -31,8 +31,8 @@ export const S: Partial<typeof en> = {
   toggleFailed: (msg: string) => `Échec du basculement : ${msg}`,
   visibilityTitle: (name: string, visible: boolean) => visible ? `Afficher « ${name} » pour Coo ?` : `Masquer « ${name} » pour Coo ?`,
   visibilityBody: (visible: boolean): string => visible
-    ? "Coo pourra utiliser les outils et les informations de ce World et recevra ses messages. Le changement s’applique tout de suite à la conversation en cours ; l’historique du chat est conservé."
-    : "Coo ne verra plus les outils ni les informations de ce World et ne recevra plus ses messages ; le World continue de fonctionner. Le changement s’applique tout de suite à la conversation en cours ; l’historique du chat est conservé.",
+    ? "Coo pourra utiliser les outils et les informations de ce World et recevra ses messages. Le changement s’applique tout de suite à la conversation en cours. L’historique du chat est conservé."
+    : "Coo ne verra plus les outils ni les informations de ce World et ne recevra plus ses messages. Le World continue de fonctionner. Le changement s’applique tout de suite à la conversation en cours. L’historique du chat est conservé.",
   deactivateTitle: (name: string) => `Désactiver « ${name} » ?`,
   deactivateBody: "Le World s’arrête immédiatement, et ses outils et informations de contexte ne sont plus disponibles pour Coo.",
   restartTitle: (name: string) => `Redémarrer « ${name} » ?`,

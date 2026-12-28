@@ -31,7 +31,7 @@ export const S: Partial<typeof en> = {
   cropPreview: '아바타 자르기 미리 보기',
   zoomAria: '아바타 확대/축소',
   zoom: '확대/축소',
-  note: "드래그로 위치 조정, 휠이나 슬라이더로 확대·축소.",
+  note: "드래그로 위치 조정, 휠이나 슬라이더로 확대, 축소.",
   cancel: '취소',
   save: '아바타 저장',
   cropTitle: '아바타 자르기',

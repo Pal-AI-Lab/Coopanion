@@ -156,7 +156,7 @@ it('splits the time series by World under the names /api/worlds gives, with mode
   model.click();
   world.click();
   expect(pressed()).toEqual(['false', 'true', 'true']);
-  await vi.waitFor(() => expect(legend()).toEqual(['QQ chats · m', `${S.unattributed} · m`]));
+  await vi.waitFor(() => expect(legend()).toEqual(['QQ chats\u2003m', `${S.unattributed}\u2003m`]));
   button(S.cardCalls).click();
   expect(world.disabled).toBe(true);
   expect(legend()).toEqual(['m']);

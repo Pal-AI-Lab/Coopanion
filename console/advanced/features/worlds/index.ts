@@ -1,4 +1,5 @@
 /** Both World views keep the same avatar nodes and row geometry. */
+import { named } from '../../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { renameIn } from 'cortico-world-desktop-pet/web/rename.js';
 import { errText, isAbort } from '../../../../shared/ui/errors.ts';
@@ -647,7 +648,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     host.dataset.lamps = signature;
     host.replaceChildren(...lamps.map(lamp => {
       const reading = ui.h('span', 'world-signal');
-      const text = `${lamp.label} · ${lamp.hint || UI.lamp[lamp.state]}`;
+      const text = named(lamp.label, lamp.hint || UI.lamp[lamp.state]);
       reading.title = text; reading.append(lampRow(doc, [lamp]), ui.h('span', '', text)); return reading;
     }));
     host.hidden = !lamps.length;

@@ -1094,6 +1094,7 @@
 .live-connection { display:inline-flex; align-items:center; gap:8px; min-width:0; background:none; border:0; color:var(--ink-soft); cursor:pointer; font:12px/1 var(--sans); }
 .live-connection-label { flex-shrink:0; }
 .live-connection-value { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:4px 8px; border-radius:var(--radius-sm); background:var(--hover); border:1px solid var(--line); color:var(--ink-blue); font-weight:600; }
+.model-note { margin-left:4px; color:var(--ink-dim); font-weight:400; }
 .live-connection:hover .live-connection-value { border-color:var(--accent); }
 /* field titles read like the setting rows on every other page (.setting-label) */
 .connection-detail .fieldrow .fieldlabel { font-size:14px; line-height:1.65; color:var(--ink-soft); }

@@ -1,3 +1,4 @@
+import { GAP } from '../../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
 /**
@@ -203,7 +204,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     const d = await get<RunsReply>('/api/runs', { signal: deps.signal });
     const runs = [...(d?.runs ?? [])].reverse();
     const options = runs.map((r) => {
-      const op = ui.h('option', null, r.startedAt ? `${r.run} · ${r.startedAt}` : r.run);
+      const op = ui.h('option', null, r.startedAt ? `${r.run}${GAP}${r.startedAt}` : r.run);
       op.value = r.run;
       return op;
     });
