@@ -21,7 +21,7 @@ export interface DateRange {
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 const utc = (day: string): Date => new Date(dayStart(day));
-const addDays = (day: string, n: number): string => dayAt(dayStart(day) + n * DAY_MS);
+export const addDays = (day: string, n: number): string => dayAt(dayStart(day) + n * DAY_MS);
 const monthOf = (day: string): string => day.slice(0, 7);
 const addMonths = (month: string, n: number): string => {
   const [year, m] = month.split('-').map(Number) as [number, number];

@@ -76,7 +76,6 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: 'Détail',
   less: 'Moins',
   more: 'Plus',
-  compUnpriced: (n: string) => `${n} appel${n !== '1' ? 's' : ''} non entièrement tarifé${n !== '1' ? 's' : ''} avec la base de coût actuelle ; les coûts n'incluent que la part connue.`,
   stale: (err: string, at: string) => `Échec de l'actualisation : ${err}. Les résultats ci-dessous datent de ${at}.`,
   billingHint: "Calculé à partir de l'instantané des tarifs au moment de la requête. " +
     'Les totaux incluent les requêtes échouées, préemptées et de diagnostic. Les devises et les bases de coût sont additionnées séparément.',
@@ -88,7 +87,6 @@ export const S: Partial<typeof en> = {
   total: 'Total',
   totalPrefix: 'Total ',
   callsUnit: ' appels',
-  weekShort: (s: string) => s + ' sem.',
   restOmitted: '… le reste est omis',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `appels ${calls}, taux de succès ${hitRate}, raisonnement ${reasoning}`,

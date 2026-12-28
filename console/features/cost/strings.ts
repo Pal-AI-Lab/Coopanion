@@ -86,7 +86,6 @@ const zh = {
   sectionBreakdown: '分组明细',
   less: '少',
   more: '多',
-  compUnpriced: (n: string) => `${n} 次调用在当前计费口径未完整计价，成本只含已知部分。`,
   stale: (err: string, at: string) => `刷新失败：${err}。下方是 ${at} 取回的结果。`,
   billingHint: '按请求时的报价快照统计。' +
     '总量包含失败、抢占与诊断请求。币种和费用口径分别汇总。',
@@ -98,7 +97,6 @@ const zh = {
   total: '合计',
   totalPrefix: '合计 ',
   callsUnit: ' 次',
-  weekShort: (s: string) => s + '周',
   restOmitted: '… 其余从略',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `调用 ${calls}，命中率 ${hitRate}，思维链 ${reasoning}`,
@@ -188,7 +186,6 @@ export const en: typeof zh = {
   sectionBreakdown: 'Breakdown',
   less: 'Less',
   more: 'More',
-  compUnpriced: (n: string) => `${n} calls are not fully priced under the current cost basis; costs include the known part only.`,
   stale: (err: string, at: string) => `Refresh failed: ${err}. Results below were fetched at ${at}.`,
   billingHint: 'Computed from the price snapshot at request time. ' +
     'Totals include failed, preempted and diagnostic requests. Currencies and cost bases are summed separately.',
@@ -200,7 +197,6 @@ export const en: typeof zh = {
   total: 'Total',
   totalPrefix: 'Total ',
   callsUnit: ' calls',
-  weekShort: (s: string) => s + ' wk',
   restOmitted: '… rest omitted',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `calls ${calls}, hit rate ${hitRate}, reasoning ${reasoning}`,

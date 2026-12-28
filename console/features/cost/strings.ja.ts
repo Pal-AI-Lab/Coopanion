@@ -76,7 +76,6 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: '内訳',
   less: '少',
   more: '多',
-  compUnpriced: (n: string) => `${n} 回の呼び出しは現在の集計基準で料金を完全には計算できていないため、コストには判明している部分だけを含みます。`,
   stale: (err: string, at: string) => `更新に失敗しました：${err}。以下は ${at} に取得した結果です。`,
   billingHint: 'リクエスト時点の料金スナップショットで集計しています。' +
     '合計には失敗、プリエンプト、診断のリクエストも含みます。通貨と費用の基準は別々に集計します。',
@@ -88,7 +87,6 @@ export const S: Partial<typeof en> = {
   total: '合計',
   totalPrefix: '合計 ',
   callsUnit: ' 回',
-  weekShort: (s: string) => s + ' 週',
   restOmitted: '… 残りは省略',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `呼び出し ${calls}、ヒット率 ${hitRate}、思考 ${reasoning}`,

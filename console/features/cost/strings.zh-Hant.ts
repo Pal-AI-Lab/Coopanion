@@ -76,7 +76,6 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: '分組明細',
   less: '少',
   more: '多',
-  compUnpriced: (n: string) => `${n} 次呼叫在目前計費口徑未完整計價，成本只含已知部分。`,
   stale: (err: string, at: string) => `重新整理失敗：${err}。下方是 ${at} 取回的結果。`,
   billingHint: '依請求時的報價快照統計。' +
     '總量包含失敗、搶占與診斷請求。幣別和費用口徑分別彙總。',
@@ -88,7 +87,6 @@ export const S: Partial<typeof en> = {
   total: '合計',
   totalPrefix: '合計 ',
   callsUnit: ' 次',
-  weekShort: (s: string) => s + '週',
   restOmitted: '… 其餘從略',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `呼叫 ${calls}，命中率 ${hitRate}，思維鏈 ${reasoning}`,

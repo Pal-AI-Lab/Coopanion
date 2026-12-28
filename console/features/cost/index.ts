@@ -17,7 +17,7 @@ import { getThemeStudio } from '../../base/theme/studio.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { intro as pageIntro } from '../intro.ts';
 import { ACTIVITY_CONTEXT_DAYS, renderActivity } from './activity.ts';
-import { bucketLabel, renderChart } from './chart.ts';
+import { bucketFull, bucketLabel, renderChart } from './chart.ts';
 import { U_TYPES, themeColorResolver } from './labels.ts';
 import { bucketFits, MAX_BUCKETS, rangeDays, usageQuery } from './range.ts';
 import { createUsageState } from './state.ts';
@@ -260,10 +260,9 @@ export function mountUsage(ctx: PageContext): void {
   });
   const mainLegend = ui.h('div', 'chart-legend');
   const mainBox = ui.h('div', 'uchart');
-  const mainNote = ui.h('p', 'muted unote');
   const chartCtrls = ui.h('div', 'uctrls');
   chartCtrls.append(group(ui, S.granularity, bucketSeg.el), group(ui, S.split, splitWrap, sortBox.el));
-  trend.body.append(chartCtrls, mainLegend, mainBox, mainNote);
+  trend.body.append(chartCtrls, mainLegend, mainBox);
 
   // ---- 分组明细：同一时刻显示一张 -------------------------------------------
   const breakdown = ui.sheet({ title: S.sectionBreakdown });
@@ -319,8 +318,6 @@ export function mountUsage(ctx: PageContext): void {
       { ...state.data, byWorld: labeledWorlds(state.data) },
       { metric: state.metric, dims: state.splitDims, sort: state.sortByShare },
     );
-    const unpriced = state.data.totals?.unpricedCalls || 0;
-    mainNote.textContent = state.metric === 'cost' && unpriced > 0 ? S.compUnpriced(consoleFormat.count(unpriced)) : '';
   }
 
   function renderCards(d: UsageAggregate): void {
@@ -362,7 +359,7 @@ export function mountUsage(ctx: PageContext): void {
       { k: S.cardInput, v: consoleFormat.count(t.promptTokens || 0), unit: S.hitRate(consoleFormat.percent(t.cacheHitRate)) },
       { k: S.cardOutput, v: consoleFormat.count(t.completionTokens || 0), unit: S.reasoningShare(consoleFormat.percent(rShare)) },
       { k: S.cardAvgCost, v: okCalls ? costValue(ui, avgCost, successful, cur, 3) : '—', full: okCalls ? costText(avgCost, successful, cur, 3) : '', unit: okCalls ? S.approxTok(consoleFormat.count(Math.round(avgTok))) : '' },
-      { k: S.cardPeak, v: peak ? costValue(ui, peak.cost || 0, peak, cur) : '—', full: peak ? costText(peak.cost || 0, peak, cur) : '', unit: peak ? bucketLabel(peak.bucket, d.bucket || 'day') : '' },
+      { k: S.cardPeak, v: peak ? costValue(ui, peak.cost || 0, peak, cur) : '—', full: peak ? costText(peak.cost || 0, peak, cur) : '', unit: !peak ? '' : d.bucket === 'week' ? bucketFull(peak.bucket, 'week').slice(5) : bucketLabel(peak.bucket, d.bucket || 'day') },
     ];
     cards.replaceChildren(...items.map((item) => {
       const el = ui.stat(item);

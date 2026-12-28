@@ -76,7 +76,6 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: 'Aufschlüsselung',
   less: 'Weniger',
   more: 'Mehr',
-  compUnpriced: (n: string) => `${n} ${n === '1' ? 'Aufruf ist' : 'Aufrufe sind'} mit der aktuellen Kostenbasis nicht vollständig bepreist; die Kosten enthalten nur den bekannten Teil.`,
   stale: (err: string, at: string) => `Aktualisierung fehlgeschlagen: ${err}. Die Ergebnisse unten stammen von ${at}.`,
   billingHint: 'Berechnet aus dem Preis-Snapshot zum Anfragezeitpunkt. ' +
     'Die Summen enthalten fehlgeschlagene, verdrängte und Diagnose-Anfragen. Währungen und Kostenbasen werden getrennt summiert.',
@@ -88,7 +87,6 @@ export const S: Partial<typeof en> = {
   total: 'Summe',
   totalPrefix: 'Summe ',
   callsUnit: ' Aufrufe',
-  weekShort: (s: string) => s + ' Wo.',
   restOmitted: '… Rest ausgelassen',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `Aufrufe ${calls}, Trefferquote ${hitRate}, Denkprozess ${reasoning}`,

@@ -5,6 +5,7 @@
 
 import { GAP } from '../../base/ui/punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
+import { addDays } from '../../base/ui/date-range.ts';
 import { consoleFormat } from '../../base/ui/format.ts';
 import { esc } from '../../base/ui/dom.ts';
 import { motionLevel, motionTiming } from '../../base/motion.ts';
@@ -288,11 +289,10 @@ export function cacheRateOf(p: UsageAccum): number | null {
   return d > 0 ? (p.cacheHitTokens || 0) / d : null;
 }
 
-/** 横轴上的短标签。 */
+/** 横轴上的短标签；周写它的第一天。 */
 export function bucketLabel(bucket: string, unit: UsageBucketUnit): string {
   if (unit === 'minute') return bucket.slice(11, 16);
   if (unit === 'hour') return bucket.slice(11, 13) + 'h';
-  if (unit === 'week') return S.weekShort(bucket.slice(5));
   if (unit === 'month') return bucket.slice(0, 7);
   return bucket.slice(5);
 }
@@ -301,7 +301,7 @@ export function bucketLabel(bucket: string, unit: UsageBucketUnit): string {
 export function bucketFull(bucket: string, unit: UsageBucketUnit): string {
   if (unit === 'minute') return bucket.replace('T', ' ');
   if (unit === 'hour') return bucket.replace('T', ' ') + ':00';
-  if (unit === 'week') return S.weekShort(bucket);
+  if (unit === 'week') return `${bucket} — ${addDays(bucket, 6).slice(5)}`;
   return bucket;
 }
 

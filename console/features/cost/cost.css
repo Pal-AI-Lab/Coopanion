@@ -116,8 +116,6 @@
 :where(:root[data-motion="low"]) { .uchart .bars, .uchart > .bspot .bseg { transition: none; } }
 .uchart .axis { stroke: var(--line-2); stroke-width: 1; }
 .uchart .glabel, .uchart .vlabel { fill: var(--ink-soft); font: var(--text-detail) var(--mono); }
-.unote { margin: 6px 0 0; }
-.unote:empty { display: none; }
 
 @container console-content (max-width: 720px) {
   .ucomp .compleg { column-gap: 6px; }

@@ -76,7 +76,6 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: 'Разбивка',
   less: 'Меньше',
   more: 'Больше',
-  compUnpriced: (n: string) => `Вызовов без полной цены при текущей основе расчёта: ${n}; стоимость включает только известную часть.`,
   stale: (err: string, at: string) => `Не удалось обновить: ${err}. Ниже результаты, полученные в ${at}.`,
   billingHint: 'Рассчитано по снимку цен на момент запроса. ' +
     'Итоги включают неудачные, вытесненные и диагностические запросы. Валюты и основы стоимости суммируются отдельно.',
@@ -88,7 +87,6 @@ export const S: Partial<typeof en> = {
   total: 'Итого',
   totalPrefix: 'Итого ',
   callsUnit: ' выз.',
-  weekShort: (s: string) => s + ' нед.',
   restOmitted: '… остальное опущено',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `вызовы ${calls}, попадания ${hitRate}, рассуждение ${reasoning}`,
