@@ -17,7 +17,7 @@ import { getThemeStudio } from '../../base/theme/studio.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { intro as pageIntro } from '../intro.ts';
 import { ACTIVITY_CONTEXT_DAYS, renderActivity } from './activity.ts';
-import { bucketFull, bucketLabel, renderChart } from './chart.ts';
+import { bucketSpan, renderChart } from './chart.ts';
 import { U_TYPES, themeColorResolver } from './labels.ts';
 import { bucketFits, MAX_BUCKETS, rangeDays, usageQuery } from './range.ts';
 import { createUsageState } from './state.ts';
@@ -359,7 +359,7 @@ export function mountUsage(ctx: PageContext): void {
       { k: S.cardInput, v: consoleFormat.count(t.promptTokens || 0), unit: S.hitRate(consoleFormat.percent(t.cacheHitRate)) },
       { k: S.cardOutput, v: consoleFormat.count(t.completionTokens || 0), unit: S.reasoningShare(consoleFormat.percent(rShare)) },
       { k: S.cardAvgCost, v: okCalls ? costValue(ui, avgCost, successful, cur, 3) : '—', full: okCalls ? costText(avgCost, successful, cur, 3) : '', unit: okCalls ? S.approxTok(consoleFormat.count(Math.round(avgTok))) : '' },
-      { k: S.cardPeak, v: peak ? costValue(ui, peak.cost || 0, peak, cur) : '—', full: peak ? costText(peak.cost || 0, peak, cur) : '', unit: !peak ? '' : d.bucket === 'week' ? bucketFull(peak.bucket, 'week').slice(5) : bucketLabel(peak.bucket, d.bucket || 'day') },
+      { k: S.cardPeak, v: peak ? costValue(ui, peak.cost || 0, peak, cur) : '—', full: peak ? costText(peak.cost || 0, peak, cur) : '', unit: peak ? bucketSpan(peak.bucket, d.bucket || 'day') : '' },
     ];
     cards.replaceChildren(...items.map((item) => {
       const el = ui.stat(item);

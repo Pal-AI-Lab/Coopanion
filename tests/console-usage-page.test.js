@@ -165,6 +165,12 @@ it('splits the time series by World under the names /api/worlds gives, with mode
   expect(pressed()).toEqual(['true', 'false', 'true']);
 });
 
+it('writes a week by its first and last day, with the second year only when the week crosses into it', async () => {
+  const { bucketFull, bucketLabel, bucketSpan } = await import('../console/features/cost/chart.ts');
+  expect(['2026-12-21', '2026-12-28'].map((day) => bucketFull(day, 'week'))).toEqual(['2026-12-21 — 12-27', '2026-12-28 — 2027-01-03']);
+  expect([bucketSpan('2026-12-28', 'week'), bucketSpan('2026-12-28', 'day'), bucketLabel('2026-12-28', 'week')]).toEqual(['12-28 — 01-03', '12-28', '12-28']);
+});
+
 it('draws at most as many World colours as the palette has, folding the smallest into one labelled part whose value is their sum', async () => {
   const { dimParts, compVal, compLabel, FOLD_KEY } = await import('../console/features/cost/chart.ts');
   const { U_PALETTE } = await import('../console/features/cost/labels.ts');

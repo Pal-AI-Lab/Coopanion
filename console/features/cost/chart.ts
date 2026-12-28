@@ -297,11 +297,19 @@ export function bucketLabel(bucket: string, unit: UsageBucketUnit): string {
   return bucket.slice(5);
 }
 
-/** tooltip 抬头上的完整标签。 */
+/** 单独出现时的短标签：周写起止，只写第一天会被当成一天。 */
+export function bucketSpan(bucket: string, unit: UsageBucketUnit): string {
+  return unit === 'week' ? `${bucket.slice(5)} — ${addDays(bucket, 6).slice(5)}` : bucketLabel(bucket, unit);
+}
+
+/** tooltip 抬头上的完整标签；周跨年时两头都带年份。 */
 export function bucketFull(bucket: string, unit: UsageBucketUnit): string {
   if (unit === 'minute') return bucket.replace('T', ' ');
   if (unit === 'hour') return bucket.replace('T', ' ') + ':00';
-  if (unit === 'week') return `${bucket} — ${addDays(bucket, 6).slice(5)}`;
+  if (unit === 'week') {
+    const last = addDays(bucket, 6);
+    return `${bucket} — ${last.slice(0, 4) === bucket.slice(0, 4) ? last.slice(5) : last}`;
+  }
   return bucket;
 }
 
