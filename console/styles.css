@@ -243,7 +243,7 @@
   .ctxpanel .cx-lbl .cx-note { color: var(--ink-dim); font-size: 11px; }
   .ctxpanel .cx-val { font: 12px/1 var(--mono); color: var(--ink); flex: none; }
   .ctxpanel .cx-pctcol { font: 11px/1 var(--mono); color: var(--ink-dim); flex: none; width: 34px; text-align: right; }
-  .ctxpanel .cx-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink-dim); line-height: 1.5; }
+  .ctxpanel .cx-foot { display: grid; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink-dim); line-height: 1.5; }
   .ctxpanel .cx-foot b { color: var(--ink-soft); font-weight: 600; }
 
   .forktop { position: sticky; top: 0; z-index: 5; margin-bottom: 6px; }
@@ -1475,6 +1475,8 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-comment-reply svg { width: 14px; height: 14px; }
 .extension-icon-button { padding: 4px 6px; }
 .modal-warning { flex: none; width: 20px; height: 20px; color: var(--danger); }
+/* a body given as text keeps its line breaks */
+.modal-text { white-space:pre-line; }
 .extension-icon-button svg { width: 14px; height: 14px; }
 .extension-comment-reply:hover { color: var(--accent); }
 .extension-comment-replies { margin-left: 32px; }

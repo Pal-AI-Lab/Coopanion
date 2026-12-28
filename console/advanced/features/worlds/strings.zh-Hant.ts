@@ -56,6 +56,6 @@ export const S: Partial<typeof en> = {
   importTitle: '匯入分組',
   importBody: '檔案裡的分組和順序會取代目前的分組和順序。',
   importNotJson: '這個檔案不是有效的 JSON，沒有匯入',
-  importedMissing: (n: number) => `已匯入分組；其中 ${n} 個擴充在這台電腦上還沒安裝，安裝後會回到原來的位置`,
+  importedMissing: (n: number) => `已匯入分組，其中 ${n} 個擴充在這台電腦上還沒安裝，安裝後會回到原來的位置`,
   importFailed: (msg: string) => `匯入分組失敗：${msg}`,
 };

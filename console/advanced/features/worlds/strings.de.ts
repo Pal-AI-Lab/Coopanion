@@ -56,6 +56,6 @@ export const S: Partial<typeof en> = {
   importTitle: 'Gruppen importieren',
   importBody: 'Die Gruppen und die Reihenfolge aus der Datei ersetzen die aktuellen.',
   importNotJson: 'Diese Datei ist kein gültiges JSON; nichts wurde importiert',
-  importedMissing: (n: number) => `Gruppen importiert; ${n} ${n === 1 ? 'Erweiterung ist' : 'Erweiterungen sind'} auf diesem Computer nicht installiert und ${n === 1 ? 'kehrt' : 'kehren'} nach der Installation an ihren Platz zurück`,
+  importedMissing: (n: number) => `Gruppen importiert. ${n} ${n === 1 ? 'Erweiterung ist' : 'Erweiterungen sind'} auf diesem Computer nicht installiert und ${n === 1 ? 'kehrt' : 'kehren'} nach der Installation an ihren Platz zurück`,
   importFailed: (msg: string) => `Gruppen konnten nicht importiert werden: ${msg}`,
 };

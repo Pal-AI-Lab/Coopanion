@@ -89,8 +89,6 @@ export const S: Partial<typeof en> = {
   totalPrefix: '合計 ',
   callsUnit: ' 回',
   weekShort: (s: string) => s + ' 週',
-  weekFull: (bucket: string) => bucket + ' から · 週',
-  monthFull: (bucket: string) => bucket + ' · 月',
   restOmitted: '… 残りは省略',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `呼び出し ${calls}、ヒット率 ${hitRate}、思考 ${reasoning}`,

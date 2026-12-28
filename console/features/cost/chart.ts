@@ -301,8 +301,7 @@ export function bucketLabel(bucket: string, unit: UsageBucketUnit): string {
 export function bucketFull(bucket: string, unit: UsageBucketUnit): string {
   if (unit === 'minute') return bucket.replace('T', ' ');
   if (unit === 'hour') return bucket.replace('T', ' ') + ':00';
-  if (unit === 'week') return S.weekFull(bucket);
-  if (unit === 'month') return S.monthFull(bucket);
+  if (unit === 'week') return S.weekShort(bucket);
   return bucket;
 }
 

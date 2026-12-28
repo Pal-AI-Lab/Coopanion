@@ -32,7 +32,7 @@ export const S: Partial<typeof en> = {
   debugNotMounted: '디버그 채널을 사용할 수 없어 타임라인을 표시할 수 없습니다.',
 
   // status.ts
-  docTitle: (name: string) => `설정 · ${name}`,
+  docTitle: (name: string) => `설정: ${name}`,
   chipDisconnected: '연결 안 됨',
   chipMsgs: '개',
   chipCache: '캐시 ',
@@ -95,8 +95,8 @@ export const S: Partial<typeof en> = {
   synthetic: '합성',
   encryptedPayload: (n: number) => `암호화된 페이로드 ${n}자`,
   rawItems: '원본 Item',
-  headStart: '합성된 시작부 · 저장 안 됨',
-  headEnd: '합성된 시작부 · 끝',
+  headStart: '합성된 시작부(저장 안 됨)',
+  headEnd: '합성된 시작부 끝',
   sessionEmpty: '세션이 비어 있습니다',
 
   // context.ts
@@ -105,14 +105,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: '대화',
   catOrient: 'ORIENTATION',
   catConstitution: '정체성과 행동 원칙',
-  catEnv: '환경 설명 · World',
+  catEnv: 'World 환경 설명',
   catToolsUsage: '도구 사용법 설명',
   catMemory: '기억 MEMORY',
   catPrefixMisc: '머리말 / 구분자 / 구조',
   catToolsSchema: '도구 schema',
   catHead: '합성된 시작부',
   catReasoning: '추론',
-  catDialogue: '대화 주고받기 · 이벤트',
+  catDialogue: '대화와 이벤트',
   catToolIO: '도구 호출과 결과',
   ctxNone: '아직 컨텍스트 데이터가 없습니다.',
   ctxUsage: '컨텍스트 추정 구성',

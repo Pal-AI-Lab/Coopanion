@@ -185,7 +185,6 @@ export function computeCtx(input: ContextInput): ContextBreakdown | null {
 /** 一行脚注:纯文本片段与要加粗的片段交替。 */
 function footLine(ui: WebUi, parts: readonly (string | { b: string })[]): HTMLDivElement {
   const line = ui.h('div');
-  line.appendChild(ui.h('span', null, '· '));
   for (const p of parts) {
     if (typeof p === 'string') line.appendChild(ui.h('span', null, p));
     else line.appendChild(ui.h('b', null, p.b));

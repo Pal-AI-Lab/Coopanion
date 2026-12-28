@@ -32,7 +32,7 @@ export const S: Partial<typeof en> = {
   debugNotMounted: '除錯通道無法使用，無法顯示時間軸。',
 
   // status.ts
-  docTitle: (name: string) => `設定 · ${name}`,
+  docTitle: (name: string) => `設定：${name}`,
   chipDisconnected: '未連線',
   chipMsgs: ' 則',
   chipCache: '快取 ',
@@ -95,8 +95,8 @@ export const S: Partial<typeof en> = {
   synthetic: '合成',
   encryptedPayload: (n: number) => `加密酬載 ${n} 字元`,
   rawItems: '原始 Item',
-  headStart: '合成開頭 · 不寫入磁碟',
-  headEnd: '合成開頭 · 結束',
+  headStart: '合成開頭（不寫入磁碟）',
+  headEnd: '合成開頭結束',
   sessionEmpty: '會話為空',
 
   // context.ts
@@ -105,14 +105,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: '對話',
   catOrient: 'ORIENTATION',
   catConstitution: '人設 CONSTITUTION',
-  catEnv: '環境描述 · World',
+  catEnv: 'World 環境描述',
   catToolsUsage: '工具用法說明',
   catMemory: '記憶 MEMORY',
   catPrefixMisc: '前言 / 分隔 / 結構',
   catToolsSchema: '工具表 schema',
   catHead: '合成開頭',
   catReasoning: '思維鏈',
-  catDialogue: '對話往來 · 事件',
+  catDialogue: '對話與事件',
   catToolIO: '工具呼叫與結果',
   ctxNone: '暫無上下文資料。',
   ctxUsage: '上下文估計構成',

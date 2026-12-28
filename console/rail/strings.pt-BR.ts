@@ -21,7 +21,7 @@ export const S: Partial<typeof en> = {
   resultDefault: 'Etapas de desligamento executadas.',
   noReceipt: (msg: string) =>
     `Nenhum resultado de desligamento recebido (${msg}). O processo pode ter sido encerrado.`,
-  docTitle: (name: string) => `Configurações · ${name}`,
+  docTitle: (name: string) => `Configurações: ${name}`,
   renameTitle: 'Renomear',
   renameFailed: (msg: string) => `Nome de exibição não salvo: ${msg}`,
   // avatar.ts

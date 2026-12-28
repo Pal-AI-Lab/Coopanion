@@ -21,7 +21,7 @@ export const S: Partial<typeof en> = {
   resultDefault: 'Шаги выключения выполнены.',
   noReceipt: (msg: string) =>
     `Результат выключения не получен (${msg}). Возможно, процесс уже завершился.`,
-  docTitle: (name: string) => `Настройки · ${name}`,
+  docTitle: (name: string) => `Настройки: ${name}`,
   renameTitle: 'Переименовать',
   renameFailed: (msg: string) => `Отображаемое имя не сохранено: ${msg}`,
   // avatar.ts

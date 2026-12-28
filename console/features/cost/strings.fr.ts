@@ -89,8 +89,6 @@ export const S: Partial<typeof en> = {
   totalPrefix: 'Total ',
   callsUnit: ' appels',
   weekShort: (s: string) => s + ' sem.',
-  weekFull: (bucket: string) => bucket + ' · semaine',
-  monthFull: (bucket: string) => bucket + ' · mois',
   restOmitted: '… le reste est omis',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `appels ${calls}, taux de succès ${hitRate}, raisonnement ${reasoning}`,

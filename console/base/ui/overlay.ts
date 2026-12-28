@@ -67,7 +67,7 @@ export function toast(
 }
 
 /**
- * 模态确认。resolve 之后 DOM 与监听都已清干净。`body` 是节点时原样挂入;`ok` 换掉确认键的字。
+ * 模态确认。resolve 之后 DOM 与监听都已清干净。`body` 是字符串时按其中的换行分行,是节点时原样挂入;`ok` 换掉确认键的字。
  * `notice`:只是告知,只有一个「知道了」(见 notice)。
  */
 export function confirm(
@@ -89,7 +89,7 @@ export function confirm(
     const doc = env.doc;
     const { head, body } = modalCard(env, modal, opts.title, true);
     if (opts.danger) { const mark = icon(doc, 'warning'); mark.classList.add('modal-warning'); head.prepend(mark); }
-    if (typeof opts.body === 'string') body.appendChild(h(doc, 'div', null, opts.body));
+    if (typeof opts.body === 'string') body.appendChild(h(doc, 'div', 'modal-text', opts.body));
     else if (opts.body) body.appendChild(opts.body);
 
     const bar = rowbar(doc);

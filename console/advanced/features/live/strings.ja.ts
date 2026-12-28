@@ -32,7 +32,7 @@ export const S: Partial<typeof en> = {
   debugNotMounted: 'デバッグチャネルを利用できないため、タイムラインを表示できません。',
 
   // status.ts
-  docTitle: (name: string) => `設定 · ${name}`,
+  docTitle: (name: string) => `設定：${name}`,
   chipDisconnected: '未接続',
   chipMsgs: ' 件',
   chipCache: 'キャッシュ ',
@@ -95,8 +95,8 @@ export const S: Partial<typeof en> = {
   synthetic: '合成',
   encryptedPayload: (n: number) => `暗号化されたペイロード ${n} 文字`,
   rawItems: '元の Item',
-  headStart: '合成された冒頭 · 保存されない',
-  headEnd: '合成された冒頭 · ここまで',
+  headStart: '合成された冒頭（保存されない）',
+  headEnd: '合成された冒頭の終わり',
   sessionEmpty: 'セッションは空です',
 
   // context.ts
@@ -105,14 +105,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: '会話',
   catOrient: 'ORIENTATION',
   catConstitution: '人物像と行動原則',
-  catEnv: '環境の説明 · World',
+  catEnv: 'World の環境の説明',
   catToolsUsage: 'ツールの使い方の説明',
   catMemory: '記憶 MEMORY',
   catPrefixMisc: '前置き / 区切り / 構造',
   catToolsSchema: 'ツールの schema',
   catHead: '合成された冒頭',
   catReasoning: '思考',
-  catDialogue: '会話のやり取り · イベント',
+  catDialogue: '会話とイベント',
   catToolIO: 'ツールの呼び出しと結果',
   ctxNone: 'コンテキストのデータはまだありません。',
   ctxUsage: 'コンテキストの推定内訳',

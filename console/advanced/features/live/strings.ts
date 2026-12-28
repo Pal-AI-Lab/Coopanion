@@ -41,7 +41,7 @@ const zh = {
   debugNotMounted: "调试通道不可用，无法显示时间线。",
 
   // status.ts
-  docTitle: (name: string) => `设置 · ${name}`,
+  docTitle: (name: string) => `设置：${name}`,
   chipDisconnected: '未连接',
   chipMsgs: ' 条',
   chipCache: '缓存 ',
@@ -104,8 +104,8 @@ const zh = {
   synthetic: '合成',
   encryptedPayload: (n: number) => `加密载荷 ${n} 字符`,
   rawItems: '原始 Item',
-  headStart: '合成开头 · 不落盘',
-  headEnd: '合成开头 · 结束',
+  headStart: '合成开头（不落盘）',
+  headEnd: '合成开头结束',
   sessionEmpty: '会话为空',
 
   // context.ts
@@ -114,14 +114,14 @@ const zh = {
   groupDialogue: '对话',
   catOrient: 'ORIENTATION',
   catConstitution: '人设 CONSTITUTION',
-  catEnv: '环境描述 · World',
+  catEnv: 'World 环境描述',
   catToolsUsage: '工具用法说明',
   catMemory: '记忆 MEMORY',
   catPrefixMisc: '前言 / 分隔 / 结构',
   catToolsSchema: '工具表 schema',
   catHead: '合成开头',
   catReasoning: '思维链',
-  catDialogue: '对话往来 · 事件',
+  catDialogue: '对话与事件',
   catToolIO: '工具调用与结果',
   ctxNone: "暂无上下文数据。",
   ctxUsage: '上下文估计构成',
@@ -187,7 +187,7 @@ export const en: typeof zh = {
   debugNotMounted: "Debug channel unavailable; the timeline cannot be displayed.",
 
   // status.ts
-  docTitle: (name: string) => `Settings · ${name}`,
+  docTitle: (name: string) => `Settings: ${name}`,
   chipDisconnected: 'Disconnected',
   chipMsgs: ' msgs',
   chipCache: 'cache ',
@@ -250,8 +250,8 @@ export const en: typeof zh = {
   synthetic: 'synthetic',
   encryptedPayload: (n: number) => `Encrypted payload ${n} chars`,
   rawItems: 'Raw items',
-  headStart: 'Session head · not persisted',
-  headEnd: 'Session head · end',
+  headStart: 'Session head (not persisted)',
+  headEnd: 'End of session head',
   sessionEmpty: 'session is empty',
 
   // context.ts
@@ -260,14 +260,14 @@ export const en: typeof zh = {
   groupDialogue: 'Conversation',
   catOrient: 'ORIENTATION',
   catConstitution: 'Identity & behavior',
-  catEnv: 'Environment · World',
+  catEnv: 'World environment',
   catToolsUsage: 'Tool usage notes',
   catMemory: 'MEMORY',
   catPrefixMisc: 'Preamble / separators / structure',
   catToolsSchema: 'Tool schemas',
   catHead: 'Session head (synthetic)',
   catReasoning: 'Reasoning',
-  catDialogue: 'Dialogue · events',
+  catDialogue: 'Dialogue and events',
   catToolIO: 'Tool calls and results',
   ctxNone: "No context data yet.",
   ctxUsage: 'Estimated context breakdown',

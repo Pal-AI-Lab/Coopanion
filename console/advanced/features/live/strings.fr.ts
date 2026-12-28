@@ -32,7 +32,7 @@ export const S: Partial<typeof en> = {
   debugNotMounted: 'Canal de débogage indisponible ; la chronologie ne peut pas être affichée.',
 
   // status.ts
-  docTitle: (name: string) => `Paramètres · ${name}`,
+  docTitle: (name: string) => `Paramètres : ${name}`,
   chipDisconnected: 'Déconnecté',
   chipMsgs: ' msg',
   chipCache: 'cache ',
@@ -95,8 +95,8 @@ export const S: Partial<typeof en> = {
   synthetic: 'synthétique',
   encryptedPayload: (n: number) => `Charge utile chiffrée ${n} caractère${n > 1 ? 's' : ''}`,
   rawItems: 'Items bruts',
-  headStart: 'Début de session · non persisté',
-  headEnd: 'Début de session · fin',
+  headStart: 'Début de session (non persisté)',
+  headEnd: 'Fin du début de session',
   sessionEmpty: 'la session est vide',
 
   // context.ts
@@ -105,14 +105,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: 'Dialogue',
   catOrient: 'ORIENTATION',
   catConstitution: 'Identité et comportement',
-  catEnv: 'Environnement · World',
+  catEnv: 'Environnement World',
   catToolsUsage: "Notes d'utilisation des outils",
   catMemory: 'MEMORY',
   catPrefixMisc: 'Préambule / séparateurs / structure',
   catToolsSchema: 'Schémas des outils',
   catHead: 'Début de session (synthétique)',
   catReasoning: 'Raisonnement',
-  catDialogue: 'Échanges · événements',
+  catDialogue: 'Échanges et événements',
   catToolIO: "Appels d'outils et résultats",
   ctxNone: "Aucune donnée de contexte pour l'instant.",
   ctxUsage: 'Répartition estimée du contexte',

@@ -9,6 +9,7 @@ import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { get, post } from '../../../base/api.ts';
+import { noted } from '../../../base/ui/punctuation.ts';
 import { S } from './strings.ts';
 
 /** 一条可清除的存储部分。与 `src/core/types.ts` 的 `OwnedStoragePart` 同形(去掉两个函数)。 */
@@ -100,7 +101,7 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
 
   async function nuke(): Promise<void> {
     if (!nukeBtn) return;
-    const list = everything.map((p) => `· ${p.label} (${p.owner})`).join('\n');
+    const list = everything.map((p) => noted(p.label, p.owner)).join('\n');
     const ok = await ui.confirm({ title: S.nukeTitle, body: `${S.nukeBody}\n\n${list}`, danger: true });
     if (!ok || signal.aborted) return;
     const lock = ui.disable(nukeBtn);

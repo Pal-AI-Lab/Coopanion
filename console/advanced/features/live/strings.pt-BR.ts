@@ -32,7 +32,7 @@ export const S: Partial<typeof en> = {
   debugNotMounted: 'Canal de depuração indisponível; a linha do tempo não pode ser exibida.',
 
   // status.ts
-  docTitle: (name: string) => `Configurações · ${name}`,
+  docTitle: (name: string) => `Configurações: ${name}`,
   chipDisconnected: 'Desconectado',
   chipMsgs: ' mens.',
   chipCache: 'cache: ',
@@ -95,8 +95,8 @@ export const S: Partial<typeof en> = {
   synthetic: 'sintético',
   encryptedPayload: (n: number) => `Carga criptografada: ${n} ${n === 1 ? 'caractere' : 'caracteres'}`,
   rawItems: 'Itens brutos',
-  headStart: 'Início da sessão · não salvo',
-  headEnd: 'Início da sessão · fim',
+  headStart: 'Início da sessão (não salvo)',
+  headEnd: 'Fim do início da sessão',
   sessionEmpty: 'a sessão está vazia',
 
   // context.ts
@@ -105,14 +105,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: 'Conversa',
   catOrient: 'ORIENTATION',
   catConstitution: 'Identidade e comportamento',
-  catEnv: 'Ambiente · World',
+  catEnv: 'Ambiente do World',
   catToolsUsage: 'Notas de uso das ferramentas',
   catMemory: 'Memória (MEMORY)',
   catPrefixMisc: 'Preâmbulo / separadores / estrutura',
   catToolsSchema: 'Esquemas de ferramentas',
   catHead: 'Início da sessão (sintético)',
   catReasoning: 'Raciocínio',
-  catDialogue: 'Diálogo · eventos',
+  catDialogue: 'Diálogo e eventos',
   catToolIO: 'Chamadas de ferramentas e resultados',
   ctxNone: 'Ainda não há dados de contexto.',
   ctxUsage: 'Composição estimada do contexto',

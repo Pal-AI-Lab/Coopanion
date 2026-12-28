@@ -99,8 +99,6 @@ const zh = {
   totalPrefix: '合计 ',
   callsUnit: ' 次',
   weekShort: (s: string) => s + '周',
-  weekFull: (bucket: string) => bucket + ' 起 · 周',
-  monthFull: (bucket: string) => bucket + ' · 月',
   restOmitted: '… 其余从略',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `调用 ${calls}，命中率 ${hitRate}，思维链 ${reasoning}`,
@@ -203,8 +201,6 @@ export const en: typeof zh = {
   totalPrefix: 'Total ',
   callsUnit: ' calls',
   weekShort: (s: string) => s + ' wk',
-  weekFull: (bucket: string) => bucket + ' · week',
-  monthFull: (bucket: string) => bucket + ' · month',
   restOmitted: '… rest omitted',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `calls ${calls}, hit rate ${hitRate}, reasoning ${reasoning}`,

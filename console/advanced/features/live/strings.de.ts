@@ -32,7 +32,7 @@ export const S: Partial<typeof en> = {
   debugNotMounted: 'Debug-Kanal nicht verfügbar; die Zeitleiste kann nicht angezeigt werden.',
 
   // status.ts
-  docTitle: (name: string) => `Einstellungen · ${name}`,
+  docTitle: (name: string) => `Einstellungen: ${name}`,
   chipDisconnected: 'Getrennt',
   chipMsgs: ' Nachr.',
   chipCache: 'Cache ',
@@ -95,8 +95,8 @@ export const S: Partial<typeof en> = {
   synthetic: 'synthetisch',
   encryptedPayload: (n: number) => `Verschlüsselte Nutzlast ${n} Zeichen`,
   rawItems: 'Rohe Items',
-  headStart: 'Session-Anfang · nicht gespeichert',
-  headEnd: 'Session-Anfang · Ende',
+  headStart: 'Session-Anfang (nicht gespeichert)',
+  headEnd: 'Ende des Session-Anfangs',
   sessionEmpty: 'Session ist leer',
 
   // context.ts
@@ -105,14 +105,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: 'Gespräch',
   catOrient: 'ORIENTATION',
   catConstitution: 'Identität und Verhalten',
-  catEnv: 'Umgebung · World',
+  catEnv: 'World-Umgebung',
   catToolsUsage: 'Hinweise zur Tool-Nutzung',
   catMemory: 'MEMORY',
   catPrefixMisc: 'Präambel / Trenner / Struktur',
   catToolsSchema: 'Tool-Schemas',
   catHead: 'Session-Anfang (synthetisch)',
   catReasoning: 'Denkprozess',
-  catDialogue: 'Dialog · Ereignisse',
+  catDialogue: 'Dialog und Ereignisse',
   catToolIO: 'Tool-Aufrufe und Ergebnisse',
   ctxNone: 'Noch keine Kontextdaten.',
   ctxUsage: 'Geschätzte Kontextaufteilung',

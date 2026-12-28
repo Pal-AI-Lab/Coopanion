@@ -89,8 +89,6 @@ export const S: Partial<typeof en> = {
   totalPrefix: '합계 ',
   callsUnit: '회',
   weekShort: (s: string) => s + ' 주',
-  weekFull: (bucket: string) => bucket + ' 시작 · 주',
-  monthFull: (bucket: string) => bucket + ' · 월',
   restOmitted: '… 나머지 생략',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `호출 ${calls}, 적중률 ${hitRate}, 추론 ${reasoning}`,

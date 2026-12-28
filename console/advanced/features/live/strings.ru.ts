@@ -32,7 +32,7 @@ export const S: Partial<typeof en> = {
   debugNotMounted: 'Отладочный канал недоступен; ленту нельзя показать.',
 
   // status.ts
-  docTitle: (name: string) => `Настройки · ${name}`,
+  docTitle: (name: string) => `Настройки: ${name}`,
   chipDisconnected: 'Отключено',
   chipMsgs: ' сообщ.',
   chipCache: 'кэш ',
@@ -95,8 +95,8 @@ export const S: Partial<typeof en> = {
   synthetic: 'синтетический',
   encryptedPayload: (n: number) => `Зашифрованные данные: ${n} симв.`,
   rawItems: 'Исходные элементы',
-  headStart: 'Начало сессии · не сохраняется',
-  headEnd: 'Начало сессии · конец',
+  headStart: 'Начало сессии (не сохраняется)',
+  headEnd: 'Конец начала сессии',
   sessionEmpty: 'сессия пуста',
 
   // context.ts
@@ -105,14 +105,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: 'Разговор',
   catOrient: 'ORIENTATION',
   catConstitution: 'Личность и поведение',
-  catEnv: 'Окружение · World',
+  catEnv: 'Окружение World',
   catToolsUsage: 'Пояснения к инструментам',
   catMemory: 'Память (MEMORY)',
   catPrefixMisc: 'Преамбула / разделители / структура',
   catToolsSchema: 'Схемы инструментов',
   catHead: 'Начало сессии (синтетическое)',
   catReasoning: 'Рассуждение',
-  catDialogue: 'Диалог · события',
+  catDialogue: 'Диалог и события',
   catToolIO: 'Вызовы инструментов и результаты',
   ctxNone: 'Данных о контексте пока нет.',
   ctxUsage: 'Оценочная структура контекста',

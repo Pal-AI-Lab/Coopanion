@@ -65,7 +65,7 @@ const zh = {
   importTitle: '导入分组',
   importBody: '文件里的分组和顺序会替换现在的分组和顺序。',
   importNotJson: '这个文件不是有效的 JSON，没有导入',
-  importedMissing: (n: number) => `已导入分组；其中 ${n} 个扩展在这台电脑上还没安装，安装后会回到原来的位置`,
+  importedMissing: (n: number) => `已导入分组，其中 ${n} 个扩展在这台电脑上还没安装，安装后会回到原来的位置`,
   importFailed: (msg: string) => `导入分组失败：${msg}`,
 };
 
@@ -125,7 +125,7 @@ export const en: typeof zh = {
   importTitle: 'Import groups',
   importBody: 'The groups and order in the file replace the current ones.',
   importNotJson: 'This file is not valid JSON; nothing was imported',
-  importedMissing: (n: number) => `Groups imported; ${n} ${n === 1 ? 'extension is' : 'extensions are'} not installed on this computer and will return to ${n === 1 ? 'its' : 'their'} place once installed`,
+  importedMissing: (n: number) => `Groups imported. ${n} ${n === 1 ? 'extension is' : 'extensions are'} not installed on this computer and will return to ${n === 1 ? 'its' : 'their'} place once installed`,
   importFailed: (msg: string) => `Failed to import groups: ${msg}`,
 };
 

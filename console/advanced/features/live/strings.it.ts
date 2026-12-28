@@ -32,7 +32,7 @@ export const S: Partial<typeof en> = {
   debugNotMounted: 'Canale di debug non disponibile; impossibile mostrare la cronologia.',
 
   // status.ts
-  docTitle: (name: string) => `Impostazioni · ${name}`,
+  docTitle: (name: string) => `Impostazioni: ${name}`,
   chipDisconnected: 'Disconnesso',
   chipMsgs: ' msg',
   chipCache: 'cache ',
@@ -95,8 +95,8 @@ export const S: Partial<typeof en> = {
   synthetic: 'sintetico',
   encryptedPayload: (n: number) => `Payload crittografato ${n} ${n === 1 ? 'carattere' : 'caratteri'}`,
   rawItems: 'Item grezzi',
-  headStart: 'Inizio della sessione · non salvato',
-  headEnd: 'Inizio della sessione · fine',
+  headStart: 'Inizio della sessione (non salvato)',
+  headEnd: 'Fine dell’inizio della sessione',
   sessionEmpty: 'la sessione è vuota',
 
   // context.ts
@@ -105,14 +105,14 @@ export const S: Partial<typeof en> = {
   groupDialogue: 'Conversazione',
   catOrient: 'ORIENTATION',
   catConstitution: 'Identità e comportamento',
-  catEnv: 'Ambiente · World',
+  catEnv: 'Ambiente World',
   catToolsUsage: "Note sull'uso degli strumenti",
   catMemory: 'MEMORY',
   catPrefixMisc: 'Preambolo / separatori / struttura',
   catToolsSchema: 'Schemi degli strumenti',
   catHead: 'Inizio della sessione (sintetico)',
   catReasoning: 'Ragionamento',
-  catDialogue: 'Dialogo · eventi',
+  catDialogue: 'Dialogo ed eventi',
   catToolIO: 'Chiamate agli strumenti e risultati',
   ctxNone: 'Ancora nessun dato di contesto.',
   ctxUsage: 'Composizione stimata del contesto',
