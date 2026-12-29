@@ -88,7 +88,8 @@ ChatGPT 套餐。这类端点没有 Key 和协议选项,登录了才可用,不�
   每次刷新换新的 refresh token,写盘后才交出新的 access token。refresh token 不再被接受时删掉令牌,client id 与 host id 保留。
 - **请求**(`client.ts`):令牌只发往 `https://api.openai.com/v1`;端点配置里的地址固定为 `https://chatgpt-plan.invalid`。`POST https://api.openai.com/v1/responses`,始终 `stream: true`、`store: false`、整段上下文重放;system 文本进 `instructions`;
   去掉该路由不收的参数(`max_output_tokens`、`temperature`、`top_p`、`service_tier`、`metadata`、`truncation`、`user` 等);
-  function / custom 工具放进一个 namespace(`app`),重放的调用带上它的名字。模型表是 `GET https://api.openai.com/v1/models` 里 `visibility: "list"` 的那些,按服务给的顺序。套餐流额外的 `response.metadata` 不进入标准事件解析器。
+  function / custom 工具放进一个 namespace(`app`),重放的调用带上它的名字。模型表是 `GET https://api.openai.com/v1/models` 里 `visibility: "list"` 的那些,按服务给的顺序。
+  套餐客户端会跳过心跳 `keepalive` 和审核元数据 `response.metadata`，继续接收同一条流的输出。
 - **用量上限**:`subscription_sharing_usage_limit_exceeded`(HTTP 429 或流里的 `response.failed`)留在客户端里处理:日志单独记一条,
   5 分钟不发请求，之后重发，上限持续多久就这样等多久;对 Core 来说只是一个慢请求，不算失败，不进连续失败的计数。新事件抢占时等待结束。
   已经流出输出的请求和诊断请求(控制台的测试连接)仍以这个 429 失败;Coopanion 的失败气泡不算它。

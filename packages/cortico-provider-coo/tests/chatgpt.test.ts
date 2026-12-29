@@ -394,6 +394,20 @@ describe('requests billed to a ChatGPT plan', () => {
     expect(carried).toEqual([true, false]);
   });
 
+  it('continues the same stream after a keepalive before the first output item', async () => {
+    const body = COMPLETED.replace('\n\n', '\n\ndata: {"type":"keepalive"}\n\n');
+    const { create } = await signedInEndpoint((_req, res) => stream(res, body));
+    const forwarded: string[] = [];
+    const out = await create().client.respond({ model: 'm' } as unknown as Request, {
+      context: [message('user', 'hi')], diagnostic: true, onEvent: (event) => { forwarded.push(event.type); },
+    });
+    expect(out.response.output).toEqual([REPLY]);
+    expect(out.attempts).toHaveLength(1);
+    expect(out.attempts[0]?.meters).toMatchObject({ input: 5, output: 1, total: 6 });
+    expect(forwarded).not.toContain('keepalive');
+    expect(forwarded.at(-1)).toBe('response.completed');
+  });
+
   it('completes text and usage when plan metadata arrives between text deltas and done events', async () => {
     const events = COMPLETED.split('\n\n').filter(Boolean).map((frame) => JSON.parse(frame.slice('data: '.length)) as Record<string, unknown>);
     events.splice(4, 0, { type: 'response.metadata', response_id: RESPONSE.id, metadata: { openai_chatgpt_moderation_metadata: {} } });
