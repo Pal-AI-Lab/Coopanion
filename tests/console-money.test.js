@@ -62,3 +62,10 @@ it('writes counts from ten thousand up in k, M and B, choosing the unit after ro
   expect(fmtMetric(12_300_000, 'tokens')).toBe('12.3M tokens');
   expect(fmtAxis(12_300_000, 'calls')).toBe('12.3M');
 });
+
+it('drops the decimals of a cost axis from 100 up and shortens it like the other axes', () => {
+  const axis = top => [0, top / 4, top].map(value => fmtAxis(value, 'cost', top));
+  expect(axis(99)).toEqual(['0.00', '24.75', '99.00']);
+  expect(axis(100)).toEqual(['0', '25', '100']);
+  expect(axis(123_456.78)).toEqual(['0', '30.9k', '123.5k']);
+});
