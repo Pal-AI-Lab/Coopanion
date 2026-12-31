@@ -54,7 +54,6 @@ const zh = {
   fillNow: '此刻填入',
   varEmpty: '（此刻为空，使用默认文案）',
   varUnreported: "未提供此变量，占位符将原样保留。",
-  listSep: '、',
   prefixEmpty: '系统提示词现在是空的',
   loadFailed: (msg: string) => `加载失败：${msg}`,
 
@@ -148,7 +147,6 @@ export const en: typeof zh = {
   fillNow: 'Filled in now',
   varEmpty: '(empty right now; falls back to the default text)',
   varUnreported: "Variable not provided. Its placeholder remains unchanged.",
-  listSep: ', ',
   prefixEmpty: 'The system prompt is empty right now',
   loadFailed: (msg: string) => `Load failed: ${msg}`,
 

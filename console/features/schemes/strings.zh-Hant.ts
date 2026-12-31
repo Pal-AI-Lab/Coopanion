@@ -7,7 +7,7 @@ export const S: Partial<typeof en> = {
   colorAria: (label: string) => `${label}顏色`,
   shade: '飽和度和明度',
   hue: '色相',
-  previewing: '● 正在預覽，尚未儲存',
+  previewing: '正在預覽，尚未儲存',
   resetPreview: '撤銷預覽',
   deleteTitle: (name: string) => `刪除「${name}」？`,
   deleteBody: '淺色和深色兩套顏色都會刪除，無法復原。',

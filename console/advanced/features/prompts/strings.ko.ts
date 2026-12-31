@@ -45,7 +45,6 @@ export const S: Partial<typeof en> = {
   fillNow: '현재 채워질 값',
   varEmpty: '(지금은 비어 있어 기본 문구가 쓰임)',
   varUnreported: '이 변수는 제공되지 않았습니다. 자리 표시자는 그대로 남습니다.',
-  listSep: ', ',
   prefixEmpty: '시스템 프롬프트가 지금 비어 있습니다',
   loadFailed: (msg: string) => `불러오지 못했습니다: ${msg}`,
 

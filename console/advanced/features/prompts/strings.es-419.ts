@@ -45,7 +45,6 @@ export const S: Partial<typeof en> = {
   fillNow: 'Valor en este momento',
   varEmpty: '(vacío en este momento; se usa el texto predeterminado)',
   varUnreported: 'La variable no se proporcionó. Su marcador de posición queda sin cambios.',
-  listSep: ', ',
   prefixEmpty: 'El prompt del sistema está vacío en este momento',
   loadFailed: (msg: string) => `Falló la carga: ${msg}`,
 

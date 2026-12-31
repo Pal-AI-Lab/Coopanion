@@ -7,6 +7,7 @@
  */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
+import { listed } from '../../../base/ui/punctuation.ts';
 import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
@@ -46,7 +47,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
   /** Templates saved since the conversation last took the prompt, which it takes whole. */
   const pending = new Set<string>();
 
-  deps.lifecycle.own(deps.addLeaveGuard(() => (dirty.size ? S.leaveUnsavedNamed([...dirty].join(S.listSep)) : null)));
+  deps.lifecycle.own(deps.addLeaveGuard(() => (dirty.size ? S.leaveUnsavedNamed(listed(...dirty)) : null)));
   deps.lifecycle.own({ dispose: () => { for (const e of editors.values()) e.dispose(); editors.clear(); } });
 
   const popups = variablePopups(ui, doc, signal);
@@ -88,7 +89,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       revert() { popups.close(); editor.restore(new Map([[source.key, source.content]])); },
       save: persist,
       async applied() { pending.clear(); for (const e of editors.values()) e.idle(); return true; },
-      idle: () => bar.say(idleText()),
+      idle: () => sayIdle(),
     });
     const toolbar = bar.el;
     toolbar.prepend(status);
@@ -102,6 +103,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
     }
     /** What the status says while nothing is under way. */
     const idleText = (): string => changed() ? COMMON.unsaved : restored ? S.resetDone : pending.has(source.key) ? S.pendingApply : loadedText();
+    const sayIdle = (): void => bar.say(idleText(), changed() ? 'pencil' : undefined);
     let frame = 0;
     const schedule = (): void => {
       if (!frame) frame = requestAnimationFrame(() => { frame = 0; position(); });
@@ -112,7 +114,7 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       onChange(changes) {
         for (const change of changes) if (change.sourceKey === source.key) text = change.text;
         controls();
-        bar.say(idleText());
+        sayIdle();
         column.update(text);
       },
       onSave: () => bar.save(),
@@ -149,19 +151,19 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       const content = text;
       try {
         const out = await savePrompt(ui, source, content, revision, signal);
-        if (!out) { bar.say(idleText()); return false; }
+        if (!out) { sayIdle(); return false; }
         source.content = content;
         revision = out.revision;
         source.origin = 'deployment';
         restored = false;
         if (deps.capabilities?.sessionControl) pending.add(source.key);
-        bar.say(idleText());
+        sayIdle();
         if (!pending.has(source.key)) problem(anchor, S.afterReload, 'ok');
         return !changed();
       } catch (err) {
         if (isAbort(err)) return false;
         deps.onError(err);
-        bar.say(idleText());
+        sayIdle();
         problem(anchor, S.saveFailed(errText(err)));
         return false;
       } finally {
@@ -192,17 +194,17 @@ export function createTemplateView(deps: TemplateViewDeps): PromptsView {
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        bar.say(idleText());
+        sayIdle();
         problem(reset, (restored ? S.resetUnread : S.resetFailed)(errText(err)));
       }
     }
 
     controls();
-    bar.say(idleText());
+    sayIdle();
     column.update(text);
     return {
       el: wrap,
-      idle() { if (!saving) bar.say(idleText()); },
+      idle() { if (!saving) sayIdle(); },
       dispose() { observer.disconnect(); cancelAnimationFrame(frame); editor.dispose(); },
     };
   }

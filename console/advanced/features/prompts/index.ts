@@ -4,7 +4,8 @@
  * from the current files.
  */
 
-import { joined } from '../../../base/ui/punctuation.ts';
+import { joined, listed } from '../../../base/ui/punctuation.ts';
+import { labelled } from '../../../base/ui/sheet.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
@@ -78,11 +79,11 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
   preview.body.append(full);
   function state(): void {
     bar.controls();
-    bar.say(dirty.size ? S.dirtyCount(dirty.size) : pendingApply ? S.pendingApply : S.prefixStats(segments.length, ui.fmt.count(estTok(segments.map((s) => s.text).join('')))));
+    bar.say(dirty.size ? S.dirtyCount(dirty.size) : pendingApply ? S.pendingApply : S.prefixStats(segments.length, ui.fmt.count(estTok(segments.map((s) => s.text).join('')))), dirty.size ? 'pencil' : undefined);
     for (const { doc, badge } of sections) {
       const changed = !!doc && dirty.has(doc.key);
-      badge.textContent = changed ? COMMON.unsaved : doc ? S.editable : S.readOnly;
-      if (doc && !segments.some((s) => s.sourceKey === doc.key)) badge.textContent = joined(badge.textContent, S.outsidePrefix);
+      const words = changed ? COMMON.unsaved : doc ? S.editable : S.readOnly;
+      labelled(badge, doc && !segments.some((s) => s.sourceKey === doc.key) ? joined(words, S.outsidePrefix) : words, changed ? 'pencil' : null);
       badge.classList.toggle('is-dirty', changed);
     }
   }
@@ -202,7 +203,7 @@ export async function mountPrompts(ctx: FeatureContext): Promise<void> {
     if (!dirty.size) return null;
     // the sections by the names their labels show
     const names = [...dirty.keys()].map((key) => { const section = sections.find((s) => s.doc?.key === key); return section ? description(section.segment, section.doc).title : docs.get(key)?.title ?? key; });
-    return S.leaveUnsavedNamed(names.join(S.listSep));
+    return S.leaveUnsavedNamed(listed(...names));
   }));
   let geometryFrame = 0;
   const editor = createPrefixEditor({

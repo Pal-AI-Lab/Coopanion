@@ -80,7 +80,6 @@ export const S: Partial<typeof en> = {
   deprecated: (note: string) => `npm에서 사용 중단으로 표시됨: ${note}`,
   authorLabel: '작성자',
   authorsMore: (name: string, more: number) => `${name} 외 ${more}명`,
-  roleSeparator: ': ',
   unknownAuthor: '제공되지 않음',
   fieldInstalledVersion: '설치된 버전',
   directory: '설치 위치',
@@ -123,7 +122,6 @@ export const S: Partial<typeof en> = {
 
   version: (v: string) => `버전: ${v}`,
   downloads: (total: string, month: string, week: string) => `누적 ${total}, 30일 ${month}, 7일 ${week}`,
-  listSeparator: ', ',
   feedbackTags: '태그 신고',
   incompatible: '호환되지 않음',
   certified: '인증됨',

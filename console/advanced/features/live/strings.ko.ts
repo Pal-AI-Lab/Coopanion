@@ -83,7 +83,7 @@ export const S: Partial<typeof en> = {
     `입력 ${prompt} / 출력 ${completion} / 캐시 적중 ${hit}`,
 
   // timeline.ts
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n}자`,
+  foldHead: (n: number) => `${n}자`,
   ordinalTitle: (index: number) => `세션의 ${index}번째 Item`,
   userGlyphTitle: 'user 메시지',
   empty: '(비어 있음)',

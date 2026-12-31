@@ -1,6 +1,7 @@
 /** 扩展管理页。扩展信息与运行状态由服务端提供；安装后要不要重启进程以安装回应的 `restartRequired` 为准，卸载即生效。World 与供应商页面共用内容。 */
 
-import { GAP, joined, named as labelled } from '../../../base/ui/punctuation.ts';
+import { GAP, joined, listed as listing, named as labelled } from '../../../base/ui/punctuation.ts';
+import { stepReport } from '../../../base/ui/sheet.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { pageStep } from '../../../../shared/ui/page-step.ts';
@@ -471,8 +472,8 @@ export function authorNames(author: string): AuthorName[] {
 function osText(os: readonly string[]): string {
   const listed = os.filter(value => !value.startsWith('!'));
   return listed.length
-    ? S.osOnly(listed.map(platformName).join(S.listSeparator))
-    : S.osExcept(os.map(value => platformName(value.slice(1))).join(S.listSeparator));
+    ? S.osOnly(listing(...listed.map(platformName)))
+    : S.osExcept(listing(...os.map(value => platformName(value.slice(1)))));
 }
 
 type Target = { name: string; version?: string } | { path: string };
@@ -917,7 +918,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
   function attachHint(el: HTMLElement, title: () => string): void;
   function attachHint(el: HTMLElement, title: string | (() => string), text?: string) {
     if (typeof title === 'string' && text) { explain(el, title, text); return; }
-    el.dataset.tipFocus = '';
     if (typeof title === 'string') el.title = title;
     else el.addEventListener('pointerover', () => { el.title = title(); }, { signal });
   }
@@ -1199,10 +1199,10 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     if (describe.provider) {
       const p = describe.provider;
       section.append(ui.kv([
-        { k: S.protocol, v: p.protocols.join(S.listSeparator) || '—' },
-        { k: S.authLabel, v: p.auth.map(a => S.authNames[a]).join(S.listSeparator) || '—' },
+        { k: S.protocol, v: listing(...p.protocols) || '—' },
+        { k: S.authLabel, v: listing(...p.auth.map(a => S.authNames[a])) || '—' },
         { k: S.runsOn, v: p.local ? S.runsLocal : S.runsCloud },
-        { k: S.inputLabel, v: p.input.map(i => S.inputNames[i]).join(S.listSeparator) || '—' },
+        { k: S.inputLabel, v: listing(...p.input.map(i => S.inputNames[i])) || '—' },
       ]));
       return { title: S.sectionProvider, el: section };
     } else {
@@ -2235,9 +2235,9 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
         { k: item?.builtin ? S.runtime : S.fieldVersion, v: data.published ? `${data.version}${GAP}${data.published.slice(0, 10)}` : data.version }, { k: S.fieldLicense, v: data.license ?? '—' },
         { k: S.fieldReleases, v: data.versionCount ? S.releaseCount(data.versionCount, data.created?.slice(0, 10) ?? '') : '—' },
         { k: S.fieldSize, v: data.unpackedSize === undefined ? '—' : S.sizeAndFiles(ui.fmt.bytes(data.unpackedSize), data.fileCount ?? 0) },
-        { k: S.fieldMaintainers, v: data.maintainers.join(S.listSeparator) || '—' },
-        { k: S.fieldNode, v: data.engines ?? '—' }, { k: S.fieldPlatform, v: (listed?.os ?? data.os)?.length ? osText((listed?.os ?? data.os)!) : S.osAny }, { k: S.fieldDeps, v: data.dependencies.join(S.listSeparator) || S.none },
-        { k: S.fieldKeywords, v: data.keywords?.join(S.listSeparator) || '—' },
+        { k: S.fieldMaintainers, v: listing(...data.maintainers) || '—' },
+        { k: S.fieldNode, v: data.engines ?? '—' }, { k: S.fieldPlatform, v: (listed?.os ?? data.os)?.length ? osText((listed?.os ?? data.os)!) : S.osAny }, { k: S.fieldDeps, v: listing(...data.dependencies) || S.none },
+        { k: S.fieldKeywords, v: listing(...data.keywords ?? []) || '—' },
         { k: S.fieldDownloads, v: hit ? downloadsText(hit) : '—' }, { k: S.fieldDependents, v: hit ? String(hit.dependents) : '—' },
       ];
       information.append(ui.kv(rows));
@@ -2335,8 +2335,8 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const people = authorNames(item?.author ?? data.author ?? listed?.author ?? '');
     const [first, ...rest] = people.length ? people : data.publisher ? [{ name: data.publisher }] : [];
     if (first) {
-      const sub = rest.length > 2 ? S.authorsMore(rest[0]!.name, rest.length - 1) : rest.map(person => person.name).join(S.listSeparator);
-      const everyone = people.map(person => person.role ? `${person.role}${S.roleSeparator}${person.name}` : person.name).join(S.listSeparator);
+      const sub = rest.length > 2 ? S.authorsMore(rest[0]!.name, rest.length - 1) : listing(...rest.map(person => person.name));
+      const everyone = listing(...people.map(person => person.role ? labelled(person.role, person.name) : person.name));
       facts.push({ label: S.authorLabel, value: first.name, line: true, ...sub ? { sub } : {}, title: everyone || first.name });
     }
     // 下载量：大字是市场统计窗口(index.window)里的下载，小字是累计；从没读到市场数据时是 npm 的近 30 天
@@ -2364,7 +2364,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const [first, ...rest] = kinds;
       const value = ui.h('span', 'extension-fact-kind'); value.dataset.category = first.id;
       value.append(icon(doc, categoryIcon(first.id)), ui.h('span', '', first.label));
-      facts.push({ label: S.detailCategory, value, ...rest.length ? { sub: rest.map(entry => entry.label).join(S.listSeparator), title: kinds.map(entry => entry.label).join(S.listSeparator) } : {} });
+      facts.push({ label: S.detailCategory, value, ...rest.length ? { sub: listing(...rest.map(entry => entry.label)), title: listing(...kinds.map(entry => entry.label)) } : {} });
     }
     if (badgeList.length) { const value = ui.h('span', 'extension-fact-badges'); value.append(...badgeList); facts.push({ label: S.detailBadges, value }); }
     if (!facts.length) return undefined;
@@ -2466,7 +2466,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       if (report && incomplete.length) {
         void notice(ui, {
           title: supervised ? S.doneRestartSupervised : S.doneRestart,
-          body: [report.result ?? S.resultDefault, '', ...incomplete.map(step => `✗ ${labelled(step.label, step.detail ?? S.stepIncomplete)}`)].join('\n'),
+          body: stepReport(doc, report.result ?? S.resultDefault, incomplete.map(step => ({ ok: false, text: labelled(step.label, step.detail ?? S.stepIncomplete) }))),
         });
       }
       watchRestart(before);

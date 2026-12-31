@@ -153,7 +153,7 @@ export function mountWorlds(ctx: FeatureContext): void {
   search.setAttribute('aria-label', S.filterByName);
   const stateFilter = ui.select({ value: 'all', options: [
     { value: 'all', label: S.allStates }, { value: 'attached', label: S.modeAttached }, { value: 'running', label: S.modeRunning },
-    { value: 'inactive', label: S.modeOff }, { value: 'pending', label: E.statePendingRestart }, { value: 'failed', label: E.stateFailed },
+    { value: 'offline', label: S.stateOffline }, { value: 'inactive', label: S.modeOff }, { value: 'pending', label: E.statePendingRestart }, { value: 'failed', label: E.stateFailed },
   ], onChange: value => { filterState = value; applyFilter(true); } });
   const newGroup = ui.button('', { size: 'sm', onClick: () => createGroup() });
   newGroup.classList.add('world-new-group'); newGroup.append(icon(doc, 'plus'), ui.h('span', '', S.newGroup));
@@ -703,7 +703,8 @@ export function mountWorlds(ctx: FeatureContext): void {
     const active = m ? m.status === 'active' : pack?.enabled === true;
     const hiddenFromAgent = m ? m.visible === false : pack?.hidden === true;
     const failed = pack?.state === 'failed' || m?.status === 'missing';
-    row.dataset.state = pending ? 'pending' : failed ? 'failed' : active ? hiddenFromAgent ? 'running' : 'attached' : 'inactive';
+    const offline = !pending && !failed && !!elsewhere && !elsewhere.connected;
+    row.dataset.state = pending ? 'pending' : failed ? 'failed' : offline ? 'offline' : active ? hiddenFromAgent ? 'running' : 'attached' : 'inactive';
     const identity = ui.h('div', 'world-blade-identity');
     const heading = ui.h('h3');
     // The name opens the package's extension info, as the avatar does.
@@ -711,6 +712,13 @@ export function mountWorlds(ctx: FeatureContext): void {
       const owner = market, details = ui.h('button', 'world-name', item.label) as HTMLButtonElement; details.type = 'button';
       details.addEventListener('click', () => owner.details(packageName), { signal }); heading.append(details);
     } else heading.append(ui.h('span', 'world-name', item.label));
+    // Where it runs, when that is not with this app: an icon after the name, the device on hover.
+    const where = elsewhere ? S.onDevice(device!) : pack?.place === 'core' ? S.onCoreMachine : '';
+    if (where) {
+      const place = ui.h('span', 'world-place'); place.title = where; place.tabIndex = 0;
+      place.setAttribute('role', 'img'); place.setAttribute('aria-label', where);
+      place.append(icon(doc, 'monitor')); heading.append(place);
+    }
     // An installed update waits for the restart, which its icon offers; an available one shows beside
     // the name and opens the same page, where the update is.
     if (pack && market && updatePending(item)) {
@@ -721,19 +729,10 @@ export function mountWorlds(ctx: FeatureContext): void {
       if (update) heading.append(iconButton('update', S.updateAvailable(update.installedVersion, update.latestVersion), 'world-name-update', () => owner.details(pack.name)));
     }
     identity.append(heading, ui.h('code', '', m?.id ?? pack?.worldId ?? pack?.name ?? item.key));
-    if (elsewhere) {
-      const place = ui.h('span', 'world-place');
-      place.append(icon(doc, 'monitor'), ui.h('span', '', S.onDevice(device!)));
-      if (!elsewhere.connected) { place.classList.add('is-offline'); place.title = S.offlineNote(device!); place.append(ui.h('span', 'world-place-state', S.deviceOffline)); }
-      identity.append(place);
-    } else if (pack?.place === 'core') {
-      const place = ui.h('span', 'world-place');
-      place.append(icon(doc, 'monitor'), ui.h('span', '', S.onCoreMachine));
-      identity.append(place);
-    }
     const signals = ui.h('div', 'world-blade-signals');
-    const state = pending ? E.stateInstalledPendingRestart : failed ? E.stateFailed : active ? hiddenFromAgent ? S.modeRunning : S.modeAttached : S.modeOff;
-    if (m?.status === 'active') {
+    const state = pending ? E.stateInstalledPendingRestart : failed ? E.stateFailed : offline ? S.stateOffline : active ? hiddenFromAgent ? S.modeRunning : S.modeAttached : S.modeOff;
+    // While its device is away, the state says so and no reading is current.
+    if (m?.status === 'active' && !offline) {
       const lamps = ui.h('span', 'world-signals'); paintSignals(lamps, m.lamps ?? []); signals.append(lamps); lampNodes.set(worldPageId(m.id), lamps);
     }
     if (m?.prefixDrifted) signals.append(ui.pill(S.prefixPending));
@@ -776,17 +775,14 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (m) {
       row.classList.add('is-configurable');
       row.dataset.world = m.id;
-      row.addEventListener('click', event => { if (!(event.target as Element).closest('button, a')) configure(m.id); }, { signal });
+      // A state or a device mark that has a hint is only read.
+      row.addEventListener('click', event => { if (!(event.target as Element).closest('button, a, .world-state[tabindex], .world-place')) configure(m.id); }, { signal });
     }
-    // A load failure reads as its state; the reason opens in the error popover beside it.
-    let stateNode: HTMLElement = ui.h('span', 'world-state', state);
-    if (failed || m?.envPromptError) {
-      const reason = m?.envPromptError || m?.reason || pack?.reason || S.missingReasonDefault;
-      const button = ui.h('button', 'world-state world-state-problem') as HTMLButtonElement; button.type = 'button';
-      button.append(icon(doc, 'alert'), ui.h('span', '', state)); button.setAttribute('aria-label', `${state}: ${reason}`);
-      button.addEventListener('click', event => { event.stopPropagation(); problems.show(() => railList.querySelector(`.world-blade[data-key="${CSS.escape(item.key)}"] .world-state-problem`), reason); }, { signal });
-      stateNode = button;
-    }
+    // Why it failed to load, could not read its prompt or is out of reach is the hint on its state.
+    const why = m?.envPromptError || (failed ? m?.reason || pack?.reason || S.missingReasonDefault : offline ? S.offlineNote(device!) : '');
+    const stateNode = ui.h('span', 'world-state', state);
+    if (why) { stateNode.title = why; stateNode.tabIndex = 0; stateNode.setAttribute('role', 'note'); stateNode.setAttribute('aria-label', named(state, why)); }
+    if (m?.envPromptError) stateNode.classList.add('is-warned');
     row.append(identity, stateNode, signals, actions);
     return row;
   }

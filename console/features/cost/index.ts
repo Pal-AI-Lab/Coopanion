@@ -6,6 +6,7 @@
  */
 
 import { GAP, joined } from '../../base/ui/punctuation.ts';
+import { labelOf } from '../../base/language.ts';
 import { S as COMMON } from '../../base/ui/strings.ts';
 import type { WebUi, WebUiSheet, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get } from '../../base/api.ts';
@@ -550,7 +551,7 @@ export function mountUsage(ctx: PageContext): void {
         { signal: ctx.signal },
       );
       if (ctx.signal.aborted || mine !== generation) return;
-      state.data = d;
+      state.data = { ...d, byRole: (d.byRole ?? []).map((group) => ({ ...group, label: labelOf(group) })) };
       loadedAt = timeOfDay(Date.now());
       results.classList.remove('u-stale');
       reading.ok();

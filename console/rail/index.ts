@@ -236,18 +236,24 @@ export function createRail(deps: RailDeps): Rail {
    * from another page returns there, and the link points there too.
    */
   const placeScope = (segments: readonly string[]): string => `rail:${segments.join('/')}`;
+  /** The entry last brought into view, once per change of page: the list scrolls when it is longer than the window. */
+  let shown: HTMLElement | null = null;
   const applyRoute = (): void => {
+    let current: HTMLElement | null = null;
     for (const entry of entries) {
       const { item, segments } = entry;
       const on = !!route && segments.every((s, i) => route!.segments[i] === s);
       item.classList.toggle('active', on);
       if (on) {
+        current = item;
         item.setAttribute('aria-current', 'page');
         rememberRoute(win, placeScope(segments), route!);
       } else item.removeAttribute('aria-current');
       entry.place = recalledRoute(win, placeScope(segments), segments);
       item.href = entry.place ? buildHash(entry.place.segments, entry.place.query) : buildHash(segments);
     }
+    if (current && current !== shown) current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    shown = current;
   };
 
   /** How long an entry takes to fade in or out when the mode changes (companion.css `.companion-enter`, `.companion-leave`). */

@@ -92,7 +92,7 @@ const zh = {
     `输入 ${prompt} / 输出 ${completion} / 命中 ${hit}`,
 
   // timeline.ts
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} 字`,
+  foldHead: (n: number) => `${n} 字`,
   ordinalTitle: (index: number) => `会话第 ${index} 条 Item`,
   userGlyphTitle: 'user 消息',
   empty: '（空）',
@@ -238,7 +238,7 @@ export const en: typeof zh = {
     `input ${prompt} / output ${completion} / cache hits ${hit}`,
 
   // timeline.ts
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} chars`,
+  foldHead: (n: number) => `${n} chars`,
   ordinalTitle: (index: number) => `Item #${index} in session`,
   userGlyphTitle: 'user message',
   empty: '(empty)',

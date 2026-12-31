@@ -204,6 +204,19 @@ describe('settings window rail', () => {
     expect(rail.el.querySelector('a[href="#/home"]').getAttribute('aria-current')).toBeNull();
   });
 
+  it("brings the current page's entry into view once per change of page", async () => {
+    const brought = [];
+    window.HTMLElement.prototype.scrollIntoView = function () { brought.push(this.getAttribute('href')); };
+    onTestFinished(() => { delete window.HTMLElement.prototype.scrollIntoView; });
+    mount();
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    location.hash = '#/home'; await tick();
+    brought.length = 0;
+    location.hash = '#/chat'; await tick();
+    location.hash = '#/chat/history'; await tick();
+    expect(brought).toHaveLength(1);
+  });
+
   it('takes each entry back to the sub-tab its page was left on, and points its link there', async () => {
     const { rail } = mount();
     const tick = () => new Promise((resolve) => setTimeout(resolve, 0));

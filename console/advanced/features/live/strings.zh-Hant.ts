@@ -83,7 +83,7 @@ export const S: Partial<typeof en> = {
     `輸入 ${prompt} / 輸出 ${completion} / 命中 ${hit}`,
 
   // timeline.ts
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} 字`,
+  foldHead: (n: number) => `${n} 字`,
   ordinalTitle: (index: number) => `會話第 ${index} 條 Item`,
   userGlyphTitle: 'user 訊息',
   empty: '（空）',

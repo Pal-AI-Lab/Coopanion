@@ -15,7 +15,8 @@ import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get, pickPath, post } from '../../../base/api.ts';
 import { LANGUAGE } from '../../../base/language.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
-import { icon } from '../../../base/ui/icons.ts';
+import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
+import { labelled } from '../../../base/ui/sheet.ts';
 import { configLook } from '../../../features/pet/config-look.ts';
 import { S } from './strings.ts';
 import { MOTION_GROUP, MOTION_KEY, useMotionChoice } from '../../../base/motion-choice.ts';
@@ -498,9 +499,9 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
   /** 最近一次保存失败的组：页上的取值 config.json 里没有，状态行显示未保存，直到该组保存成功或重新载入。 */
   const unsaved = new Set<string>();
 
-  function setMsg(text: string, tone?: 'hint' | 'bad'): void {
-    msg.textContent = text;
+  function setMsg(text: string, tone?: 'hint' | 'bad', mark?: ConsoleIconName): void {
     msg.className = 'msgline';
+    labelled(msg, text, tone === 'bad' ? 'alert' : mark);
     if (tone === 'hint') msg.classList.add('is-hint');
     if (tone === 'bad') msg.classList.add('bad');
   }
@@ -525,7 +526,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       paintPending();
       if (unsaved.size) setMsg(COMMON.unsaved, 'bad');
       else if (readers.every((r) => sameValue(r.saved, r.loaded))) setMsg(S.autoSaves, 'hint');
-      else setMsg(S.saved);
+      else setMsg(S.saved, undefined, 'check');
       void refresh(anchor);
       deps.onSaved?.();
     } catch (err) {

@@ -15,6 +15,7 @@ import { getThemeStudio, type ThemeSaved, type ThemeSnapshot } from '../../base/
 import { colourPicker } from 'cortico-world-coopanion/web/colour-picker.js';
 import { dismissable, placeNear } from '../../base/ui/popover.ts';
 import { icon, type ConsoleIconName } from '../../base/ui/icons.ts';
+import { labelled } from '../../base/ui/sheet.ts';
 import { S } from './strings.ts';
 import { actionProblem } from '../../base/ui/problem.ts';
 
@@ -140,7 +141,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
         el.setAttribute('aria-label', label);
         el.append(colourPicker({
           hex: draft[token.key] ?? '#000000', label, shadeLabel: S.shade, hueLabel: S.hue,
-          onInput: (value) => { draft[token.key] = value; show(value); drafts.set(draftKey(), draft); studio.preview(draft); state.textContent = S.previewing; },
+          onInput: (value) => { draft[token.key] = value; show(value); drafts.set(draftKey(), draft); studio.preview(draft); labelled(state, S.previewing, 'eye'); },
         }));
         doc.body.append(el);
         pop = { el, cell };
@@ -161,7 +162,8 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   state.setAttribute('role', 'status');
 
   const showState = (snap: ThemeSnapshot) => {
-    state.textContent = drafts.has(draftKey(snap)) || names.has(snap.scheme.id) ? S.previewing : snap.scheme.builtin ? S.builtinHint : S.customHint;
+    if (drafts.has(draftKey(snap)) || names.has(snap.scheme.id)) labelled(state, S.previewing, 'eye');
+    else labelled(state, snap.scheme.builtin ? S.builtinHint : S.customHint);
   };
 
   const resetBtn = ui.button(S.resetPreview, {

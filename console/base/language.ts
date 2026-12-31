@@ -88,3 +88,8 @@ export function languageHeaders(): Record<string, string> {
 export function withLanguage(path: string): string {
   return `${path}${path.includes('?') ? '&' : '?'}${LANGUAGE_QUERY}=${LANGUAGE}`;
 }
+
+/** The name to show for something declared with one label and, optionally, one per language. */
+export function labelOf(declared: { label?: string; labels?: Partial<Record<Language, string>> }): string | undefined {
+  return declared.labels?.[LANGUAGE] || declared.label;
+}

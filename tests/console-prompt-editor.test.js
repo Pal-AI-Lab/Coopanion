@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { undo, redo } from '@codemirror/commands';
 import { startCompletion, currentCompletions } from '@codemirror/autocomplete';
-import { createPrefixEditor, positionInfo } from '../console/advanced/features/prompts/editor.ts';
+import { createPrefixEditor, positionInfo, references } from '../console/advanced/features/prompts/editor.ts';
 import { S } from '../console/advanced/features/prompts/strings.ts';
 
 const mounted = [];
@@ -75,6 +75,11 @@ describe('continuous prompt document', () => {
     expect(editor.canUndo()).toBe(false);
     editor.redo();
     expect(editor.view.state.doc.toString()).toBe('files.md\nnotes.md\nIdentity!');
+  });
+
+  it('takes a variable name with a dash in it as one name', () => {
+    expect(references('{{worlds.chat-room.name}} {{ user-name | you }}').map(({ name, fallback }) => [name, fallback]))
+      .toEqual([['worlds.chat-room.name', undefined], ['user-name', 'you']]);
   });
 
   it('inserts a reference token, removes it as a whole and undoes while its section is folded', () => {

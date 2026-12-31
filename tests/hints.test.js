@@ -91,14 +91,29 @@ describe('hover hints on the pet pages', () => {
     expect(box.hidden).toBe(true);
   });
 
-  it('names an element that asks for it when the keyboard gets there', () => {
+  it('shows for the keyboard, not for a focus the pointer gave', () => {
     const { size, dress, box } = page();
-    dress.dataset.tipFocus = '';
+    size.matches = () => false; dress.matches = (s) => s === ':focus-visible';
     size.focus(); vi.advanceTimersByTime(DELAY_MS);
     expect(box.hidden).toBe(true);
     dress.focus(); vi.advanceTimersByTime(DELAY_MS);
     expect(box.textContent).toBe('装扮');
     dress.blur(); vi.advanceTimersByTime(LEAVE_MS);
+    expect(box.hidden).toBe(true);
+  });
+
+  it('shows at once on a tap that does nothing else, and goes with the next touch', () => {
+    const { size, box } = page();
+    const mark = win.document.createElement('span'); mark.dataset.tip = '在平板上'; win.document.body.append(mark);
+    const tap = (el) => {
+      el.dispatchEvent(new win.MouseEvent('pointerdown', { bubbles: true })); el.dispatchEvent(new win.MouseEvent('pointerup', { bubbles: true }));
+      el.dispatchEvent(Object.assign(new win.MouseEvent('click', { bubbles: true }), { pointerType: 'touch' }));
+    };
+    tap(size);
+    expect(box.hidden).toBe(true);
+    tap(mark);
+    expect([box.hidden, box.textContent]).toEqual([false, '在平板上']);
+    tap(size);
     expect(box.hidden).toBe(true);
   });
 

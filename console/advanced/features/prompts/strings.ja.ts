@@ -45,7 +45,6 @@ export const S: Partial<typeof en> = {
   fillNow: '現在の値',
   varEmpty: '（現在は空のため、既定の文面になります）',
   varUnreported: 'この変数は提供されていません。プレースホルダーはそのまま残ります。',
-  listSep: '、',
   prefixEmpty: 'システムプロンプトは現在空です',
   loadFailed: (msg: string) => `読み込みに失敗しました：${msg}`,
 

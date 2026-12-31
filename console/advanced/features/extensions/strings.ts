@@ -95,7 +95,6 @@ const zh = {
   deprecated: (note: string) => `npm 上标了弃用：${note}`,
   authorLabel: '作者',
   authorsMore: (name: string, more: number) => `${name} 和另外 ${more} 位`,
-  roleSeparator: '：',
   unknownAuthor: '未提供',
   fieldInstalledVersion: '已安装版本',
   directory: '安装位置',
@@ -142,7 +141,6 @@ const zh = {
 
   version: (v: string) => `版本：${v}`,
   downloads: (total: string, month: string, week: string) => `累计 ${total}，30 天 ${month}，7 天 ${week}`,
-  listSeparator: '、',
 
   certified: '认证',
   newLabel: '新品',
@@ -315,7 +313,6 @@ export const en: typeof zh = {
   deprecated: (note: string) => `Deprecated on npm: ${note}`,
   authorLabel: 'Author',
   authorsMore: (name: string, more: number) => `${name} and ${more} more`,
-  roleSeparator: ': ',
   unknownAuthor: 'Not provided',
   fieldInstalledVersion: 'Installed version',
   directory: 'Installation location',
@@ -361,7 +358,6 @@ export const en: typeof zh = {
 
   version: (v: string) => `Version: ${v}`,
   downloads: (total: string, month: string, week: string) => `Total ${total}, 30d ${month}, 7d ${week}`,
-  listSeparator: ', ',
 
   certified: 'Certified',
   newLabel: 'New',

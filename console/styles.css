@@ -319,7 +319,7 @@
   .toolhead .badge { color: var(--ink-blue); border-color: color-mix(in srgb, var(--ink-blue) 45%, transparent); }
   .toolargs { margin-top: 6px; }
   .toolargs pre.mono { color: var(--ink-soft); font-size: 12px; }
-  .foldhead { color: var(--ink-dim); font-size: 12px; user-select: none; }
+  .foldhead { display: flex; align-items: center; gap: 4px; color: var(--ink-dim); font-size: 12px; user-select: none; }
   .foldhead:hover { color: var(--ink-soft); }
   .toolresult { margin-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--accent-2) 45%, transparent); padding-top: 8px; }
   .toolresult.pending { color: var(--ink-dim); font-size: 12px; }
@@ -443,6 +443,13 @@
   .has-icon { display: inline-flex; align-items: center; gap: 6px; }
   .has-icon > .icon { flex: none; width: 14px; height: 14px; }
   .btn.has-icon { justify-content: center; }
+  .inline-status.has-icon > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .step-report ul { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .step-report p { margin: 0; white-space: pre-line; }
+  .step-report li { display: flex; align-items: flex-start; gap: 6px; }
+  .step-report li > .icon { margin-top: 4px; }
+  .step-report .is-ok > .icon { color: var(--ok); }
+  .step-report .is-bad > .icon { color: var(--danger); }
   .chip.has-icon { gap: 4px; }
   .chip.has-icon > .icon { width: 12px; height: 12px; }
   .seg:hover:not(.active) { background: var(--hover); }
@@ -1714,7 +1721,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-library-entry[data-state=attached]{--world-state-color:var(--accent)}
 .world-library-entry[data-state=running]{--world-state-color:var(--chart-7)}
 .world-library-entry[data-state=inactive]{--world-ring:var(--line-strong)}
-.world-library-entry[data-state=pending]{--world-state-color:var(--warn)}
+:is(.world-library-entry[data-state=pending],.world-library-entry[data-state=offline]){--world-state-color:var(--warn)}
 .world-library-entry[data-state=failed]{--world-state-color:var(--danger)}
 .world-library-entry .world-avatar{outline:1.5px solid var(--world-ring);outline-offset:2px}
 @media(hover:hover){
@@ -1755,21 +1762,17 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-blade-identity h3>.world-name-update .icon{width:14px;height:14px;transform:scale(1.07)}
 .world-blade-identity h3>.world-name-update:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .world-blade-identity code{display:block;color:var(--ink-dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-/* 本体在别的设备上的 World:在哪台、连没连着 */
-.world-place{display:flex;align-items:center;gap:4px;min-width:0;margin-top:2px;font-size:12px;line-height:1.4;color:var(--ink-soft)}
-.world-place>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.world-place>.world-place-state{flex:none;margin-left:4px}
-.world-place .icon{flex:none;width:12px;height:12px}
-.world-place.is-offline{color:var(--warn)}
+.world-place{display:grid;flex:none;place-items:center;margin-left:4px;border-radius:var(--radius-sm);color:var(--ink-soft);cursor:default}
+/* 1px down: the screen sits above the middle of its box, and the name reads as one height with it */
+.world-place .icon{width:14px;height:14px;transform:translateY(1px)}
 .world-blade-signals{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;color:var(--ink-dim);font-size:12px}
 .world-signals{display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%}
 .world-signal{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--ink-soft)}
 .world-signal>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* State and lights line up with the middle of the name block (name and id), the row's top part. */
 .world-state{font-size:12px;line-height:1.5;font-weight:600;white-space:nowrap;color:var(--world-state-color,var(--ink-dim))}
-.world-state-problem{display:inline-flex;align-items:center;gap:4px;border:0;background:none;font-size:12px;font-weight:600;cursor:pointer}
-.world-state-problem .icon{width:14px;height:14px}
-.world-state-problem:hover span{text-decoration:underline;text-underline-offset:2px}
+.world-state[tabindex]{justify-self:start;cursor:default;border-radius:var(--radius-sm)}
+.world-state.is-warned{color:var(--warn)}
 .world-blade-actions{display:grid;grid-template-columns:repeat(3,30px) 38px;align-items:center;gap:4px;justify-content:end}
 .world-blade-actions>button{grid-column:var(--slot,auto)}
 .world-blade-actions .iobtn[aria-disabled=true]{opacity:.45;cursor:not-allowed}

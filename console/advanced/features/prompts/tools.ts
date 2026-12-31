@@ -3,7 +3,8 @@
  * revert, save, clearing the conversation, applying the prompt to it) and the variables of one template. Each page adds
  * its own buttons and lays the parts out.
  */
-import { noted } from '../../../base/ui/punctuation.ts';
+import { listed, noted } from '../../../base/ui/punctuation.ts';
+import { labelled } from '../../../base/ui/sheet.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
@@ -44,7 +45,7 @@ export async function savePrompt(ui: WebUi, doc: Pick<PromptDoc, 'key' | 'title'
 
 export interface PromptToolbar {
   el: HTMLElement;
-  say(text: string): void;
+  say(text: string, mark?: ConsoleIconName): void;
   /** Saves, unless the conversation is under way with the prompt. */
   save(): void;
   /** Sets which buttons work, from what the page reports. */
@@ -113,7 +114,7 @@ export function promptToolbar(deps: {
   }
   el.append(actions);
 
-  const say = (text: string): void => { status.textContent = text; };
+  const say = (text: string, mark?: ConsoleIconName): void => labelled(status, text, mark);
   const controls = (): void => {
     for (const button of actions.querySelectorAll<HTMLButtonElement>('button')) button.disabled = busy;
     save.disabled = revert.disabled = busy || deps.saving() || !deps.changed();
@@ -239,7 +240,7 @@ export function variableColumn(deps: {
     const used = new Set(references(text).map((r) => r.name));
     for (const [name, chip] of chips) chip.classList.toggle('varchip-unused', !used.has(name));
     const unknown = [...used].filter((name) => current(name)?.value === undefined);
-    warning.textContent = unknown.length ? S.warnUnknownVars(unknown.join(S.listSep)) : '';
+    warning.textContent = unknown.length ? S.warnUnknownVars(listed(...unknown)) : '';
   };
   /** Reads the values again, so a preview shows what they are now. */
   async function refresh(anchor: HTMLElement): Promise<void> {

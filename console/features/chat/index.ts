@@ -27,6 +27,7 @@ import type { Page, PageContext } from '../../base/page.ts';
 import { panelStreamRoute } from '../../base/protocol.ts';
 import { openStream } from '../../base/stream.ts';
 import { icon, type ConsoleIconName } from '../../base/ui/icons.ts';
+import { labelled } from '../../base/ui/sheet.ts';
 import { promptInput } from '../../base/ui/prompt-input.tsx';
 import { actionProblem } from '../../base/ui/problem.ts';
 import { S as UI } from '../../base/ui/strings.ts';
@@ -179,7 +180,8 @@ async function mount(ctx: PageContext): Promise<void> {
       return true;
     },
   });
-  const jump = ui.button(COMMON.jumpBottom, { size: 'sm' });
+  const jump = ui.button('', { size: 'sm' });
+  labelled(jump, COMMON.jumpBottom, 'arrow-down');
   jump.classList.add('chat-jump', 'hidden');
   dock.append(jump, queueBox, composer.el);
   view.append(top, scroll, dock);

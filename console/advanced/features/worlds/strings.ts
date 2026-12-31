@@ -70,7 +70,7 @@ const zh = {
   onDevice: (device: string) => `在“${device}”上`,
   /** 应用连着另一台机器上的 Core 时,装在那台机器上的 World */
   onCoreMachine: '在运行 Core 的那台机器上',
-  deviceOffline: '未连接',
+  stateOffline: '离线',
   offlineNote: (device: string) => `“${device}”连接后，才能使用这个 World 的工具和操作。`,
   uninstallOnDevice: (device: string) => `它装在“${device}”上，请在那台设备上卸载。`,
   takeOff: '从列表移除',
@@ -138,7 +138,7 @@ export const en: typeof zh = {
   importFailed: (msg: string) => `Failed to import groups: ${msg}`,
   onDevice: (device: string) => `On ${device}`,
   onCoreMachine: 'On the machine that runs the Core',
-  deviceOffline: 'not connected',
+  stateOffline: 'Offline',
   offlineNote: (device: string) => `This World's tools and actions work once ${device} connects.`,
   uninstallOnDevice: (device: string) => `Installed on ${device}; uninstall it there.`,
   takeOff: 'Remove from the list',

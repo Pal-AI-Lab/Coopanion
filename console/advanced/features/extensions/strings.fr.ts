@@ -80,7 +80,6 @@ export const S: Partial<typeof en> = {
   deprecated: (note: string) => `Obsolète sur npm : ${note}`,
   authorLabel: 'Auteur',
   authorsMore: (name: string, more: number) => `${name} et ${more} autre${more > 1 ? 's' : ''}`,
-  roleSeparator: ' : ',
   unknownAuthor: 'Non fourni',
   fieldInstalledVersion: 'Version installée',
   directory: "Emplacement d'installation",
@@ -123,7 +122,6 @@ export const S: Partial<typeof en> = {
 
   version: (v: string) => `Version : ${v}`,
   downloads: (total: string, month: string, week: string) => `Total ${total}, 30 j ${month}, 7 j ${week}`,
-  listSeparator: ', ',
   feedbackTags: 'Signaler les étiquettes',
   incompatible: 'Incompatible',
   certified: 'Certifiée',

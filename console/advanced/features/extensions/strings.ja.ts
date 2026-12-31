@@ -80,7 +80,6 @@ export const S: Partial<typeof en> = {
   deprecated: (note: string) => `npm で非推奨とされています：${note}`,
   authorLabel: '作成者',
   authorsMore: (name: string, more: number) => `${name} ほか ${more} 名`,
-  roleSeparator: '：',
   unknownAuthor: '未記載',
   fieldInstalledVersion: 'インストール済みのバージョン',
   directory: 'インストール先',
@@ -123,7 +122,6 @@ export const S: Partial<typeof en> = {
 
   version: (v: string) => `バージョン：${v}`,
   downloads: (total: string, month: string, week: string) => `累計 ${total}、30 日 ${month}、7 日 ${week}`,
-  listSeparator: '、',
   feedbackTags: 'タグを報告',
   incompatible: '非互換',
   certified: '認証済み',

@@ -52,9 +52,11 @@ export function dialogEnvironment(ui: WebUi): OverlayEnv { return overlays.get(u
  * Tells the user something with a single 知道了: a confirm with nothing to choose. A ui the console did not
  * make (a test double) falls back to its confirm.
  */
-export function notice(ui: WebUi, opts: { title: string; body?: string }): Promise<void> {
+export function notice(ui: WebUi, opts: { title: string; body?: string | HTMLElement }): Promise<void> {
   const env = overlays.get(ui);
-  return env ? noticeDialog(env, opts) : ui.confirm(opts).then(() => undefined);
+  if (env) return noticeDialog(env, opts);
+  const body = typeof opts.body === 'string' ? opts.body : opts.body?.textContent ?? undefined;
+  return ui.confirm({ title: opts.title, body }).then(() => undefined);
 }
 
 export function createConsoleUi(deps: ConsoleUiDeps): WebUi {

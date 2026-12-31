@@ -83,7 +83,7 @@ export const S: Partial<typeof en> = {
     `entrada ${prompt} / salida ${completion} / aciertos de caché ${hit}`,
 
   // timeline.ts
-  foldHead: (open: boolean, n: number) => `${open ? '▾' : '▸'} ${n} ${n === 1 ? 'carácter' : 'caracteres'}`,
+  foldHead: (n: number) => `${n} ${n === 1 ? 'carácter' : 'caracteres'}`,
   ordinalTitle: (index: number) => `Elemento n.º ${index} de la sesión`,
   userGlyphTitle: 'mensaje del usuario',
   empty: '(vacío)',

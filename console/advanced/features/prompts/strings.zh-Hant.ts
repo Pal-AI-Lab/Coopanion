@@ -45,7 +45,6 @@ export const S: Partial<typeof en> = {
   fillNow: '此刻填入',
   varEmpty: '（此刻為空，使用預設文案）',
   varUnreported: '未提供此變數，預留位置將原樣保留。',
-  listSep: '、',
   prefixEmpty: '系統提示詞現在是空的',
   loadFailed: (msg: string) => `載入失敗：${msg}`,
 

@@ -8,8 +8,8 @@
  * A hint has one of two forms in the same box: text alone (`title`), or a heading over an explanation (`explain`), which
  * may hold links; the pointer can then move into the box.
  *
- * On an element, `data-tip-side` (`above`, `right`) says where its hint goes, `data-tip-focus` shows it for the
- * keyboard's focus too, and `data-tip-now` does that and shows it without the wait.
+ * The keyboard's focus shows a hint too, and so does a tap on something a tap does nothing else to. On an element,
+ * `data-tip-side` (`above`, `right`) says where its hint goes, and `data-tip-now` shows it without the wait.
  */
 import { cssMs } from './motion-frames.js';
 import { placeNear } from './place.js';
@@ -23,6 +23,8 @@ export const LEAVE_MS = 150;
 const MAX_LINES = 10;
 /** How long a hint with links waits for the pointer to cross from its element into the box. */
 const CROSS_MS = 150;
+/** What a tap already does something to. */
+const PRESSED = 'a, button, input, select, textarea, summary, label, [role="button"]';
 const LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
 
 /** The headings and the texts with their links, by element; `data-tip` holds the plain text. */
@@ -31,12 +33,11 @@ const explained = new WeakMap();
 /** The text of an explanation with its links as plain words. */
 export const plainHint = (text) => text.replace(LINK, '$1');
 
-/** Gives `el` a hint of `text` under `heading` ('' for none), for the keyboard's focus too. `[words](https://…)` in the text becomes a link. */
+/** Gives `el` a hint of `text` under `heading` ('' for none). `[words](https://…)` in the text becomes a link. */
 export function explain(el, heading, text) {
   const plain = plainHint(text);
   el.removeAttribute('title');
   el.dataset.tip = plain;
-  el.dataset.tipFocus = '';
   el.setAttribute('aria-description', plain);
   explained.set(el, { heading, text });
 }
@@ -200,9 +201,14 @@ export function mountHints(doc, { autoClose = false, cutText = false, className 
   doc.addEventListener('focusin', (e) => {
     if (pressing || !e.target.closest) return;
     const hint = find(e.target);
-    if (hint?.now || (hint?.el.hasAttribute('data-tip-focus') && hint.el === e.target)) enter({ ...hint, focus: true });
+    if (hint?.now || (hint?.el === e.target && e.target.matches(':focus-visible'))) enter({ ...hint, focus: true });
   }, { signal });
   doc.addEventListener('focusout', () => { if (current?.focus) hide(true); }, { signal });
+  doc.addEventListener('click', (e) => {
+    if (e.pointerType !== 'touch' || !e.target.closest || box.contains(e.target) || e.target.closest(PRESSED)) return;
+    const hint = find(e.target);
+    if (hint?.text) enter({ ...hint, now: true });
+  }, { signal });
   // the page changed and took the element away: no pointerout comes from it
   win.addEventListener('hashchange', () => hide(false), { signal });
   for (const type of ['keydown', 'scroll']) doc.addEventListener(type, () => hide(false), { capture: true, passive: true, signal });

@@ -8,6 +8,7 @@
  */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
+import { labelled } from '../../../base/ui/sheet.ts';
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { fold } from '../../../base/motion.ts';
@@ -123,8 +124,9 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
   const activity = ui.h('div', 'tlthink hidden');
   const activityText = ui.h('span');
   activity.append(ui.h('span', 'pulse'), activityText);
-  const jump = ui.button(COMMON.jumpBottom, { size: 'sm' });
-  jump.className = 'btn sm tljump hidden';
+  const jump = ui.button('', { size: 'sm' });
+  labelled(jump, COMMON.jumpBottom, 'arrow-down');
+  jump.classList.add('tljump', 'hidden');
   const end = stayBottom(scroll, signal, { jump });
   el.append(scroll, activity, jump);
 
@@ -195,9 +197,8 @@ export function createTimeline(deps: TimelineDeps): TimelineView {
       plain.append(pre);
       return plain;
     }
-    const { head, box } = foldCard('foldhead', pre, false);
-    head.textContent = S.foldHead(false, content.length);
-    box.addEventListener('toggle', () => { head.textContent = S.foldHead(box.open, content.length); }, { signal });
+    const { head, box, chev } = foldCard('foldhead', pre, false);
+    head.append(chev, S.foldHead(content.length));
     return box;
   };
 

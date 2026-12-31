@@ -7,7 +7,7 @@ export const S: Partial<typeof en> = {
   colorAria: (label: string) => `Color de ${label}`,
   shade: 'Saturación y brillo',
   hue: 'Tono',
-  previewing: '● Vista previa, aún sin guardar',
+  previewing: 'Vista previa, aún sin guardar',
   resetPreview: 'Descartar vista previa',
   deleteTitle: (name: string) => `¿Eliminar “${name}”?`,
   deleteBody: 'Se eliminarán sus colores claros y oscuros. No se puede deshacer.',

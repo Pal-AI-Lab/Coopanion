@@ -59,7 +59,7 @@ export const S: Partial<typeof en> = {
   importFailed: (msg: string) => `No se pudieron importar los grupos: ${msg}`,
   onDevice: (device: string) => `En ${device}`,
   onCoreMachine: 'En la máquina del Core',
-  deviceOffline: 'sin conexión',
+  stateOffline: 'Sin conexión',
   offlineNote: (device: string) => `Las herramientas y acciones de este World funcionarán cuando ${device} se conecte.`,
   uninstallOnDevice: (device: string) => `Está instalado en ${device}; desinstálalo en ese dispositivo.`,
   takeOff: 'Quitar de la lista',

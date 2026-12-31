@@ -495,7 +495,7 @@ describe('installation feedback', () => {
     const page = await detail(root);
     const fact = label => [...page.querySelectorAll('.extension-fact')].find(cell => cell.querySelector('.extension-fact-label').textContent === label);
     expect(fact('作者').querySelector('.extension-fact-value').textContent).toBe('someone');
-    expect(fact('作者').querySelector('.extension-fact-sub').textContent).toBe('other、third');
+    expect(fact('作者').querySelector('.extension-fact-sub').textContent).toBe('other, third');
     // Excluding Linux leaves Windows and macOS, as marks instead of words.
     expect([...fact('平台').querySelectorAll('.extension-fact-platform')].map(mark => mark.getAttribute('aria-label'))).toEqual(['Windows', 'macOS']);
     expect(fact('平台').querySelector('.extension-fact-value').textContent).toBe('');
@@ -764,7 +764,7 @@ describe('restart', () => {
     expect(calls.some(c => c.url === '/api/run/lifecycle')).toBe(true);
     const dialog = document.querySelector('.modal');
     expect(dialog.textContent).toContain(extensionStrings.doneRestartSupervised);
-    expect(dialog.textContent).toContain('✗ 外部直播平台：需手动结束');
+    expect([...dialog.querySelectorAll('.step-report li')].map(step => [step.className, step.textContent])).toEqual([['is-bad has-icon', '外部直播平台：需手动结束']]);
     expect(dialog.querySelectorAll('button')).toHaveLength(1);
     expect(document.querySelector('.extension-problem:not(.hidden)')).toBeNull();
     expect(root.querySelector('.extension-restart').disabled).toBe(true);
@@ -1453,8 +1453,8 @@ describe('World library and catalog', () => {
     button(root, '我的 World').click(); await vi.waitFor(() => expect(root.querySelector('.world-workspace').dataset.view).toBe('mine'));
     const row = root.querySelector('.world-blade[data-world="alpha"]');
     expect(row.dataset.state).toBe('attached');
-    row.querySelector('.world-state-problem').click(); await flush();
-    expect(document.querySelector('.extension-problem:not(.hidden)').textContent).toContain('Environment file missing');
+    expect(row.querySelector('.world-state').textContent).toBe('已启用');
+    expect(row.querySelector('.world-state').title).toContain('Environment file missing');
   });
   it.each(['active', 'unavailable'])('does not uninstall when the confirmation-time status becomes %s', async status => {
     const list = structuredClone(LIST), over = { list };
@@ -1490,7 +1490,7 @@ describe('World library and catalog', () => {
     const worlds = [{ id: 'alpha', status: 'active', visible: true, tools: ['read'], lamps: [{ label: 'Link', state: 'online', hint: '2 clients' }] }];
     const { root } = await openWorlds({ worlds }, { worlds: true, worldVisibility: true, worldActivation: true });
     const row = root.querySelector('.world-blade');
-    expect(row.textContent).toContain('Link：2 clients');
+    expect(row.textContent).toContain('Link: 2 clients');
     expect(row.querySelector('.world-modes')).toBeNull();
     row.querySelector('[aria-label="停用 World"]').click(); await flush();
     expect(calls.some(call => call.url === '/api/worlds/activation')).toBe(false);
@@ -2280,7 +2280,8 @@ describe('World library and catalog', () => {
       const { root, ctx } = await openWorlds({ list: { extensions: [] }, worlds: [HANDSET], linked: [linked()] }, LINKED);
       await go(ctx);
       const row = rowOf(root);
-      expect(row.querySelector('.world-place').textContent).toBe(worldStrings.onDevice('客厅的平板'));
+      const place = row.querySelector('.world-blade-identity h3 > .world-name + .world-place');
+      expect([place.textContent, place.title]).toEqual(['', worldStrings.onDevice('客厅的平板')]);
       expect(root.querySelector('.world-library-item img').getAttribute('src')).toBe('/api/link/worlds/handset/icon?v=0.4.0');
       for (const slot of ['visibility', 'power']) expect(row.querySelector(`[data-slot="${slot}"]`).hasAttribute('aria-disabled')).toBe(false);
       const remove = row.querySelector('.iobtn-remove');
@@ -2299,7 +2300,7 @@ describe('World library and catalog', () => {
       await go(ctx);
       expect(rowOf(root).querySelector('.world-place')).toBeNull();
       expect(rowOf(root).querySelector('.iobtn-remove').getAttribute('aria-disabled')).not.toBe('true');
-      expect(root.querySelector('.world-blade[data-world="far"] .world-place').textContent).toBe(worldStrings.onCoreMachine);
+      expect(root.querySelector('.world-blade[data-world="far"] .world-place').title).toBe(worldStrings.onCoreMachine);
     });
 
     it('treats the desktop pet, which the app runs beside Core, as part of the app', async () => {
@@ -2316,9 +2317,9 @@ describe('World library and catalog', () => {
       const over = { list: { extensions: [] }, worlds, linked: [linked({ connected: false })], takeOffStatus: 500, onTakeOff: () => { worlds.length = 0; over.linked = []; } };
       const { root, ctx } = await openWorlds(over, LINKED);
       await go(ctx);
-      const place = rowOf(root).querySelector('.world-place');
-      expect(place.textContent).toContain(worldStrings.deviceOffline);
-      expect(place.title).toBe(worldStrings.offlineNote('客厅的平板'));
+      const row = rowOf(root), state = row.querySelector('.world-state');
+      expect(row.dataset.state).toBe('offline');
+      expect([state.textContent, state.title]).toEqual([worldStrings.stateOffline, worldStrings.offlineNote('客厅的平板')]);
       const takeOff = async () => {
         rowOf(root).querySelector('.iobtn-remove').click(); await flush();
         expect(document.querySelector('.confirm-card').textContent).toContain(worldStrings.takeOffBody('客厅的平板'));
@@ -2559,14 +2560,18 @@ describe('World library and catalog', () => {
     expect(problem.textContent).toContain('World 启动失败');
     expect(root.querySelector('.world-list-feedback').textContent).toBe('');
   });
-  it('keeps a load failure to its state and opens the reason in the error popover', async () => {
+  it('keeps a load failure to its state, with the reason on hover, and a click on it goes nowhere', async () => {
     const { root, ctx } = await openWorlds();
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     const row = [...root.querySelectorAll('.world-blade')].find(item => item.dataset.key === 'beta-mod');
     expect(row.querySelector('.world-blade-note')).toBeNull();
-    row.querySelector('.world-state-problem').click();
-    const problem = [...document.querySelectorAll('.extension-problem')].find(el => !el.classList.contains('hidden'));
-    expect(problem.textContent).toContain('默认导出不是 WorldDefinition');
+    const state = row.querySelector('.world-state');
+    expect(state.textContent).toBe(extensionStrings.stateFailed);
+    expect(state.title).toContain('默认导出不是 WorldDefinition');
+    const before = window.location.hash;
+    state.click(); await flush();
+    expect(window.location.hash).toBe(before);
+    expect(document.querySelector('.extension-problem:not(.hidden)')).toBeNull();
   });
   it("opens extension info from a World's name", async () => {
     const { root, ctx } = await openWorlds();
@@ -2814,21 +2819,16 @@ describe('feedback across re-renders and background reads', () => {
     expect(visibleProblem()?.textContent).toContain(extensionStrings.removeInUse);
     expect(calls.some(call => call.url === '/api/extensions/uninstall')).toBe(false);
   });
-  it("keeps a failed World's reason open across a re-render and closes it once the World loads", async () => {
+  it("drops a failed World's reason once the World loads", async () => {
     const list = structuredClone(LIST);
-    stub({ list, updates: { updates: [{ name: 'alpha-mod', installedVersion: '1.0.0', latestVersion: '1.1.0', problems: [] }], errors: [] } });
-    const release = hold('/api/extensions/updates');
+    stub({ list });
     const { root } = mount(); await flush(); await toMine(root);
-    root.querySelector('.world-blade[data-key="beta-mod"] .world-state-problem').click();
-    expect(visibleProblem()?.textContent).toContain('默认导出不是 WorldDefinition');
-    release(); await flush(100);
-    expect(root.querySelector('.world-name-update')).not.toBeNull();
-    expect(visibleProblem()?.textContent).toContain('默认导出不是 WorldDefinition');
+    const state = () => root.querySelector('.world-blade[data-key="beta-mod"] .world-state');
+    expect(state().title).toContain('默认导出不是 WorldDefinition');
     // The extension list reloads with the package loaded.
     Object.assign(list.extensions[1], { state: 'loaded', loaded: true, reason: undefined });
     refresh(root).click(); await flush(100);
-    expect(root.querySelector('.world-blade[data-key="beta-mod"] .world-state-problem')).toBeNull();
-    expect(visibleProblem()).toBeNull();
+    expect(state().title).toBe('');
   });
   it('restores positions after a reload when the World list answers before the extension list', async () => {
     const key = `coopanion.world-layout:${window.location.origin}`;

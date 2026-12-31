@@ -7,7 +7,7 @@ export const S: Partial<typeof en> = {
   colorAria: (label: string) => `${label} 색`,
   shade: '채도와 명도',
   hue: '색조',
-  previewing: '● 미리 보는 중, 아직 저장 안 됨',
+  previewing: '미리 보는 중, 아직 저장 안 됨',
   resetPreview: '미리 보기 취소',
   deleteTitle: (name: string) => `"${name}"을(를) 삭제할까요?`,
   deleteBody: '밝은 색과 어두운 색이 모두 삭제되며 되돌릴 수 없습니다.',
