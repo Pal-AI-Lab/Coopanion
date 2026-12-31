@@ -25,9 +25,8 @@ export const S: Partial<typeof en> = {
   categoryEmpty: 'Ainda não há extensões nesta categoria.',
   categoryAll: 'Ver todas as extensões desta categoria',
   fallbackHero: {
-    eyebrow: "Extensões",
     title: "Ensine algo novo ao Coo",
-    subtitle: "As extensões da comunidade estão aqui, e a sua também pode ganhar destaque.",
+    subtitle: "Extensões da comunidade estão aqui; a sua também pode brilhar.",
     article: [
       { kind: 'lede', text: "O mercado de extensões do Cortico reúne as extensões do Cortico publicadas no npm: os Worlds levam o Coo para apps de conversa, jogos e transmissões ao vivo, e os provedores deixam o Coo usar outros modelos. O mercado sincroniza a cada meia hora; é só instalar." },
       { kind: 'h', text: "De onde vem o conteúdo da página Descobrir" },

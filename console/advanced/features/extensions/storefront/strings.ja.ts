@@ -25,9 +25,8 @@ export const S: Partial<typeof en> = {
   categoryEmpty: 'このカテゴリにはまだ拡張がありません。',
   categoryAll: 'このカテゴリの拡張をすべて見る',
   fallbackHero: {
-    eyebrow: "Cortico 拡張マーケット",
     title: "Coo に新しいことを教えよう",
-    subtitle: "コミュニティが作った拡張はここに集まっています。あなたの拡張もトップや記事に載せられます。",
+    subtitle: "コミュニティの拡張がここに。あなたの拡張も載せられます。",
     article: [
       { kind: 'lede', text: "Cortico 拡張マーケットには npm で公開された Cortico 拡張が並びます。World は Coo をチャットアプリやゲーム、配信に連れていき、プロバイダーは Coo が使うモデルを切り替えます。マーケットは 30 分ごとに同期され、インストールするだけで使えます。" },
       { kind: 'h', text: "「見つける」ページの中身" },

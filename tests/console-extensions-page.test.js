@@ -1606,6 +1606,8 @@ describe('World library and catalog', () => {
     ctx.router.navigate(['world'], { view: 'market' }); await hash();
     expect(root.querySelectorAll('.sf-hero')).toHaveLength(1);
     expect(root.querySelector('.sf-hero-title').textContent).toBe('让 Coo 学会新本事');
+    // The same eyebrow as the index's copy of the guide, which the layout marks `guide`.
+    expect(root.querySelector('.sf-hero-eyebrow').textContent).toBe('指南');
     expect(root.querySelector('.sf-hero-dots')).toBe(null);
     root.querySelector('.sf-hero-open[data-story="_market-guide"]').click(); await hash();
     const reader = root.querySelector('.sf-story-reader');

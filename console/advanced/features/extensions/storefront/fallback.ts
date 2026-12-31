@@ -21,7 +21,7 @@ const AUTHOR = { name: 'Pal AI Lab', avatar };
 export function fallbackHero(): HeroEntry {
   const text = S.fallbackHero;
   return {
-    id: FALLBACK_HERO_ID, author: AUTHOR, kind: 'story', label: text.eyebrow, title: text.title, subtitle: text.subtitle, poster: cover, posterColors: COVER_COLORS,
+    id: FALLBACK_HERO_ID, author: AUTHOR, kind: 'story', label: S.eyebrows.guide, title: text.title, subtitle: text.subtitle, poster: cover, posterColors: COVER_COLORS,
     article: text.article.map(block => fromSimple(block.kind === 'image' && IMAGES[block.src] ? { ...block, ...IMAGES[block.src] } : block)),
   };
 }

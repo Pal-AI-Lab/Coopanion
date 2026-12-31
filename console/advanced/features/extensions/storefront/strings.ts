@@ -36,7 +36,6 @@ const zh = {
   categoryAll: '查看这个类别的全部扩展',
   /** 没有开发者头图在上时(包括断网)发现页顶上的那张，随客户端内置；配图的 `src` 由 fallback.ts 换成内置图片 */
   fallbackHero: {
-    eyebrow: 'Cortico 扩展市场',
     title: '让 Coo 学会新本事',
     subtitle: '社区写的扩展都在这里。你的扩展也可以上头图和文章。',
     article: [
@@ -88,9 +87,8 @@ export const en: typeof zh = {
   categoryEmpty: 'No extensions in this category yet.',
   categoryAll: 'See all extensions in this category',
   fallbackHero: {
-    eyebrow: 'Extension market',
     title: 'Teach Coo something new',
-    subtitle: 'Extensions from the community live here, and yours can take the spotlight too.',
+    subtitle: 'Community extensions live here, and yours can be featured too.',
     article: [
       { kind: 'lede', text: 'The Cortico extension market lists the Cortico extensions published on npm: Worlds bring Coo into chat apps, games and live streams, and providers let Coo use different models. The market syncs every half hour; install and go.' },
       { kind: 'h', text: 'Where the Discover page comes from' },

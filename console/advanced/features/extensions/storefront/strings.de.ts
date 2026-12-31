@@ -25,9 +25,8 @@ export const S: Partial<typeof en> = {
   categoryEmpty: 'Noch keine Erweiterungen in dieser Kategorie.',
   categoryAll: 'Alle Erweiterungen dieser Kategorie ansehen',
   fallbackHero: {
-    eyebrow: "Erweiterungen",
     title: "Bring Coo etwas Neues bei",
-    subtitle: "Hier findest du die Erweiterungen der Community – und deine kann auch ins Rampenlicht.",
+    subtitle: "Erweiterungen der Community – auch deine kann hier glänzen.",
     article: [
       { kind: 'lede', text: "Der Cortico-Erweiterungsmarkt listet die auf npm veröffentlichten Cortico-Erweiterungen: Worlds bringen Coo in Chat-Apps, Spiele und Livestreams, Anbieter lassen Coo andere Modelle nutzen. Der Markt wird jede halbe Stunde abgeglichen; installieren und loslegen." },
       { kind: 'h', text: "Woher die Inhalte auf „Entdecken“ kommen" },

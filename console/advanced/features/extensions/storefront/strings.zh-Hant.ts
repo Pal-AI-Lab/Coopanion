@@ -25,7 +25,6 @@ export const S: Partial<typeof en> = {
   categoryEmpty: '這個類別暫時沒有擴充。',
   categoryAll: '查看這個類別的全部擴充',
   fallbackHero: {
-    eyebrow: "Cortico 擴充市場",
     title: "讓 Coo 學會新本事",
     subtitle: "社群寫的擴充都在這裡。你的擴充也可以上頭圖和文章。",
     article: [

@@ -25,9 +25,8 @@ export const S: Partial<typeof en> = {
   categoryEmpty: '이 카테고리에는 아직 확장이 없습니다.',
   categoryAll: '이 카테고리의 확장 모두 보기',
   fallbackHero: {
-    eyebrow: "Cortico 확장 마켓",
     title: "Coo에게 새로운 재주를 가르쳐 보세요",
-    subtitle: "커뮤니티가 만든 확장이 모두 여기 있어요. 내 확장도 헤드라인과 글에 실릴 수 있어요.",
+    subtitle: "커뮤니티 확장이 여기 있어요. 내 확장도 실릴 수 있어요.",
     article: [
       { kind: 'lede', text: "Cortico 확장 마켓에는 npm에 게시된 Cortico 확장이 모여 있습니다. World는 Coo를 채팅 앱, 게임, 라이브 방송으로 데려가고, 공급자는 Coo가 쓰는 모델을 바꿔 줍니다. 마켓은 30분마다 동기화되며 설치만 하면 바로 쓸 수 있습니다." },
       { kind: 'h', text: "「둘러보기」 페이지의 내용은 어디서 오나요" },
