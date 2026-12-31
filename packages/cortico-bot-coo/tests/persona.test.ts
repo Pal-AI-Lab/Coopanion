@@ -176,6 +176,15 @@ describe('arranging the partner notes', () => {
   });
 });
 
+describe('the notice of a World coming and going', () => {
+  it('tells a lost connection and its return apart from a restart, with what was missed', () => {
+    const say = (event: object) => (persona().p as unknown as { worldLifecycleNotice(event: object): string }).worldLifecycleNotice({ worldId: 'phone', label: 'Phone', ...event });
+    expect(say({ kind: 'disconnected' })).toBe('[system] The World "Phone" is disconnected; its tools fail until it is back.');
+    expect(say({ kind: 'reconnected', replayed: 0, dropped: 0 })).toBe('[system] The World "Phone" is connected again.');
+    expect(say({ kind: 'reconnected', replayed: 1, dropped: 2 })).toBe('[system] The World "Phone" is connected again; 1 event from the time apart follows; 2 more could not be kept.');
+  });
+});
+
 describe('the delivery line', () => {
   it('dates every batch, spanning the earliest to the latest event whatever the delivery order', () => {
     const at = (ts: string) => ({ ts }) as never;

@@ -347,6 +347,14 @@ ${super.partnerDoc() || `(${PARTNER_FILE} is empty.)`}`;
   protected override worldLifecycleNotice(event: WorldLifecycleEvent): string {
     if (event.kind === 'start-failed') return `[system] The World "${event.label}" failed to start and is not running this time: ${event.reason}`;
     if (event.kind === 'failed') return `[system] The World "${event.label}" hit an error while running and was turned off; it is not running this time: ${event.reason}`;
+    if (event.kind === 'disconnected') return `[system] The World "${event.label}" is disconnected; its tools fail until it is back.`;
+    if (event.kind === 'reconnected') {
+      const missed = [
+        event.replayed ? `${event.replayed} event${event.replayed === 1 ? '' : 's'} from the time apart ${event.replayed === 1 ? 'follows' : 'follow'}` : '',
+        event.dropped ? `${event.dropped} more could not be kept` : '',
+      ].filter(Boolean).join('; ');
+      return `[system] The World "${event.label}" is connected again${missed ? `; ${missed}` : ''}.`;
+    }
     const what = event.kind === 'visibility'
       ? (event.visible ? 'is visible to you again' : 'is hidden from you; its events no longer reach you')
       : event.kind === 'mounted' ? 'is on' : event.kind === 'unmounted' ? 'is off' : 'restarted';
