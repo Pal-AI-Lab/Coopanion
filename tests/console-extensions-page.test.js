@@ -1609,7 +1609,7 @@ describe('World library and catalog', () => {
     // The same eyebrow as the index's copy of the guide, which the layout marks `guide`.
     expect(root.querySelector('.sf-hero-eyebrow').textContent).toBe('指南');
     expect(root.querySelector('.sf-hero-dots')).toBe(null);
-    root.querySelector('.sf-hero-open[data-story="_market-guide"]').click(); await hash();
+    root.querySelector('.sf-hero-open[data-story="market-guide"]').click(); await hash();
     const reader = root.querySelector('.sf-story-reader');
     expect(reader.hidden).toBe(false);
     expect(reader.querySelector('.sf-article-app').textContent).toBe('Pal AI Lab');
@@ -1621,6 +1621,17 @@ describe('World library and catalog', () => {
     expect(link.getAttribute('href')).toBe('https://github.com/Pal-AI-Lab/cortico-extensions/blob/main/editorial/README.md');
     expect(link.target).toBe('_blank');
     expect(link.parentElement.textContent).toBe('格式、尺寸和审稿标准见投稿指南。');
+  });
+  it('opens the downloaded guide under the fallback hero\'s id while the index has it', async () => {
+    const hits = [{ ...HITS.hits[0], name: 'cortico-world-bottle', displayName: '漂流瓶', description: '匿名信箱' }];
+    const guide = { id: 'market-guide', author: { name: 'Pal AI Lab' }, kind: 'story', eyebrow: 'guide', title: '下载来的指南', subtitle: '索引仓里的那篇', poster: '/api/extensions/market-file?path=a%2F4444444444444444.webp', article: [{ kind: 'lede', runs: [{ text: '在线时读到的是这篇。' }] }] };
+    const { root, ctx } = await openWorlds({ hits: { hits, index: { tags: {} } }, feed: { ...FEED, heroes: [guide] } });
+    const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
+    ctx.router.navigate(['world'], { view: 'market', story: 'market-guide' }); await hash();
+    const reader = root.querySelector('.sf-story-reader');
+    expect(reader.hidden).toBe(false);
+    expect(reader.querySelector('.sf-article-title').textContent).toBe('下载来的指南');
+    expect(reader.querySelector('.sf-article-lede').textContent).toBe('在线时读到的是这篇。');
   });
   it('opens the fallback hero article from the address at once while the market list is still on its way (offline, waiting for the timeout)', async () => {
     stub(); const original = globalThis.fetch;
@@ -1634,7 +1645,7 @@ describe('World library and catalog', () => {
     const { root } = context;
     const hash = async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); await flush(); };
     // 地址里已经带着这篇(从历史记录退回来、重新打开页面),列表还在路上
-    context.ctx.router.navigate(['world'], { view: 'market', story: '_market-guide' }); await hash();
+    context.ctx.router.navigate(['world'], { view: 'market', story: 'market-guide' }); await hash();
     const reader = root.querySelector('.sf-story-reader');
     expect(reader.hidden).toBe(false);
     expect(reader.querySelector('.sf-article-app').textContent).toBe('Pal AI Lab');

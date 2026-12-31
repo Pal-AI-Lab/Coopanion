@@ -8,8 +8,11 @@ import submit from './assets/coo-submit.webp';
 import { fromSimple, type HeroEntry } from './editorial.ts';
 import { S } from './strings.ts';
 
-/** 兜底头图的稿子 id;路由里的 `story=` 用它。索引仓里 `_` 开头的目录不发布，不会和投稿撞名。 */
-export const FALLBACK_HERO_ID = '_market-guide';
+/**
+ * 兜底头图的稿子 id,和索引仓里同一篇稿子(editorial/posts/market-guide/)一样：在线时打开的是下载的那篇，断网或那篇下架时
+ * 同一个 `story=` 地址打开这份。索引仓的 KEPT_POSTS 不让删、不让改名这个目录；两份的文字与图片要一起改。
+ */
+export const FALLBACK_HERO_ID = 'market-guide';
 const IMAGES: Record<string, { src: string; color: string }> = { 'coo-submit': { src: submit, color: '#425a50' } };
 /** 封面的 2×2 底色,和发布时给稿子算的一样(scripts/publish.mjs 的 tone) */
 const COVER_COLORS = ['#446a59', '#425e57', '#0e243d', '#2b5a58'];
