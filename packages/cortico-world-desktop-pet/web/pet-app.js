@@ -2719,6 +2719,7 @@ document.addEventListener('pointermove', (e) => {
   cursor.at = p;
   // a move carries the buttons that are really down: a press whose release was missed ends here
   if (pressing && e.buttons === 0) pressing = false;
+  if (menuPress !== null && !(e.buttons & 2)) menuPress = null;
   // while the window moves to another display, moves may come in either display's coordinates; the drag shifts over once it has moved
   if (!shifting) body?.pointer('move', { ...p, t: e.timeStamp });
   const hit = !overBar(p) && !!body?.hit(p), ui = !!overUi(e);
@@ -2729,7 +2730,7 @@ document.addEventListener('pointermove', (e) => {
     diag.type = e.pointerType;
     if (!first) logPointer('type', 'move');
   }
-  setInteractive(rendering() && (pressing || barHeld || sliding() || hit || ui), 'move');
+  setInteractive(rendering() && (pressing || menuPress || barHeld || sliding() || hit || ui), 'move');
   followDrag(p);
 });
 /**
@@ -2758,10 +2759,15 @@ host?.onCursor?.((p) => {
   const el = document.elementFromPoint(p.x, p.y);
   const hit = !overBar(p) && !!body?.hit(p), ui = !!el?.closest?.(UI_SELECTOR);
   diag.poll = { at: performance.now(), x: p.x, y: p.y, hit, ui };
-  setInteractive(rendering() && (pressing || barHeld || sliding() || hit || ui), 'poll');
+  setInteractive(rendering() && (pressing || menuPress || barHeld || sliding() || hit || ui), 'poll');
 });
 /** A press that began on the body and has not been let go of: the window keeps the mouse meanwhile. */
 let pressing = false;
+/**
+ * Whether the right button went down on the body; null while no right press is under way. The menu opens on the release
+ * and goes by the press, since a walking body may have left the pointer by then: the window keeps the mouse meanwhile.
+ */
+let menuPress = null;
 /** The typing box's scrollbar thumb is held (openInput): the window keeps the mouse meanwhile. */
 let barHeld = false;
 stage.addEventListener('pointerdown', (e) => {
@@ -2843,9 +2849,13 @@ document.addEventListener('pointerleave', () => { cursor.at = null; body?.pointe
 stage.addEventListener('dblclick', (e) => { if (prefs.doubleClickChat && body?.hit({ x: e.clientX, y: e.clientY })) openInput(); });
 document.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  if (body?.hit({ x: e.clientX, y: e.clientY })) openMenu();
+  // the menu key and a long touch come without a right press
+  const hit = menuPress ?? !!body?.hit({ x: e.clientX, y: e.clientY });
+  menuPress = null;
+  if (hit) openMenu();
 });
 document.addEventListener('pointerdown', (e) => {
+  menuPress = e.button === 2 ? !!body?.hit({ x: e.clientX, y: e.clientY }) : null;
   if (!e.target.closest('.menu, .wheel')) closeMenu();
   if (!e.target.closest(`.head-slider, ${SLIDER_BUTTONS}`)) pinSlider(null);
 }, { capture: true });
