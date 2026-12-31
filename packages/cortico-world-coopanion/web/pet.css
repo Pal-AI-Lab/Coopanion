@@ -296,7 +296,8 @@ body.desk .floor{display:none}
 .b-imgs[hidden], .b-note[hidden], .b-limit[hidden]{display:none}
 .b-img{position:relative; flex:none; width:calc(44px * var(--bubble-size, 1)); height:calc(44px * var(--bubble-size, 1)); border-radius:var(--radius-md); overflow:hidden; border:1px solid var(--line); background:var(--bg)}
 .b-img img{display:block; width:100%; height:100%; object-fit:cover}
-.b-img button{position:absolute; top:2px; right:2px; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:rgba(0,0,0,.55); color:#fff; font-size:13px; line-height:1.5; cursor:pointer}
+.b-img button{position:absolute; top:2px; right:2px; width:18px; height:18px; padding:0; border:0; border-radius:50%; display:grid; place-items:center; background:rgba(0,0,0,.55); color:#fff; cursor:pointer}
+.b-img button svg{width:10px; height:10px}
 .b-note{margin-top:6px}
 /* an app's conversation: one step per bubble, with the answer's controls under Coo's line */
 .d-mark{color:var(--skin-eye); font-weight:700}
@@ -319,6 +320,8 @@ body.desk .floor{display:none}
 .d-pill:hover{border-color:var(--skin-ink)}
 .d-pill.primary{background:var(--skin-ink); border-color:var(--skin-ink); color:var(--surface); font-weight:600}
 .d-pill.primary:hover{background:var(--skin-eye); border-color:var(--skin-eye)}
+.d-pill.tick{padding:8px}
+.d-pill.tick svg{display:block; width:1.15em; height:1.15em}
 .d-pill.swap:not(:hover):not(:focus-visible) .d-pill-hover, .d-pill.swap:is(:hover, :focus-visible) .d-pill-rest{display:none}
 .d-pill.chosen{animation:bump var(--motion-slow) var(--motion-pop)}
 /* a short swell: `--bump` is the largest scale */

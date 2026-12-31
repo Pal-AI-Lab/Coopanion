@@ -1151,7 +1151,9 @@ function showDialogInput(it) {
       const mark = `<b>${ICONS[h.icon] ?? ''}${esc(h.mark)}</b>`;
       row.insertAdjacentHTML('beforeend', `<span class="d-hint">${at < 0 ? esc(h.text) : esc(h.text.slice(0, at)) + mark + esc(h.text.slice(at + h.mark.length))}</span>`);
     }
-    row.appendChild(pill(input.confirm, true, () => settleDialog(it, { index: it.value ?? 0 })));
+    const ok = pill(input.confirm ?? '', true, () => settleDialog(it, { index: it.value ?? 0 }));
+    if (!input.confirm) { ok.classList.add('tick'); ok.innerHTML = ICONS.check; ok.setAttribute('aria-label', t('import.ok')); }
+    row.appendChild(ok);
     body.appendChild(row);
     pick(start, false);
   } else if (input.kind === 'pick') {
@@ -1422,7 +1424,7 @@ function openInput() {
     tray.replaceChildren(...it.images.map((img) => {
       const cell = document.createElement('span');
       cell.className = 'b-img';
-      cell.innerHTML = `<img alt="" src="data:${esc(img.mime)};base64,${img.base64}"><button type="button" aria-label="${esc(t('bubble.removeImage'))}" title="${esc(t('bubble.removeImage'))}">×</button>`;
+      cell.innerHTML = `<img alt="" src="data:${esc(img.mime)};base64,${img.base64}"><button type="button" aria-label="${esc(t('bubble.removeImage'))}" title="${esc(t('bubble.removeImage'))}">${ICONS.close}</button>`;
       cell.querySelector('button').addEventListener('click', () => { it.images.splice(it.images.indexOf(img), 1); say(''); draw(); input.focus(); });
       return cell;
     }));

@@ -84,10 +84,10 @@ const trimEnd = (text: string) => text.replace(/[\s.!?。．！？]+$/, '');
 /** Steps, for the dots at the top of the bubble: the language page (step 0) and the seven numbered ones. */
 const STEPS = 8;
 /**
- * The language page's words: Coo's call in no language, before any line in the language picked, and a check
- * button. Not in i18n/, since they never follow the app language.
+ * The language page's words: Coo's call in no language, before any line in the language picked; its button is a
+ * tick. Not in i18n/, since it never follows the app language.
  */
-const LANGUAGE_PAGE = { ask: 'Coo! Coo...?', ok: '✓' };
+const LANGUAGE_CALL = 'Coo! Coo...?';
 /** Each language's card says hello in it. */
 const GREETINGS: Readonly<Record<Language, string>> = {
   zh: '你好！', 'zh-Hant': '哈囉！', en: 'Hello!', ja: 'こんにちは！', ko: '안녕하세요!', fr: 'Bonjour !',
@@ -416,8 +416,8 @@ export async function runGuide(deps: GuideDeps): Promise<void> {
       async () => {
         const current = deps.language();
         const l = await step(0, 'language', {
-          text: LANGUAGE_PAGE.ask, marks: [LANGUAGE_PAGE.ask], actions: ['happy'],
-          input: { kind: 'choices', confirm: LANGUAGE_PAGE.ok, value: LANGUAGES.indexOf(current), options: LANGUAGES.map(languageCard) },
+          text: LANGUAGE_CALL, marks: [LANGUAGE_CALL], actions: ['happy'],
+          input: { kind: 'choices', value: LANGUAGES.indexOf(current), options: LANGUAGES.map(languageCard) },
         });
         const picked = 'index' in l ? LANGUAGES[l.index]! : current;
         language = current;

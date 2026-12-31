@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from '../packages/cortico-world-coopanion/web/ui.js';
 import { rgbOf } from '../packages/cortico-world-coopanion/web/colour.js';
 import { melts, oklab } from '../packages/cortico-world-coopanion/web/near-colour.js';
-import { COO_CSS, colorOf, mini, normalizeSkin, skinCss } from '../packages/cortico-world-coopanion/web/coo/coo.js';
+import { PALETTES, COO_CSS, colorOf, mini, normalizeSkin, skinCss } from '../packages/cortico-world-coopanion/web/coo/coo.js';
 import { t } from '../packages/cortico-world-coopanion/web/i18n.js';
 import { joined, named } from '../packages/cortico-world-coopanion/web/punctuation.js';
 import { SIZE, scaleSlider, sizeEcho } from '../packages/cortico-world-coopanion/web/scale-slider.js';
@@ -46,7 +46,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     send(data) { this.sent.push(JSON.parse(data)); }
   };
   win.deps = {
-    applyTheme: (theme) => { win.document.documentElement.dataset.theme = theme; }, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked: (text, n) => linked(text, n, win.document),
+    applyTheme: (theme) => { win.document.documentElement.dataset.theme = theme; }, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, PALETTES, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked: (text, n) => linked(text, n, win.document),
     COO_CSS, colorOf, mini, normalizeSkin, skinCss, melts, oklab, rgbOf, hiddenOnWall: () => false,
     createSfx: () => ({ unlock() {}, pop() {}, alert() {}, babble() {}, blub() {}, configure() {}, set() {}, setPan() {}, listenStart() {}, listenEnd() {}, select() {}, tick() {}, ...sfx }),
     createSpeech: () => ({ configure() {}, begin() {}, reveal() { return false; }, stop() {}, active: false, ...speech }),
@@ -64,7 +64,7 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     mountHints() {}, tipOf, tipWithoutNote,
     motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide,
   };
-  win.eval(`const { joined, named, applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, colorOf, mini, normalizeSkin, skinCss, melts, oklab, rgbOf, hiddenOnWall, createSfx, createSpeech, textSteps, loadBody, createLoadNote, nameIn, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); stepNote(dt); layout(dt); }, noteFigure, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
+  win.eval(`const { joined, named, applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, PALETTES, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, colorOf, mini, normalizeSkin, skinCss, melts, oklab, rgbOf, hiddenOnWall, createSfx, createSpeech, textSteps, loadBody, createLoadNote, nameIn, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); stepNote(dt); layout(dt); }, noteFigure, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
   return { ...win.page, bubble: win.document.querySelector('#bubble'), noteEl: win.document.querySelector('#note'), bodyChanges, doc: win.document, sockets, win };
 }
 
@@ -1255,6 +1255,14 @@ describe('the right-click menu', () => {
       expect(hover.direction, `body at ${x}`).toBe(x > 900 ? 'rtl' : '');
     }
   });
+});
+
+it('puts a named tick on the button of a choice that gives it no words', () => {
+  const p = page();
+  p.onOrder({ t: 'dialog', id: 'd', text: 'Coo?', input: { kind: 'choices', value: 0, options: [{ label: 'A' }, { label: 'B' }] } });
+  p.step(.01); p.step(3); p.step(.1);
+  const ok = p.bubble.querySelector('.d-pill.primary');
+  expect([ok.textContent, !!ok.querySelector('svg'), !!ok.getAttribute('aria-label')]).toEqual(['', true, true]);
 });
 
 describe('a step that picks several cards', () => {
