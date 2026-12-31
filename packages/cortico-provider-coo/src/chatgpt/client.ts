@@ -16,6 +16,8 @@
  * event arrives, and the transport's retries in the pause fail without a connection; an HTTP 429 is
  * seen after the transport's own retries of it.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash, randomBytes } from 'node:crypto';
 import { GenerationError, type GenerateOptions, type Generation } from 'cortico/core/generation.ts';
 import type { Logger } from 'cortico/core/types.ts';
 import type { ListedModel } from 'cortico/providers/base.ts';
@@ -40,6 +42,15 @@ const UNSUPPORTED = [
 export const TOOL_NAMESPACE = { name: 'app', description: "The app's functions." };
 
 type Item = Record<string, unknown>;
+
+/** Makes the route's session ids differ from one run of the app to the next. */
+const RUN_SALT = randomBytes(16);
+
+/** The `session-id` of an account's session: an opaque UUID, the same for as long as the app runs. */
+function routeSessionId(account: string, session: string): string {
+  const hex = createHash('sha256').update(RUN_SALT).update(JSON.stringify([account, session])).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 
 /** What a request fails with when it is not sent because of the pause. */
 const pausedError = () => new LLMError('ChatGPT plan usage limit reached; requests are paused', 429, JSON.stringify({ error: { code: USAGE_LIMIT } }));
@@ -82,6 +93,8 @@ export async function listPlanModels(baseUrl: string, token: string, fetchImpl: 
 export class ChatGPTResponses extends VendorResponses {
   /** The access token of the request under way; the account refreshes it. */
   private token = '';
+  /** The `session-id` of the request under way; requests of several sessions run at once on one client. */
+  private readonly routeSession = new AsyncLocalStorage<string | undefined>();
 
   constructor(opts: Omit<ResponsesProviderOptions, 'apiKey'>, quirks: VendorQuirks, private readonly account: ChatGPTAccount, private readonly logger: Logger) {
     super(opts, quirks);
@@ -107,9 +120,10 @@ export class ChatGPTResponses extends VendorResponses {
         const status = err instanceof ChatGPTAuthError ? err.status : 0;
         throw new GenerationError(`ChatGPT sign-in: ${err instanceof Error ? err.message : String(err)}`, [], null, origin, status, '', { cause: err });
       }
+      const session = options.sessionId && routeSessionId(this.account.read().subject ?? this.account.dir, options.sessionId);
       try {
         // the route answers streams only
-        return await super.respond(request, { ...options, onEvent: options.onEvent ?? (() => {}) });
+        return await this.routeSession.run(session, () => super.respond(request, { ...options, onEvent: options.onEvent ?? (() => {}) }));
       } catch (err) {
         if (!usageLimited(err)) throw err;
         this.pause((err as GenerationError).attempts.at(-1)?.requestId ?? null);
@@ -164,7 +178,9 @@ export class ChatGPTResponses extends VendorResponses {
   protected override headers(): Record<string, string> {
     if (Date.now() < this.account.pausedUntil)
       throw pausedError();
-    return { ...super.headers(), Authorization: `Bearer ${this.token}` };
+    const session = this.routeSession.getStore();
+    // the route finds a session's cached prefix by this header; `prompt_cache_key` alone does not get a hit on every model
+    return { ...super.headers(), Authorization: `Bearer ${this.token}`, ...(session && { 'session-id': session }) };
   }
 
   /** Cortico calls this after a 401 or a 403 without the body, so a 403 such as `subscription_sharing_user_not_eligible` also costs one refresh. */
