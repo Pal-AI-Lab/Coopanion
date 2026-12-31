@@ -11,6 +11,8 @@ export const S: Partial<typeof en> = {
   sendDisconnected: 'Mensaje no enviado. Envíalo de nuevo cuando vuelva la conexión.',
   empty: (bot: string) => `Todavía no has dicho nada a ${bot}.`,
   older: 'Anteriores',
+  newLine: 'Mensajes nuevos',
+  newCount: (n: number) => `${n} ${n === 1 ? 'mensaje nuevo' : 'mensajes nuevos'}`,
   voice: 'Voz',
   idle: 'En reposo',
   thinking: (bot: string) => `${bot} está pensando…`,

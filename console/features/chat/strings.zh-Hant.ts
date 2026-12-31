@@ -11,6 +11,8 @@ export const S: Partial<typeof en> = {
   sendDisconnected: '訊息未傳送。連線恢復後請再次傳送。',
   empty: (bot: string) => `還沒有和 ${bot} 說過話。`,
   older: '更早的對話',
+  newLine: '新訊息',
+  newCount: (n: number) => `${n} 則新訊息`,
   voice: '語音',
   idle: '閒置',
   thinking: (bot: string) => `${bot} 正在思考…`,

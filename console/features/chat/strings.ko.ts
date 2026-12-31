@@ -11,6 +11,8 @@ export const S: Partial<typeof en> = {
   sendDisconnected: '메시지를 보내지 못했습니다. 연결이 복구되면 다시 보내세요.',
   empty: (bot: string) => `아직 ${bot}에게 한 말이 없습니다.`,
   older: '이전 대화',
+  newLine: '새 메시지',
+  newCount: (n: number) => `새 메시지 ${n}개`,
   voice: '음성',
   idle: '대기 중',
   thinking: (bot: string) => `${bot} 생각 중…`,
