@@ -611,7 +611,7 @@ function setClickThrough(on) {
   return panel('world:desktop-pet', 'pet', 'setClickThrough', [on]).catch(() => { /* Core went away meanwhile; sent again when it is back */ });
 }
 
-/** Whether the pet is on the desktop, as last read; the tray's show/hide entry follows it. */
+/** Whether the pet is on the desktop, as last read or told; `togglePet` goes by it when the Core does not answer. */
 let petOnDesktop = true;
 async function readPetOnDesktop() {
   if (core.state !== 'running') return petOnDesktop;
@@ -619,22 +619,21 @@ async function readPetOnDesktop() {
   if (state) petOnDesktop = state.onDesktop === true;
   return petOnDesktop;
 }
-/** Shows or hides the pet by what it says now: it may have been hidden from its own menu or the settings window. The entry changes on `pet-shown`. */
+/** Shows or hides the pet by what it says now: it may have been hidden from its own menu or the settings window. */
 async function togglePet() {
   if (await readPetOnDesktop()) await panel('world:desktop-pet', 'pet', 'hideWindow');
   else await showPet();
 }
 
-// the Core says when the pet window comes onto the desktop or leaves it, from wherever (its menu, the settings
-// window, the tray): the show/hide entry follows, which matters on Linux, where the menu is set beforehand
-core.on('pet-shown', (shown) => { petOnDesktop = shown; refreshTray(); });
+// the Core says when the pet window comes onto the desktop or leaves it, from wherever (its menu, the settings window, the tray)
+core.on('pet-shown', (shown) => { petOnDesktop = shown; });
 core.on('click-through', (on) => { if (on !== clickThrough) { clickThrough = on; refreshTray(); } });
 
 function trayItems() {
   const t = T(), running = core.state === 'running';
   return [
     { label: t.trayOpenSettings, click: () => openSettings() },
-    { label: petOnDesktop ? t.trayHidePet : t.trayShowPet, enabled: running, click: () => void togglePet().catch(() => { /* Core went away meanwhile */ }) },
+    { label: t.trayTogglePet, enabled: running, click: () => void togglePet().catch(() => { /* Core went away meanwhile */ }) },
     { label: clickThrough ? t.trayClickThroughOff : t.trayClickThroughOn, enabled: running, click: () => void setClickThrough(!clickThrough) },
     { type: 'separator' },
     { label: t.trayRestart, click: () => void core.restart() },
@@ -643,11 +642,10 @@ function trayItems() {
 }
 
 /**
- * Windows and macOS pop the native menu on a click, after reading whether the pet shows; Linux keeps a
- * native menu set beforehand, rebuilt on every change.
+ * Windows and macOS pop the native menu on a click, from what this process knows: a Core that is slow to answer does
+ * not hold it back. Linux keeps a native menu set beforehand, rebuilt on every change.
  */
-async function popupTray() {
-  await readPetOnDesktop();
+function popupTray() {
   if (!tray) return;
   tray.popUpContextMenu(Menu.buildFromTemplate(trayItems()));
 }
@@ -674,11 +672,11 @@ function buildTray() {
   if (MAC) icon.setTemplateImage(true);
   tray = new Tray(icon);
   refreshTray();
-  core.on('state', () => { if (LINUX) void readPetOnDesktop().then(refreshTray); else refreshTray(); });
+  core.on('state', refreshTray);
   // on macOS a click opens the menu, as every menu-bar icon does
-  if (MAC) tray.on('click', () => void popupTray());
+  if (MAC) tray.on('click', popupTray);
   else tray.on('click', () => openSettings());
-  if (WIN) tray.on('right-click', () => void popupTray());
+  if (WIN) tray.on('right-click', popupTray);
 }
 
 core.on('ready', ({ language: next }) => {

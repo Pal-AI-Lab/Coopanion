@@ -10,8 +10,7 @@ module.exports = {
   starting: 'Запуск…',
 
   trayOpenSettings: 'Открыть настройки',
-  trayShowPet: "Показать питомца",
-  trayHidePet: "Скрыть питомца",
+  trayTogglePet: "Показать/скрыть питомца",
   trayClickThroughOn: "Пропускать клики сквозь Coo",
   trayClickThroughOff: "Не пропускать клики сквозь Coo",
   trayClickThroughTip: 'Coopanion (клики проходят сквозь Coo)',

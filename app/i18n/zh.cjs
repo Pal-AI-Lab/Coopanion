@@ -5,8 +5,7 @@ module.exports = {
   starting: '正在启动…',
 
   trayOpenSettings: '打开设置',
-  trayShowPet: "显示桌宠",
-  trayHidePet: "隐藏桌宠",
+  trayTogglePet: "显示 / 隐藏桌宠",
   trayClickThroughOn: "启用鼠标穿透",
   trayClickThroughOff: "停用鼠标穿透",
   /** 鼠标穿透时托盘图标的悬停提示 */

@@ -4,8 +4,7 @@ module.exports = {
   starting: 'Démarrage…',
 
   trayOpenSettings: 'Ouvrir les paramètres',
-  trayShowPet: "Afficher le compagnon",
-  trayHidePet: "Masquer le compagnon",
+  trayTogglePet: "Afficher/masquer le compagnon",
   trayClickThroughOn: "Laisser passer les clics à travers Coo",
   trayClickThroughOff: "Ne plus laisser passer les clics à travers Coo",
   trayClickThroughTip: 'Coopanion (les clics traversent Coo)',

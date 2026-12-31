@@ -7,8 +7,7 @@ module.exports = {
   starting: 'Starting…',
 
   trayOpenSettings: 'Open settings',
-  trayShowPet: "Show pet",
-  trayHidePet: "Hide pet",
+  trayTogglePet: "Show/hide pet",
   trayClickThroughOn: "Let clicks pass through Coo",
   trayClickThroughOff: "Stop clicks passing through Coo",
   /** The tray icon's tooltip while clicks pass through Coo */
