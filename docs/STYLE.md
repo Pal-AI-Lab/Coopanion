@@ -112,6 +112,7 @@
 **悬停提示**
 
 - 用来写图标按钮的名字、被截断的全文、不能用的原因、失败的原因。
+- 只有一句话时不带标题；要解释一个名字或状态时，标题写名字，下面写说明。两种用同一个框。
 - 写得短，不写“点击后会……”。全软件一个样式，有最大尺寸，超出就省略。
 
 ### 控件和操作
@@ -267,7 +268,7 @@ Coo 的身体和形象包不归这三档管。
 
 | 要做的 | 用哪个 | 位置 |
 |---|---|---|
-| 悬停提示 | 给元素写 `title`，自动换成公用的样式 | `web/hints.js` |
+| 悬停提示 | 一句话写 `title`，标题加说明用 `explain` | `web/hints.js` |
 | 弹层 | 定位 `placeNear`，关闭 `dismissable` | `web/place.js`、`console/base/ui/popover.ts` |
 | 对话框 | 确认 `ui.confirm`，其他 `openModal` | `shared/ui/modal.ts` |
 | 看大图 | `openLightbox` | `console/base/ui/lightbox.ts` |
