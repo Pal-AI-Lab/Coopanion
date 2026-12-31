@@ -171,10 +171,10 @@ export const en: typeof zh = {
   cardOutput: 'Output tokens',
   reasoningShare: (pct: string) => `reasoning ${pct}`,
   cardCoverage: 'Price coverage',
-  unpriced: (n: string) => `${n} calls not fully priced under the current cost basis`,
+  unpriced: (n: string) => `${n} ${n === '1' ? 'call' : 'calls'} not fully priced under the current cost basis`,
   cardPeak: 'Peak',
   cardFailed: 'Failed calls',
-  failedCalls: (n: string) => `${n} calls`,
+  failedCalls: (n: string) => `${n} ${n === '1' ? 'call' : 'calls'}`,
   burned: (tok: string) => `used ≈ ${tok} tokens`,
   partCacheHit: 'Cached input',
   partCacheMiss: 'Uncached input',
@@ -200,7 +200,7 @@ export const en: typeof zh = {
   restOmitted: '… rest omitted',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
     `calls ${calls}, hit rate ${hitRate}, reasoning ${reasoning}`,
-  tipUnpriced: (n: string) => `${n} calls not fully priced; the cost bar holds the known part only`,
+  tipUnpriced: (n: string) => `${n} ${n === '1' ? 'call' : 'calls'} not fully priced; the cost bar holds the known part only`,
   noCalls: 'No calls recorded in this range',
 
   // labels.ts
