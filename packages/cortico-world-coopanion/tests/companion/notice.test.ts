@@ -32,7 +32,7 @@ const source = (dir: string, version: string, over: Partial<NoticeSource> = {}):
 
 /** The notices alone over a host that collects what they push. */
 function notices(from: NoticeSource, petConnected = false): { started: AppNotices; pushed: Pushed[] } {
-  const started = new AppNotices(from, { timezone: 'UTC', language: () => 'zh', petConnected: () => petConnected });
+  const started = new AppNotices(from, { timezone: () => 'UTC', language: () => 'zh', petConnected: () => petConnected });
   const pushed: Pushed[] = [];
   started.start({ pushDeferred: (e: Pushed) => pushed.push(e) } as unknown as WorldHost);
   stops.push(() => started.stop());

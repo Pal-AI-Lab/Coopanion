@@ -159,8 +159,12 @@ ${readTextFile(join(dir, name))}`, 'utf8');
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** `YYYY-MM-DD Ddd` and `HH:MM` of an event's `ts`, in the offset it carries: the deployment's local time. */
-function wallClock(ts: string): { day: string; time: string } {
+/**
+ * `YYYY-MM-DD Ddd` and `HH:MM` of an event's `ts`, `offset` minutes from UTC; without one, in the offset `ts`
+ * carries: the timezone the app started in.
+ */
+function wallClock(ts: string, offset: number | null): { day: string; time: string } {
+  if (offset !== null) ts = new Date(Date.parse(ts) + offset * 60_000).toISOString();
   const day = ts.slice(0, 10);
   const [y, m, d] = day.split('-').map(Number);
   return { day: `${day} ${WEEKDAYS[new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay()]}`, time: ts.slice(11, 16) };
@@ -168,12 +172,13 @@ function wallClock(ts: string): { day: string; time: string } {
 
 /**
  * The line that opens a delivered batch: how many external events it holds and when they happened, from the
- * earliest to the latest `ts` (delivery order is not time order), with the date on every batch.
+ * earliest to the latest `ts` (delivery order is not time order), with the date on every batch. `offset`:
+ * the person's UTC offset in minutes, where it is known.
  */
-export function deliveryLine(events: readonly EventEnvelope[]): string {
+export function deliveryLine(events: readonly EventEnvelope[], offset: number | null = null): string {
   const times = events.map((e) => e.ts).sort((a, b) => Date.parse(a) - Date.parse(b));
-  const first = wallClock(times[0]!);
-  const last = wallClock(times[times.length - 1]!);
+  const first = wallClock(times[0]!, offset);
+  const last = wallClock(times[times.length - 1]!, offset);
   const when = first.day !== last.day ? `${first.day} ${first.time} – ${last.day} ${last.time}`
     : first.time === last.time ? `${first.day} ${first.time}` : `${first.day} ${first.time}–${last.time}`;
   return `[system] ${events.length} new event${events.length === 1 ? '' : 's'}, ${when}.`;
@@ -181,6 +186,8 @@ export function deliveryLine(events: readonly EventEnvelope[]): string {
 
 /** Coo's Persona. */
 export class CoopanionPersona extends Cormini {
+  /** The person's UTC offset in minutes, as the pet's events last gave it: Core keeps the timezone it started in, the pet follows the system's. */
+  private utcOffset: number | null = null;
   /** The language of the shipped self-description, read at each use; null follows none. */
   private readonly language: (() => Language) | null;
   /** The language the self-description was last matched to. */
@@ -362,7 +369,8 @@ ${super.partnerDoc() || `(${PARTNER_FILE} is empty.)`}`;
   }
 
   protected override deliveryNotice(externals: EventEnvelope[]): string {
-    return deliveryLine(externals);
+    for (const e of externals) if (typeof e.meta?.utcOffset === 'number') this.utcOffset = e.meta.utcOffset;
+    return deliveryLine(externals, this.utcOffset);
   }
 
   protected override pressureNote(): string {

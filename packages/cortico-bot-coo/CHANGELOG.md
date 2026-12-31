@@ -7,6 +7,8 @@
 - A workspace without a self-description gets Coo's when the bot is built, and one still as shipped follows the deployment's `language` while the bot runs. The app did both before.
 - The workspace snapshot at start no longer holds the start up: once the workspace has a repository and the partner notes are in place, its Git calls run beside the rest of the start, and a tool that writes waits for them. It takes 3 to 6 Git processes; it took 12 and two more for every version tag.
 - When a World's own process or device drops its connection, and when it is back, the bot is told so, with the number of events kept and lost in between; both used to read as a restart.
+- The line that opens a delivered batch gives its times in the UTC offset the pet's events carry (`meta.utcOffset`), where they do; Core's timezone is from when it started.
+
 
 ## 0.1.0
 

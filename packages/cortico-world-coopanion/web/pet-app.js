@@ -167,18 +167,26 @@ addEventListener('resize', () => {
   // a bubble is capped 20px inside the window's width
   if (innerWidth !== fittedWidth) { fittedWidth = innerWidth; refitBubbles(); }
   // the World reads walk targets and drop spots against the stage the pet is on now
-  send({ t: 'hello', screen: { w: innerWidth, h: innerHeight } });
+  hello();
 });
 
 /* ---------- connection ---------- */
 let ws = null, backoff = 500, watching = false;
 function send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+// the World's process keeps the timezone it started in; the page follows the system's
+const systemZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+let zoneSent = '';
+function hello(more = {}) {
+  zoneSent = systemZone();
+  send({ t: 'hello', screen: { w: innerWidth, h: innerHeight }, timezone: zoneSent, ...more });
+}
+setInterval(() => { if (systemZone() !== zoneSent) hello(); }, 60_000);
 function connect() {
   const params = new URLSearchParams({ role: 'pet', host: host ? 'window' : 'tab' });
   if (windowKey) params.set('key', windowKey);
   ws = new WebSocket(`ws://${location.host}/socket?${params}`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { backoff = 500; watching = false; send({ t: 'hello', screen: { w: innerWidth, h: innerHeight }, host: host ? 'window' : 'tab' }); reportVisibility(); };
+  ws.onopen = () => { backoff = 500; watching = false; hello({ host: host ? 'window' : 'tab' }); reportVisibility(); };
   ws.onmessage = (e) => { try { onOrder(JSON.parse(e.data)); } catch (err) { console.error(err); } };
   ws.onclose = (e) => {
     ws = null;

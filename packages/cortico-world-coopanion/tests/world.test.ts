@@ -650,6 +650,54 @@ describe('with a pet page', () => {
     expect(host.stamps[1]).toMatch(/^\[\d\d:\d\d\] $/);
   });
 
+  it('names the UTC offset in the first stamp when it differs from the last stored event\'s, then not again', async () => {
+    const made = makeWorld();
+    const host = new FakeHost();
+    await host.pushEvent({ type: 'desktop-pet.message', source: 'desktop-pet', ts: '2026-06-01T09:00:00.000+00:00', text: 'before', meta: { via: 'chat', text: 'before' } });
+    await made.world.start(host);
+    cleanup.push(() => made.world.stop());
+    const page = await FakePage.open(origin(made.world));
+    cleanup.push(() => page.close());
+    page.send({ t: 'text', text: 'a' });
+    await expect.poll(() => host.events.length).toBe(2);
+    page.send({ t: 'text', text: 'b' });
+    await expect.poll(() => host.events.length).toBe(3);
+    // the test World keeps Asia/Shanghai time
+    expect(host.stamps[1]).toMatch(/^\[\d\d-\d\d 周. \d\d:\d\d UTC\+8\] $/);
+    expect(host.stamps[2]).toMatch(/^\[\d\d:\d\d\] $/);
+  });
+
+  it('compares the first stamp with the offset the bot was last told, which `ts` need not be in', async () => {
+    const made = makeWorld();
+    const host = new FakeHost();
+    await host.pushEvent({ type: 'desktop-pet.message', source: 'desktop-pet', ts: '2026-06-01T09:00:00.000+00:00', text: 'before', meta: { via: 'chat', text: 'before', utcOffset: 480 } });
+    await made.world.start(host);
+    cleanup.push(() => made.world.stop());
+    const page = await FakePage.open(origin(made.world));
+    cleanup.push(() => page.close());
+    page.send({ t: 'text', text: 'a' });
+    await expect.poll(() => host.events.length).toBe(2);
+    expect(host.stamps[1]).toMatch(/^\[\d\d-\d\d 周. \d\d:\d\d\] $/);
+  });
+
+  it('follows the timezone the pet page reports, naming its offset to the bot once; one that is unknown changes nothing', async () => {
+    const { world, host: followed } = await mounted();
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    const say = async (text: string, timezone?: string) => {
+      if (timezone) page.send({ t: 'hello', screen: { w: 800, h: 600 }, timezone });
+      page.send({ t: 'text', text });
+      await expect.poll(() => followed.events.map((e) => e.text).at(-1)).toContain(text);
+    };
+    await say('a');
+    await say('b', 'Pacific/Kiritimati');
+    await say('c', 'Nowhere/Nothing');
+    expect(followed.stamps[1]).toMatch(/^\[\d\d-\d\d 周. \d\d:\d\d UTC\+14\] $/);
+    expect(followed.stamps[2]).toMatch(/^\[\d\d:\d\d\] $/);
+    expect(followed.events[1]!.ts).toMatch(/\+14:00$/);
+    expect(followed.events[1]!.meta).toMatchObject({ utcOffset: 14 * 60 });
+  });
+
   it('a watching tab still sends typed text and a theme switch, which reaches the pet window', async () => {
     const { world, host, persisted } = await mounted();
     const win = await windowPage(world);
@@ -998,6 +1046,38 @@ describe('chat page', () => {
     await expect.poll(() => chat.last('init')).toBeDefined();
     expect((chat.last('init')!.items as Array<Record<string, unknown>>).map((i) => i.kind === 'say' ? i.beats : i.text))
       .toEqual(['帮我看看这个报错', [{ text: '看到了', mood: { id: 'happy', zh: '开心' } }]]);
+  });
+
+  it('a message that waited is placed and timed where the bot took it in, live and in history', async () => {
+    const { world, host } = await mounted();
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    const chat = chatSocket(world);
+
+    // something came after it: the record places it there
+    chat.send({ t: 'send', id: 1, text: '先看这个' });
+    await expect.poll(() => chat.last('sent')).toMatchObject({ id: 1 });
+    const first = host.events.at(-1)!;
+    await tool(world, 'pet_say').handler({ script: '好' }, ctx);
+    await expect.poll(() => chat.last('item')?.item).toMatchObject({ kind: 'say' });
+    world.onEventsSettled([first], 'delivered');
+    await expect.poll(() => chat.last('settled')).toMatchObject({ cursors: [first.cursor], at: expect.any(Number), ts: expect.any(String) });
+    const placed = chat.last('settled')!;
+
+    // nothing after it, but it waited: the record still times it
+    chat.send({ t: 'send', id: 2, text: '还有这个' });
+    await expect.poll(() => chat.last('sent')).toMatchObject({ id: 2 });
+    const second = host.events.at(-1)!;
+    world.onEventsSettled([{ ...second, ts: new Date(Date.now() - 10_000).toISOString() }], 'delivered');
+    await expect.poll(() => chat.last('settled')?.cursors).toEqual([second.cursor]);
+    expect(chat.last('settled')).toMatchObject({ at: expect.any(Number), ts: expect.any(String) });
+
+    chat.send({ t: 'hello' });
+    await expect.poll(() => chat.last('init')).toBeDefined();
+    const items = chat.last('init')!.items as Array<{ kind: string; cursor: number; ts: string; at?: number }>;
+    expect(items.map((i) => i.kind)).toEqual(['say', 'user', 'user']);
+    expect(items[1]).toMatchObject({ cursor: first.cursor, at: placed.at, ts: placed.ts });
+    expect(items[2].ts).not.toBe(second.ts);
   });
 
   it('the pet page gets what was sent from the chat page, to show beside Coo, and closes it when it is withdrawn', async () => {

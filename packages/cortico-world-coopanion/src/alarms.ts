@@ -176,14 +176,35 @@ export const ALARM_TOOL_DECLS: ReadonlyArray<Omit<ToolDef, 'handler'>> = [
 export class Alarms {
   private saved: Saved;
 
-  /** `language`: the model-text language, read at each use. */
-  constructor(private readonly file: string, private readonly timezone: string, private readonly language: () => ModelLanguage = () => 'zh') {
+  /** `zone`: the person's timezone, and `language`: the model-text language, read at each use. */
+  constructor(private readonly file: string, private readonly zone: () => string, private readonly language: () => ModelLanguage = () => 'zh') {
     this.saved = readState(file, restoreSaved) ?? { next: 1, alarms: [] };
     for (const alarm of this.saved.alarms) {
       if (alarm.daily && (typeof alarm.clock !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(alarm.clock))) {
-        alarm.clock = localLabel(timezone, alarm.at).slice(-5);
+        alarm.clock = localLabel(this.timezone, alarm.at).slice(-5);
       }
     }
+    this.rezone();
+  }
+
+  private get timezone(): string {
+    return this.zone();
+  }
+
+  /** Sets each daily alarm still to come for its clock time in the timezone as it is now; one with a date keeps its moment. */
+  rezone(now = Date.now()): void {
+    let moved = false;
+    for (const alarm of this.saved.alarms) {
+      if (!alarm.daily || alarm.at <= now) continue;
+      const [hour, minute] = alarm.clock!.split(':').map(Number);
+      const at = nextClock(this.timezone, now, hour!, minute!, alarm.at % 60_000);
+      if (at === alarm.at) continue;
+      alarm.at = at;
+      moved = true;
+    }
+    if (!moved) return;
+    try { this.save(); }
+    catch (error) { console.warn('[alarms] could not save alarms moved to another timezone', error); }
   }
 
   private get t(): typeof zh {
@@ -237,25 +258,24 @@ export class Alarms {
   }
 
   tools(now: () => number = Date.now): ToolDef[] {
-    const tz = this.timezone;
-    const list = () => this.list().map((a) => this.t.listLine(a.id, localLabel(tz, a.at), a.daily ? a.clock : undefined, a.note)).join('\n');
+    const list = () => this.list().map((a) => this.t.listLine(a.id, localLabel(this.timezone, a.at), a.daily ? a.clock : undefined, a.note)).join('\n');
     const handlers: Record<string, ToolDef['handler']> = {
       alarm_set: async (args) => {
         const t = this.t;
         const note = typeof args.note === 'string' ? args.note.trim() : '';
         if (!note) return { text: t.noteEmpty, failed: true };
         const time = now();
-        const at = dueTime(tz, time, args.at, args.in_minutes, this.language());
+        const at = dueTime(this.timezone, time, args.at, args.in_minutes, this.language());
         if (typeof at === 'string') return { text: t.setFailed(at), failed: true };
         const alarm: Alarm = { id: `a${this.saved.next++}`, at, note, daily: args.daily === true, setAt: time };
         if (alarm.daily) {
           alarm.clock = typeof args.in_minutes !== 'number' && typeof args.at === 'string'
             ? args.at.trim().match(/\d{1,2}:\d{2}$/)![0].padStart(5, '0')
-            : localLabel(tz, at).slice(-5);
+            : localLabel(this.timezone, at).slice(-5);
         }
         this.saved.alarms.push(alarm);
         this.save();
-        return { text: t.set(alarm.id, localLabel(tz, at), alarm.clock) };
+        return { text: t.set(alarm.id, localLabel(this.timezone, at), alarm.clock) };
       },
       alarm_list: async () => ({ text: this.saved.alarms.length ? list() : this.t.none }),
       alarm_cancel: async (args) => {

@@ -193,6 +193,8 @@ describe('the delivery line', () => {
       .toBe('[system] 2 new events, 2026-11-09 Mon 21:30–21:42.');
     expect(deliveryLine([at('2026-11-10T00:03:00.000+08:00'), at('2026-11-09T23:58:00.000+08:00')]))
       .toBe('[system] 2 new events, 2026-11-09 Mon 23:58 – 2026-11-10 Tue 00:03.');
+    // the person's offset, where it is known, not the one the app started in
+    expect(deliveryLine([at('2026-11-10T00:03:00.000+08:00')], -5 * 60)).toBe('[system] 1 new event, 2026-11-09 Mon 11:03.');
   });
 });
 

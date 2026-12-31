@@ -89,7 +89,7 @@ export interface CompanionOptions {
 /** The World as this directory uses it. */
 export interface CompanionPet extends GuidePet {
   cfg: DesktopPetConfigSection;
-  timezone: string;
+  timezone: () => string;
   language(): Language;
   modelLanguage(): ModelLanguage;
   packs(): FigurePack[];

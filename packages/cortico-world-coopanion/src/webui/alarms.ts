@@ -3,7 +3,7 @@ import { pageStep } from '../../../../shared/ui/page-step.ts';
 import { actionProblem, readFeedback } from '../../../../shared/ui/problem.ts';
 /**
  * The `alarms` console panel: the alarms Coo has set for itself, soonest first, each with a button that
- * deletes it (the World tells Coo). Times are shown in the deployment's time zone, as Coo set them.
+ * deletes it (the World tells Coo). Times are shown in the person's timezone, as Coo reads them.
  */
 import { matchesText } from '../../web/search.js';
 import type { WebUiPanel } from 'cortico/web/shared/client-panel.ts';
