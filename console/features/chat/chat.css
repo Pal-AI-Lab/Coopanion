@@ -96,8 +96,8 @@
 .chat-divider.new { color: var(--accent); }
 .chat-divider.new::before, .chat-divider.new::after { border-top-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .chat-divider + .chat-divider.new { margin-top: -10px; }
-/* 悬停一会儿，完整时间出现在这一条旁边，数字的底边和心情标签的底边齐平：Coo 的在右边，你的在左边；不占位置，也不换行 */
-.chat-time { position: absolute; left: calc(100% + 8px); bottom: -1px; font-size: 11px; line-height: 1.65; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; user-select: none; opacity: 0; transition: opacity var(--motion-base); }
+/* 悬停一会儿，完整时间出现在这一条旁边，和心情标签里的字在同一条线上：Coo 的在右边，你的在左边；不占位置，也不换行 */
+.chat-time { position: absolute; left: calc(100% + 8px); bottom: 6px; font-size: 11px; line-height: 1.65; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; user-select: none; opacity: 0; transition: opacity var(--motion-base); }
 .show-time > .chat-time { opacity: 1; }
 .chatview .msg-user > .chat-time { left: auto; right: calc(100% + 8px); }
 /* “未送达”已经在气泡左边，时间排在它上面 */
