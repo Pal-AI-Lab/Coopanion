@@ -4,8 +4,7 @@ module.exports = {
   starting: '起動しています…',
 
   trayOpenSettings: '設定を開く',
-  trayShowPet: "ペットを表示",
-  trayHidePet: "ペットを隠す",
+  trayTogglePet: "ペットを表示/非表示",
   trayClickThroughOn: "クリックを Coo の下に通す",
   trayClickThroughOff: "クリックを Coo で受け取る",
   trayClickThroughTip: 'Coopanion（クリックが Coo を通り抜けます）',

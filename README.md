@@ -275,7 +275,7 @@ On Windows, after reinstalling into a new folder, the first start asks whether t
 <details>
 <summary><b>The pet is gone</b></summary>
 
-Right-click the tray icon and choose **Show pet**; if the tray icon is hidden, click `^` at the bottom right of the taskbar first. Opening the program again works too. On Mac, click the menu bar icon and choose **Show pet**.
+Right-click the tray icon and choose **Show/hide pet**; if the tray icon is hidden, click `^` at the bottom right of the taskbar first. Opening the program again works too. On Mac, click the menu bar icon and choose **Show/hide pet**.
 
 </details>
 
