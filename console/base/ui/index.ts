@@ -3,6 +3,7 @@
 import { openLightbox } from './lightbox.ts';
 import type { WebUiMemo, WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { esc, h } from './dom.ts';
+import { icon, type ConsoleIconName } from './icons.ts';
 import { consoleFormat } from './format.ts';
 import { kv, progress, statgrid, stat, table } from './data.ts';
 import { checkbox, field, input, segmented, select, textarea } from './fields.ts';
@@ -68,7 +69,7 @@ export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
     return liveToast ?? noopDisposable;
   };
 
-  const ui: WebUi = {
+  const ui: WebUi & { icon(name: ConsoleIconName, cls?: string): SVGSVGElement } = {
     h: (tag, cls, text) => h(doc, tag, cls, text),
     esc,
     sheet: (opts) => sheet(doc, opts),
@@ -76,6 +77,7 @@ export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
     rowbar: () => rowbar(doc),
     section: (title, description) => section(doc, title, description),
     actions: () => actions(doc),
+    icon: (name, cls) => icon(doc, name, cls),
     button: (label, opts) => button(doc, signal, label, opts),
     copyButton: (text, opts) => copyButton(env, (anchor, message) => {
       if (!signal.aborted) (copyProblem ??= actionProblem(ui, doc, signal))(anchor, message);

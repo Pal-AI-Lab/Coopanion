@@ -301,11 +301,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       if (hit && !slot.contains(doc.activeElement)) slot.replaceChildren(access!.control(hit, () => slot.querySelector('.extension-get')));
     }
   }
-  /** 卡片上名字下面的那句话：包的简介；装在别的设备上的写是哪台。 */
+  /** 卡片上名字下面的那句话：包的简介。 */
   function about(hit: ListedHit, cls: string) {
-    const el = ui.h('span', cls, hit.device ? E.onDevice(hit.device) : hit.description);
-    el.classList.toggle('is-device', !!hit.device);
-    return el;
+    return ui.h('span', cls, hit.description);
   }
   /** 一行：图标、名字、一句话，点开详情；右边是安装按钮。`rank` 给出时名字前写名次。 */
   function lockup(hit: ListedHit, rank?: number, meta?: string) {

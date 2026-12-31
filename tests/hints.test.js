@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { DELAY_MS, LEAVE_MS, SHOW_MS, mountHints, tipOf, tipWithoutNote } from '../packages/cortico-world-coopanion/web/hints.js';
+import { DELAY_MS, LEAVE_MS, SHOW_MS, explain, mountHints, tipOf, tipWithoutNote } from '../packages/cortico-world-coopanion/web/hints.js';
 
 describe('hover hints on the pet pages', () => {
   let win;
@@ -49,6 +49,46 @@ describe('hover hints on the pet pages', () => {
     expect(dress.getAttribute('aria-description')).toBe('Could not read');
     dress.title = ''; await Promise.resolve();
     expect(dress.hasAttribute('aria-description')).toBe(false);
+  });
+
+  it('puts a heading over an explanation, and drops both once the element has a plain title', () => {
+    const { size, box, over, out } = page();
+    explain(size, 'Large', 'Takes more room');
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    expect(box.innerHTML).toBe('<b>Large</b><span>Takes more room</span>');
+    expect(size.getAttribute('aria-description')).toBe('Takes more room');
+    out(size); vi.advanceTimersByTime(LEAVE_MS);
+    size.title = 'Size';
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    expect(box.innerHTML).toBe('Size');
+  });
+
+  it('keeps a hint with links while the pointer is in it, and passes the wheel on', () => {
+    const wheel = vi.fn();
+    const { size, box, over, out } = page({ wheel });
+    explain(size, '', 'See [the page](https://example.com/a) first');
+    const link = () => box.querySelector('a');
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    expect(link().href).toBe('https://example.com/a');
+    expect(box.textContent).toBe('See the page first');
+    out(size, win.document.body); over(box, win.document.body);
+    vi.advanceTimersByTime(1000);
+    expect(box.hidden).toBe(false);
+    link().dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+    expect(box.hidden).toBe(false);
+    link().dispatchEvent(new win.Event('wheel', { bubbles: true, cancelable: true }));
+    expect(wheel).toHaveBeenCalledWith(size, expect.anything());
+    expect(box.hidden).toBe(true);
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    out(size, win.document.body); vi.advanceTimersByTime(1000);
+    expect(box.hidden).toBe(true);
+  });
+
+  it('goes when the window shows another page', () => {
+    const { size, box, over } = page();
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    win.dispatchEvent(new win.Event('hashchange'));
+    expect(box.hidden).toBe(true);
   });
 
   it('names an element that asks for it when the keyboard gets there', () => {

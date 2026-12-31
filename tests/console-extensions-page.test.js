@@ -2358,11 +2358,12 @@ describe('World library and catalog', () => {
       const where = extensionStrings.onDevice('客厅的平板');
       const card = root.querySelector('.extension-market-card');
       expect(card.classList.contains('is-installed')).toBe(true);
-      expect(card.querySelector('.extension-device').textContent).toBe(where);
+      expect(card.querySelector('.extension-device')).toBeNull();
       expect(card.querySelector('.extension-get').getAttribute('aria-label')).toBe(where);
       await go(ctx, { view: 'market', section: 'charts' });
       const ranked = root.querySelector('.sf-rank-card');
-      expect(ranked.querySelector('.sf-rank-desc').textContent).toBe(where);
+      expect(ranked.querySelector('.sf-rank-desc').textContent).toBe(hit.description);
+      expect(ranked.querySelector('.extension-get').getAttribute('aria-label')).toBe(where);
       ranked.querySelector('.sf-rank-open').click(); await flush(60);
       const box = document.querySelector('.extension-detail');
       expect(box.querySelector('.extension-get').getAttribute('aria-label')).toBe(where);

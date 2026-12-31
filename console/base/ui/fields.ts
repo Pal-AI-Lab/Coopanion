@@ -11,6 +11,7 @@ import type {
   WebUiTextareaOptions,
 } from 'cortico/web/shared/client-panel.ts';
 import { h } from './dom.ts';
+import { icon, type ConsoleIconName } from './icons.ts';
 
 /** `field` + 调用方追加的 class（如 `mono` / `grow`） */
 function fieldClass(extra?: string): string {
@@ -159,7 +160,7 @@ export function field(doc: Document, label: string, control: HTMLElement): HTMLL
 export function segmented(
   doc: Document,
   signal: AbortSignal,
-  items: readonly (string | { value: string; label?: string })[],
+  items: readonly (string | { value: string; label?: string; icon?: ConsoleIconName })[],
   opts?: WebUiSegmentedOptions,
 ): WebUiSegmented {
   const o = opts ?? {};
@@ -201,9 +202,10 @@ export function segmented(
   }
 
   for (const raw of items) {
-    const item = typeof raw === 'string' ? { value: raw, label: raw } : raw;
+    const item: { value: string; label?: string; icon?: ConsoleIconName } = typeof raw === 'string' ? { value: raw } : raw;
     const btn = h(doc, 'button', 'seg', item.label ?? item.value);
     btn.type = 'button';
+    if (item.icon) btn.prepend(icon(doc, item.icon));
     keys.push({ value: item.value, btn });
     btn.addEventListener(
       'click',

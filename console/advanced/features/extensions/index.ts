@@ -18,7 +18,7 @@ import { risingValue, wilsonLower, type Stats } from './storefront/rank.ts';
 import { isSvgUrl, statsOf } from './storefront/data.ts';
 import { categoryTone } from './storefront/category-art.ts';
 import { readable } from '../../../../shared/ui/strings.ts';
-import { placeNear } from '../../../base/ui/popover.ts';
+import { explain, plainHint } from '../../../base/ui/hover-hint.ts';
 import { problemPopover, problemAnchorVisible, listProblem, scrollerOf, wheelInto } from '../../../base/ui/problem.ts';
 import { fold, measureReflow, motionLevel, motionTiming, resize, foldTo } from '../../../base/motion.ts';
 import { rise } from './storefront/sheet.ts';
@@ -27,7 +27,6 @@ import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { keepScroll, type ScrollKeeper } from '../../../base/places.ts';
 import { matchRanges, matchRank, prepareFields, searchTerms, type MatchRank, type PreparedFields } from './search.ts';
 import { atWidth } from '../../../base/ui/fit-row.ts';
-import { hideTip, showTip } from '../../../base/ui/tip.ts';
 import { extensionForWorld } from '../worlds/library.ts';
 import { BUILTIN_PACKAGES, isBuiltinPackage, PET_WORLD } from '../../../../core/builtin-list.ts';
 
@@ -583,7 +582,7 @@ export interface ExtensionController {
 }
 
 /** A listed package with whether it is installed now (the search's own flag predates installs since), and the device when that is another one. */
-export type ListedHit = SearchHitView & { installed: boolean; device?: string };
+export type ListedHit = SearchHitView & { installed: boolean };
 /** The market as the storefront views (storefront/) use it: its results, its install control and its catalog. */
 export interface MarketAccess {
   /** The listed packages once the first search has answered; `undefined` before. */
@@ -877,18 +876,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const rank = (id: string) => tagGroup(id) * order.length + order.indexOf(id);
     return ids.filter(id => marketIndex.tags[id]).sort((a, b) => rank(a) - rank(b));
   }
-  /** 悬停浮层:指针在目标或浮层上时保持,两者都离开、失焦或滚动时收起。 */
-  const hintBox = ui.h('div', 'u-tip extension-hint hidden'); hintBox.setAttribute('role', 'tooltip');
-  doc.body.append(hintBox); lifecycle.add(() => hintBox.remove());
-  let hideTimer: { dispose(): void } | null = null;
-  const keepHint = () => { hideTimer?.dispose(); hideTimer = null; };
-  const hideHint = () => { keepHint(); hideTip(hintBox); };
-  const hideSoon = () => { keepHint(); hideTimer = lifecycle.timeout(hideHint, 150); };
-  hintBox.addEventListener('pointerenter', keepHint, { signal });
-  hintBox.addEventListener('pointerleave', hideSoon, { signal });
-  let hintAnchor: Element | null = null;
-  // Floating tips sit over the page; the wheel still scrolls what is under them.
-  hintBox.addEventListener('wheel', event => { const target = scrollerOf(hintAnchor); hideHint(); if (target) wheelInto(target, event); }, { passive: false, signal });
   const problems = problemPopover(doc, signal);
   /** Operation errors whose control was out of view, by operation; each opens once its control is in view. */
   const pendingProblems = new Map<string, { anchor: Anchor; text: string }>();
@@ -925,37 +912,14 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     listErrorText = text; paintListProblems();
     if (text) workspace?.onLoadError(text);
   }
-  doc.addEventListener('scroll', hideHint, { capture: true, passive: true, signal });
-  const HINT_LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
-  const plainHint = (text: string) => text.replace(HINT_LINK, '$1');
-  function hintBody(text: string) {
-    const span = ui.h('span', ''); let last = 0;
-    for (const match of text.matchAll(HINT_LINK)) {
-      span.append(text.slice(last, match.index));
-      const link = ui.h('a', '', match[1]); link.href = match[2]; link.target = '_blank'; link.rel = 'noopener noreferrer';
-      span.append(link); last = match.index! + match[0].length;
-    }
-    span.append(text.slice(last));
-    return span;
-  }
-  /** A name alone is the settings window's common hint (base/ui/hover-hint.ts); with `text` explaining it, the box above, which the pointer can enter. */
+  /** The settings window's common hint (base/ui/hover-hint.ts): `title` alone, or a heading over `text`. */
+  function attachHint(el: HTMLElement, title: string, text?: string): void;
+  function attachHint(el: HTMLElement, title: () => string): void;
   function attachHint(el: HTMLElement, title: string | (() => string), text?: string) {
-    if (!text) {
-      el.dataset.tipFocus = '';
-      if (typeof title === 'string') el.title = title;
-      else el.addEventListener('pointerover', () => { el.title = title(); }, { signal });
-      return;
-    }
-    el.setAttribute('aria-description', plainHint(text));
-    const show = () => {
-      keepHint(); hintAnchor = el;
-      // An empty title shows the text alone (the tags on a package's page, whose name is already on the chip).
-      const heading = typeof title === 'string' ? title : title();
-      hintBox.replaceChildren(...heading ? [ui.h('b', '', heading)] : [], hintBody(text)); showTip(hintBox);
-      placeNear(hintBox, el);
-    };
-    el.addEventListener('pointerenter', show, { signal }); el.addEventListener('focus', show, { signal });
-    el.addEventListener('pointerleave', hideSoon, { signal }); el.addEventListener('blur', hideHint, { signal });
+    if (typeof title === 'string' && text) { explain(el, title, text); return; }
+    el.dataset.tipFocus = '';
+    if (typeof title === 'string') el.title = title;
+    else el.addEventListener('pointerover', () => { el.title = title(); }, { signal });
   }
   /**
    * A sidebar row keeps its explanation behind a question mark after its name (see `sidebarName`), shown while the row is hovered;
@@ -1071,11 +1035,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     el.append(icon(doc, 'monitor'), ui.h('span', '', osText(os)));
     return el;
   }
-  /** 装在别的设备上的标记;`text` 是设备名所在的那句话。 */
-  function deviceLine(tag: 'span' | 'p', cls: string, text: string) {
-    const el = ui.h(tag, cls); el.append(icon(doc, 'monitor'), ui.h('span', '', text));
-    return el;
-  }
   /** 高级搜索里填了的条件;发布时间换算成最早日期。 */
   function advancedFilters(state: CategoryState): Partial<ArrangeOptions> {
     return {
@@ -1095,10 +1054,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const from = [states[kind].hits, installed, remote, documentNames.size];
     if (!listed || from.some((v, i) => v !== listed!.from[i])) {
       const have = new Set(installed.filter(item => item.state !== 'removed').map(item => item.name));
-      listed = { from, hits: states[kind].hits.map(hit => {
-        const elsewhere = have.has(hit.name) ? undefined : remote.get(hit.name);
-        return { ...named(hit), installed: have.has(hit.name) || !!elsewhere, ...elsewhere ? { device: deviceName(elsewhere.hub) } : {} };
-      }) };
+      listed = { from, hits: states[kind].hits.map(hit => ({ ...named(hit), installed: have.has(hit.name) || remote.has(hit.name) })) };
     }
     return listed.hits;
   };
@@ -1295,7 +1251,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const button = ui.h('button', 'extension-stat extension-vote' + (mine ? ' is-mine' : '')) as HTMLButtonElement; button.type = 'button';
       button.append(icon(doc, value === 'up' ? 'vote-up' : 'vote-down'), ui.h('span', '', ui.fmt.count(count)));
       button.setAttribute('aria-pressed', String(mine)); button.setAttribute('aria-label', value === 'up' ? S.like : S.dislike);
-      button.addEventListener('click', event => { event.stopPropagation(); hideHint(); void vote(name, rating, mine ? null : value, button.closest('.extension-detail, .extension-market-card')!, value); }, { signal });
+      button.addEventListener('click', event => { event.stopPropagation(); void vote(name, rating, mine ? null : value, button.closest('.extension-detail, .extension-market-card')!, value); }, { signal });
       button.addEventListener('keydown', event => event.stopPropagation(), { signal });
       el.append(button);
     }
@@ -1422,7 +1378,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     const button = ui.h('button', 'extension-stat extension-stat-comments') as HTMLButtonElement; button.type = 'button'; button.dataset.commentsFor = name;
     for (const part of parts) button.append(typeof part === 'string' ? ui.h('span', '', part) : part);
     button.setAttribute('aria-label', S.comments);
-    button.addEventListener('click', event => { event.stopPropagation(); hideHint(); open(); }, { signal });
+    button.addEventListener('click', event => { event.stopPropagation(); open(); }, { signal });
     button.addEventListener('keydown', event => event.stopPropagation(), { signal });
     return button;
   }
@@ -1689,7 +1645,7 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
     if (elsewhere || (hit.installed && !update && !working)) {
       const done = ui.h('button', 'extension-get is-installed') as HTMLButtonElement; done.type = 'button';
       const mark = elsewhere ? S.onDevice(deviceName(elsewhere.hub)) : S.alreadyInstalled;
-      done.setAttribute('aria-label', mark); attachHint(done, mark, elsewhere && S.onDeviceNote); done.append(icon(doc, elsewhere ? 'monitor' : 'check'));
+      done.setAttribute('aria-label', mark); attachHint(done, mark, elsewhere ? S.onDeviceNote : undefined); done.append(icon(doc, elsewhere ? 'monitor-check' : 'check'));
       const open = opts.onInstalled;
       if (open) done.addEventListener('click', event => { event.stopPropagation(); open(); }, { signal });
       else done.classList.add('is-mark');
@@ -1846,7 +1802,6 @@ function createExtensionContent({ doc, ui, lifecycle, capabilities }: ExtensionC
       const placeOs = (os?: readonly string[]) => { metaRow.querySelector('.extension-os')?.remove(); if (os?.length) metaRow.append(osBadge(os)); };
       placeOs(hit.os);
       const elsewhere = remoteOf(hit.name);
-      if (elsewhere) metaRow.append(deviceLine('span', 'extension-device', S.onDevice(deviceName(elsewhere.hub))));
       titleLine.append(metaRow); titleBlock.append(titleLine);
       heading.append(packageAvatar(hit.icon ?? (local?.icon ? iconUrl(local.name, local.installedVersion ?? local.version) : undefined)), titleBlock);
       if (listed) void fetchDetail(hit.name, hit.version).then(data => {

@@ -5,12 +5,16 @@
  */
 import { cutTextOf, mountHints, takeTitle } from 'cortico-world-coopanion/web/hints.js';
 import { contentEdges } from '../../../shared/ui/content-edges.ts';
+import { scrollerOf, wheelInto } from './problem.ts';
+
+export { explain, plainHint } from 'cortico-world-coopanion/web/hints.js';
 
 const RAIL_ITEM = 'a.navitem, .companion-mode, .rail-action, .rail-avatar';
 
 export function mountHoverHints(doc: Document, signal: AbortSignal): void {
   mountHints(doc, {
     cutText: true, className: 'u-tip hover-hint', hiddenClass: 'hidden', outVar: '--tip-out', within: contentEdges, signal,
+    wheel(el, event) { const under = scrollerOf(el); if (under) wheelInto(under, event); },
     pick(target) {
       const rail = target.closest?.('#rail');
       if (!rail) return target instanceof HTMLIFrameElement ? null : undefined;

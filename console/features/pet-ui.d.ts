@@ -161,8 +161,14 @@ declare module 'cortico-world-coopanion/web/hints.js' {
     pick?(target: Element): Hint | null | undefined;
     /** The edges a hint of `el` stays between; the window's by default. */
     within?(el: Element): { left: number; right: number } | undefined;
+    /** The wheel over a box with links, which hides it. */
+    wheel?(el: Element, event: WheelEvent): void;
     signal?: AbortSignal;
   }
+  /** A hint of `text` under `heading` ('' for none); `[words](https://…)` in it becomes a link. */
+  export function explain(el: HTMLElement, heading: string, text: string): void;
+  /** The text of an explanation with its links as plain words. */
+  export function plainHint(text: string): string;
   export function mountHints(doc: Document, opts?: HintOptions): void;
   /** Moves the element's title into `data-tip` and returns the hint. */
   export function takeTitle(el: HTMLElement): string;

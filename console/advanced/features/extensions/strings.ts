@@ -126,8 +126,8 @@ const zh = {
   alreadyInstalled: '已安装',
   notInstalled: '未安装',
   /** The package of a World on another device (`device` is its name). */
-  onDevice: (device: string) => `装在“${device}”`,
-  onDeviceNote: '更新和卸载请在那台设备上操作。',
+  onDevice: (device: string) => `已装在“${device}”`,
+  onDeviceNote: '更新和卸载要在那台设备上操作',
 
   npm: '从 npm 安装',
   local: '从本机目录安装',
@@ -325,7 +325,7 @@ export const en: typeof zh = {
   fieldReleases: 'Releases',
   releaseCount: (n: number, created: string) => `${n} versions${created ? `, first ${created}` : ''}`,
   fieldSize: 'Size',
-  sizeAndFiles: (size: string, files: number) => `${size}, ${files} files`,
+  sizeAndFiles: (size: string, files: number) => `${size}, ${files} ${files === 1 ? 'file' : 'files'}`,
   fieldMaintainers: 'Maintainers',
   fieldNode: 'Node',
   fieldDeps: 'Dependencies',
@@ -346,7 +346,7 @@ export const en: typeof zh = {
   alreadyInstalled: 'Installed',
   notInstalled: 'Not installed',
   onDevice: (device: string) => `Installed on ${device}`,
-  onDeviceNote: 'Update or uninstall it on that device.',
+  onDeviceNote: 'Update or uninstall it on that device',
 
   npm: 'From npm',
   local: 'From a local directory',
@@ -396,7 +396,7 @@ export const en: typeof zh = {
   commentFailed: (msg: string) => `Your comment was not posted: ${msg}`,
   commentsLoadFailed: (msg: string) => `Could not load comments: ${msg}`,
   noComments: 'No comments yet.',
-  moreReplies: (count: number) => `Show ${count} more replies`,
+  moreReplies: (count: number) => `Show ${count} more ${count === 1 ? 'reply' : 'replies'}`,
   commentExpand: 'Show more',
   commentCollapse: 'Show less',
   githubLogin: 'Sign in with GitHub',

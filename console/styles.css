@@ -439,14 +439,25 @@
   /* 层级:页面内的元素见 tokens.css 的 --z-*。 */
   .seg:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
   .seg > .icon { width: 14px; height: 14px; }
+  /* an icon before the words of a panel's button, chip or line (`ui.icon`) */
+  .has-icon { display: inline-flex; align-items: center; gap: 6px; }
+  .has-icon > .icon { flex: none; width: 14px; height: 14px; }
+  .btn.has-icon { justify-content: center; }
+  .chip.has-icon { gap: 4px; }
+  .chip.has-icon > .icon { width: 12px; height: 12px; }
   .seg:hover:not(.active) { background: var(--hover); }
 
   .segwrap.sm .seg { padding: 4px 10px; font-size: var(--text-detail); }
 
   /* Every hint box (.u-tip) fades in and out over 120 ms (base/ui/tip.ts LEAVE_MS). Hover hints
-     (base/ui/hover-hint.ts) are the smaller kind; the pet's pages draw theirs the same (pet.css .hint). */
-  .u-tip { position: fixed; z-index: var(--z-tip); pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(268px, calc(100vw - 16px)); background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px 12px; box-shadow: var(--shadow-3); font: 12px var(--sans); color: var(--ink); overflow-wrap: anywhere; animation: hover-hint-in var(--motion-fast) var(--motion-out); }
-  .u-tip.hover-hint { max-width: min(280px, calc(100vw - 16px)); padding: 6px 10px; white-space: pre-line; font: 12px/1.5 var(--sans); }
+     (base/ui/hover-hint.ts) are text alone, or a heading (b) over an explanation (span); the pet's pages draw theirs the same (pet.css .hint). */
+  .u-tip { position: fixed; z-index: var(--z-tip); pointer-events: none; box-sizing: border-box; width: max-content; max-width: min(280px, calc(100vw - 16px)); background: var(--sheet); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 6px 10px; box-shadow: var(--shadow-3); font: 12px/1.5 var(--sans); color: var(--ink); overflow-wrap: anywhere; animation: hover-hint-in var(--motion-fast) var(--motion-out); }
+  .hover-hint { white-space: pre-line; }
+  .hover-hint b { display: block; font-weight: 600; }
+  .hover-hint b + span { color: var(--ink-soft); }
+  /* with links to click it takes the pointer */
+  .hover-hint.has-links { pointer-events: auto; }
+  .hover-hint a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
   .u-tip.leaving { animation: hover-hint-out var(--tip-out) var(--motion-in) forwards; pointer-events: none; }
   @keyframes hover-hint-in { from { opacity: 0; } }
   @keyframes hover-hint-out { to { opacity: 0; } }
@@ -1513,11 +1524,6 @@ button.extension-tag, button.extension-stat { cursor: pointer; }
 .extension-login-status:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 @keyframes extension-login-wait { 50% { opacity: .3; } }
 :where(:root[data-motion="low"]) { .extension-login-status .navdot { animation: none; } }
-/* .u-tip (shown and hidden by base/ui/tip.ts) with links to click: it takes the pointer */
-.extension-hint { display: grid; gap: 4px; min-width: 200px; max-width: min(360px, calc(100vw - 16px)); line-height: 1.65; white-space: normal; pointer-events: auto; }
-.extension-hint a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
-.extension-hint b { font-weight: 600; color: var(--ink); }
-.extension-hint span { color: var(--ink-soft); white-space: pre-line; }
 /* 默认提示词 */
 .extension-prompt-body { margin: 0; max-height: 420px; overflow: auto; padding: 12px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--sheet-2); font: 12px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 统计项:评分、评论、下载、日期 */
@@ -1557,11 +1563,6 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .extension-os svg { width: 14px; height: 14px; }
 .extension-os.is-unsupported { color: var(--extension-alert); }
 /* 装在别的设备上:市场卡片的署名行里,详情的包名下面 */
-.extension-device { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; line-height: 1.5; color: var(--accent); }
-span.extension-device { min-width: 0; font-size: 12px; white-space: nowrap; }
-span.extension-device > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-p.extension-device { margin-top: 4px; }
-.extension-device svg { flex: none; width: 13px; height: 13px; }
 .extension-history > div .extension-history-problem { grid-area: 2 / 1 / auto / -1; margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--danger); }
 /* 已安装卡片 */
 

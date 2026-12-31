@@ -220,5 +220,5 @@ export const S: Partial<typeof en> = {
   activeExcluded: 'Исключено',
   hiddenByExclusions: (n: number) => `Скрыто: ${n}`,
   onDevice: (device: string) => `Установлено на ${device}`,
-  onDeviceNote: 'Обновляйте и удаляйте на том устройстве.',
+  onDeviceNote: 'Обновлять и удалять нужно на том устройстве',
 };

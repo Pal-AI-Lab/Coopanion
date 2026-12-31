@@ -205,7 +205,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       const label = mode === 'problem' ? item.readiness.reason ? named(S.readiness[readiness] ?? readiness, item.readiness.reason) : S.readiness[readiness] ?? readiness : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
       if (node.state.dataset.mode !== mode) {
         node.state.dataset.mode = mode;
-        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : ['⇄']);
+        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : [icon(doc, 'swap')]);
       }
       node.state.title = label; node.state.setAttribute('aria-label', label);
       node.copy.hidden = isNew;
@@ -258,7 +258,13 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     await refresh();
     if (selected === identity) await select(fallback(), true);
   }
-  async function refresh() { state = await get<HubState>('/api/providers', opts); if (ctx.signal.aborted) return; reading.ok(); paint(); }
+  /** Counts the reads of the list; one that a later read overtook is not shown. */
+  let reads = 0;
+  async function refresh() {
+    const own = ++reads, read = await get<HubState>('/api/providers', opts);
+    if (ctx.signal.aborted || own !== reads) return;
+    state = read; reading.ok(); paint();
+  }
   async function select(identity: string, force = false): Promise<void> {
     if (!force && identity === selected) return;
     const scrollTop = identity === selected ? detailRoot.scrollTop : 0;

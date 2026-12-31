@@ -13,6 +13,7 @@ import type {
   WebUiSheetOptions,
 } from 'cortico/web/shared/client-panel.ts';
 import { h } from './dom.ts';
+import { icon, type ConsoleIconName } from './icons.ts';
 
 function heading(doc: Document, title: string, en?: string): HTMLHeadingElement {
   const head = h(doc, 'h3', null, title);
@@ -92,14 +93,16 @@ export function button(
   opts?: {
     variant?: 'plain' | 'primary' | 'danger';
     size?: 'sm' | 'md';
+    icon?: ConsoleIconName;
     onClick?: (ev: MouseEvent) => void;
   },
 ): HTMLButtonElement {
   let cls = 'btn';
   if (opts?.size === 'sm') cls += ' sm';
   if (opts?.variant === 'primary' || opts?.variant === 'danger') cls += ' ' + opts.variant;
-  const el = h(doc, 'button', cls, label);
+  const el = h(doc, 'button', opts?.icon ? cls + ' has-icon' : cls, opts?.icon ? null : label);
   el.type = 'button';
+  if (opts?.icon) el.append(icon(doc, opts.icon), ...label ? [h(doc, 'span', null, label)] : []);
   if (opts?.onClick) el.addEventListener('click', opts.onClick, { signal });
   return el;
 }

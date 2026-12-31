@@ -5,6 +5,9 @@
  * kept. A title set again later replaces the hint the next time, or at once while it shows. A hint of more than
  * `MAX_LINES` lines is cut where a line ends, with an ellipsis. A press, a key or a scroll hides a hint at once.
  *
+ * A hint has one of two forms in the same box: text alone (`title`), or a heading over an explanation (`explain`), which
+ * may hold links; the pointer can then move into the box.
+ *
  * On an element, `data-tip-side` (`above`, `right`) says where its hint goes, `data-tip-focus` shows it for the
  * keyboard's focus too, and `data-tip-now` does that and shows it without the wait.
  */
@@ -18,6 +21,25 @@ export const SHOW_MS = 1000;
 /** How long a hint takes to fade out where the stylesheet does not say. */
 export const LEAVE_MS = 150;
 const MAX_LINES = 10;
+/** How long a hint with links waits for the pointer to cross from its element into the box. */
+const CROSS_MS = 150;
+const LINK = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+
+/** The headings and the texts with their links, by element; `data-tip` holds the plain text. */
+const explained = new WeakMap();
+
+/** The text of an explanation with its links as plain words. */
+export const plainHint = (text) => text.replace(LINK, '$1');
+
+/** Gives `el` a hint of `text` under `heading` ('' for none), for the keyboard's focus too. `[words](https://…)` in the text becomes a link. */
+export function explain(el, heading, text) {
+  const plain = plainHint(text);
+  el.removeAttribute('title');
+  el.dataset.tip = plain;
+  el.dataset.tipFocus = '';
+  el.setAttribute('aria-description', plain);
+  explained.set(el, { heading, text });
+}
 
 /** A button's hint from its label: the first line, its name and where it stands; the second says what a click does. */
 export const tipOf = (label) => label.split('\n')[0].trim();
@@ -32,6 +54,7 @@ export function takeTitle(el) {
   const title = el.getAttribute('title');
   if (title !== null) {
     el.removeAttribute('title');
+    explained.delete(el);
     const before = told.get(el), free = (name) => !el.hasAttribute(name) || (before?.name === name && before.text === el.getAttribute(name));
     if (title) {
       el.dataset.tip = title;
@@ -78,6 +101,21 @@ function fill(box, text) {
   box.textContent = cut(fits);
 }
 
+/** Puts a heading over an explanation in the box. */
+function fillExplained(box, { heading, text }) {
+  const doc = box.ownerDocument, body = doc.createElement('span');
+  let last = 0;
+  for (const match of text.matchAll(LINK)) {
+    const link = doc.createElement('a');
+    link.textContent = match[1]; link.href = match[2]; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    body.append(text.slice(last, match.index), link);
+    last = match.index + match[0].length;
+  }
+  body.append(text.slice(last));
+  box.replaceChildren(body);
+  if (heading) { const top = doc.createElement('b'); top.textContent = heading; box.prepend(top); }
+}
+
 /**
  * @param {Document} doc
  * @param {object} [opts]
@@ -90,16 +128,17 @@ function fill(box, text) {
  *   A page's own rule for some elements: a hint (`over` is the element the pointer may move about in), null for
  *   none, undefined to leave it to the rules above.
  * @param {(el: Element) => { left: number, right: number } | undefined} [opts.within] The edges a hint of `el` stays between; the window's by default.
+ * @param {(el: Element, event: WheelEvent) => void} [opts.wheel] The wheel over a box with links, which hides it: scrolls what `el` is in.
  * @param {AbortSignal} [opts.signal]
  */
-export function mountHints(doc, { autoClose = false, cutText = false, className = 'hint', hiddenClass = null, outVar = '--hint-out', pick, within, signal } = {}) {
+export function mountHints(doc, { autoClose = false, cutText = false, className = 'hint', hiddenClass = null, outVar = '--hint-out', pick, within, wheel, signal } = {}) {
   const win = doc.defaultView;
   const box = doc.createElement('div');
   box.className = className;
   if (hiddenClass) box.classList.add(hiddenClass); else box.hidden = true;
   box.setAttribute('aria-hidden', 'true');
   doc.body.append(box);
-  let current = null, timer = 0, pressing = false;
+  let current = null, timer = 0, crossing = 0, pressing = false;
   const shown = showHide(box, { hiddenClass });
   /** Fades the hint out; `current` is kept, so a hint closed on its own does not come back while the pointer stays. */
   const fade = () => {
@@ -118,9 +157,18 @@ export function mountHints(doc, { autoClose = false, cutText = false, className 
     for (const { target } of changes) if (told.has(target)) takeTitle(target);
   }) : null;
   retold?.observe(doc.documentElement, { attributes: true, attributeFilter: ['title'], subtree: true });
-  const hide = (soft) => { win.clearTimeout(timer); current = null; watch?.disconnect(); if (soft) fade(); else shown.hideNow(); };
+  const hide = (soft) => { win.clearTimeout(timer); win.clearTimeout(crossing); current = null; watch?.disconnect(); if (soft) fade(); else shown.hideNow(); };
+  const linked = () => !shown.hidden && !shown.leaving && !!box.querySelector('a');
+  /** The pointer left the element: a box with links stays long enough to be reached. */
+  const leave = () => {
+    if (!linked()) { hide(true); return; }
+    win.clearTimeout(crossing);
+    crossing = win.setTimeout(() => hide(true), CROSS_MS);
+  };
   const draw = ({ el, text, side }) => {
-    fill(box, text);
+    const told = el.dataset.tip === text ? explained.get(el) : undefined;
+    if (told) fillExplained(box, told); else fill(box, text);
+    box.classList.toggle('has-links', !!box.querySelector('a'));
     placeNear(box, el, { side: side ?? el.dataset.tipSide ?? 'below', align: 'center', within: within?.(el) });
   };
   const show = (hint) => {
@@ -140,21 +188,30 @@ export function mountHints(doc, { autoClose = false, cutText = false, className 
     return el ? { el, text: text || cut, now: el.hasAttribute('data-tip-now') } : null;
   };
   const enter = (hint) => {
-    if (hint?.el === current?.el) return;
+    if (hint?.el === current?.el) { win.clearTimeout(crossing); return; }
+    if (!hint?.text && current && linked()) { leave(); return; }
     hide(true);
     if (!hint?.text) return;
     current = hint;
     if (hint.now) show(hint); else timer = win.setTimeout(() => show(hint), DELAY_MS);
   };
-  doc.addEventListener('pointerover', (e) => enter(find(e.target)), { signal });
-  doc.addEventListener('pointerout', (e) => { if (current && !(current.over ?? current.el).contains(e.relatedTarget)) hide(true); }, { signal });
+  doc.addEventListener('pointerover', (e) => { if (box.contains(e.target)) win.clearTimeout(crossing); else enter(find(e.target)); }, { signal });
+  doc.addEventListener('pointerout', (e) => { if (current && !(current.over ?? current.el).contains(e.relatedTarget)) leave(); }, { signal });
   doc.addEventListener('focusin', (e) => {
     if (pressing || !e.target.closest) return;
     const hint = find(e.target);
     if (hint?.now || (hint?.el.hasAttribute('data-tip-focus') && hint.el === e.target)) enter({ ...hint, focus: true });
   }, { signal });
   doc.addEventListener('focusout', () => { if (current?.focus) hide(true); }, { signal });
-  for (const type of ['pointerdown', 'keydown', 'wheel', 'scroll']) doc.addEventListener(type, () => hide(false), { capture: true, passive: true, signal });
+  // the page changed and took the element away: no pointerout comes from it
+  win.addEventListener('hashchange', () => hide(false), { signal });
+  for (const type of ['keydown', 'scroll']) doc.addEventListener(type, () => hide(false), { capture: true, passive: true, signal });
+  doc.addEventListener('pointerdown', (e) => { if (!box.contains(e.target)) hide(false); }, { capture: true, passive: true, signal });
+  doc.addEventListener('wheel', (e) => {
+    const el = box.contains(e.target) ? current?.el : null;
+    hide(false);
+    if (el) wheel?.(el, e);
+  }, { capture: true, passive: !wheel, signal });
   doc.addEventListener('pointerdown', () => { pressing = true; }, { capture: true, signal });
   for (const type of ['pointerup', 'pointercancel']) doc.addEventListener(type, () => { pressing = false; }, { capture: true, signal });
   win.addEventListener('blur', () => hide(false), { signal });

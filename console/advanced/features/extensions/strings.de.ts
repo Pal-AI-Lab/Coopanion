@@ -216,5 +216,5 @@ export const S: Partial<typeof en> = {
   activeExcluded: 'Ausgeschlossen',
   hiddenByExclusions: (n: number) => `${n} ausgeblendet`,
   onDevice: (device: string) => `Auf ${device} installiert`,
-  onDeviceNote: 'Aktualisiere oder deinstalliere sie auf diesem Gerät.',
+  onDeviceNote: 'Aktualisieren und Deinstallieren nur auf jenem Gerät',
 };
