@@ -362,6 +362,29 @@ describe('requests billed to a ChatGPT plan', () => {
     expect(input.find((item) => item.type === 'function_call')).toMatchObject({ name: 'say', namespace: TOOL_NAMESPACE.name });
   });
 
+  it('requests of one session carry one session-id, sessions running at once each their own, and a request without a session none', async () => {
+    const seen = new Map<string, Array<string | undefined>>();
+    const { create } = await signedInEndpoint((req, res, body) => {
+      const said = JSON.stringify(body!.input);
+      const who = ['main', 'fork', 'none'].find((name) => said.includes(name))!;
+      seen.set(who, [...seen.get(who) ?? [], req.headers['session-id'] as string | undefined]);
+      // the first token is refused, so every request also goes out again after a refresh
+      if (req.headers.authorization === 'Bearer at-1') return res.writeHead(401, { 'content-type': 'application/json' }).end('{"detail":"expired"}');
+      stream(res, COMPLETED);
+    });
+    const send = (client: ReturnType<typeof create>['client'], who: string, sessionId?: string) =>
+      client.respond({ model: 'm' } as unknown as Request, { context: [message('user', who)], sessionId });
+    const { client } = create();
+    await Promise.all([send(client, 'main', 'main'), send(client, 'fork', 'fork-1'), send(client, 'none')]);
+    // a client built anew, as after a settings change, keeps the session's id
+    await send(create().client, 'main', 'main');
+    const [main, fork, none] = ['main', 'fork', 'none'].map((who) => [...new Set(seen.get(who))]);
+    expect(main).toEqual([expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)]);
+    expect(fork).toEqual([expect.any(String)]);
+    expect(fork).not.toEqual(main);
+    expect(none).toEqual([undefined]);
+  });
+
   it('replays a past call whose recorded name the route rejects under a name it takes, still paired with its output', async () => {
     const seen: Array<Record<string, unknown>> = [];
     const { create } = await signedInEndpoint((_req, res, body) => { seen.push(body!); stream(res, COMPLETED); });

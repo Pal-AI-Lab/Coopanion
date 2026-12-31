@@ -1,3 +1,7 @@
+## Unreleased
+
+- ChatGPT plan: a request with a session id carries a `session-id` header, a UUID per account and session that stays the same while the app runs. Without it the route did not find the cached prefix of a repeated GPT-6.3 Astra request.
+
 ## 0.4.0
 
 - The Anthropic SDK is loaded by the first request that uses it, not with the package.
