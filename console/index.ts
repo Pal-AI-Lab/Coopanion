@@ -10,6 +10,8 @@
  * The colour scheme is painted from the last record this window saw before anything renders, then
  * from `/api/theme`.
  */
+import { errText } from '../shared/ui/errors.ts';
+import { listProblem } from './base/ui/problem.ts';
 import type { Disposable } from 'cortico/web/shared/client-panel.ts';
 import { fetchManifest, get } from './base/api.ts';
 import { withLanguage } from './base/language.ts';
@@ -122,6 +124,8 @@ export function boot(doc: Document = document): Disposable {
 
   let mode: ConsoleMode = readMode();
   let capabilities: Record<string, boolean> = {};
+  /** Why the capabilities could not be read; the pages that need them show it. */
+  let unread: unknown;
   let ready = false;
   const ui = createConsoleUi({ memo, overlayHost: doc.body, signal: life.signal, doc });
   mountHoverHints(doc, life.signal);
@@ -209,9 +213,7 @@ export function boot(doc: Document = document): Disposable {
         onError(err);
         lifecycle.dispose();
         slot.replaceChildren();
-        const card = pageUi.sheet({ title: L.featureLoadFailed(entry.label) });
-        card.body.append(pageUi.msgline(err instanceof Error ? err.message : String(err), true));
-        slot.append(card.el);
+        slot.append(listProblem(doc, `${L.featureLoadFailed(entry.label)}: ${errText(err)}`, undefined, async () => mount(entry, router.route)));
       }
     })();
   };
@@ -245,6 +247,11 @@ export function boot(doc: Document = document): Disposable {
     }
     host.unmount();
     unmount();
+    if (!unread) return;
+    const slot = doc.createElement('div');
+    slot.className = 'featureslot';
+    slot.append(listProblem(doc, errText(unread), undefined, async () => location.reload()));
+    slotHost.append(slot);
   };
 
   const offRoute = router.onChange(apply);
@@ -253,7 +260,7 @@ export function boot(doc: Document = document): Disposable {
   void Promise.allSettled([
     get<{ capabilities?: Record<string, boolean> }>('/api/capabilities').then((r) => {
       capabilities = r?.capabilities ?? {};
-    }),
+    }).catch((err: unknown) => { unread = err; onError(err); }),
     fetchTheme().then((injected) => {
       disposeThemeStudio();
       applyStoredTheme(doc, { injected });

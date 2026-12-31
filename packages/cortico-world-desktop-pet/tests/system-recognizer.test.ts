@@ -94,9 +94,9 @@ describe('SystemRecognizer', () => {
     const r = new SystemRecognizer({ language: () => lang, timeoutMs: () => 1000, log, spawnImpl });
     await r.start();
     expect(r.state().phase).toBe('error');
-    expect(r.state().detail).toContain('「ja」');
+    expect(r.state().detail).toContain('“ja”');
     expect(r.sentence()).toBeNull();
-    expect((await r.transcribe(new Int16Array(160))).error).toContain('「ja」');
+    expect((await r.transcribe(new Int16Array(160))).error).toContain('“ja”');
     expect(spawned).toHaveLength(1);
     lang = 'ko';
     expect(r.languageChanged).toBe(true);

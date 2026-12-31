@@ -21,9 +21,9 @@ export const S: Partial<typeof en> = {
   hideFromSidebar: "Ocultar de la barra lateral",
   showInSidebar: "Mostrar en la barra lateral",
   builtinAlwaysOn: "Los World integrados siempre están activos.",
-  modeOff: "Detenido",
+  modeOff: 'Desactivado',
   modeRunning: "Solo ejecución",
-  modeAttached: "Conectado",
+  modeAttached: 'Activado',
 
   navLabel: 'Extensiones World',
   introTitle: 'Extensiones World',
@@ -31,8 +31,8 @@ export const S: Partial<typeof en> = {
   toggleFailed: (msg: string) => `No se pudo cambiar: ${msg}`,
   visibilityTitle: (name: string, visible: boolean) => visible ? `¿Mostrar «${name}» a Coo?` : `¿Ocultar «${name}» a Coo?`,
   visibilityBody: (visible: boolean): string => visible
-    ? "Coo podrá usar las herramientas y la información de este World y recibirá sus mensajes. El cambio se aplica de inmediato a la conversación actual; el historial del chat se conserva."
-    : "Coo ya no verá las herramientas ni la información de este World ni recibirá sus mensajes; el World sigue funcionando. El cambio se aplica de inmediato a la conversación actual; el historial del chat se conserva.",
+    ? "Coo podrá usar las herramientas y la información de este World y recibirá sus mensajes. El cambio se aplica de inmediato a la conversación actual. El historial del chat se conserva."
+    : "Coo ya no verá las herramientas ni la información de este World ni recibirá sus mensajes. El World sigue funcionando. El cambio se aplica de inmediato a la conversación actual. El historial del chat se conserva.",
   deactivateTitle: (name: string) => `¿Desactivar “${name}”?`,
   deactivateBody: "El World se detiene de inmediato y sus herramientas e información de contexto dejan de estar disponibles para Coo.",
   restartTitle: (name: string) => `¿Reiniciar “${name}”?`,
@@ -50,12 +50,12 @@ export const S: Partial<typeof en> = {
   layoutSaveFailed: (msg: string) => `No se pudieron guardar los grupos: ${msg}`,
   groupMenu: 'Acciones de grupos',
   exportGroups: 'Exportar grupos',
+  exportListFailed: 'La lista no se cargó; no se puede exportar ahora',
+  exportReading: 'Leyendo los grupos',
   importGroups: 'Importar grupos',
   importTitle: 'Importar grupos',
   importBody: 'Los grupos y el orden del archivo reemplazan los actuales.',
   importNotJson: 'Este archivo no es JSON válido; no se importó nada',
-  imported: 'Grupos importados',
-  importedMissing: (n: number) => `Grupos importados; ${n} ${n === 1 ? 'extensión no está instalada' : 'extensiones no están instaladas'} en esta computadora y ${n === 1 ? 'volverá a su' : 'volverán a su'} lugar al instalarse`,
+  importedMissing: (n: number) => `Grupos importados. ${n} ${n === 1 ? 'extensión no está instalada' : 'extensiones no están instaladas'} en esta computadora y ${n === 1 ? 'volverá a su' : 'volverán a su'} lugar al instalarse`,
   importFailed: (msg: string) => `No se pudieron importar los grupos: ${msg}`,
-  loading: 'Cargando…',
 };

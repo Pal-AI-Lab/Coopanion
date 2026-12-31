@@ -6,6 +6,7 @@
 import type { WebUiInputOptions, WebUiPanelContext } from 'cortico/web/shared/client-panel.ts';
 import type { PetText } from '../i18n/index.ts';
 import { settingRow, stateTag, type SettingRow } from './rows.ts';
+import { foldTo } from '../../web/fold.js';
 
 export interface ApiState { baseUrl: string; model: string; keySaved: boolean }
 export interface ApiPatch { baseUrl?: string; model?: string; key?: string }
@@ -34,7 +35,7 @@ export function apiRows(ctx: WebUiPanelContext, t: PetText['panel'], save: (patc
   return {
     rows,
     render(state: ApiState, shown: boolean) {
-      for (const row of rows) row.hidden = !shown;
+      for (const row of rows) foldTo(row, shown);
       if (document.activeElement !== urlInput) urlInput.value = state.baseUrl;
       if (document.activeElement !== modelInput) modelInput.value = state.model;
       keyState.set(state.keySaved ? t.keySaved : t.keyMissing, state.keySaved ? 'on' : 'off');

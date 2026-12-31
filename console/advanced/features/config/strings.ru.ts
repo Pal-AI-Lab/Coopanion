@@ -1,9 +1,8 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  loading: 'Загрузка…',
   optionCurrent: '(текущее)',
-  ownerPersona: 'Persona',
+  ownerPersona: 'Персона',
   chooseFile: 'Выбрать файл',
   chooseDirectory: 'Выбрать папку',
   recommendedDir: (dir: string) => `Рекомендуемая папка: ${dir}`,
@@ -11,10 +10,8 @@ export const S: Partial<typeof en> = {
   on: 'Включено',
   autoSaves: 'Изменения сохраняются автоматически.',
   saved: 'Сохранено.',
-  unsaved: '● Не сохранено',
   worldRestartPending: 'Часть изменений вступит в силу после перезапуска World.',
   leaveBlank: 'Оставьте пустым',
-  saving: 'Сохранение…',
   saveFailed: (err: string) => 'Ошибка: ' + err,
   emptyDefault: 'На этой странице нет параметров.',
   noSchema: 'Параметры не заданы.',

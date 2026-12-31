@@ -1,3 +1,4 @@
+import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import type { ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 /**
  * fork 视图选择当前显示的 session。主 session 使用调试推送；其他 session 通过 GET /api/sessions/messages?id= 轮询。
@@ -6,6 +7,8 @@ import type { ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get } from '../../../base/api.ts';
+import { icon } from '../../../base/ui/icons.ts';
+import { listProblem, readFeedback } from '../../../base/ui/problem.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import type { SessionStat } from './protocol.ts';
 import { S } from './strings.ts';
@@ -23,6 +26,7 @@ function messageRevision(messages: readonly ContextRecord[]): string {
 }
 
 export interface ForkDeps {
+  doc: Document;
   ui: WebUi;
   lifecycle: Lifecycle;
   signal: AbortSignal;
@@ -61,6 +65,13 @@ export function createForkView(deps: ForkDeps): ForkView {
     poll = null;
   };
 
+  /** 目标 session 还没结束时定时重取。 */
+  const startPolling = (): void => {
+    stopPolling();
+    const st = deps.sessions().find((x) => x.id === id);
+    if (!st || st.endedAt == null) poll = deps.lifecycle.interval(() => void refresh(false), FORK_POLL_MS);
+  };
+
   /** 目标 session 已结束就停轮询;停之前再取一次,收下上一次轮询之后、结束之前的输出。 */
   const maybeStop = (): void => {
     if (!poll) return;
@@ -77,7 +88,7 @@ export function createForkView(deps: ForkDeps): ForkView {
     const st = deps.sessions().find((x) => x.id === id);
     const ended = !!st && st.endedAt != null;
     const info = ui.h('span');
-    info.appendChild(ui.h('span', null, S.forkViewing));
+    info.append(icon(bar.ownerDocument, 'eye'), ui.h('span', null, S.forkViewing));
     info.appendChild(ui.h('b', null, label));
     info.appendChild(ui.h('span', 'meta2', ` (${id})`));
     info.appendChild(
@@ -92,10 +103,18 @@ export function createForkView(deps: ForkDeps): ForkView {
       size: 'sm',
       onClick: () => view.switchTo(MAIN_ID, MAIN_LABEL),
     });
+    back.classList.add('btn-ico');
+    back.prepend(icon(bar.ownerDocument, 'chevron-left'));
     bar.append(info, back);
-    return bar;
+    const top = ui.h('div', 'forktop');
+    top.append(bar, reading.el);
+    return top;
   };
 
+  /** Why the last reading failed, under the banner until one succeeds; what was read stays. */
+  const reading = readFeedback(deps.doc, { signal: deps.signal, words: S.forkFetchFailed, retry: () => refresh(false) });
+  /** Whether this session's messages were read: what is shown stays when a later reading fails. */
+  let read = false;
   const refresh = async (force: boolean): Promise<void> => {
     const asked = id;
     if (asked === MAIN_ID) return;
@@ -105,6 +124,8 @@ export function createForkView(deps: ForkDeps): ForkView {
         { signal: deps.signal },
       );
       if (id !== asked) return; // 期间用户又切了,这份回应已经过期
+      reading.ok();
+      read = true;
       const messages = Array.isArray(data?.messages) ? data.messages : [];
       const revision = messageRevision(messages);
       if (!force && revision === lastRevision) {
@@ -119,12 +140,18 @@ export function createForkView(deps: ForkDeps): ForkView {
       });
       maybeStop();
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return; // 页面走了,不是失败
+      if (isAbort(err)) return; // 页面走了,不是失败
       if (id !== asked) return;
       deps.onError(err);
+      if (read) {
+        reading.failed(err);
+        // the last reading after the session ended is tried again too
+        poll ??= deps.lifecycle.interval(() => void refresh(false), FORK_POLL_MS);
+        return;
+      }
       timeline.rebuild([], {
         banner: banner(0, 0),
-        empty: S.forkFetchFailed(String((err as Error)?.message ?? err)),
+        empty: listProblem(deps.doc, S.forkFetchFailed(errText(err)), undefined, async () => { startPolling(); await refresh(true); }),
       });
       stopPolling();
     }
@@ -143,14 +170,15 @@ export function createForkView(deps: ForkDeps): ForkView {
       id = next;
       label = nextLabel;
       lastRevision = '';
+      reading.ok();
+      read = false;
       deps.onChange();
       if (next === MAIN_ID) {
         timeline.rebuild(deps.mainMessages(), { head: deps.mainHead?.() ?? null });
         return;
       }
       void refresh(true);
-      const st = deps.sessions().find((x) => x.id === next);
-      if (!st || st.endedAt == null) poll = deps.lifecycle.interval(() => void refresh(false), FORK_POLL_MS);
+      startPolling();
     },
     isMain() {
       return id === MAIN_ID;

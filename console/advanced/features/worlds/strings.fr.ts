@@ -21,9 +21,9 @@ export const S: Partial<typeof en> = {
   hideFromSidebar: "Masquer de la barre latérale",
   showInSidebar: "Afficher dans la barre latérale",
   builtinAlwaysOn: "Les World intégrés restent toujours actifs.",
-  modeOff: "Arrêté",
+  modeOff: 'Désactivé',
   modeRunning: "Exécution seule",
-  modeAttached: "Connecté",
+  modeAttached: 'Activé',
 
   navLabel: 'Extensions World',
   introTitle: 'Extensions World',
@@ -31,8 +31,8 @@ export const S: Partial<typeof en> = {
   toggleFailed: (msg: string) => `Échec du basculement : ${msg}`,
   visibilityTitle: (name: string, visible: boolean) => visible ? `Afficher « ${name} » pour Coo ?` : `Masquer « ${name} » pour Coo ?`,
   visibilityBody: (visible: boolean): string => visible
-    ? "Coo pourra utiliser les outils et les informations de ce World et recevra ses messages. Le changement s’applique tout de suite à la conversation en cours ; l’historique du chat est conservé."
-    : "Coo ne verra plus les outils ni les informations de ce World et ne recevra plus ses messages ; le World continue de fonctionner. Le changement s’applique tout de suite à la conversation en cours ; l’historique du chat est conservé.",
+    ? "Coo pourra utiliser les outils et les informations de ce World et recevra ses messages. Le changement s’applique tout de suite à la conversation en cours. L’historique du chat est conservé."
+    : "Coo ne verra plus les outils ni les informations de ce World et ne recevra plus ses messages. Le World continue de fonctionner. Le changement s’applique tout de suite à la conversation en cours. L’historique du chat est conservé.",
   deactivateTitle: (name: string) => `Désactiver « ${name} » ?`,
   deactivateBody: "Le World s’arrête immédiatement, et ses outils et informations de contexte ne sont plus disponibles pour Coo.",
   restartTitle: (name: string) => `Redémarrer « ${name} » ?`,
@@ -50,12 +50,12 @@ export const S: Partial<typeof en> = {
   layoutSaveFailed: (msg: string) => `Échec de l'enregistrement des groupes : ${msg}`,
   groupMenu: 'Actions sur les groupes',
   exportGroups: 'Exporter les groupes',
+  exportListFailed: 'La liste n’a pas été chargée ; export impossible pour le moment',
+  exportReading: 'Lecture des groupes',
   importGroups: 'Importer des groupes',
   importTitle: 'Importer des groupes',
   importBody: 'Les groupes et l\'ordre du fichier remplacent les groupes et l\'ordre actuels.',
   importNotJson: 'Ce fichier n\'est pas un JSON valide ; rien n\'a été importé',
-  imported: 'Groupes importés',
-  importedMissing: (n: number) => `Groupes importés ; ${n} ${n === 1 ? 'extension n\'est pas installée' : 'extensions ne sont pas installées'} sur cet ordinateur et ${n === 1 ? 'reprendra sa' : 'reprendront leur'} place une fois ${n === 1 ? 'installée' : 'installées'}`,
+  importedMissing: (n: number) => `Groupes importés. ${n} ${n === 1 ? 'extension n\'est pas installée' : 'extensions ne sont pas installées'} sur cet ordinateur et ${n === 1 ? 'reprendra sa' : 'reprendront leur'} place une fois ${n === 1 ? 'installée' : 'installées'}`,
   importFailed: (msg: string) => `Échec de l'importation des groupes : ${msg}`,
-  loading: 'Chargement…',
 };

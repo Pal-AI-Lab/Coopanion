@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { setMotionChoice } from '../packages/cortico-world-desktop-pet/web/motion-level.js';
+import { motionTiming } from '../packages/cortico-world-desktop-pet/web/motion-frames.js';
 import { dragGrid } from '../packages/cortico-world-desktop-pet/web/drag-grid.js';
 
 /**
@@ -87,7 +88,8 @@ describe('the favourites drag', () => {
     s.animations.length = 0;
     s.doc.dispatchEvent(new s.window.KeyboardEvent('keydown', { key: 'Escape' }));
     expect(s.order()).toEqual(['a', 'b', 'c', 'd']);
-    expect(s.animations).toEqual(expect.arrayContaining([['a', 'translate(176px, 0px)', 180], ['b', 'translate(-88px, 0px)', 180], ['c', 'translate(-88px, 0px)', 180]]));
+    const { duration } = motionTiming(s.tile('a'), 'fast');
+    expect(s.animations).toEqual(expect.arrayContaining([['a', 'translate(176px, 0px)', duration], ['b', 'translate(-88px, 0px)', duration], ['c', 'translate(-88px, 0px)', duration]]));
     expect(s.drops).toEqual([]);
   });
 

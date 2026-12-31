@@ -165,7 +165,7 @@ it('asks before the computer use hover button is added, keeps a yes, and does no
   values[key('enabled')] = false;
   await mount();
   const HOVER = 'worlds.desktop-pet.hoverButtons';
-  const button = [...document.querySelectorAll('.companion-hoverbtn')].find((b) => b.title === PET.actions.cua);
+  const button = [...document.querySelectorAll('.companion-hoverbtn')].find((b) => b.textContent === PET.actions.cua);
   const answer = (ok) => [...document.querySelectorAll('.confirm-card button')].find((b) => (b.textContent === S.hoverRiskOk) === ok).click();
   button.click();
   await vi.waitFor(() => expect(document.querySelector('.confirm-card')?.textContent).toContain(S.hoverRiskTitle));

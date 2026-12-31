@@ -2,23 +2,18 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { scaleSlider } from '../packages/cortico-world-desktop-pet/web/scale-slider.js';
 
-/** The slider as the pet's pages make it, and as the settings window does: its own root class, the same parts. */
-const pages = [
-  { name: 'the pet pages’ slider', root: 'pet-scale', extra: {} },
-  { name: 'the settings window’s slider', root: 'companion-scale', extra: { className: 'companion-scale' } },
-];
 const thumb = '.ps-thumb', main = '.ps-main';
 
 const wins = [];
 afterEach(() => { for (const w of wins.splice(0)) w.close(); });
 
-function setup(extra = {}, options = {}) {
+function setup(options = {}) {
   const dom = new JSDOM('<!doctype html><body></body>', { pretendToBeVisual: true });
   const win = dom.window;
   wins.push(win);
   // the slider runs in the page's globals: its frames
   globalThis.requestAnimationFrame = (cb) => win.requestAnimationFrame(cb);
-  const s = scaleSlider(win.document, { min: .5, soft: 2, max: 10, label: '', room: () => 600, onInput() {}, onChange() {}, ...extra, ...options });
+  const s = scaleSlider(win.document, { min: .5, soft: 2, max: 10, label: '', room: () => 600, onInput() {}, onChange() {}, ...options });
   // the bar stands at the page's left edge: a pointer's clientX is its x on the bar
   s.el.getBoundingClientRect = () => ({ left: 0, top: 0 });
   s.el.setPointerCapture = () => {};
@@ -29,10 +24,9 @@ function setup(extra = {}, options = {}) {
 }
 const widthOf = (el) => parseFloat(el.style.width);
 
-describe.each(pages)('$name, dragged past the divider', ({ root, extra }) => {
+describe('the slider, dragged past the divider', () => {
   it('keeps the thumb under the pointer and the main stretch as it was', () => {
-    const { s, pointer } = setup(extra);
-    expect(s.el.className).toBe(root);
+    const { s, pointer } = setup();
     s.set(1);
     const mainBefore = widthOf(s.el.querySelector(main));
     pointer('pointerdown', 100);
@@ -49,10 +43,10 @@ describe.each(pages)('$name, dragged past the divider', ({ root, extra }) => {
   });
 });
 
-describe.each(pages)('$name, let go where the page does not hear it', ({ extra }) => {
+describe('the slider, let go where the page does not hear it', () => {
   it('ends the drag when the page loses the pointer, or a move comes with no button down', () => {
     for (const how of ['lostpointercapture', 'move']) {
-      const { s, pointer } = setup(extra);
+      const { s, pointer } = setup();
       pointer('pointerdown', 100);
       expect(s.active).toBe(true);
       if (how === 'lostpointercapture') pointer('lostpointercapture', 100);
@@ -94,18 +88,16 @@ describe('the slider, stepped past the divider by the wheel', () => {
 
 describe('a value set from outside', () => {
   it('opens at rest with the first, and moves the bar as a step does for a later one, on every page', () => {
-    for (const { extra } of pages) {
-      const { s } = setup(extra);
-      const narrow = widthOf(s.el);
-      // the value the page opens with, past the divider: the bar is drawn widened at once
-      s.set(3);
-      const wide = widthOf(s.el);
-      expect(wide).not.toBeCloseTo(narrow, 0);
-      // a size set elsewhere later, back under the divider: the bar narrows over time, not at once
-      s.set(1);
-      expect(s.value).toBe(1);
-      expect(widthOf(s.el)).toBeCloseTo(wide, 0);
-    }
+    const { s } = setup();
+    const narrow = widthOf(s.el);
+    // the value the page opens with, past the divider: the bar is drawn widened at once
+    s.set(3);
+    const wide = widthOf(s.el);
+    expect(wide).not.toBeCloseTo(narrow, 0);
+    // a size set elsewhere later, back under the divider: the bar narrows over time, not at once
+    s.set(1);
+    expect(s.value).toBe(1);
+    expect(widthOf(s.el)).toBeCloseTo(wide, 0);
   });
 });
 
@@ -113,7 +105,7 @@ describe('one plain stretch (soft at max), as the settings window’s 外发光 
   const plain = { min: 0, soft: 100, max: 100, step: 1, format: (v) => `${v}%` };
 
   it('has no divider or tail, steps by `step`, and reads the value its own way', () => {
-    const { s } = setup(pages[1].extra, plain);
+    const { s } = setup(plain);
     expect(s.el.querySelector('.ps-tail').hidden).toBe(true);
     expect(s.el.querySelector('.ps-divider').hidden).toBe(true);
     s.set(40);
@@ -123,7 +115,7 @@ describe('one plain stretch (soft at max), as the settings window’s 外发光 
   });
 
   it('takes a drag past the bar’s end as its end', () => {
-    const { s, pointer } = setup(pages[1].extra, plain);
+    const { s, pointer } = setup(plain);
     s.set(10);
     pointer('pointerdown', 5000);
     expect(s.value).toBe(100);

@@ -1,5 +1,6 @@
 /** 使用运行时 token 估算口径，将标准 Item 按显示类别汇总。 */
 
+import { named } from '../../../base/ui/punctuation.ts';
 import type { ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 import { itemText } from '../../lib/protocol/open-responses/context.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
@@ -10,6 +11,7 @@ import {
   type StatusSnapshot,
   type ToolSchemaDoc,
 } from './protocol.ts';
+import { S as COMMON } from '../../../base/ui/strings.ts';
 import { S } from './strings.ts';
 
 /** 将非字符串输入归一后按字符估算 token。 */
@@ -183,7 +185,6 @@ export function computeCtx(input: ContextInput): ContextBreakdown | null {
 /** 一行脚注:纯文本片段与要加粗的片段交替。 */
 function footLine(ui: WebUi, parts: readonly (string | { b: string })[]): HTMLDivElement {
   const line = ui.h('div');
-  line.appendChild(ui.h('span', null, '· '));
   for (const p of parts) {
     if (typeof p === 'string') line.appendChild(ui.h('span', null, p));
     else line.appendChild(ui.h('b', null, p.b));
@@ -204,7 +205,7 @@ export function buildCtxPanel(ui: WebUi, d: ContextBreakdown | null): HTMLElemen
   head.appendChild(ui.h('div', 'cx-title', S.ctxUsage));
   const total = ui.h('div', 'cx-total');
   total.appendChild(ui.h('b', null, `${d.countedTokens > 0 ? '' : '~'}${ui.fmt.count(d.total)}`));
-  total.appendChild(ui.h('span', null, d.maxTokens === null ? ' tok' : ` / ${ui.fmt.count(d.maxTokens)} tok`));
+  total.appendChild(ui.h('span', null, d.maxTokens === null ? ` ${COMMON.tokens}` : ` / ${ui.fmt.count(d.maxTokens)} ${COMMON.tokens}`));
   head.appendChild(total);
   box.appendChild(head);
   box.appendChild(
@@ -215,12 +216,12 @@ export function buildCtxPanel(ui: WebUi, d: ContextBreakdown | null): HTMLElemen
     ),
   );
 
-  const bar = ui.h('div', 'cx-bar');
+  const bar = ui.h('div', 'sharebar cx-bar');
   for (const c of d.cats) {
     if (c.tok <= 0) continue;
     const sp = ui.h('span');
     sp.setAttribute('style', `width:${(c.tok / d.total) * 100}%;background:${c.color}`);
-    sp.title = `${c.label} · ${ui.fmt.count(c.tok)}`;
+    sp.title = named(c.label, ui.fmt.count(c.tok));
     bar.appendChild(sp);
   }
   box.appendChild(bar);

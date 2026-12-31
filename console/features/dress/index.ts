@@ -53,7 +53,7 @@ async function mount(ctx: PageContext): Promise<void> {
     try {
       state = await invokePanel<PetState>(PET_PAGE, 'pet', 'state', [], { signal });
     } catch (err) {
-      if (!signal.aborted) mine.fail((err instanceof Error ? err.message : String(err)).replace(/^Error: /, ''));
+      mine.fail(err);
       return;
     }
     if (signal.aborted) return;

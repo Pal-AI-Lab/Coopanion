@@ -9,7 +9,7 @@ export const S: Partial<typeof en> = {
   levels: { 'ask-each-turn': 'Ogni turno', 'ask-before-acting': 'Prima di agire', 'ask-once': 'Una volta', 'never-ask': 'Mai' },
   levelHints: {
     'ask-each-turn': 'Chiede a ogni turno prima di guardare lo schermo o usare mouse e tastiera per la prima volta.',
-    'ask-before-acting': 'Per guardare non chiede; chiede a ogni turno prima di usare mouse e tastiera per la prima volta.',
+    'ask-before-acting': 'Per guardare non chiede. Chiede a ogni turno prima di usare mouse e tastiera per la prima volta.',
     'ask-once': 'Per guardare non chiede; chiede una volta prima di agire, poi non più finché vale il sì.',
     'never-ask': 'Non chiede mai.',
   },

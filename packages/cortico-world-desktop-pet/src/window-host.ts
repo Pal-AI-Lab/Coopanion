@@ -104,11 +104,8 @@ export class WindowHost {
     child.on('exit', (code, signal) => {
       if (this.child !== child) return;
       this.child = null;
-      // a window process that ends on its own with a failure is logged; Windows exit codes such as 0x80000003 read in hex
-      if (code !== 0) {
-        const how = code === null ? signal : process.platform === 'win32' ? `0x${(code >>> 0).toString(16).toUpperCase()}` : code;
-        log.warn(`窗口进程退出(退出码 ${how})`);
-      }
+      // a window process that ends on its own with a failure is logged, with the code as the panel shows it
+      if (code !== 0) log.warn(`窗口进程退出(退出码 ${code ?? signal})`);
       this.st = { phase: 'stopped', pid: null, source: cmd.source, reason: code === 0 ? { kind: 'closed' } : { kind: 'exited', code } };
     });
   }

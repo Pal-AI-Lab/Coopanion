@@ -1,0 +1,17 @@
+/* a ChatGPT account (account.ts): one frame in every state, the same size */
+.coo-account{display:flex;align-items:center;gap:12px;min-width:0;padding:12px;border:1px solid var(--line,#e3e4e3);border-radius:var(--radius-md,10px);background:var(--sheet,#fff)}
+:root[data-color-mode="dark"] .coo-account{background:var(--sheet-2,#2a2b2a)}
+.coo-account-avatar{flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--accent,#00a870);background:color-mix(in srgb,var(--accent,#00a870) 14%,transparent)}
+.coo-account-avatar>img{width:100%;height:100%;object-fit:cover;display:block}
+.coo-account.signed-out .coo-account-avatar{color:var(--ink-dim,var(--muted));background:color-mix(in srgb,var(--ink-dim,#888) 12%,transparent)}
+.coo-account-info{flex:1;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.coo-account-head{display:flex;align-items:baseline;gap:8px;min-width:0;height:calc(14px * 1.4);line-height:1.5}
+.coo-account-name{flex:0 1 auto;font-size:14px;line-height:1.5;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coo-account.signed-out .coo-account-name{color:var(--ink-soft,var(--ink))}
+.coo-account-email{flex:0 10 auto;font-size:13px;color:var(--ink-dim,var(--muted));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coo-account-email:empty{display:none}
+.coo-account>button{flex:none}
+/* the Start page's: as high as the inputs beside it */
+.coo-account.is-small{box-sizing:border-box;height:40px;gap:8px;padding:0 4px 0 8px;border-color:var(--line);border-radius:var(--radius-md);background:var(--sheet-2)}
+.is-small>.coo-account-avatar{width:24px;height:24px;font-size:12px}
+.is-small .coo-account-name{font-size:13px}

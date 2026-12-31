@@ -9,8 +9,10 @@
  * and a select's open list follows its options when the page replaces them (one fetched on press, say).
  * A row too long for the box ends in an ellipsis.
  */
+import { matchesText } from 'cortico-world-desktop-pet/web/search.js';
+import { placeNear } from './popover.ts';
+
 const LIST_ATTR = 'data-combo-list';
-const EDGE = 8;
 
 type Field = HTMLInputElement | HTMLSelectElement;
 interface Item { value: string; label: string; disabled: boolean }
@@ -60,9 +62,7 @@ export function mountDropdowns(doc: Document, signal: AbortSignal): void {
   const place = (el: Field): void => {
     const rect = el.getBoundingClientRect();
     box.style.minWidth = `${rect.width}px`;
-    box.style.left = `${Math.max(EDGE, Math.min(rect.left, win.innerWidth - box.offsetWidth - EDGE))}px`;
-    const below = rect.bottom + 4;
-    box.style.top = `${below + box.offsetHeight > win.innerHeight - EDGE && rect.top - 4 - box.offsetHeight > EDGE ? rect.top - 4 - box.offsetHeight : below}px`;
+    placeNear(box, el);
   };
   /** Highlights row `index` (none for -1) and keeps it in view. */
   const mark = (index: number): void => {
@@ -81,8 +81,8 @@ export function mountDropdowns(doc: Document, signal: AbortSignal): void {
   };
   /** Opens the list for `el`; a text field's can show only the suggestions containing its text. */
   const open = (el: Field, filter = false): void => {
-    const text = el.value.trim().toLowerCase();
-    const shown = itemsOf(el).filter(item => !filter || !text || item.label.toLowerCase().includes(text));
+    const text = el.value.trim();
+    const shown = itemsOf(el).filter(item => !filter || !text || matchesText(text, item.label));
     if (!shown.length || (filter && shown.length === 1 && shown[0].value === el.value)) { close(); return; }
     if (field && field !== el) close();
     field = el; items = shown; active = -1;

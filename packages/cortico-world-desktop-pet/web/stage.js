@@ -6,7 +6,8 @@
  * (`POST /api/prefs`, as the dressing page saves it).
  */
 import { colorOf } from './coo/coo.js';
-import { melts, oklab, rgbOf } from './near-colour.js';
+import { rgbOf } from './colour.js';
+import { melts, oklab } from './near-colour.js';
 import { applyTheme } from './ui.js';
 import { motionLevel } from './motion-level.js';
 import { approachShare } from './motion-frames.js';

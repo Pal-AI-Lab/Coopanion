@@ -9,9 +9,10 @@
  * Used by the dressing page's favourites (drag-grid.js, `across`) and, bundled, the settings window's lists
  * (console/base/drag.ts). Slides follow the motion level (motion-level.js): none at low motion.
  */
+import { motionTiming } from './motion-frames.js';
 import { motionLevel } from './motion-level.js';
 
-const DRAG_SLOP = 4, SCROLL_EDGE = 56, SCROLL_MAX = 18, SHIFT_MS = 180, SHIFT_EASING = 'cubic-bezier(.32,.72,0,1)';
+const DRAG_SLOP = 4, SCROLL_EDGE = 56, SCROLL_MAX = 18;
 
 /**
  * `o`: { across (whether the element also moves sideways, as in a grid), pick(target) (the element a press on `target`
@@ -36,7 +37,7 @@ export function dragItems(root, o, signal) {
   function start(event) {
     const { el, source } = press, box = el.getBoundingClientRect();
     const copy = el.cloneNode(true);
-    copy.classList.add(o.copyClass); copy.inert = true; copy.setAttribute('aria-hidden', 'true');
+    copy.classList.add(...o.copyClass.split(' ')); copy.inert = true; copy.setAttribute('aria-hidden', 'true');
     copy.style.width = `${box.width}px`; copy.style.height = `${box.height}px`;
     let limit = 0;
     if (o.layer) {
@@ -133,7 +134,7 @@ export function settledBox(el) {
 /** Slides `el` to its place from `dy` pixels below it (and `dx` beside it); nothing at low motion. */
 export function slideIn(el, dy, dx = 0, id) {
   if (Math.hypot(dx, dy) <= .5 || motionLevel(el.ownerDocument.defaultView) === 'low') return;
-  el.animate?.([{ transform: dx ? `translate(${dx}px, ${dy}px)` : `translateY(${dy}px)` }, { transform: 'none' }], { ...(id ? { id } : {}), duration: SHIFT_MS, easing: SHIFT_EASING });
+  el.animate?.([{ transform: dx ? `translate(${dx}px, ${dy}px)` : `translateY(${dy}px)` }, { transform: 'none' }], { ...(id ? { id } : {}), ...motionTiming(el, 'fast') });
 }
 
 /** Moves the dragged element's empty place to `next` in `parent`; the `moving` elements it passes slide aside, sideways too when `across`. */

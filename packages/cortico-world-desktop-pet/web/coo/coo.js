@@ -6,7 +6,8 @@
  *
  * Coordinates: logo units, facing right, ground at y=256 (the kit's space, web/kit/body.js).
  */
-import { melts, oklab, rgbOf } from '../near-colour.js';
+import { rgbOf } from '../colour.js';
+import { melts, oklab } from '../near-colour.js';
 import { DEFAULT_HITS, DROP, FACES, LEG_W, STAND, f, heartD } from '../kit/body.js';
 
 const EYES = [[113, 117], [163, 117]];

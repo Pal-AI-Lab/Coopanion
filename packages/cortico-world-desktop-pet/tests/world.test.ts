@@ -662,8 +662,10 @@ describe('with a pet page', () => {
     cleanup.push(() => tab.close());
     await tab.next((m) => m.t === 'watching');
     tab.send({ t: 'text', text: 'hi' });
-    await expect.poll(() => host.events.length).toBe(1);
-    expect(host.events[0]).toMatchObject({ type: 'desktop-pet.message', text: '[typed] 伙伴:hi' });
+    // on a holiday the World tells of it as well
+    const messages = () => host.events.filter((e) => e.type === 'desktop-pet.message');
+    await expect.poll(() => messages().length).toBe(1);
+    expect(messages()[0]).toMatchObject({ text: '[typed] 伙伴:hi' });
     const theme = DESKTOP_PET_DEFAULTS.theme === 'dark' ? 'light' : 'dark';
     tab.send({ t: 'prefs', theme });
     // the window coming onto the desktop sends a prefs of its own

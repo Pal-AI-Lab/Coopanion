@@ -165,10 +165,10 @@ describe('routes the advanced mode uses beyond the public table', () => {
   it('model modules: the list, a draft endpoint\'s config groups and default prices; an endpoint deleted at its revision', async () => {
     const modules = await json(await get('/api/provider-modules'));
     expect(modules.status).toBe(200);
-    // the editor draws a module without a layout from its sections' builtin blocks
+    // a module lays its own groups out; one without a layout is drawn from its sections' builtin blocks
     const compat = (modules.body as unknown as Array<Record<string, unknown>>).find((m) => m.id === 'openai-responses-compat');
     expect(compat).toMatchObject({ id: expect.any(String), title: expect.any(String), defaultBaseUrl: expect.any(String), reasoningTiers: expect.any(Array), serviceTiers: expect.any(Array), sections: expect.any(Array) });
-    expect(compat).not.toHaveProperty('layout');
+    expect((compat!.layout as Array<{ items: unknown[] }>).flatMap((group) => group.items)).toContainEqual({ panel: 'reasoning' });
     expect((compat!.sections as Array<{ builtin?: string }>).map((s) => s.builtin)).toEqual(expect.arrayContaining(['connection-endpoint', 'connection-model', 'connection-pricing', 'connection-protocol']));
     const entry = { kind: 'openai-responses-compat', baseUrl: 'http://127.0.0.1:9/v1', spec: { model: 'test-model', thinking: false } };
     expect((await json(await post('/api/provider-modules/config', { name: 'draft', entry }))).status).toBe(200);

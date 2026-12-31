@@ -127,9 +127,13 @@ async function auditPage() {
   };
   const scrolls = (v) => v === 'auto' || v === 'scroll';
   const lineCount = (el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+    // text only: an icon beside a label has a top of its own
+    const range = document.createRange(), walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), tops = new Set();
+    while (walker.nextNode()) {
+      range.selectNodeContents(walker.currentNode);
+      for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top));
+    }
+    return tops.size;
   };
 
   function glyphCut(el, s) {

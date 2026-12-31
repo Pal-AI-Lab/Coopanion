@@ -45,7 +45,7 @@ const de: Translation<CoreText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Wird angelegt, wenn das Haustier zu „${preset}“ von ${figure} wechselt`,
   },
 
@@ -120,10 +120,10 @@ const de: Translation<CoreText> = {
     personaMark: 'System-Prompt',
     personaOk: 'Alles klar',
     finish: MAC
-      ? 'Alles bereit! Mein Symbol ist auch in der Menüleiste; klick darauf, um Einstellungen zu ändern.'
+      ? 'Alles bereit! Mein Symbol ist auch in der Menüleiste. Klick darauf, um Einstellungen zu ändern.'
       : process.platform === 'linux'
-        ? 'Alles bereit! Um Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü; wenn mein Symbol im Infobereich ist, geht auch ein Klick darauf.'
-        : 'Alles bereit! Mein Symbol ist auch im Infobereich unten rechts in der Taskleiste; klick darauf, um Einstellungen zu ändern.',
+        ? 'Alles bereit! Um Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü. Wenn mein Symbol im Infobereich ist, geht auch ein Klick darauf.'
+        : 'Alles bereit! Mein Symbol ist auch im Infobereich unten rechts in der Taskleiste. Klick darauf, um Einstellungen zu ändern.',
     go: 'Los geht’s',
     dress: 'Zieh mich erst um',
     back: 'Zurück',

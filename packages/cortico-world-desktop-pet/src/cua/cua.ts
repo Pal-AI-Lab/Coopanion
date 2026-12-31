@@ -27,6 +27,7 @@
  *
  * Receipts and the environment prompt's computer-use part are in the model-text language (`model-text.ts`).
  */
+import { joined, named } from '../../web/punctuation.js';
 import { fork, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -691,8 +692,8 @@ export class Cua {
   }
 
   /** The displays' sizes for the lamp. */
-  private displaysHint(c: CuaText['console']): string {
-    return (this.screen?.displays ?? []).map((d) => c.screen(d.width, d.height)).join(' · ') || c.screen(0, 0);
+  private displaysHint(c: CuaText['console'], language: Language): string {
+    return joined(language, (this.screen?.displays ?? []).map((d) => c.screen(d.width, d.height))) || c.screen(0, 0);
   }
 
   /** The engine's lamp on the desktop-pet World page, in `language`. */
@@ -702,11 +703,11 @@ export class Cua {
     if (unsupported) return { label: c.engine, state: 'error', hint: unsupported };
     const level = this.level;
     const asking = level === 'ask-once' ? c.levels['ask-once'](this.cfg.grantMinutes) : c.levels[level];
-    const how = `${this.cfg.control ? c.allowed : c.viewOnly} · ${c.asking}: ${asking}`;
+    const how = joined(language, [this.cfg.control ? c.allowed : c.viewOnly, named(language, c.asking, asking)]);
     return {
       label: c.engine,
       state: this.engine ? 'online' : this.engineExit !== null ? 'error' : 'offline',
-      hint: this.engineExit !== null ? c.exited(this.engineExit) : `${this.engine ? this.displaysHint(c) : c.onDemand} · ${how}`,
+      hint: this.engineExit !== null ? c.exited(this.engineExit) : joined(language, [this.engine ? this.displaysHint(c, language) : c.onDemand, how]),
     };
   }
 }

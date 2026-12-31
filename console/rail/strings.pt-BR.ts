@@ -12,9 +12,7 @@ export const S: Partial<typeof en> = {
   finishing: 'Desligando…',
   shutdownTitle: 'Desligar',
   shutdownBody: 'O processo será encerrado e a conexão será desfeita.',
-  confirmShutdownTitle: '⚠ Desligar',
-  confirmShutdownAgainTitle: '⚠⚠ Confirmar desligamento?',
-  confirmShutdownAgainBody: 'Parar a execução e encerrar o processo?',
+  confirmShutdownTitle: 'Desligar?',
   stepIncomplete: 'não concluída',
   doneShutdown: 'Desligado',
   resultLocalIncomplete: 'Etapas de desligamento local incompletas',
@@ -22,9 +20,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Etapas de desligamento executadas; estado não verificado',
   resultDefault: 'Etapas de desligamento executadas.',
   noReceipt: (msg: string) =>
-    `Nenhum resultado de desligamento recebido (${msg}); o processo pode ter sido encerrado.`,
-  docTitle: (name: string) => `Configurações · ${name}`,
-  renameTitle: 'Clique para renomear',
+    `Nenhum resultado de desligamento recebido (${msg}). O processo pode ter sido encerrado.`,
+  docTitle: (name: string) => `Configurações: ${name}`,
+  renameTitle: 'Renomear',
   renameFailed: (msg: string) => `Nome de exibição não salvo: ${msg}`,
   // avatar.ts
   changeAvatar: 'Trocar o avatar do Coo',

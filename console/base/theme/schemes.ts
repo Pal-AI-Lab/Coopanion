@@ -3,6 +3,8 @@
  * 与 Core 存下的 theme.json 同一形状；token 的标签在 registry.ts。
  */
 
+import { parseHex } from 'cortico-world-desktop-pet/web/colour.js';
+
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 /** `system` 解析之后只剩两种。CSS 变量真正落地时看的是这个。 */
@@ -146,9 +148,7 @@ export function isHexColor(value: unknown): boolean {
  */
 export function normalizeHex(value: unknown): string | null {
   const raw = String(value ?? '').trim();
-  const short = /^#([0-9a-f]{3})$/i.exec(raw);
-  const full = short ? '#' + short[1].split('').map((c) => c + c).join('') : raw;
-  return isHexColor(full) ? full.toLowerCase() : null;
+  return raw.startsWith('#') ? parseHex(raw) : null;
 }
 
 /** 该明暗变体的兜底调色板（默认方案）。 */

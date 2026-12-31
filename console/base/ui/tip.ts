@@ -7,7 +7,7 @@ import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
 import { showHide, type ShowHide } from 'cortico-world-desktop-pet/web/show-hide.js';
 
 /** How long a box fades out where the stylesheet does not say. */
-export const LEAVE_MS = 120;
+export const LEAVE_MS = 150;
 
 const boxes = new WeakMap<HTMLElement, ShowHide>();
 const of = (el: HTMLElement): ShowHide => {

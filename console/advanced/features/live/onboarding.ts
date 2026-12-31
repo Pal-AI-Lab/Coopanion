@@ -59,24 +59,23 @@ export function createOnboarding(deps: OnboardingDeps): OnboardingView {
   ): Bubble => {
     const box = ui.h('div', 'monolog');
     box.appendChild(ui.h('div', 'monolog-body', line));
-    const state = ui.h('div', 'ob-state hidden');
+    const state = ui.h('span', 'ob-state inline-status');
     // 外观取子页签那颗按钮（`.seg`），`ob-btn` 只挂本页的微调。
     const button = ui.h('button', action?.accent ? 'seg active ob-btn ob-go' : 'seg active ob-btn');
     button.type = 'button';
     if (action?.icon) button.appendChild(icon(doc, action.icon));
     button.appendChild(ui.h('span', null, action?.label ?? ''));
     if (action) button.addEventListener('click', () => action.onClick(), { signal });
-    box.appendChild(state);
     if (action) {
       const acts = ui.h('div', 'ob-acts');
-      acts.appendChild(button);
+      acts.append(button, state);
       box.appendChild(acts);
     }
     body.appendChild(box);
     return {
       button,
       setState(text, tone) {
-        state.className = text === null ? 'ob-state hidden' : `ob-state ${tone ?? ''}`.trim();
+        state.className = `ob-state inline-status ${tone ?? ''}`.trim();
         state.textContent = text ?? '';
       },
     };

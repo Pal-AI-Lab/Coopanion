@@ -1,13 +1,5 @@
 /** Telling colours apart as the eye does, so that what would melt into its ground can be set off from it. */
 
-/** `#rgb` or `#rrggbb` as [r, g, b]; null for anything else. */
-export function rgbOf(css) {
-  let h = css.trim().replace('#', '');
-  if (h.length === 3) h = [...h].map((c) => c + c).join('');
-  const n = parseInt(h, 16);
-  return /^[0-9a-f]{6}$/i.test(h) ? [n >> 16, (n >> 8) & 255, n & 255] : null;
-}
-
 const lin = (c) => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
 /** [r, g, b] as [lightness, a, b] in OKLab. */
 export function oklab([r, g, b]) {

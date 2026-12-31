@@ -1,38 +1,37 @@
 /**
- * An operation's error, shown in a popover beside the control that started it until dismissed:
- * the control shakes and the popover follows it while the page scrolls. Long messages scroll
- * inside it. One popover per page; a new error replaces the last.
+ * An operation's outcome, shown in a popover beside the control that started it. An error shakes the
+ * control and stays until dismissed; a success goes by itself after DONE_MS, counted again once the pointer leaves it. The popover follows the control
+ * while the page scrolls, and long messages scroll inside it. One popover per page; a new one replaces the last.
  */
+import { contentEdges } from './content-edges.ts';
+import { errText, isAbort } from './errors.ts';
+import { drawIcon } from './icon.ts';
 import './problem.css';
-import { closeLabel } from './strings.ts';
-function icon(doc: Document, name: 'close' | 'alert', cls = 'icon'): SVGSVGElement {
-  const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', cls); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '1.75'); svg.setAttribute('aria-hidden', 'true');
-  const path = doc.createElementNS(svg.namespaceURI, 'path');
-  path.setAttribute('d', name === 'close' ? 'M6 6l12 12M18 6L6 18' : 'M12 8v5m0 3h.01M10.3 3.9L1.8 18.5A1 1 0 0 0 2.7 20h18.6a1 1 0 0 0 .9-1.5L13.7 3.9a2 2 0 0 0-3.4 0');
-  svg.append(path); return svg;
-}
+import { closeLabel, readable, retryLabel } from './strings.ts';
+const icon = (doc: Document, name: 'close' | 'alert' | 'check', cls = 'icon'): SVGSVGElement => drawIcon(doc, name, 1.75, cls);
 import type { Disposable, WebUi } from 'cortico/web/shared/client-panel.ts';
 
+export type Tone = 'ok' | 'bad';
+/** How long a success stays. */
+export const DONE_MS = 4000;
 /** Reacquire a re-rendered control when the original node leaves the page. */
 export type ProblemAnchor = Element | (() => Element | null | undefined);
-export interface ProblemPopover { show(anchor: ProblemAnchor, text: string): void; hide(): void; readonly open: boolean }
+export interface ProblemPopover { show(anchor: ProblemAnchor, text: string, tone?: Tone): void; hide(): void; readonly open: boolean }
 const popovers = new WeakMap<Document, WeakMap<AbortSignal, ProblemPopover>>();
 
-/** Capture the initiating control before awaiting. A removed or offscreen control uses a dismissible toast. */
+/** Capture the initiating control before awaiting. A removed or offscreen control uses a toast. */
 export function actionProblem(ui: WebUi, doc: Document, signal: AbortSignal, language?: string) {
   const popup = problemPopover(doc, signal, language);
   let notification: Disposable | undefined;
   signal.addEventListener('abort', () => notification?.dispose(), { once: true });
-  return (anchor: Element | null | undefined, text: string): void => {
+  return (anchor: Element | null | undefined, text: string, tone: Tone = 'bad'): void => {
     if (signal.aborted) return;
     notification?.dispose(); notification = undefined;
     const rect = anchor?.getBoundingClientRect();
     const scroller = anchor ? scrollerOf(anchor)?.getBoundingClientRect() : null;
     if (problemAnchorVisible(anchor) && rect && rect.bottom > Math.max(0, scroller?.top ?? 0)
-      && rect.top < Math.min(doc.documentElement.clientHeight, scroller?.bottom ?? Infinity)) popup.show(anchor, text);
-    else { popup.hide(); notification = ui.toast(text, 'bad'); }
+      && rect.top < Math.min(doc.documentElement.clientHeight, scroller?.bottom ?? Infinity)) popup.show(anchor, text, tone);
+    else { popup.hide(); notification = ui.toast(tone === 'bad' ? readable(text, language ?? doc.documentElement.lang) : text, tone); }
   };
 }
 
@@ -52,16 +51,57 @@ export function problemAnchorVisible(anchor: Element | null | undefined): anchor
 /** A failed list read stays with that list; retry never repeats a mutation. */
 export function listProblem(doc: Document, text: string, label: string | undefined = undefined, retry?: () => Promise<unknown>): HTMLElement {
   const box = doc.createElement('div'); box.className = 'extension-list-problem'; box.setAttribute('role', 'status');
-  const message = doc.createElement('span'); message.textContent = text;
+  const message = doc.createElement('span'); message.textContent = readable(text, doc.documentElement.lang, true);
   if (!retry) { box.append(message); return box; }
-  const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn secondary sm'; button.textContent = label ?? '↻';
+  const button = doc.createElement('button'); button.type = 'button'; button.className = 'btn secondary sm'; button.textContent = label ?? retryLabel(doc.documentElement.lang);
   button.addEventListener('click', async () => {
     button.disabled = true;
     try { await retry(); }
-    catch (error) { message.textContent = error instanceof Error ? error.message : String(error); }
+    catch (error) { message.textContent = readable(errText(error), doc.documentElement.lang, true); }
     finally { button.disabled = false; }
   });
   box.append(message, button); return box;
+}
+
+export interface ReadFeedback {
+  /** Goes above what is read; takes no room while there is nothing to say. */
+  readonly el: HTMLElement;
+  /** It was read: the problem goes. */
+  ok(): void;
+  /** It could not be read: says why with a button to try again. False when the page was left meanwhile and nothing is shown. */
+  failed(err: unknown): boolean;
+  /** Says `text` with the same button. */
+  say(text: string): void;
+  readonly loaded: boolean;
+}
+
+/**
+ * The state of something a page reads and may read again (a list, the settings). `words` makes the sentence of the reason;
+ * `body` is emptied when the first reading fails, as it only holds the note that it is loading, and keeps what was read before
+ * when a later one does.
+ */
+export function readFeedback(doc: Document, opts: {
+  retry: () => Promise<unknown>; signal: AbortSignal; words?: (why: string) => string; body?: HTMLElement; language?: string;
+}): ReadFeedback {
+  const el = doc.createElement('div'); el.className = 'read-feedback';
+  let loaded = false, said = '';
+  const say = (text: string) => {
+    // read again every few seconds, the same problem keeps its button as it is
+    if (text === said && el.firstChild) return;
+    said = text;
+    el.replaceChildren(listProblem(doc, text, retryLabel(opts.language ?? doc.documentElement.lang), opts.retry));
+  };
+  return {
+    el, say,
+    get loaded() { return loaded; },
+    ok() { loaded = true; said = ''; el.replaceChildren(); },
+    failed(err) {
+      if (isAbort(err) || opts.signal.aborted) return false;
+      if (!loaded) opts.body?.replaceChildren();
+      say(opts.words?.(errText(err)) ?? errText(err));
+      return true;
+    },
+  };
 }
 
 /** The nearest ancestor that scrolls vertically. */
@@ -72,6 +112,12 @@ export function scrollerOf(el: Element | null): HTMLElement | null {
     if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) return node;
   }
   return null;
+}
+
+/** The settings window writes its motion level on the root (desktop-pet web/motion-level.js); other pages follow the system. */
+function lowMotion(win: Window): boolean {
+  const level = win.document.documentElement.dataset.motion;
+  return level ? level === 'low' : !!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
 /** One line of a wheel that counts in lines, in pixels. */
@@ -105,9 +151,7 @@ export function wheelInto(target: HTMLElement, event: WheelEvent): void {
   const win = target.ownerDocument.defaultView;
   const max = target.scrollHeight - target.clientHeight;
   const pixels = wheelDelta(event);
-  // the settings window writes its motion level on the root (desktop-pet web/motion-level.js); other pages follow the system
-  const level = win?.document.documentElement.dataset.motion;
-  if (!win || (level ? level === 'low' : win.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) { target.scrollBy({ top: pixels }); return; }
+  if (!win || lowMotion(win)) { target.scrollBy({ top: pixels }); return; }
   let glide = glides.get(target);
   if (!glide) { glide = { to: 0, at: 0, frame: 0, wrote: 0 }; glides.set(target, glide); }
   const g = glide;
@@ -151,24 +195,29 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
   const existing = pagePopovers.get(signal);
   if (existing) return existing;
   const win = doc.defaultView!;
-  const box = doc.createElement('div'); box.className = 'extension-problem hidden'; box.setAttribute('role', 'alert');
+  const box = doc.createElement('div'); box.className = 'extension-problem hidden';
   doc.body.append(box);
   signal.addEventListener('abort', () => box.remove(), { once: true });
   let anchor: Element | null = null, find: (() => Element | null | undefined) | null = null;
-  const hide = () => { box.classList.add('hidden'); anchor = find = null; };
+  let leaving: ReturnType<typeof setTimeout> | undefined;
+  signal.addEventListener('abort', () => clearTimeout(leaving), { once: true });
+  const hide = () => { clearTimeout(leaving); box.classList.add('hidden'); anchor = find = null; };
+  const leave = () => { clearTimeout(leaving); if (box.classList.contains('is-done')) leaving = setTimeout(hide, DONE_MS); };
+  box.addEventListener('pointerenter', () => clearTimeout(leaving), { signal });
+  box.addEventListener('pointerleave', leave, { signal });
   const place = () => {
     if (find && !anchor?.isConnected) anchor = find() ?? null;
     if (!problemAnchorVisible(anchor)) { hide(); return; }
     const target = anchor.getBoundingClientRect(), view = doc.documentElement;
-    const region = anchor.closest<HTMLElement>('.modalcard, .extension-toolbar, .world-catalog-scroll, .world-workspace, .extension-category, .connection-detail, .connection-index, .featureslot, .panelslot');
-    const bounds = region?.getBoundingClientRect(), style = region ? win.getComputedStyle(region) : null;
-    let minLeft = Math.max(8, bounds?.width ? bounds.left + (region?.clientLeft ?? 0) + Math.max(8, parseFloat(style!.paddingLeft) || 0) : 8);
-    let maxRight = Math.min(view.clientWidth - 8, bounds?.width ? bounds.left + (region?.clientLeft ?? 0) + (region?.clientWidth || bounds.width) - Math.max(8, parseFloat(style!.paddingRight) || 0) : view.clientWidth - 8);
-    if (anchor !== region && region?.matches('.featureslot, .panelslot')) {
-      let content = anchor;
-      while (content.parentElement && content.parentElement !== region) content = content.parentElement;
-      const column = content.getBoundingClientRect();
-      if (column.width) { minLeft = Math.max(minLeft, column.left); maxRight = Math.min(maxRight, column.right); }
+    const edges = contentEdges(anchor);
+    let minLeft = Math.max(8, edges?.left ?? 0), maxRight = Math.min(view.clientWidth - 8, edges?.right ?? Infinity);
+    // a pane of the page, inside which it stays as well
+    const pane = anchor.closest<HTMLElement>('.world-catalog-scroll, .connection-detail, .connection-index');
+    const bounds = pane?.getBoundingClientRect();
+    if (pane && bounds?.width) {
+      const style = win.getComputedStyle(pane), left = bounds.left + pane.clientLeft;
+      minLeft = Math.max(minLeft, left + Math.max(8, parseFloat(style.paddingLeft) || 0));
+      maxRight = Math.min(maxRight, left + (pane.clientWidth || bounds.width) - Math.max(8, parseFloat(style.paddingRight) || 0));
     }
     box.style.setProperty('--problem-available-width', `${Math.max(0, maxRight - minLeft)}px`);
     const tip = box.getBoundingClientRect();
@@ -187,7 +236,8 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
   }, { passive: false, signal });
   doc.addEventListener('pointerdown', event => { if (anchor && !box.contains(event.target as Node)) hide(); }, { signal });
   doc.addEventListener('click', event => { if (anchor?.contains(event.target as Node)) hide(); }, { capture: true, signal });
-  doc.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); }, { signal });
+  // closes this alone, not the window under it, which leaves a key already taken (modal.ts)
+  doc.addEventListener('keydown', event => { if (event.key !== 'Escape' || !anchor) return; if (!box.classList.contains('is-done')) event.preventDefault(); hide(); }, { capture: true, signal });
   doc.addEventListener('scroll', () => { if (anchor) place(); }, { capture: true, passive: true, signal });
   win.addEventListener('resize', () => { if (anchor) place(); }, { signal });
   const observer = new win.MutationObserver(records => {
@@ -198,18 +248,24 @@ export function problemPopover(doc: Document, signal: AbortSignal, language = do
   const result: ProblemPopover = {
     hide,
     get open() { return !!anchor; },
-    show(target, text) {
+    show(target, text, tone = 'bad') {
       if (signal.aborted) return;
+      clearTimeout(leaving);
+      const done = tone === 'ok';
+      box.setAttribute('role', done ? 'status' : 'alert'); box.classList.toggle('is-done', done);
       const close = doc.createElement('button'); close.type = 'button'; close.className = 'extension-problem-close';
       close.setAttribute('aria-label', closeLabel(language)); close.append(icon(doc, 'close'));
       close.addEventListener('click', hide, { signal });
-      const message = doc.createElement('span'); message.className = 'extension-problem-text'; message.textContent = text;
-      box.replaceChildren(icon(doc, 'alert', 'icon extension-problem-mark'), message, close);
+      const message = doc.createElement('span'); message.className = 'extension-problem-text'; message.textContent = done ? text : readable(text, language);
+      box.replaceChildren(icon(doc, done ? 'check' : 'alert', 'icon extension-problem-mark'), message, close);
       if (typeof target === 'function') { find = target; anchor = target() ?? null; } else { find = null; anchor = target; }
       box.classList.remove('hidden'); place();
       if (!anchor) return;
-      box.animate?.([{ opacity: 0, transform: 'translateY(-4px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 130, easing: 'ease-out' });
-      anchor.animate?.([0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 290, easing: 'ease-out' });
+      if (done) leave();
+      if (lowMotion(win)) return;
+      box.animate?.([{ opacity: 0, transform: 'translateY(-4px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 150, easing: 'cubic-bezier(.32,.72,0,1)' });
+      if (done) return;
+      anchor.animate?.([0, -5, 5, -3, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' });
     },
   };
   pagePopovers.set(signal, result);

@@ -78,4 +78,4 @@ PR 去掉或隐藏使用者看得见的功能时,在描述里写明。
 
 ## 本地
 
-构建、目录结构和提交前要跑的检查见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+构建、目录结构和提交前要跑的检查见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)，改界面前先读 [docs/STYLE.md](docs/STYLE.md)。

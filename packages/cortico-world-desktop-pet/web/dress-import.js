@@ -4,6 +4,7 @@
  * levels down, not looking inside a pack), framed as the server reads them (`bundle`). The server says what it found
  * and the person picks what to install.
  */
+import { GAP } from './punctuation.js';
 import { nameIn, t } from './i18n.js';
 
 const MB = (n) => `${Math.round(n / 1048576)} MB`;
@@ -90,7 +91,7 @@ export function createImporter({ dialogs, stop, status, installed, removed }) {
       items: found.map(p => ({
         key: p.dir, label: nameIn(p.name), image: p.thumb ? new URL(p.thumb, location.href).href : undefined,
         meta: [
-          [t('import.version', { version: p.version }), p.author].filter(Boolean).join(' · '),
+          [t('import.version', { version: p.version }), p.author].filter(Boolean).join(GAP),
           t('import.contents', { axes: p.axes, words: p.words, sounds: p.sounds }),
           ...(p.credits.length ? [p.credits.map(c => t('import.credit', c)).join(t('import.creditSep'))] : []),
         ],

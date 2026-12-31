@@ -1,4 +1,6 @@
 /** The bot's avatar at the rail's foot: GET `/api/avatar` shows it, a click picks an image, crops it to a square and POSTs it as PNG. */
+import { valueSlider } from 'cortico-world-desktop-pet/web/scale-slider.js';
+import { errText, isAbort } from '../../shared/ui/errors.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { actionProblem } from '../base/ui/problem.ts';
 import { postBlob } from '../base/api.ts';
@@ -46,6 +48,7 @@ export function createAvatarControl(opts: {
   picker.type = 'file';
   picker.accept = 'image/png,image/jpeg,image/webp,image/svg+xml';
   picker.className = 'visually-hidden';
+  picker.tabIndex = -1;
   picker.setAttribute('aria-hidden', 'true');
   button.addEventListener('click', () => picker.click(), { signal });
   picker.addEventListener('change', () => {
@@ -75,15 +78,12 @@ export function createAvatarControl(opts: {
     canvas.width = EDITOR_SIZE * 2;
     canvas.height = EDITOR_SIZE * 2;
     canvas.setAttribute('aria-label', S.cropPreview);
-    const zoom = ui.h('input', 'avatar-zoom');
-    zoom.type = 'range';
-    zoom.min = '1';
-    zoom.max = '3';
-    zoom.step = '0.01';
-    zoom.value = '1';
-    zoom.setAttribute('aria-label', S.zoomAria);
-    const controls = ui.h('label', 'avatar-zoom-row');
-    controls.append(ui.h('span', null, S.zoom), zoom);
+    const zoom = valueSlider(doc, {
+      min: 1, soft: 3, max: 3, step: 0.01, label: S.zoomAria,
+      onInput: (value) => { factor = value; draw(); },
+    });
+    const controls = ui.h('div', 'avatar-zoom-row');
+    controls.append(ui.h('span', null, S.zoom), zoom.box);
     const note = ui.h('p', 'avatar-note', S.note);
     const actions = ui.actions();
     const cancel = ui.button(S.cancel);
@@ -128,10 +128,6 @@ export function createAvatarControl(opts: {
       );
     };
 
-    zoom.addEventListener('input', () => {
-      factor = Number(zoom.value);
-      draw();
-    }, { signal });
     canvas.addEventListener('wheel', (event) => {
       event.preventDefault();
       const rect = canvas.getBoundingClientRect();
@@ -142,7 +138,7 @@ export function createAvatarControl(opts: {
       offsetX = pointX - (pointX - offsetX) * ratio;
       offsetY = pointY - (pointY - offsetY) * ratio;
       factor = next;
-      zoom.value = factor.toFixed(2);
+      zoom.set(factor);
       draw();
     }, { passive: false, signal });
     canvas.addEventListener('pointerdown', (event) => {
@@ -186,9 +182,9 @@ export function createAvatarControl(opts: {
             drawer.dispose();
           },
           (err) => {
-            if ((err as { name?: string } | null)?.name === 'AbortError') return;
+            if (isAbort(err)) return;
             opts.onError(err);
-            problem(save, err instanceof Error ? err.message : String(err));
+            problem(save, errText(err));
           },
         ).finally(() => lock.dispose());
       }, 'image/png');

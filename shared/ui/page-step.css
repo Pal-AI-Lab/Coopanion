@@ -1,0 +1,4 @@
+.page-step{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.page-step svg{flex:none;width:14px;height:14px}
+.page-of{min-width:44px;color:var(--ink-soft);font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+:is(.page-step,.page-of){font-size:12px;line-height:16px}

@@ -1,8 +1,9 @@
 /**
  * Requests to the WebUI HTTP API. Each carries the window's language and takes an abort signal.
  * A non-2xx reply or a body that is not JSON throws `ConsoleInvokeError`, with the server's
- * `error` when it gave one; an abort is thrown as it is. An empty success is null.
+ * `error` when it gave one, and so does a request without a reply; an abort is thrown as it is. An empty success is null.
  */
+import { errText, isAbort } from '../../shared/ui/errors.ts';
 import type { WebUiManifest } from 'cortico/web/shared/webui-protocol.ts';
 import type { PathPickerOptions } from 'cortico/web/shared/path-picker.ts';
 import { languageHeaders } from './language.ts';
@@ -22,11 +23,10 @@ function snippet(text: string): string {
   return s.length > SNIPPET_MAX ? `${s.slice(0, SNIPPET_MAX)}…` : s;
 }
 
-const isAbortError = (err: unknown): boolean => (err as { name?: unknown } | null)?.name === 'AbortError';
 
 function normalizeError(err: unknown, status: number): never {
-  if (isAbortError(err) || err instanceof ConsoleInvokeError) throw err;
-  throw new ConsoleInvokeError(String(err), status);
+  if (isAbort(err) || err instanceof ConsoleInvokeError) throw err;
+  throw new ConsoleInvokeError(errText(err), status);
 }
 
 async function send(path: string, init: RequestInit, opts?: RequestOptions): Promise<Response> {
@@ -41,6 +41,8 @@ async function send(path: string, init: RequestInit, opts?: RequestOptions): Pro
     if (res.status === 401 && res.headers.get(AUTH_HEADER) !== null) location.reload();
     return res;
   } catch (err) {
+    // fetch throws a TypeError when no reply came
+    if (err instanceof TypeError) throw new ConsoleInvokeError(S.noReply, 0);
     normalizeError(err, 0);
   }
 }

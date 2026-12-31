@@ -3,6 +3,8 @@
  * 调试通道不可用时改用 /ws/sessions，只接收 session 列表。
  */
 
+import { isAbort } from '../../../../shared/ui/errors.ts';
+import { dismissable } from '../../../base/ui/popover.ts';
 import { actionProblem } from '../../../base/ui/problem.ts';
 import type { ContextRecord } from 'cortico/protocol/open-responses/context.ts';
 
@@ -27,6 +29,7 @@ import {
   type StatusSnapshot,
   type ToolSchemaDoc,
 } from './protocol.ts';
+import { fitRow } from '../../../base/ui/fit-row.ts';
 import { icon } from '../../../base/ui/icons.ts';
 import { promptInput } from '../../../base/ui/prompt-input.tsx';
 import { createOnboarding, type OnboardingView } from './onboarding.ts';
@@ -52,7 +55,7 @@ export const liveFeature: FrameworkFeature = {
 };
 
 function ctxRingStyle(d: ContextBreakdown | null): string {
-  if (!d || !d.total || d.maxTokens === null) return '--ctx-ring:conic-gradient(var(--border) 0 100%)';
+  if (!d || !d.total || d.maxTokens === null) return '--ctx-ring:conic-gradient(var(--line) 0 100%)';
   const stops: string[] = [];
   let cursor = 0;
   for (const cat of d.cats) {
@@ -61,7 +64,7 @@ function ctxRingStyle(d: ContextBreakdown | null): string {
     if (next > cursor) stops.push(`${cat.color} ${cursor.toFixed(2)}% ${next.toFixed(2)}%`);
     cursor = next;
   }
-  stops.push(`var(--border) ${cursor.toFixed(2)}% 100%`);
+  stops.push(`var(--line) ${cursor.toFixed(2)}% 100%`);
   return `--ctx-ring:conic-gradient(${stops.join(',')})`;
 }
 
@@ -134,12 +137,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     ctxAnchor.appendChild(ctxPanel);
     ctxOpen.setAttribute('aria-expanded', 'true');
   }, { signal: ctx.signal });
-  doc.addEventListener('pointerdown', (event) => {
-    if (ctxPanel && !ctxAnchor.contains(event.target as Node)) closeCtx();
-  }, { signal: ctx.signal });
-  doc.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeCtx();
-  }, { signal: ctx.signal });
+  dismissable(doc, ctx.signal, { box: () => ctxPanel, trigger: () => ctxOpen, close: closeCtx, follow() { /* laid out beside the ring, it moves with it */ } });
 
   /** 运行阶段说的是主 session,查看后台会话时不显示。 */
   const syncActivity = (): void => {
@@ -177,7 +175,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
       cost.textContent = S.todayCost(ui.fmt.money(t.cost ?? 0, d.currency || 'USD') + partial);
       cost.title = S.todayCostTitle(t.calls || 0);
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError' || seq !== costSeq) return;
+      if (isAbort(err) || seq !== costSeq) return;
       cost.hidden = true;
     }
   };
@@ -194,6 +192,18 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   const right = ui.h('div', 'live-summary-right');
   right.append(connection.el, cost, netEl);
   summary.append(status.el, right);
+  // 放不下时先藏「当前模型供应商」几个字，再从最后一项起藏统计；到最后供应商的名字自己截短
+  const shownChips = () => [...status.el.querySelectorAll<HTMLElement>(':scope > :not(.motion-ghost)')];
+  const fitSummary = fitRow(summary, ctx.signal, {
+    steps: () => Math.max(shownChips().length, 1) + 1,
+    parts: '.chip, .live-connection-label, .live-connection-value, .live-cost, .pill',
+    apply: (step) => {
+      const chips = shownChips();
+      summary.classList.toggle('is-brief', step > 0);
+      summary.classList.toggle('is-tight', step > Math.max(chips.length, 1));
+      chips.forEach((chip, i) => { chip.hidden = i > 0 && i > chips.length - step; });
+    },
+  });
   const sessions = ui.h('div', 'live-sessions');
   sessions.append(ui.h('span', 'live-sessions-label', S.sessionsLabel), sessionBand.el);
   band.append(summary, sessions);
@@ -290,6 +300,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
 
   // ── fork 视图 ─────────────────────────────────────────────────────
   const fork = createForkView({
+    doc: ctx.root.ownerDocument,
     ui,
     lifecycle: ctx.lifecycle,
     signal: ctx.signal,
@@ -328,6 +339,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   const setStatus = (st: StatusSnapshot | null): void => {
     state.status = st;
     status.render(st, mainStat());
+    fitSummary();
     connection.render(st);
     providerReady = st?.modelConnection?.ready === true;
     syncPlaceholder();
@@ -346,6 +358,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
     // 会话统计与账本在同一处记账：main 的调用数涨了，账本里已有那次调用
     if (before !== undefined && after !== undefined && after > before) refreshCostSoon();
     status.render(state.status, mainStat());
+    fitSummary();
     sessionBand.render(list, fork.id);
     fork.noteSessions();
   };
@@ -440,7 +453,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         syncOnboarding();
       },
       (err) => {
-        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        if (isAbort(err)) return;
         setNet(false);
         ctx.onError(err);
       },
@@ -478,7 +491,8 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         }
         const { type, kind, text } = (frame ?? {}) as { type?: unknown; kind?: unknown; text?: unknown };
         if (type !== 'sys' || typeof text !== 'string') return;
-        if (kind === 'rejected' || kind === 'warning') composer.setFeedback(text);
+        if (kind === 'rejected') problem(composer.sendButton, text);
+        else if (kind === 'warning') composer.setFeedback(text);
       },
       close: (willRetry) => {
         if (willRetry) chatStream?.send(hello);

@@ -8,19 +8,19 @@ function fixture(referrer = 'http://127.0.0.1:17788/') {
   const colour = (name) => win.document.documentElement.style.getPropertyValue(`--host-${name}`);
   let turned = 0;
   const dispose = bindAppearance(win.document, win, () => { turned++; });
-  const send = (origin, accent, source = win.parent, mode, colours) => win.dispatchEvent(new win.MessageEvent('message', { origin, source, data: { type: 'companion:appearance', accent, mode, colours } }));
+  const send = (origin, accent, source = win.parent, mode, colours) => win.dispatchEvent(new win.MessageEvent('message', { origin, source, data: { type: 'companion:appearance', accent: { light: accent, dark: '#2fd59b' }, mode, colours } }));
   return { dom, dispose, send, accent: () => colour('accent'), colour, mode: () => win.document.documentElement.dataset.window, turned: () => turned };
 }
 
 describe('embedded dressing appearance', () => {
-  it('takes the accent of the settings window, a colour only, until it is disposed of', () => {
+  it('takes the settings window\'s accent for light and for dark, colours only, until it is disposed of', () => {
     const { dom, dispose, send, accent } = fixture();
     send('http://127.0.0.1:17788', '#d97757');
     send('http://127.0.0.1:17788', 'red;background:url(x)');
-    expect(accent()).toBe('#d97757');
+    expect(accent()).toBe('light-dark(#d97757, #2fd59b)');
     dispose();
     send('http://127.0.0.1:17788', '#112233');
-    expect(accent()).toBe('#d97757');
+    expect(accent()).toBe('light-dark(#d97757, #2fd59b)');
     dom.window.close();
   });
   it('takes the light or dark of the settings window beside the pet\'s own, and says when it turned', () => {
@@ -35,7 +35,7 @@ describe('embedded dressing appearance', () => {
   it('takes the window\'s other colours by name, and nothing that is no colour or that it does not know', () => {
     const { dom, send, colour } = fixture();
     send('http://127.0.0.1:17788', '#d97757', dom.window.parent, 'light', { surface: '#ffffff', text: 'red;x:y', bg: '#000000' });
-    expect(['accent', 'surface', 'text', 'bg'].map(colour)).toEqual(['#d97757', '#ffffff', '', '']);
+    expect(['accent', 'surface', 'text', 'bg'].map(colour)).toEqual(['light-dark(#d97757, #2fd59b)', '#ffffff', '', '']);
     dom.window.close();
   });
   it('rejects other origins, ports and sources, and any without a settings window around it', () => {

@@ -13,6 +13,7 @@
  * layout) before it is shown, so that work does not fall on the fade's frames. SWAP_MS is how long a switch takes in all,
  * for a page that draws fewer frames at rest to draw every one meanwhile.
  */
+import { motionTiming } from './motion-frames.js';
 import { motionLevel } from './motion-level.js';
 /** How long the new body draws hidden before the switch shows it, and the whole switch, in milliseconds. */
 const WARM_MS = 90, SWAP_RUN_MS = 340;
@@ -88,7 +89,7 @@ export function restyle(body, stage) {
     { transform: 'scale(1)', transformOrigin },
     { transform: 'scale(1.03, .96)', transformOrigin, offset: .35 },
     { transform: 'scale(1)', transformOrigin },
-  ], { duration: RESTYLE_MS, easing: 'ease-out' });
+  ], { duration: RESTYLE_MS, easing: motionTiming(el).easing });
 }
 
 /**

@@ -4,6 +4,7 @@
  * pointer goes elsewhere and is pressed, or Escape. Each card has the package's icon, its name, its description and
  * a trash button that removes the download at once (nothing of it runs yet, so there is nothing to confirm).
  */
+import { noted } from '../../../base/ui/punctuation.ts';
 import type { FeatureContext } from '../feature.ts';
 import { icon } from '../../../base/ui/icons.ts';
 import { overflowPopover } from '../../../base/ui/overflow-popover.ts';
@@ -40,8 +41,7 @@ export function pendingCart(
   pop.append(title, list);
   // Over the page, outside the header's stacking context: the market's pages would cover it.
   doc.body.append(pop); lifecycle.add(() => pop.remove());
-  const popover = overflowPopover({ trigger: button, pop, parts: [button, pop], content: () => el.parentElement ?? el, signal });
-  doc.addEventListener('scroll', event => { if (!pop.hidden && !pop.contains(event.target as Node)) popover.show(); }, { capture: true, signal });
+  const popover = overflowPopover({ trigger: button, pop, parts: [button, pop], signal });
 
   let shown: readonly CartItem[] = [];
   const cards = new Map<string, HTMLElement>();
@@ -74,7 +74,7 @@ export function pendingCart(
     count.hidden = !items.length;
     button.classList.toggle('has-items', items.length > 0);
     button.setAttribute('aria-label', S.cartLabel(items.length));
-    title.textContent = items.length ? `${S.cartTitle} · ${items.length}` : S.cartTitle;
+    title.textContent = items.length ? noted(S.cartTitle, String(items.length)) : S.cartTitle;
     if (same && list.childElementCount) return;
     // A card that goes with focus in it hands focus on first, to the next card's trash button or the list: a focused
     // element that leaves the page takes focus out of the popup, which closes it.
@@ -88,7 +88,7 @@ export function pendingCart(
     }
     const nodes = items.map(item => { let node = cards.get(item.name); if (!node || node.querySelector('.world-cart-name')!.textContent !== item.label) { node?.remove(); node = card(item); cards.set(item.name, node); } return node; });
     // Cards in place stay put: taking a focused one out of the page, even for a moment, closes the popup.
-    if (!nodes.length) list.replaceChildren(ui.h('p', 'world-cart-empty', S.cartEmpty));
+    if (!nodes.length) list.replaceChildren(ui.h('p', 'empty-line world-cart-empty', S.cartEmpty));
     else {
       list.querySelector('.world-cart-empty')?.remove();
       nodes.forEach((node, i) => { if (list.children[i] !== node) list.insertBefore(node, list.children[i] ?? null); });

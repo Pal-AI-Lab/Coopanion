@@ -21,7 +21,7 @@ import { ACCOUNT_FILE, CHATGPT_RESOURCE, CHATGPT_SCOPES, PLAN_SCOPE, accountAt, 
 import { TOOL_NAMESPACE } from '../src/chatgpt/client.ts';
 import { connectChatGPT, type WebUiCall } from '../src/connect.ts';
 import { cooText } from '../src/strings.ts';
-import { CHATGPT, VENDORS, chatgptEntry, siteOf } from '../src/vendors.ts';
+import { CHATGPT, VENDORS, chatgptEntry, editedEntry, siteOf } from '../src/vendors.ts';
 
 const CLIENT = 'oaiapp_test';
 const KEY = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -578,40 +578,69 @@ describe('requests billed to a ChatGPT plan', () => {
 });
 
 describe('connecting a ChatGPT plan through the WebUI routes', () => {
-  /** A console with no endpoints whose sign-in is done after `waiting` looks, with the plan listing `models`. */
-  function fakeConsole(final: { phase: 'done' | 'failed'; reason?: string }, models: string[], waiting = 2) {
-    const calls: Array<[string, unknown]> = [];
-    const call = (async (path: string, body?: unknown) => {
-      calls.push([path, body]);
-      if (path === '/api/providers' && body === undefined) return { providers: [] };
-      if (path.endsWith('/signIn')) return { url: 'https://auth.example/authorize?x=1' };
-      if (path.endsWith('/state')) return waiting-- > 0 ? { phase: 'waiting', signedIn: false } : { ...final, signedIn: final.phase === 'done', models };
-      if (path.endsWith('/test')) return { ok: true, elapsedMs: 7 };
-      return {};
+  type Row = { entry: LLMProviderEntry; signedIn: boolean };
+  /** A console holding `rows`, `active` in use; a sign-in there ends in `final` after two looks. */
+  function fakeConsole(final: { phase: 'done' | 'failed'; reason?: string }, rows: Record<string, Row> = {}, active = '') {
+    const all = new Map(Object.entries(rows));
+    let waiting = -1, resumed = 0;
+    const signIns: string[] = [];
+    const call = (async (path: string, body?: { name: string; entry: LLMProviderEntry; args: [string] }) => {
+      const [name, action] = path.split('/').slice(3);
+      if (path === '/api/status') { const row = all.get(active); return { modelConnection: row ? { name: active, module: row.entry.kind, baseUrl: row.entry.baseUrl } : null }; }
+      if (path === '/api/run/resume') { resumed++; return {}; }
+      if (path.startsWith('/api/webui/')) {
+        const row = all.get(body!.args[0])!;
+        if (path.endsWith('/signIn')) { signIns.push(body!.args[0]); waiting = 2; return { url: 'https://auth.example/authorize?x=1' }; }
+        if (waiting < 0) return { phase: 'idle', signedIn: row.signedIn };
+        if (waiting-- > 0) return { phase: 'waiting', signedIn: false };
+        row.signedIn = final.phase === 'done';
+        return { ...final, signedIn: row.signedIn };
+      }
+      if (!name && !body) return { providers: [...all].map(([n, r]) => ({ name: n, module: r.entry.kind, model: null, baseUrl: r.entry.baseUrl, readiness: { state: r.signedIn ? 'ready' : 'runtime-unavailable' } })) };
+      if (!name) { all.set(body!.name, { entry: body!.entry, signedIn: false }); return {}; }
+      if (action === 'test') return { ok: true, elapsedMs: 7 };
+      if (action === 'activate') { active = name; return {}; }
+      return { name, entry: all.get(name)!.entry, revision: 'r' };
     }) as WebUiCall;
-    return { call, calls };
+    return { call, all, signIns, active: () => active, resumed: () => resumed };
   }
+  const row = (signedIn: boolean, entry = chatgptEntry()): Row => ({ entry: entry as LLMProviderEntry, signedIn });
 
-  it('creates the endpoint, opens the authorization URL, waits for the sign-in, tests, activates and resumes', async () => {
-    const { call, calls } = fakeConsole({ phase: 'done' }, ['plan-model']);
+  it('creates the endpoint, opens the authorization URL, waits for the sign-in, tests and activates', async () => {
+    const c = fakeConsole({ phase: 'done' });
     const opened: string[] = [];
-    const r = await connectChatGPT(call, (url) => opened.push(url), { pollMs: 1 });
-    expect(r).toMatchObject({ ok: true, ms: 7 });
+    expect(await connectChatGPT(c.call, (url) => opened.push(url), { pollMs: 1 })).toMatchObject({ ok: true, ms: 7 });
     expect(opened).toEqual(['https://auth.example/authorize?x=1']);
-    const route = `/api/webui/providers/${encodeURIComponent(`llm:${COO.id}`)}/panels/${SIGN_IN_PANEL}`;
-    // the module's sign-in gives the endpoint the plan's model
-    expect(calls.map(([path]) => path)).toEqual([
-      '/api/providers', '/api/providers', `${route}/signIn`, `${route}/state`, `${route}/state`, `${route}/state`,
-      '/api/providers/chatgpt/test', '/api/providers/chatgpt/activate', '/api/run/resume',
-    ]);
-    expect(calls[1]![1]).toMatchObject({ name: 'chatgpt', entry: { kind: COO.id, baseUrl: PLAN_URL } });
-    expect(calls[1]![1]).not.toHaveProperty('secretValue');
-    expect(calls[2]![1]).toEqual({ args: ['chatgpt'] });
+    expect(c.all.get('chatgpt')!.entry).toMatchObject({ kind: COO.id, baseUrl: PLAN_URL });
+    expect(c.active()).toBe('chatgpt');
+    expect(c.resumed()).toBe(1);
+  });
+
+  it('switches to its own endpoint without a sign-in when the account is signed in', async () => {
+    const c = fakeConsole({ phase: 'done' }, { ChatGPT: row(true, { ...chatgptEntry(), options: {} } as never), other: row(true, editedEntry(chatgptEntry())) });
+    expect(await connectChatGPT(c.call, () => {}, { pollMs: 1 })).toMatchObject({ ok: true });
+    expect(c.signIns).toEqual([]);
+    expect([...c.all.keys()]).toEqual(['ChatGPT', 'other']);
+    expect(c.active()).toBe('ChatGPT');
+  });
+
+  it('signs the endpoint in use in, whoever made it, else one signed in, and makes one beside an edited one that is neither', async () => {
+    const used = fakeConsole({ phase: 'done' }, { plan: row(false, editedEntry(chatgptEntry())) }, 'plan');
+    await connectChatGPT(used.call, () => {}, { pollMs: 1 });
+    expect(used.signIns).toEqual(['plan']);
+    const elsewhere = fakeConsole({ phase: 'done' }, { chatgpt: row(false), plan: row(true, editedEntry(chatgptEntry())) });
+    await connectChatGPT(elsewhere.call, () => {}, { pollMs: 1 });
+    expect(elsewhere.signIns).toEqual([]);
+    expect(elsewhere.active()).toBe('plan');
+    const idle = fakeConsole({ phase: 'done' }, { ChatGPT: row(false, editedEntry(chatgptEntry())) });
+    await connectChatGPT(idle.call, () => {}, { pollMs: 1 });
+    expect(idle.signIns).toEqual(['chatgpt-2']);
+    expect(idle.active()).toBe('chatgpt-2');
   });
 
   it('stops at a failed sign-in with its reason and leaves the active endpoint alone', async () => {
-    const { call, calls } = fakeConsole({ phase: 'failed', reason: 'access_denied' }, [], 0);
-    expect(await connectChatGPT(call, () => {}, { pollMs: 1 })).toEqual({ ok: false, ms: null, why: 'access_denied' });
-    expect(calls.some(([path]) => path.endsWith('/activate'))).toBe(false);
+    const c = fakeConsole({ phase: 'failed', reason: 'access_denied' });
+    expect(await connectChatGPT(c.call, () => {}, { pollMs: 1 })).toEqual({ ok: false, ms: null, why: 'access_denied' });
+    expect(c.active()).toBe('');
   });
 });
