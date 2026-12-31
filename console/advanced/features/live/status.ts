@@ -2,10 +2,13 @@
  * 控制台页只读状态条，使用 ui.chip 的统一 tone。控制动作归其他控制页；本 feature 仅更新 document.title，品牌名与面包屑由 host 根据状态渲染。
  */
 
+import { joined, withModel } from '../../../base/ui/punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { CHATGPT, isChatGPT, vendorName } from 'cortico-provider-coo/src/vendors.ts';
 import { LANGUAGE } from '../../../base/language.ts';
 import { chipsOf, loopOf, type RunPhase, type SessionStat, type StatusSnapshot } from './protocol.ts';
+import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
+import { S as COMMON } from '../../../base/ui/strings.ts';
 import { S } from './strings.ts';
 
 /** 一枚 chip:纯文本片段与要加粗的读数交替。 */
@@ -45,7 +48,7 @@ export function phaseLabel(ui: WebUi, phase: RunPhase | null): string | null {
   const parts = [head];
   if (phase.round !== undefined) parts.push(S.phaseRound(phase.round));
   if (phase.running.length > 0) parts.push(S.phaseRunning(phase.running.join(', ')));
-  return parts.join(' · ');
+  return joined(...parts);
 }
 
 export interface ConnectionButton {
@@ -66,10 +69,16 @@ export function createConnectionButton(ui: WebUi, open: (name: string | null) =>
     render(st) {
       const conn = st?.modelConnection;
       name = conn?.name ?? null;
-      value.textContent = conn ? `${conn.name} · ${conn.model ?? '-'}` : S.noProvider;
-      el.title = !conn ? S.noProvider : isChatGPT(conn.module, conn.baseUrl) ? vendorName(CHATGPT, LANGUAGE) : `${conn.moduleTitle} (${conn.module})\n${conn.baseUrl}`;
+      value.replaceChildren(...conn ? withModel(el.ownerDocument, conn.name, conn.model) : [S.noProvider]);
+      el.title = !conn ? S.noProvider : isChatGPT(conn.module, conn.baseUrl) ? vendorName(CHATGPT, LANGUAGE) : conn.moduleTitle;
     },
   };
+}
+
+function iconChip(ui: WebUi, name: ConsoleIconName, text: string): HTMLElement {
+  const chip = ui.chip(text, 'warn');
+  chip.prepend(icon(chip.ownerDocument, name));
+  return chip;
 }
 
 export interface StatusBand {
@@ -90,20 +99,20 @@ export function createStatusBand(ui: WebUi): StatusBand {
       }
       // 先列影响 bot 能否响应的状态,累计统计排在后面。
       const loop = loopOf(st);
-      if (loop.paused) el.appendChild(ui.chip(S.chipPaused, 'warn'));
-      else if (loop.scheduleBlocked) el.appendChild(ui.chip(S.chipScheduleBlocked, 'warn'));
+      if (loop.paused) el.appendChild(iconChip(ui, 'pause', S.chipPaused));
+      else if (loop.scheduleBlocked) el.appendChild(iconChip(ui, 'hourglass', S.chipScheduleBlocked));
       if (loop.truncating) el.appendChild(ui.chip(S.chipTruncating, 'accent'));
       if (loop.behind) el.appendChild(ui.chip(S.chipBehind(loop.behind), 'warn'));
       // 人格概念(「梦中」这类)由Persona自报文本,框架照画不解释。
       for (const chip of chipsOf(st)) el.appendChild(ui.chip(chip.label, chip.tone));
       // token 三项:下次提交的上下文估算;main 本次运行累计的输入与缓存命中率
       if (loop.estTokens != null) {
-        const next = chipOf(ui, [S.chipNextSend, { b: ui.fmt.count(loop.estTokens) }, ' tok']);
+        const next = chipOf(ui, [S.chipNextSend, { b: ui.fmt.count(loop.estTokens) }, ` ${COMMON.tokens}`]);
         next.title = S.nextSendTitle;
         el.appendChild(next);
       }
       if (main) {
-        const input = chipOf(ui, [S.chipTotalInput, { b: ui.fmt.count(main.promptTokens) }, ' tok']);
+        const input = chipOf(ui, [S.chipTotalInput, { b: ui.fmt.count(main.promptTokens) }, ` ${COMMON.tokens}`]);
         input.title = S.totalInputTitle;
         const cache = chipOf(ui, [S.chipCache, { b: main.cacheHitRate == null ? '-' : ui.fmt.percent(main.cacheHitRate) }]);
         cache.title = S.cacheTitle;

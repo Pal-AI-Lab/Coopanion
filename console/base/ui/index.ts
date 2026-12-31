@@ -1,5 +1,6 @@
 /** 每次面板挂载创建 WebUi，绑定 memo 命名空间、signal 与浮层宿主。 */
 
+import { openLightbox } from './lightbox.ts';
 import type { WebUiMemo, WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { esc, h } from './dom.ts';
 import { consoleFormat } from './format.ts';
@@ -22,7 +23,7 @@ import {
   sheet,
 } from './sheet.ts';
 import type { Overlay, OverlayEnv } from './overlay.ts';
-import { busy, confirm, dialog, drawer, lightbox, noopDisposable, notice as noticeDialog, toast } from './overlay.ts';
+import { busy, confirm, dialog, drawer, noopDisposable, notice as noticeDialog, toast } from './overlay.ts';
 
 export interface ConsoleUiDeps {
   /** 面板局部持久化。`foldSheet` 的展开状态存这儿。 */
@@ -100,7 +101,7 @@ export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
     confirm: (opts) => confirm(env, opts),
     drawer: (title, body) => drawer(env, title, body),
     dialog: (opts) => dialog(env, opts),
-    lightbox: (src, alt) => lightbox(env, src, alt),
+    lightbox: (src, alt = '') => openLightbox(doc, [{ src, alt }], 0, signal),
     busy: (title, text) => busy(env, title, text),
     disable: (...els) => disable(els),
     fmt: consoleFormat,
@@ -110,4 +111,4 @@ export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
   return ui;
 }
 
-export { shouldStick } from './log.ts';
+export { shouldStick } from './stay-bottom.ts';

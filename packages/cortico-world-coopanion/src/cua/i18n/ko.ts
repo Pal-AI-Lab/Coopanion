@@ -10,9 +10,9 @@ const ko: Translation<CuaText> = {
     yes: '예',
     no: '이번에는 아니요',
     terminal: {
-      type: (who: string, window: string, text: string, minutes: number) => `${who}에서 터미널 창 "${window}"에 입력하려고 합니다:\n${text}\n입력한 내용은 명령으로 실행될 수 있습니다. 허용하면 ${minutes}분 동안 터미널 창에서의 입력·키 누르기와 win+r은 다시 묻지 않습니다. 허용하시겠습니까?`,
-      key: (who: string, window: string, keys: string, minutes: number) => `${who}에서 터미널 창 "${window}"에서 ${keys}을(를) 누르려고 합니다. 허용하면 ${minutes}분 동안 터미널 창에서의 입력·키 누르기와 win+r은 다시 묻지 않습니다. 허용하시겠습니까?`,
-      runBox: (who: string, keys: string, minutes: number) => `${who}에서 ${keys}을(를) 눌러 실행 창을 열려고 합니다. 실행 창은 프로그램이나 명령을 실행할 수 있습니다. 허용하면 ${minutes}분 동안 터미널 창에서의 입력·키 누르기와 win+r은 다시 묻지 않습니다. 허용하시겠습니까?`,
+      type: (who: string, window: string, text: string, minutes: number) => `${who}에서 터미널 창 "${window}"에 입력하려고 합니다:\n${text}\n입력한 내용은 명령으로 실행될 수 있습니다. 허용하면 ${minutes}분 동안 터미널 창에서의 입력, 키 누르기와 win+r은 다시 묻지 않습니다. 허용하시겠습니까?`,
+      key: (who: string, window: string, keys: string, minutes: number) => `${who}에서 터미널 창 "${window}"에서 ${keys}을(를) 누르려고 합니다. 허용하면 ${minutes}분 동안 터미널 창에서의 입력, 키 누르기와 win+r은 다시 묻지 않습니다. 허용하시겠습니까?`,
+      runBox: (who: string, keys: string, minutes: number) => `${who}에서 ${keys}을(를) 눌러 실행 창을 열려고 합니다. 실행 창은 프로그램이나 명령을 실행할 수 있습니다. 허용하면 ${minutes}분 동안 터미널 창에서의 입력, 키 누르기와 win+r은 다시 묻지 않습니다. 허용하시겠습니까?`,
     },
   },
 

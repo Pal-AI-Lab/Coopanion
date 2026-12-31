@@ -2,6 +2,8 @@
 
 - Needs Cortico 0.3.0 (`engines.cortico`): `ResponsesProvider` comes from `cortico/providers/transport/responses.ts`.
 - `src/connect.ts` exports `moduleLoaded(call)`: whether Core has this module.
+- A failed connection test shows the hint and the service's error apart by a space, without a middle dot; the thinking levels read `Thinking: fast` instead of `Thinking · fast`.
+- The app's guide and Start page write only the endpoints they made (`options.startPage`), which the endpoint editor's save takes from them; otherwise they make one under a free name. An endpoint without the mark counts as theirs when it has the name they give. Connecting a ChatGPT plan uses the endpoint in use or one already signed in, without a new sign-in.
 
 ## 0.4.0
 

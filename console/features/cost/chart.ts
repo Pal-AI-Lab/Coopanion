@@ -3,12 +3,15 @@
  * 组合、取值、配色、格式化和桶标签均为独立导出的纯函数；renderChart 仅操作自身创建的 SVG。
  */
 
+import { GAP } from '../../base/ui/punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
+import { addDays } from '../../base/ui/date-range.ts';
 import { consoleFormat } from '../../base/ui/format.ts';
 import { esc } from '../../base/ui/dom.ts';
-import { cssEasing, motionLevel } from '../../base/motion.ts';
+import { motionLevel, motionTiming } from '../../base/motion.ts';
 import { clampNumber, hexToHsl, hslCss } from '../../base/theme/palette.ts';
 import { U_PALETTE, U_TYPES } from './labels.ts';
+import { S as COMMON } from '../../base/ui/strings.ts';
 import { S } from './strings.ts';
 import type {
   ColorResolver,
@@ -195,7 +198,7 @@ export function compId(comp: UsageComposite): string {
 
 /** 组合的显示名。要 `d` 是因为角色/模型的人话名只能从数据里取（见 `dimKeyLabel`）。 */
 export function compLabel(d: UsageAggregate, comp: UsageComposite): string {
-  return comp.length ? comp.map((c) => partLabel(d, c)).join(' · ') : S.total;
+  return comp.length ? comp.map((c) => partLabel(d, c)).join(GAP) : S.total;
 }
 
 /**
@@ -270,14 +273,13 @@ export function compositeColors(
 /** 读数：成本带币种、调用带"次"、token 带 "tok"。 */
 export function fmtMetric(v: number, metric: UsageMetric, cur?: string): string {
   if (metric === 'cost') return consoleFormat.money(v, cur);
-  if (metric === 'calls') return Math.round(v).toLocaleString() + S.callsUnit;
-  return consoleFormat.count(Math.round(v)) + ' tok';
+  if (metric === 'calls') return consoleFormat.count(Math.round(v)) + S.callsUnit;
+  return consoleFormat.count(Math.round(v)) + ` ${COMMON.tokens}`;
 }
 
-/** 纵轴刻度：比读数短一截，不带单位。 */
-export function fmtAxis(v: number, metric: UsageMetric): string {
-  if (metric === 'cost') return v.toFixed(2);
-  if (metric === 'calls') return String(Math.round(v));
+/** 纵轴刻度：比读数短一截，不带单位。最大刻度 `top` 不到 100 的成本写两位小数，其余和 token 一样缩写。 */
+export function fmtAxis(v: number, metric: UsageMetric, top = v): string {
+  if (metric === 'cost' && top < 100) return v.toFixed(2);
   return consoleFormat.count(Math.round(v));
 }
 
@@ -287,21 +289,27 @@ export function cacheRateOf(p: UsageAccum): number | null {
   return d > 0 ? (p.cacheHitTokens || 0) / d : null;
 }
 
-/** 横轴上的短标签。 */
+/** 横轴上的短标签；周写它的第一天。 */
 export function bucketLabel(bucket: string, unit: UsageBucketUnit): string {
   if (unit === 'minute') return bucket.slice(11, 16);
   if (unit === 'hour') return bucket.slice(11, 13) + 'h';
-  if (unit === 'week') return S.weekShort(bucket.slice(5));
   if (unit === 'month') return bucket.slice(0, 7);
   return bucket.slice(5);
 }
 
-/** tooltip 抬头上的完整标签。 */
+/** 单独出现时的短标签：周写起止，只写第一天会被当成一天。 */
+export function bucketSpan(bucket: string, unit: UsageBucketUnit): string {
+  return unit === 'week' ? `${bucket.slice(5)} — ${addDays(bucket, 6).slice(5)}` : bucketLabel(bucket, unit);
+}
+
+/** tooltip 抬头上的完整标签；周跨年时两头都带年份。 */
 export function bucketFull(bucket: string, unit: UsageBucketUnit): string {
   if (unit === 'minute') return bucket.replace('T', ' ');
   if (unit === 'hour') return bucket.replace('T', ' ') + ':00';
-  if (unit === 'week') return S.weekFull(bucket);
-  if (unit === 'month') return S.monthFull(bucket);
+  if (unit === 'week') {
+    const last = addDays(bucket, 6);
+    return `${bucket} — ${last.slice(0, 4) === bucket.slice(0, 4) ? last.slice(5) : last}`;
+  }
   return bucket;
 }
 
@@ -337,8 +345,8 @@ export function uTipHtml(
     if (comp) {
       const v = compVal(p, comp, o.metric);
       s += `<div class="tt-cur"><span class="tt-sw" style="background:${colorOf[o.curId]}"></span>`
-        + `<span class="tt-l">▸ ${esc(compLabel(d, comp))}</span>`
-        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)} · ${pctOf(v)}%</span></div>`;
+        + `<span class="tt-l">${esc(compLabel(d, comp))}</span>`
+        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)}${GAP}${pctOf(v)}%</span></div>`;
     }
   }
   s += `<div class="tt-tot">${o.stacked ? S.totalPrefix : ''}${fmtMetric(total, o.metric, o.cur)}</div>`;
@@ -356,7 +364,7 @@ export function uTipHtml(
       const cur = o.curId && cid === o.curId ? ' cur' : '';
       s += `<div class="tt-row${cur}"><span class="tt-sw" style="background:${colorOf[cid]}"></span>`
         + `<span class="tt-l">${esc(compLabel(d, comp))}</span>`
-        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)} · ${pctOf(v)}%</span></div>`;
+        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)}${GAP}${pctOf(v)}%</span></div>`;
       if (!comp.some((c) => c.keys)) continue;
       const members = expandComposite(comp)
         .map((m) => ({ m, v: compVal(p, m, o.metric) }))
@@ -368,16 +376,16 @@ export function uTipHtml(
           break rows;
         }
         s += `<div class="tt-row tt-sub"><span></span><span class="tt-l">${esc(compLabel(d, m))}</span>`
-          + `<span class="tt-v">${fmtMetric(mv, o.metric, o.cur)} · ${pctOf(mv)}%</span></div>`;
+          + `<span class="tt-v">${fmtMetric(mv, o.metric, o.cur)}${GAP}${pctOf(mv)}%</span></div>`;
       }
     }
   }
   s += `<div class="tt-extra">${S.tipFoot(
-    p.calls || 0,
+    consoleFormat.count(p.calls || 0),
     consoleFormat.percent(cacheRateOf(p)),
     consoleFormat.count(p.reasoningTokens || 0),
   )}</div>`;
-  if (o.metric === 'cost' && (p.unpricedCalls || 0) > 0) s += `<div class="tt-extra">${S.tipUnpriced(p.unpricedCalls || 0)}</div>`;
+  if (o.metric === 'cost' && (p.unpricedCalls || 0) > 0) s += `<div class="tt-extra">${S.tipUnpriced(consoleFormat.count(p.unpricedCalls || 0))}</div>`;
   return s;
 }
 
@@ -418,7 +426,9 @@ export interface ChartOptions {
   sort?: boolean;
 }
 
-const PAD_L = 52;
+/** Room for the vertical scale: at least this, and as much as its longest label takes. */
+const PAD_L_MIN = 52;
+const VLABEL_CH = 8;
 const PAD_R = 8;
 const PAD_B = 26;
 const PAD_T = 12;
@@ -499,8 +509,6 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
   const W = Math.max(240, box.clientWidth || 700);
   const H = CHART_H;
   const chartH = H - PAD_T - PAD_B;
-  const step = (W - PAD_L - PAD_R) / series.length;
-  const bw = Math.max(1, Math.min(40, step * 0.6));
   let max = 0;
   for (const p of series) {
     const t = uMetricVal(p, metric);
@@ -509,24 +517,28 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
   if (!(max > 0)) max = 1;
   // Four intervals need at least one cent each to keep two-decimal labels distinct.
   if (metric === 'cost') max = Math.max(max, 0.04);
+  const scale = [0, 1, 2, 3, 4].map((i) => fmtAxis((max * i) / 4, metric, max));
+  const padL = Math.max(PAD_L_MIN, Math.ceil(Math.max(...scale.map((l) => l.length)) * VLABEL_CH) + 6);
+  const step = (W - padL - PAD_R) / series.length;
+  const bw = Math.max(1, Math.min(40, step * 0.6));
 
   const svg = mkSvgEl(doc, 'svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H });
   for (let i = 0; i <= 4; i++) {
     const y = PAD_T + chartH * (1 - i / 4);
     svg.appendChild(mkSvgEl(doc, 'line', {
-      x1: PAD_L, y1: y, x2: W - PAD_R, y2: y, class: 'axis', opacity: i === 0 ? 0.9 : 0.35,
+      x1: padL, y1: y, x2: W - PAD_R, y2: y, class: 'axis', opacity: i === 0 ? 0.9 : 0.35,
     }));
     svg.appendChild(mkSvgEl(doc, 'text', {
-      x: PAD_L - 6, y: y + 3, 'text-anchor': 'end', class: 'vlabel',
-    }, fmtAxis((max * i) / 4, metric)));
+      x: padL - 6, y: y + 3, 'text-anchor': 'end', class: 'vlabel',
+    }, scale[i]!));
   }
 
   const sep = stacked && order.length > 1;
-  const stride = Math.max(1, Math.ceil(series.length / Math.max(1, Math.floor((W - PAD_L - PAD_R) / XLABEL_W))));
+  const stride = Math.max(1, Math.ceil(series.length / Math.max(1, Math.floor((W - padL - PAD_R) / XLABEL_W))));
   // One transparent strip under the bars takes the pointer for the whole plot; the column and the segment
   // under it are worked out from where the pointer is, and the bars take no pointer.
   svg.appendChild(mkSvgEl(doc, 'rect', {
-    x: PAD_L, y: PAD_T, width: series.length * step, height: chartH, fill: 'transparent', class: 'bhit',
+    x: padL, y: PAD_T, width: series.length * step, height: chartH, fill: 'transparent', class: 'bhit',
   }));
   // Bars at least SPOTLIGHT_MIN_PX wide are drawn one group per bar and hovered with the spotlight below;
   // thinner ones, too thin for any motion to show, are one path per segment kind with a band behind the
@@ -549,7 +561,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
     return at;
   };
   series.forEach((p, i) => {
-    const cx = PAD_L + i * step;                       // 列起点
+    const cx = padL + i * step;                       // 列起点
     const bx = cx + (step - bw) / 2;                   // 柱体居中
     if (i % stride === 0) {
       svg.appendChild(mkSvgEl(doc, 'text', {
@@ -606,7 +618,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
       const { el, lift } = copy;
       const done = (): void => el.remove();
       if (still) done();
-      else lift.animate([lifted, rest(i !== null)], { duration: 220, easing: 'ease-out', fill: 'forwards' }).finished.then(done, done);
+      else lift.animate([lifted, rest(i !== null)], { ...motionTiming(lift), fill: 'forwards' }).finished.then(done, done);
     }
     copy = undefined;
     const bar = i === null ? undefined : barEls[i];
@@ -614,14 +626,14 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
     if (i === null || !bar || !column?.length) return;
     const el = mkSvgEl(doc, 'g', {});
     el.appendChild(mkSvgEl(doc, 'rect', {
-      x: PAD_L + i * step + (step - bw) / 2 - .5, y: column.at(-1)!.top - .5, width: bw + 1, height: column[0]!.bottom - column.at(-1)!.top + 1, fill: ground,
+      x: padL + i * step + (step - bw) / 2 - .5, y: column.at(-1)!.top - .5, width: bw + 1, height: column[0]!.bottom - column.at(-1)!.top + 1, fill: ground,
     }));
     const lift = bar.cloneNode(true) as SVGElement;
     el.appendChild(lift);
     spot.appendChild(el);
     copy = { i, el, lift };
     if (still) { lift.style.transform = 'translateY(-3px)'; lift.style.filter = glow; }
-    else lift.animate([rest(true), lifted], { duration: 260, easing: cssEasing(doc.defaultView, '--motion-pop', 'cubic-bezier(.34, 1.56, .64, 1)'), fill: 'forwards' });
+    else lift.animate([rest(true), lifted], { ...motionTiming(lift, 'base', 'pop'), fill: 'forwards' });
   };
   /** The pointed segment of the lifted copy is lit and the copy's others dim (cost.css). */
   const light = (cid: string | undefined): void => {
@@ -638,7 +650,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
     hot = i;
     if (spotlit) { raise(i); return; }
     band.hidden = i === null;
-    if (i !== null) band.style.transform = `translateX(${PAD_L + i * step}px)`;
+    if (i !== null) band.style.transform = `translateX(${padL + i * step}px)`;
   };
   const leave = (): void => { heat(null); tip.hide(); };
   // 监听挂在这棵刚造出来的 svg 上：整棵树下次重画时被丢弃，监听随之消失。
@@ -647,7 +659,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
     const e = ev as MouseEvent;
     if (!(e.target as Element | null)?.classList.contains('bhit')) { leave(); return; }
     const area = svg.getBoundingClientRect();
-    const i = Math.floor((e.clientX - area.left - PAD_L) / step);
+    const i = Math.floor((e.clientX - area.left - padL) / step);
     if (!(i >= 0 && i < series.length)) { leave(); return; }
     const y = e.clientY - area.top;
     // thin bars' segments cannot be pointed at: the column answers for them

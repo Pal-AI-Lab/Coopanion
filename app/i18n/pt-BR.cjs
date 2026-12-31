@@ -13,7 +13,7 @@ module.exports = {
   trayQuit: 'Sair',
 
   coreFailed: (times, code, logFile) => `O Core fechou ${times} vezes em 5 minutos (código de saída ${code}) e não será mais reiniciado. Se o app acabou de ser atualizado, escolha "Sair" no menu da bandeja e abra o Coopanion de novo. Log: ${logFile}`,
-  coreIncomplete: (url, logFile) => `Faltam arquivos do Coopanion, por isso o Core não consegue iniciar. Baixe o instalador completo em ${url} e instale na mesma pasta; as configurações, API Keys, prompts e memória são mantidos. Log: ${logFile}`,
+  coreIncomplete: (url, logFile) => `Faltam arquivos do Coopanion, por isso o Core não consegue iniciar. Baixe o instalador completo em ${url} e instale na mesma pasta. As configurações, API Keys, prompts e memória são mantidos. Log: ${logFile}`,
   coreRestarting: (code) => `O Core fechou inesperadamente (código de saída ${code}); reiniciando em 3 segundos`,
   petFailed: (times, code, logFile) => `O pet da área de trabalho fechou ${times} vezes em 5 minutos (código de saída ${code}) e não será mais reiniciado. Abra o Coopanion de novo para iniciá-lo. Log: ${logFile}`,
   petRestarting: (code) => `O pet da área de trabalho fechou inesperadamente (código de saída ${code}); reiniciando em 3 segundos`,

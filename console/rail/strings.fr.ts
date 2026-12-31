@@ -12,9 +12,7 @@ export const S: Partial<typeof en> = {
   finishing: 'Arrêt en cours…',
   shutdownTitle: 'Arrêter',
   shutdownBody: 'Le processus va se terminer et la connexion sera coupée.',
-  confirmShutdownTitle: '⚠ Arrêter',
-  confirmShutdownAgainTitle: "⚠⚠ Confirmer l'arrêt ?",
-  confirmShutdownAgainBody: "Arrêter l'exécution et quitter le processus ?",
+  confirmShutdownTitle: 'Arrêter ?',
   stepIncomplete: 'incomplet',
   doneShutdown: 'Arrêté',
   resultLocalIncomplete: "Étapes d'arrêt local incomplètes",
@@ -22,9 +20,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: "Étapes d'arrêt exécutées ; état non vérifié",
   resultDefault: "Étapes d'arrêt exécutées.",
   noReceipt: (msg: string) =>
-    `Aucun résultat d'arrêt reçu (${msg}) ; le processus s'est peut-être terminé.`,
-  docTitle: (name: string) => `Paramètres · ${name}`,
-  renameTitle: 'Cliquer pour renommer',
+    `Aucun résultat d'arrêt reçu (${msg}). Le processus s'est peut-être terminé.`,
+  docTitle: (name: string) => `Paramètres : ${name}`,
+  renameTitle: 'Renommer',
   renameFailed: (msg: string) => `Nom affiché non enregistré : ${msg}`,
   // avatar.ts
   changeAvatar: "Changer l'avatar de Coo",

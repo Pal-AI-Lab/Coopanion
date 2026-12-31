@@ -13,7 +13,7 @@ module.exports = {
   trayQuit: 'Beenden',
 
   coreFailed: (times, code, logFile) => `Der Core hat sich innerhalb von 5 Minuten ${times}-mal beendet (Exit-Code ${code}) und wird nicht mehr neu gestartet. Wenn die App gerade aktualisiert wurde, wähle „Beenden“ im Tray-Menü und öffne Coopanion erneut. Protokoll: ${logFile}`,
-  coreIncomplete: (url, logFile) => `Dateien von Coopanion fehlen, deshalb kann der Core nicht starten. Lade das vollständige Installationsprogramm von ${url} herunter und installiere es in denselben Ordner; Einstellungen, API Keys, Prompts und Gedächtnis bleiben erhalten. Protokoll: ${logFile}`,
+  coreIncomplete: (url, logFile) => `Dateien von Coopanion fehlen, deshalb kann der Core nicht starten. Lade das vollständige Installationsprogramm von ${url} herunter und installiere es in denselben Ordner. Einstellungen, API Keys, Prompts und Gedächtnis bleiben erhalten. Protokoll: ${logFile}`,
   coreRestarting: (code) => `Der Core hat sich unerwartet beendet (Exit-Code ${code}); Neustart in 3 Sekunden`,
   petFailed: (times, code, logFile) => `Das Desktop-Haustier hat sich innerhalb von 5 Minuten ${times}-mal beendet (Exit-Code ${code}) und wird nicht mehr neu gestartet. Öffne Coopanion erneut, um es zu starten. Protokoll: ${logFile}`,
   petRestarting: (code) => `Das Desktop-Haustier hat sich unerwartet beendet (Exit-Code ${code}); Neustart in 3 Sekunden`,

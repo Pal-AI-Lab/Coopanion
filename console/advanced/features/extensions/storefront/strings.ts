@@ -42,14 +42,14 @@ const zh = {
     article: [
       { kind: 'lede', text: 'Cortico 扩展市场收录发布在 npm 上的 Cortico 扩展：World 把 Coo 带进聊天软件、游戏和直播间，供应商让 Coo 换用不同的模型。市场每半小时同步一次，点安装就能用。' },
       { kind: 'h', text: '发现页上的内容从哪来' },
-      { kind: 'list', items: ['头图与「正在发生」：扩展作者投的介绍和活动，编辑审过后上线，默认挂 30 天。', '合集：编辑挑的一组扩展。', '榜单与「上升最快」这类货架：按下载、评分和上架时间自动排。'] },
+      { kind: 'list', items: ['头图与“正在发生”：扩展作者投的介绍和活动，编辑审过后上线，默认挂 30 天。', '合集：编辑挑的一组扩展。', '榜单与“上升最快”这类货架：按下载、评分和上架时间自动排。'] },
       { kind: 'image', src: 'coo-submit', caption: '投稿就是在索引仓库里加一个目录，发一个 PR' },
       { kind: 'h', text: '怎么投稿' },
       { kind: 'steps', items: [
-        '准备：一张 1920×1080 的封面(WebP,250 KB 以内)和中英文各一份 Markdown 正文；可以再加一段 8 秒以内的静音循环视频和几张配图。',
+        '准备：一张 1920×1080 的封面（WebP，250 KB 以内）和中英文各一份 Markdown 正文，可以再加一段 8 秒以内的静音循环视频和几张配图。',
         '提交：在 cortico-extensions 仓库的 editorial/posts/ 下新建一个目录，照着 _template 改好后发 PR。',
-        '审核：格式和尺寸由检查自动核对，编辑看内容和外部链接；合并后下一次同步时上线，通常半小时左右。',
-        '续期：上线和下架时间可以自己写，不写就从合并起挂 30 天；到期前 7 天会有 issue 提醒你，回复想延到什么时候即可。',
+        '审核：格式和尺寸由检查自动核对，编辑看内容和外部链接。合并后下一次同步时上线，通常半小时左右。',
+        '续期：上线和下架时间可以自己写，不写就从合并起挂 30 天。到期前 7 天会有 issue 提醒你，回复想延到什么时候即可。',
       ] },
       { kind: 'h', text: '写得好看的几条建议' },
       { kind: 'list', items: [
@@ -92,7 +92,7 @@ export const en: typeof zh = {
     title: 'Teach Coo something new',
     subtitle: 'Extensions from the community live here, and yours can take the spotlight too.',
     article: [
-      { kind: 'lede', text: 'The Cortico extension market lists the Cortico extensions published on npm: Worlds bring Coo into chat apps, games and live streams, and providers let Coo use different models. The market syncs every half hour; install and go.' },
+      { kind: 'lede', text: 'The Cortico extension market lists the Cortico extensions published on npm: Worlds bring Coo into chat apps, games and live streams, and providers let Coo use different models. The market syncs every half hour. Install and go.' },
       { kind: 'h', text: 'Where the Discover page comes from' },
       { kind: 'list', items: ['The hero and Happening now: stories and events from extension authors, reviewed by editors and up for 30 days by default.', 'Collections: sets of extensions picked by editors.', 'Charts and shelves like Rising: ranked automatically from downloads, ratings and release dates.'] },
       { kind: 'image', src: 'coo-submit', caption: 'Submitting a post means adding a folder to the index repository and opening a pull request' },

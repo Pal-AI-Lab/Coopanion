@@ -11,7 +11,6 @@ export const S: Partial<typeof en> = {
   sendDisconnected: 'Nachricht nicht gesendet. Sende sie erneut, sobald die Verbindung wieder steht.',
   empty: (bot: string) => `Noch nichts zu ${bot} gesagt.`,
   older: 'Früher',
-  jumpBottom: '↓ Nach unten',
   voice: 'Stimme',
   idle: 'Im Leerlauf',
   thinking: (bot: string) => `${bot} denkt nach…`,
@@ -22,7 +21,7 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `Etwa ${used} Tokens`,
   contextLimit: (limit: string) => `Bei ${limit} wird das frühere Gespräch aufgeräumt`,
   contextLast: (when: string) => `Zuletzt aufgeräumt: ${when}`,
-  paused: 'Pausiert · Nachrichten kommen nach dem Fortsetzen an',
+  paused: 'Pausiert, Nachrichten kommen nach dem Fortsetzen an',
   queued: (bot: string) => `In der Warteschlange; ${bot} liest es nach diesem Schritt`,
   queuedPaused: 'Pausiert; wird nach dem Fortsetzen zugestellt',
   sendNow: 'Jetzt senden',
@@ -50,7 +49,7 @@ export const S: Partial<typeof en> = {
       default: return `${b} ist hart aufgeschlagen und war kurz k. o.`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Du hast ${b} auf ${name} umgestellt` : kind === 'dress' ? `Du hast das Outfit von ${b} geändert` : `${name} konnte nicht angezeigt werden; zu Coo gewechselt`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Du hast ${b} auf ${name} umgestellt` : kind === 'dress' ? `Du hast das Outfit von ${b} geändert` : `${name} konnte nicht angezeigt werden`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };

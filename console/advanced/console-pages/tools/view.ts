@@ -3,9 +3,11 @@
  * 按后端 owner 分组并保留装配顺序，前端不维护具体 World 名单；复制由 ui.copyButton 处理。
  */
 
+import { joined } from '../../../base/ui/punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import type { ToolSchemaDoc } from '../../features/live/protocol.ts';
 import { estimateTokens } from '../../lib/protocol/open-responses/tokens.ts';
+import { foldText, searchTerms } from 'cortico-world-coopanion/web/search.js';
 import { S } from './strings.ts';
 
 /** schema 节点的类型名。联合/枚举/组合都给一个能读的词,不返回空。 */
@@ -95,9 +97,7 @@ function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
   const card = ui.h('details', 'tool-schema-card');
   const summary = ui.h('summary', 'tool-schema-summary');
   const rows = schemaParameterRows(schema.parameters);
-  // a name too long for its column ends in an ellipsis (styles.css); the pointer on it shows it whole
   const title = ui.h('span', 'tool-schema-title', schema.name);
-  title.title = schema.name;
   summary.append(
     title,
     ui.h('span', 'tool-schema-short', schema.description || S.noDescription),
@@ -146,9 +146,9 @@ function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
   body.appendChild(raw);
   card.appendChild(body);
 
-  const haystack = `${schema.name} ${schema.description || ''} ${rows
+  const haystack = foldText(`${schema.name} ${schema.description || ''} ${rows
     .map((r) => `${r.path} ${r.description}`)
-    .join(' ')}`.toLocaleLowerCase();
+    .join(' ')}`);
   const tokens = estimateTokens(JSON.stringify({ name: schema.name, description: schema.description, parameters: schema.parameters }));
   return { el: card, haystack, tokens };
 }
@@ -156,16 +156,16 @@ function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
 export interface ToolsView {
   el: HTMLElement;
   render(schemas: readonly ToolSchemaDoc[]): void;
-  /** 拉不到完整工具表时的说明(仍然把当前主循环的那份画出来) */
-  note(text: string): void;
+  /** 读不到工具表时的说明放在这里 */
+  feedback: HTMLElement;
 }
 
 export function createToolsView(ui: WebUi): ToolsView {
   const sheet = ui.sheet({
     title: S.toolsTitle,
-    desc: S.toolsDesc,
   });
   const bar = ui.rowbar();
+  bar.classList.add('is-under-title');
   bar.classList.add('schema-toolbar');
   const search = ui.input({
     type: 'search',
@@ -174,19 +174,19 @@ export function createToolsView(ui: WebUi): ToolsView {
   });
   bar.append(search);
   const groups = ui.h('div', 'schema-groups');
-  const noteLine = ui.msgline('');
-  sheet.body.append(bar, noteLine, groups);
+  const feedback = ui.h('div');
+  sheet.body.append(bar, feedback, groups);
 
   /** 分栏与卡片,筛选时按这两张表逐个开关,不重建 DOM;分栏标题旁的数目与估算 token 随筛选变。 */
   let sections: Array<{ el: HTMLElement; count: HTMLElement; cards: CardEntry[] }> = [];
 
   function applyFilter(raw: string): void {
-    const q = raw.trim().toLocaleLowerCase();
+    const terms = searchTerms(raw);
     for (const sec of sections) {
       let shown = 0;
       let tokens = 0;
       for (const card of sec.cards) {
-        const hit = !q || card.haystack.includes(q);
+        const hit = terms.every((term) => card.haystack.includes(term));
         card.el.classList.toggle('hidden', !hit);
         if (hit) {
           shown++;
@@ -194,12 +194,13 @@ export function createToolsView(ui: WebUi): ToolsView {
         }
       }
       sec.el.classList.toggle('hidden', shown === 0);
-      sec.count.textContent = `${S.toolCount(shown)} · ${S.toolTokens(ui.fmt.count(tokens))}`;
+      sec.count.textContent = joined(S.toolCount(shown), S.toolTokens(ui.fmt.count(tokens)));
     }
   }
 
   return {
     el: sheet.el,
+    feedback,
     render(schemas) {
       while (groups.children.length) groups.children[0].remove();
       sections = [];
@@ -209,19 +210,12 @@ export function createToolsView(ui: WebUi): ToolsView {
       }
       for (const [name, tools] of groupTools(schemas)) {
         if (!tools.length) continue;
-        // 分栏标题可点:收起或展开这一栏的全部工具,右侧 + / − 表示当前状态。
-        const section = ui.h('section', 'toolgroup schema-group');
-        const head = ui.h('button', 'toolgroup-head');
-        head.type = 'button';
-        head.setAttribute('aria-expanded', 'true');
+        const section = ui.h('details', 'toolgroup');
+        section.open = true;
+        const head = ui.h('summary', 'toolgroup-head');
         const count = ui.h('span', 'toolgroup-count');
         head.append(ui.h('span', 'gt', name), count, ui.h('span', 'grow'), ui.h('span', 'toolgroup-sign'));
         const list = ui.h('div', 'toolgroup-list');
-        head.addEventListener('click', () => {
-          const open = head.getAttribute('aria-expanded') !== 'true';
-          head.setAttribute('aria-expanded', String(open));
-          section.classList.toggle('is-collapsed', !open);
-        });
         const cards = tools.map((t) => toolSchemaCard(ui, t));
         for (const c of cards) list.appendChild(c.el);
         section.append(head, list);
@@ -229,9 +223,6 @@ export function createToolsView(ui: WebUi): ToolsView {
         sections.push({ el: section, count, cards });
       }
       applyFilter(search.value);
-    },
-    note(text) {
-      noteLine.textContent = text;
     },
   };
 }

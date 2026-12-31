@@ -2,8 +2,8 @@
  * 盖在页面区上面的整页(文章和扩展详情共用):白底的一层，左上角一个返回按钮，内容在中间一栏。
  * 进场时底色原地渐显、内容从下面升上来；退场时底色淡出、内容往下落。样式在 storefront.css 的 `.sf-reader`。
  */
-import { icon } from '../../../../base/ui/icons.ts';
-import { motionLevel } from '../../../../base/motion.ts';
+import { backButton } from '../../../../base/ui/back.ts';
+import { motionLevel, motionTiming } from '../../../../base/motion.ts';
 import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { S } from './strings.ts';
 
@@ -14,17 +14,16 @@ import { S } from './strings.ts';
 export function rise(win: Window, el: HTMLElement, from: number, duration: number, delay = 0, fade = Math.round(duration * .7)) {
   const level = motionLevel(win);
   if (level === 'low' || !el.animate) return;
-  if (level === 'high') el.animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], { duration, delay, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
-  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, delay, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' });
+  if (level === 'high') el.animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], { duration, delay, easing: motionTiming(el).easing, fill: 'backwards' });
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, delay, easing: motionTiming(el).easing, fill: 'backwards' });
 }
 
 /**
- * 底色渐显渐隐的时长和曲线：storefront.css 的 `--sf-sheet-fade`、`--sf-sheet-ease`,和发现页背景渗透的亮灭同一套，
+ * 底色渐显渐隐的时长和曲线：storefront.css 的 `--sf-sheet-fade` 和 `--motion-out`,和发现页背景渗透的亮灭同一套，
  * 底色盖住页签栏下面多少，页签栏上面的渗透就淡掉多少。
  */
 function sheetFade(sheet: HTMLElement): KeyframeAnimationOptions {
-  const style = sheet.ownerDocument.defaultView!.getComputedStyle(sheet);
-  return { duration: cssMs(sheet, '--sf-sheet-fade', 240), easing: style.getPropertyValue('--sf-sheet-ease').trim() || 'cubic-bezier(.2,0,0,1)' };
+  return { duration: cssMs(sheet, '--sf-sheet-fade', 200), easing: motionTiming(sheet).easing };
 }
 
 /**
@@ -52,10 +51,9 @@ function sheetOut(win: Window, sheet: HTMLElement): Animation | undefined {
 /** 停在左上角的返回按钮那一行(`.sf-reader-bar`)。 */
 function backBar(doc: Document, signal: AbortSignal, onBack: () => void) {
   const bar = doc.createElement('div'); bar.className = 'sf-reader-bar';
-  const back = doc.createElement('button'); back.type = 'button'; back.className = 'sf-reader-back'; back.setAttribute('aria-label', S.back);
+  const back = backButton(doc, signal, S.back, onBack); back.classList.add('sf-reader-back');
   const label = doc.createElement('span'); label.className = 'sf-reader-back-label'; label.textContent = S.back;
-  back.append(icon(doc, 'chevron-left'), label);
-  back.addEventListener('click', onBack, { signal });
+  back.append(label);
   bar.append(back);
   return bar;
 }

@@ -56,14 +56,19 @@ describe('loading a figure', () => {
     expect(el.style.opacity).toBe('');
   });
 
-  it('shows a body that is still loading textures when the time to load is up, and does not take its pack as broken', async () => {
+  it('says once that a figure takes long, and still shows it only when its textures are there', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const { loaded, errors, el } = await load();
+    const onSlow = vi.fn();
+    const { loaded, errors, el } = await load({ onSlow });
     await vi.waitFor(() => expect(images.length).toBe(1));
     vi.runOnlyPendingTimers();
+    expect(onSlow).toHaveBeenCalledOnce();
+    expect(el.style.opacity).toBe('0');
+    images[0].onload();
+    await vi.waitFor(() => expect(images.length).toBe(2));
+    images[1].onload();
     expect((await loaded).pack).toBe('late');
     expect(errors).toEqual([]);
-    expect(el.style.opacity).toBe('');
   });
 
   it('a cancelled load takes its frame away and gives no body', async () => {

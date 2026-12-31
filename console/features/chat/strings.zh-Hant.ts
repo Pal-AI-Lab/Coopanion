@@ -11,7 +11,6 @@ export const S: Partial<typeof en> = {
   sendDisconnected: '訊息未傳送。連線恢復後請再次傳送。',
   empty: (bot: string) => `還沒有和 ${bot} 說過話。`,
   older: '更早的對話',
-  jumpBottom: '↓ 回到底部',
   voice: '語音',
   idle: '閒置',
   thinking: (bot: string) => `${bot} 正在思考…`,
@@ -22,7 +21,7 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `約 ${used} token`,
   contextLimit: (limit: string) => `達到 ${limit} 時整理之前的對話`,
   contextLast: (when: string) => `上次整理：${when}`,
-  paused: '已暫停 · 訊息在繼續後送達',
+  paused: '已暫停，訊息在繼續後送達',
   queued: (bot: string) => `排隊中，${bot} 完成目前步驟後查看`,
   queuedPaused: '已暫停，繼續後送達',
   sendNow: '立即傳送',
@@ -50,7 +49,7 @@ export const S: Partial<typeof en> = {
       default: return `${b} 重重落地，摔暈了一會兒`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你將 ${b} 更換為「${name}」` : kind === 'dress' ? `你為 ${b} 更換了裝扮` : `「${name}」顯示失敗，已切換為 Coo`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你將 ${b} 更換為「${name}」` : kind === 'dress' ? `你為 ${b} 更換了裝扮` : `「${name}」顯示失敗`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}：${reason}`,
 };

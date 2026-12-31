@@ -56,13 +56,13 @@ describe('extension pictures', () => {
     const shots = row.querySelectorAll('.extension-gallery-shot');
     expect(shots).toHaveLength(2);
     shots[1].click();
-    const lightbox = document.querySelector('.extension-lightbox');
+    const lightbox = document.querySelector('.lightbox');
     expect(lightbox.querySelector('img').alt).toBe('二');
-    expect(lightbox.querySelector('.extension-lightbox-count').textContent).toBe('2 / 2');
-    lightbox.querySelector('.extension-lightbox-nav.is-next').click();
-    expect(lightbox.querySelector('.extension-lightbox-count').textContent).toBe('1 / 2');
+    expect(lightbox.querySelector('.lightbox-count').textContent).toBe('2 / 2');
+    lightbox.querySelector('.lightbox-nav.is-next').click();
+    expect(lightbox.querySelector('.lightbox-count').textContent).toBe('1 / 2');
     lightbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(document.querySelector('.extension-lightbox')).toBeNull();
+    expect(document.querySelector('.lightbox')).toBeNull();
   });
 });
 

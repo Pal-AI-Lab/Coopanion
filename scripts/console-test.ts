@@ -3,7 +3,8 @@
  *
  * 1. A Core of this checkout on port 17980, with its own deployment home in the system temp
  *    directory (`coopanion-console-test/`, seeded as a new install on the first run and kept
- *    after that), telemetry off, and the desktop pet's process beside it, without its window.
+ *    after that), telemetry off, the desktop pet's process beside it without its window, and figures that show in
+ *    Claude's browser pane too (plain-figure-frame.ts).
  * 2. `build/console` under `/coopanion/` on port 17791, every other request (HTTP and WebSocket)
  *    forwarded to that Core with the Core's origin, as `serveWindow` of the pet package's host/settings-window.cjs does for the
  *    settings window; the page gets the deployment's language as settings-preload.cjs gives it,
@@ -57,7 +58,7 @@ if (fresh) {
 const language: string = config.language ?? 'zh';
 
 mkdirSync(join(DATA, 'extensions'), { recursive: true });
-const child = (...args: string[]) => spawn(process.execPath, ['--import', 'tsx', join(ROOT, 'core', 'boot.ts'), ...args], {
+const child = (...args: string[]) => spawn(process.execPath, ['--import', 'tsx', '--import', pathToFileURL(join(ROOT, 'scripts', 'plain-figure-frame.ts')).href, join(ROOT, 'core', 'boot.ts'), ...args], {
   cwd: ROOT,
   stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
   env: {

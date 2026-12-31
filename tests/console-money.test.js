@@ -51,3 +51,21 @@ it('puts a negative amount\'s sign before its symbol and writes an amount that r
   expect(formatMoney(-0.0004, 'USD', 3)).toBe('$0.000');
   expect(formatMoney(-2, 'XQZ')).toBe('-XQZ 2.00');
 });
+
+it('writes counts from ten thousand up in k, M and B, choosing the unit after rounding', () => {
+  const shown = [
+    [null, '—'], [0, '0'], [9999, '9999'], [10_000, '10.0k'], [12_345, '12.3k'],
+    [999_949, '999.9k'], [999_950, '1M'], [1_005_000, '1.01M'], [12_300_000, '12.3M'],
+    [999_994_999, '999.99M'], [999_995_000, '1B'], [1_005_000_000, '1.01B'], [1_230_000_000, '1.23B'],
+  ];
+  for (const [count, text] of shown) expect(consoleFormat.count(count)).toBe(text);
+  expect(fmtMetric(12_300_000, 'tokens')).toBe('12.3M tokens');
+  expect(fmtAxis(12_300_000, 'calls')).toBe('12.3M');
+});
+
+it('drops the decimals of a cost axis from 100 up and shortens it like the other axes', () => {
+  const axis = top => [0, top / 4, top].map(value => fmtAxis(value, 'cost', top));
+  expect(axis(99)).toEqual(['0.00', '24.75', '99.00']);
+  expect(axis(100)).toEqual(['0', '25', '100']);
+  expect(axis(123_456.78)).toEqual(['0', '30.9k', '123.5k']);
+});

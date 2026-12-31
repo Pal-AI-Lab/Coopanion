@@ -11,7 +11,6 @@ export const S: Partial<typeof en> = {
   sendDisconnected: '메시지를 보내지 못했습니다. 연결이 복구되면 다시 보내세요.',
   empty: (bot: string) => `아직 ${bot}에게 한 말이 없습니다.`,
   older: '이전 대화',
-  jumpBottom: '↓ 맨 아래로',
   voice: '음성',
   idle: '대기 중',
   thinking: (bot: string) => `${bot} 생각 중…`,
@@ -22,9 +21,9 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `약 ${used} token`,
   contextLimit: (limit: string) => `${limit}에 도달하면 이전 대화를 정리합니다`,
   contextLast: (when: string) => `마지막 정리: ${when}`,
-  paused: '일시 중지됨 · 재개하면 메시지가 전달됩니다',
-  queued: (bot: string) => `대기 중 · 이 단계가 끝나면 ${bot}에게 전달됩니다`,
-  queuedPaused: '일시 중지됨 · 재개하면 전달됩니다',
+  paused: '일시 중지됨, 재개하면 메시지가 전달됩니다',
+  queued: (bot: string) => `대기 중, 이 단계가 끝나면 ${bot}에게 전달됩니다`,
+  queuedPaused: '일시 중지됨, 재개하면 전달됩니다',
   sendNow: '지금 보내기',
   sendNowHint: (bot: string) => `${bot}의 현재 작업을 멈추고 바로 전달합니다`,
   withdraw: '되돌리기',
@@ -50,7 +49,7 @@ export const S: Partial<typeof en> = {
       default: return `${b}은(는) 땅에 세게 떨어져 잠시 기절했습니다`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `${b}을(를) '${name}'(으)로 바꿨습니다` : kind === 'dress' ? `${b}의 꾸미기를 바꿨습니다` : `'${name}'을(를) 표시하지 못해 Coo로 바꿨습니다`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `${b}을(를) '${name}'(으)로 바꿨습니다` : kind === 'dress' ? `${b}의 꾸미기를 바꿨습니다` : `'${name}'을(를) 표시하지 못했습니다`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };

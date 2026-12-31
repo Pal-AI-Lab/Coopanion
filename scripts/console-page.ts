@@ -58,7 +58,7 @@ export async function buildConsolePage({ out, version, channel, sourcemap }: Con
   const slash = (path: string) => relative(out, path).split(sep).join('/');
   const entry = join(out, 'tailwind.entry.css');
   writeFileSync(entry, [
-    ...['styles.css', 'features/home/home.css', 'features/chat/chat.css', 'companion.css'].map((f) => `@import "${slash(join(WINDOW, f))}";`),
+    ...['styles.css', 'features/home/home.css', 'features/chat/chat.css', 'features/dress/dress.css', 'companion.css'].map((f) => `@import "${slash(join(WINDOW, f))}";`),
     `@source "${slash(WINDOW)}";`,
     `@source "${slash(join(ROOT, 'packages', 'cortico-world-coopanion', 'src', 'webui'))}";`,
     '',

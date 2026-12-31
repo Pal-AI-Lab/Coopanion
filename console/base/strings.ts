@@ -10,15 +10,17 @@ import { S as it } from './strings.it.ts';
 import { S as ru } from './strings.ru.ts';
 
 const zh = {
+  noReply: 'Core 没有回应',
   httpStatus: (status: number, snippet: string) => `HTTP ${status}：${snippet}`,
-  notJson: (status: number, snippet: string) => `响应不是合法 JSON（HTTP ${status}）：${snippet}`,
+  notJson: (status: number, snippet: string) => `Core 的回复无法读取（HTTP ${status}）：${snippet}`,
   /** Names a device after a preposition too: "on this computer". */
   thisComputer: '这台电脑',
   unnamedDevice: '未命名的设备',
 };
 export const en: typeof zh = {
+  noReply: 'Core did not respond',
   httpStatus: (status: number, snippet: string) => `HTTP ${status}: ${snippet}`,
-  notJson: (status: number, snippet: string) => `Response is not valid JSON (HTTP ${status}): ${snippet}`,
+  notJson: (status: number, snippet: string) => `Could not read Core’s reply (HTTP ${status}): ${snippet}`,
   thisComputer: 'this computer',
   unnamedDevice: 'Unnamed device',
 };

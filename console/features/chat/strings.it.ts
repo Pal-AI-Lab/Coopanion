@@ -11,7 +11,6 @@ export const S: Partial<typeof en> = {
   sendDisconnected: 'Messaggio non inviato. Invialo di nuovo quando torna la connessione.',
   empty: (bot: string) => `Non hai ancora detto niente a ${bot}.`,
   older: 'Precedenti',
-  jumpBottom: '↓ Torna in fondo',
   voice: 'Voce',
   idle: 'A riposo',
   thinking: (bot: string) => `${bot} sta pensando…`,
@@ -22,7 +21,7 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `Circa ${used} token`,
   contextLimit: (limit: string) => `A ${limit} la conversazione precedente viene riordinata`,
   contextLast: (when: string) => `Ultimo riordino: ${when}`,
-  paused: 'In pausa · i messaggi arrivano alla ripresa',
+  paused: 'In pausa, i messaggi arrivano alla ripresa',
   queued: (bot: string) => `In coda; ${bot} lo legge dopo questo passaggio`,
   queuedPaused: 'In pausa; consegnato alla ripresa',
   sendNow: 'Invia ora',
@@ -50,7 +49,7 @@ export const S: Partial<typeof en> = {
       default: return `Atterraggio duro: a ${b} è girata la testa per un po'`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Hai cambiato ${b} in ${name}` : kind === 'dress' ? `Hai cambiato gli abiti di ${b}` : `Impossibile mostrare ${name}; sostituito da Coo`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Hai cambiato ${b} in ${name}` : kind === 'dress' ? `Hai cambiato gli abiti di ${b}` : `Impossibile mostrare ${name}`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };

@@ -4,6 +4,7 @@
  * JS 与 CSS URL 均校验清单规定的路径和字符。样式与 JS 分开加载，只在那一页显示期间挂着(见 base/scope-css.ts)。
  */
 
+import { errText } from '../../../shared/ui/errors.ts';
 import {
   isConsoleClientBundle,
   isSafeAssetUrl,
@@ -93,7 +94,7 @@ export class ConsolePageLoader {
     try {
       mod = await this.deps.importModule(asset.js);
     } catch (err) {
-      throw new PanelBundleError(pageId, S.bundleLoadFailed(pageId, String(err)), err);
+      throw new PanelBundleError(pageId, S.bundleLoadFailed(pageId, errText(err)), err);
     }
 
     const candidate = (mod as { default?: unknown } | null)?.default;
@@ -111,7 +112,7 @@ export class ConsolePageLoader {
     const href = asset?.css;
     if (!href) return toDisposable(() => {});
     if (!isSafeAssetUrl(href)) {
-      this.deps.log?.(`「${pageId}」的样式地址不合法，已跳过`, { href: String(href) });
+      this.deps.log?.(`“${pageId}”的样式地址不合法，已跳过`, { href: String(href) });
       return toDisposable(() => {});
     }
     const key = `${pageId}\n${href}`;
@@ -120,12 +121,12 @@ export class ConsolePageLoader {
       this.styles.set(key, entry);
       void this.deps.fetchText(href).then((text) => {
         const { css, droppedImports } = scopeExtensionCss(text, pageId);
-        if (droppedImports) this.deps.log?.(`「${pageId}」的样式含 @import，已忽略`, { href, count: droppedImports });
+        if (droppedImports) this.deps.log?.(`“${pageId}”的样式含 @import，已忽略`, { href, count: droppedImports });
         entry.style = this.deps.createStyle(css, href);
         if (entry.users > 0) entry.style.attach();
       }).catch((err: unknown) => {
         this.styles.delete(key);
-        this.deps.log?.(`「${pageId}」的样式加载失败`, { href, error: String(err) });
+        this.deps.log?.(`“${pageId}”的样式加载失败`, { href, error: String(err) });
       });
     }
     if (entry.users++ === 0) entry.style?.attach();

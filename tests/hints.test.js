@@ -40,6 +40,28 @@ describe('hover hints on the pet pages', () => {
     expect(box.hidden).toBe(true);
   });
 
+  it('tells a screen reader a changed title at once, and nothing once it is gone', async () => {
+    const { dress, over } = page();
+    dress.removeAttribute('data-tip'); dress.textContent = 'Export'; dress.title = 'Reading';
+    over(dress);
+    expect(dress.getAttribute('aria-description')).toBe('Reading');
+    dress.title = 'Could not read'; await Promise.resolve();
+    expect(dress.getAttribute('aria-description')).toBe('Could not read');
+    dress.title = ''; await Promise.resolve();
+    expect(dress.hasAttribute('aria-description')).toBe(false);
+  });
+
+  it('names an element that asks for it when the keyboard gets there', () => {
+    const { size, dress, box } = page();
+    dress.dataset.tipFocus = '';
+    size.focus(); vi.advanceTimersByTime(DELAY_MS);
+    expect(box.hidden).toBe(true);
+    dress.focus(); vi.advanceTimersByTime(DELAY_MS);
+    expect(box.textContent).toBe('装扮');
+    dress.blur(); vi.advanceTimersByTime(LEAVE_MS);
+    expect(box.hidden).toBe(true);
+  });
+
   it('shows again once the pointer has left the button and come back', () => {
     const { size, dress, box, over, out } = page();
     over(size);
@@ -71,6 +93,32 @@ describe('hover hints on the pet pages', () => {
     expect(box.hidden).toBe(false);
   });
 
+  it('goes at once on a key or a scroll, which moves its element away from under it', () => {
+    for (const type of ['keydown', 'wheel', 'scroll']) {
+      const { size, box, over } = page({});
+      over(size);
+      vi.advanceTimersByTime(DELAY_MS);
+      expect(box.hidden).toBe(false);
+      size.dispatchEvent(new win.Event(type));
+      expect(box.hidden, type).toBe(true);
+      win.close();
+    }
+  });
+
+  it('shows text cut short whole with cutText, unless a title stands over it', () => {
+    const { size, box, over, out } = page({ cutText: true });
+    const name = win.document.createElement('span');
+    name.textContent = 'A very long name';
+    name.style.textOverflow = 'ellipsis';
+    win.document.body.append(name);
+    const pointed = () => { over(name); vi.advanceTimersByTime(DELAY_MS); const text = box.hidden ? null : box.textContent; out(name); vi.advanceTimersByTime(LEAVE_MS); return text; };
+    expect(pointed()).toBeNull();
+    Object.defineProperty(name, 'scrollWidth', { value: 90 });
+    expect(pointed()).toBe('A very long name');
+    size.append(name);
+    expect(pointed()).toBe('大小');
+  });
+
   it('does not show beside a button hidden or fading out before the delay ends', () => {
     const { size, dress, box, over } = page();
     over(size);
@@ -92,23 +140,23 @@ describe('hint text of the pet buttons in every language', () => {
     const zh = (await import(new URL('zh.js', dir).href)).default, en = (await import(new URL('en.js', dir).href)).default;
     for (const c of codes) tables[c] = { ...(c === 'zh-Hant' ? zh : en), ...(await import(new URL(`${c}.js`, dir).href)).default };
   });
-  // the labels whose part after ' · ' says what a click does; the hint keeps what comes before
+  // the labels whose second line says what a click does; the hint keeps the first
   const SWITCHES = ['action.voiceOff', 'action.voiceNotReady', 'action.voiceOn', 'action.roam', 'action.themeDark', 'action.themeLight', 'action.soundOn', 'action.soundOff'];
   const PLAIN = ['action.chat', 'action.chatDoubleClick', 'action.dress', 'action.worlds'];
 
   it('covers the eleven app languages', () => { expect(codes).toHaveLength(11); });
 
-  it('cuts a switch label at its one dot, keeping the name and the state', () => {
+  it('cuts a switch label at its one line break, keeping the name and the state', () => {
     for (const c of codes) for (const key of SWITCHES) {
       const label = tables[c][key];
-      expect(label.split('·'), `${c} ${key}`).toHaveLength(2);
+      expect(label.split('\n'), `${c} ${key}`).toHaveLength(2);
       const tip = tipOf(label);
       expect(tip.length, `${c} ${key}`).toBeGreaterThan(0);
       expect(label.startsWith(tip), `${c} ${key}`).toBe(true);
     }
   });
 
-  it('keeps a label with no dot whole, and the hide button without its closing note', () => {
+  it('keeps a label of one line whole, and the hide button without its closing note', () => {
     for (const c of codes) {
       for (const key of PLAIN) expect(tipOf(tables[c][key]), `${c} ${key}`).toBe(tables[c][key].trim());
       const hide = tables[c]['action.hide'], tip = tipWithoutNote(hide);

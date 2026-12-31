@@ -13,6 +13,7 @@ import { fold, measureReflow, motionLevel, resize } from '../../base/motion.ts';
 import type { PageContext } from '../../base/page.ts';
 import { confirm } from '../../base/ui/overlay.ts';
 import { actionProblem } from '../../base/ui/problem.ts';
+import { joined } from '../../base/ui/punctuation.ts';
 import { qrCode } from '../../base/ui/qr.ts';
 import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { S } from './strings.ts';
@@ -40,7 +41,7 @@ export function devicesSection(ctx: PageContext, row: Row): { el: HTMLElement } 
   const trouble = ui.h('p', 'home-note bad');
   trouble.setAttribute('role', 'alert');
   trouble.hidden = true;
-  allowRow.querySelector('.companion-control')!.append(trouble);
+  allowRow.querySelector('.setting-control')!.append(trouble);
 
   const create = ui.button(S.create, { onClick: () => void createCode(create) });
   const ended = ui.h('span', 'device-ended');
@@ -145,7 +146,7 @@ export function devicesSection(ctx: PageContext, row: Row): { el: HTMLElement } 
       shown = next;
       name.textContent = nameOf(next);
       const app = [next.app.name, next.app.version].filter(Boolean).join(' ');
-      about.textContent = [app, S.pairedOn(new Date(next.pairedAt).toLocaleDateString(locale))].filter(Boolean).join(' · ');
+      about.textContent = joined(app, S.pairedOn(new Date(next.pairedAt).toLocaleDateString(locale)));
       const names = worldNames(next);
       gives.textContent = names && S.gives(names);
       gives.hidden = !names;

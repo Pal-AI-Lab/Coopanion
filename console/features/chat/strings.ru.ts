@@ -17,7 +17,6 @@ export const S: Partial<typeof en> = {
   sendDisconnected: 'Сообщение не отправлено. Отправьте его ещё раз, когда соединение восстановится.',
   empty: (bot: string) => `Разговоров с ${bot} пока нет.`,
   older: 'Ранее',
-  jumpBottom: '↓ Вниз',
   voice: 'Голос',
   idle: 'Ожидание',
   thinking: (bot: string) => `${bot} думает…`,
@@ -28,7 +27,7 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `Около ${used} token`,
   contextLimit: (limit: string) => `При ${limit} прошлый разговор приводится в порядок`,
   contextLast: (when: string) => `В последний раз приведён в порядок: ${when}`,
-  paused: 'На паузе · сообщения дойдут после продолжения',
+  paused: 'На паузе, сообщения дойдут после продолжения',
   queued: (bot: string) => `В очереди; ${bot} прочитает после этого шага`,
   queuedPaused: 'На паузе; будет доставлено после продолжения',
   sendNow: 'Отправить сейчас',
@@ -56,7 +55,7 @@ export const S: Partial<typeof en> = {
       default: return `Сильный удар о землю, ${b} ненадолго в отключке`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Вы заменили ${b} на ${name}` : kind === 'dress' ? `Вы сменили наряд ${b}` : `Не удалось показать ${name}; выбран Coo`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Вы заменили ${b} на ${name}` : kind === 'dress' ? `Вы сменили наряд ${b}` : `Не удалось показать ${name}`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };

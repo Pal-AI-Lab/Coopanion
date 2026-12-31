@@ -28,7 +28,7 @@ const zh = {
   pairTrouble: '连接不上时，请检查两台设备是否连着同一个路由器或 Wi-Fi，以及防火墙是否允许 Coopanion 接受连接。',
   pairQr: '配对二维码',
   pairEnded: '配对码已失效。',
-  pairDone: (name: string) => `已添加「${name}」`,
+  pairDone: (name: string) => `已添加“${name}”`,
   paired: '已配对',
   none: '还没有添加设备。',
   online: '已连接',
@@ -37,8 +37,8 @@ const zh = {
   /** `names`: what the device brings Coo, by name. */
   gives: (names: string) => `为 Coo 提供：${names}`,
   remove: '移除',
-  removeTitle: (name: string) => `移除「${name}」？`,
-  removeBody: (names: string) => (names ? `它为 Coo 提供的「${names}」会一起移除。` : '') + '这台设备要重新配对才能再连接。',
+  removeTitle: (name: string) => `移除“${name}”？`,
+  removeBody: (names: string) => (names ? `它为 Coo 提供的“${names}”会一起移除。` : '') + '这台设备要重新配对才能再连接。',
   loadFailed: (why: string) => `读取设备失败，正在重试：${why}`,
   failed: (why: string) => `操作失败：${why}`,
 };

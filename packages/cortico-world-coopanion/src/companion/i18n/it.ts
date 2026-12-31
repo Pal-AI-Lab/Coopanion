@@ -42,7 +42,7 @@ const it: Translation<CompanionText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Applicato quando l'animaletto passa a «${preset}» di ${figure}`,
   },
 
@@ -110,10 +110,10 @@ const it: Translation<CompanionText> = {
     personaMark: 'Prompt di sistema',
     personaOk: 'Ho capito',
     finish: MAC
-      ? 'Tutto pronto! La mia icona è anche nella barra dei menu; cliccala per cambiare le impostazioni.'
+      ? 'Tutto pronto! La mia icona è anche nella barra dei menu. Cliccala per cambiare le impostazioni.'
       : process.platform === 'linux'
-        ? "Tutto pronto! Per cambiare le impostazioni, fai clic destro su di me per il menu; se la mia icona è nell'area di notifica, puoi cliccare anche quella."
-        : "Tutto pronto! La mia icona è anche nell'area di notifica, in basso a destra nella barra delle applicazioni; cliccala per cambiare le impostazioni.",
+        ? "Tutto pronto! Per cambiare le impostazioni, fai clic destro su di me per il menu. Se la mia icona è nell'area di notifica, puoi cliccare anche quella."
+        : "Tutto pronto! La mia icona è anche nell'area di notifica, in basso a destra nella barra delle applicazioni. Cliccala per cambiare le impostazioni.",
     finishMenu: 'Tutto pronto! Per cambiare le impostazioni, fai clic destro su di me per il menu.',
     go: 'Andiamo',
     dress: 'Prima vestimi',

@@ -34,6 +34,7 @@
  * bubble from time to time (`askForKey`), with the key box right there, and each time the person
  * talks to Coo without one, Coo asks whether to connect a model now.
  */
+import { joined } from '../../web/punctuation.js';
 import { existsSync } from 'node:fs';
 import { LANGUAGES, LANGUAGE_NAMES, type Language } from 'cortico/core/language.ts';
 import { MAX_HOVER_BUTTONS, PET_ACTIONS, USER_MAX, hoverButtonList, type PetAction, type PetSkin } from '../config.ts';
@@ -408,7 +409,7 @@ export async function runGuide(deps: GuideDeps): Promise<void> {
       () => ({ text: S.askVendor(vendorName(vendorsFor(language).shown[0]!, language)), actions: ['thinking'], step: [6, STEPS] }),
       () => S.keyLater, () => language, (vendor) => answer('model_connected', { via: 'guide', vendor: vendor.id }));
     const keyAlready = (k: Connection) =>
-      step(5, 'key-ready', { text: S.keyAlready([k.vendor ? vendorName(k.vendor, language) : '', k.model].filter(Boolean).join(' · ')), actions: ['happy'] });
+      step(5, 'key-ready', { text: S.keyAlready(joined(language, [k.vendor && vendorName(k.vendor, language), k.model])), actions: ['happy'] });
 
     const pages: Page[] = [
       // 0 the language

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
+import { mountHoverHints } from '../console/base/ui/hover-hint.ts';
 import { createRail } from '../console/rail/index.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 import { Router } from '../console/base/router.ts';
@@ -59,7 +60,7 @@ beforeEach(() => {
   document.body.append(content);
   history.replaceState(null, '', '/');
   queries = new Map([
-    ['(max-width: 1000px)', new MediaQuery('(max-width: 1000px)', false)],
+    ['(max-width: 1060px)', new MediaQuery('(max-width: 1060px)', false)],
     ['(max-width: 720px)', new MediaQuery('(max-width: 720px)', false)],
   ]);
   vi.stubGlobal('matchMedia', (query) => queries.get(query) ?? new MediaQuery(query, false));
@@ -137,24 +138,24 @@ describe('settings window rail', () => {
 
   it('folds at the compact breakpoint after a person expands it', () => {
     const { toggle } = mount();
-    queries.get('(max-width: 1000px)').set(true);
+    queries.get('(max-width: 1060px)').set(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     toggle.click();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    queries.get('(max-width: 1000px)').set(false);
-    queries.get('(max-width: 1000px)').set(true);
+    queries.get('(max-width: 1060px)').set(false);
+    queries.get('(max-width: 1060px)').set(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('starts compact even when the saved choice was expanded', () => {
     saved.set('companion.sidebar.collapsed', false);
-    queries.get('(max-width: 1000px)').set(true);
+    queries.get('(max-width: 1060px)').set(true);
     expect(mount().toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('closes the small-screen overlay on Escape, backdrop and navigation without replacing the desktop choice', () => {
     const { rail, toggle } = mount();
-    queries.get('(max-width: 1000px)').set(true);
+    queries.get('(max-width: 1060px)').set(true);
     queries.get('(max-width: 720px)').set(true);
     const backdrop = document.querySelector('.companion-sidebar-backdrop');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -172,7 +173,7 @@ describe('settings window rail', () => {
     rail.el.querySelector('a.navitem').click();
     expect(backdrop.hidden).toBe(true);
     queries.get('(max-width: 720px)').set(false);
-    queries.get('(max-width: 1000px)').set(false);
+    queries.get('(max-width: 1060px)').set(false);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
   });
 
@@ -186,14 +187,17 @@ describe('settings window rail', () => {
   });
 
   it('names its entries in the folded rail and marks the current page', async () => {
+    const hints = new AbortController();
+    onTestFinished(() => hints.abort());
+    mountHoverHints(document, hints.signal);
     const { rail, toggle } = mount();
     toggle.click();
     const item = rail.el.querySelector('a[href="#/chat"]');
     expect(item.getAttribute('aria-label')).toBe('Chat');
     item.focus();
-    const tooltip = document.querySelector('.companion-sidebar-tooltip');
-    expect(tooltip.hidden).toBe(false);
-    expect(tooltip.textContent).toBe('Chat');
+    const hint = document.querySelector('.hover-hint');
+    expect(hint.classList.contains('hidden')).toBe(false);
+    expect(hint.textContent).toBe('Chat');
     item.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(item.getAttribute('aria-current')).toBe('page');
@@ -225,9 +229,8 @@ describe('settings window rail', () => {
   it('releases media listeners and overlays when the rail stops', () => {
     const { toggle, dispose } = mount();
     dispose();
-    queries.get('(max-width: 1000px)').set(true);
+    queries.get('(max-width: 1060px)').set(true);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(document.querySelector('.companion-sidebar-tooltip')).toBeNull();
     expect(document.querySelector('.companion-sidebar-backdrop')).toBeNull();
   });
 });

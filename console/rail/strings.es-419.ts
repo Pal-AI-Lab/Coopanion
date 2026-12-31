@@ -12,9 +12,7 @@ export const S: Partial<typeof en> = {
   finishing: 'Apagando…',
   shutdownTitle: 'Apagar',
   shutdownBody: 'El proceso se cerrará y la conexión se cortará.',
-  confirmShutdownTitle: '⚠ Apagar',
-  confirmShutdownAgainTitle: '⚠⚠ ¿Confirmar apagado?',
-  confirmShutdownAgainBody: '¿Detener la ejecución y salir del proceso?',
+  confirmShutdownTitle: '¿Apagar?',
   stepIncomplete: 'incompleto',
   doneShutdown: 'Apagado',
   resultLocalIncomplete: 'Pasos de apagado local incompletos',
@@ -22,9 +20,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Pasos de apagado ejecutados; estado sin verificar',
   resultDefault: 'Pasos de apagado ejecutados.',
   noReceipt: (msg: string) =>
-    `No se recibió el resultado del apagado (${msg}); es posible que el proceso haya terminado.`,
-  docTitle: (name: string) => `Configuración · ${name}`,
-  renameTitle: 'Haz clic para cambiar el nombre',
+    `No se recibió el resultado del apagado (${msg}). Es posible que el proceso haya terminado.`,
+  docTitle: (name: string) => `Configuración: ${name}`,
+  renameTitle: 'Cambiar nombre',
   renameFailed: (msg: string) => `No se guardó el nombre visible: ${msg}`,
   // avatar.ts
   changeAvatar: 'Cambiar el avatar de Coo',

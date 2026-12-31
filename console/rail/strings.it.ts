@@ -12,9 +12,7 @@ export const S: Partial<typeof en> = {
   finishing: 'Arresto in corso…',
   shutdownTitle: 'Arresta',
   shutdownBody: 'Il processo terminerà e la connessione verrà chiusa.',
-  confirmShutdownTitle: '⚠ Arresta',
-  confirmShutdownAgainTitle: "⚠⚠ Confermare l'arresto?",
-  confirmShutdownAgainBody: "Fermare l'esecuzione e uscire dal processo?",
+  confirmShutdownTitle: 'Arrestare?',
   stepIncomplete: 'incompleto',
   doneShutdown: 'Arrestato',
   resultLocalIncomplete: 'Passaggi di arresto locale incompleti',
@@ -22,9 +20,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Passaggi di arresto eseguiti; stato non verificato',
   resultDefault: 'Passaggi di arresto eseguiti.',
   noReceipt: (msg: string) =>
-    `Nessun risultato di arresto ricevuto (${msg}); il processo potrebbe essere terminato.`,
-  docTitle: (name: string) => `Impostazioni · ${name}`,
-  renameTitle: 'Clicca per rinominare',
+    `Nessun risultato di arresto ricevuto (${msg}). Il processo potrebbe essere terminato.`,
+  docTitle: (name: string) => `Impostazioni: ${name}`,
+  renameTitle: 'Rinomina',
   renameFailed: (msg: string) => `Nome visualizzato non salvato: ${msg}`,
   // avatar.ts
   changeAvatar: "Cambia l'avatar di Coo",

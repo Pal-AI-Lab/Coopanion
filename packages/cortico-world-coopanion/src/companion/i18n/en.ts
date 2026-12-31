@@ -53,7 +53,7 @@ const en: CompanionText = {
 
   /** The settings window's colour schemes that follow the pet's figure, under 「配色方案」 on the Start page. */
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Put on when the pet changes to ${figure}'s "${preset}"`,
   },
 
@@ -126,10 +126,10 @@ const en: CompanionText = {
     personaMark: 'System prompt',
     personaOk: 'Understood',
     finish: MAC
-      ? 'All set! My icon is in the menu bar too; click it to change settings.'
+      ? 'All set! My icon is in the menu bar too. Click it to change settings.'
       : process.platform === 'linux'
-        ? 'All set! To change settings, right-click me for the menu; if my icon is in the tray, clicking it works too.'
-        : 'All set! My icon is in the tray at the bottom right of the taskbar too; click it to change settings.',
+        ? 'All set! To change settings, right-click me for the menu. If my icon is in the tray, clicking it works too.'
+        : 'All set! My icon is in the tray at the bottom right of the taskbar too. Click it to change settings.',
     finishMenu: 'All set! To change settings, right-click me for the menu.',
     go: 'Let\'s go',
     dress: 'Dress me up first',

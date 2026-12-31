@@ -49,7 +49,8 @@ it('keeps what is sent while the stream is down as the draft and queues nothing'
     await act(() => text.form.requestSubmit());
     expect(text.value).toBe(draft);
     expect(localStorage.getItem('cortico.console.draft.chat')).toBe(draft);
-    expect(text.form.querySelector('[role="status"]').textContent).toBe(S.sendDisconnected);
+    expect(document.body.textContent).toContain(S.sendDisconnected);
+    expect(text.form.textContent).not.toContain(S.sendDisconnected);
 
     // a queued frame goes out ahead of the page's `hello` when the stream is back
     await reconnected;

@@ -3,6 +3,7 @@
  * 的今天往前数;自定义档发两个日期框里的 `YYYY-MM-DD`。浏览器时区不参与。
  */
 
+import { DAY_MS } from '../../base/ui/format.ts';
 import type { UsageBucketOption, UsageBucketUnit } from './types.ts';
 
 export interface UsageRange {
@@ -29,7 +30,6 @@ export function usageQuery(bucket: string, days: number, custom: UsageRange): st
  */
 export const MAX_BUCKETS = 4320;
 const UNIT_MINUTES: Record<UsageBucketUnit, number> = { minute: 1, hour: 60, day: 1440, week: 10080, month: 43200 };
-const DAY_MS = 86_400_000;
 
 /** Days the range covers, both ends included; NaN while either end of a custom range is open. */
 export function rangeDays(days: number, custom: UsageRange): number {

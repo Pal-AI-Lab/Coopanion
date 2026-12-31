@@ -94,7 +94,7 @@ async function mount(capabilities = { link: true, worlds: true }) {
   const $ = (selector) => sheet.querySelector(selector);
   await vi.waitFor(() => expect(toggle.disabled && !$('[role="alert"]').textContent).toBe(false));
   /** The rows that only mean something with the switch on. */
-  const opened = $('.device-pair').closest('.companion-row').parentElement;
+  const opened = $('.device-pair').closest('.setting-row').parentElement;
   const names = () => [...sheet.querySelectorAll('.device-name')].map(text);
   const makeCode = async () => { press(sheet, S.create); await vi.waitFor(() => expect($('.device-card').hidden).toBe(false)); };
   return { root, sheet, toggle, $, opened, names, makeCode, refreshNav };

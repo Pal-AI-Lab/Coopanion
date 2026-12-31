@@ -14,13 +14,12 @@ const zh = {
   nav: '对话',
   title: '对话',
   trace: '控制台',
-  traceHint: '高级模式的「控制台」页：上下文、工具调用与原始事件',
+  traceHint: '高级模式的“控制台”页：上下文、工具调用与原始事件',
   placeholder: (bot: string) => `给 ${bot} 发消息…`,
   connecting: '正在连接…',
   sendDisconnected: '消息未发送。连接恢复后请再次发送。',
   empty: (bot: string) => `还没有和 ${bot} 说过话。`,
   older: '更早的对话',
-  jumpBottom: '↓ 回到底部',
   voice: '语音',
   idle: '空闲',
   thinking: (bot: string) => `${bot} 正在思考…`,
@@ -31,7 +30,7 @@ const zh = {
   contextTokens: (used: string) => `约 ${used} token`,
   contextLimit: (limit: string) => `达到 ${limit} 时整理之前的对话`,
   contextLast: (when: string) => `上次整理：${when}`,
-  paused: '已暂停 · 消息在继续后送达',
+  paused: '已暂停，消息在继续后送达',
   queued: (bot: string) => `排队中，${bot} 完成当前步骤后查看`,
   queuedPaused: '已暂停，继续后送达',
   sendNow: '立即发送',
@@ -60,7 +59,7 @@ const zh = {
     }
   },
   /** A figure switch (`figure`), a dress switch (`dress`), or a figure that did not load. */
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你将 ${b} 更换为「${name}」` : kind === 'dress' ? `你为 ${b} 更换了装扮` : `「${name}」显示失败，已切换为 Coo`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你将 ${b} 更换为“${name}”` : kind === 'dress' ? `你为 ${b} 更换了装扮` : `“${name}”显示失败`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}：${reason}`,
 };
@@ -75,7 +74,6 @@ export const en: typeof zh = {
   sendDisconnected: 'Message not sent. Send it again once the connection is back.',
   empty: (bot: string) => `Nothing said to ${bot} yet.`,
   older: 'Earlier',
-  jumpBottom: '↓ Back to bottom',
   voice: 'Voice',
   idle: 'Idle',
   thinking: (bot: string) => `${bot} is thinking…`,
@@ -86,7 +84,7 @@ export const en: typeof zh = {
   contextTokens: (used: string) => `About ${used} tokens`,
   contextLimit: (limit: string) => `The earlier conversation is tidied up at ${limit}`,
   contextLast: (when: string) => `Last tidied up: ${when}`,
-  paused: 'Paused · messages arrive once resumed',
+  paused: 'Paused, messages arrive once resumed',
   queued: (bot: string) => `Queued; ${bot} reads it after this step`,
   queuedPaused: 'Paused; delivered once resumed',
   sendNow: 'Send now',
@@ -114,7 +112,7 @@ export const en: typeof zh = {
       default: return `${b} hit the ground hard and was knocked out for a bit`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `You changed ${b} to ${name}` : kind === 'dress' ? `You changed ${b}'s outfit` : `${name} failed to show; switched to Coo`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `You changed ${b} to ${name}` : kind === 'dress' ? `You changed ${b}'s outfit` : `${name} failed to show`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };

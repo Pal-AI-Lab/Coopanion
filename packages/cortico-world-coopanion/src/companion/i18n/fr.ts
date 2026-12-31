@@ -42,7 +42,7 @@ const fr: Translation<CompanionText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Appliqué quand le compagnon passe à « ${preset} » de ${figure}`,
   },
 
@@ -110,10 +110,10 @@ const fr: Translation<CompanionText> = {
     personaMark: 'Prompt système',
     personaOk: 'Entendu',
     finish: MAC
-      ? "Tout est prêt ! Mon icône est aussi dans la barre des menus ; clique dessus si tu veux changer les réglages."
+      ? "Tout est prêt ! Mon icône est aussi dans la barre des menus. Clique dessus si tu veux changer les réglages."
       : process.platform === 'linux'
-        ? 'Tout est prêt ! Pour changer les réglages, fais un clic droit sur moi pour ouvrir le menu ; si mon icône est dans la zone de notification, tu peux aussi cliquer dessus.'
-        : 'Tout est prêt ! Mon icône est aussi dans la zone de notification, en bas à droite de la barre des tâches ; clique dessus si tu veux changer les réglages.',
+        ? 'Tout est prêt ! Pour changer les réglages, fais un clic droit sur moi pour ouvrir le menu. Si mon icône est dans la zone de notification, tu peux aussi cliquer dessus.'
+        : 'Tout est prêt ! Mon icône est aussi dans la zone de notification, en bas à droite de la barre des tâches. Clique dessus si tu veux changer les réglages.',
     finishMenu: 'Tout est prêt ! Pour changer les réglages, fais un clic droit sur moi pour ouvrir le menu.',
     go: "C'est parti",
     dress: "Habille-moi d'abord",

@@ -1,5 +1,6 @@
-import { listProblem } from '../../../base/ui/problem.ts';
+import { GAP } from '../../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
+import { readFeedback } from '../../../base/ui/problem.ts';
 /**
  * 运行日志不进入 agent 上下文。/api/log?run&level&area&grep&round&limit 按条件从
  * log.jsonl 尾部查满 limit 条；run 默认当前运行，清单取自 /api/runs。
@@ -90,7 +91,6 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
   };
   deps.signal.addEventListener('abort', cancel, { once: true });
 
-  const readError = ui.h('div', 'read-feedback');
   const bar = ui.rowbar();
   const runSel = ui.select({
     cls: 'mono',
@@ -142,7 +142,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     },
     onCommit: now,
   });
-  const refreshBtn = ui.button(S.refresh, {
+  const refreshBtn = ui.button(COMMON.refresh, {
     size: 'sm',
     onClick: () => {
       runsLoaded = false;
@@ -172,7 +172,8 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     },
   });
   const el = ui.h('div');
-  el.append(bar, readError, table.el, pager.el);
+  const reading = readFeedback(el.ownerDocument, { signal: deps.signal, retry: () => view.refresh() });
+  el.append(bar, reading.el, table.el, pager.el);
 
   /** 画当前页:新的在前。 */
   function paint(): void {
@@ -203,7 +204,7 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
     const d = await get<RunsReply>('/api/runs', { signal: deps.signal });
     const runs = [...(d?.runs ?? [])].reverse();
     const options = runs.map((r) => {
-      const op = ui.h('option', null, r.startedAt ? `${r.run} · ${r.startedAt}` : r.run);
+      const op = ui.h('option', null, r.startedAt ? `${r.run}${GAP}${r.startedAt}` : r.run);
       op.value = r.run;
       return op;
     });
@@ -260,11 +261,9 @@ export function createRunlogView(deps: RunlogViewDeps): RunlogView {
           rows = Array.isArray(entries) ? entries : [];
           paint();
         }
-        readError.replaceChildren();
+        reading.ok();
       } catch (err) {
-        if (mine !== generation || deps.signal.aborted) return;
-        readError.replaceChildren(listProblem(readError.ownerDocument, `${S.subRunlog}: ${err instanceof Error ? err.message : String(err)}`, COMMON.retry, () => view.refresh()));
-        deps.onError(err);
+        if (mine === generation && reading.failed(err)) deps.onError(err);
       } finally {
         if (mine === generation) {
           busy = false;

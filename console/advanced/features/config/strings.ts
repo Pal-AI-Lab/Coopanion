@@ -10,9 +10,8 @@ import { S as it } from './strings.it.ts';
 import { S as ru } from './strings.ru.ts';
 
 const zh = {
-  loading: '加载中…',
   optionCurrent: '(当前)',
-  ownerPersona: 'Persona',
+  ownerPersona: '人格',
   chooseFile: '选择文件',
   chooseDirectory: '选择目录',
   recommendedDir: (dir: string) => `推荐目录：${dir}`,
@@ -20,11 +19,9 @@ const zh = {
   on: '开启',
   autoSaves: '修改后自动保存。',
   saved: '已保存。',
-  unsaved: '● 未保存',
   worldRestartPending: '有改动需重启 World 后生效。',
   leaveBlank: '留空',
-  saving: '保存中…',
-  saveFailed: (err: string) => '失败：' + err,
+  saveFailed: (err: string) => '保存失败：' + err,
   emptyDefault: "此页没有配置项。",
   noSchema: "未提供配置项。",
   restartWorld: '重启 World 生效',
@@ -33,7 +30,6 @@ const zh = {
 };
 
 export const en: typeof zh = {
-  loading: 'Loading…',
   optionCurrent: '(current)',
   ownerPersona: 'Persona',
   chooseFile: 'Choose file',
@@ -43,10 +39,8 @@ export const en: typeof zh = {
   on: 'On',
   autoSaves: 'Changes save automatically.',
   saved: 'Saved.',
-  unsaved: '● Unsaved',
   worldRestartPending: 'Some changes take effect after the World restarts.',
   leaveBlank: 'Leave blank',
-  saving: 'Saving…',
   saveFailed: (err: string) => 'Failed: ' + err,
   emptyDefault: "No configuration fields on this page.",
   noSchema: "No configuration fields provided.",

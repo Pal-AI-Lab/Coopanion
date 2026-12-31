@@ -3,6 +3,7 @@ import type { PriceDefinition } from 'cortico/providers/pricebook.ts';
 import type { PriceRule, PriceWindow } from 'cortico/core/generation.ts';
 import { LANGUAGE } from '../../../base/language.ts';
 import { S } from './strings.ts';
+import { resize } from '../../../base/motion.ts';
 
 /**
  * Auto: the module's own price for the model, shown and not editable; nothing is saved.
@@ -197,7 +198,7 @@ export function pricingEditor(ui: WebUi, o: PricingOptions) {
   raw.addEventListener('change', () => { const parsed = parseAdvanced(); if ('error' in parsed) o.problem(raw, parsed.error); });
   const modes = ui.segmented(MODES.map((value) => ({ value, label: S.pricingModes[value] })), {
     value: mode, size: 'sm',
-    onSelect: (value) => { mode = value as PricingMode; o.draft.save('pricingMode', mode); o.reveal(); paint(); apply(); },
+    onSelect: (value) => { mode = value as PricingMode; o.draft.save('pricingMode', mode); o.reveal(); resize(body, paint); apply(); },
   });
   modes.el.classList.add('pricing-modes');
   modes.el.setAttribute('aria-label', S.pricingTitle);

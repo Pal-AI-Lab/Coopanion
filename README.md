@@ -36,7 +36,7 @@ Coopanion is a desktop pet named Coo that lives on the bottom edge of your scree
 
 The interface comes in 11 languages: 简体中文, 繁體中文, English, 日本語, 한국어, Français, Deutsch, Español (Latinoamérica), Português (Brasil), Italiano and Русский. On first start it follows the system language, falling back to English, and you can change it later under **Language** on the Habits page. Coo talks to you in the same language. Translations other than Simplified Chinese and English are machine-made; PRs that fix them are welcome.
 
-<p align="center"><img src="image/README/start-en.png" alt="Coopanion settings: model connections and the Coo preview" width="960"></p>
+<p align="center"><img src="image/README/start-en.png" alt="Coopanion settings: model providers and the Coo preview" width="960"></p>
 
 ## Features
 
@@ -125,7 +125,7 @@ Choose a service in Coo's bubble or on the Start page, create an API key on its 
 
 These are the defaults from the app's [vendor table](packages/cortico-provider-coo/src/vendors.ts). To use another model, change the Model field on the Start page; for computer use the model has to accept images. Kimi, Qwen, MiniMax and Zhipu GLM each have a mainland China and an international platform with separate accounts and keys. A new connection uses the mainland platform when the interface language is Simplified Chinese and the international one otherwise; switch on the Start page. Doubao, Baidu Qianfan, StepFun and StepFun Step Plan only take mainland China accounts. We have only tested DeepSeek, Anthropic and StepFun Step Plan with real keys, so please open an issue if another one fails.
 
-**ChatGPT** needs no key: choose it, press **Continue with ChatGPT** and sign in in the browser that opens. Coo then uses that account's ChatGPT plan. When the plan's usage limit is reached, Coo goes quiet and tries again every 5 minutes.
+**ChatGPT** needs no key: choose it, press **Continue with ChatGPT** and sign in in the browser that opens. The Start page then shows the account and can sign it out. Coo then uses that account's ChatGPT plan. When the plan's usage limit is reached, Coo goes quiet and tries again every 5 minutes.
 
 </details>
 
@@ -148,7 +148,7 @@ When the current model takes audio (for example, a Gemini or Doubao connection w
 
 ### Pet menus and click-through
 
-Rest the pointer on Coo to see your hover buttons; a click on Coo puts them away until the pointer leaves Coo and comes back. Choose up to six in the guide or under **Habits → Behavior**. The choices are typing, voice input, walking, night mode, sounds, hide, click-through, size, transparency, dress up, computer use and My Worlds. Right-click Coo for the same actions plus settings, pause / resume and quit.
+Rest the pointer on Coo to see your hover buttons; a click on Coo puts them away until the pointer leaves Coo and comes back. Choose up to six in the guide or under **Habits → Behavior**. The choices are typing, voice input, walking, dark mode, sounds, hide, click-through, size, transparency, dress up, computer use and My Worlds. Right-click Coo for the same actions plus settings, pause / resume and quit.
 
 Hover over **Dress up** to see your favourite looks, then scroll or click to switch. Hover over **Size** or **Transparency** to open its slider. Drag the slider or scroll over its button to adjust it. Click the button to pin the slider while you move across the other buttons. Click it again or click elsewhere to close it. When you resize Coo or switch looks, the button stays under the pointer until you move away. Speech and questions wait while you use these controls. Confirmations appear immediately, and the thinking bubble appears once the controls close.
 
@@ -162,13 +162,13 @@ With click-through on, clicks reach the window beneath Coo while it walks and ta
 
 ### Appearance and sound
 
-Change the figure, colors and accessories on the **Dress up** page, including the accessories' main and accent colors; changes apply right away; a new figure takes over once it has loaded and drawn, and the one on the desktop stays until then. Figure packs can be imported from a zip or a folder, or dragged onto the page, and imported packs are uninstalled there too. Import, replacement and uninstall confirmations, progress and errors use the settings window’s shared dialogs. **Size**, under the figures, sets how large Coo is on the desktop; each figure keeps its own size and gets it back when you switch to it again. The previews on **Dress up** and **Start** keep one size whatever this setting, and show a figure too large for them smaller.
+Change the figure, colors and accessories on the **Dress up** page, including the accessories' main and accent colors. Coo's body can have a color of its own, the last dot of every color row opens a picker for any color (HEX, RGB, HSV or HSL), and a slider sizes what Coo wears on its head. Changes show in the preview only, where you can undo them, until you click **Wear this look**. The round buttons beside the figure show the choices for one part at a time on the right. Drag the figure off its stage and it walks about the whole preview; to go on dressing it, carry it back over the stage, hold it there a moment and let go, or click **Back to the stage**. A new figure takes over once it has loaded and drawn, and the one on the desktop stays until then. Installed figures are under **Change figure**, where each one's details list everything it tells the AI. Figure packs can be imported from a zip or a folder, or dragged onto the page, and imported packs are uninstalled there too. Import, replacement and uninstall confirmations, progress and errors use the settings window’s shared dialogs. **Size**, under the preview, is saved with the look and sets how large Coo is on the desktop; each figure keeps its own size and gets it back when you switch to it again. The preview on **Start** keeps one size whatever this setting; a figure too large for a preview is shown smaller.
 
-While Coo is on the desktop, the preview shows an imported figure in its default outfit as its cover picture; click **Live preview** or change the outfit to load the moving figure. Built-in figures, figures without a cover, and every figure while Coo is hidden move right away.
+Picking a figure loads it in the preview only. **Wear this look** and the favourites change the desktop first and the preview after it, so you can click **Wear this look** without waiting for the preview. If a figure fails to load, or has not loaded after 20 seconds, a note appears over the head and the figure before it stays; click the note to close it.
 
-The star at the top right of the preview adds the look Coo wears to **Favourite looks**, listed in one row at the top of the page: click one to put it on, drag it to reorder, or rename and delete it. A favourite keeps the size it was saved at and puts it back on with the look; its picture is drawn at that size, with the percentage in its corner. After you pick a favourite and change it, its size included, a save button next to the star writes the change back to it.
+The star button at the stage's bottom left adds the look in the preview to the row of favourites under it: click one to put it on, drag it to reorder, or click the pen beside its name to rename it. Click the star again to remove the look from the favourites. A look that is not a favourite yet leads the row in a dashed frame, so you can click it to get it back after trying a favourite. A favourite keeps the size it was saved at and puts it back on with the look; its picture is drawn at that size. After you put a favourite on and change it, its size included, a save button appears beside the star that writes the change back.
 
-You can also just ask Coo to change its look. By default it changes its figure, colors, walking and snoring on its own, and asks you first before changing sizes, sounds, night mode or names; **Habits → Self-adjustment** loosens or tightens this. Asked what it looks like right now, Coo can take a picture of its body as it is on the desktop at that moment, without bubbles or the desktop behind it; while the pet is hidden there is none to take.
+You can also just ask Coo to change its look. By default it changes its figure, colors, walking and snoring on its own, and asks you first before changing sizes, sounds, dark mode or names; **Habits → Self-adjustment** loosens or tightens this. Asked what it looks like right now, Coo can take a picture of its body as it is on the desktop at that moment, without bubbles or the desktop behind it; while the pet is hidden there is none to take.
 
 <p align="center"><img src="image/README/dress-en.png" alt="Dress up: Coo palettes, hats and accessories" width="960"></p>
 
@@ -216,7 +216,7 @@ Open the settings window from the tray icon or from Coo's right-click menu.
 | Dress up | Figure, colors and accessories; import or uninstall figure packs |
 | Voice input | Recognition engine or transcription service, model download, talk key, microphone, listening mode, speech threshold |
 | System prompt | Persona and prompt templates; Ctrl+S saves, and **Apply now** puts the new prompt into the current conversation |
-| Usage & cost | Calls, tokens and spending over time, with breakdowns by purpose, model, model connection and World |
+| Usage & cost | Calls, tokens and spending over time, with breakdowns by purpose, model, model provider and World |
 | Chat | Conversation history, typing, images |
 | World extensions | Installed Worlds, groups and order, the extension market |
 
@@ -224,7 +224,7 @@ In **Usage & cost → By World**, a shared request’s tokens and cost are split
 
 **Motion** under Habits → Display sets how much the settings window and the pet animate, both at once: High keeps everything; Medium drops bounces and decorative flourishes, and lists that reorder fade instead of sliding; Low keeps only colour changes and the signs that something is under way (spinners, progress bars, thinking dots), and everything else lands at once. It follows the system's reduce-motion setting by default: Low when the system asks for less motion, High otherwise. Coo's own walking is not affected.
 
-Pause / resume and the switch to **Advanced mode** are at the bottom of the sidebar. Advanced mode adds the **Model connections**, Persona, Memory, **Console** and **Diagnostics** pages. Model connections is where you change models, adjust reasoning effort, add other compatible services, enter prices for services without built-in ones and install provider extensions.
+Pause / resume and the switch to **Advanced mode** are at the bottom of the sidebar. Advanced mode adds the **Model providers**, Persona, Memory, **Console** and **Diagnostics** pages. Model providers is where you change models, adjust reasoning effort, add other compatible services, enter prices for services without built-in ones and install provider extensions.
 
 Settings show operation errors beside the initiating control. If that control is no longer visible, the error uses a bottom notification. Read failures stay in the affected content region; refresh failures preserve loaded data and edits until a successful retry. Diagnostics report connection, event and log failures separately. Saving an avatar or name, pausing Coo and cancelling an alarm use the updated state as confirmation.
 
@@ -234,7 +234,7 @@ Settings show operation errors beside the initiating control. If that control is
 
 A newly installed World can be activated right away. An updated World, a World installed again after you deleted it, and a new model provider need a process restart: an updated World has a restart button beside its name, and one installed again waits under **Applies on restart** with **Restart process**. In **My Worlds** you can:
 
-- group Worlds and drag them into order, and the sidebar follows the same order; the layout is kept in `home/companion/world-layout.json` in the data folder, and the ⋯ menu beside **New group** exports it to a file and imports one, say on another computer;
+- group Worlds and drag them into order, and the sidebar follows the same order; the layout is kept in `home/companion/world-layout.json` in the data folder, and the ⋯ menu beside **New group** exports it to a file (installed extensions only) and imports one, say on another computer;
 - click a World's name or avatar to see its details and open its configuration;
 - hide a World from the sidebar, keep it running but hide its tools and messages from Coo, or stop, restart or delete it.
 
