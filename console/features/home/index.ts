@@ -10,9 +10,8 @@
  * saved in the endpoint editor is shown and tested here and never written. ChatGPT is signed in instead:
  * its pick shows the account in place of the model and key boxes, with a way to sign out, and the button
  * opens the sign-in in the system browser (features/chatgpt) unless an account is signed in already, then
- * connects the plan the same way. The link to other model services asks, in the normal mode, before it
- * switches to the advanced mode, where the model pages are. While Core has no Coo Pet Provider
- * module (a plain Cortico without its package) the card says so and has that link alone, beside the service in use. 「我的桌宠」 says
+ * connects the plan the same way. The link to other model services opens the model providers page. While
+ * Core has no Coo Pet Provider module (a plain Cortico without its package) the card says so and has that link alone, beside the service in use. 「我的桌宠」 says
  * whether the pet is on the desktop, shows it live (the pet page in a tab, which draws its own wall,
  * floor and night/day button), and under it hides it, shows it and opens the dressing page. Voice
  * input and computer use have their own pages (features/voice, features/cua); 「使用向导」 at the top
@@ -32,7 +31,6 @@ import { petFrame } from '../../../packages/cortico-world-coopanion/src/webui/pe
 import { schemesCard } from '../schemes/index.ts';
 import { CHATGPT_TEXT, openInBrowser } from '../chatgpt/index.ts';
 import { signInReason } from 'cortico-provider-coo/src/strings.ts';
-import { readMode, requestMode } from '../mode.ts';
 import {
   chatgptAccount, connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, moduleLoaded, ownEndpoint, readEndpoints, readStatus, regionsOf, signOutChatGPT, siteOf,
   testEndpoint, VENDOR_ICONS, vendorName, vendorsFor, type OwnEndpoint, type Region, type SignInState, type Status, type Vendor,
@@ -212,16 +210,8 @@ async function mount(ctx: PageContext): Promise<void> {
   };
   pickVendor(vendor);
   const need = ui.h('p', 'home-note', S.modelNeed(vendorName(shown[0]!, LANGUAGE)));
-  // in the normal mode it asks before switching to the advanced mode, where the endpoint editor is
   const otherLink = ui.h('a', 'home-link', S.otherProvider);
   otherLink.href = '#/providers';
-  otherLink.addEventListener('click', async (e) => {
-    if (readMode() === 'advanced') return;
-    e.preventDefault();
-    if (!await ui.confirm({ title: S.toAdvancedTitle, body: S.toAdvancedBody })) return;
-    requestMode('advanced');
-    ctx.router.navigate(['providers']);
-  }, opts);
   const links = ui.rowbar();
   links.classList.add('home-links');
   links.append(quota, getKey, regionLink, started.status, ui.h('span', 'grow'), otherLink);

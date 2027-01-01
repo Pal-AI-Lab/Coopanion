@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: 'Einstellungen', marketTab: 'Erweiterungsmarkt',
+  settingsTab: 'Einstellungen', marketTab: 'Weitere Anbietertypen',
   pageTitle: 'Modellanbieter', navLabel: 'Modellanbieter', navGroup: 'Core', create: 'Neue Anbieterkarte', newName: 'Unbenannter Anbieter',
   empty: 'Noch keine Modellanbieter', emptyHint: 'Füge einen Modellanbieter hinzu, damit Coo antworten kann.',
   activate: 'Als aktuellen Anbieter festlegen', active: 'Aktuelles Modell', missing: 'Aktueller Modellanbieter fehlt: ',

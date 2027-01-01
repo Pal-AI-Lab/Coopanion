@@ -14,8 +14,8 @@ copied again at vendor/cortico `54004f86`, with the icons it uses in `console/ba
 the end of `console/styles.css`. From Cortico they take types only (`tests/console-imports.test.ts`).
 
 These pages call routes of the WebUI HTTP API that Cortico does not make public. That is an exception
-for this directory only. 系统提示词 (`features/prompts/`) is listed in the
-normal mode too and calls public routes only; `tests/console-api.test.ts` locks the shape of each such route, so a submodule
+for this directory only. 系统提示词 (`features/prompts/`) and 模型供应商 (`features/providers/`) are listed in the
+normal mode too, and 系统提示词 calls public routes only; `tests/console-api.test.ts` locks the shape of each such route, so a submodule
 bump that changes one fails the tests.
 
 Manifest and context-record types come from Cortico through type-only imports. The browser helpers for page ids, asset paths and panel streams live in `console/base/protocol.ts`; text uses the window language from `console/base/language.ts`.

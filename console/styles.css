@@ -148,8 +148,14 @@
   .navlamps { display: inline-flex; flex: none; align-items: center; gap: 4px; }
   .measure { max-width: var(--content-width); }
 
-  .logdetail > summary { cursor: pointer; }
-  .logdetail > pre { overflow-wrap: anywhere; }
+  .logdetail > summary { display: flex; align-items: flex-start; list-style: none; cursor: pointer; }
+  .logdetail > summary > .chev { margin: calc((1lh - 6px) / 2) 10px 0 0; }
+  .logdetail .core-log-line { flex: 1 1 auto; min-width: 0; }
+  /* a line that does not open lines up with those that do */
+  .core-log td > .core-log-line { display: block; padding-inline-start: 16px; }
+  .logdetail .extension-icon-button { flex: none; width: 32px; margin: -4px 0 -4px 8px; padding: 0; border-color: transparent; background: none; color: var(--ink-dim); }
+  .logdetail .extension-icon-button:hover { color: var(--ink); }
+  .logdetail > pre.mono { margin: 4px 0 0 16px; overflow-wrap: anywhere; }
   details.sheet.fold > summary::-webkit-details-marker { display: none; }
   details.sheet.fold > summary::after { align-self: center; }
   details.sheet.fold > summary:hover:not(:has(.segwrap:hover)) h3 { color: var(--accent); }
@@ -410,7 +416,7 @@
   .schema-param-description { min-width: 220px; line-height: 1.5; }
   .schema-empty-params { margin-top: 10px; }
   .schema-raw { margin-top: 12px; border: 1px dashed var(--line-2); background: var(--sheet-2); }
-  .schema-raw > summary { cursor: pointer; padding: 10px 12px; color: var(--ink-soft); font: 11px var(--sans); }
+  .schema-raw > summary { display: flex; align-items: center; gap: 6px; padding: 10px 12px; color: var(--ink-soft); font: 11px var(--sans); }
   .schema-raw-tools { display: flex; justify-content: flex-end; padding: 0 10px 8px; }
   .schema-raw pre { max-height: 460px; overflow: auto; margin: 0; padding: 12px; border-top: 1px solid var(--line); font-size: 12px; background: var(--sheet); }
   .pill.on { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
@@ -1927,7 +1933,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-catalog>.extension-registry>.extension-toolbar .btn{min-height:32px;font-size:12px}
 .world-catalog>.extension-registry>.msgline{flex:1 1 220px;margin:0;font-size:12px}
 .world-manual{margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
-.world-manual>summary{font-size:12px;color:var(--ink-dim);cursor:pointer;margin-bottom:12px}
+.world-manual>summary{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-dim);margin-bottom:12px}
 .world-manual-source{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:10px}
 .world-manual-source>.extension-install-help{font-size:12px;color:var(--ink-dim)}
 @container console-content (max-width:760px){

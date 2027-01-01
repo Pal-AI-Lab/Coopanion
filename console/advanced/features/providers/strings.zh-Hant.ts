@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: '設定', marketTab: '擴充市集',
+  settingsTab: '設定', marketTab: '更多供應商類型',
   pageTitle: '模型供應商', navLabel: '模型供應商', navGroup: 'Core', create: '新增供應商卡片', newName: '未命名供應商',
   empty: '還沒有模型供應商', emptyHint: '新增一個模型供應商後，Coo 才能回覆。',
   activate: '設為目前供應商', active: '目前模型', missing: '目前模型供應商不存在，設定中引用：',

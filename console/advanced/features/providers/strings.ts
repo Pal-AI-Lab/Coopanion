@@ -9,7 +9,7 @@ import { S as ptBR } from './strings.pt-BR.ts';
 import { S as it } from './strings.it.ts';
 import { S as ru } from './strings.ru.ts';
 const zh = {
-  settingsTab: '设置', marketTab: '扩展市场',
+  settingsTab: '设置', marketTab: '更多供应商类型',
   pageTitle: '模型供应商', navLabel: '模型供应商', navGroup: 'Core', create: '新建供应商卡片', newName: '未命名供应商',
   empty: '还没有模型供应商', emptyHint: '添加一个模型供应商后，Coo 才能回复。',
   activate: '设为当前供应商', active: '当前模型', missing: '当前模型供应商不存在，配置中引用：',
@@ -48,7 +48,7 @@ const zh = {
   currencyRequired: '填写币种后才保存这份报价。',
 };
 export const en: typeof zh = {
-  settingsTab: 'Settings', marketTab: 'Extension market',
+  settingsTab: 'Settings', marketTab: 'More provider types',
   pageTitle: 'Model providers', navLabel: 'Model providers', navGroup: 'Core', create: 'New provider card', newName: 'Unnamed provider',
   empty: 'No model providers yet', emptyHint: 'Add a model provider so Coo can reply.',
   activate: 'Set as current provider', active: 'Current model', missing: 'Current model provider is missing: ',

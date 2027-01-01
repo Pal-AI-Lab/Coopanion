@@ -218,13 +218,14 @@ Open the settings window from the tray icon or from Coo's right-click menu.
 | System prompt | Persona and prompt templates; Ctrl+S saves, and **Apply now** puts the new prompt into the current conversation |
 | Usage & cost | Calls, tokens and spending over time, with breakdowns by purpose, model, model provider and World |
 | Chat | Conversation history, typing, images |
+| Model providers | Connected providers, their models and prices, more provider types |
 | World extensions | Installed Worlds, groups and order, the extension market |
 
 In **Usage & cost → By World**, a shared request’s tokens and cost are split among its sources. Each participating World counts one call. Usage without a World source appears under **Unattributed**. The usage time series can be split by World at any granularity; call counts cannot, because one call can count for several Worlds.
 
 **Motion** under Habits → Display sets how much the settings window and the pet animate, both at once: High keeps everything; Medium drops bounces and decorative flourishes, and lists that reorder fade instead of sliding; Low keeps only colour changes and the signs that something is under way (spinners, progress bars, thinking dots), and everything else lands at once. It follows the system's reduce-motion setting by default: Low when the system asks for less motion, High otherwise. Coo's own walking is not affected.
 
-Pause / resume and the switch to **Advanced mode** are at the bottom of the sidebar. Advanced mode adds the **Model providers**, Persona, Memory, **Console** and **Diagnostics** pages. Model providers is where you change models, adjust reasoning effort, add other compatible services, enter prices for services without built-in ones and install provider extensions.
+Pause / resume and the switch to **Advanced mode** are at the bottom of the sidebar. Advanced mode adds the Persona, Memory, **Console** and **Diagnostics** pages. Model providers is where you change models, adjust reasoning effort, add other compatible services, enter prices for services without built-in ones and install provider extensions.
 
 Settings show operation errors beside the initiating control. If that control is no longer visible, the error uses a bottom notification. Read failures stay in the affected content region; refresh failures preserve loaded data and edits until a successful retry. Diagnostics report connection, event and log failures separately. Saving an avatar or name, pausing Coo and cancelling an alarm use the updated state as confirmation.
 
@@ -246,7 +247,7 @@ A running World can't be deleted; stop it first. A deleted World leaves the list
 
 <p align="center"><img src="image/README/worlds-en.png" alt="World extensions: installed Worlds, status and grouping controls" width="960"></p>
 
-Provider extensions are under **Advanced mode → Model connections → Extension market**, and their details open as a page as World's do; one that a connection still uses can't be deleted until you delete that connection. Installed extensions live in the data folder and survive a reinstall of the app. Coo Pet Provider is built in: its version follows Coopanion's, and it can't be deleted, updated on its own or switched to another version.
+Provider extensions are under **Model providers → More provider types**, and their details open as a page as World's do; one that a connection still uses can't be deleted until you delete that connection. Installed extensions live in the data folder and survive a reinstall of the app. Coo Pet Provider is built in: its version follows Coopanion's, and it can't be deleted, updated on its own or switched to another version.
 
 If you quit the app while an extension is being installed or uninstalled, it waits for that install or uninstall to finish before quitting.
 

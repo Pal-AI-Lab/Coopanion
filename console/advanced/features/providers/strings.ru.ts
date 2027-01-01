@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: 'Настройки', marketTab: 'Магазин расширений',
+  settingsTab: 'Настройки', marketTab: 'Другие типы провайдеров',
   pageTitle: 'Провайдеры моделей', navLabel: 'Провайдеры моделей', navGroup: 'Core', create: 'Новая карточка провайдера', newName: 'Безымянный провайдер',
   empty: 'Провайдеров моделей пока нет', emptyHint: 'Добавьте провайдера моделей, чтобы Coo мог отвечать.',
   activate: 'Сделать текущим провайдером', active: 'Текущая модель', missing: 'Текущий провайдер моделей отсутствует: ',

@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: 'Impostazioni', marketTab: 'Mercato estensioni',
+  settingsTab: 'Impostazioni', marketTab: 'Altri tipi di provider',
   pageTitle: 'Provider di modelli', navLabel: 'Provider di modelli', navGroup: 'Core', create: 'Nuova scheda del provider', newName: 'Provider senza nome',
   empty: 'Ancora nessun provider di modelli', emptyHint: "Aggiungi un provider di modelli perché Coo possa rispondere.",
   activate: 'Imposta come provider attuale', active: 'Modello attuale', missing: 'Provider di modelli attuale mancante: ',

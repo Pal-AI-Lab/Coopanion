@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: '설정', marketTab: '확장 마켓',
+  settingsTab: '설정', marketTab: '더 많은 공급자 유형',
   pageTitle: '모델 공급자', navLabel: '모델 공급자', navGroup: 'Core', create: '새 공급자 카드', newName: '이름 없는 공급자',
   empty: '아직 모델 공급자가 없습니다', emptyHint: '모델 공급자를 추가해야 Coo가 답할 수 있습니다.',
   activate: '현재 공급자로 설정', active: '현재 모델', missing: '현재 모델 공급자가 없습니다. 설정에서 참조: ',

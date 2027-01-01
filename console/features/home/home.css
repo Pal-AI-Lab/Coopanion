@@ -114,7 +114,7 @@
 /* 第一行:在用的供应商、「测试连接」和测试结果排在一行,结果太长时在它自己的起点下换行 */
 .home-vendors.home-current { flex-wrap: nowrap; }
 .home-current > .btn { flex: none; }
-/* a long name (a service set up in the advanced mode, a long model id) is cut short, not 「测试连接」 */
+/* a long name (a service with a name of its own, a long model id) is cut short, not 「测试连接」 */
 .home-current > .home-vendor { flex: 0 1 auto; min-width: 0; }
 .home-current > .home-vendor > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

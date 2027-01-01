@@ -239,7 +239,7 @@ body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar butt
 /* ---------- only what can be edited, and what was said or ran (the conversation, the run trace, code), can be selected ---------- */
 body { -webkit-user-select: none; user-select: none; }
 input, textarea, [contenteditable]:not([contenteditable="false"]), [contenteditable]:not([contenteditable="false"]) *,
-.chat-thread .bubble, .pet-bubble.say, .pet-bubble .b-text, .tlscroll, pre, code {
+.chat-thread .bubble, .pet-bubble.say, .pet-bubble .b-text, .tlscroll, :is(.core-events, .core-log) td, pre, code {
   -webkit-user-select: text; user-select: text;
 }
 

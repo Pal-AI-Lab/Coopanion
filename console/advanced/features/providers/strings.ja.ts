@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: '設定', marketTab: '拡張マーケット',
+  settingsTab: '設定', marketTab: 'その他のプロバイダーの種類',
   pageTitle: 'モデルプロバイダー', navLabel: 'モデルプロバイダー', navGroup: 'Core', create: '新しいプロバイダーカード', newName: '名前のないプロバイダー',
   empty: 'モデルプロバイダーはまだありません', emptyHint: 'モデルプロバイダーを追加すると Coo が返答できるようになります。',
   activate: '現在のプロバイダーに設定', active: '現在のモデル', missing: '現在のモデルプロバイダーが存在しません。設定での参照：',

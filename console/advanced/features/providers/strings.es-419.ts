@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: 'Configuración', marketTab: 'Mercado de extensiones',
+  settingsTab: 'Configuración', marketTab: 'Más tipos de proveedor',
   pageTitle: 'Proveedores de modelos', navLabel: 'Proveedores de modelos', navGroup: 'Core', create: 'Nueva tarjeta de proveedor', newName: 'Proveedor sin nombre',
   empty: 'Aún no hay proveedores de modelos', emptyHint: 'Agrega un proveedor de modelos para que Coo pueda responder.',
   activate: 'Usar como proveedor actual', active: 'Modelo actual', missing: 'Falta el proveedor de modelos actual: ',

@@ -13,6 +13,7 @@ import type { WebUi, WebUiTable, Disposable } from 'cortico/web/shared/client-pa
 import { get } from '../../../base/api.ts';
 import { fadeIn } from '../../../base/motion.ts';
 import { atWidth } from '../../../base/ui/fit-row.ts';
+import { selecting } from '../../../base/ui/selecting.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { createPager } from './pager.ts';
 import { S } from './strings.ts';
@@ -67,6 +68,8 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
   let earliest: number | null = null;
   /** 已经消费到的游标:之前的记录要么显示了,要么被当前过滤条件排除。 */
   let latest = 0;
+  /** 表里选着字时追到了新事件,取消选中再画。 */
+  let held = false;
   let inited = false;
   /** 查询代号。init 自增;回应到达时代号已变就丢弃。 */
   let generation = 0;
@@ -105,6 +108,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
     head: ['#', S.evHeadTime, S.evHeadSource, S.evHeadType, S.evHeadText],
   });
   table.el.classList.add('core-events');
+  table.el.ownerDocument.addEventListener('selectionchange', () => { if (held && !selecting(table.el)) paint(); }, { signal: deps.signal });
   // 窄的时候正文移到第二行(styles.css)
   atWidth(sheet.el, deps.signal, 760, () => fadeIn(table.el.querySelectorAll<HTMLElement>('td.txt')));
   const pager = createPager(ui, {
@@ -128,6 +132,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
 
   /** 画当前页:新的在前。 */
   function paint(): void {
+    held = false;
     table.el.hidden = pager.el.hidden = !inited;
     if (pager.page === 0) shown = rows.length;
     pager.render(shown, hasEarlier());
@@ -230,7 +235,7 @@ export function createEventsView(deps: EventsViewDeps): EventsView {
             rows = [...rows, ...events];
             if (earliest === null) earliest = events[0].cursor;
             noteSources(events);
-            paint();
+            if (selecting(table.el)) held = true; else paint();
           }
           reading.ok();
           // 还有下一页时只推进到本页末条;否则区间内剩下的都被过滤条件排除,推进到库尾。
