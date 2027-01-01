@@ -86,7 +86,8 @@ ChatGPT 套餐。这类端点没有 Key 和协议选项,登录了才可用,不�
   会让设置页下一次保存被当成冲突。旧版本写在 `.env` 里的 `CHATGPT_*` 行在应用启动时(没赶上的话第一次读账号时)搬到 `account.env`;
   装回旧版本又登录过的,搬过来的覆盖原来的。access token 剩不到 5 分钟或接口回 401/403 时刷新,同一目录的刷新排队共用一次;
   每次刷新换新的 refresh token,写盘后才交出新的 access token。refresh token 不再被接受时删掉令牌,client id 与 host id 保留。
-- **请求**(`client.ts`):令牌只发往 `https://api.openai.com/v1`;端点配置里的地址固定为 `https://chatgpt-plan.invalid`。`POST https://api.openai.com/v1/responses`,始终 `stream: true`、`store: false`、整段上下文重放;system 文本进 `instructions`;
+- **请求**(`client.ts`):令牌只发往 `https://api.openai.com/v1`;端点配置里的地址固定为 `https://chatgpt-plan.invalid`。`POST https://api.openai.com/v1/responses`,始终 `stream: true`、`store: false`、整段上下文重放。
+  GPT-6.3 Astra 的会话请求把合并后的系统提示放在输入开头的 `developer` 消息里,让重复的提示也能命中缓存。诊断请求、没有会话 id 的请求和其他模型仍用 `instructions`。
   去掉该路由不收的参数(`max_output_tokens`、`temperature`、`top_p`、`service_tier`、`metadata`、`truncation`、`user` 等);
   function / custom 工具放进一个 namespace(`app`),重放的调用带上它的名字。模型表是 `GET https://api.openai.com/v1/models` 里 `visibility: "list"` 的那些,按服务给的顺序。套餐流额外的 `response.metadata` 不进入标准事件解析器。
 - **用量上限**:`subscription_sharing_usage_limit_exceeded`(HTTP 429 或流里的 `response.failed`)留在客户端里处理:日志单独记一条,
