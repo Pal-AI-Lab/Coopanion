@@ -9,22 +9,21 @@ import { S } from './strings.ts';
 export const REPO_URL = 'https://github.com/Pal-AI-Lab/Coopanion';
 const SITE_URL = 'https://coo.palailab.org';
 
-/** The README in the window's language (Chinese, or English for every other one) at the heading named in both. */
-function readme(zh = '', en = ''): string {
-  return LANGUAGE === 'zh' || LANGUAGE === 'zh-Hant' ? `${REPO_URL}/blob/main/README_zh.md${zh}` : `${REPO_URL}/blob/main/README.md${en}`;
-}
+const CHINESE = LANGUAGE === 'zh' || LANGUAGE === 'zh-Hant';
+/** A page of the guide on the website, in Chinese, or in English for every other language. */
+const guide = (page = ''): string => `${SITE_URL}/guide/${CHINESE ? '' : 'en/'}${page}`;
 
 export function mountAppMenu(doc: Document, button: HTMLButtonElement, signal: AbortSignal): void {
   const menu = actionMenu(doc, signal, button);
-  menu.link(S.menuGuide, readme());
+  menu.link(S.menuGuide, guide());
   menu.link(S.menuChanges, `${REPO_URL}/releases`);
-  menu.link(S.menuCommunity, readme('#社区', '#community'));
-  menu.link(S.menuFeedback, `${REPO_URL}/issues`);
+  menu.link(S.menuCommunity, guide('community/'));
+  menu.link(S.menuFeedback, guide('feedback/'));
   menu.divide();
   // Steam keeps the agreement its customers accept; the other builds have the licence alone
   if (APP_CHANNEL === 'steam') menu.link(S.menuAgreement, `https://store.steampowered.com/eula/${STEAM_APP_ID}_eula_0`);
-  menu.link(S.menuPrivacy, readme('#费用与隐私', '#cost-and-privacy'));
-  menu.link(S.menuLicense, readme('#许可', '#license'));
+  menu.link(S.menuPrivacy, guide('privacy/'));
+  menu.link(S.menuLicense, `${REPO_URL}/blob/main/${CHINESE ? 'README_zh.md#许可' : 'README.md#license'}`);
   menu.divide();
   menu.action(S.menuAbout, () => about(doc, signal));
 }
