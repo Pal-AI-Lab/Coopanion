@@ -1,8 +1,8 @@
 /**
  * Requests billed to a ChatGPT plan: the Responses client of `responses.ts` with the account's access
  * token, shaped for the plan's route (developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
- * Every request streams with `store: false` and replays the whole context; system text already goes
- * in `instructions`; the parameters the route rejects are left out; function and custom tools go
+ * Every request streams with `store: false` and replays the whole context. System text goes in
+ * `instructions` or a leading developer message. Function and custom tools go
  * inside one namespace, and past calls of them carry its name. Success is `response.completed` only,
  * which the transport already requires of a stream.
  *
@@ -38,6 +38,8 @@ const UNSUPPORTED = [
 ];
 /** The namespace the route requires function tools to be grouped in. */
 export const TOOL_NAMESPACE = { name: 'app', description: "The app's functions." };
+/** On this plan model, repeated requests leave top-level instructions out of the cached token count. */
+export const DEVELOPER_INPUT_MODEL = 'gpt-6.3-astra';
 
 type Item = Record<string, unknown>;
 
@@ -180,6 +182,12 @@ export class ChatGPTResponses extends VendorResponses {
   protected override buildResponseBody(request: Request, options: GenerateOptions): Record<string, unknown> {
     const body = super.buildResponseBody(request, options);
     for (const key of UNSUPPORTED) delete body[key];
+    if (request.model === DEVELOPER_INPUT_MODEL && options.sessionId && !options.diagnostic && body.instructions) {
+      (body.input as Item[]).unshift({
+        type: 'message', role: 'developer', content: [{ type: 'input_text', text: body.instructions }],
+      });
+      delete body.instructions;
+    }
     return namespaced(body);
   }
 }

@@ -18,7 +18,7 @@ import { functionCall, functionResult, message } from 'cortico/protocol/open-res
 import { ProviderRegistry } from 'cortico/providers/registry.ts';
 import COO, { SIGN_IN_PANEL, chatgptPlan, cooModule, moveChatGPTAccounts, usageLimited, USAGE_LIMIT } from '../src/index.ts';
 import { ACCOUNT_FILE, CHATGPT_RESOURCE, CHATGPT_SCOPES, PLAN_SCOPE, accountAt, readStored, type ChatGPTService } from '../src/chatgpt/auth.ts';
-import { TOOL_NAMESPACE } from '../src/chatgpt/client.ts';
+import { DEVELOPER_INPUT_MODEL, TOOL_NAMESPACE } from '../src/chatgpt/client.ts';
 import { connectChatGPT, type WebUiCall } from '../src/connect.ts';
 import { cooText } from '../src/strings.ts';
 import { CHATGPT, VENDORS, chatgptEntry, siteOf } from '../src/vendors.ts';
@@ -336,6 +336,38 @@ async function signedInEndpoint(api: (req: IncomingMessage, res: ServerResponse,
 const stream = (res: ServerResponse, body: string) => res.writeHead(200, { 'content-type': 'text/event-stream' }).end(body);
 
 describe('requests billed to a ChatGPT plan', () => {
+  it('replays the combined instructions once at the start of each growing input', async () => {
+    const seen: Record<string, unknown>[] = [];
+    const { create } = await signedInEndpoint((_req, res, body) => { seen.push(body!); stream(res, COMPLETED); });
+    const { client } = create();
+    const request = { model: DEVELOPER_INPUT_MODEL, instructions: 'first' } as Request;
+    const context = [message('system', 'second'), message('developer', 'third'), message('user', 'hello')];
+    await client.respond(request, { context, sessionId: 'main' });
+    context.push(message('assistant', 'ok'), message('user', 'again'));
+    await client.respond(request, { context, sessionId: 'main' });
+    const prefix = { type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'first\nsecond\nthird' }] };
+    for (const body of seen) {
+      expect(body).not.toHaveProperty('instructions');
+      expect(body.prompt_cache_key).toBe('main');
+    }
+    expect(seen[0]!.input).toEqual([prefix, context[2]!.item]);
+    expect(seen[1]!.input).toEqual([prefix, ...context.slice(2).map((entry) => entry.item)]);
+  });
+
+  it('keeps instructions for other models, diagnostics and sessionless calls, and adds no empty prefix', async () => {
+    const seen: Record<string, unknown>[] = [];
+    const { create } = await signedInEndpoint((_req, res, body) => { seen.push(body!); stream(res, COMPLETED); });
+    const { client } = create();
+    const request = { model: DEVELOPER_INPUT_MODEL, instructions: 'short' } as Request;
+    const context = [message('user', 'hello')];
+    await client.respond({ ...request, model: 'other' }, { context, sessionId: 'main' });
+    await client.respond(request, { context, sessionId: 'main', diagnostic: true });
+    await client.respond(request, { context });
+    await client.respond({ model: request.model } as Request, { context, sessionId: 'main' });
+    expect(seen.map((body) => body.instructions)).toEqual(['short', 'short', 'short', undefined]);
+    for (const body of seen) expect(body.input).toEqual([context[0]!.item]);
+  });
+
   it('streams with store off, instructions for system text, no sampling or output caps, tools and past calls in one namespace', async () => {
     const seen: Array<{ auth?: string; body: Record<string, unknown> }> = [];
     const { create } = await signedInEndpoint((req, res, body) => {
