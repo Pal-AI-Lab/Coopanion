@@ -1,7 +1,8 @@
 /**
  * Runs the Core child process and keeps it running.
  *
- * The child is `core/boot.ts` under the app's own runtime in Node mode, with `--import tsx`.
+ * The child is `core/boot.ts` under the app's own runtime in Node mode, with `--import tsx`; a packed app also
+ * carries the Core's modules compiled in one file, served by `core/modules.mjs` (CORE_MODULES).
  * It reports `companion:ready` with the console port. It exits on purpose after asking for a
  * restart (`cortico:restart`, or `<dataDir>/.restart-request` written by the console), and is
  * started again; the console's power button asks it to shut down (`expectStop`), which leaves it
@@ -27,6 +28,7 @@ const { coreEnvironment, lookupProxy, proxySource } = require('./core-env.cjs');
 const { EventEmitter } = require('node:events');
 const { appendFileSync, createWriteStream, existsSync, mkdirSync, renameSync, statSync } = require('node:fs');
 const { join } = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const CRASH_WINDOW_MS = 5 * 60_000;
 const MAX_CRASHES = 5;
@@ -39,6 +41,8 @@ const MAX_CRASHES = 5;
 const MISSING_MODULE_DELAYS_MS = [3_000, 10_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000];
 /** The file `--import tsx` loads: tsx's `exports['.']`. */
 const TSX_ENTRY = ['node_modules', 'tsx', 'dist', 'loader.mjs'];
+/** What scripts/pack.ts compiles the Core's modules into; a run from source has none and compiles them as they load. */
+const CORE_MODULES = ['build', 'core-modules.json'];
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024;
 /**
  * How long stop() waits while Core reports `waiting-extensions`: Core pauses delivery for up to 2 s and waits up to
@@ -97,7 +101,8 @@ class CoreHost extends EventEmitter {
       cwd: this.opts.appRoot,
       // --use-system-ca: TLS trusts the operating system's certificate store as well as Node's bundled one;
       // --expose-gc: the desktop-pet World frees a speech model as soon as it stops it (its src/asr/sherpa.ts)
-      execArgv: ['--use-env-proxy', '--use-system-ca', '--expose-gc', '--import', 'tsx'],
+      execArgv: ['--use-env-proxy', '--use-system-ca', '--expose-gc', '--import', 'tsx',
+        ...existsSync(join(this.opts.appRoot, ...CORE_MODULES)) ? ['--import', pathToFileURL(join(this.opts.appRoot, 'core', 'modules.mjs')).href] : []],
       env: coreEnvironment({ ...this.opts.env, ...(this.unexpectedExit === null ? {} : { COOPANION_CORE_EXIT: String(this.unexpectedExit) }) }),
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });

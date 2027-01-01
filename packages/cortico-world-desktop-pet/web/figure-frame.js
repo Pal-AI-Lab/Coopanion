@@ -44,8 +44,10 @@
  *   pixels; a poke may name the part it landed on, one of the manifest's `parts`), `mode` ({ mode }).
  *
  * Messages in: `init { entry, export, base, model, scheme, start, theme, bounds, language }` (the app language,
- * for the frame's own error messages), then `tick { dt, draw }`
- * once a frame, `windows { ledges, windows }` (null when there are none to read) and the calls above by name. Out: `loaded`, `ready { z, words }`, `frame { layout, events: [{ kind,
+ * for the frame's own error messages), `draw { dt }` for a frame before the body is shown, then `tick { dt, draw }`
+ * once a frame, `windows { ledges, windows }` (null when there are none to read) and the calls above by name. Out: `loaded`, `ready { z, words }` when the
+ * factory has returned the body, `drawn { layout, loading, z }` after a `draw` (`loading`: `loadImage` calls are under way; what
+ * the body reported waits for the first `frame`), `settled` each time the last of those calls ends, `frame { layout, events: [{ kind,
  * detail }], sounds: [{ name, kind, args }], z }` after each tick, `scheme { seq, z }`, and `error { message }`
  * once, after which it stops.
  */
@@ -66,12 +68,19 @@ function fail(err) {
 addEventListener('error', (e) => fail(e.error ?? e.message));
 addEventListener('unhandledrejection', (e) => fail(e.reason));
 
+/** `loadImage` calls under way. */
+let loading = 0;
+function settle() {
+  loading--;
+  if (!loading && body) post({ t: 'settled' });
+}
 function loadImage(url) {
+  loading++;
   return new Promise((ok, bad) => {
     const im = new Image();
     im.crossOrigin = 'anonymous';
-    im.onload = () => ok(im);
-    im.onerror = () => bad(new Error(t('figure.imageFailed', { url })));
+    im.onload = () => { settle(); ok(im); };
+    im.onerror = () => { settle(); bad(new Error(t('figure.imageFailed', { url }))); };
     im.src = String(url);
   });
 }
@@ -104,6 +113,9 @@ addEventListener('message', async (e) => {
       post({ t: 'ready', z: body.z ?? null, words: Array.isArray(body.words) ? body.words.filter((w) => typeof w === 'string') : null });
     } else if (!body) {
       // calls that come before the body is ready have nothing to act on
+    } else if (m.t === 'draw') {
+      body.step(m.dt, true);
+      post({ t: 'drawn', layout: body.layout(), loading: loading > 0, z: body.z ?? null });
     } else if (m.t === 'tick') {
       body.step(m.dt, m.draw);
       post({ t: 'frame', layout: body.layout(), events, sounds, z: body.z ?? null });

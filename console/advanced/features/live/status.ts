@@ -3,6 +3,8 @@
  */
 
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
+import { CHATGPT, isChatGPT, vendorName } from 'cortico-provider-coo/src/vendors.ts';
+import { LANGUAGE } from '../../../base/language.ts';
 import { chipsOf, loopOf, type RunPhase, type SessionStat, type StatusSnapshot } from './protocol.ts';
 import { S } from './strings.ts';
 
@@ -51,7 +53,7 @@ export interface ConnectionButton {
   render(st: StatusSnapshot | null): void;
 }
 
-/** 当前模型供应商:名字与模型,悬停看模块与地址;点击打开它在「模型供应商」里的设置,没有选中的就打开列表。 */
+/** 当前模型供应商:名字与模型,悬停看模块与地址,ChatGPT 套餐只写 ChatGPT(它的地址只是记号);点击打开它在「模型供应商」里的设置,没有选中的就打开列表。 */
 export function createConnectionButton(ui: WebUi, open: (name: string | null) => void): ConnectionButton {
   let name: string | null = null;
   // ui.button binds its click to the page's signal, so the listener goes with the page
@@ -65,7 +67,7 @@ export function createConnectionButton(ui: WebUi, open: (name: string | null) =>
       const conn = st?.modelConnection;
       name = conn?.name ?? null;
       value.textContent = conn ? `${conn.name} · ${conn.model ?? '-'}` : S.noProvider;
-      el.title = conn ? `${conn.moduleTitle} (${conn.module})\n${conn.baseUrl}` : S.noProvider;
+      el.title = !conn ? S.noProvider : isChatGPT(conn.module, conn.baseUrl) ? vendorName(CHATGPT, LANGUAGE) : `${conn.moduleTitle} (${conn.module})\n${conn.baseUrl}`;
     },
   };
 }

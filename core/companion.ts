@@ -1,14 +1,17 @@
 /**
- * The app's Core process: Cormini as the Persona, the console, desktop-pet and coopanion Worlds, Coo Pet
- * Provider (DeepSeek and the other model services Coo offers) and its `chatgpt` module (a ChatGPT plan,
- * signed in) next to Cortico's built-in providers, and Worlds or providers installed from npm through
- * the console's extension page.
+ * The app's Core process: Cormini as the Persona, the console and desktop-pet Worlds, Coo Pet
+ * Provider (DeepSeek and the other model services Coo offers, and a ChatGPT plan, signed in) next to
+ * Cortico's built-in providers, and Worlds or providers installed from npm through the console's
+ * extension page. Coo Pet Provider is a built-in extension package (`builtin-list.ts`): each start has
+ * it in the extensions directory at the version the app carries (`builtin-packages.ts`), and the
+ * extension loader loads it from there. Where that install did not succeed, or the installed package
+ * did not load, the copy in the app's node_modules is registered in its place.
  *
  * The desktop-pet World is wired to the app: the header of the pet's right-click menu pauses and
  * resumes the run, opens the settings window and quits the app, as the console's rail foot does.
  *
- * The `coopanion` World (`notice.ts`) tells Coo what the app has to say: the release notes after
- * an update, and the settings the person changes.
+ * The desktop-pet World is also lent what it needs to tell Coo what the app has to say (`app`, the World's
+ * `notice.ts`): the release notes after an update, and the settings the person changes.
  *
  * The app language (`config.language`, `language.ts`) picks the text people read and the language of
  * what Coo reads: the bundled Worlds' events, receipts and environment prompts, and the seeded persona
@@ -22,12 +25,15 @@
  * The settings window's colours follow the pet's look (`console-theme.ts`) whenever the dressing page
  * saves one; a start keeps the saved scheme.
  *
+ * The bot is the definition `cortico-bot-coo` exports, under Cormini's id, with Coopanion's own settings
+ * (`companionGroup`) added to its defaults and its config groups.
+ *
  * First start writes the files in `seed.ts`; after that every value is the operator's, edited in
  * the console. While the active endpoint has no key, event delivery starts paused. The first start
  * runs the introduction (`guide.ts`) in the pet's bubble, the key box included; after it, the pet
  * asks for a missing key in its bubble now and then, for as long as no key is set; with a key, a
  * run of failed model requests is told in the bubble with the upstream's reason. However the
- * introduction ends, the `coopanion` World hands Coo its record; walked through to the end, also
+ * introduction ends, the desktop-pet World hands Coo its record; walked through to the end, also
  * that the persona, the names and the rest are now its to settle with the person, and the prompt
  * page is where both of them edit it.
  *
@@ -44,38 +50,36 @@
  */
 import { readdirSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import type { BotDefinition } from 'cortico/bot.ts';
 import { createBot } from 'cortico/bot.ts';
 import { announceDataDir, consumeBootFlags } from 'cortico/boot.ts';
 import type { WakeBus } from 'cortico/core/bus.ts';
-import { getByPath, type ConfigGroup } from 'cortico/core/config-schema.ts';
+import { getByPath, personaConfigGroups, type ConfigGroup } from 'cortico/core/config-schema.ts';
 import { LANGUAGES, LANGUAGE_NAMES, isLanguage, type Language } from 'cortico/core/language.ts';
 import { GenerationError } from 'cortico/core/generation.ts';
 import { secretReader } from 'cortico/core/secrets.ts';
 import type { Core } from 'cortico/core/core.ts';
 import type { CoreConfig, UsageRecord } from 'cortico/core/types.ts';
 import { loadDeployment } from 'cortico/deploy.ts';
-import { loadExtensions, readInstalled, type ExtensionSet } from 'cortico/extensions.ts';
+import { extensionsDir, loadExtensions, readInstalled, type ExtensionSet } from 'cortico/extensions.ts';
 import { deploymentRoot, providersRoot, repoRoot } from 'cortico/paths.ts';
 import { providerModules, registerProviderModules } from 'cortico/providers/registry.ts';
 import { withWorlds, type WorldDefinition, type WorldSection } from 'cortico/world.ts';
 import { InstanceLockedError } from 'cortico/core/instance-lock.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialogHandle } from 'cortico-world-desktop-pet';
-import COO, { CHATGPT, CHATGPT_PROVIDER, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
-import { appWebUiAsset, bundledWebUiAssets } from './bundled-panels.ts';
+import COO, { CHATGPT, moveChatGPTAccounts, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
+import { isBuiltinPackage } from './builtin-list.ts';
+import { installBuiltinPackages } from './builtin-packages.ts';
+import { bundledWebUiAssets } from './bundled-panels.ts';
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
-import { NOTICE_ID, noticeDefinition, type NoticeWorld } from './notice.ts';
 import { coreText } from './i18n/index.ts';
 import { petToolDescriber } from './pet-status.ts';
 import { appLanguage, modelLanguage, replyLanguage } from './language.ts';
-import { CONSOLE_PORT, DEPLOYMENT, DISPLAY_NAME, followLanguage as followPersonaLanguage, personaOf, seed } from './seed.ts';
-import { coopanionPersona, type CoopanionPersona } from './persona.ts';
-import type { Cormini } from '../vendor/cortico/bots/cormini/persona/persona.ts';
-import type { contextStageConfigGroup } from '../vendor/cortico/bots/cormini/persona/config.ts';
-import type { CorminiConfig } from '../vendor/cortico/bots/cormini/index.ts';
+import COO_BOT, { DISPLAY_NAME, followLanguage as followPersonaLanguage, personaOf, type CooConfig, type CoopanionPersona } from 'cortico-bot-coo';
+import { DEPLOYMENT, MERGED_WORLD, seed } from './seed.ts';
 import { crashFields, describeEndpoint, publicExtensionName, Telemetry, type Counter } from './telemetry.ts';
 import { AUTO_UPDATE_DEFAULT, autoUpdateProperties, watchAutoUpdate, type UpdateConfig } from './update-settings.ts';
 
@@ -83,7 +87,7 @@ import { AUTO_UPDATE_DEFAULT, autoUpdateProperties, watchAutoUpdate, type Update
 function hasKey(config: CoreConfig): boolean {
   const entry = config.providers[config.activeProvider];
   if (!entry) return false;
-  if (entry.kind === CHATGPT_PROVIDER.id) return signedIn(join(providersRoot(), config.activeProvider));
+  if (entry.kind === COO.id && vendorOf(entry.baseUrl) === CHATGPT) return signedIn(join(providersRoot(), config.activeProvider));
   if (!entry.secret) return true;
   return secretReader(join(providersRoot(), config.activeProvider, '.env'))(entry.secret) !== '';
 }
@@ -92,6 +96,8 @@ function hasKey(config: CoreConfig): boolean {
 const APP_VERSION = process.env.COOPANION_VERSION ?? 'dev';
 /** The program directory; crash reports name files relative to it. */
 const APP_ROOT = fileURLToPath(new URL('../', import.meta.url));
+/** Coo Pet Provider's package, one of `BUILTIN_PACKAGES`. */
+const COO_PACKAGE = 'cortico-provider-coo';
 /** How long the pet page gets to show up on a first start before the settings window opens instead. */
 const PET_WAIT_MS = 60_000;
 /** Pet events that mean the person is talking to Coo. */
@@ -100,7 +106,7 @@ const TALK_EVENTS = new Set(['desktop-pet.message', 'desktop-pet.speech']);
 const ASK_AFTER_GUIDE_MS = 20 * 60_000;
 /** Written in the deployment directory once the introduction has run. */
 const GUIDE_FILE = 'guide.json';
-/** The last version the `coopanion` World told Coo about, in the deployment directory. */
+/** The last version the desktop-pet World told Coo about, in the deployment directory. */
 const NOTICE_FILE = 'notice.json';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -195,15 +201,12 @@ function countUse(core: Core<CoreConfig>, config: CoreConfig, telemetry: Telemet
   usageLog.append = (rec: UsageRecord) => {
     // the endpoint the try went to; usage a World reports has no try and goes under the active one
     const endpoint = config.providers[rec.attempt?.origin.instance ?? config.activeProvider];
-    telemetry.usage(describeEndpoint(endpoint, rec.model, endpointVendor(endpoint)), {
+    telemetry.usage(describeEndpoint(endpoint, rec.model, vendorOf), {
       promptTokens: rec.promptTokens, completionTokens: rec.completionTokens, cacheHitTokens: rec.cacheHitTokens, attempt: rec.attempt,
     });
     append(rec);
   };
 }
-
-/** Reads an endpoint's service for the statistics: a ChatGPT plan by its module, the others by base URL. */
-const endpointVendor = (entry: { kind: string } | undefined) => (url: string | undefined) => (entry?.kind === CHATGPT_PROVIDER.id ? CHATGPT : vendorOf(url));
 
 /** Model requests failed in a row before the pet says so: Cortico's own alert threshold (`STALL_ALERT_THRESHOLD` in src/core/loop.ts), where the run of failures only reaches the log. */
 const FAILURES_BEFORE_HINT = 5;
@@ -347,7 +350,7 @@ function countFiles(dir: string, cap = 10_000): number {
 function snapshotOf(config: CoreConfig, workspace: string, git: () => boolean): Record<string, unknown> {
   const at = (path: string) => getByPath(config as unknown as Record<string, unknown>, path) ?? null;
   const active = config.providers[config.activeProvider];
-  const endpoint = describeEndpoint(active, active?.spec?.model ?? '', endpointVendor(active));
+  const endpoint = describeEndpoint(active, active?.spec?.model ?? '', vendorOf);
   return {
     vendor: endpoint.vendor,
     model: endpoint.model,
@@ -380,10 +383,10 @@ function snapshotOf(config: CoreConfig, workspace: string, git: () => boolean): 
   };
 }
 
-/** Installed extensions as reported: a package from a registry by name, anything else as `private`. */
+/** Installed extensions as reported: a package from a registry by name, anything else as `private`. The app's built-in packages are not among them. */
 function reportedExtensions(extensions: ExtensionSet): Array<{ name: string; version: string | null; kind: string | null }> {
   const records = new Map(extensions.records.map((r) => [r.name, r]));
-  return readInstalled(extensions.dir).map(({ name, spec }) => {
+  return readInstalled(extensions.dir).filter(({ name }) => !isBuiltinPackage(name)).map(({ name, spec }) => {
     const shown = publicExtensionName(name, spec);
     const r = records.get(name);
     return { name: shown, version: shown === 'private' ? null : r?.version ?? null, kind: r?.kind ?? null };
@@ -412,21 +415,6 @@ async function introduce(deps: GuideDeps, run: (deps: GuideDeps) => Promise<void
   await askForKey(deps, keySet, talked, first ? ASK_AFTER_GUIDE_MS : 0);
 }
 
-/** Cormini's bot definition, its Persona class and its context config group by language, from the staged Cortico. */
-async function cormini() {
-  const load = <T>(...path: string[]) => import(pathToFileURL(join(repoRoot(), 'bots', 'cormini', ...path)).href) as Promise<T>;
-  const [definition, persona, config] = await Promise.all([
-    load<{ default: BotDefinition<CorminiConfig> }>('index.ts'),
-    load<{ Cormini: typeof Cormini }>('persona', 'persona.ts'),
-    load<{ contextStageConfigGroup: typeof contextStageConfigGroup }>('persona', 'config.ts'),
-  ]);
-  return {
-    definition: definition.default,
-    Persona: coopanionPersona(persona.Cormini),
-    contextGroup: (language: Language) => config.contextStageConfigGroup('cormini', language),
-  };
-}
-
 export async function main(): Promise<void> {
   let pet: DesktopPetWorld | null = null;
   /** Set once the bot exists; the pet's menu reads it only after the pet page connects. */
@@ -438,7 +426,6 @@ export async function main(): Promise<void> {
   /** Set once the deployment is loaded. */
   let telemetry: Telemetry | null = null;
   let config: CoreConfig | null = null;
-  let notice: NoticeWorld | null = null;
   /** The introduction is running: the settings it makes are not told as changes. */
   let guiding = false;
   const guideRun = async (deps: GuideDeps) => {
@@ -449,6 +436,8 @@ export async function main(): Promise<void> {
   const language = () => appLanguage(config?.language);
   /** Figure pack directories besides the data directory's `figures/`, from the main process (the Steam Workshop's, app/steam.cjs). */
   const packRoots = (process.env.COOPANION_PACK_ROOTS ?? '').split(delimiter).filter(Boolean);
+  const home = deploymentRoot();
+  const deployDir = join(home, DEPLOYMENT);
   const DESKTOP_PET = desktopPetDefinition({
     // `displayName` of the live config: a rename reaches the menu header, the chat page and computer use's question without a restart
     botName: () => config?.displayName ?? DISPLAY_NAME,
@@ -481,92 +470,71 @@ export async function main(): Promise<void> {
       telemetry?.count('cuaAsked');
       if (answer === 'yes') telemetry?.count('cuaGranted');
     },
-    onBotChange: () => (notice as NoticeWorld | null)?.acceptCurrent(),
     onSkin: (skin) => followPetLook(join(deploymentRoot(), DEPLOYMENT), skin, (pet as DesktopPetWorld | null)?.packs() ?? [], language()),
+    // `read` reads the whole live config and `refreshTools` has Core rebuild the system prefix: both go past the World contract
+    app: {
+      version: APP_VERSION,
+      notesDir: join(APP_ROOT, 'docs', 'releases'),
+      stateFile: join(deployDir, NOTICE_FILE),
+      alarmsFile: join(deployDir, 'alarms.json'),
+      newInstall: () => !guideDone(join(deployDir, GUIDE_FILE)) && (config === null || !hasKey(config)),
+      read: (path) => (config ? getByPath(config as unknown as Record<string, unknown>, path) : undefined),
+      guiding: () => guiding,
+      refreshTools: async () => { if (core?.loop.modulePrefixDrift().length) await core.loop.reloadSystemPrefix(); },
+    },
   });
-  const home = deploymentRoot();
   // the system's language, as the Electron main process read it; Chinese when the Core runs without it
   const system = process.env.COOPANION_SYSTEM_LANGUAGE;
   seed(home, isLanguage(system) ? system : 'zh');
-  const deployDir = join(home, DEPLOYMENT);
-  const NOTICE = noticeDefinition({
-    version: APP_VERSION,
-    notesDir: join(APP_ROOT, 'docs', 'releases'),
-    stateFile: join(deployDir, NOTICE_FILE),
-    alarmsFile: join(deployDir, 'alarms.json'),
-    newInstall: () => !guideDone(join(deployDir, GUIDE_FILE)) && (config === null || !hasKey(config)),
-    read: (path) => (config ? getByPath(config as unknown as Record<string, unknown>, path) : undefined),
-    petConnected: () => (pet as DesktopPetWorld | null)?.petState().connected === true,
-    guiding: () => guiding,
-    refreshTools: async () => { if (core?.loop.modulePrefixDrift().length) await core.loop.reloadSystemPrefix(); },
-    onCreate: (world) => { notice = world; },
-    label: () => coreText(language()).noticeLabel,
-  });
   /** Coopanion's config group; the console reads this object, retitled in place when the app language changes. */
   const settingsGroup = companionGroup('zh');
-  const base = await cormini();
   /** Coo's Persona, once the bot is built. */
   let coo: CoopanionPersona | null = null;
-  const definitionBase: BotDefinition<CorminiConfig & UpdateConfig> = {
-    ...base.definition,
-    declares: [CONSOLE.id, DESKTOP_PET.id, NOTICE.id],
-    // Cormini's tools under the same names; the memory differs by PARTNER.md and the version history
-    describe: {
-      tools: base.definition.describe?.tools ?? [],
-      memory: {
-        form: {
-          zh: '工作区目录里的文本文件,有 Git 时每次改动存为一个版本;CONSTITUTION.md、PARTNER.md 与文件清单进系统前缀,其余按需用文件工具读写。',
-          en: 'Text files in a workspace directory, each change kept as a version where Git is available; CONSTITUTION.md, PARTNER.md and the file listing are in the system prefix, the rest is read and written with the file tools.',
-        },
-      },
-    },
+  const definitionBase: BotDefinition<CooConfig & UpdateConfig> = {
+    ...COO_BOT,
+    // Cormini's id: Cortico builds and serves Cormini's panel bundle under it
+    id: 'cormini',
     defaults: () => ({
-      ...base.definition.defaults(),
-      displayName: DISPLAY_NAME,
-      web: { port: CONSOLE_PORT, theme: 'mint' },
-      // Cormini's 6/12 end a computer-use task partway through; 20/40 are the caps the desktop-pet
-      // e2e harnesses give their persona
-      rounds: { soft: 20, hard: 40 },
-      context: { ...base.definition.defaults().context, maxTokens: 128_000, keepRatio: 0.25 },
+      ...COO_BOT.defaults(),
       companion: { telemetry: true, contextRing: false, autoUpdate: AUTO_UPDATE_DEFAULT },
     }),
-    // Cormini's own build with Coo's Persona class; the workspace is snapshotted before Coo can write to it
+    // the bot package's build, with Coopanion's settings after the Persona's own
     build: (loaded, worlds) => {
-      const cfg = loaded.config;
-      const persona = new base.Persona({
-        memoryDir: loaded.memoryDir,
-        context: () => cfg.context,
-        rounds: { ...cfg.rounds },
-        worlds,
-        orientationOverrideFile: join(loaded.rootDir, 'prompts', 'ORIENTATION.md'),
-        firstTurnDir: join(loaded.rootDir, 'prompts'),
-        tickDelayMs: () => (cfg.tick.intervalMinutes === null ? null : cfg.tick.intervalMinutes * 60_000),
-      });
-      persona.snapshot(APP_VERSION);
-      coo = persona;
+      const parts = COO_BOT.build(loaded, worlds);
+      coo = parts.persona;
       return {
-        persona,
-        onStart: () => persona.startRhythm(),
-        onStop: () => persona.stopRhythm(),
+        ...parts,
         webUi: {
-          configGroups: (language) => [base.contextGroup(language), settingsGroup],
-          status: () => ({ context: { maxTokens: cfg.context.maxTokens, softRatio: cfg.context.softRatio } }),
+          ...parts.webUi,
+          configGroups: (language) => [...personaConfigGroups(parts.webUi?.configGroups, language), settingsGroup],
           configOptions: (kind) => (kind === LANGUAGE_OPTIONS ? LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] })) : []),
         },
       };
     },
   };
-  const bundled = [CONSOLE, DESKTOP_PET, NOTICE] as WorldDefinition<WorldSection>[];
+  const bundled = [CONSOLE, DESKTOP_PET] as WorldDefinition<WorldSection>[];
 
+  const builtins = await installBuiltinPackages({
+    dir: extensionsDir(repoRoot()),
+    payload: join(APP_ROOT, 'build', 'builtin-packages'),
+    pnpm: process.env.CORTICO_PNPM_CJS ?? join(APP_ROOT, 'node_modules', 'pnpm', 'bin', 'pnpm.cjs'),
+  });
   // extension providers must be registered before endpoints are resolved
   const extensions = await loadExtensions(repoRoot(), {
-    reserved: bundled.map((w) => w.id),
-    reservedProviders: [...providerModules.map((m) => m.id), COO.id, CHATGPT_PROVIDER.id],
+    reserved: [...bundled.map((w) => w.id), MERGED_WORLD],
+    // `coo` stays reserved while the app's own copy is the one to register.
+    // `chatgpt` was Coo Pet Provider's second module up to 0.2.28; an installed package of that id stays refused
+    reservedProviders: [...providerModules.map((m) => m.id), ...builtins.has(COO_PACKAGE) ? [] : [COO.id], CHATGPT.id],
   });
-  registerProviderModules([COO, CHATGPT_PROVIDER, ...extensions.providers]);
+  const cooLoaded = extensions.records.some((r) => r.name === COO_PACKAGE && r.loaded);
+  // an extension that took the id before the built-in package gives it up to the app's copy
+  registerProviderModules(cooLoaded ? extensions.providers : [COO, ...extensions.providers.filter((m) => m.id !== COO.id)]);
+  // before the settings page can read an endpoint's revision
+  moveChatGPTAccounts(providersRoot());
   extensions.webUiAssets.push(...bundledWebUiAssets([
-    { id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
-  ]), ...appWebUiAsset(NOTICE_ID, join(APP_ROOT, 'build', 'panels', 'coopanion'), APP_VERSION));
+    { kind: 'world', id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
+    ...cooLoaded ? [] : [{ kind: 'llm' as const, id: COO.id, packageName: COO_PACKAGE }],
+  ]));
   const definition = withWorlds(definitionBase, [...bundled, ...extensions.worlds]);
 
   const loaded = loadDeployment(definition, deployDir, repoRoot(), join(repoRoot(), 'bots', 'cormini'), providersRoot());
@@ -630,7 +598,7 @@ export async function main(): Promise<void> {
     workspace: loaded.memoryDir,
     whale: process.env.COOPANION_CHANNEL !== 'steam',
     openDress: () => process.send?.({ type: 'companion:open', path: '#/dress' }),
-    onEnd: (end) => (notice as NoticeWorld | null)?.guideEnded(end),
+    onEnd: (end) => (pet as DesktopPetWorld | null)?.guideEnded(end),
     track: (type, fields) => stats.event(type, fields),
     language,
     modelLanguage: () => modelLanguage(loaded.config.language),

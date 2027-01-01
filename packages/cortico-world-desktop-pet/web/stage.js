@@ -5,6 +5,8 @@
  * taskbar-like icons, and a round button at the top left switches the pet between night and day
  * (`POST /api/prefs`, as the dressing page saves it).
  */
+import { colorOf } from './coo/coo.js';
+import { melts, oklab, rgbOf } from './near-colour.js';
 import { applyTheme } from './ui.js';
 import { motionLevel } from './motion-level.js';
 import { approachShare } from './motion-frames.js';
@@ -110,6 +112,14 @@ export function bubbleCss(pack, skin) {
   return `${sel}{${vars(b.light)}}@media (prefers-color-scheme: dark){html:root:not([data-theme="light"]) .bubble:not(.heard){${vars(b.dark)}}}html:root[data-theme="dark"] .bubble:not(.heard){${vars(b.dark)}}`;
 }
 
+/** The opacity of a body's halo when fully on. */
+export const HALO_STRENGTH = .5;
+/** Whether Coo in `skin` would melt into the page's wall: the body then has the halo it has over a screen of its colour. */
+export function hiddenOnWall(skin, dark) {
+  const wall = rgbOf(getComputedStyle(document.documentElement).getPropertyValue('--wall'));
+  return !!wall && skin.figure === 'coo' && melts(oklab(rgbOf(colorOf(skin, 'body', dark))), oklab(wall));
+}
+
 /** Colors the light on `wall` (glowColor's answer). */
 export function setGlow(wall, color) {
   if (color) wall.style.setProperty('--glow', color);
@@ -128,10 +138,9 @@ export function dressFloor(floor) {
 /**
  * The night/day button, top left of `parent`. `getTheme` gives the pet's theme now; `onSwitch` hears the
  * new one at once. The switch is saved through the pet's server (or by `save`, when given), whose answer
- * comes back as prefs: `show(theme)` redraws the button then. `draw` puts the theme on the button (by
- * default on the whole page too, ui.js applyTheme; the dressing page passes themeButton and themes only its preview).
+ * comes back as prefs: `show(theme)` redraws the button then, and puts the theme on the page (ui.js applyTheme).
  */
-export function modeButton(parent, getTheme, onSwitch, save = (theme) => fetch('/api/prefs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme }) }).catch(() => {}), draw = applyTheme) {
+export function modeButton(parent, getTheme, onSwitch, save = (theme) => fetch('/api/prefs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme }) }).catch(() => {})) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'stage-mode';
@@ -143,7 +152,7 @@ export function modeButton(parent, getTheme, onSwitch, save = (theme) => fetch('
     onSwitch?.(theme);
     save(theme);
   });
-  const show = (theme) => draw(theme, b);
+  const show = (theme) => applyTheme(theme, b);
   show(getTheme());
   parent.append(b);
   return { el: b, show };

@@ -131,9 +131,10 @@ describe('uninstalling figure packs', () => {
     await cp(FIXTURE, join(devRoot, 'dev-pack'), { recursive: true });
     writeFileSync(join(devRoot, 'dev-pack', 'figure.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(FIXTURE, 'figure.json'), 'utf8')), id: 'dev-fixture' }));
     const packs = () => scanPacks([{ dir: builtin, base: '/web/coo/' }], [packDir, devRoot]).packs;
+    const importer = new PackImporter({ packDir: () => packDir, packs });
     const server = new PetServer({
       port: () => 0, webDir: fileURLToPath(new URL('../web/', import.meta.url)), snapshot: () => ({}),
-      packs, importer: new PackImporter({ packDir: () => packDir, packs }),
+      packs, importer, removable: (pack) => importer.removable(pack), removePack: (id) => importer.remove(id),
       onPetMessage() {}, onAudio() {}, onPetConnect() {}, onPetDisconnect() {}, onSkin() {}, onPrefs() {}, looks: () => [], onLooks() {},
     });
     await server.start();

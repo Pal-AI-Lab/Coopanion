@@ -1,7 +1,7 @@
 /**
- * Editor chrome follows the embedding console, its light/dark and its accent; pet palette remains a separate setting.
- * A console that asks for it (`?fit=1`) is told how tall the page is (`companion:height`), sizes the frame to it and
- * scrolls it with the window instead of a scrollbar of the frame's own (dress.css `[data-embedded]`).
+ * What the dressing page and the settings window around it tell each other. The page takes the window's accent, and its
+ * other colours and its light or dark (`--host-*` and `data-window` on the page's root) for what lies on the window itself;
+ * the rest wears the pet's own.
  */
 /** The origin of the settings window that opened the page (its referrer, on this host), or null. */
 function hostOrigin(doc, win) {
@@ -31,30 +31,19 @@ export function hostDressDialogs(doc, win) {
   };
 }
 
-export function bindAppearance(doc, win) {
-  const params = new URLSearchParams(win.location.search);
-  const initial = params.get('appearance');
-  const apply = (mode) => {
-    if (mode === 'light' || mode === 'dark') doc.documentElement.dataset.uiTheme = mode;
-  };
-  apply(initial);
+/** The colours of the settings window the page can take, each as `--host-<name>`. */
+const COLOURS = ['accent', 'surface', 'text', 'muted', 'line', 'danger'];
+
+/** `changed()` is called when the window turned light or dark. */
+export function bindAppearance(doc, win, changed = () => {}) {
   const parentOrigin = hostOrigin(doc, win);
-  const applyAccent = (accent) => {
-    if (/^#[0-9a-f]{6}$/i.test(String(accent ?? ''))) doc.documentElement.style.setProperty('--host-accent', accent);
-  };
   const onMessage = (event) => {
     if (!parentOrigin || event.source !== win.parent || event.origin !== parentOrigin) return;
     if (event.data?.type !== 'companion:appearance') return;
-    apply(event.data.mode);
-    applyAccent(event.data.accent);
+    const { mode, accent, colours } = event.data, root = doc.documentElement, said = { ...colours, accent };
+    for (const name of COLOURS) if (/^#[0-9a-f]{6}$/i.test(String(said[name] ?? ''))) root.style.setProperty(`--host-${name}`, said[name]);
+    if ((mode === 'light' || mode === 'dark') && mode !== root.dataset.window) { root.dataset.window = mode; changed(); }
   };
   win.addEventListener('message', onMessage);
-  let sizes = null;
-  if (parentOrigin && win.parent !== win && params.get('fit') === '1') {
-    doc.documentElement.dataset.embedded = '';
-    const report = () => win.parent.postMessage({ type: 'companion:height', height: Math.ceil(doc.body.getBoundingClientRect().height) }, parentOrigin);
-    sizes = new win.ResizeObserver(report);
-    sizes.observe(doc.body);
-  }
-  return () => { win.removeEventListener('message', onMessage); sizes?.disconnect(); };
+  return () => win.removeEventListener('message', onMessage);
 }

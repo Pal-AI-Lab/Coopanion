@@ -7,21 +7,21 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { connect } from 'node:net';
-import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dryMountProvider } from 'cortico/extensions/dry-mount.ts';
 import { GenerationError } from 'cortico/core/generation.ts';
 import { nullLogger } from 'cortico/core/util.ts';
 import type { BlobRef, LLMProviderEntry, Logger } from 'cortico/core/types.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
 import { functionCall, functionResult, message } from 'cortico/protocol/open-responses/context.ts';
 import { ProviderRegistry } from 'cortico/providers/registry.ts';
-import { CHATGPT_PROVIDER, SIGN_IN_PANEL, chatgptModule, usageLimited, USAGE_LIMIT } from '../src/index.ts';
-import { CHATGPT_RESOURCE, CHATGPT_SCOPES, PLAN_SCOPE, accountAt, readStored, type ChatGPTService } from '../src/chatgpt/auth.ts';
+import COO, { SIGN_IN_PANEL, chatgptPlan, cooModule, moveChatGPTAccounts, usageLimited, USAGE_LIMIT } from '../src/index.ts';
+import { ACCOUNT_FILE, CHATGPT_RESOURCE, CHATGPT_SCOPES, PLAN_SCOPE, accountAt, readStored, type ChatGPTService } from '../src/chatgpt/auth.ts';
 import { TOOL_NAMESPACE } from '../src/chatgpt/client.ts';
 import { connectChatGPT, type WebUiCall } from '../src/connect.ts';
 import { cooText } from '../src/strings.ts';
+import { CHATGPT, VENDORS, chatgptEntry, siteOf } from '../src/vendors.ts';
 
 const CLIENT = 'oaiapp_test';
 const KEY = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -48,7 +48,7 @@ const jwt = (claims: Record<string, unknown>, key: KeyObject = KEY.privateKey) =
 };
 
 /** The fake authorization server. `scope` is what it grants; `signWith` the key of its ID tokens. */
-async function authServer(opts: { scope?: string; signWith?: KeyObject; refreshError?: string; onRefresh?: () => void } = {}) {
+async function authServer(opts: { scope?: string; signWith?: KeyObject; refreshError?: string; onRefresh?: () => void; profile?: Record<string, unknown> } = {}) {
   const seen = { exchanges: [] as Array<Record<string, string>>, refreshes: [] as Array<Record<string, string>>, revoked: [] as string[] };
   let challenge = '';
   let nonce = '';
@@ -67,7 +67,7 @@ async function authServer(opts: { scope?: string; signWith?: KeyObject; refreshE
       if (!pkce || form.code !== 'code-1' || form.client_id !== CLIENT || form.resource !== CHATGPT_RESOURCE) return json(400, { error: 'invalid_grant' });
       return json(200, {
         access_token: 'at-1', refresh_token: 'rt-1', token_type: 'Bearer', expires_in: 3600, scope: opts.scope ?? CHATGPT_SCOPES,
-        id_token: jwt({ iss: issuer, aud: CLIENT, sub: 'account-1', email: 'person@example.com', nonce, exp: Math.floor(Date.now() / 1000) + 3600 }, opts.signWith),
+        id_token: jwt({ iss: issuer, aud: CLIENT, sub: 'account-1', email: 'person@example.com', ...opts.profile, nonce, exp: Math.floor(Date.now() / 1000) + 3600 }, opts.signWith),
       });
     }
     seen.refreshes.push(form);
@@ -87,8 +87,13 @@ async function authServer(opts: { scope?: string; signWith?: KeyObject; refreshE
   return { issuer, seen, authorized };
 }
 
-const entry = (baseUrl = 'http://127.0.0.1:9/v1'): LLMProviderEntry => ({
-  kind: 'chatgpt', baseUrl, spec: { model: 'm', thinking: true, reasoningEffort: 'high' }, multimodal: true,
+/** The base URL that makes an endpoint the plan's. */
+const PLAN_URL = siteOf(CHATGPT, 'cn').baseUrl;
+/** OpenAI's own API, where a key endpoint and the plan's requests both go. */
+const OPENAI_URL = siteOf(VENDORS.find((v) => v.id === 'openai')!, 'cn').baseUrl;
+
+const entry = (baseUrl = PLAN_URL): LLMProviderEntry => ({
+  kind: chatgptEntry().kind, baseUrl, spec: { model: 'm', thinking: true, reasoningEffort: 'high' }, multimodal: true,
 });
 
 function recordingLog(): Logger & { warns: string[] } {
@@ -99,15 +104,16 @@ function recordingLog(): Logger & { warns: string[] } {
 /** The fake services, with the Responses API at `api`. */
 const svc = (issuer: string, api = 'http://127.0.0.1:9/v1'): ChatGPTService => ({ issuer, api, appName: 'Test App' });
 
-/** The module as the app registers it, against `service`, with one endpoint `chatgpt` under a fresh directory. */
-function setup(service: ChatGPTService, baseUrl?: string, log: Logger = nullLogger()) {
+/** The module as the app registers it, its plan against `service`, with one ChatGPT endpoint `chatgpt` under a fresh directory. */
+function setup(service: ChatGPTService, log: Logger = nullLogger(), save: (name: string, entry: LLMProviderEntry) => void = () => {}) {
   const root = mkdtempSync(join(tmpdir(), 'chatgpt-'));
   const dir = join(root, 'chatgpt');
   mkdirSync(dir);
-  const module = chatgptModule(service, () => root);
-  const e = entry(baseUrl);
+  const module = cooModule(chatgptPlan(service, () => root));
+  const e = entry();
+  writeFileSync(join(dir, 'config.json'), JSON.stringify(e));
   const create = () => module.create('chatgpt', e, { stateDir: dir, secret: () => '', readBlob: () => null, keepThinking: () => true, log });
-  const console = module.webUi!({ language: 'en', entries: () => [{ name: 'chatgpt', entry: e }], instance: create, save: () => {} });
+  const console = module.webUi!({ language: 'en', entries: () => [{ name: 'chatgpt', entry: e }], instance: create, save });
   const invoke = <T>(method: string) => console.invoke!(SIGN_IN_PANEL, method, ['chatgpt']) as Promise<T>;
   return { root, dir, module, create, console, invoke, entry: e };
 }
@@ -129,8 +135,32 @@ const callback = (url: string, params: Record<string, string>) => {
 };
 
 describe('Sign in with ChatGPT', () => {
-  it('passes the provider dry mount', () => {
-    expect(dryMountProvider(CHATGPT_PROVIDER, { scratchDir: mkdtempSync(join(tmpdir(), 'chatgpt-dry-')) }).failures).toEqual([]);
+  it('an endpoint at OpenAI\'s own address, where the plan\'s requests go, takes a key: only the plan\'s base URL makes one the plan\'s', async () => {
+    const auth = await authServer();
+    const { module, invoke } = setup(svc(auth.issuer));
+    const keyed = entry(OPENAI_URL);
+    // with nothing signed in, the plan's endpoint is not ready and the key endpoint is
+    expect(module.availability!('chatgpt', entry(), 'en').ready).toBe(false);
+    expect(module.availability!('openai', keyed, 'en')).toEqual({ ready: true });
+    // the protocol is a key endpoint's to choose
+    expect(module.config!('chatgpt', entry(), 'en')).toEqual([]);
+    expect(module.config!('openai', keyed, 'en')).toHaveLength(1);
+    const create = () => module.create('openai', keyed, { stateDir: mkdtempSync(join(tmpdir(), 'openai-')), secret: () => '', readBlob: () => null, keepThinking: () => true, log: nullLogger() });
+    expect(create().control).toBeUndefined();
+    // the sign-in methods answer for a ChatGPT endpoint only
+    const console = module.webUi!({ language: 'en', entries: () => [{ name: 'openai', entry: keyed }], instance: create, save: () => {} });
+    await expect(console.invoke!(SIGN_IN_PANEL, 'signIn', ['openai'])).rejects.toThrow('Unknown ChatGPT endpoint');
+    // and its panel draws nothing for a key endpoint
+    expect(await console.invoke!(SIGN_IN_PANEL, 'state', ['openai'])).toBeNull();
+    expect(await invoke<State>('state')).toMatchObject({ signedIn: false, phase: 'idle' });
+  });
+
+  it('an endpoint whose address is ChatGPT\'s own site is an ordinary one that keeps its address, key and protocol', () => {
+    const { module } = setup(svc('http://127.0.0.1:9'));
+    const typed = { ...entry('https://chatgpt.com/v1'), secret: 'SOME_KEY', options: { protocol: 'chat' } };
+    expect(module.normalize!(typed)).toEqual(typed);
+    expect(module.availability!('typed', typed, 'en')).toEqual({ ready: true });
+    expect(module.config!('typed', typed, 'en')).toHaveLength(1);
   });
 
   it('registers on the first sign-in, exchanges the code with its PKCE verifier, and signs in again under the issued client id', async () => {
@@ -140,7 +170,8 @@ describe('Sign in with ChatGPT', () => {
     expect(console.panels?.map((p) => p.id)).toContain(SIGN_IN_PANEL);
     writeFileSync(join(dir, '.env'), 'OTHER_KEY=kept\n');
     expect(module.availability!('chatgpt', entry(), 'en')).toEqual({ ready: false, reason: cooText('en').chatgpt.signedOut });
-    expect(module.normalize!(entry('https://elsewhere.example/v1')).baseUrl).toBe('http://127.0.0.1:9/v1');
+    // the stored address is the plan's and no protocol can be chosen for it
+    expect(module.normalize!({ ...entry(`${PLAN_URL}/v1`), options: { protocol: 'chat' } })).toMatchObject({ baseUrl: PLAN_URL, options: {} });
 
     const { url } = await invoke<{ url: string }>('signIn');
     expect(url.startsWith(`${auth.issuer}/api/accounts/authorize?`)).toBe(true);
@@ -166,8 +197,9 @@ describe('Sign in with ChatGPT', () => {
     expect(auth.seen.exchanges).toHaveLength(1);
     expect(auth.seen.exchanges[0]).toMatchObject({ client_id: CLIENT, redirect_uri: q.get('redirect_uri') });
     expect(module.availability!('chatgpt', entry(), 'en')).toEqual({ ready: true });
-    const env = readFileSync(join(dir, '.env'), 'utf8');
-    expect(env).toContain('OTHER_KEY=kept');
+    // the sign-in leaves the .env of Cortico's revision as it was
+    expect(readFileSync(join(dir, '.env'), 'utf8')).toBe('OTHER_KEY=kept\n');
+    expect(readFileSync(join(dir, ACCOUNT_FILE), 'utf8')).toContain('CHATGPT_REFRESH_TOKEN=rt-1');
     expect(readStored(dir)).toMatchObject({ clientId: CLIENT, refreshToken: 'rt-1', accessToken: 'at-1', subject: 'account-1', hostId: q.get('ext_agent_host_id') });
 
     const next = await invoke<{ url: string }>('signIn');
@@ -215,7 +247,7 @@ describe('Sign in with ChatGPT', () => {
   it('refreshes an expiring access token once for requests waiting together and stores the rotated refresh token', async () => {
     const auth = await authServer();
     const dir = mkdtempSync(join(tmpdir(), 'chatgpt-'));
-    writeFileSync(join(dir, '.env'), `CHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=${Date.now() + 1000}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+    writeFileSync(join(dir, ACCOUNT_FILE), `CHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=${Date.now() + 1000}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
     const account = accountAt(dir, svc(auth.issuer));
     expect(await Promise.all([account.accessToken(), account.accessToken(), account.accessToken()])).toEqual(['at-2', 'at-2', 'at-2']);
     expect(auth.seen.refreshes).toHaveLength(1);
@@ -234,8 +266,8 @@ CHATGPT_EXPIRES_AT=${Date.now() + 3_600_000}
 CHATGPT_REFRESH_TOKEN=rt-new
 CHATGPT_SCOPE=${PLAN_SCOPE}
 `;
-    const auth = await authServer({ onRefresh: () => writeFileSync(join(dir, '.env'), signedInAgain) });
-    writeFileSync(join(dir, '.env'), `CHATGPT_CLIENT_ID=${CLIENT}
+    const auth = await authServer({ onRefresh: () => writeFileSync(join(dir, ACCOUNT_FILE), signedInAgain) });
+    writeFileSync(join(dir, ACCOUNT_FILE), `CHATGPT_CLIENT_ID=${CLIENT}
 CHATGPT_ACCESS_TOKEN=at-1
 CHATGPT_EXPIRES_AT=0
 CHATGPT_REFRESH_TOKEN=rt-1
@@ -249,16 +281,26 @@ CHATGPT_SCOPE=${PLAN_SCOPE}
     const refused = await authServer({ refreshError: 'invalid_grant' });
     const dir = mkdtempSync(join(tmpdir(), 'chatgpt-'));
     const env = `CHATGPT_HOST_ID=urn:uuid:x\nCHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=0\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`;
-    writeFileSync(join(dir, '.env'), env);
+    writeFileSync(join(dir, ACCOUNT_FILE), env);
     await expect(accountAt(dir, svc(refused.issuer)).accessToken()).rejects.toMatchObject({ code: 'invalid_grant' });
     expect(readStored(dir)).toEqual({ hostId: 'urn:uuid:x', clientId: CLIENT });
 
     const auth = await authServer();
-    writeFileSync(join(dir, '.env'), env);
+    writeFileSync(join(dir, ACCOUNT_FILE), env);
     const account = accountAt(dir, svc(auth.issuer));
     await account.signOut();
     expect(auth.seen.revoked).toEqual(['rt-1']);
     expect(readStored(dir)).toEqual({ hostId: 'urn:uuid:x', clientId: CLIENT });
+
+    // deleting the endpoint signs it out the same way
+    writeFileSync(join(dir, ACCOUNT_FILE), env.replace('rt-1', 'rt-2'));
+    const module = cooModule(chatgptPlan(svc(auth.issuer), () => tmpdir()));
+    await module.onDelete!('chatgpt', entry(), dir);
+    expect(auth.seen.revoked).toEqual(['rt-1', 'rt-2']);
+    // an endpoint with a key has no account
+    writeFileSync(join(dir, ACCOUNT_FILE), env.replace('rt-1', 'rt-3'));
+    await module.onDelete!('keyed', entry('https://model.test/v1'), dir);
+    expect(auth.seen.revoked).toEqual(['rt-1', 'rt-2']);
   });
 });
 
@@ -285,9 +327,9 @@ const LIMITED = sse([
 async function signedInEndpoint(api: (req: IncomingMessage, res: ServerResponse, body: Record<string, unknown> | null) => void, log: Logger = nullLogger()) {
   const auth = await authServer();
   const baseUrl = await listen((req, res, raw) => api(req, res, raw ? JSON.parse(raw) as Record<string, unknown> : null));
-  // the endpoint's own base URL points elsewhere: requests go to the service's API all the same
-  const s = setup(svc(auth.issuer, `${baseUrl}/v1`), 'http://127.0.0.1:9/v1', log);
-  writeFileSync(join(s.dir, '.env'), `CHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=${Date.now() + 3_600_000}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+  // the endpoint's base URL names the plan: requests go to the service's API
+  const s = setup(svc(auth.issuer, `${baseUrl}/v1`), log);
+  writeFileSync(join(s.dir, ACCOUNT_FILE), `CHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_ACCESS_TOKEN=at-1\nCHATGPT_EXPIRES_AT=${Date.now() + 3_600_000}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
   return { ...s, auth };
 }
 
@@ -421,6 +463,23 @@ describe('requests billed to a ChatGPT plan', () => {
     expect(requests).toBe(2);
   });
 
+  it('the wait for a usage limit ends with the 429 once Core stops waiting for the retry, for the request that met it and one sent in the pause', async () => {
+    let requests = 0;
+    const { create } = await signedInEndpoint((_req, res) => { requests += 1; stream(res, LIMITED); });
+    const respond = () => {
+      const wait = new AbortController();
+      setTimeout(() => wait.abort(), 300);
+      return create().client.respond({ model: 'm' } as unknown as Request, { context: [message('user', 'hi')], retryWaitSignal: wait.signal }).catch((e: unknown) => e);
+    };
+    const met = await respond();
+    expect(usageLimited(met)).toBe(true);
+    expect(met).toMatchObject({ attempts: { length: 1 } });
+    const later = await respond();
+    expect(usageLimited(later)).toBe(true);
+    expect(later).toMatchObject({ status: 429, attempts: { length: 0 } });
+    expect(requests).toBe(1);
+  });
+
   it('a usage limit answered with HTTP 429 fails the console connection test with the 429', async () => {
     const { create } = await signedInEndpoint((_req, res) => {
       res.writeHead(429, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { code: USAGE_LIMIT, message: 'Usage limit reached' } }));
@@ -428,6 +487,83 @@ describe('requests billed to a ChatGPT plan', () => {
     const err = await create().client.respond({ model: 'm' } as unknown as Request, { context: [message('user', 'hi')], diagnostic: true }).catch((e: unknown) => e);
     expect(err).toMatchObject({ status: 429 });
     expect(usageLimited(err)).toBe(true);
+  });
+
+  it('a sign-in gives an endpoint whose model the plan does not list the plan\'s first model, with images as that model takes them', async () => {
+    const auth = await authServer();
+    const api = await listen((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ models: [{ slug: 'gpt-6-luna', display_name: 'Luna', visibility: 'list' }] }));
+    });
+    const saved: LLMProviderEntry[] = [];
+    const { invoke } = setup(svc(auth.issuer, `${api}/v1`), nullLogger(), (_name, e) => { saved.push(e); });
+    const { url } = await invoke<{ url: string }>('signIn');
+    auth.authorized(url);
+    await callback(url, { code: 'code-1', scope: CHATGPT_SCOPES, client_id: CLIENT });
+    expect(await settled(invoke)).toMatchObject({ phase: 'done', signedIn: true, models: ['gpt-6-luna'], chosen: 'gpt-6-luna' });
+    expect(saved.at(-1)).toMatchObject({ spec: { model: 'gpt-6-luna', thinking: true }, multimodal: true });
+  });
+
+  it('signs in the account of the endpoint\'s directory while an editor holds changes to it; an endpoint never saved cannot sign in', async () => {
+    const auth = await authServer();
+    const root = mkdtempSync(join(tmpdir(), 'chatgpt-'));
+    mkdirSync(join(root, 'saved'));
+    writeFileSync(join(root, 'saved', 'config.json'), JSON.stringify(entry()));
+    const module = cooModule(chatgptPlan(svc(auth.issuer), () => root));
+    const editor = (name: string) => module.webUi!({ language: 'en', editing: true, entries: () => [{ name, entry: entry() }], instance: () => { throw new Error('no instance'); }, save: () => {} });
+    await expect(editor('draft').invoke!(SIGN_IN_PANEL, 'signIn', ['draft'])).rejects.toThrow(cooText('en').chatgpt.saveFirst);
+    expect(await editor('draft').invoke!(SIGN_IN_PANEL, 'state', ['draft'])).toMatchObject({ saved: false, editing: true, signedIn: false });
+    const { url } = await editor('saved').invoke!(SIGN_IN_PANEL, 'signIn', ['saved']) as { url: string };
+    expect(url.startsWith(`${auth.issuer}/api/accounts/authorize?`)).toBe(true);
+    expect(await editor('saved').invoke!(SIGN_IN_PANEL, 'state', ['saved'])).toMatchObject({ saved: true, editing: true, phase: 'waiting' });
+  });
+
+  it('keeps the name and an https picture an ID token carries, and drops them when the next sign-in carries none', async () => {
+    const profile: Record<string, unknown> = { name: '  Pat   Example ', picture: 'https://pictures.example/p.png?s=48' };
+    const auth = await authServer({ profile });
+    const { invoke, dir } = setup(svc(auth.issuer));
+    const signIn = async () => {
+      const { url } = await invoke<{ url: string }>('signIn');
+      auth.authorized(url);
+      await callback(url, { code: 'code-1', scope: CHATGPT_SCOPES, client_id: CLIENT });
+      return settled(invoke);
+    };
+    expect(await signIn()).toMatchObject({ signedIn: true, name: 'Pat Example', picture: 'https://pictures.example/p.png?s=48' });
+    expect(readFileSync(join(dir, ACCOUNT_FILE), 'utf8')).toContain('CHATGPT_NAME=Pat%20Example');
+    // a picture over http is not one the settings page loads
+    delete profile.name;
+    profile.picture = 'http://pictures.example/p.png';
+    expect(await signIn()).toMatchObject({ signedIn: true, name: null, picture: null });
+    expect(readFileSync(join(dir, ACCOUNT_FILE), 'utf8')).not.toContain('CHATGPT_NAME');
+  });
+
+  it('moves the tokens an earlier version wrote to .env to account.env, and keeps the other lines of .env', async () => {
+    const { dir, module } = setup(svc('http://127.0.0.1:9'));
+    writeFileSync(join(dir, '.env'), `OTHER_KEY=kept\nCHATGPT_CLIENT_ID=${CLIENT}\nCHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+    expect(module.availability!('chatgpt', entry(), 'en')).toEqual({ ready: true });
+    expect(readFileSync(join(dir, '.env'), 'utf8')).toBe('OTHER_KEY=kept\n');
+    expect(readStored(dir)).toMatchObject({ clientId: CLIENT, refreshToken: 'rt-1' });
+    // an earlier version the app went back to signed in again and wrote .env: its account is the newer one
+    writeFileSync(join(dir, '.env'), `OTHER_KEY=kept\nCHATGPT_REFRESH_TOKEN=rt-2\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+    expect(readStored(dir)).toEqual({ refreshToken: 'rt-2', scope: PLAN_SCOPE });
+    expect(readFileSync(join(dir, '.env'), 'utf8')).toBe('OTHER_KEY=kept\n');
+
+    // the app moves every ChatGPT endpoint's tokens as it starts; another kind's .env stays as it is
+    const root = mkdtempSync(join(tmpdir(), 'chatgpt-'));
+    for (const [name, config] of [['plan', chatgptEntry()], ['other', { ...chatgptEntry(), baseUrl: 'https://model.test/v1' }]] as const) {
+      mkdirSync(join(root, name));
+      writeFileSync(join(root, name, 'config.json'), JSON.stringify(config));
+      writeFileSync(join(root, name, '.env'), 'OTHER_KEY=kept\nCHATGPT_REFRESH_TOKEN=rt-1\n');
+    }
+    moveChatGPTAccounts(root);
+    expect(readFileSync(join(root, 'plan', '.env'), 'utf8')).toBe('OTHER_KEY=kept\n');
+    expect(readFileSync(join(root, 'plan', ACCOUNT_FILE), 'utf8')).toBe('CHATGPT_REFRESH_TOKEN=rt-1\n');
+    expect(readFileSync(join(root, 'other', '.env'), 'utf8')).toBe('OTHER_KEY=kept\nCHATGPT_REFRESH_TOKEN=rt-1\n');
+
+    // a .env with nothing else goes
+    const only = setup(svc('http://127.0.0.1:9'));
+    writeFileSync(join(only.dir, '.env'), `CHATGPT_REFRESH_TOKEN=rt-1\nCHATGPT_SCOPE=${PLAN_SCOPE}\n`);
+    expect(readStored(only.dir).refreshToken).toBe('rt-1');
+    expect(existsSync(join(only.dir, '.env'))).toBe(false);
   });
 
   it('lists the models the plan lists, in its order', async () => {
@@ -451,27 +587,26 @@ describe('connecting a ChatGPT plan through the WebUI routes', () => {
       if (path.endsWith('/signIn')) return { url: 'https://auth.example/authorize?x=1' };
       if (path.endsWith('/state')) return waiting-- > 0 ? { phase: 'waiting', signedIn: false } : { ...final, signedIn: final.phase === 'done', models };
       if (path.endsWith('/test')) return { ok: true, elapsedMs: 7 };
-      if (body === undefined) return { name: 'chatgpt', entry: { kind: 'chatgpt', spec: { model: 'old-model' } }, revision: 'r1' };
       return {};
     }) as WebUiCall;
     return { call, calls };
   }
 
-  it('creates the endpoint, opens the authorization URL, waits for the sign-in, takes a listed model, tests, activates and resumes', async () => {
+  it('creates the endpoint, opens the authorization URL, waits for the sign-in, tests, activates and resumes', async () => {
     const { call, calls } = fakeConsole({ phase: 'done' }, ['plan-model']);
     const opened: string[] = [];
     const r = await connectChatGPT(call, (url) => opened.push(url), { pollMs: 1 });
     expect(r).toMatchObject({ ok: true, ms: 7 });
     expect(opened).toEqual(['https://auth.example/authorize?x=1']);
-    const route = `/api/webui/providers/${encodeURIComponent('llm:chatgpt')}/panels/chatgpt`;
+    const route = `/api/webui/providers/${encodeURIComponent(`llm:${COO.id}`)}/panels/${SIGN_IN_PANEL}`;
+    // the module's sign-in gives the endpoint the plan's model
     expect(calls.map(([path]) => path)).toEqual([
       '/api/providers', '/api/providers', `${route}/signIn`, `${route}/state`, `${route}/state`, `${route}/state`,
-      '/api/providers/chatgpt', '/api/providers/chatgpt/save', '/api/providers/chatgpt/test', '/api/providers/chatgpt/activate', '/api/run/resume',
+      '/api/providers/chatgpt/test', '/api/providers/chatgpt/activate', '/api/run/resume',
     ]);
-    expect(calls[1]![1]).toMatchObject({ name: 'chatgpt', entry: { kind: 'chatgpt' } });
+    expect(calls[1]![1]).toMatchObject({ name: 'chatgpt', entry: { kind: COO.id, baseUrl: PLAN_URL } });
     expect(calls[1]![1]).not.toHaveProperty('secretValue');
     expect(calls[2]![1]).toEqual({ args: ['chatgpt'] });
-    expect(calls[7]![1]).toMatchObject({ entry: { spec: { model: 'plan-model' } }, expectedRevision: 'r1' });
   });
 
   it('stops at a failed sign-in with its reason and leaves the active endpoint alone', async () => {

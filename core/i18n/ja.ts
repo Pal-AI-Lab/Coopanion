@@ -35,8 +35,6 @@ const ja: Translation<CoreText> = {
 
   quit: 'アプリを終了',
 
-  noticeLabel: 'アプリの通知',
-
   status: {
     read: '読み取り中', browse: '閲覧中', memory: '記憶', find: '探索中', search: '検索中', write: '書き込み中', edit: '編集中', append: '追記中',
     delete: '削除中', moveFile: '移動中', save: '保存中', screen: '画面を確認中', windows: '開いているウィンドウを確認中', rightClick: '右クリック中', doubleClick: 'ダブルクリック中', click: 'クリック中',

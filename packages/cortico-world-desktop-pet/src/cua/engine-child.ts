@@ -24,7 +24,7 @@ import type { Button, ChildToMain, EngineRequest, HoldResult, InputResult, MainT
 import type { KeyCode } from './engine/keys.ts';
 // the operating system's own calls: Win32 on Windows, CoreGraphics and AppleScript on macOS, X11 on Linux
 const windows = process.platform === 'darwin' || process.platform === 'linux' ? null : await import('./engine/win32.ts');
-const os: Omit<typeof import('./engine/win32.ts'), 'imeHoldsPunctuation' | 'pasteText'> = windows
+const os: Omit<typeof import('./engine/win32.ts'), 'imeHoldsPunctuation' | 'pasteText' | 'isElevated'> = windows
   ?? (process.platform === 'darwin' ? await import('./engine/darwin.ts') : await import('./engine/linux.ts'));
 import { downscale, drawCursor, encodeJpeg, fit } from './engine/image.ts';
 import { EngineFailure } from './engine/fail.ts';

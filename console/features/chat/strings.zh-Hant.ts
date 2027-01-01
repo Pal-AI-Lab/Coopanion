@@ -36,6 +36,8 @@ export const S: Partial<typeof en> = {
   computer: '操作電腦',
   steps: (n: number) => `${n} 步`,
   things: (n: number) => `完成了 ${n} 項操作`,
+  runs: (n: number) => `連續 ${n} 個動作`,
+  runsMine: (n: number) => `你連續做出了 ${n} 個動作`,
   seconds: (s: number) => `${s} 秒`,
   imagesUnseen: (bot: string) => `目前的模型看不到圖片，${bot} 只會知道你傳了幾張圖。`,
   touch: (t: Touch, b: string): string => {
@@ -48,7 +50,7 @@ export const S: Partial<typeof en> = {
       default: return `${b} 重重落地，摔暈了一會兒`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你將 ${b} 更換為「${name}」` : kind === 'dress' ? `你為 ${b} 更換了裝扮` : `「${name}」顯示失敗，已切換為 Coo`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你將 ${b} 更換為「${name}」` : kind === 'dress' ? `你為 ${b} 更換了裝扮` : `「${name}」顯示失敗`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}：${reason}`,
 };

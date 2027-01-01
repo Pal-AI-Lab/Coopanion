@@ -10,19 +10,19 @@ import { PetServer } from '../packages/cortico-world-desktop-pet/src/server.ts';
 import { PackImporter } from '../packages/cortico-world-desktop-pet/src/pack-import.ts';
 import { figurePacks } from '../packages/cortico-world-desktop-pet/src/packs.ts';
 import { localDressDialogs } from '../packages/cortico-world-desktop-pet/src/webui/dress-dialog.ts';
-import { nameIn, t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
+import { createImporter } from '../packages/cortico-world-desktop-pet/web/dress-import.js';
+import { t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
 
 const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
 const FIXTURE = fileURLToPath(new URL('tests/fixtures/api2-pack/', PKG));
-const dress = readFileSync(new URL('web/dress.js', PKG), 'utf8');
-const importing = dress.slice(dress.indexOf('const MB ='), dress.indexOf('// a zip or folders dragged onto the page'));
 const cleanup = [];
+const outside = globalThis.fetch;
 afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close(); });
 
-async function page(installed = true) {
+async function page(hasOld = true) {
   const root = mkdtempSync(join(tmpdir(), 'pet-import-'));
   const old = join(root, 'old-name');
-  if (installed) {
+  if (hasOld) {
     cpSync(FIXTURE, old, { recursive: true });
     writeFileSync(join(old, 'kept.txt'), 'original');
   }
@@ -37,6 +37,7 @@ async function page(installed = true) {
   const dom = new JSDOM(await (await fetch(`${server.origin}/dress`)).text(), { url: `${server.origin}/dress`, runScripts: 'outside-only' });
   const win = dom.window;
   cleanup.push(() => win.close());
+  const real = globalThis.fetch;
   const responses = [];
   // the page's requests still on their way when a test ends (its refresh after an install) finish before the server stops
   const inFlight = new Set();
@@ -45,34 +46,27 @@ async function page(installed = true) {
     const controller = new AbortController();
     if (options.signal?.aborted) controller.abort();
     else options.signal?.addEventListener('abort', () => controller.abort(), { once: true });
-    const request = fetch(new URL(path, server.origin), { ...options, signal: controller.signal, headers: { ...options.headers, origin: server.origin } })
+    const request = real(new URL(path, server.origin), { ...options, signal: controller.signal, headers: { ...options.headers, origin: server.origin } })
       .then((res) => { responses.push({ path, status: res.status }); return res; });
     inFlight.add(request);
     void request.finally(() => inFlight.delete(request)).catch(() => {});
     return request;
   };
-  const dialogStop = new win.AbortController();
-  cleanup.push(() => dialogStop.abort());
-  win.deps = { dialogs: localDressDialogs(win.document, dialogStop.signal), dialogStop, nameOf: nameIn, t, packStatus: await (await fetch(`${server.origin}/api/figures/status`)).json() };
-  win.eval(`
-    const { dialogs, dialogStop, nameOf, t, packStatus } = window.deps;
-    const $ = (s) => document.querySelector(s);
-    const skin = { figure: 'coo' }, sfx = { sparkle() {} };
-    let body = null;
-    const loadPacks = () => fetch('/api/figures');
-    ${importing}
-    window.importDialog = importDialog;
-  `);
+  const stop = new win.AbortController(), status = await (await fetch(`${server.origin}/api/figures/status`)).json();
+  globalThis.fetch = win.fetch;
+  globalThis.location = win.location;
+  cleanup.push(() => { stop.abort(); globalThis.fetch = real; delete globalThis.location; });
+  const installed = [], dialogs = createImporter({ dialogs: localDressDialogs(win.document, stop.signal), stop, status: () => status, installed: (packs) => installed.push(...packs.map((p) => p.id)), removed() {} });
   const manifest = JSON.parse(readFileSync(join(FIXTURE, 'figure.json'), 'utf8'));
   const files = Object.fromEntries(readdirSync(FIXTURE).map((name) => [name, new Uint8Array(readFileSync(join(FIXTURE, name)))]));
   files['figure.json'] = strToU8(JSON.stringify({ ...manifest, version: '2.0.0' }));
   const zip = new File([zipSync(files)], 'fixture.zip', { type: 'application/zip' });
-  win.importDialog.choose();
+  dialogs.choose();
   const input = win.document.querySelector('input[accept]');
   Object.defineProperty(input, 'files', { value: [zip] });
   input.dispatchEvent(new win.Event('change'));
   await expect.poll(() => !!win.document.querySelector('[data-action=install]')).toBe(true);
-  return { root, old, server, responses, doc: win.document };
+  return { root, old, server, responses, installed, doc: win.document };
 }
 
 describe('figure import confirmation', () => {
@@ -105,12 +99,13 @@ describe('figure import confirmation', () => {
 
   it('installs a new pack with the initial selection and blocks foreign-origin imports', async () => {
     const p = await page(false);
-    const res = await fetch(`${p.server.origin}/api/figures/import`, { method: 'POST', headers: { origin: 'http://localhost', 'content-type': 'application/zip' }, body: new Uint8Array() });
+    const res = await outside(`${p.server.origin}/api/figures/import`, { method: 'POST', headers: { origin: 'http://localhost', 'content-type': 'application/zip' }, body: new Uint8Array() });
     expect(res.status).toBe(421);
     p.doc.querySelector('[data-action=install]').click();
     await expect.poll(() => !!p.doc.querySelector('.modal')).toBe(false);
     expect(p.responses.filter((r) => r.path.endsWith('/install')).map((r) => r.status)).toEqual([200]);
     expect(figurePacks([p.root]).packs.some((pack) => pack.id === 'fixture-api2')).toBe(true);
+    expect(p.installed).toEqual(['fixture-api2']);
   });
 
   it('requires a selected pack and cleans staged files when dismissed with Escape', async () => {
@@ -127,7 +122,7 @@ describe('figure import confirmation', () => {
   });
 
   it('provides the replacement and uninstall prompts in every app language', async () => {
-    const keys = ['import.replaceTitle', 'import.replaceText', 'import.replace', ...['label', 'title', 'lead', 'go', 'failed', 'done'].map((k) => `remove.${k}`)];
+    const keys = ['import.replaceTitle', 'import.replaceText', 'import.replace', ...['title', 'lead', 'go', 'failed'].map((k) => `remove.${k}`)];
     for (const language of LANGUAGES) {
       const { default: text } = await import(`../packages/cortico-world-desktop-pet/web/i18n/${language}.js`);
       for (const key of keys) expect(text[key], `${language}: ${key}`).toEqual(expect.any(String));

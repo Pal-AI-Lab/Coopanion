@@ -6,7 +6,7 @@ import { LANGUAGES, type Language } from 'cortico/core/language.ts';
 import type { DesktopPetWorld, PetDialog, PetDialogAnswer } from 'cortico-world-desktop-pet';
 import { runGuide } from '../core/guide.ts';
 import { coreText } from '../core/i18n/index.ts';
-import { PERSONAS, applyPersona, personaFile } from '../core/seed.ts';
+import { PERSONAS, applyPersona, personaFile } from 'cortico-bot-coo';
 
 /** A pet that answers each bubble from `answers` (then closes), the app language the config API sets, and the statistics sent. */
 function setup(start: Language, answers: PetDialogAnswer[], done = false, whale = true) {

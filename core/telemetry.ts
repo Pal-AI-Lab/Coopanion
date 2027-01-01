@@ -22,7 +22,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, release, totalmem } from 'node:os';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { asRecord, field, isRecord, readState, writeState } from './state-file.ts';
+import { asRecord, field, isRecord, readState, writeState } from 'cortico-world-desktop-pet/state-file.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 
 const TELEMETRY_URL = 'https://survey.palailab.org/v1/report';

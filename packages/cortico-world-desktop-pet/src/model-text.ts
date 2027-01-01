@@ -76,6 +76,7 @@ const zh = {
   reasonUnknown: '原因不明',
   figureNow: (body: string) => `[figure] 你现在的样子:${body}。`,
   figureNote: (note: string) => `[figure] ${note}`,
+  figureNotOn: (name: string) => `${name}还没有换上。`,
   lookNow: (body: string) => `你现在的样子:${body}。`,
   /** The body as the prompt and the figure events describe it: name, looks, picked options. */
   body: (name: string, about: string, picks: string[]) => `${name},${about}${picks.length ? `(${picks.join(',')})` : ''}`,
@@ -229,6 +230,7 @@ const en: typeof zh = {
   reasonUnknown: 'reason unknown',
   figureNow: (body) => `[figure] You now look like this: ${body}.`,
   figureNote: (note) => `[figure] ${note}`,
+  figureNotOn: (name) => `${name} is not on screen yet.`,
   lookNow: (body) => `You now look like this: ${body}.`,
   body: (name, about, picks) => `${name}, ${about}${picks.length ? ` (${picks.join(', ')})` : ''}`,
   pick: (axis, option) => `${axis}: ${option}`,

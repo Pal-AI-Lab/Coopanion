@@ -45,13 +45,14 @@ describe('frame motion', () => {
   it('grows from the old size to the new one, steady below full motion and not at all at low', () => {
     const grown = (level, was, opts) => {
       const win = at(level), el = win.document.createElement('div'), calls = [];
-      Object.defineProperties(el, { offsetWidth: { value: 120 }, offsetHeight: { value: 38 } });
+      Object.defineProperties(el, { offsetWidth: { value: 120 }, offsetHeight: { value: 38 }, offsetTop: { value: 12 } });
       el.animate = (frames, o) => { calls.push([frames, o]); return {}; };
       return [growFrom(el, was, opts), calls];
     };
     expect(grown('high', { w: 38, h: 38 }, { duration: 200 })[1]).toEqual([[[{ width: '38px' }, { width: '120px' }], { duration: 200, easing: 'ease' }]]);
     expect(grown('medium', { h: 10 }, { duration: 320, easing: 'cubic-bezier(.3,1.1,.5,1)', overshoots: true })[1][0][1].easing).toBe('cubic-bezier(.2,.7,.3,1)');
     expect(grown('high', { h: 10 }, { duration: 320, easing: 'cubic-bezier(.3,1.1,.5,1)', overshoots: true })[1][0][1].easing).toBe('cubic-bezier(.3,1.1,.5,1)');
+    expect(grown('high', { h: 38, top: 30 }, { duration: 200 })[1][0][0]).toEqual([{ top: '30px' }, { top: '12px' }]);
     expect(grown('low', { w: 38 }, { duration: 200 })).toEqual([undefined, []]);
     expect(grown('high', { w: 120, h: 38 }, { duration: 200 })).toEqual([undefined, []]);
   });

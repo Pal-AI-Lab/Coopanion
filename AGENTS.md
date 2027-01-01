@@ -25,15 +25,16 @@ given memory or handed context:
 | Unit | Directory | Commit scope |
 |---|---|---|
 | Electron main process: tray, settings window, Core child process, updater | `app/` | `app` |
-| Core child process entry: assembly, seed files, the `coopanion` World, telemetry | `core/` | `core` |
+| Core child process entry: assembly, seed files, telemetry | `core/` | `core` |
 | Settings window: Coopanion's own front end over the WebUI HTTP API | `console/` | `console` |
-| Desktop pet World, computer use included (`src/cua/`) | `packages/cortico-world-desktop-pet/` | `desktop-pet` |
+| Desktop pet World, with computer use (`src/cua/`), the app's notices to Coo (`src/notice.ts`) and Coo's alarms (`src/alarms.ts`) | `packages/cortico-world-desktop-pet/` | `desktop-pet` |
 | Model provider | `packages/cortico-provider-coo/` | `provider-coo` |
+| Coo's bot: its Persona, defaults and the self-descriptions it starts from | `packages/cortico-bot-coo/` | `bot-coo` |
 | Build, staging and packing | `scripts/`, `installer/`, `electron-builder.yml` | `scripts`, `installer` |
 | Telemetry service | `telemetry-server/` | `telemetry-server` |
 | Cortico | `vendor/cortico` (submodule) | `vendor` for a submodule bump |
 
-The World and provider packages are Cortico extensions: their tools, events, config keys, types
+The World, provider and bot packages are Cortico extensions: their tools, events, config keys, types
 and verbs follow vendor/cortico/AGENTS.md section 2. Chinese UI text keeps Core, Persona, Memory
 and World as proper nouns, calls an extension 扩展, and calls a config value 配置. 参数 is reserved
 for a tool call's arguments. The pet is Coo in UI text; code comments write "bot" when a referent
@@ -58,8 +59,8 @@ is unavoidable.
    people read lives in the `strings*.ts` and `i18n/` files. Text only Coo reads (tool
    descriptions, event labels, the Persona's own lines) is written in English alone. Text
    people also read exists in all eleven languages and changes in all of them in the same
-   commit: UI text, and the personas in `core/seed/persona/`. Environment prompts, events and
-   release notes exist in Chinese and English.
+   commit: UI text, and the personas in `packages/cortico-bot-coo/seed/persona/`. Environment
+   prompts, events and release notes exist in Chinese and English.
 5. **Third-party material is never committed**: character art, reference images, audio, model
    weights. A precedent is not a permission.
 6. **Interface motion goes through the motion levels.** A new animation in the settings window or

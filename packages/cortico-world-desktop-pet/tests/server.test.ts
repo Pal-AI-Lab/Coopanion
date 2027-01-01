@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
-import type { FigurePack } from '../src/packs.ts';
+import { figurePacks, type FigurePack } from '../src/packs.ts';
 import { PetServer, type PageMessage, type PetServerOptions } from '../src/server.ts';
 
 const WEB_DIR = fileURLToPath(new URL('../web/', import.meta.url));
@@ -181,6 +181,30 @@ describe('OBS overlay', () => {
 });
 
 describe('installed pack files', () => {
+  it('scans the packs once for a listing, the frame and every file of a pack; a pack put in, moved or taken out by hand is still found', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'pet-packs-'));
+    const put = (folder: string, id: string) => {
+      cpSync(new URL('./fixtures/api2-pack/', import.meta.url), join(root, folder), { recursive: true });
+      const file = join(root, folder, 'figure.json');
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), id }));
+    };
+    put('one', 'one');
+    let scans = 0;
+    const server = await serve({ on: false }, { packs: () => { scans++; return figurePacks([root]).packs; } });
+    const status = async (path: string) => (await fetch(server.origin + path)).status;
+    expect(await status('/api/figures')).toBe(200);
+    expect(await status('/figure-frame?pack=one')).toBe(200);
+    for (const file of ['figure.js', 'model.json', 'thumb.png']) expect(await status(`/packs/one/${file}`)).toBe(200);
+    expect(scans).toBe(1);
+
+    put('two', 'two');
+    expect(await status('/packs/two/figure.js')).toBe(200);
+    renameSync(join(root, 'one'), join(root, 'renamed'));
+    expect(await status('/packs/one/figure.js')).toBe(200);
+    rmSync(join(root, 'renamed'), { recursive: true });
+    expect(await status('/packs/one/figure.js')).toBe(404);
+  });
+
   it('a pack page opened on its own is sandboxed, and its script is still served as a script', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pet-pack-'));
     writeFileSync(join(dir, 'page.html'), '<script>fetch("/api/state")</script>');

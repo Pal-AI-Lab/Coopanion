@@ -45,6 +45,8 @@ const zh = {
   computer: '操作电脑',
   steps: (n: number) => `${n} 步`,
   things: (n: number) => `完成了 ${n} 项操作`,
+  runs: (n: number) => `连续 ${n} 个动作`,
+  runsMine: (n: number) => `你连续做出了 ${n} 个动作`,
   seconds: (s: number) => `${s} 秒`,
   imagesUnseen: (bot: string) => `现在的模型看不到图片，${bot} 只会知道你发了几张图。`,
   touch: (t: Touch, b: string): string => {
@@ -58,7 +60,7 @@ const zh = {
     }
   },
   /** A figure switch (`figure`), a dress switch (`dress`), or a figure that did not load. */
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你将 ${b} 更换为「${name}」` : kind === 'dress' ? `你为 ${b} 更换了装扮` : `「${name}」显示失败，已切换为 Coo`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你将 ${b} 更换为「${name}」` : kind === 'dress' ? `你为 ${b} 更换了装扮` : `「${name}」显示失败`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}：${reason}`,
 };
@@ -98,6 +100,8 @@ export const en: typeof zh = {
   computer: 'Using the computer',
   steps: (n: number) => `${n} step${n === 1 ? '' : 's'}`,
   things: (n: number) => `${n} step${n === 1 ? '' : 's'} done`,
+  runs: (n: number) => `${n} actions in a row`,
+  runsMine: (n: number) => `You did ${n} actions in a row`,
   seconds: (s: number) => `${s} s`,
   imagesUnseen: (bot: string) => `The current model cannot see images; ${bot} only learns how many you sent.`,
   touch: (t: Touch, b: string): string => {
@@ -110,7 +114,7 @@ export const en: typeof zh = {
       default: return `${b} hit the ground hard and was knocked out for a bit`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `You changed ${b} to ${name}` : kind === 'dress' ? `You changed ${b}'s outfit` : `${name} failed to show; switched to Coo`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `You changed ${b} to ${name}` : kind === 'dress' ? `You changed ${b}'s outfit` : `${name} failed to show`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };

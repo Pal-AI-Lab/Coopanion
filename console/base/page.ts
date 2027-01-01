@@ -5,6 +5,7 @@
  * card in place of the page.
  */
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
+import type { Route } from './router.ts';
 import type { ConsoleIconName } from './ui/icons.ts';
 
 /** What a page registers its timers, observers and cleanups with. */
@@ -23,7 +24,12 @@ export interface PageContext {
   readonly signal: AbortSignal;
   readonly ui: WebUi;
   readonly router: {
-    navigate(segments: readonly string[]): void;
+    /** Where the window is now; a page is not mounted anew when only what follows its first segment changes. */
+    readonly route: Route;
+    onChange(cb: (route: Route) => void): Disposable;
+    navigate(segments: readonly string[], query?: Record<string, string>): void;
+    /** `navigate` without a history entry of its own. */
+    replace(segments: readonly string[], query?: Record<string, string>): void;
     /** While `guard` returns a sentence, leaving the page asks first; disposed with the page. */
     addLeaveGuard(guard: () => string | null): Disposable;
   };

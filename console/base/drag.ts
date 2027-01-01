@@ -6,7 +6,9 @@
  * losing focus cancels; a drag the page is left in the middle of just ends, so the pointer shows again. The list
  * decides where things land and what a drop means.
  */
-import { dragItems, moveGap as moveGapAlong, settledBox as settled } from 'cortico-world-desktop-pet/web/drag.js';
+import { dragItems, settledBox as settled } from 'cortico-world-desktop-pet/web/drag.js';
+
+export { moveGap } from 'cortico-world-desktop-pet/web/drag.js';
 
 export interface DragListOptions {
   /** The element a press on `target` lifts, or null when this press does not drag (a control, a filtered view). */
@@ -28,15 +30,10 @@ export interface DragListOptions {
 }
 
 export function dragList(root: HTMLElement, opts: DragListOptions, signal: AbortSignal): void {
-  dragItems(root, { ...opts, axis: 'y' }, signal);
+  dragItems(root, opts, signal);
 }
 
 /** An element's box without the slide it may be in the middle of, so a drop target does not chase the animation. */
 export function settledBox(el: HTMLElement): { top: number; bottom: number; height: number } {
   return settled(el);
-}
-
-/** Moves the dragged element's empty place to `next` in `parent`; the `moving` elements it passes slide aside. */
-export function moveGap(gap: HTMLElement, parent: HTMLElement, next: Element | null, moving: readonly HTMLElement[]): void {
-  moveGapAlong(gap, parent, next, moving, 'y');
 }

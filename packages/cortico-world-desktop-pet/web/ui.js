@@ -66,23 +66,24 @@ export const CONTROL_GAP = 10;
  * Where the controls around the body sit, from `l`, its layout as body-host.js reads it: each side's reach out from
  * where it stands (`left`, `right`; `side.reachLeft`, `side.reachRight`), its side point's height (`y`, followed every
  * frame, so the controls rise and fall with its breath), over its head (`head`) and its box's top (`top`).
- * Taken when `held` is null (the controls were just shown), when the body is picked up, flies or comes down, and when
- * it comes to rest after moving, they otherwise move only as far as the body moves: with where it stands, or with its
- * side point while it is carried or in the air. Breath, a squash, a swinging tail or a sway in place leave them where
- * they are across; a side that comes to reach further (the figure's `extent`) pushes them out at once. `taken` says
- * these were taken anew from controls already shown, which the page glides to their new place.
+ * Taken when `held` is null (the controls were just shown), when another `body` is on screen, when the body is picked
+ * up, flies or comes down, when it starts or stops giving a `y`, and when it comes to rest after moving, they
+ * otherwise move only as far as the body moves: with where it stands, or with its side point while it is carried or in
+ * the air. Breath, a squash, a swinging tail or a sway in place leave them where they are across; a side that comes to
+ * reach further (the figure's `extent`) pushes them out at once. `taken` says these were taken anew from controls
+ * already shown, which the page glides to their new place.
  */
-export function holdControls(held, l) {
+export function holdControls(held, l, body = null) {
   const { box, side } = l, carried = l.mode === 'drag' || l.mode === 'air';
-  const at = carried ? { x: side.x, y: side.y } : { x: l.x, y: l.y ?? 0 };
+  const at = carried ? { x: side.x, y: side.y } : { x: l.x, y: l.y ?? null };
   const moving = !!l.moving, left = at.x - side.reachLeft - CONTROL_GAP, right = at.x + side.reachRight + CONTROL_GAP;
-  if (!held || held.carried !== carried || (held.moving && !moving)) {
+  if (!held || held.body !== body || held.carried !== carried || (held.at.y === null) !== (at.y === null) || (held.moving && !moving)) {
     const head = l.head ?? { x: box.x + box.w / 2, y: box.y };
-    return { carried, moving, taken: !!held, at, left, right, y: side.y, top: box.y, head };
+    return { body, carried, moving, taken: !!held, at, left, right, y: side.y, top: box.y, head };
   }
-  const dx = at.x - held.at.x, dy = at.y - held.at.y;
+  const dx = at.x - held.at.x, dy = at.y === null ? 0 : at.y - held.at.y;
   return {
-    carried, moving, taken: false, at, y: side.y, top: held.top + dy, head: { x: held.head.x + dx, y: held.head.y + dy },
+    body, carried, moving, taken: false, at, y: side.y, top: held.top + dy, head: { x: held.head.x + dx, y: held.head.y + dy },
     left: Math.min(held.left + dx, left), right: Math.max(held.right + dx, right),
   };
 }
@@ -239,7 +240,18 @@ export const ICONS = {
   /** A five-pointed star: save the look worn as a new one. */
   addLook: icon('<path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/>'),
   /** A floppy disk: save the changes to the look picked. */
-  saveLook: icon('<path d="M5 3.5h11l3 3V20.5H5z"/><path d="M8.5 3.5v5h6v-5M8 20.5v-6.5h8v6.5"/>'),
+  saveLook: icon('<path d="M6 4h9.6L20 8.4V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M8 4v4.6h6.6V4M7.4 20v-6.6h9.2V20"/>'),
+  undo: icon('<path d="M9 14.5 4 9.5l5-5"/><path d="M4 9.5h9.5a6 6 0 0 1 0 12H11"/>'),
+  redo: icon('<path d="m15 14.5 5-5-5-5"/><path d="M20 9.5h-9.5a6 6 0 0 0 0 12H13"/>'),
+  // two arrows crossing over
+  shuffle: icon('<path d="M3 7h2.6c1.3 0 2.5.6 3.2 1.7l4.4 6.6c.7 1.1 1.9 1.7 3.2 1.7H20.5M3 17h2.6c1.3 0 2.5-.6 3.2-1.7l.5-.8M12.7 9.5l.5-.8c.7-1.1 1.9-1.7 3.2-1.7h4.1"/><path d="m17.8 4.2 2.8 2.8-2.8 2.8M17.8 14.2l2.8 2.8-2.8 2.8"/>'),
+  close: icon('<path d="M18 6 6 18M6 6l12 12"/>'),
+  // a part left empty
+  nothing: icon('<circle cx="12" cy="12" r="8.5"/><path d="m6 18 12-12"/>'),
+  back: icon('<path d="m15 18-6-6 6-6"/>'),
+  forward: icon('<path d="m9 18 6-6-6-6"/>'),
+  check: icon('<path d="m5.5 12.5 4.3 4.3 8.7-9.3"/>'),
+  info: icon('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8h.01"/>'),
   trash: icon('<path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6"/>'),
 };
 /** Sets `theme` ('dark' | 'light') on the page; `button`, when given, shows the mode a click switches to. */
@@ -248,7 +260,7 @@ export function applyTheme(theme, button) {
   if (button) themeButton(theme, button);
 }
 /** Draws `button` as the switch away from `theme`, without changing the page's theme. */
-export function themeButton(theme, button) {
+function themeButton(theme, button) {
   const toLight = theme === 'dark';
   button.innerHTML = toLight ? ICONS.sun : ICONS.moon;
   button.title = t(toLight ? 'theme.toLight' : 'theme.toDark');

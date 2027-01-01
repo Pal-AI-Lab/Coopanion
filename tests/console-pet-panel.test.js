@@ -34,6 +34,8 @@ it('keeps window action errors at the control and read errors with the preserved
   });
   const msg = root.querySelector('.read-feedback');
   await vi.waitFor(() => expect(root.textContent).toContain(t.connected));
+  // the console's green (console/styles.css .navdot.on)
+  expect([...root.querySelectorAll('.navdot')].map((dot) => dot.className)).toEqual(['navdot on', 'navdot on']);
 
   const close = [...root.querySelectorAll('button')].find((el) => el.textContent === t.closeWindow);
   Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 600 });
@@ -70,7 +72,7 @@ describe('the dressing page in the panel', () => {
       own: (d) => d,
       stream: () => ({ dispose() {}, send() {}, open: false }),
     });
-    const frame = root.querySelector('.pet-dressframe iframe');
+    const frame = root.querySelector('iframe.pet-dressframe');
     await vi.waitFor(() => expect(frame.dataset.origin).toBe(ORIGIN));
     const answers = [];
     vi.spyOn(frame.contentWindow, 'postMessage').mockImplementation((message, origin) => answers.push({ message, origin }));
@@ -87,6 +89,18 @@ describe('the dressing page in the panel', () => {
     document.querySelector('[data-action=forget]').click();
     expect(title()).toBeUndefined();
     expect(answers).toEqual([{ message: { type: 'companion:dialog-action', id: 7, result: { action: 'forget', selected: [] } }, origin: ORIGIN }]);
+  });
+
+  it('lends the page the window\'s colours, again when they change', async () => {
+    const root = document.documentElement;
+    root.style.cssText = '--accent:#00a870; --sheet:#ffffff; --ink:#111111';
+    const { answers } = await mountDressing();
+    root.dataset.colorMode = 'dark';
+    root.style.setProperty('--sheet', '#1c1d1c');
+    await vi.waitFor(() => expect(answers.at(-1)?.message).toMatchObject({ type: 'companion:appearance', mode: 'dark', accent: '#00a870', colours: { surface: '#1c1d1c', text: '#111111' } }));
+    expect(answers.at(-1).origin).toBe(ORIGIN);
+    delete root.dataset.colorMode;
+    root.removeAttribute('style');
   });
 
   it('closes when the page says so', async () => {

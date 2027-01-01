@@ -1,0 +1,19 @@
+/* The ChatGPT account section: one frame in every state, the same size, a circle, two lines and a button. */
+.coo-account{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--line,#e3e4e3);border-radius:10px;background:#fff}
+:root[data-color-mode="dark"] .coo-account{background:var(--sheet-2,#2a2b2a)}
+.coo-account-avatar{flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--accent,#00a870);background:color-mix(in srgb,var(--accent,#00a870) 14%,transparent)}
+.coo-account-avatar>img{width:100%;height:100%;object-fit:cover;display:block}
+.coo-account.signed-out .coo-account-avatar{color:var(--ink-dim,var(--muted));background:color-mix(in srgb,var(--ink-dim,#888) 12%,transparent)}
+/* room for both lines in every state, so the frame keeps its size when a line is empty */
+.coo-account-info{flex:1;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;height:calc(14px * 1.4 + 2px + 12px * 1.5)}
+.coo-account-head{display:flex;align-items:baseline;gap:8px;min-width:0;height:calc(14px * 1.4);line-height:1.4}
+.coo-account-name{flex:0 1 auto;font-size:14px;line-height:1.4;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coo-account.signed-out .coo-account-name{color:var(--ink-soft,var(--ink))}
+.coo-account-email{flex:0 10 auto;font-size:12.5px;color:var(--ink-dim,var(--muted));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coo-account-email:empty{display:none}
+.coo-account-sub{font-size:12px;line-height:1.5;color:var(--ink-dim,var(--muted));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coo-account-sub:empty{display:none}
+.coo-account-sub[data-kind="busy"]{color:var(--ok,var(--accent))}
+.coo-account-sub[data-kind="bad"]{color:var(--danger)}
+.coo-account>button{flex:none}
+.coo-account>button[hidden]{display:none}

@@ -35,8 +35,6 @@ const de: Translation<CoreText> = {
 
   quit: 'App beenden',
 
-  noticeLabel: 'App-Benachrichtigungen',
-
   status: {
     read: 'Liest', browse: 'Stöbert', memory: 'Gedächtnis', find: 'Sucht', search: 'Durchsucht', write: 'Schreibt', edit: 'Bearbeitet', append: 'Ergänzt',
     delete: 'Löscht', moveFile: 'Verschiebt', save: 'Speichert', screen: 'Schaut auf den Bildschirm', windows: 'Schaut auf die offenen Fenster', rightClick: 'Rechtsklickt', doubleClick: 'Doppelklickt', click: 'Klickt',

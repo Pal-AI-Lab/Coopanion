@@ -69,28 +69,39 @@ Coo Pet Provider:[Cortico](https://github.com/Pal-AI-Lab/Cortico) 的一个 prov
   (密钥存在该端点 `.env` 的 `Vendor.secret` 下,模型按传入的名字,留空用默认)、测试,通过后设为当前端点并恢复运行;
   已有端点留空 Key 时沿用存着的。Coopanion 的桌面引导和「开始」页都用它。
 
-## ChatGPT 套餐(`chatgpt` 模块)
+## ChatGPT 套餐
 
-`src/chatgpt/` 是同包的第二个 provider 模块(`kind: "chatgpt"`,`CHATGPT_PROVIDER`):用 ChatGPT 账号登录(OpenAI 的
+端点的 `baseUrl` 是 `https://chatgpt-plan.invalid` 时,它是 ChatGPT 套餐的端点,由 `src/chatgpt/`(`chatgptPlan`)接手:用 ChatGPT 账号登录(OpenAI 的
 [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/sign-in),开源应用的做法),请求计入该账号的
-ChatGPT 套餐。表里的 `CHATGPT`(`vendors.ts`)给界面列出它,模型、思考档位、上下文窗口沿用 OpenAI 那行;它不在 `VENDORS` 里,
-因为接口地址和 OpenAI 相同,`locate` 只按地址认。
+ChatGPT 套餐。这类端点没有 Key 和协议选项,登录了才可用,不计价。表里的 `CHATGPT`(`vendors.ts`)给界面列出它,模型、思考档位、
+上下文窗口沿用 OpenAI 那行;它不在 `VENDORS`(填 Key 的服务)里,`locate` 另外认它的地址。这个地址只标明端点是套餐的:`.invalid` 是保留的顶级域(RFC 2606),不会有真服务，也不向它发请求。
+套餐的请求发往 OpenAI 的接口,和填 Key 的 `openai` 端点是同一个地址,所以两者靠 `baseUrl` 区分。
 
 - **登录**(`auth.ts`):授权码 + PKCE(S256),系统浏览器打开授权页,回调在 `127.0.0.1` 上系统分配的端口;第一次用
   `client_id=dynamic_agent_client`、`agent_name_hint=Coopanion` 和端点自己的 `ext_agent_host_id` 注册,回调带回签发的 client id,
   之后的登录和刷新都用它。ID token 按签发方公布的密钥验签,并核对 issuer、audience、过期时间和 nonce;授予的 scope 里要有
   `chatgpt.tokens.use.direct`。
-- **存放**:都在端点目录的 `.env`,和别家的 API Key 同处,每项一行 `CHATGPT_*`(host id、client id、账号、邮箱、access token、过期时间、
-  refresh token、scope),整份写临时文件再替换。access token 剩不到 5 分钟或接口回 401/403 时刷新,同一目录的刷新排队共用一次;
+- **存放**:都在端点目录的 `account.env`,每项一行 `CHATGPT_*`(host id、client id、账号、邮箱、access token、过期时间、
+  refresh token、scope),整份写临时文件再替换。不放 `.env`:Cortico 给端点算的版本号包含 `.env`,登录、退出和每次刷新都改令牌,
+  会让设置页下一次保存被当成冲突。旧版本写在 `.env` 里的 `CHATGPT_*` 行在应用启动时(没赶上的话第一次读账号时)搬到 `account.env`;
+  装回旧版本又登录过的,搬过来的覆盖原来的。access token 剩不到 5 分钟或接口回 401/403 时刷新,同一目录的刷新排队共用一次;
   每次刷新换新的 refresh token,写盘后才交出新的 access token。refresh token 不再被接受时删掉令牌,client id 与 host id 保留。
-- **请求**(`client.ts`):令牌只发往 `https://api.openai.com/v1`,端点配置里的地址也被固定成它。`POST <该地址>/responses`,始终 `stream: true`、`store: false`、整段上下文重放;system 文本进 `instructions`;
+- **请求**(`client.ts`):令牌只发往 `https://api.openai.com/v1`;端点配置里的地址固定为 `https://chatgpt-plan.invalid`。`POST https://api.openai.com/v1/responses`,始终 `stream: true`、`store: false`、整段上下文重放;system 文本进 `instructions`;
   去掉该路由不收的参数(`max_output_tokens`、`temperature`、`top_p`、`service_tier`、`metadata`、`truncation`、`user` 等);
-  function / custom 工具放进一个 namespace(`app`),重放的调用带上它的名字。模型表是 `GET <baseUrl>/models` 里 `visibility: "list"` 的那些,按服务给的顺序。套餐流额外的 `response.metadata` 不进入标准事件解析器。
+  function / custom 工具放进一个 namespace(`app`),重放的调用带上它的名字。模型表是 `GET https://api.openai.com/v1/models` 里 `visibility: "list"` 的那些,按服务给的顺序。套餐流额外的 `response.metadata` 不进入标准事件解析器。
 - **用量上限**:`subscription_sharing_usage_limit_exceeded`(HTTP 429 或流里的 `response.failed`)留在客户端里处理:日志单独记一条,
   5 分钟不发请求，之后重发，上限持续多久就这样等多久;对 Core 来说只是一个慢请求，不算失败，不进连续失败的计数。新事件抢占时等待结束。
   已经流出输出的请求和诊断请求(控制台的测试连接)仍以这个 429 失败;Coopanion 的失败气泡不算它。
-- **WebUI 面板方法**:页 `llm:chatgpt` 的面板 `chatgpt`,参数是端点名:`signIn` 回授权 URL,由调用方送到系统浏览器;`state` 报登录进度,
-  登录完成后带上套餐的模型名;`signOut` 等进行中的刷新写完，删掉令牌并撤销 refresh token。回调每次登录只接受一次。`connect.ts` 的 `connectChatGPT` 建端点、登录、选模型、测试并设为当前端点。
+- **WebUI 面板方法**:页 `llm:coo` 的面板 `chatgpt`,参数是 ChatGPT 套餐端点的名字:`signIn` 回授权 URL,由调用方送到系统浏览器;`state` 报登录进度,
+  登录完成后带上套餐的模型名,端点的模型不在套餐里时换成套餐的第一个(`chosen`);`signOut` 等进行中的刷新写完，删掉令牌并撤销 refresh token。
+  从没保存过的端点(`saved` 为 false)不能登录;编辑页有未保存改动时带 `editing`。回调每次登录只接受一次。删除端点时先注销(`onDelete`)。
+  别的端点的 `state` 是 null。`connect.ts` 的 `connectChatGPT` 建端点、登录、测试并设为当前端点。
+- **编辑页**:`layout` 只有一份，协议和账号面板放进「连接」,温度、最大输出、上下文上限和密钥变量名放进「高级设置」。
+  Coopanion 的编辑页按 `connect.ts` 的 `inEditor` 画每个端点用得上的条目:ChatGPT 套餐的端点是账号、模型、思考和接受图片，别的端点没有账号。
+  普通 Cortico 的 WebUI 照 `layout` 全画，套餐端点上的地址、Key 和报价不起作用。账号区是本包的浏览器面板 `src/webui/client.ts`,
+  `pnpm run build` 打成 `dist/webui.js` 和 `dist/webui.css`(`cortico.webUiClient` / `webUiStyle`),只用框架的类型。登录、状态、注销都作用在端点目录的账号上，编辑页里有没保存的改动也一样;
+  从没保存过的端点点登录时先通过 `saveConnection` 保存，保存后重挂的面板接着登录。登录选出套餐模型时，表单没有别的未保存改动就直接保存，
+  有的话模型只填进表单，跟着其余改动一起保存。
 
 端点配置示例(`<CORTICO_HOME>/providers/qwen/config.json`,密钥在同目录 `.env` 的 `QWEN_API_KEY`):
 

@@ -7,10 +7,12 @@
  *    Cortico's own `buildWeb` builds its WebUI and the panel bundles of the Persona and the
  *    built-in Worlds, which the settings window loads through the manifest; its stylesheet is built
  *    with Tailwind;
- * 2. the desktop pet World's panel bundle, which the settings window loads the same way;
- * 3. `build/panels/coopanion/`: the coopanion World's panel bundle (`core/webui/client.ts`), loaded the same way;
- * 4. `build/console/`: the settings window (`console/index.ts`, `console/index.html`), which the
- *    Electron main process serves under `/coopanion/` on Core's origin.
+ * 2. the desktop pet World's panel bundle and Coo Pet Provider's ChatGPT account panel, each built by
+ *    its package into its `dist/`, which the settings window loads the same way;
+ * 3. `build/console/`: the settings window (`console/index.ts`, `console/index.html`), which the
+ *    Electron main process serves under `/coopanion/` on Core's origin;
+ * 4. `build/builtin-packages/`: the tarballs the Core installs the built-in extension packages from
+ *    (`builtin-payload.ts`), packed after the panels are built.
  *
  * Run: `pnpm run build:cortico`. Idempotent; the previous output is replaced.
  */
@@ -18,6 +20,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildBuiltinPayload } from './builtin-payload.ts';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const VENDOR = join(ROOT, 'vendor', 'cortico');
@@ -73,23 +76,12 @@ if (css.status !== 0) process.exit(css.status ?? 1);
 rmSync(entry);
 
 const pet = join(ROOT, 'packages', 'cortico-world-desktop-pet');
-const panel = spawnSync(process.execPath, [join(pet, 'scripts', 'build-webui.mjs')], { cwd: pet, stdio: 'inherit' });
-if (panel.status !== 0) process.exit(panel.status ?? 1);
+for (const dir of [pet, join(ROOT, 'packages', 'cortico-provider-coo')]) {
+  const panel = spawnSync(process.execPath, [join(dir, 'scripts', 'build-webui.mjs')], { cwd: dir, stdio: 'inherit' });
+  if (panel.status !== 0) process.exit(panel.status ?? 1);
+}
 
 const esbuild = await import('esbuild');
-const PANELS_OUT = join(ROOT, 'build', 'panels', 'coopanion');
-rmSync(PANELS_OUT, { recursive: true, force: true });
-await esbuild.build({
-  entryPoints: [{ in: join(ROOT, 'core', 'webui', 'client.ts'), out: 'webui' }],
-  outdir: PANELS_OUT,
-  bundle: true,
-  format: 'esm',
-  target: 'es2022',
-  platform: 'browser',
-  minify: true,
-  sourcemap: true,
-  logLevel: 'warning',
-});
 
 // the settings window: one ES module bundle (the CSS it imports becomes index.css), its stylesheet, the page.
 // The version and the build's channel (COOPANION_CHANNEL as scripts/pack.ts writes it into the app, github
@@ -122,7 +114,7 @@ cpSync(join(WINDOW, 'index.html'), join(WINDOW_OUT, 'index.html'));
 const slash = (path: string) => relative(WINDOW_OUT, path).split(sep).join('/');
 const windowEntry = join(WINDOW_OUT, 'tailwind.entry.css');
 writeFileSync(windowEntry, [
-  ...['styles.css', 'features/home/home.css', 'features/chat/chat.css', 'companion.css'].map((f) => `@import "${slash(join(WINDOW, f))}";`),
+  ...['styles.css', 'features/home/home.css', 'features/chat/chat.css', 'features/dress/dress.css', 'companion.css'].map((f) => `@import "${slash(join(WINDOW, f))}";`),
   `@source "${slash(WINDOW)}";`,
   `@source "${slash(join(pet, 'src', 'webui'))}";`,
   '',
@@ -130,5 +122,7 @@ writeFileSync(windowEntry, [
 const windowCss = spawnSync(process.execPath, [cli, '-i', windowEntry, '-o', join(WINDOW_OUT, 'styles.css'), '--minify'], { cwd: WINDOW_OUT, stdio: 'inherit' });
 if (windowCss.status !== 0) process.exit(windowCss.status ?? 1);
 rmSync(windowEntry);
+
+await buildBuiltinPayload(ROOT, join(ROOT, 'build', 'builtin-packages'));
 
 console.log(`stage done in ${((Date.now() - t0) / 1000).toFixed(1)} s → ${relative(ROOT, OUT)}, ${relative(ROOT, WINDOW_OUT)}`);

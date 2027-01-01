@@ -42,6 +42,8 @@ export const S: Partial<typeof en> = {
   computer: 'Работа с компьютером',
   steps: (n: number) => `${n} ${plural(n, 'шаг', 'шага', 'шагов')}`,
   things: (n: number) => `${plural(n, 'Выполнен', 'Выполнено', 'Выполнено')} ${n} ${plural(n, 'шаг', 'шага', 'шагов')}`,
+  runs: (n: number) => `${n} ${plural(n, 'действие', 'действия', 'действий')} подряд`,
+  runsMine: (n: number) => `Вы сделали ${n} ${plural(n, 'действие', 'действия', 'действий')} подряд`,
   seconds: (s: number) => `${s} с`,
   imagesUnseen: (bot: string) => `Текущая модель не видит изображения; ${bot} узнает только, сколько вы их отправили.`,
   touch: (t: Touch, b: string): string => {
@@ -54,7 +56,7 @@ export const S: Partial<typeof en> = {
       default: return `Сильный удар о землю, ${b} ненадолго в отключке`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Вы заменили ${b} на ${name}` : kind === 'dress' ? `Вы сменили наряд ${b}` : `Не удалось показать ${name}; выбран Coo`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Вы заменили ${b} на ${name}` : kind === 'dress' ? `Вы сменили наряд ${b}` : `Не удалось показать ${name}`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };

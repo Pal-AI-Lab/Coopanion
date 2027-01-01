@@ -42,7 +42,12 @@ export interface PetSkin {
   side: string;
   glasses: string;
   neck: string;
+  /** Per accessory slot: `body`, `eye`, a colour's id or `#rrggbb` (web/coo/coo.js). */
   colors: Record<string, { main: string; acc: string }>;
+  /** Coo's body: `palette`, a colour's id or `#rrggbb`. */
+  body?: string;
+  /** The size of Coo's head piece, .5 to 2. */
+  headScale?: number;
 }
 
 /** A look the person saved on the dressing page, to switch back to from there or from the look wheel over the pet. */
@@ -358,7 +363,7 @@ export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
   selfAdjust: 'default',
   selfAdjustCustom: { ...SELF_DEFAULT },
   skin: {
-    figure: 'coo', scheme: 'deepseek', palette: 'mint', head: 'none', side: 'none', glasses: 'none', neck: 'none',
+    figure: 'coo', scheme: 'deepseek', palette: 'mint', head: 'none', side: 'none', glasses: 'none', neck: 'none', body: 'palette', headScale: 1,
     colors: { head: { main: 'body', acc: 'eye' }, side: { main: 'eye', acc: 'eye' }, glasses: { main: 'body', acc: 'eye' }, neck: { main: 'eye', acc: 'eye' } },
   },
   looks: [],

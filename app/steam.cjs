@@ -17,6 +17,16 @@ const { dirname, join, resolve } = require('node:path');
 const INSTALLED = 4;
 const NEEDS_UPDATE = 8;
 
+/**
+ * The Workshop content folder of the Steam library this app runs from. The library's
+ * `steamapps/common/<install dir>/` holds the executable on Windows and Linux, and on macOS the app bundle with the
+ * executable in its `Contents/MacOS/`.
+ */
+function workshopContentDir(appId, execPath, platform) {
+  const installDir = platform === 'darwin' ? join(dirname(execPath), '..', '..', '..') : dirname(execPath);
+  return join(installDir, '..', '..', 'workshop', 'content', String(appId));
+}
+
 /** The folders holding this app's Workshop items, for `packRoots`. */
 function workshopPackRoots(appId, logDir) {
   const roots = new Map();
@@ -24,8 +34,7 @@ function workshopPackRoots(appId, logDir) {
     const full = resolve(dir);
     roots.set(process.platform === 'win32' ? full.toLowerCase() : full, full);
   };
-  // <library>/steamapps/common/<install dir>/<exe>
-  add(join(dirname(process.execPath), '..', '..', 'workshop', 'content', String(appId)));
+  add(workshopContentDir(appId, process.execPath, process.platform));
   let line;
   try {
     const { workshop } = require('steamworks.js').init(appId);
@@ -46,4 +55,4 @@ function workshopPackRoots(appId, logDir) {
   return [...roots.values()];
 }
 
-module.exports = { workshopPackRoots };
+module.exports = { workshopContentDir, workshopPackRoots };

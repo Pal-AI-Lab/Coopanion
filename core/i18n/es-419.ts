@@ -35,8 +35,6 @@ const es419: Translation<CoreText> = {
 
   quit: 'Salir de la app',
 
-  noticeLabel: 'Notificaciones de la app',
-
   status: {
     read: 'Leyendo', browse: 'Revisando', memory: 'memoria', find: 'Localizando', search: 'Buscando', write: 'Escribiendo', edit: 'Editando', append: 'Agregando a',
     delete: 'Borrando', moveFile: 'Moviendo', save: 'Guardando', screen: 'Mirando la pantalla', windows: 'Mirando las ventanas abiertas', rightClick: 'Haciendo clic derecho', doubleClick: 'Haciendo doble clic', click: 'Haciendo clic',

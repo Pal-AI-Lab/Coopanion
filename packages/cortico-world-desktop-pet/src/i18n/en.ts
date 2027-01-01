@@ -197,6 +197,31 @@ const en: PetText = {
     failed: (why: string) => `Could not delete it: ${why}`,
   },
 
+  /** What a figure pack holds: all it tells Coo, and the facts of the package */
+  packInfo: {
+    about: 'Looks and character',
+    words: 'Words',
+    word: (names: string, kind: string, seconds: number, about: string) => `${names} (${kind}, ${seconds} s): ${about}`,
+    motion: 'motion',
+    expression: 'expression',
+    moves: 'Places it can go',
+    parts: 'Body parts',
+    axes: 'Dress-up',
+    named: (name: string, about: string) => `${name}: ${about}`,
+    param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
+    sep: ', ',
+    version: 'Version',
+    format: 'Format version',
+    author: 'Author',
+    license: 'License',
+    noLicense: 'Not stated',
+    credits: 'Credits',
+    sounds: 'Sounds',
+    needs: 'Desktop data it reads',
+    needsWindows: 'Position and size of other windows',
+    needsNothing: 'None',
+  },
+
   /** The bubble in which the pet asks the person's consent to a change of settings: the question, its three buttons, and how each change is said */
   consent: {
     question: (items: string[]) => `Can I ${items.join(', ')}?`,
@@ -240,6 +265,7 @@ const en: PetText = {
     panels: {
       pet: { title: 'Desktop pet', description: 'The window, the dress and the window runtime.' },
       voice: { title: 'Voice input', description: 'Recognition engine, input level and what was heard.' },
+      alarms: { title: 'Alarms', description: 'Alarms Coo has set. Coo is told when you delete one here.' },
     },
     envPrompt: { title: 'Desktop pet environment', description: "Describes the pet's body, tools and input events." },
     vars: {
@@ -347,7 +373,6 @@ const en: PetText = {
     runtime: 'Window runtime',
     install: 'Install',
     dress: 'Dress up',
-    dressHint: 'Changes are saved at once and reach the pet window',
     connected: 'Connected',
     starting: 'Starting',
     cannotOpen: 'Cannot open',
@@ -362,7 +387,6 @@ const en: PetText = {
 
     enable: 'Turn on voice input',
     enabledHint: 'The microphone stays open; speech goes to Coo by the listening mode',
-    enabledHintOnPress: 'The microphone opens while the talk key is held and closes after release',
     disabledHint: 'Off: the microphone stays closed, and the settings below wait',
     engine: 'Recognition engine',
     funasr: 'FunASR (on this computer)',
@@ -372,7 +396,6 @@ const en: PetText = {
     funasrHint: 'SenseVoiceSmall on this computer, for Chinese, English, Japanese, Korean and Cantonese',
     whisperHint: 'Whisper small on this computer, for French, German, Spanish, Portuguese, Italian, Russian and more; the text appears once a sentence ends',
     api: 'Transcription service (OpenAI-compatible)',
-    apiName: 'Transcription service',
     apiHint: 'Each sentence is sent to the service set below; the text appears once a sentence ends',
     apiUrl: 'Address',
     apiModel: 'Model',
@@ -409,8 +432,6 @@ const en: PetText = {
     recordingMax: 'Recording limit',
     recordingMaxHint: 'A batch of speech with a longer recording is sent as text only',
     minutes: 'min',
-    switchOn: 'On',
-    switchOff: 'Off',
     /** How the talk key is pressed, for holding and for switching, by the number of presses. */
     presses: {
       2: { hold: 'Double-press and hold', toggle: 'Double-press to start and again to stop' },
@@ -428,6 +449,26 @@ const en: PetText = {
     level: 'Input level',
     thresholdHint: 'Only sound louder than this line counts as speech; someone else talking as loudly as you is heard too',
     noResults: 'Nothing heard yet',
+    voiceLabel: 'Voice input',
+    sections: { listen: 'Listening', recognize: 'Recognition', recording: 'Recording' },
+  },
+
+  /** The alarms panel */
+  alarms: {
+    setAt: 'Set at',
+    daily: 'Daily',
+    empty: 'Coo has no alarms set.',
+    remove: 'Delete',
+    confirmTitle: (when) => `Delete the alarm at ${when}?`,
+    failed: (msg) => `Could not delete: ${msg}`,
+    loadFailed: (msg) => `Could not load: ${msg}`,
+    search: 'Search notes or times',
+    noMatch: 'No alarm matches.',
+    perPage: 'Per page',
+    shown: (from, to, total) => `${from}–${to} of ${total}`,
+    prevPage: '‹ Previous',
+    nextPage: 'Next ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   /** Why the chat page's message was turned back, and its notices. */

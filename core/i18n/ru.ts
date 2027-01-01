@@ -41,8 +41,6 @@ const ru: Translation<CoreText> = {
 
   quit: 'Выйти из приложения',
 
-  noticeLabel: 'Уведомления приложения',
-
   status: {
     read: 'Читаю', browse: 'Просматриваю', memory: 'память', find: 'Ищу файлы', search: 'Ищу', write: 'Пишу', edit: 'Правлю', append: 'Дописываю',
     delete: 'Удаляю', moveFile: 'Перемещаю', save: 'Сохраняю', screen: 'Смотрю на экран', windows: 'Смотрю открытые окна', rightClick: 'Щёлкаю правой кнопкой', doubleClick: 'Щёлкаю дважды', click: 'Щёлкаю',

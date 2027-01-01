@@ -29,6 +29,7 @@ import { mountWorldExtensionDetails } from '../features/extensions/index.ts';
 import { pageSheet } from '../features/extensions/storefront/sheet.ts';
 import { S as EXTENSIONS } from '../features/extensions/strings.ts';
 import { takeReturn } from '../../base/world-nav.ts';
+import { backButton } from '../../base/ui/back.ts';
 import { icon } from '../../base/ui/icons.ts';
 
 /** 控制台页路由的首段，与框架页路由分开。 */
@@ -638,10 +639,7 @@ export class ConsolePageHost {
     if (purpose) title.appendChild(ui.h('span', 'pagetitle-name', page.label));
     // A World page opened from the World list leads back to it.
     if (back) {
-      const button = ui.h('button', 'pagetitle-back') as HTMLButtonElement; button.type = 'button';
-      button.title = S.backToWorlds; button.setAttribute('aria-label', S.backToWorlds); button.append(icon(this.deps.doc, 'arrow-left'));
-      button.addEventListener('click', () => { this.backFor = null; this.deps.router.navigate(['world']); }, { signal });
-      row.appendChild(button);
+      row.appendChild(backButton(this.deps.doc, signal, S.backToWorlds, () => { this.backFor = null; this.deps.router.navigate(['world']); }));
     }
     if (extensionDetails) {
       const identity = ui.h('div', 'pagetitle-identity');

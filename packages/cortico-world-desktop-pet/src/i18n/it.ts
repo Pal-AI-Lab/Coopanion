@@ -174,6 +174,30 @@ const it: Translation<PetText> = {
     failed: (why: string) => `Eliminazione non riuscita: ${why}`,
   },
 
+  packInfo: {
+    about: 'Aspetto e carattere',
+    words: 'Vocabolario',
+    word: (names: string, kind: string, seconds: number, about: string) => `${names} (${kind}, ${seconds} s): ${about}`,
+    motion: 'movimento',
+    expression: 'espressione',
+    moves: 'Destinazioni',
+    parts: 'Parti del corpo',
+    axes: 'Abbigliamento',
+    named: (name: string, about: string) => `${name}: ${about}`,
+    param: (id: string, min: number, max: number, about: string) => `${id} (${min}–${max}): ${about}`,
+    sep: ', ',
+    version: 'Versione',
+    format: 'Versione del formato',
+    author: 'Autore',
+    license: 'Licenza',
+    noLicense: 'Non indicata',
+    credits: 'Crediti',
+    sounds: 'Suoni',
+    needs: 'Dati del desktop letti',
+    needsWindows: 'Posizione e dimensioni delle altre finestre',
+    needsNothing: 'Nessuno',
+  },
+
   consent: {
     question: (items: string[]) => `Posso ${items.join(', ')}?`,
     choices: ['Sì', 'Sì, sempre', 'No, grazie'] as [yes: string, always: string, no: string],
@@ -211,6 +235,7 @@ const it: Translation<PetText> = {
     panels: {
       pet: { title: 'Animaletto da desktop', description: 'La finestra, il guardaroba e il runtime della finestra.' },
       voice: { title: 'Input vocale', description: 'Motore di riconoscimento, livello di ingresso e cosa è stato sentito.' },
+      alarms: { title: 'Sveglie', description: 'Sveglie che Coo ha impostato. Coo viene avvisato quando ne elimini una qui.' },
     },
     envPrompt: { title: "Ambiente dell'animaletto da desktop", description: "Descrive il corpo dell'animaletto, gli strumenti e gli eventi di input." },
     vars: {
@@ -315,7 +340,6 @@ const it: Translation<PetText> = {
     runtime: 'Runtime della finestra',
     install: 'Installa',
     dress: 'Guardaroba',
-    dressHint: "Le modifiche vengono salvate subito e arrivano alla finestra dell'animaletto",
     connected: 'Connessa',
     starting: 'Avvio',
     cannotOpen: 'Impossibile aprire',
@@ -330,7 +354,6 @@ const it: Translation<PetText> = {
 
     enable: "Attiva l'input vocale",
     enabledHint: 'Il microfono resta aperto; ciò che dici arriva a Coo secondo la modalità di ascolto',
-    enabledHintOnPress: 'Il microfono si apre mentre tieni premuto il tasto per parlare e si chiude quando lo rilasci',
     disabledHint: 'Disattivato: il microfono resta chiuso e le impostazioni qui sotto restano in attesa',
     engine: 'Motore di riconoscimento',
     funasr: 'FunASR (su questo computer)',
@@ -340,7 +363,6 @@ const it: Translation<PetText> = {
     funasrHint: 'SenseVoiceSmall su questo computer, per cinese, inglese, giapponese, coreano e cantonese',
     whisperHint: 'Whisper small su questo computer, per francese, tedesco, spagnolo, portoghese, italiano, russo e altre; il testo appare a frase finita',
     api: 'Servizio di trascrizione (compatibile con OpenAI)',
-    apiName: 'Servizio di trascrizione',
     apiHint: 'Ogni frase va al servizio impostato qui sotto; il testo compare a frase finita',
     apiUrl: 'Indirizzo',
     apiModel: 'Modello',
@@ -377,8 +399,6 @@ const it: Translation<PetText> = {
     recordingMax: 'Limite di registrazione',
     recordingMaxHint: 'Un blocco di parlato con una registrazione più lunga viene inviato solo come testo',
     minutes: 'min',
-    switchOn: 'Attivo',
-    switchOff: 'Disattivo',
     presses: {
       2: { hold: 'Doppia pressione e tieni premuto', toggle: 'Doppia pressione per iniziare, di nuovo per smettere' },
       1: { hold: 'Tieni premuto', toggle: 'Premi per iniziare, premi di nuovo per smettere' },
@@ -395,6 +415,25 @@ const it: Translation<PetText> = {
     level: 'Livello di ingresso',
     thresholdHint: 'Conta come parlato solo il suono più forte di questa linea; se qualcun altro parla forte quanto te, viene riconosciuto anche lui',
     noResults: 'Ancora nessun risultato',
+    voiceLabel: 'Input vocale',
+    sections: { listen: 'Ascolto', recognize: 'Riconoscimento', recording: 'Registrazione' },
+  },
+
+  alarms: {
+    setAt: 'Impostata il',
+    daily: 'Ogni giorno',
+    empty: 'Coo non ha sveglie impostate.',
+    remove: 'Elimina',
+    confirmTitle: (when) => `Eliminare la sveglia delle ${when}?`,
+    failed: (msg) => `Impossibile eliminare: ${msg}`,
+    loadFailed: (msg) => `Impossibile caricare: ${msg}`,
+    search: 'Cerca note o orari',
+    noMatch: 'Nessuna sveglia corrisponde.',
+    perPage: 'Per pagina',
+    shown: (from: number, to: number, total: number) => `${from}–${to} di ${total}`,
+    prevPage: '‹ Precedente',
+    nextPage: 'Successiva ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

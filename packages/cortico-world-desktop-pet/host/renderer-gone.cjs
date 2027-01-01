@@ -10,15 +10,19 @@ function exitCodeText(code) {
  * Each new renderer counts as not loaded until its page finishes loading.
  * @param {Pick<Electron.WebContents, 'on'>} contents
  * @param {{ name: string, log: (line: string) => void }} opts
+ * @returns {() => boolean} whether the renderer has ended, whatever the reason, and no page has finished loading
+ * since. `isCrashed()` stays false after a clean exit, and a message sent then fails all the same.
  */
 function watchRenderer(contents, { name, log }) {
-  let loaded = false;
-  contents.on('did-finish-load', () => { loaded = true; });
+  let loaded = false, gone = false;
+  contents.on('did-finish-load', () => { loaded = true; gone = false; });
   contents.on('render-process-gone', (_e, { reason, exitCode }) => {
     const before = loaded ? '' : '，页面还没加载完';
     log(`${name}的渲染进程退出：${reason}（退出码 ${exitCodeText(exitCode)}）${before}`);
     loaded = false;
+    gone = true;
   });
+  return () => gone;
 }
 
 module.exports = { watchRenderer };

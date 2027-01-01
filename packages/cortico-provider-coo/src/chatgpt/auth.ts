@@ -9,8 +9,12 @@
  * client secret. The ID token is checked against the issuer's published keys, and the plan is usable
  * only when the granted scope includes `chatgpt.tokens.use.direct`.
  *
- * Everything is stored in the endpoint directory's `.env`, where the other services keep their API
- * keys, one `CHATGPT_*` line each, written whole to a temporary file that replaces the old one. The
+ * Everything is stored in the endpoint directory's `account.env` (`ACCOUNT_FILE`), one `CHATGPT_*` line
+ * each, written whole to a temporary file that replaces the old one. Not in its `.env`: Cortico's
+ * revision of an endpoint covers `.env`, where the other services keep their API keys, so tokens that
+ * change on every sign-in and refresh would turn the settings page's next save into a conflict. Tokens an
+ * earlier version wrote to `.env` move to `account.env` as the app starts (`moveAccounts`), or else the
+ * first time the account is read. The
  * access token lasts an hour and is refreshed when less than `REFRESH_MARGIN_MS` of it is left, or
  * once after the API refuses it; each refresh rotates the refresh token, and the new one is written
  * before the access token is handed out. Refreshes of one directory run one at a time (`accountAt`
@@ -18,7 +22,7 @@
  * signs the endpoint out; the registration and the host id stay for the next sign-in.
  */
 import { createHash, createPublicKey, randomBytes, randomUUID, timingSafeEqual, verify, type JsonWebKey } from 'node:crypto';
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join, resolve } from 'node:path';
 import { readTextFile } from 'cortico/core/util.ts';
@@ -55,12 +59,16 @@ export class ChatGPTAuthError extends Error {
   }
 }
 
-/** The `.env` lines, by field. */
+/** The `ACCOUNT_FILE` lines, by field. */
 const KEYS = {
   hostId: 'CHATGPT_HOST_ID',
   clientId: 'CHATGPT_CLIENT_ID',
   subject: 'CHATGPT_SUBJECT',
   email: 'CHATGPT_EMAIL',
+  /** The account's display name from the ID token, URL-encoded (a value is one run of non-space characters). */
+  name: 'CHATGPT_NAME',
+  /** The account's picture from the ID token, an https URL. */
+  picture: 'CHATGPT_PICTURE',
   accessToken: 'CHATGPT_ACCESS_TOKEN',
   /** Epoch milliseconds. */
   expiresAt: 'CHATGPT_EXPIRES_AT',
@@ -73,8 +81,52 @@ export type Stored = Partial<Record<Field, string>>;
 /** What a sign-out and a refused refresh token remove. */
 const TOKENS: readonly Field[] = ['accessToken', 'expiresAt', 'refreshToken', 'scope'];
 
+/** The file of an endpoint directory that holds its account. */
+export const ACCOUNT_FILE = 'account.env';
+
+/** Replaces `file` with `lines`, through a temporary file, readable by the user only. */
+function writeLines(file: string, lines: string[]): void {
+  const temp = `${file}.${randomBytes(6).toString('hex')}.tmp`;
+  writeFileSync(temp, lines.join('\n') + '\n', { mode: 0o600 });
+  renameSync(temp, file);
+}
+
+/**
+ * Moves the `CHATGPT_*` lines an earlier version kept in the directory's `.env` to `ACCOUNT_FILE`. They
+ * replace what `ACCOUNT_FILE` held: lines there were written after it, by an earlier version the app
+ * went back to and signed in with.
+ */
+function moveFromEnv(dir: string): void {
+  const env = join(dir, '.env');
+  if (!existsSync(env)) return;
+  const lines = readTextFile(env).split(/\r?\n/).filter(Boolean);
+  const ours = (line: string) => line.split('=')[0]!.trim().startsWith('CHATGPT_');
+  if (!lines.some(ours)) return;
+  writeLines(join(dir, ACCOUNT_FILE), lines.filter(ours));
+  const rest = lines.filter((line) => !ours(line));
+  if (rest.length) writeLines(env, rest); else rmSync(env, { force: true });
+}
+
+/**
+ * Moves the tokens an earlier version kept in `.env` for every ChatGPT endpoint under `root`. The app
+ * calls it as it starts, before the settings page reads an endpoint's revision: a move after that
+ * would change the revision under the open page and refuse its next save.
+ */
+export function moveAccounts(root: string, isPlan: (entry: { kind?: string; baseUrl?: string }) => boolean): void {
+  if (!existsSync(root)) return;
+  for (const dir of readdirSync(root, { withFileTypes: true })) {
+    if (!dir.isDirectory() || dir.name.startsWith('.')) continue;
+    const path = join(root, dir.name);
+    try {
+      const config = join(path, 'config.json');
+      if (existsSync(config) && isPlan(JSON.parse(readTextFile(config)))) moveFromEnv(path);
+    } catch { /* an endpoint that cannot be read moves the first time its account is read */ }
+  }
+}
+
 export function readStored(dir: string): Stored {
-  const file = join(dir, '.env');
+  moveFromEnv(dir);
+  const file = join(dir, ACCOUNT_FILE);
   const text = existsSync(file) ? readTextFile(file) : '';
   const out: Stored = {};
   for (const [field, key] of Object.entries(KEYS) as Array<[Field, string]>) {
@@ -87,14 +139,13 @@ export function readStored(dir: string): Stored {
 /** Sets the fields in `patch` (undefined removes one) and keeps every other line of the file. */
 function writeStored(dir: string, patch: Partial<Record<Field, string | undefined>>): void {
   mkdirSync(dir, { recursive: true });
-  const file = join(dir, '.env');
+  moveFromEnv(dir);
+  const file = join(dir, ACCOUNT_FILE);
   const lines = (existsSync(file) ? readTextFile(file) : '').split(/\r?\n/).filter(Boolean);
   const touched = new Set<string>(Object.keys(patch).map((field) => KEYS[field as Field]));
   const kept = lines.filter((line) => !touched.has(line.split('=')[0]!.trim()));
   for (const [field, value] of Object.entries(patch)) if (value) kept.push(`${KEYS[field as Field]}=${value}`);
-  const temp = `${file}.${randomBytes(6).toString('hex')}.tmp`;
-  writeFileSync(temp, kept.join('\n') + '\n', { mode: 0o600 });
-  renameSync(temp, file);
+  writeLines(file, kept);
 }
 
 /** A refresh token is stored and its grant includes the plan. */
@@ -135,7 +186,7 @@ const decode = (part: string): Record<string, unknown> => JSON.parse(Buffer.from
  * The account an ID token names, after its RS256 signature is checked against the issuer's key set
  * and its issuer, audience (the issued client id), expiry and nonce against what was sent.
  */
-async function verifyIdToken(token: string, opts: { service: ChatGPTService; clientId: string; nonce: string; fetchImpl: typeof fetch }): Promise<{ subject: string; email: string | null }> {
+async function verifyIdToken(token: string, opts: { service: ChatGPTService; clientId: string; nonce: string; fetchImpl: typeof fetch }): Promise<Identity> {
   const bad = (why: string) => new ChatGPTAuthError('invalid_id_token', `The ChatGPT identity could not be verified: ${why}`);
   const parts = token.split('.');
   if (parts.length !== 3) throw bad('not a JWT');
@@ -156,7 +207,18 @@ async function verifyIdToken(token: string, opts: { service: ChatGPTService; cli
   if (typeof claims.exp !== 'number' || claims.exp * 1000 < Date.now() - 60_000) throw bad('expired');
   if (claims.nonce !== opts.nonce) throw bad('nonce');
   if (typeof claims.sub !== 'string' || !claims.sub) throw bad('subject');
-  return { subject: claims.sub, email: typeof claims.email === 'string' ? claims.email : null };
+  return { subject: claims.sub, email: typeof claims.email === 'string' ? claims.email : null, name: displayName(claims.name), picture: httpsUrl(claims.picture) };
+}
+
+/** The account an ID token names: `name` and `picture` only when the token carries them (the `profile` scope's claims). */
+interface Identity { subject: string; email: string | null; name: string | null; picture: string | null }
+
+const displayName = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim().replace(/\s+/g, ' ') : null;
+
+/** A picture the settings page may load: https only. */
+function httpsUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try { const url = new URL(value); return url.protocol === 'https:' ? url.href : null; } catch { return null; }
 }
 
 interface TokenReply { access_token?: unknown; refresh_token?: unknown; id_token?: unknown; token_type?: unknown; expires_in?: unknown; scope?: unknown }
@@ -164,6 +226,9 @@ interface TokenReply { access_token?: unknown; refresh_token?: unknown; id_token
 export interface SignInStatus {
   signedIn: boolean;
   email: string | null;
+  /** The account's name and picture, when its sign-in carried them. */
+  name: string | null;
+  picture: string | null;
   /** `waiting`: the browser has not come back yet; `done` / `failed`: the last sign-in since the app started. */
   phase: 'idle' | 'waiting' | 'done' | 'failed';
   /** Why the last sign-in failed: the service's error code, or what did not check out. */
@@ -185,8 +250,10 @@ export class ChatGPTAccount {
   read(): Stored { return readStored(this.dir); }
 
   status(): SignInStatus {
+    const stored = this.read();
     return {
-      signedIn: signedIn(this.dir), email: this.read().email ?? null,
+      signedIn: signedIn(this.dir), email: stored.email ?? null,
+      name: stored.name ? decodeURIComponent(stored.name) : null, picture: stored.picture ?? null,
       phase: this.flow ? 'waiting' : this.outcome?.phase ?? 'idle', reason: this.outcome?.reason ?? null,
     };
   }
@@ -285,7 +352,9 @@ export class ChatGPTAccount {
     const identity = await verifyIdToken(reply.id_token, { service: this.service, clientId, nonce: sent.nonce, fetchImpl: this.fetchImpl });
     const stored = this.read();
     if (stored.subject && stored.subject !== identity.subject) throw new ChatGPTAuthError('account_mismatch', 'This is another ChatGPT account than the one this endpoint signed in with');
-    writeStored(this.dir, { ...tokens, refreshToken: reply.refresh_token, scope: scopes.join(','), subject: identity.subject, email: identity.email ?? undefined });
+    writeStored(this.dir, { ...tokens, refreshToken: reply.refresh_token, scope: scopes.join(','), subject: identity.subject, email: identity.email ?? undefined,
+      // a sign-in without them leaves none from an earlier one
+      name: identity.name ? encodeURIComponent(identity.name) : undefined, picture: identity.picture ?? undefined });
     // a new sign-in starts without the pause of the old one's usage limit
     this.pausedUntil = 0;
   }

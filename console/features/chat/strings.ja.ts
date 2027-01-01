@@ -36,6 +36,8 @@ export const S: Partial<typeof en> = {
   computer: 'コンピューターを操作中',
   steps: (n: number) => `${n} ステップ`,
   things: (n: number) => `${n} 件の操作を完了`,
+  runs: (n: number) => `連続 ${n} 件の動作`,
+  runsMine: (n: number) => `連続 ${n} 件の動作をしました`,
   seconds: (s: number) => `${s} 秒`,
   imagesUnseen: (bot: string) => `現在のモデルは画像を見られません。${bot} には送った枚数だけが伝わります。`,
   touch: (t: Touch, b: string): string => {
@@ -48,7 +50,7 @@ export const S: Partial<typeof en> = {
       default: return `${b} は地面に強く落ちて、しばらく目を回していました`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `${b} を「${name}」に変更しました` : kind === 'dress' ? `${b} の着せ替えを変更しました` : `「${name}」を表示できなかったため、Coo に切り替えました`),
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `${b} を「${name}」に変更しました` : kind === 'dress' ? `${b} の着せ替えを変更しました` : `「${name}」を表示できませんでした`),
   /** A figure's failure line with the reason its page gave. */
   figureWhy: (line: string, reason: string): string => `${line}：${reason}`,
 };

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  What the app is entitled to under the hardened runtime, which a build signed with a Developer ID runs under
+  (scripts/pack.ts). The helpers and the native libraries are signed with the same file. The Steam build adds
+  com.apple.security.cs.allow-dyld-environment-variables there. No com.apple.security.app-sandbox: the app is
+  not sandboxed, and Steam is not compatible with one that is.
+-->
+<plist version="1.0">
+  <dict>
+    <!-- V8, in the app and in the Core, which runs in the same executable -->
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+    <!-- as in electron-builder's default entitlements, which the ad hoc build is signed with -->
+    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+    <true/>
+    <!-- libraries not signed by this team: an extension's native modules, and Steam's own in the Steam build -->
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+    <!-- the microphone, for speech recognition -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+    <!-- Apple events: computer use brings an app to the front with one -->
+    <key>com.apple.security.automation.apple-events</key>
+    <true/>
+  </dict>
+</plist>

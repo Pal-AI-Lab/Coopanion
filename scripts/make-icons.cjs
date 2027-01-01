@@ -2,7 +2,7 @@
  * Renders Coo, the pet's own figure (web/coo/coo.js), into the app's icons and the default avatar:
  * app/icons/icon.png (512), icon.ico (16–256, PNG entries), tray.png (32), tray@2x.png (64),
  * trayTemplate.png (18) and trayTemplate@2x.png (36) for the macOS menu bar (the figure alone in
- * black: the menu bar tints a template image to its own color), and core/seed/avatar.png (512,
+ * black: the menu bar tints a template image to its own color), and packages/cortico-bot-coo/seed/avatar.png (512,
  * square, for the console to crop round).
  *
  * The figure is the dark-theme side of the mint palette (white body, mint eyes) on a dark
@@ -71,8 +71,8 @@ app.whenReady().then(async () => {
   const entries = [];
   for (const size of ICO_SIZES) entries.push({ size, png: await shoot(size, 56 / 256) });
   writeFileSync(join(ICONS, 'icon.ico'), ico(entries));
-  writeFileSync(join(ROOT, 'core', 'seed', 'avatar.png'), await shoot(512, 0));
-  console.log(`icons → ${ICONS}; avatar → core/seed/avatar.png`);
+  writeFileSync(join(ROOT, 'packages', 'cortico-bot-coo', 'seed', 'avatar.png'), await shoot(512, 0));
+  console.log(`icons → ${ICONS}; avatar → packages/cortico-bot-coo/seed/avatar.png`);
   app.quit();
 });
 

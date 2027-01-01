@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from '../packages/cortico-world-desktop-pet/web/ui.js';
-import { COO_CSS, mini, normalizeSkin, skinCss } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
+import { melts, oklab, rgbOf } from '../packages/cortico-world-desktop-pet/web/near-colour.js';
+import { COO_CSS, colorOf, mini, normalizeSkin, skinCss } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
 import { t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
 import { SIZE, scaleSlider, sizeEcho } from '../packages/cortico-world-desktop-pet/web/scale-slider.js';
 import { sameLook as realSameLook } from '../packages/cortico-world-desktop-pet/web/looks.js';
 import { restyle, springSize, swapIn, swapOut } from '../packages/cortico-world-desktop-pet/web/swap-motion.js';
+import { createLoadNote } from '../packages/cortico-world-desktop-pet/web/load-note.js';
 import { tipOf, tipWithoutNote } from '../packages/cortico-world-desktop-pet/web/hints.js';
 import { motionLevel, setMotionChoice, watchMotion } from '../packages/cortico-world-desktop-pet/web/motion-level.js';
 import { cssMs, growFrom } from '../packages/cortico-world-desktop-pet/web/motion-frames.js';
@@ -43,11 +45,11 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
   };
   win.deps = {
     applyTheme: (theme) => { win.document.documentElement.dataset.theme = theme; }, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked: (text, n) => linked(text, n, win.document),
-    COO_CSS, mini, normalizeSkin, skinCss,
+    COO_CSS, colorOf, mini, normalizeSkin, skinCss, melts, oklab, rgbOf, hiddenOnWall: () => false,
     createSfx: () => ({ unlock() {}, pop() {}, alert() {}, babble() {}, blub() {}, configure() {}, set() {}, setPan() {}, listenStart() {}, listenEnd() {}, select() {}, tick() {}, ...sfx }),
     createSpeech: () => ({ configure() {}, begin() {}, reveal() { return false; }, stop() {}, active: false, ...speech }),
     textSteps: () => 1,
-    loadBody: async () => body, body,
+    loadBody: async () => body, body, createLoadNote, nameIn: (name) => name?.zh,
     t, language: () => 'zh', useLanguage: async () => {},
     // the tab's stage (stage.js) is decoration the activity bubble does not depend on
     lightWall() {}, dressFloor() {}, modeButton: () => ({ show() {} }), glowColor: () => null, setGlow() {}, bindAppearance() {}, announcePainted() {},
@@ -60,8 +62,8 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     mountHints() {}, tipOf, tipWithoutNote,
     motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide,
   };
-  win.eval(`const { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
-  return { ...win.page, bubble: win.document.querySelector('#bubble'), bodyChanges, doc: win.document, sockets, win };
+  win.eval(`const { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, colorOf, mini, normalizeSkin, skinCss, melts, oklab, rgbOf, hiddenOnWall, createSfx, createSpeech, textSteps, loadBody, createLoadNote, nameIn, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); stepNote(dt); layout(dt); }, noteFigure, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
+  return { ...win.page, bubble: win.document.querySelector('#bubble'), noteEl: win.document.querySelector('#note'), bodyChanges, doc: win.document, sockets, win };
 }
 
 describe('pet page connection', () => {
@@ -437,6 +439,35 @@ describe("the person's lines above Coo", () => {
   });
 });
 
+describe('the note about a figure that is not there', () => {
+  it('comes before activity for ten seconds, gives way to it after that, and closes at a click', () => {
+    const p = page();
+    p.noteFigure('figure.failed', 'kero');
+    show(p, think); p.step(1);
+    expect(p.noteEl.textContent).toBe(t('figure.failed', { name: 'kero' }));
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([false, true]);
+    p.step(10); p.step(1);
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([true, false]);
+    show(p, null); p.step(2); p.step(1); p.step(.01);
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([false, true]);
+    p.noteEl.click(); p.step(1);
+    expect(p.noteEl.hidden).toBe(true);
+  });
+
+  it('gives way to what Coo says, and goes by itself when clicks pass through the pet', () => {
+    const p = page();
+    p.noteFigure('figure.slow', 'kero');
+    p.onOrder({ t: 'say', id: 'a', beats: [{ text: '你好' }] }); p.step(.1); p.step(.1);
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([true, false]);
+    for (let i = 0; i < 30 && !p.bubble.hidden; i++) p.step(1);
+    p.step(.1);
+    expect(p.noteEl.hidden).toBe(false);
+    p.onOrder({ t: 'prefs', clickThrough: true });
+    p.step(10); p.step(.1);
+    expect(p.noteEl.hidden).toBe(true);
+  });
+});
+
 describe('recording transcript bubbles', () => {
   it('updates only the original visible settled line without completing twice or reviving dismissed lines', () => {
     let completed = 0;
@@ -573,6 +604,18 @@ describe('look wheel over the dress button', () => {
     over(p);
     await frames(p);
     expect([...wheel(p).children].map((b) => [b.classList.contains('worn'), b.classList.contains('on')])).toEqual([[true, false], [false, true]]);
+  });
+
+  it('puts a look saved without the newer fields on whole, so nothing of the one before stays', async () => {
+    const p = page({ fetchLooks: async () => [{ id: 'a', name: 'a', skin: { figure: 'coo', palette: 'fox' } }], sameLook: realSameLook });
+    const sent = [];
+    p.win.fetch = async (path, options) => { sent.push([path, JSON.parse(options.body)]); return { json: async () => [] }; };
+    p.onOrder({ t: 'prefs', skin: { figure: 'coo', head: 'cat', body: '#336699', headScale: 2 } });
+    dressButton(p);
+    over(p);
+    await frames(p);
+    wheel(p).children[1].dispatchEvent(new p.win.MouseEvent('pointerdown', { button: 0, bubbles: true }));
+    expect(sent).toEqual([['/api/skin', { skin: normalizeSkin({ palette: 'fox' }) }]]);
   });
 
   it('opens the row with one read when there are favourites', async () => {

@@ -1,170 +1,314 @@
-/* Embedded in the settings window the page grows to its content (appearance.js reports the height), so the
-   window scrolls it with its own scrollbar; opened on its own it scrolls as any page */
-html:has(body.dress-page){overflow:auto; height:auto}
-body.dress-page{
-  overflow:visible; height:auto; min-height:100%; background:var(--bg); color:var(--text);
-  padding:16px;
+/* The stage with the figure, its parts and what to put on, over a shelf of favourites; the panel and the shelf scroll on their
+   own. The stage wears the pet's light or dark (dress.js `wearTheme`), what lies on the settings window that window's, and all of it
+   the window's accent; `light-dark()` takes the one or the other from the color-scheme of where it is drawn. */
+:root[data-window]{--accent:var(--host-accent)}
+/* the settings window's type (console/styles.css --sans), in four sizes and two weights, 400 and 600: the name of what a page is
+   about, a heading or a part's name, text and controls, and the small print and names under pictures */
+:root{--sans:-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; --t-title:17px; --t-head:14px; --t-text:13px; --t-small:12px}
+:root:lang(ja){--sans:-apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", sans-serif}
+:root:lang(zh-Hant){--sans:-apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif}
+:root:lang(ko){--sans:-apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", sans-serif}
+:root body.dress-page{font-family:var(--sans)}
+body.dress-page{overflow:hidden; height:100%; background:var(--bg); color:var(--text)}
+/* in the settings window only the stage has a ground of its own; a frame lets the page under it through while both have one color-scheme */
+:root[data-window] body.dress-page{background:none}
+:root[data-window="light"], :root[data-theme="light"] .scene{color-scheme:light}
+:root[data-window="dark"], :root[data-theme="dark"] .scene{color-scheme:dark}
+.dress-page{--swatch-bg:light-dark(#E8E6EE, #2C3646)}
+.dress-page [hidden]{display:none !important}
+/* the margin at the sides is the shelf's arrows'; the settings window's frame is that much wider than its content (dress.css .companion-dressframe) */
+.dress-page main{display:flex; flex-direction:column; height:100%; padding:0 28px}
+:root:not([data-window]) .dress-page main{padding-top:16px}
+/* the settings window's scrollbar (console/styles.css) */
+.dress-page ::-webkit-scrollbar{width:10px; height:10px}
+.dress-page ::-webkit-scrollbar-track{background:transparent}
+.dress-page :is(.panel, .told)::-webkit-scrollbar-track{margin-block:12px}
+.dress-page ::-webkit-scrollbar-thumb{border:3px solid transparent; border-radius:6px; background-clip:padding-box}
+.dress-page :is([data-scroll-hover], [data-scroll-hover] .told)::-webkit-scrollbar-thumb{background-color:color-mix(in srgb, var(--text) 25%, transparent)}
+.dress-page ::-webkit-scrollbar-thumb:is(:hover, :active){background-color:color-mix(in srgb, var(--text) 45%, transparent)}
+/* a colour may be any, that of the ground it lies on too: a hairline of the text's colour, which every ground sets off, goes
+   around each colour shown and, as `.look-pic` has it (pet.css), each picture of a figure */
+.bubble-pic, .tile-pic, .dot{--apart:color-mix(in srgb, var(--text) 30%, transparent)}
+:is(.tile-pic, .bubble-pic) > :is(.coo-pic, img){filter:drop-shadow(0 0 .8px var(--apart)) drop-shadow(0 0 .8px var(--apart))}
+.coo-pic{--skin-ink:light-dark(var(--sl-ink), var(--sd-ink)); --skin-eye:light-dark(var(--sl-eye), var(--sd-eye))}
+button:focus-visible, select:focus-visible, summary:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* the stage of the 开始 page (stage.js): --spot is the width left of the bubbles, with the podium in its middle and its top
+   --podium down, --column the bubbles' own width, all set by dress.js `arrange`; the panel has the rest */
+.scene{position:relative; flex:1; min-height:0; overflow:hidden; border:1px solid var(--line); border-radius:16px; background-color:var(--wall); background-image:radial-gradient(var(--dot) 1.2px, transparent 1.3px); background-size:22px 22px}
+.scene > .floor{position:absolute; inset:auto 0 0; height:52px; background:var(--surface); border-top:1px solid var(--line)}
+.spot{position:absolute; inset:0; touch-action:none}
+/* the podium: an ellipse, solid at the back and clearer toward the front, with a soft shadow under it; its middle lies at the body's feet. Gone while the body is off it,
+   faint while the body is carried, tinted with the accent when letting go puts the body back */
+.podium{--top:light-dark(#fff, color-mix(in srgb, var(--wall) 68%, #A9B6D0)); --rim:light-dark(#fff, color-mix(in srgb, var(--wall) 42%, #A9B6D0)); --under:light-dark(rgba(40,32,66,.26), rgba(0,0,0,.6)); --w:min(calc(var(--spot) * .64), 290px); position:absolute; left:calc(var(--spot) / 2); top:var(--podium); width:var(--w); height:calc(var(--w) * .17); translate:-50% -50%; pointer-events:none;
+  border-radius:50%; background:linear-gradient(var(--top) 10%, color-mix(in srgb, var(--top) 22%, transparent));
+  box-shadow:0 1px 2px -1px var(--under), 0 6px 10px -5px var(--under), 0 18px 30px -10px var(--under); transition:opacity var(--motion-base)}
+/* its rim: a hairline of light, brightest along the front, where the surface is clearest */
+.podium::before{content:""; position:absolute; inset:0; padding:1.25px; border-radius:50%; background:linear-gradient(color-mix(in srgb, var(--rim) 40%, transparent), var(--rim) 78%);
+  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)}
+.is-off > .podium{opacity:0}
+.is-off.is-carrying > .podium{opacity:.5}
+.is-off.is-armed > .podium{--top:color-mix(in srgb, var(--accent) 40%, var(--surface)); opacity:1}
+.parts, .pop{transition:opacity var(--motion-base), translate var(--motion-base), visibility var(--motion-base)}
+.is-off > .parts, .is-off > .pop{opacity:0; visibility:hidden; translate:24px 0}
+:where(:root[data-motion="low"]) :is(.podium, .parts, .pop){transition:none}
+/* the note over the head moves with the body inside the spot */
+.spot .note{position:absolute}
+.stage-tools{position:absolute; z-index:2; top:12px; left:12px; max-width:calc(var(--spot) - 12px); display:flex; flex-wrap:wrap; gap:6px}
+.stage-tool{display:grid; place-items:center; width:32px; height:32px; padding:0; border-radius:50%; cursor:pointer;
+  border:1px solid var(--line); background:var(--sheen), var(--glass); box-shadow:0 1px 2px var(--shadow), 0 4px 12px var(--shadow); color:var(--text);
+  transition:border-color var(--motion-fast), color var(--motion-fast)}
+.stage-tool:hover:not(:disabled){border-color:var(--accent); color:var(--accent)}
+.stage-tool:disabled{color:color-mix(in srgb, var(--text) 35%, transparent); cursor:default}
+/* what the look can be saved as, over the size's row */
+.look-tools{top:auto; bottom:64px}
+.stage-tool.on{color:var(--accent)}
+.stage-tool.on svg{fill:currentColor}
+.stage-back{padding:0 14px; height:32px; border:0; border-radius:16px; background:var(--surface); box-shadow:0 1px 2px var(--shadow), 0 4px 12px var(--shadow); color:var(--text); font:inherit; font-size:var(--t-text); cursor:pointer}
+.stage-back:hover{background:color-mix(in srgb, var(--accent) 12%, var(--surface))}
+.stage-tool svg{width:17px; height:17px; display:block}
+.size{position:absolute; z-index:1; left:0; bottom:0; width:var(--spot); height:52px; padding:0 0 0 18px; display:flex; align-items:center; gap:12px}
+.size-label{flex:none; font-size:var(--t-text); color:var(--muted)}
+.size-value{min-width:44px; margin-left:6px; font-size:var(--t-text); color:var(--muted); font-variant-numeric:tabular-nums}
+.acts{display:flex; flex-wrap:wrap; gap:8px}
+/* what to do with the look, at the other end of the size's row */
+.look-acts{position:absolute; z-index:1; right:14px; bottom:0; height:52px; flex-wrap:nowrap; align-items:center}
+/* the settings window's button and search field (console/styles.css .btn, input.field) */
+.btn{min-height:34px; font:inherit; font-size:var(--t-text); line-height:20px; cursor:pointer; padding:6px 11px; border-radius:10px; border:0;
+  background:transparent; color:var(--muted); transition:background-color var(--motion-fast), color var(--motion-fast), opacity var(--motion-fast)}
+.btn:hover:not(:disabled){background:color-mix(in srgb, var(--text) 3.5%, transparent); color:var(--text)}
+.btn:disabled{opacity:.45; cursor:default}
+.btn.primary{background:var(--accent); color:#fff}
+.btn.primary:hover:not(:disabled){background:color-mix(in srgb, var(--accent) 90%, var(--text)); color:#fff}
+/* what failed, over the figure's head */
+.said{position:absolute; z-index:3; top:54px; left:calc(var(--spot) / 2); translate:-50% 0; width:max-content; max-width:calc(var(--spot) - 24px); margin:0; padding:6px 14px;
+  border:1px solid var(--line); border-radius:18px; background:var(--surface); box-shadow:0 1px 2px var(--shadow), 0 4px 12px var(--shadow); font-size:var(--t-text); line-height:1.5}
+.said:empty{display:none}
+
+/* the bubbles beside the figure, curved around it: a round picture of what is worn, its name beside it */
+.parts{position:absolute; z-index:1; top:var(--clear); bottom:calc(52px + var(--clear)); left:var(--spot); width:var(--column); display:flex; flex-direction:column; align-items:flex-end; justify-content:center; gap:10px; --inset:14px}
+.parts.is-bare{--inset:6px}
+/* the parts themselves, scrolled on their own when there are more than fit; wider than the column, so nothing of a bubble or its name is cut */
+.parts-view{position:relative; min-height:0; width:calc(100% + 68px); margin-right:-20px; display:flex}
+.parts-row{flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-end; gap:10px; padding:0 20px 0 48px}
+/* with room at both ends for the arrows, where the parts scrolled past fade (dress.js bendBubbles) */
+.is-long > .parts-row{padding-block:18px 20px; scroll-padding-block:18px 20px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; scroll-snap-type:y mandatory}
+.dress-page .parts-row::-webkit-scrollbar{display:none}
+.parts-row > .bubble-btn{scroll-snap-align:start}
+.parts-more{position:absolute; z-index:1; right:calc(20px + var(--bubble) / 2 - 13px); display:grid; place-items:center; width:26px; height:20px; padding:0; border:0; border-radius:10px; background:none; color:var(--muted); cursor:pointer; opacity:0; pointer-events:none;
+  translate:calc((var(--out, 0) - 1) * var(--bend) - var(--inset) - var(--arrow-in)) 0; transition:opacity var(--motion-fast), color var(--motion-fast)}
+.parts-more svg{width:16px; height:16px; rotate:90deg}
+.parts-more:hover{color:var(--accent)}
+.parts-more.above{top:-3px; rotate:calc(180deg + var(--lean, 0deg))}
+.parts-more.below{bottom:-3px; rotate:var(--lean, 0deg)}
+.more-above > .parts-more.above, .more-below > .parts-more.below{opacity:1; pointer-events:auto}
+.bubble-btn{display:flex; flex:none; flex-direction:row-reverse; align-items:center; gap:9px; padding:0; border:0; background:none; font:inherit; color:var(--text); cursor:pointer; translate:calc((var(--out, 0) - 1) * var(--bend) - var(--inset)) 0}
+.bubble-pic{flex:none; display:grid; place-items:center; width:var(--bubble); height:var(--bubble); overflow:hidden; border:1px solid var(--line); border-radius:50%; background:var(--sheen), var(--surface);
+  box-shadow:0 1px 2px var(--shadow), 0 6px 16px var(--shadow); transition:border-color var(--motion-fast), box-shadow var(--motion-fast)}
+.bubble-pic > svg, .bubble-pic > img{width:84%; height:84%; object-fit:contain}
+.bubble-pic > svg[stroke]{width:38%; height:38%}
+/* the figure whole, its ears and hats above the drawing */
+.bubble-pic.is-whole > .coo-pic{width:66%; height:66%; margin-top:8%; overflow:visible}
+/* a colour alone, as in the tiles below */
+.bubble-pic.swatch::after{content:""; width:54%; height:54%; border-radius:50%; background:var(--swatch); box-shadow:0 0 0 1px var(--apart)}
+.is-faint > .bubble-pic > *{opacity:.38}
+.is-faint > .bubble-pic.swatch::after{opacity:.38}
+.bubble-btn:hover > .bubble-pic{border-color:var(--accent)}
+.bubble-btn[aria-current="true"] > .bubble-pic{border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent), 0 6px 16px var(--shadow)}
+.bubble-btn:focus-visible{outline:none}
+.bubble-btn:focus-visible > .bubble-pic{outline:2px solid var(--accent); outline-offset:3px}
+/* the name on the inner side of the curve, so the curve runs from circle to circle; on a frosted patch of the wall, which blurs the dots the pointer lights behind the letters */
+.bubble-name{max-width:92px; padding:3px 7px; margin-right:-5px; border-radius:11px; background:color-mix(in srgb, var(--wall) 55%, transparent); backdrop-filter:blur(6px); font-size:var(--t-head); line-height:18px; text-align:right; text-wrap:balance; overflow-wrap:anywhere; color:color-mix(in srgb, var(--text) 78%, var(--muted)); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}
+.bubble-btn:is(:hover, [aria-current="true"]) > .bubble-name{color:var(--text); font-weight:600}
+.is-bare .bubble-name{display:none}
+
+/* what there is to put on, a speech bubble as tall as that, beside the bubble lit (dress.js placePanel) */
+.pop{position:absolute; z-index:2; top:var(--top); max-height:calc(100% - var(--top) - 52px - var(--edge)); display:flex; flex-direction:column; left:calc(var(--spot) + var(--column)); right:14px; border:1px solid var(--line); border-radius:18px; background:var(--surface); box-shadow:0 2px 4px var(--shadow), 0 10px 28px var(--shadow)}
+.pop::before{content:""; position:absolute; top:calc(var(--tail) - 8px); left:-8px; width:14px; height:14px; rotate:45deg; border:1px solid var(--line); border-width:0 0 1px 1px; border-bottom-left-radius:4px; background:var(--surface)}
+.pop.no-tail::before{display:none}
+/* on its way to another height (dress.js reshape), which may be less than the panel needs */
+.pop.is-growing{max-height:none}
+.pop.is-growing > .panel{overflow-y:hidden}
+/* like the one over the market's pictures (console/styles.css .extension-lightbox-close); a ring of the panel's own colour keeps what scrolls under it off */
+.pop-close{position:absolute; z-index:1; top:12px; right:16px; display:grid; place-items:center; width:28px; height:28px; padding:0; border:0; border-radius:50%; background:color-mix(in srgb, var(--text) 8%, var(--surface)); color:var(--muted); cursor:pointer;
+  box-shadow:0 0 0 4px var(--surface); transition:background-color var(--motion-fast), color var(--motion-fast)}
+.pop-close:hover{background:color-mix(in srgb, var(--text) 15%, var(--surface)); color:var(--text)}
+.pop-close > svg{width:15px; height:15px}
+/* the scrollbar's width is kept free on both sides whether or not there is one, as part of the margin, so nothing moves when it comes */
+.panel{position:relative; min-height:0; overflow-y:auto; scrollbar-gutter:stable both-edges; overflow-anchor:none; padding:14px 6px 18px; border-radius:inherit; display:flex; flex-direction:column; gap:18px}
+.panel:focus{outline:none}
+.panel > *{flex:none}
+.part{display:flex; flex-direction:column; gap:10px}
+.empty{margin:0; font-size:var(--t-text); line-height:1.6; color:var(--muted)}
+.part-title{margin:0; font-size:var(--t-head); line-height:20px; font-weight:600}
+/* one choice of a few (console/styles.css .segwrap), always in one line: beside a title it goes under it as a whole when both do not fit,
+   and one longer than the line scrolls sideways, fading at an end with more */
+@property --fade-start{syntax:"<length>"; inherits:false; initial-value:0px}
+@property --fade-end{syntax:"<length>"; inherits:false; initial-value:0px}
+@keyframes chips-fade{0%{--fade-start:0px; --fade-end:28px} 12%{--fade-start:28px} 88%{--fade-end:28px} 100%{--fade-start:28px; --fade-end:0px}}
+.chips{display:flex; min-width:0; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; gap:2px; padding:2px; border-radius:10px; background:color-mix(in srgb, var(--text) 6%, transparent)}
+.dress-page .chips::-webkit-scrollbar{display:none}
+.chips.is-long{mask-image:linear-gradient(90deg, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent); animation:chips-fade linear both; animation-timeline:scroll(self inline)}
+.chip{flex:none; white-space:nowrap; font:inherit; font-size:12.5px; line-height:18px; padding:5px 12px; border:0; border-radius:8px; background:transparent; color:var(--muted); cursor:pointer; transition:background-color var(--motion-fast), color var(--motion-fast)}
+.chip:hover{color:var(--text)}
+.chip[aria-pressed="true"]{background:var(--surface); color:var(--text)}
+
+/* the favourites: a shelf under the stage's frame, as the market's are (storefront.css .sf-shelf), with whole tiles only and
+   its arrows beside the content. It lies on the settings window, so it and the hints wear that window's colours, which
+   appearance.js puts on the root */
+.shelf{flex:none; padding-top:22px}
+:root[data-window] :is(.shelf, .look-drag-copy, .hint){--surface:var(--host-surface); --text:var(--host-text); --muted:var(--host-muted); --line:var(--host-line); --anger:var(--host-danger); color:var(--text)}
+/* a section's title in the settings window (console/styles.css .sheet.tabbed > h3) */
+.shelf-title{margin:0; font-size:15px; line-height:21px; font-weight:600; letter-spacing:-.01em}
+.shelf-strip{position:relative; margin-top:9px}
+/* 3px on each side for the ring around a tile */
+.shelf-looks{margin:0 -3px; padding:3px 3px 6px; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none}
+.dress-page .shelf-looks::-webkit-scrollbar{display:none}
+/* the market's (storefront.css .sf-edge-arrow), in the page's margin, at the middle of the pictures */
+.strip-arrow{position:absolute; z-index:1; top:calc(3px + var(--tile) / 2 - 30px); display:grid; visibility:hidden; opacity:0; place-items:center; width:22px; height:60px; padding:0; border:0; border-radius:11px; background:transparent; color:var(--muted); cursor:pointer; transition:color var(--motion-fast), background-color var(--motion-fast), opacity var(--motion-base), visibility var(--motion-base)}
+.strip-arrow.is-back{left:-26px}
+.strip-arrow.is-forward{right:-26px}
+.more-back > .is-back, .more-forward > .is-forward{visibility:visible; opacity:1}
+.strip-arrow:hover{color:var(--text); background:color-mix(in srgb, var(--text) 8%, transparent)}
+.strip-arrow > svg{width:18px; height:18px}
+.shelf-row, .shelf .looks{display:flex; align-items:center; gap:12px}
+/* as wide as its tiles, so the 3px after the last one count; as tall as a tile without any, so the stage keeps its height when the first comes or the last goes */
+.shelf-row{width:max-content; min-width:100%; min-height:calc(var(--tile, 104px) + 6px + 1.3 * var(--t-small))}
+/* about as large as the figures in the panel, so many that they fill the row (dress.js fitTiles) */
+.shelf .tile{width:var(--tile)}
+.shelf .empty{align-self:center}
+/* the look kept aside, dashed as in the look wheel */
+.is-stash > .tile > .look-pic{outline:2px dashed color-mix(in srgb, var(--text) 62%, transparent); outline-offset:-2px}
+.is-stash > .tile[aria-pressed="true"] > .look-pic{outline-color:var(--accent); box-shadow:none}
+.is-stash > .tile > .tile-name{color:var(--muted)}
+.shelf .tile-name{-webkit-line-clamp:1}
+
+/* tiles: pieces, favourites and figures; the picture is the tile, its name under it */
+.tiles{display:grid; grid-template-columns:repeat(auto-fill, minmax(68px, 1fr)); gap:12px 10px}
+.tiles.figures{grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:14px 12px}
+.tile{position:relative; width:100%; min-width:0; display:flex; flex-direction:column; align-items:center; gap:6px; padding:0; border:0; background:none;
+  font:inherit; color:var(--text); cursor:pointer}
+.tile > :is(.tile-pic, .look-pic){transition:box-shadow var(--motion-fast), background-color var(--motion-fast)}
+.tile:hover:not(:disabled, [aria-disabled]) > :is(.tile-pic, .look-pic){box-shadow:0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent)}
+.tile[aria-pressed="true"] > :is(.tile-pic, .look-pic){box-shadow:0 0 0 2px var(--accent); background:color-mix(in srgb, var(--accent) 16%, var(--surface))}
+.tile[aria-pressed="true"] > .tile-name{font-weight:600}
+.tile:focus-visible{outline:none}
+.tile:focus-visible > :is(.tile-pic, .look-pic){outline:2px solid var(--accent); outline-offset:3px}
+.tile-pic, .look-pic{position:relative; display:flex; justify-content:center; width:100%; aspect-ratio:1; overflow:hidden; border-radius:14px; background:var(--swatch-bg)}
+.tile-pic{align-items:center}
+.tile-pic > svg, .tile-pic > img{width:88%; height:88%; object-fit:contain}
+.tile-pic.is-nothing{color:color-mix(in srgb, var(--text) 32%, transparent)}
+.tile-pic.is-nothing > svg{width:38%; height:38%}
+.tile-pic.swatch::after{content:""; width:52%; aspect-ratio:1; border-radius:50%; background:var(--swatch); box-shadow:0 0 0 1px var(--apart)}
+/* Coo whole in the library, as the pictures of the other figures are */
+.figure > .tile-pic > .coo-pic{width:72%; height:72%; margin-top:6%; overflow:visible}
+/* one that did not load */
+.is-unloaded[aria-disabled]{cursor:default}
+.is-unloaded > .tile-pic > :not(.using){filter:grayscale(1); opacity:.4}
+.is-unloaded > .tile-name{color:var(--muted)}
+/* a favourite stands on the tile's floor at the share of it its size gives (looks.js pictureFill) */
+.look-pic{align-items:flex-end}
+.look-pic > svg, .look-pic > img{width:calc(100% * var(--look-fill)); height:calc(100% * var(--look-fill)); object-fit:contain; object-position:center bottom}
+/* ears and hats stand above the drawing */
+.look-pic > svg{overflow:visible}
+/* a name takes up to two lines, cut short after that */
+.tile-name{max-width:100%; font-size:var(--t-small); line-height:1.3; text-align:center; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden}
+.tile-note{max-width:100%; margin:0; font-size:var(--t-small); line-height:1.4; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.look-tile, .figure-card{position:relative; display:flex; min-width:0}
+.look[aria-disabled]{opacity:.45; cursor:default}
+.look > .tile-name{width:100%; cursor:default}
+/* at the right end of the name's line; the letters stay where they are, and those of a long name fade out under it */
+.look-tile > .look-pen{position:absolute; right:0; top:5px; margin-top:100%; width:16px; height:18px; background:none; opacity:0; pointer-events:none}
+.look-tile:not(.is-stash):is(:hover, :focus-within) .tile-name{mask-image:linear-gradient(90deg, #000 calc(100% - 30px), transparent calc(100% - 17px))}
+.look-tile > .look-pen > svg{width:13px; height:13px}
+.look-tile:has(> .look-name) > .look-pen{visibility:hidden}
+/* the name does not put the look on */
+.look:has(> .tile-name:hover):not([aria-pressed="true"]) > .look-pic{box-shadow:none}
+/* the figure the pet wears */
+.using{position:absolute; left:6px; bottom:6px; display:grid; place-items:center; width:18px; height:18px; border-radius:50%; color:#fff; background:var(--accent)}
+.using > svg{width:12px; height:12px}
+/* what else can be done with a tile, in the right corners of its picture while it is pointed at or focused; the picture is as tall as the tile is wide */
+.at-top, .at-foot{position:absolute; top:4px; right:4px; opacity:0; pointer-events:none; transition:opacity var(--motion-fast)}
+.at-foot{top:-30px; margin-top:100%}
+:is(.look-tile, .figure-card):is(:hover, :focus-within) > :is(.at-top, .at-foot, .look-pen){opacity:1; pointer-events:auto}
+@media (hover:none){
+  .at-top, .at-foot, .look-tile > .look-pen{opacity:1; pointer-events:auto}
+  .look-tile:not(.is-stash) .tile-name{mask-image:linear-gradient(90deg, #000 calc(100% - 30px), transparent calc(100% - 17px))}
 }
-:root[data-embedded] body.dress-page{min-height:0; padding:0 0 2px; background:transparent}
-:root[data-embedded]:has(body.dress-page){overflow:hidden}
-/* The host console chooses the editor surface's light/dark and lends its accent (--host-accent). */
-:root[data-ui-theme="light"] body.dress-page{
-  color-scheme:light;
-  --bg:#F3F2F6; --surface:#FFFFFF; --text:#1B1626; --muted:#6A6577; --line:#E2DFE8; --accent:var(--host-accent, #00A870);
-}
-:root[data-ui-theme="dark"] body.dress-page{
-  color-scheme:dark;
-  --bg:#0D1117; --surface:#151A22; --text:#E9EDF2; --muted:#8C95A3; --line:#252C37; --accent:var(--host-accent, #2FD59B);
-}
-.dress-page main{--swatch-bg:#E8E6EE}
-:root[data-theme="dark"] .dress-page main{--swatch-bg:#10151C}
-/* the preview across the top, as on the 开始 page (the same wall, floor and night/day button, stage.js); the choices below */
-.dress-page main{display:flex; flex-direction:column; gap:20px}
-.preview{
-  position:relative; height:300px; border-radius:12px; overflow:hidden; border:1px solid var(--line);
-  background-color:var(--wall); background-image:radial-gradient(var(--dot) 1.2px, transparent 1.3px); background-size:22px 22px;
-}
-.preview .floor{position:absolute; left:0; right:0; bottom:0; height:48px; background:var(--surface); border-top:1px solid var(--line)}
-/* only the preview takes the pet's night/day (dress.js puts it on #preview); the page around it follows the settings window */
-.preview{--wall:#E8E6EE; --dot:#CFCBD9; --surface:#FFFFFF; --text:#1B1626; --muted:#6A6577; --line:#E2DFE8; --shadow:rgba(27,22,38,.12)}
-.preview[data-theme="dark"]{--wall:#10151C; --dot:#232B37; --surface:#151A22; --text:#E9EDF2; --muted:#8C95A3; --line:#252C37; --shadow:rgba(0,0,0,.32)}
-/* the preview's top right corner: what happened, then saving the changes to the look picked, then saving a new look */
-.preview .corner{position:absolute; top:12px; right:12px; display:flex; align-items:center; gap:8px}
-.preview .saved{margin:0; font-size:12.5px; color:var(--muted)}
-.save-look{display:grid; place-items:center; width:34px; height:34px; padding:0; border-radius:50%; cursor:pointer;
-  border:1px solid var(--line); background:var(--surface); color:var(--text); transition:border-color var(--motion-fast), color var(--motion-fast)}
-.save-look:hover{border-color:var(--accent); color:var(--accent)}
-.save-look[hidden]{display:none}
-.save-look svg{width:18px; height:18px; display:block}
-/* the look picked, changed since it was saved: a dot in its corner */
-.opt.look.changed{position:relative}
-.opt.look.changed::after{content:""; position:absolute; top:6px; left:6px; width:8px; height:8px; border-radius:50%; background:var(--accent)}
-.save-look.done{animation:bump .5s var(--motion-pop); --bump:1.18}
-/* saved looks: rename and remove in the tile's corner on hover or focus; renaming puts a field over the name */
-.look-tile{position:relative; display:flex}
-/* section headings as the settings window draws them on a page: a line above each but the first (console/styles.css .sheet h3) */
-.section-head{grid-column:1 / -1; margin:10px 0 0; padding-top:22px; border-top:1px solid var(--line); font-size:15px; font-weight:600; line-height:1.4; letter-spacing:-.01em; color:var(--text)}
-.section-head.first{margin-top:4px; padding-top:0; border-top:0}
-/* favourites: one row; arrows move it a page at a time when it holds more than fit */
-.looks-gallery{display:flex; align-items:center; gap:6px; min-width:0}
-.looks-strip{display:flex; gap:8px; flex:1; min-width:0; overflow-x:auto; scroll-behavior:smooth; scrollbar-width:none; padding:2px}
-.looks-strip::-webkit-scrollbar{display:none}
-.looks-strip > *{flex:none}
-.g-arrow{flex:none; display:grid; place-items:center; width:28px; height:28px; padding:0; border-radius:50%; cursor:pointer;
-  border:1px solid var(--line); background:var(--surface); color:var(--text)}
-.g-arrow:hover:not(:disabled){border-color:var(--accent); color:var(--accent)}
-.g-arrow:disabled{opacity:.35; cursor:default}
-.g-arrow[hidden]{display:none}
-.g-arrow svg{width:16px; height:16px; display:block}
-.looks-empty{margin:0; font-size:13px; line-height:1.5; color:var(--muted)}
-.slot.looks{grid-column:1 / -1}
-.opt.look{gap:7px; position:relative}
-/* the picture stands on the tile's floor at the share of it its size gives (looks.js pictureFill); the size in the corner */
-.look-pic{display:flex; align-items:flex-end; justify-content:center; width:52px; height:52px; overflow:hidden; background:var(--swatch-bg); border-radius:6px}
-.opt .look-pic > svg, .opt .look-pic > img{width:calc(100% * var(--look-fill)); height:calc(100% * var(--look-fill)); background:none; border-radius:0}
-/* the size in the tile's top left, clear of the rename and remove buttons on its right; on a changed favourite it takes the
-   accent in place of the dot, which would push it under those buttons */
-.look-size{position:absolute; top:4px; left:4px; padding:0 3px; border-radius:4px; font-size:9px; font-weight:600; line-height:13px;
-  font-variant-numeric:tabular-nums; color:var(--muted); background:color-mix(in srgb, var(--surface) 82%, transparent)}
-.opt.look.changed:has(.look-size)::after{display:none}
-.opt.look.changed .look-size{color:#fff; background:var(--accent)}
-/* a favourite whose pack was uninstalled */
-.opt.look.gone{opacity:.45; cursor:default}
-.opt.look span{max-width:84px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.look-acts{position:absolute; top:4px; right:4px; display:flex; gap:2px; opacity:0; pointer-events:none; transition:opacity var(--motion-fast) ease}
-.look-tile:hover .look-acts, .look-tile:focus-within .look-acts{opacity:1; pointer-events:auto}
-.look-act{display:grid; place-items:center; width:22px; height:22px; padding:0; border:0; border-radius:6px; cursor:pointer;
-  background:color-mix(in srgb, var(--surface) 85%, transparent); color:var(--muted)}
-.look-act:hover{color:var(--text)}
-.look-act.danger:hover{color:var(--anger)}
-.look-act svg{width:14px; height:14px; display:block}
-.look-name{position:absolute; left:4px; right:4px; bottom:4px; min-width:0; padding:1px 2px; font:inherit; font-size:11.5px; text-align:center;
-  border:1px solid var(--accent); border-radius:4px; background:var(--surface); color:var(--text)}
-.dress{display:grid; grid-template-columns:minmax(4.5em, max-content) 1fr; gap:12px 14px; align-items:start}
-.dress .row-label{font-size:14px; color:var(--muted); padding-top:18px}
-.opts{display:flex; flex-wrap:wrap; gap:8px}
-.opt{
-  font:inherit; cursor:pointer; width:min-content; min-width:72px; display:flex; flex-direction:column; align-items:center; gap:2px;
-  padding:8px 4px 6px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text);
-  transition:border-color var(--motion-fast), background-color var(--motion-fast);
-}
-.opt:hover{border-color:var(--accent)}
-.opt[aria-pressed="true"]{border-color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, var(--surface))}
-.opt svg{width:52px; height:52px; display:block; background:var(--swatch-bg); border-radius:6px}
-.opt span{font-size:12.5px}
-.swatch svg{--skin-ink:var(--sl-ink); --skin-eye:var(--sl-eye)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .swatch svg{--skin-ink:var(--sd-ink); --skin-eye:var(--sd-eye)}}
-:root[data-theme="dark"] .swatch svg{--skin-ink:var(--sd-ink); --skin-eye:var(--sd-eye)}
-.slot{display:flex; flex-direction:column; gap:10px; min-width:0}
-.cmap{display:flex; flex-wrap:wrap; gap:8px 22px; align-items:center}
-.cm-group{display:flex; flex-wrap:wrap; align-items:center; gap:6px}
-.cm-label{font-size:12.5px; color:var(--muted); margin-right:2px}
-.dot{--dot-c:var(--dl); width:22px; height:22px; border-radius:50%; padding:0; cursor:pointer; border:0; background:var(--dot-c); box-shadow:0 0 0 1px var(--line)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .dot{--dot-c:var(--dd)}}
-:root[data-theme="dark"] .dot{--dot-c:var(--dd)}
-.dot.linked{background:transparent; border:5px solid var(--skin-ink); box-shadow:none}
-.dot.linked.eye{border-color:var(--skin-eye)}
-.dot[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--text)}
-button:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
-/* Coo's palette and accessories, or the whale's colour schemes, whichever body is chosen */
-.dress:not([data-figure="coo"]) .coo-only{display:none}
-.opt img{width:52px; height:52px; display:block; background:var(--swatch-bg); border-radius:6px; object-fit:cover}
-.opt.wide{width:92px}
-.opt.wide span{font-size:11.5px; text-align:center; line-height:1.25}
-.opt.figure{width:116px}
-/* a pack's name takes up to two lines, cut short with an ellipsis after that; the button's title holds the whole name */
-.opt.figure span{
-  font-size:12.5px; line-height:1.25; text-align:center; max-width:100%; overflow-wrap:anywhere;
-  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
-}
-@media (max-width:640px){
-  .preview{height:240px}
-  .dress{grid-template-columns:1fr; gap:6px}
-  .dress .row-label{padding-top:6px}
-  .opt{min-width:64px}
-  .opt svg, .opt img{width:46px; height:46px}
-  .look-pic{width:46px; height:46px}
-}
-/* importing packs: the tile after the figures, the problems under them, the dialog, the drop hint */
-.opt.import{border-style:dashed}
-.opt.import svg path{fill:none; stroke:var(--muted); stroke-width:1.6px; stroke-linecap:round; vector-effect:non-scaling-stroke}
-.opt.import:hover svg path{stroke:var(--accent)}
-.pack-problems{font-size:12.5px; color:var(--muted)}
-.pack-problems summary{cursor:pointer}
-.pack-problems ul{margin:6px 0 0; padding-left:18px}
-.pack-problems li{margin:3px 0; overflow-wrap:anywhere}
-.pack-problems b{color:var(--text); font-weight:600}
-.btn{font:inherit; font-size:13.5px; cursor:pointer; padding:7px 14px; border-radius:9px; border:1px solid var(--line); background:var(--surface); color:var(--text)}
-.btn:hover{border-color:var(--accent)}
-.btn.primary{background:var(--accent); border-color:var(--accent); color:var(--surface)}
-.btn:disabled{opacity:.5; cursor:default}
-.drop-hint{position:fixed; inset:8px; z-index:10; display:grid; place-items:center; pointer-events:none; border:2px dashed var(--accent); border-radius:14px; background:color-mix(in srgb, var(--bg) 82%, transparent)}
-.drop-hint[hidden]{display:none}
-.drop-hint p{font-size:16px; margin:0}
-/* uninstalling: the trash in an installed pack's tile corner, shown on hover or focus; the dialog asks */
-.figure-tile{position:relative; display:flex}
-.pack-erase{
-  position:absolute; top:6px; right:6px; display:grid; place-items:center; width:24px; height:24px; padding:0;
-  border:0; border-radius:6px; background:none; color:var(--muted); cursor:pointer;
-  opacity:0; pointer-events:none; transition:opacity var(--motion-fast) ease, color var(--motion-fast) ease;
-}
-.figure-tile:hover .pack-erase, .figure-tile:focus-within .pack-erase{opacity:1; pointer-events:auto}
-.pack-erase:hover{color:var(--anger)}
-.pack-erase svg{width:16px; height:16px; display:block}
-.btn.danger{background:var(--anger); border-color:var(--anger); color:#fff}
-/* dragging a favourite (drag-row.js), as the settings window drags its lists: an empty place where it would land,
-   a lifted copy following the pointer, the pointer itself hidden */
-/* the empty place keeps the tile's size: an outline, not a border, so the strip (and the line under it) does not grow */
-.look-tile.is-dragging{outline:1px dashed var(--line); outline-offset:-1px; border-radius:10px}
+.tile-act{display:grid; place-items:center; width:26px; height:26px; padding:0; border:0; border-radius:50%; cursor:pointer;
+  background:color-mix(in srgb, var(--surface) 90%, transparent); color:var(--muted)}
+.tile-act:hover{color:var(--text)}
+.tile-act.danger:hover{color:var(--anger)}
+.tile-act svg{width:16px; height:16px; display:block}
+/* the name being edited, its letters where the name's are: the frame is drawn outside its line */
+.look-name{position:absolute; left:3px; right:3px; top:6px; margin-top:100%; box-sizing:border-box; min-width:0; height:1.3em; padding:0; border:0; border-radius:3px; font:inherit; font-size:var(--t-small); line-height:1.3; text-align:center;
+  background:var(--surface); color:var(--text); box-shadow:0 0 0 2px var(--surface), 0 0 0 3px var(--accent); outline:none}
+.tile[aria-pressed="true"] ~ .look-name{font-weight:600}
+.look-tile:has(> .look-name) .tile-name{visibility:hidden}
+/* dragging a favourite (drag-grid.js): an empty place where it would land, a copy following the pointer, the pointer hidden */
+.look-tile.is-dragging{outline:1px dashed var(--line); outline-offset:-1px; border-radius:14px}
 .look-tile.is-dragging > *{visibility:hidden}
 html.is-list-dragging, html.is-list-dragging *{cursor:none !important; user-select:none}
-.look-drag-copy{position:fixed; z-index:20; margin:0; pointer-events:none; border-radius:10px; box-shadow:0 0 0 1px var(--line), 0 14px 30px -14px rgba(0,0,0,.45)}
-.look-drag-copy .look-acts{display:none}
-/* the size row: its label and the slider with its percentage centred on one line */
-.dress #lbSize, .slot.size{align-self:center; padding-top:0}
-@media (max-width:640px){ .dress #lbSize{padding-top:6px} }
-.size-row{display:flex; align-items:center; gap:14px; min-width:0}
-.size-value{min-width:44px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums}
+.look-drag-copy{position:fixed; z-index:20; margin:0; pointer-events:none; border-radius:12px; box-shadow:0 14px 30px -14px rgba(0,0,0,.45)}
+.look-drag-copy .tile-act{display:none}
 
-/* motion levels (pet.css): the bump after a save is full motion only */
-:where(:root:not([data-motion="high"])) { .save-look.done { animation: none; } }
+/* the colours of the accessory worn */
+.colours{display:flex; flex-direction:column; gap:10px}
+.colour-row{display:flex; flex-wrap:wrap; align-items:center; gap:5px}
+.colour-label{flex:none; width:100%; font-size:var(--t-small); color:var(--muted)}
+.dot{width:24px; height:24px; border-radius:50%; padding:0; cursor:pointer; border:0; background:light-dark(var(--dl), var(--dd)); box-shadow:0 0 0 1px var(--apart)}
+.dot.linked{background:transparent; border:5px solid var(--c-body, var(--skin-ink)); box-shadow:0 0 0 1px var(--apart), inset 0 0 0 1px var(--apart)}
+.dot.linked.eye{border-color:var(--skin-eye)}
+.dot.linked.palette{border-color:light-dark(var(--dl), var(--dd))}
+/* any colour: a ring of hues around the one picked */
+.dot.custom{background:radial-gradient(circle, var(--own) 0 7px, transparent 7.5px), conic-gradient(#f44, #fc3, #4c5, #3cc, #46f, #c4e, #f44)}
+.dot[aria-pressed="true"]{box-shadow:0 0 0 1px var(--apart), 0 0 0 2px var(--surface), 0 0 0 4px var(--text)}
+
+.head-size{gap:5px 0}
+.head-size > .size-value{margin-left:18px}
+/* any colour (colour-picker.js): the field, the hues and the numbers, on the panel itself */
+.picker{display:flex; flex-direction:column; gap:12px; width:100%; max-width:404px; padding:2px 0 4px; scroll-margin-block:14px}
+.picker-shade, .picker-hue{position:relative; cursor:pointer; touch-action:none; outline:none}
+.picker-shade{height:132px; border-radius:10px; background:linear-gradient(transparent, #000), linear-gradient(90deg, #fff, transparent), var(--hue)}
+.picker-hue{height:12px; margin:2px 0; border-radius:6px; background:linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)}
+.picker-knob{position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border:3px solid #fff; border-radius:50%; background:var(--picked); box-shadow:0 0 0 1px rgba(0,0,0,.28), 0 1px 4px rgba(0,0,0,.35); pointer-events:none}
+.picker-hue > .picker-knob{top:50%; background:var(--hue)}
+:is(.picker-shade, .picker-hue):focus-visible > .picker-knob{outline:2px solid var(--accent); outline-offset:2px}
+.picker-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px}
+.picker-numbers{display:flex; gap:10px}
+.picker-number{display:flex; align-items:center; gap:5px; font-size:var(--t-small); color:var(--muted)}
+.picker-input{width:42px; min-height:30px; font:inherit; font-size:var(--t-text); line-height:1.4; padding:4px 6px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--text); text-align:center; font-variant-numeric:tabular-nums}
+.picker-input.is-hex{width:92px}
+
+/* the installed figures */
+.library-bar{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px}
+.search{flex:1 1 140px; min-width:0; max-width:220px; min-height:34px; font:inherit; font-size:var(--t-text); line-height:1.4; padding:6px 10px; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--text)}
+/* one figure: a small picture, and all that is known of its package beside it */
+.figure-detail{display:grid; grid-template-columns:67px minmax(0, 1fr); gap:16px; align-items:start; user-select:text; -webkit-user-select:text}
+/* its buttons stand in a row with .pop-close: as large, and as far from its circle as from each other */
+.figure-detail-title{display:flex; align-items:flex-start; gap:8px; padding-right:34px}
+.figure-detail h2{flex:1; min-width:0; margin:0 0 2px; font-size:var(--t-title); line-height:24px; font-weight:600; overflow-wrap:anywhere}
+.figure-detail-acts{flex:none; display:flex; margin-block:-2px}
+.figure-detail-acts > .tile-act{width:28px; height:28px}
+.figure-detail-acts > .tile-act:hover{background:color-mix(in srgb, currentColor 9%, transparent)}
+.figure-detail-summary{margin:8px 0 0; font-size:var(--t-text); line-height:1.6; overflow-wrap:anywhere}
+.facts{display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:4px 18px; margin:10px 0 0; font-size:var(--t-small); line-height:1.55}
+/* a value too long for the rest of the line goes under its name */
+.facts > div{display:flex; flex-wrap:wrap; gap:0 10px; min-width:0}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0; min-width:0; overflow-wrap:anywhere}
+.tech{display:flex; flex-direction:column; align-items:stretch; gap:10px; user-select:text; -webkit-user-select:text}
+.tech > .btn{align-self:flex-start}
+.tech-head{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px 12px}
+.tech > .empty{font-size:var(--t-small)}
+.tech-title{display:flex; align-items:center; gap:6px}
+.tech-about{display:grid; color:var(--muted)}
+.tech-about:hover{color:var(--text)}
+.tech-about > svg{width:15px; height:15px}
+.told{overflow-y:auto; overscroll-behavior:contain; list-style:none; margin:0; padding:10px 14px; border:1px solid var(--line); border-radius:12px; font-size:var(--t-text); line-height:1.6}
+.told > li{padding:4px 0; overflow-wrap:anywhere}
+/* solid, as the settings window's */
+.dress-page > .hint{background:var(--surface)}
+
+.drop-hint{position:fixed; inset:8px; z-index:10; display:grid; place-items:center; pointer-events:none; border:2px dashed var(--accent); border-radius:14px; background:color-mix(in srgb, var(--bg) 82%, transparent)}
+.drop-hint p{font-size:var(--t-title); margin:0}

@@ -1,6 +1,6 @@
 /**
  * What the pet's status bubble says for the tools this app's bot has: the Persona's memory tools, computer use, the alarms
- * (alarms.ts) and the console World, in the app language (`core/i18n`). Only the arguments named here reach the page;
+ * (the desktop-pet World's) and the console World, in the app language (`core/i18n`). Only the arguments named here reach the page;
  * typed text, notes, window titles and coordinates never do. Wording that depends on an argument waits for the call
  * to be written out, so the bubble does not say something the call turns out not to do. A detail (a file name, a
  * pattern) is cut to 20 characters as seen for Chinese, Japanese and Korean, twice that for other languages.

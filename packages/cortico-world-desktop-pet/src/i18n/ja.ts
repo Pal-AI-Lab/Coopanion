@@ -174,6 +174,30 @@ const ja: Translation<PetText> = {
     failed: (why: string) => `削除できませんでした：${why}`,
   },
 
+  packInfo: {
+    about: '見た目と性格',
+    words: '語彙',
+    word: (names: string, kind: string, seconds: number, about: string) => `${names}（${kind}、${seconds} 秒）：${about}`,
+    motion: '動き',
+    expression: '表情',
+    moves: '移動先',
+    parts: '体の部位',
+    axes: '着せ替え',
+    named: (name: string, about: string) => `${name}：${about}`,
+    param: (id: string, min: number, max: number, about: string) => `${id}（${min}–${max}）：${about}`,
+    sep: '、',
+    version: 'バージョン',
+    format: '形式のバージョン',
+    author: '作者',
+    license: 'ライセンス',
+    noLicense: '記載なし',
+    credits: 'クレジット',
+    sounds: '効果音の数',
+    needs: '読み取るデスクトップ情報',
+    needsWindows: 'ほかのウィンドウの位置と大きさ',
+    needsNothing: 'なし',
+  },
+
   consent: {
     question: (items: string[]) => `こう変えてもいいですか？${items.join('、')}`,
     choices: ['いいよ', 'これからは聞かなくていいよ', 'やめておく'] as [yes: string, always: string, no: string],
@@ -211,6 +235,7 @@ const ja: Translation<PetText> = {
     panels: {
       pet: { title: 'デスクトップペット', description: 'ウィンドウ、着せ替え、ウィンドウのランタイム。' },
       voice: { title: '音声入力', description: '認識エンジン、入力レベル、聞き取った内容。' },
+      alarms: { title: 'アラーム', description: 'Coo が設定したアラームです。ここで削除すると Coo に通知されます。' },
     },
     envPrompt: { title: 'デスクトップペットの環境', description: 'ペットの体、ツール、入力イベントの説明。' },
     vars: {
@@ -315,7 +340,6 @@ const ja: Translation<PetText> = {
     runtime: 'ウィンドウのランタイム',
     install: 'インストール',
     dress: '着せ替え',
-    dressHint: '変更はすぐに保存され、ペットのウィンドウに反映されます',
     connected: '接続済み',
     starting: '起動中',
     cannotOpen: '開けません',
@@ -330,7 +354,6 @@ const ja: Translation<PetText> = {
 
     enable: '音声入力をオンにする',
     enabledHint: 'マイクは開いたままで、話した内容は聞き取り方の設定どおり Coo に届きます',
-    enabledHintOnPress: '発話キーを押している間だけマイクを開き、離すと閉じます',
     disabledHint: 'オフ：マイクは閉じたままで、下の設定は使われません',
     engine: '認識エンジン',
     funasr: 'FunASR（このコンピューター上）',
@@ -340,7 +363,6 @@ const ja: Translation<PetText> = {
     funasrHint: 'このコンピューター上の SenseVoiceSmall。中国語、英語、日本語、韓国語、広東語に対応',
     whisperHint: 'このコンピューター上の Whisper small。フランス語、ドイツ語、スペイン語、ポルトガル語、イタリア語、ロシア語などに対応。文を言い終えてから文字が出ます',
     api: '文字起こし API（OpenAI 互換）',
-    apiName: '文字起こし API',
     apiHint: '文ごとの録音を下で入力した API に送って認識します。文を言い終えてから文字が出ます',
     apiUrl: 'アドレス',
     apiModel: 'モデル',
@@ -377,8 +399,6 @@ const ja: Translation<PetText> = {
     recordingMax: '録音の上限',
     recordingMaxHint: 'まとまりの録音がこの長さを超えると文字だけを送ります',
     minutes: '分',
-    switchOn: 'オン',
-    switchOff: 'オフ',
     presses: {
       2: { hold: '2 回押してから長押し', toggle: '2 回押して開始、もう一度 2 回押して停止' },
       1: { hold: 'そのまま長押し', toggle: '押して開始、もう一度押して停止' },
@@ -395,6 +415,25 @@ const ja: Translation<PetText> = {
     level: '入力音量',
     thresholdHint: 'この線より大きい音だけを発話として扱います。ほかの人があなたと同じくらいの声で話すと、それも認識されます',
     noResults: 'まだ認識結果はありません',
+    voiceLabel: '音声入力',
+    sections: { listen: 'マイク', recognize: '認識', recording: '録音' },
+  },
+
+  alarms: {
+    setAt: '設定日時',
+    daily: '毎日',
+    empty: 'Coo が設定しているアラームはありません。',
+    remove: '削除',
+    confirmTitle: (when) => `${when} のアラームを削除しますか？`,
+    failed: (msg) => `削除できませんでした：${msg}`,
+    loadFailed: (msg) => `読み込めませんでした：${msg}`,
+    search: '内容や時刻で検索',
+    noMatch: '一致するアラームはありません。',
+    perPage: '1 ページの件数',
+    shown: (from: number, to: number, total: number) => `${total} 件中 ${from}–${to} 件`,
+    prevPage: '‹ 前へ',
+    nextPage: '次へ ›',
+    pageOf: (page, pages) => `${page} / ${pages}`,
   },
 
   chat: {

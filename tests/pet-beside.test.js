@@ -67,6 +67,20 @@ describe('where the controls around the body are held', () => {
     expect(holdControls(held, body())).toMatchObject({ right: 550, taken: true });
   });
 
+  it('are taken anew at another body, so a flying one\'s height does not carry them off the one after it', () => {
+    const flying = {}, standing = {};
+    const held = holdControls(null, body({ y: 380 }), flying);
+    const next = body({ box: { x: 450, y: 340, w: 100, h: 60 }, head: { x: 500, y: 345 } });
+    expect(holdControls(held, next, standing)).toMatchObject({ top: 340, head: { x: 500, y: 345 }, taken: true });
+    expect(holdControls(holdControls(null, next, standing), body({ y: 380 }), flying)).toMatchObject({ top: 300, taken: true });
+  });
+
+  it('are taken anew when a body starts or stops giving its height', () => {
+    const landed = holdControls(holdControls(null, body({ y: 380 })), body());
+    expect(landed).toMatchObject({ top: 300, taken: true });
+    expect(holdControls(landed, body({ y: 380 }))).toMatchObject({ top: 300, taken: true });
+  });
+
   it('are taken anew when the body is picked up, and move with its side point while it is carried', () => {
     const held = holdControls(null, body({ side: { x: 500, y: 350, reach: 90 } }));
     const picked = holdControls(held, body({ mode: 'drag', side: { x: 510, y: 330, reach: 40 } }));

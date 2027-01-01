@@ -1,4 +1,4 @@
-<!-- Owner: src/definition.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
+<!-- Owner: src/definition.ts, src/notice.ts, src/alarms.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
 
 <p align="center">
   <picture>
@@ -27,6 +27,7 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `pet_set(…)` | 改自己的外观和习惯,见「自己调整」 | 自己能改的立即返回;要问的等对方回答 |
 | `pet_quiet(minutes, sound, roam)` | 临时安静:默认关音效、站着不动,到点恢复,设置不变 | 立即返回 |
 | `pet_see_self()` | 取一张调用那一刻桌宠身体在屏幕上的图:当前形象、打扮、姿态和表情,灰色底,不含气泡和桌面 | 图和一行形象与打扮的名字;桌宠窗口隐藏、没连接,或桌宠页开在浏览器里时失败并写明原因,见「身体图片」 |
+| `alarm_set(note, at?, in_minutes?, daily?)` `alarm_list()` `alarm_cancel(id)` | 给自己定唤醒、列出、取消;只在内嵌应用借出 `app` 时有,见「给内嵌应用」 | 立即返回;到点以 `desktop-pet.alarm` 事件送达 |
 
 表情和动作的词表是当前形象包的 `vocab`(解析在 `src/script.ts`),词的 id 与各语言的名字都认;环境提示词 `src/ENV_PROMPT.md`(英文版 `src/ENV_PROMPT.en.md`)把它渲染成表格,前缀重建时更新。
 运行中换了形象,`[figure]` 事件或 `pet_set` 的回执写明词表相对 bot 上次得知的变化:用不了的词,以及新增或样子变了的词的表格行。
@@ -44,8 +45,16 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `desktop-pet.answer` | `[answer] 伙伴回答「问题」:选了第 2 项「…」` / 自己写的 / 关掉没答 | flush,关掉没答为 debounce |
 | `desktop-pet.touch` | `[touch] 伙伴戳了你 3 下` / 摸了摸 / 拎起来甩了出去 / 摔晕 | `worlds.desktop-pet.touch.wakeOn` 让它唤醒的种类 debounce,其余 piggyback |
 | `desktop-pet.talk-key` | `[talk-key] 说话键读不到,伙伴按说话键说的话收不到:原因`(语音输入开着时，每次运行每种原因一条) | flush |
-| `desktop-pet.figure` | `[figure] 你现在的样子:…`(对方换了形象或打扮;bot 用 `pet_set` 自己换的不报) / `[figure] …没能显示出来(原因),你现在是 Coo 的样子` / `[figure] 词表变了。…`;词表或形象自己的目标有变化时都附上 | 换装 debounce,显示失败 flush |
+| `desktop-pet.figure` | `[figure] 你现在的样子:…`(对方换了形象或打扮;bot 用 `pet_set` 自己换的不报) / `[figure] …没能显示出来(原因),你现在是…` / `[figure] 词表变了。…`;词表或形象自己的目标有变化时都附上 | 换装 debounce,显示失败 flush |
 | `desktop-pet.holiday` | `[holiday] 今天是圣诞节。` / 2027 年元旦那条另写烟花和动作词 `fireworks_2027` | debounce |
+| `desktop-pet.alarm` | `[唤醒器] 你在 … 设的唤醒到了(a3):备注`;应用关着时错过的,下次启动送达并写明原定时间 | flush |
+| `desktop-pet.alarm-cancelled` | `[唤醒器] 使用者在设置窗口取消了你设的唤醒 a3(…):备注` | debounce |
+| `desktop-pet.updated` | `[应用更新] …`,附上次运行的版本之后各版的更新说明,有开发者的信时附最新一封 | flush |
+| `desktop-pet.menu-changed` | `[右键菜单] …`(右键菜单改成只放悬停按钮;只对悬停按钮还是默认的旧安装说一次) | flush |
+| `desktop-pet.settings-changed` | `[设置变化] 对方刚改了这些设置,已经生效:…`(连着改的并成一条;bot 用 `pet_set` 自己改的不报) | debounce |
+| `desktop-pet.guide` | `[启动引导] …`,附引导里的对话 | flush |
+
+表里最后六种只在内嵌应用借出 `app` 时有(`src/notice.ts`),是 `origin: 'internal'` 的事件,正文前不带时间。
 
 每条事件的正文前是对方那边的本地时间 `[HH:MM]`;一次运行的第一条、换了日期后的第一条带日期和星期 `[MM-DD 周X HH:MM]`。
 表里是中文版;模型文本是英文时,标签是 `[voice]` `[typed]` `[answer]` `[touch]` `[figure]`,星期写 `Sun` 这样的英文缩写。
@@ -61,9 +70,9 @@ World 在 `127.0.0.1:7797`(被占向上顺延)起一个页面服务:`/pet` 是�
 浏览器的写请求和 WebSocket 只接受本服务的 HTTP 源(含端口);不带 Origin 的本机客户端可以连接。
 宿主启动地址的 fragment 带随机凭据,桌宠窗口和 OBS 画面来源连接时必须提供;公开地址和状态不含凭据。
 桌宠窗口连接被替换后会重新连接。窗口在线时,浏览器预览只接收外观和偏好更新,仍可发送文字、修改偏好和使用运行控制。
-桌宠内置三个形象,和导入的形象包(见「形象包」)一起在装扮页最上面一行选,存在配置 `skin.figure` 里:`coo` 是 Coo,`whale` 是大肥鱼
+桌宠内置三个形象,和导入的形象包(见「形象包」)一起在装扮页的「形象库」里选,存在配置 `skin.figure` 里:`coo` 是 Coo,`whale` 是大肥鱼
 (鲸鱼女仆,`web/whale`,用 `web/rig` 画的 Live2D 式分件模型,八套配色存在 `skin.scheme`,见 [examples/whale](examples/whale/README.md)),`kitten` 是哈基米(猫娘,`web/kitten`,在 `web/kit` 上用分件贴图搭的,五套配色)。
-选大肥鱼时装扮页的配色和配件换成大肥鱼的八套配色;桌宠页第一次用到大肥鱼时才加载这套贴图,只加载选中的那套。
+选大肥鱼时装扮页的部件换成大肥鱼的;桌宠页第一次用到大肥鱼时才加载这套贴图,只加载选中的那套。
 桌宠窗口是一个 Electron 进程(`host/electron-main.cjs`):透明、无边框、置顶,盖住一块显示器的工作区
 (启动时是主显示器)。Windows 上任务栏在底边时,窗口再往下盖住任务栏,离显示器底边留 3 DIP;地面仍在工作区底边,
 形象画在地面以下的部分(比如坐在边沿时垂下的腿)显示在任务栏上;`window.overTaskbar` 关着时窗口到工作区底边为止。
@@ -88,9 +97,14 @@ macOS 上 App Store 是当前应用时,窗口降到普通层级、排在所有�
 透明度只作用在身体(连同柔光和特效)上,不作用在任何气泡(Coo 的台词、提问、打字框、状态气泡、人说的话)以及悬停按钮、右键菜单、表盘、滑条和说明上;气泡只有设计里固定的 94% 不透明(pet.css `--bubble-alpha`)。切换时 0.2 秒渐变,动态效果为低时直接换(pet.css `--pet-opacity`)。说话、提问、打字框或确认打开时,以及按住身体时,身体都保持这个透明度;浏览器标签页里不变淡。变淡后仍按原样接收点击。`pet_see_self` 的图按不透明截取。OBS 画面和屏幕上一样变淡。
 Windows 上 `window.fadeWhenFullscreen` 开着时,前台窗口全屏铺满桌宠所在的那块屏期间窗口进程告诉桌宠页,改用 `window.fullscreenFade`,退出全屏后回到 `window.fade`;最大化的窗口不算。和全屏时自动隐藏同时开着时隐藏。
 电脑操作按钮显示电脑操作开着还是关着,点一下切换(`prefs` 的 `cua`)。页面只有在 `cua.risksConfirmed` 为真时才能开启:设置窗口在打开电脑操作、或把这个按钮加进悬停按钮之前请对方看过风险说明并确认,确认后写入这一项。没确认过时,关着的按钮点一下经 `controls.openCuaSettings` 打开设置窗口的电脑操作开关,先看风险说明。这个系统不支持电脑操作,或既没确认过也没借出 `openCuaSettings` 时不显示。
-装扮页预览右上角的星形按钮收藏当前形象(配置里的 `looks`,`GET`/`POST /api/looks` 整份读写);收藏的形象排成一行列在装扮页最上方,放不下时用两端的箭头翻动;按住一个拖到别的位置可以调整顺序,拖到一行的两端时自动滚动,
-点一下换上并选中它;选中的形象改动后,星形按钮旁多出一个保存按钮,把改动存回这一项,星形按钮仍然存为新形象;悬停时可以重命名或删除。
-收藏时连同当时的大小一起存(`looks[].scale`),换上时 `POST /api/skin` 带上 `scale`;没有 `scale` 的收藏按它的形象自己记下的大小换上,形象没有记录时大小不变。装扮页形象下面的大小一行经 `POST /api/prefs` 的 `scale` 写 `window.scale`。每个形象分别记住大小(配置里的 `figureScales`):形象换掉时,原来的形象记下它当时的大小;换上的形象取回自己记下的大小,和大小一起换上(带 `scale` 的收藏、同时改大小的 `pet_set`)时用给的大小。
+装扮页和桌宠窗口各加载一份形象，先后按人点的是什么(`web/dress.js` 的 `holdFor`):点形象库里的形象只加载预览;点“换上装扮”、点收藏或用桌宠头顶的表盘换了形象，桌宠窗口在桌面上时(`prefs` 的 `onDesktop`)由它先加载，预览保留原来的形象，等桌宠页报告结果(装扮页收到 `{ t: 'figure', id, ok }`)、窗口离开桌面或满 20 秒后再加载，正在加载的那一份先取消。这期间点选别的形象，预览立刻加载。
+新形象没能加载时，桌面和预览都保留原来的形象;还没有形象时换成 Coo。加载失败或满 20 秒还没好时，形象头顶出现提示(`web/load-note.js`),“加载失败”或“加载时间过长”:点一下关掉，加载好或换选别的形象时消失，说话、提问、打字框和头顶的表盘、滑条打开时让位，显示满 10 秒后也让位给状态气泡;点击穿透时点不到它，满 10 秒自己消失。
+装扮页左边是预览，形象站在舞台上不走动，拖下来后在整个框里走动，这时右边的按钮和面板收起，拖回舞台上方停一下再松手，或点「回到舞台」就恢复；中间一列圆形按钮是「更换形象」和各个部位，画的是正在穿的那个选项的 `thumb` 或 `accent`，选项没有图时用同一部位里第一个有图的、再用包的 `thumb`，颜色变淡，形象包不用另外提供图标；右边的面板列出选中部位的选项或形象库，下面一排是收藏。选部件、配色、大小或形象库里的另一个形象，改的都是草稿(`web/dress-draft.js`),只在预览里看得到，可以撤销和重做;「换上装扮」才经 `POST /api/skin` 连大小一起换到桌宠身上。
+Coo 多一个「身体」部位:`skin.body` 是 `palette`(跟随配色)、一种现成颜色的 id 或 `#rrggbb`,只改形象本身,跟随身体的配件一起变,气泡和按钮的线条仍用配色的;它不是清单里的维度,bot 用 `pet_set` 换打扮时不动它。每一行颜色的最后一格打开调色板(`web/colour-picker.js`:色域、色相条,HEX、RGB、HSV、HSL 数值),选出的颜色以 `#rrggbb` 存进 `skin.colors` 或 `skin.body`,昼夜相同。戴着头饰时颜色下面有一条大小滑条(`skin.headScale`,0.5–2):头饰的根部留在头上,长度按比例变,宽度和线条变得少一些;放大时耳朵分得更开、帽子更高也戴得更深,缩小时帽子往脑后偏(`web/coo/coo.js`)。气泡、身体的框和礼帽的点击范围跟着变。
+颜色和底色相近时(`web/near-colour.js`,按 OKLab 距离):装扮页和浏览器标签页里的 Coo 接近墙的颜色就加外发光,和桌面上接近屏幕颜色时一样;色块和形象的小图总有一圈由文字颜色调出的细边;颈饰、耳侧配件接近身体颜色时,画成自己颜色的深一档或浅一档。
+点一个收藏直接换上，不用保存;换上前那套没收藏的搭配以虚线框排在收藏最前面，点它就回到那份草稿，和桌宠头顶的装扮轮盘一样(`localStorage` 里留一份，收藏或丢弃后消失，再改出一套没收藏的就换成新的);撤销也能找回。还没保存的草稿存在这个窗口的 sessionStorage 里，离开页面再回来还在;桌宠的装扮在别处变了时，没有改动的草稿跟着变，有改动的留着。
+舞台左下角的星形按钮收藏当前草稿(配置里的 `looks`,`GET`/`POST /api/looks` 整份读写),已收藏的再点一次就取消收藏(先确认);草稿是从某个收藏改出来的(`from`)、形象没换时，旁边多出一个保存按钮,把改动存回那个收藏。按住一个收藏拖到别的位置可以调整顺序,点名字右边悬停出现的笔形按钮改名，双击名字或按 F2 也行;形象包已不在的收藏换不上，只有它悬停时有删除按钮。
+收藏时连同当时的大小一起存(`looks[].scale`),换上时 `POST /api/skin` 带上 `scale`;没有 `scale` 的收藏按它的形象自己记下的大小换上,形象没有记录时大小不变。装扮页预览下面的大小一行也是草稿的一部分。每个形象分别记住大小(配置里的 `figureScales`):形象换掉时,原来的形象记下它当时的大小;换上的形象取回自己记下的大小,和大小一起换上(带 `scale` 的收藏、同时改大小的 `pet_set`)时用给的大小。
 提问气泡的选项出来时,窗口把键盘从前台窗口那里接过来(Windows 不让后台进程直接抢前台,
 所以借 `AttachThreadInput` 与前台线程共享一次输入),按 1–9(主键盘或小键盘)选对应的选项;
 答完、关掉或被新问题替换时还给原来那个窗口,期间人点了别处就不还。
@@ -320,7 +334,7 @@ Windows 上桌宠窗口从前台窗口拿走键盘，打字框关掉后还回去
 | `name`、`about` | 按语言的名字;`about` 写这个身体长什么样,原样放进 bot 的环境提示词 |
 | `entry`、`export` | 模块路径和它导出的工厂函数 |
 | `model` | 交给工厂的 JSON(`opts.model`),可省 |
-| `axes` | 打扮的维度,每维一组选项(`id`、`name`、`thumb`);装扮页每维一行 |
+| `axes` | 打扮的维度,每维一组选项(`id`、`name`、`thumb`);装扮页每维是一个部位。|
 | `presets` | 维度组合的命名,可带 `accent`、设置窗口配色 `console` 和气泡配色 `bubble`(同下) |
 | `vocab` | 这个身体做的全部表情和动作,也就是它在场时 bot 的整张词表:每个词 `id`、`kind`(`expression` / `motion`)、`names`(按语言的名字列表)、`about`(它做这个词的样子)、`seconds`(连着做时等多久再做下一个),`lasting: true` 表示保持到下一个动作;`kind` 是这一版不认识的值时跳过那个词 |
 | `sounds` | 包自带的音频:名字 → `{ file, kind, volume, repeat }`,文件是包里的 `.ogg` `.mp3` `.wav`,`kind` 是 `move` `touch` `face` `snore` `talk` 之一;`talk` 的声音在气泡打字时逐字轮流响，代替页面合成的叽咕声，同一个字总是同一个声音;`repeat` 是同一个声音上一次还没放完时又要放的做法:`restart` 让上一次在 30 ms 内淡出后从头放,`finish` 不放这一次,`overlap`(默认)叠着放,`talk` 的声音不看它;不存在的文件、这一版不认识的 `kind` 或文件类型,在扫描时记一条问题,那个声音不响;不认识的 `repeat` 值也记一条问题,按 `overlap` 放 |
@@ -332,13 +346,18 @@ Windows 上桌宠窗口从前台窗口拿走键盘，打字框关掉后还回去
 | `can` | `{ walk: false }` 表示不会走,`pet_move_to` 拒绝默认目标 |
 | `moves` | 这个包给 `pet_move_to` 加的目标,见下文;可省 |
 | `needs` | 包要桌宠页额外交给身体的桌面数据,这一版只有 `windows`,见下文;不认识的值跳过并记一条问题;可省 |
-| `thumb` | 这个包的图:装扮页「形象」一行和导入列表都显示它,不随各维的选择变化 |
+| `thumb` | 这个包的图:装扮页「形象库」和导入列表都显示它,不随各维的选择变化 |
 | `author`、`license`、`credits`、`version` | 署名与展示 |
+| `summary` | 按语言的一句话介绍，显示在形象库的详情里;不交给 bot;可省 |
 
 `skin.scheme` 是一个预设的 id,或者各维的选项 id 按维度顺序用 `-` 连起来(所以选项 id 里不能有 `-`)。词的名字不能带
 `【】<>`、逗号、顿号或空白,也不能长过行内标记能装下的长度,不然脚本里写不出来。
 
 工厂按 `factory(base, { model, scheme, kit, loadImage, asset, host })` 调用,返回一个身体;契约写在 `web/figure-frame.js` 开头。
+页面等到工厂返回、`loadImage` 发起的图片都有了结果(加载完或失败)、身体又画过一帧，才换掉原来的形象;在这之前新身体不可见。工厂返回之后才用 `loadImage` 加载贴图的包也这样等。
+从开始加载算起满 20 秒还没换上时，头顶提示加载时间过长，加载照常继续，好了就换上。
+包自己用 `fetch` 或 `new Image()` 加载的东西页面不知道，不等:第一帧要用的，在工厂里等它加载完再返回;第一帧用不上的，用它们加载可以早些换上。
+连续选择几个形象时，被后一个顶掉的加载取消，沙箱移除，不算这个包坏了。加载期间改了这个形象的装扮、窗口大小变了，新形象出现时已是最新的;按住原来的形象不放时，等松手再换。
 用 kit 的包只要 `kit.createBody(host, { figure, words })`:`figure` 每画一帧调一次,`words` 是 kit 本身没有的词怎么做。
 `figure.extent` 是身体在当前装扮和这一类姿势下占的框，决定身体离屏幕边缘多近，页面按它算出的每侧距离(`layout` 的 `side.reachLeft`、`side.reachRight`,`side.reach` 是较大的那个)摆放悬停按钮、菜单和滑条(规则见「桌宠窗口」),所以它只随装扮或姿势类别变，不逐帧变。
 逐帧变化的画面范围另给 `figure.outline`,kit 在画完这一帧后把超出舞台的画面移回来，身体的位置不变。
@@ -359,7 +378,7 @@ api 2 首次发布之后 kit 给形象、`createBody` 的选项和身体加的�
 
 页面每次 `set` 还交给身体动态效果档位 `motion`(`system`、`low`、`medium`、`high`)和提问气泡里此刻可选的预设答案数 `optionCount`(没有时为 0);kit 的身体不读它们，包可以在包着 kit 身体的 `set` 里读。
 桌宠窗口隐藏时页面照常推进身体(走路照常走到、词照常做完),但不画。
-`examples/whale/README.md` 是写形象包的完整说明。20 秒内没准备好、或者跑的时候抛错,桌宠换回 Coo,并告诉 bot 词表的变化。
+`examples/whale/README.md` 是写形象包的完整说明。加载时抛错,桌宠保留原来的形象,配置里的 `skin` 也改回原来的;显示之后才抛错,或者还没有别的形象时,换成 Coo。两种情况都告诉 bot。
 
 ### 读包里的文件
 
@@ -443,18 +462,22 @@ Coopanion 在 Linux 上固定跑在 X11 上;Wayland 会话里经 XWayland 只看
 
 装扮的导入选择、包列表、替换确认、卸载确认和处理结果共用设置窗口的弹窗组件；嵌入时弹窗显示在设置窗口内，独立打开时使用相同组件。
 
-装扮页形象那一行的最后一格是「导入」:选一个 zip 或一个文件夹,也可以直接把 zip 或文件夹拖到装扮页上(`src/pack-import.ts`)。
+「更换形象」的面板右上角是「导入形象包」:选一个 zip 或一个文件夹,也可以直接把 zip 或文件夹拖到装扮页上(`src/pack-import.ts`)。
 形象包是带 `figure.json` 的那个文件夹,从所选的位置往下最多找 3 层(GitHub 下载的 zip 外面会多套一层),找到一个包就不再往它里面找。
 找到的包先列出来:缩略图、名字、版本、作者、署名、打扮和词的数量、这一版用不上的部分;已经装了同 id 的包时,写明会换成哪一版。
 勾选的包装到数据目录的 `figures/<id>/`。同 id 的包或目标目录已存在时,服务返回 409 和冲突 id,本批文件均不改动;
 装扮页列出冲突包,确认替换后再安装,取消则保留原文件。替换同 id 的旧包时,旧包所在的文件夹叫别的名字也一样;和内置形象同 id 的包导入不了。
-不限体积，超过 128 MB 时确认框里提示体积。装了但没加载成功的包列在形象那一行下面,写明原因;清单读得出、在桌宠页上运行失败的包也列在这里,到它显示出来为止,原因同时写进日志。直接构造 `DesktopPetWorld` 时不给 `packDir`,装扮页就不显示导入,也没有包能卸载。
+不限体积，超过 128 MB 时确认框里提示体积。装了但没加载成功的包也在形象库里，排在最后，图是灰的，不能选，指着它显示原因(名字和缩略图从清单里能读出多少用多少);清单没问题、在桌宠页上运行失败的包同样变灰并显示原因，但还能点来重试,到它显示出来为止。原因同时写进日志。直接构造 `DesktopPetWorld` 时不给 `packDir`,装扮页就不显示导入,也没有包能卸载。
 
 ### 卸载
 
 `/api/figures` 给每个包标上 `removable`:只有装在 `packDir`(数据目录的 `figures/`)里的包能卸载,内置形象和 `packRoots` 其余目录里的包不能。
-装扮页上能卸载的包,悬停或聚焦卡片时右上角出现删除按钮,确认后 `POST /api/figures/remove`(`{ id }`)删掉这个包所在的整个文件夹;
+能卸载的包,在形象库里点它的 ⓘ 打开详情,那里有卸载按钮,确认后 `POST /api/figures/remove`(`{ id }`)删掉这个包所在的整个文件夹;
 删的是正在用的形象时,装扮页把装扮换回 Coo。内置的、不在 `packDir` 里的或不存在的 id 返回 400 和原因,不删任何文件。
+
+### 技术信息
+
+形象库的详情列出这个包会告诉 bot 的全部文字和包本身的信息(`src/pack-info.ts`,`GET /api/figures/info?id=`),从清单里读,长度不限、不删减。
 
 ### 形象包兼容承诺
 
@@ -639,6 +662,10 @@ macOS 的辅助功能查询每次最多等待 200ms,超时后仍报告前台程�
 文本框(可以是密钥框,带一个外链和一个「以后再说」)、进度条(调用方用 `update({ progress })` 推进,`close()` 收起)。
 `step` 在气泡顶上画步骤点,`closable` 画一个关闭钮,`back` 在步骤点前画一个以它为文字的按钮，点了结果是 `{ back: true }`;页面不在时结果是 `{ unavailable: true }`,页面回来后调用方重发即可。
 `controls.guide` 借出后,控制台的 `pet.guide` 面板方法会调它,应用借此重放引导。
+`app`(`PetAppAssembly`)借出后,World 替应用把事情告诉 bot,并给 bot 闹钟(`src/notice.ts`、`src/alarms.ts`):`version` 和 `notesDir` 用来在更新后转告更新说明,`stateFile` 记上次转告到哪一版,
+`alarmsFile` 存闹钟,`newInstall` 和 `guiding` 说明现在是不是新安装、引导是不是正在跑;引导结束时应用调 `world.guideEnded(记录)` 把引导里的对话交给 bot。闹钟在控制台的 `alarms` 面板里列出、可删除。
+其中两项越过了 World 契约,等 Cortico 给 World 开出「让 Core 重建前缀」的入口后改掉:`read` 按路径读整份运行中的配置(用来发现对方改了设置),`refreshTools` 让 Core 重建系统前缀(设置变化改了工具表时,先重建再转告)。
+没借出 `app` 时没有这些事件、闹钟工具和 `alarms` 面板。
 `/api/config` 写不了列表和对象,所以「习惯」页的两个自定义弹窗经 `pet` 面板方法保存:`setWakeKinds(种类数组)` 把 `touch.wakeOn` 设成 `custom` 并写 `touch.wakeKinds`,
 `setSelfAdjustCustom({ 项: true/false })` 把 `selfAdjust` 设成 `custom` 并写 `selfAdjustCustom`;`pet.state` 的 `wake`、`selfAdjust` 给出当前值(旧的布尔值已按新含义读出)。
 

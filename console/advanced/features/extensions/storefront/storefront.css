@@ -311,10 +311,10 @@
 .sf-categories>.extension-list-problem{margin-bottom:16px}
 .sf-category.is-bone{cursor:default}
 .sf-category.is-bone .sf-category-art{background-color:var(--sheet-2);box-shadow:none;transform:none}
-/* 类别页：左上角返回箭头(pagetitle-back,和 World 页的一样)加类别名，下面和发现页一样一排排货架(同一个容器名，列数跟着变) */
+/* 类别页：左上角返回按钮(styles.css 的 .back-button)加类别名，下面和发现页一样一排排货架(同一个容器名，列数跟着变) */
 .sf-category-page{display:flex;flex-direction:column;gap:52px;padding-top:8px;container:sf-discover/inline-size}
 /* 标题和第一排货架之间比货架之间近(52px 的间距收回 28px) */
-.sf-page-head{display:flex;align-items:center;min-width:0;margin-bottom:-28px}
+.sf-page-head{display:flex;align-items:center;gap:12px;min-width:0;margin-bottom:-28px}
 .sf-page-title{min-width:0;margin:0;font-size:28px;line-height:1.2;font-weight:760;letter-spacing:-.015em;color:var(--ink)}
 .sf-category-page>.extension-list-problem,.sf-category-page>.sf-empty{margin:0}
 .sf-category-all.btn{align-self:center;height:38px;padding:0 20px;border:0;border-radius:999px;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);font-size:13.5px;font-weight:650}
@@ -337,17 +337,14 @@
 .sf-sheet-host:has(>.sf-reader:not([hidden],.is-leaving,.world-page-detail))>:not(.sf-reader){visibility:hidden;transition:visibility 0s var(--sf-sheet-fade)}
 .sf-sheet-column{max-width:min(880px,calc(100% - 2 * var(--sf-back-room)));margin:0 auto}
 .sf-reader-bar{position:sticky;top:0;z-index:4;display:flex;align-items:flex-start;height:0}
-/* 返回：白底灰描边、主题色字的 pill,文章左边的留白放得下时在内容左边(和页面标题对齐)。放不下(sheet.ts 量了字宽，加 is-compact)
+/* 返回：styles.css 的 .back-button 加上字，成一个 pill,文章左边的留白放得下时在内容左边(和页面标题对齐)。放不下(sheet.ts 量了字宽，加 is-compact)
    时收成圆形按钮、箭头居中，在文章左边隔 12px。文章两边始终各留 --sf-back-room(圆形按钮 30px 加间距 12px),
    所以按钮最远退到内容左边，不出内容区。收起和展开有过渡 */
-.sf-reader-back{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:auto;height:30px;margin-left:0;padding:0 13px 0 7px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--accent);font:inherit;font-size:13.5px;font-weight:650;cursor:pointer;box-shadow:0 4px 12px -8px rgb(0 0 0/.25);interpolate-size:allow-keywords;transition:width var(--motion-slow) var(--motion-out),padding var(--motion-slow) var(--motion-out),margin-left var(--motion-slow) var(--motion-out),background-color var(--motion-fast),border-color var(--motion-fast)}
-.sf-reader-back .icon{flex:none;width:18px;height:18px;stroke-width:2.4}
+.back-button.sf-reader-back{width:auto;padding:0 13px 0 7px;interpolate-size:allow-keywords;transition:width var(--motion-slow) var(--motion-out),padding var(--motion-slow) var(--motion-out),margin-left var(--motion-slow) var(--motion-out),background-color var(--motion-fast),border-color var(--motion-fast)}
 .sf-reader-back-label{overflow:hidden;max-width:14em;margin-left:2px;white-space:nowrap;transition:max-width var(--motion-slow) var(--motion-out),opacity var(--motion-base),margin-left var(--motion-slow) var(--motion-out)}
-.sf-reader-back:hover{background:var(--surface-hover);border-color:var(--border-strong)}
-.sf-reader-back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sf-reader-back.is-compact{width:30px;padding:0;margin-left:max(0px,calc((100cqw - 880px) / 2 - var(--sf-back-room)))}
 .sf-reader-back.is-compact .sf-reader-back-label{max-width:0;margin-left:0;opacity:0}
-:where(:root[data-motion="low"]) :is(.sf-reader-back,.sf-reader-back-label){transition:none}
+:where(:root[data-motion="low"]) :is(.back-button.sf-reader-back,.sf-reader-back-label){transition:none}
 
 /* 封面：截图铺满，左下角压分类、标题、导语，底下垫一块渐隐的模糊 */
 .sf-article-cover{position:relative;height:clamp(260px,30vw,440px);margin-top:0;overflow:hidden;border-radius:22px;color:#fff;background:var(--sheet-3);box-shadow:0 0 0 .5px rgb(0 0 0/.06),0 24px 48px -32px rgb(0 0 0/.5)}
