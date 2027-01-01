@@ -10,6 +10,9 @@ import { S as it } from './strings.it.ts';
 import { S as ru } from './strings.ru.ts';
 
 const zh = {
+  /** The title bar's menu and the about dialog. */
+  menuGuide: '使用说明', menuChanges: '更新记录', menuCommunity: '社区', menuFeedback: '反馈问题',
+  menuAgreement: '用户协议', menuPrivacy: '隐私说明', menuLicense: '开源许可', menuAbout: '关于 Coopanion', aboutSite: '官网',
   // advanced/features/prompts/index.ts
   button: "清空对话并重开",
   title: "清空当前对话并重开？",
@@ -30,6 +33,8 @@ const zh = {
 };
 
 export const en: typeof zh = {
+  menuGuide: 'User guide', menuChanges: 'Release notes', menuCommunity: 'Community', menuFeedback: 'Report a problem',
+  menuAgreement: 'License agreement', menuPrivacy: 'Privacy', menuLicense: 'Open source licenses', menuAbout: 'About Coopanion', aboutSite: 'Website',
   // advanced/features/prompts/index.ts
   button: "Clear conversation and restart",
   title: "Clear the current conversation and restart?",

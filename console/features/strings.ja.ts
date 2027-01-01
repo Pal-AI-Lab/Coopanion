@@ -1,6 +1,8 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
+  menuGuide: '使い方', menuChanges: '更新履歴', menuCommunity: 'コミュニティ', menuFeedback: '問題を報告',
+  menuAgreement: '使用許諾契約', menuPrivacy: 'プライバシー', menuLicense: 'オープンソースライセンス', menuAbout: 'Coopanion について', aboutSite: '公式サイト',
   // advanced/features/prompts/index.ts
   button: "会話を消去して再開",
   title: "現在の会話を消去して再開しますか？",

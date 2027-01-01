@@ -25,7 +25,7 @@ it('uses the current theme studio after server theme replacement and persists ap
   disposeThemeStudio();
   applyStoredTheme(document, { injected: { defaultScheme: 'navigator', theme: null }, save: async theme => { storedTheme = structuredClone(theme); } });
   await tick();
-  const button = bar.querySelector('button:nth-of-type(4)');
+  const button = bar.querySelector('button:nth-of-type(5)');
   expect(button.title).toBe(THEME.appearanceDark);
   button.click();
   await tick();
@@ -63,7 +63,7 @@ it('reports a failed appearance save at the appearance button after focus moves'
   Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: 600 });
   const bar = createTitlebar(document, document.createElement('button'), life.signal);
   document.body.append(bar);
-  const appearance = bar.querySelector('button:nth-of-type(4)');
+  const appearance = bar.querySelector('button:nth-of-type(5)');
   const rect = { left: 120, right: 150, top: 0, bottom: 30, width: 30, height: 30 };
   vi.spyOn(appearance, 'getBoundingClientRect').mockReturnValue(rect);
   appearance.click();
@@ -72,4 +72,21 @@ it('reports a failed appearance save at the appearance button after focus moves'
   await vi.waitFor(() => expect(document.querySelector('.extension-problem:not(.hidden)')?.textContent).toContain('Theme save unavailable'));
   // placed against the appearance button's rect, not the focused button's
   expect(parseFloat(document.querySelector('.extension-problem').style.top)).toBeGreaterThan(rect.bottom);
+});
+
+it('lists the documents in its menu and opens the about dialog from there', async () => {
+  const bar = createTitlebar(document, document.createElement('button'), life.signal);
+  document.body.append(bar);
+  const button = bar.querySelector('[aria-haspopup="menu"]');
+  const menu = document.querySelector('[role="menu"]');
+  button.click();
+  expect(menu.hidden).toBe(false);
+  // the licence agreement is the Steam build's alone
+  expect([...menu.querySelectorAll('a')].some(a => a.href.includes('steampowered'))).toBe(false);
+  expect(document.activeElement).toBe(menu.querySelector('a'));
+  document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  expect(document.activeElement.tagName).toBe('BUTTON');
+  document.activeElement.click();
+  expect(menu.hidden).toBe(true);
+  expect(document.querySelector('.modal').textContent).toContain('v0.0.0');
 });

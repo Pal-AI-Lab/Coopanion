@@ -49,6 +49,7 @@ export async function buildConsolePage({ out, version, channel, sourcemap }: Con
     define: {
       COOPANION_VERSION: JSON.stringify(version),
       COOPANION_CHANNEL: JSON.stringify(channel),
+      COOPANION_STEAM_APP_ID: JSON.stringify(channel === 'steam' ? process.env.STEAM_APP_ID ?? '' : ''),
       'process.env.NODE_ENV': '"production"',
     },
     logLevel: 'warning',

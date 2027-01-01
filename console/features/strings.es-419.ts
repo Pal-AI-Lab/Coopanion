@@ -1,6 +1,8 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
+  menuGuide: 'Guía de uso', menuChanges: 'Notas de la versión', menuCommunity: 'Comunidad', menuFeedback: 'Informar un problema',
+  menuAgreement: 'Acuerdo de licencia', menuPrivacy: 'Privacidad', menuLicense: 'Licencias de código abierto', menuAbout: 'Acerca de Coopanion', aboutSite: 'Sitio web',
   // advanced/features/prompts/index.ts
   button: "Borrar conversación y reiniciar",
   title: "¿Borrar la conversación actual y reiniciar?",

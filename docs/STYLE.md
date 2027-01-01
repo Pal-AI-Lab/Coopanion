@@ -270,6 +270,7 @@ Coo 的身体和形象包不归这三档管。
 |---|---|---|
 | 悬停提示 | 一句话写 `title`，标题加说明用 `explain` | `web/hints.js` |
 | 弹层 | 定位 `placeNear`，关闭 `dismissable` | `web/place.js`、`console/base/ui/popover.ts` |
+| 按钮打开的菜单 | `actionMenu` | `console/base/ui/menu.ts` |
 | 对话框 | 确认 `ui.confirm`，其他 `openModal` | `shared/ui/modal.ts` |
 | 看大图 | `openLightbox` | `console/base/ui/lightbox.ts` |
 | 短暂提示 | `ui.toast` | `console/base/ui/overlay.ts` |

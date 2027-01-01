@@ -33,7 +33,7 @@
 /* The keyboard's focus frame, outside the control; inside it where a neighbour or the edge would cover it. A class that shows
    its focus another way says so itself. */
 :where(a, button, summary, input, textarea, select, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:where(.calendar-day, .calendar-month, .card-open, .sf-nav-item, .sf-article-next, .prompt-find-button, .extension-market-card, .extension-tool > summary, .page-badge-more, .world-cart-button, .world-cart-open, .world-cart-remove, .world-group-toggle, .seg, .sesscard, .world-group-menu .combo-option, .companion-titlebar button, .pagetab):focus-visible { outline-offset: -2px; }
+:where(.calendar-day, .calendar-month, .card-open, .sf-nav-item, .sf-article-next, .prompt-find-button, .extension-market-card, .extension-tool > summary, .page-badge-more, .world-cart-button, .world-cart-open, .world-cart-remove, .world-group-toggle, .seg, .sesscard, .action-menu .combo-option, .companion-titlebar button, .pagetab):focus-visible { outline-offset: -2px; }
 /* The button that opens a card from anywhere on it, over what the card shows; other buttons of the card lie above it. */
 .card-open { position: absolute; inset: 0; z-index: 1; border: 0; border-radius: inherit; background: none; cursor: pointer; }
 /* The copy that follows the pointer while something is dragged (web/drag.js). */
@@ -1962,11 +1962,13 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .world-new-group{display:inline-flex;align-items:center;gap:6px}
 .world-new-group .icon{flex:none;width:16px;height:16px}
 .world-group-menu-button{flex:none}
-.world-group-menu{min-width:160px}
-.world-group-menu .combo-option{width:100%;border:0;background:none;font:inherit;text-align:left}
-.world-group-menu .combo-option:is(:hover,:focus-visible){background:var(--sheet-2)}
-.world-group-menu .combo-option:disabled{color:var(--ink-dim);background:none;cursor:default}
-.world-group-menu .combo-option .icon{flex:none;width:16px;height:16px;color:var(--ink-dim)}
+.combo-list.action-menu{min-width:160px;padding:4px;scrollbar-gutter:auto}
+.action-menu .combo-option{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none}
+.action-menu .combo-label + .icon{margin-left:auto}
+.action-menu-line{height:1px;margin:4px;background:var(--line)}
+.action-menu .combo-option:is(:hover,:focus-visible){background:var(--sheet-2)}
+.action-menu .combo-option:disabled{color:var(--ink-dim);background:none;cursor:default}
+.action-menu .combo-option .icon{flex:none;width:16px;height:16px;color:var(--ink-dim)}
 .world-workspace[data-view=mine] .is-filtered-out{display:none}
 /* Groups: a header row, then its rows. */
 .world-ready-group{position:relative}

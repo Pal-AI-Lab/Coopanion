@@ -3,6 +3,7 @@ import type { en } from './strings.ts';
 export const L: Partial<typeof en> = {
   collapseSidebar: '사이드바 접기', expandSidebar: '사이드바 펼치기',
   goBack: '뒤로', goForward: '앞으로',
+  menu: '메뉴',
   trace: '콘솔', personaMemory: '인격과 기억', diagnostics: '진단',
   toAdvanced: '고급 모드', toAdvancedHint: "인격, 기억 및 진단 표시",
   toNormal: '일반 모드로 돌아가기', toNormalHint: "펫 및 World 확장 페이지 표시",

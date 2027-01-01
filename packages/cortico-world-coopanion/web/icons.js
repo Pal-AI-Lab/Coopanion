@@ -337,6 +337,7 @@ export const SHAPES = {
   update: [
     ['path', { d: 'M12 3.5 18.5 10.5H13.9V19a1 1 0 0 1-1 1h-1.8a1 1 0 0 1-1-1V10.5H5.5Z', fill: 'currentColor', 'stroke-width': '1.2' }],
   ],
+  menu: [['path', { d: 'M4 6.5h16M4 12h13M4 17.5h8' }]],
   sidebar: [
     ['rect', { x: '3.5', y: '4.5', width: '17', height: '15', rx: '2.5' }],
     ['path', { d: 'M9.5 4.5v15' }],

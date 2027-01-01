@@ -1,6 +1,8 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
+  menuGuide: '使用說明', menuChanges: '更新紀錄', menuCommunity: '社群', menuFeedback: '回報問題',
+  menuAgreement: '使用者協議', menuPrivacy: '隱私說明', menuLicense: '開放原始碼授權', menuAbout: '關於 Coopanion', aboutSite: '官網',
   // advanced/features/prompts/index.ts
   button: "清空對話並重開",
   title: "清空目前對話並重開？",

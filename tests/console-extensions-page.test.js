@@ -2451,7 +2451,7 @@ describe('World library and catalog', () => {
     const { root, ctx } = await openWorlds({ layoutReadError: 'Unexpected token' });
     ctx.router.navigate(['world']); window.dispatchEvent(new HashChangeEvent('hashchange')); await flush();
     let picker; const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function () { picker = this; });
-    root.querySelector('.world-group-menu-button').click(); button(document.querySelector('.world-group-menu'), '导入分组').click(); pick.mockRestore();
+    root.querySelector('.world-group-menu-button').click(); button(document.querySelector('.action-menu'), '导入分组').click(); pick.mockRestore();
     const imported = { version: 1, top: ['group:chat'], groups: { chat: { id: 'chat', name: '聊天', collapsed: false, items: ['alpha-mod'] } } };
     Object.defineProperty(picker, 'files', { configurable: true, value: [new File([JSON.stringify(imported)], 'world-layout.json')] });
     picker.dispatchEvent(new Event('change')); await vi.waitFor(() => expect(document.querySelector('.modal')).not.toBeNull()); answer(true);
@@ -2468,7 +2468,7 @@ describe('World library and catalog', () => {
   /** Opens the ⋯ menu beside 新建分组 and picks `label`. */
   const pickGroupAction = (root, label) => {
     root.querySelector('.world-group-menu-button').click();
-    button(document.querySelector('.world-group-menu'), label).click();
+    button(document.querySelector('.action-menu'), label).click();
   };
   it('exports the groups and order with the installed extensions only', async () => {
     const stored = { top: ['group:g', 'world:builtin'], groups: { g: { id: 'g', name: 'G', collapsed: true, items: ['alpha-mod', 'gone-mod'] } } };
@@ -2482,7 +2482,7 @@ describe('World library and catalog', () => {
       const file = JSON.parse(await blob.text());
       expect(file).toMatchObject({ version: 1, groups: { g: { ...stored.groups.g, items: ['alpha-mod'] } } });
       expect(file.top.slice(-2)).toEqual(stored.top);
-      expect(document.querySelector('.world-group-menu').hidden).toBe(true);
+      expect(document.querySelector('.action-menu').hidden).toBe(true);
       // The helper revokes the URL on the next turn, while the stub is still in place.
       await new Promise(resolve => setTimeout(resolve, 0));
     } finally { click.mockRestore(); }

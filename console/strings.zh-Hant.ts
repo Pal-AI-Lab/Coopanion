@@ -3,6 +3,7 @@ import type { en } from './strings.ts';
 export const L: Partial<typeof en> = {
   collapseSidebar: '收合側邊欄', expandSidebar: '展開側邊欄',
   goBack: '上一頁', goForward: '下一頁',
+  menu: '選單',
   trace: '控制台', personaMemory: '人格與記憶', diagnostics: '診斷',
   toAdvanced: '進階模式', toAdvancedHint: "顯示人格、記憶與診斷",
   toNormal: '回到一般模式', toNormalHint: "顯示桌寵與 World 擴充功能頁面",

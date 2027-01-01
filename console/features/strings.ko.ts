@@ -1,6 +1,8 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
+  menuGuide: '사용 설명서', menuChanges: '업데이트 내역', menuCommunity: '커뮤니티', menuFeedback: '문제 신고',
+  menuAgreement: '사용권 계약', menuPrivacy: '개인정보 안내', menuLicense: '오픈 소스 라이선스', menuAbout: 'Coopanion 정보', aboutSite: '공식 사이트',
   // advanced/features/prompts/index.ts
   button: "대화 지우고 다시 시작",
   title: "현재 대화를 지우고 다시 시작할까요?",

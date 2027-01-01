@@ -2,9 +2,9 @@
  * other builds check GitHub, but for the ones Steam or the extension market updates.
  */
 import { APP_CHANNEL, APP_VERSION } from '../app-version.ts';
+import { REPO_URL } from './about.ts';
 import { S } from './strings.ts';
 
-const REPO_URL = 'https://github.com/Pal-AI-Lab/Coopanion';
 const RELEASES_URL = `${REPO_URL}/releases/latest`;
 
 /** 更新器的一步(app/updater.cjs)。 */
