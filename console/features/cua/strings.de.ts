@@ -18,8 +18,6 @@ export const S: Partial<typeof en> = {
   grantBad: (min: number, max: number) => `Gib eine ganze Zahl von ${min} bis ${max} ein`,
   more: 'Weitere Einstellungen findest du im erweiterten Modus auf der Seite Desktop-Haustier im Tab Konfiguration. Von anderen World-Erweiterungen ergänzte Funktionen betreffen diese Einstellungen nicht; stelle sie auf der Seite der jeweiligen World ein.',
   saveFailed: (why: string) => `Nicht gespeichert: ${why}`,
-  enabledLabel: 'Computer verwenden',
-  controlLabel: 'Maus und Tastatur',
   riskTitle: 'Coo diesen Computer bedienen lassen?',
   riskLead: 'Wenn das an ist, sieht Coo deinen Bildschirm und bedient Maus und Tastatur. ',
   riskDanger: 'Das kann sehr gefährlich sein',

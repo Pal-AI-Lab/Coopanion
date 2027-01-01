@@ -453,7 +453,6 @@ export default {
     thresholdHint: '比这条线响的声音才算说话。别人说话和你一样响时也会被识别',
     noResults: '暂无识别结果',
     /** 语音输入页:总开关一行的名称、各分区的标题 */
-    voiceLabel: '语音输入',
     sections: { listen: '收音', recognize: '识别', recording: '录音' },
   },
 

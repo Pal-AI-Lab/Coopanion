@@ -71,7 +71,7 @@
 
 **分组和边框**
 
-- 分隔线只画在两组之间，表格首尾不画。
+- 两组之间画整条线；设置行之间画淡线，两头不到内容区边缘。表格首尾不画线。
 - 普通按钮不加外框和底色，框里不再套框。不用左竖边装饰卡片和输入框；表示归属、层级或当前位置的竖线可以用。
 - 压在图片和桌面上的字和按钮，自带一层底或一圈边，放在最亮、最暗、最花的底上都看得清。
 - 能折叠的地方都用同一个箭头：收起时朝右，展开时朝下。
@@ -206,7 +206,7 @@ Coo 的身体和形象包不归这三档管。
 | 位置 | 数值 |
 |---|---|
 | 标题栏或页签的横线到第一块内容 | 24px |
-| 设置行 | 左边名称宽 120px，上下各 12px |
+| 设置行 | 名称和说明在左，控件靠右边缘，上下各 12px；放不下时控件换到名称下面，开关仍在右边 |
 | 组标题到第一项、字段之间 | 10px |
 | 控件到它的说明 | 6px |
 | 一组的最后一项到分隔线 | 12px |
@@ -258,7 +258,7 @@ Coo 的身体和形象包不归这三档管。
 | 一行放不下时逐级让位 | `fitRow`，页签用 `pageTabs` 的 `giveWay` | `console/base/ui/fit-row.ts` |
 | 分段按钮 | `ui.segmented` | `console/base/ui/fields.ts`，样式 `.seg` |
 | 下拉框 | `ui.select`，展开的列表自动换成公用的 | `console/base/ui/fields.ts`、`dropdown.ts` |
-| 设置行和开关 | `settingRow`、`asSwitch` | `shared/ui/setting-row.ts` |
+| 设置行和开关 | `optionRow`、`asSwitch` | `shared/ui/setting-row.ts` |
 | 选日期范围 | `dateRange` | `console/base/ui/date-range.ts` |
 | 改名输入框 | `renameIn` | `web/rename.js` |
 | 选颜色 | `colourPicker`，颜色换算用 `colour.js` | `web/colour-picker.js`、`web/colour.js` |

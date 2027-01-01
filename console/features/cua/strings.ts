@@ -27,8 +27,6 @@ const zh = {
   grantBad: (min: number, max: number) => `请填写 ${min} 到 ${max} 之间的整数`,
   more: '更多配置在高级模式“桌宠”页的“配置”页签。由其他 World 扩展补充的功能不受这里的设置影响，请在对应 World 页面设置。',
   saveFailed: (why: string) => `保存失败：${why}`,
-  enabledLabel: '使用电脑',
-  controlLabel: '鼠标与键盘',
   /** The dialog before computer use is turned on: `riskDanger` is drawn bold between `riskLead` and `riskAfter`, `risks` in red. */
   riskTitle: '让 Coo 操作这台电脑？',
   riskLead: '打开后，Coo 将会观察你的屏幕，操作你的鼠标和键盘。',
@@ -60,8 +58,6 @@ export const en: typeof zh = {
   grantBad: (min: number, max: number) => `Enter a whole number from ${min} to ${max}`,
   more: 'More settings are on the Config tab of the Desktop pet page in the advanced mode. Features added by other World extensions are not affected by these settings; set them on that World’s page.',
   saveFailed: (why: string) => `Not saved: ${why}`,
-  enabledLabel: 'Use the computer',
-  controlLabel: 'Mouse and keyboard',
   riskTitle: 'Let Coo use this computer?',
   riskLead: 'Once this is on, Coo will watch your screen and use your mouse and keyboard. ',
   riskDanger: 'This can be very dangerous',

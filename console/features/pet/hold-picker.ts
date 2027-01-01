@@ -1,4 +1,4 @@
-/** How long a bubble stays: 自动, saved as 0, or 固定 with its seconds beside it; 固定 starts from the seconds shown last. */
+/** How long a bubble stays: 自动, saved as 0, or 固定 with its seconds before it; 固定 starts from the seconds shown last. */
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { S } from './strings.ts';
 
@@ -28,8 +28,8 @@ export function holdPicker(ui: WebUi, label: string, signal: AbortSignal, onChan
     if (num.value !== num.dataset.saved) { num.dataset.saved = num.value; onChange(n, num); }
   }, { signal });
   num.addEventListener('keydown', (e) => { if (e.key === 'Enter') num.blur(); }, { signal });
-  const box = ui.h('div', 'companion-switchbox companion-steps companion-inline');
-  box.append(mode, numBox);
+  const box = ui.h('div', 'companion-steps');
+  box.append(numBox, mode);
   const sync = (v: unknown, all = false) => {
     if (typeof v !== 'number') return;
     const active = box.ownerDocument.activeElement;

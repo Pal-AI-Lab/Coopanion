@@ -23,14 +23,14 @@ export function apiRows(ctx: WebUiPanelContext, t: PetText['panel'], save: (patc
   const model = settingRow(ui, t.apiModel);
   const modelInput = field(model, {}, (value) => save({ model: value }, modelInput));
   const key = settingRow(ui, t.apiKey);
+  const keyState = stateTag(ui);
+  key.add(keyState.el);
   const keyInput = field(key, { type: 'password' }, (value) => {
     if (!value.trim()) return;
     keyInput.value = '';
     save({ key: value }, keyInput);
   });
   keyInput.autocomplete = 'off';
-  const keyState = stateTag(ui);
-  key.add(keyState.el);
   const rows = [url.row, model.row, key.row];
   return {
     rows,

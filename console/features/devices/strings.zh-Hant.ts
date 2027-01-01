@@ -2,7 +2,6 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   title: '其他裝置',
-  allowLabel: '連線',
   allow: '允許手機和其他電腦連線',
   allowHint: '配對過的裝置可以查看對話、修改 Coo 的全部設定，請只新增你自己的裝置。',
   networkHint: '連線沒有加密，請在家裡的網路中使用。在外面時，透過 Tailscale 這類加密工具連線。',

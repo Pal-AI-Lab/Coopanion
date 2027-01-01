@@ -7,7 +7,7 @@
  */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
-import { asSwitch, settingRow } from '../../../../shared/ui/setting-row.ts';
+import { asSwitch, optionRow } from '../../../../shared/ui/setting-row.ts';
 import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 
@@ -647,16 +647,16 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
           const line = ui.h('div', 'configline');
           const look = configLook(path);
           const title = look?.title ?? (prop.title || path);
-          const { row, label, control } = settingRow(line.ownerDocument, title, line);
+          const { row, name, notes } = optionRow(line.ownerDocument, title, [line]);
           row.classList.add('configrow');
-          label.classList.toggle('warning', !!prop['x-warning']);
+          name.classList.toggle('warning', !!prop['x-warning']);
           let read: (() => ConfigValue) | null;
           let write: ((value: unknown) => void) | null;
           if (prop.type === 'boolean') {
-            const box = ui.checkbox(look?.beside ?? '', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, line) });
-            box.input.setAttribute('aria-label', look?.beside ?? title);
+            const box = ui.checkbox('', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, line) });
+            box.input.id = name.htmlFor = `config-${path}`;
             asSwitch(box.input);
-            line.classList.add('companion-switchbox');
+            row.classList.add('is-switch');
             line.appendChild(box.el);
             read = () => box.checked;
             write = (v) => box.setChecked(!!v);
@@ -678,9 +678,9 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
           }
           if (prop['x-hot'] === false) {
             // World 的配置在构造时读走:重启那个 World 即生效,不必重启进程。
-            line.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
+            line.prepend(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
           }
-          for (const note of look?.notes ?? (prop.description ? [prop.description] : [])) control.appendChild(ui.h('p', 'home-note', note));
+          for (const note of look?.notes ?? (prop.description ? [prop.description] : [])) notes.appendChild(ui.h('p', 'home-note', note));
           card.body.appendChild(row);
           if (read && write) { const value = read(); readers.push({ groupId: group.id, path, read, write, saved: value, loaded: value, cold: prop['x-hot'] === false }); }
         }

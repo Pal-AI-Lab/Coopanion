@@ -2,7 +2,6 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   title: 'Andere Geräte',
-  allowLabel: 'Verbindungen',
   allow: 'Telefone und andere Computer verbinden lassen',
   allowHint: 'Ein gekoppeltes Gerät kann das Gespräch lesen und alle Einstellungen von Coo ändern. Füge nur deine eigenen Geräte hinzu.',
   networkHint: 'Die Verbindung ist nicht verschlüsselt, nutze sie deshalb in deinem Heimnetz. Unterwegs verbindest du dich über ein verschlüsseltes Werkzeug wie Tailscale.',

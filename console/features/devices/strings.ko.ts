@@ -2,7 +2,6 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   title: '다른 기기',
-  allowLabel: '연결',
   allow: '휴대폰과 다른 컴퓨터의 연결 허용',
   allowHint: '페어링한 기기는 대화를 보고 Coo의 모든 설정을 바꿀 수 있습니다. 본인의 기기만 추가하세요.',
   networkHint: '연결은 암호화되지 않으므로 집 네트워크에서 사용하세요. 밖에서는 Tailscale 같은 암호화 도구를 거쳐 연결하세요.',

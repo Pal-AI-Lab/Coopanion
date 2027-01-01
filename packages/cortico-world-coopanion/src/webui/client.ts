@@ -92,13 +92,15 @@ const petPanel: WebUiPanel = {
     const btnOpen = ui.button(t.openWindow, { size: 'sm' });
     const btnClose = ui.button(t.closeWindow, { size: 'sm' });
     const winSide = sideNote(ui);
-    winRow.add(winState.el, btnOpen, btnClose, winSide.el);
+    winRow.add(winState.el, btnOpen, btnClose);
+    winRow.side(winSide.el);
 
     const runtimeRow = settingRow(ui, t.runtime);
     const runtimeState = stateTag(ui);
     const btnInstall = ui.button(t.install, { size: 'sm' });
     const runtimeSide = sideNote(ui);
-    runtimeRow.add(runtimeState.el, btnInstall, runtimeSide.el);
+    runtimeRow.add(runtimeState.el, btnInstall);
+    runtimeRow.side(runtimeSide.el);
     for (const b of [btnOpen, btnClose, btnInstall]) b.classList.add('pet-action');
     s.append(winRow.row, runtimeRow.row);
 
@@ -166,7 +168,7 @@ const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLe
  * key and how it is pressed, the level meter with what is heard now), 识别 (the engine and its service,
  * model or transcription service), 录音 (what goes to the model with the text) and the recognized lines.
  * Notes follow rows.ts: what a setting does under it; what a click brings (the switch's consequence, a
- * failure) beside the controls, so the page keeps its height.
+ * failure) on one line of its own.
  */
 const voicePanel: WebUiPanel = {
   mount(ctx) {
@@ -192,15 +194,17 @@ const voicePanel: WebUiPanel = {
 
     /* ---------- 收音 ---------- */
     // the switch: everything else on the page only works while it is on
-    const voiceRow = settingRow(ui, t.voiceLabel);
-    const enabled = switchInput(ui, (on) => void call('setEnabled', enabled.input, [on])(), t.enable);
+    const voiceRow = settingRow(ui, t.enable);
+    const enabled = switchInput(ui, (on) => void call('setEnabled', enabled.input, [on])());
     const voiceSide = sideNote(ui);
-    voiceRow.add(enabled.el, voiceSide.el);
+    voiceRow.add(enabled.el);
+    voiceRow.side(voiceSide.el);
 
     const micRow = settingRow(ui, t.mic);
     const deviceSel = ui.select();
     const micSide = sideNote(ui);
-    micRow.add(deviceSel, micSide.el);
+    micRow.add(deviceSel);
+    micRow.side(micSide.el);
 
     const modeRow = settingRow(ui, t.mode);
     const modeSel = ui.select();
@@ -214,8 +218,8 @@ const voicePanel: WebUiPanel = {
     const keyBtn = ui.button(t.changeKey, { size: 'sm' });
     keyRow.add(keyText, pressSel, keyBtn);
     // hold mode only: the microphone opens with the talk key
-    const onPressRow = settingRow(ui, '');
-    const onPress = switchInput(ui, (on) => void call('setMic', onPress.input, [{ openOnPress: on }])(), t.openOnPress);
+    const onPressRow = settingRow(ui, t.openOnPress);
+    const onPress = switchInput(ui, (on) => void call('setMic', onPress.input, [{ openOnPress: on }])());
     onPressRow.add(onPress.el);
     onPressRow.note(t.openOnPressHint);
 
@@ -234,7 +238,7 @@ const voicePanel: WebUiPanel = {
     meterWrap.append(meter, mark);
     // what the microphone is doing now: the page's one live state
     const listenState = stateTag(ui);
-    meterRow.add(meterWrap, listenState.el);
+    meterRow.add(listenState.el, meterWrap);
     const listenRest = ui.h('div', 'pet-dim');
     listenRest.append(micRow.row, modeRow.row, keyRow.row, onPressRow.row, meterRow.row);
     listen.body.append(voiceRow.row, listenRest);
@@ -257,7 +261,8 @@ const voicePanel: WebUiPanel = {
     const btnInstall = ui.button(t.download, { size: 'sm' });
     btnInstall.classList.add('pet-action');
     const modelSide = sideNote(ui);
-    modelRow.add(modelState.el, btnInstall, modelSide.el);
+    modelRow.add(modelState.el, btnInstall);
+    modelRow.side(modelSide.el);
     const api = apiRows(ctx, t, (patch, anchor) => void call('setApi', anchor, [patch])());
     recognize.body.classList.add('pet-dim');
     recognize.body.append(engineRow.row, serverRow.row, modelRow.row, ...api.rows);
@@ -266,7 +271,8 @@ const voicePanel: WebUiPanel = {
     const recRow = settingRow(ui, t.recording);
     const rec = switchInput(ui, (on) => void call('setRecording', rec.input, [{ enabled: on }])());
     const recSide = sideNote(ui);
-    recRow.add(rec.el, recSide.el);
+    recRow.add(rec.el);
+    recRow.side(recSide.el);
     // the transcript and the limit only matter while a recording goes along
     const transcriptRow = settingRow(ui, t.transcript);
     const transcript = switchInput(ui, (on) => void call('setRecording', transcript.input, [{ transcript: on }])());
@@ -344,7 +350,7 @@ const voicePanel: WebUiPanel = {
       btnStart.disabled = btnStop.disabled = !next.enabled;
 
       const m = next.model;
-      // beside the button where the model comes from, or once it is here where it is
+      // under the name where the model comes from, or once it is here where it is
       modelSide.set(m.phase === 'ready' ? m.path : (m.phase === 'working' && m.detail) || t.modelSource(ui.fmt.bytes(m.bytes)));
       if (m.phase === 'working') { modelState.set(t.downloading(progress(ui, m)), 'busy'); }
       else if (m.phase === 'error') { modelState.set(t.downloadFailed, 'bad', m.detail ?? ''); }

@@ -11,7 +11,6 @@ import { S as ru } from './strings.ru.ts';
 
 const zh = {
   title: '其他设备',
-  allowLabel: '连接',
   allow: '允许手机和其他电脑连接',
   allowHint: '配对过的设备可以查看对话、修改 Coo 的全部设置，请只添加你自己的设备。',
   networkHint: '连接没有加密，请在家里的网络中使用。在外面时，通过 Tailscale 这类加密工具连接。',
@@ -45,7 +44,6 @@ const zh = {
 
 export const en: typeof zh = {
   title: 'Other devices',
-  allowLabel: 'Connections',
   allow: 'Let phones and other computers connect',
   allowHint: "A paired device can read the chat and change all of Coo's settings. Add only devices of your own.",
   networkHint: 'The connection is not encrypted, so use it on your home network. Elsewhere, connect through an encrypted tool such as Tailscale.',

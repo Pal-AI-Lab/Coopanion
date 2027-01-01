@@ -419,7 +419,6 @@ const de: Translation<PetText> = {
     level: 'Eingangspegel',
     thresholdHint: 'Nur Schall, der lauter als dieser Strich ist, zählt als Sprache. Spricht jemand anderes so laut wie du, wird das auch erkannt',
     noResults: 'Noch nichts erkannt',
-    voiceLabel: 'Spracheingabe',
     sections: { listen: 'Zuhören', recognize: 'Erkennung', recording: 'Aufnahme' },
   },
 

@@ -18,8 +18,6 @@ export const S: Partial<typeof en> = {
   grantBad: (min: number, max: number) => `Digite um número inteiro de ${min} a ${max}`,
   more: 'Mais configurações na aba Configuração da página Pet de área de trabalho do modo avançado. Funções adicionadas por outras extensões World não dependem destas configurações; configure-as na página de cada World.',
   saveFailed: (why: string) => `Não foi salvo: ${why}`,
-  enabledLabel: 'Usar o computador',
-  controlLabel: 'Mouse e teclado',
   riskTitle: 'Deixar o Coo usar este computador?',
   riskLead: 'Ao ativar, o Coo vai observar sua tela e usar seu mouse e teclado. ',
   riskDanger: 'Isso pode ser muito perigoso',

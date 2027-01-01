@@ -34,7 +34,7 @@
  */
 
 import { S as COMMON } from '../../base/ui/strings.ts';
-import { asSwitch, settingRow } from '../../../shared/ui/setting-row.ts';
+import { asSwitch, optionRow } from '../../../shared/ui/setting-row.ts';
 import { errText } from '../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../base/ui/problem.ts';
 import { ICONS } from 'cortico-world-coopanion/web/ui.js';
@@ -145,6 +145,14 @@ const SPEECH_RATE = { steps: { low: 10, mid: 13, high: 16 } as Record<string, nu
 /** Most hover buttons (the World's MAX_HOVER_BUTTONS). */
 const MAX_HOVER = 6;
 
+type Hint = string | HTMLElement | readonly string[];
+/** How the page's sections (features/devices and features/cua too) make their rows. */
+export interface Rows {
+  row(label: string, control: HTMLElement, hint?: Hint): HTMLElement;
+  wideRow(label: string, control: HTMLElement, hint?: Hint): HTMLElement;
+  switchRow(box: { el: HTMLElement; input: HTMLInputElement }, hint?: Hint, options?: { beside?: HTMLElement }): HTMLElement;
+}
+
 interface ConfigEntry { group: { id: string }; values?: Record<string, unknown> }
 
 /** The frame-rate choices, 0 following the display. */
@@ -217,19 +225,21 @@ async function mount(ctx: PageContext): Promise<void> {
     { size: 'sm', onSelect: (v) => chooseMotion(v as MotionChoice, motionLevels.el) });
   const motionSystem = ui.checkbox(S.motionSystem, { onChange: (on) => chooseMotion(on ? 'system' : motionLevel(view), motionSystem.el) });
   view.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => showMotion(), { signal });
-  const motionBox = ui.h('div', 'companion-switchbox companion-motion');
+  const motionBox = ui.h('div', 'companion-motion');
+  asSwitch(motionSystem.input);
   motionBox.append(motionLevels.el, motionSystem.el);
   const hideFullscreen = ui.checkbox(S.hideFullscreen, { onChange: (on) => void save(KEYS.hideFullscreen, on, GROUP, hideFullscreen.el) });
   const passFullscreen = ui.checkbox(S.passFullscreen, { onChange: (on) => void save(KEYS.passFullscreen, on, GROUP, passFullscreen.el) });
   const fadeFullscreen = ui.checkbox(S.fadeFullscreen, {
     onChange: (on) => { foldTo(fullscreenFade.box, on); void save(KEYS.fadeFullscreen, on, GROUP, fadeFullscreen.el); },
   });
-  const fullscreenChecks = ui.h('div', 'companion-checks');
-  fullscreenChecks.append(hideFullscreen.el, passFullscreen.el, fadeFullscreen.el);
-  // the transparency during full screen, under the switches while 变淡 is on
-  const fullscreenBox = ui.h('div', 'companion-switchbox');
+  // one choice a line, what it means to its right; the transparency during full screen under 变淡's while that is on
+  const fullscreenBox = ui.h('div', 'companion-checks companion-checklines');
   fullscreenFade.box.hidden = true;
-  fullscreenBox.append(fullscreenChecks, fullscreenFade.box);
+  for (const [check, hint] of [[hideFullscreen, S.hideFullscreenHint], [passFullscreen, S.passFullscreenHint], [fadeFullscreen, S.fadeFullscreenHint]] as const) {
+    fullscreenBox.append(check.el, ui.h('p', 'home-note', hint));
+  }
+  fullscreenBox.append(fullscreenFade.box);
   const hideFromCapture = ui.checkbox(S.hideFromCapture, { onChange: (on) => void save(KEYS.hideFromCapture, on, GROUP, hideFromCapture.el) });
   const overTaskbar = ui.checkbox(S.overTaskbar, { onChange: (on) => void save(KEYS.overTaskbar, on, GROUP, overTaskbar.el) });
   const remember = ui.checkbox(S.remember, { onChange: (on) => void save(KEYS.remember, on, GROUP, remember.el) });
@@ -322,22 +332,20 @@ async function mount(ctx: PageContext): Promise<void> {
    * A hotkey row (打字键, 暂停穿透键): the switch, and while it is on the keys, a button to set others and how they are
    * pressed. `method` is the pet panel's setter; `render` takes the state the panel gives back.
    */
-  function keyRow(method: string, text: { on: string; hint: string; capture: string; presses: Record<number, string> }) {
+  function keyRow(method: string, text: { name: string; hint: string; capture: string; presses: Record<number, string> }) {
     let state: KeyState = { enabled: false, hotkey: '', keyLabel: '', problem: null };
+    let capture: { stop(): void } | null = null;
     const set = (patch: Partial<Pick<KeyState, 'enabled' | 'hotkey'>>, anchor: HTMLElement) => void callPet(method, [patch], anchor);
-    const toggle = ui.checkbox(text.on, { onChange: (on) => set({ enabled: on }, toggle.el) });
-    const name = ui.h('span', 'companion-rangeval');
+    const toggle = ui.checkbox(text.name, { onChange: (on) => { capture?.stop(); set({ enabled: on }, toggle.el); } });
+    const keyName = ui.h('span', 'companion-rangeval');
     const change = ui.button(S.typeKeyChange, { size: 'sm' });
     const press = ui.select({ onChange: (v) => set({ hotkey: withTaps(splitTaps(state.hotkey).combo, Number(v)) }, press) });
     const keys = ui.h('div', 'companion-rangebox');
-    keys.append(name, change, press);
-    const box = ui.h('div', 'companion-switchbox');
-    box.append(toggle.el, keys);
+    keys.append(keyName, change, press);
     const hint = ui.h('p', 'home-note');
-    let capture: { stop(): void } | null = null;
     change.addEventListener('click', () => {
       if (capture) { capture.stop(); return; }
-      name.textContent = '…';
+      keyName.textContent = '…';
       change.textContent = S.popupCancel;
       hint.textContent = text.capture;
       hint.classList.remove('bad');
@@ -355,7 +363,7 @@ async function mount(ctx: PageContext): Promise<void> {
       toggle.setChecked(state.enabled);
       foldTo(keys, state.enabled);
       if (capture) return;
-      name.textContent = state.keyLabel;
+      keyName.textContent = state.keyLabel;
       // a key set to three presses in config.json keeps its choice; the row offers two or one
       const { taps } = splitTaps(state.hotkey);
       const presses = PRESSES.filter((n) => n < 3 || n === taps);
@@ -368,17 +376,15 @@ async function mount(ctx: PageContext): Promise<void> {
       hint.textContent = problem ?? text.hint;
       hint.classList.toggle('bad', !!problem);
     }
-    return { box, hint, render };
+    return { toggle, keys, hint, render };
   }
-  const typeKey = keyRow('setTypeKey', { on: S.typeKey, hint: S.typeKeyHint, capture: S.typeKeyCapture, presses: S.typeKeyPresses });
-  const throughPauseKey = keyRow('setThroughPauseKey', { on: S.throughPauseKey, hint: S.throughPauseKeyHint, capture: S.throughPauseKeyCapture, presses: S.throughPauseKeyPresses });
+  const typeKey = keyRow('setTypeKey', { name: S.typeKeyLabel, hint: S.typeKeyHint, capture: S.typeKeyCapture, presses: S.typeKeyPresses });
+  const throughPauseKey = keyRow('setThroughPauseKey', { name: S.throughPauseKeyLabel, hint: S.throughPauseKeyHint, capture: S.throughPauseKeyCapture, presses: S.throughPauseKeyPresses });
   const stats = ui.checkbox(S.stats, { onChange: (on) => void save(STATS_KEY, on, APP_GROUP, stats.el) });
   const statsDoc = ui.h('a', 'home-link companion-statsdoc', S.statsDoc);
   statsDoc.href = STATS_DOC;
   statsDoc.target = '_blank';
   statsDoc.rel = 'noreferrer';
-  const statsBox = ui.h('div', 'companion-switchbox');
-  statsBox.append(stats.el, statsDoc);
   // hover buttons: one round toggle per action, in the menu's order; picked ones are lit
   let picked: string[] = [];
   const hoverBox = ui.h('div', 'companion-hoverpick');
@@ -410,47 +416,57 @@ async function mount(ctx: PageContext): Promise<void> {
     }
   };
 
-  const row = (label: string, control: HTMLElement, hint?: string | HTMLElement | readonly string[]) => {
-    const notes = typeof hint === 'string' ? [ui.h('p', 'home-note', hint)] : Array.isArray(hint) ? hint.map(text => ui.h('p', 'home-note', text)) : hint ? [hint as HTMLElement] : [];
-    // the setting first, what it means under it; a checkbox on its own is the setting's switch
-    const { row: r } = settingRow(root.ownerDocument, label, control, ...notes);
-    for (const input of r.querySelectorAll<HTMLInputElement>('.setting-control > .check > input, .companion-switchbox > .check > input')) asSwitch(input);
-    return r;
+  const notesOf = (hint?: Hint) => (typeof hint === 'string' ? [ui.h('p', 'home-note', hint)] : Array.isArray(hint) ? hint.map((text) => ui.h('p', 'home-note', text)) : hint ? [hint as HTMLElement] : []);
+  /** A setting: its name and what it means on the left, what sets it on the right. */
+  const row: Rows['row'] = (label, control, hint) => optionRow(root.ownerDocument, label, [control], notesOf(hint)).row;
+  /** A setting whose control takes the whole line under its name. */
+  const wideRow: Rows['wideRow'] = (label, control, hint) => optionRow(root.ownerDocument, label, [control], notesOf(hint), true).row;
+  let switches = 0;
+  /** A setting that is on or off, named by the switch's own text; `beside` stands before the switch. */
+  const switchRow: Rows['switchRow'] = (box, hint, { beside } = {}) => {
+    const text = box.el.querySelector('span')!;
+    const made = optionRow(root.ownerDocument, text.textContent!, [...beside ? [beside] : [], box.el], notesOf(hint));
+    text.remove();
+    box.input.id ||= `habit-switch-${++switches}`;
+    made.name.htmlFor = box.input.id;
+    made.row.classList.add('is-switch');
+    asSwitch(box.input);
+    return made.row;
   };
   // the World declares these settings on Windows only; elsewhere their values never arrive and the row stays hidden
-  const hideFullscreenRow = row(S.hideFullscreenLabel, fullscreenBox, [S.hideFullscreenHint, S.passFullscreenHint, S.fadeFullscreenHint]);
+  const hideFullscreenRow = wideRow(S.hideFullscreenLabel, fullscreenBox);
   hideFullscreenRow.hidden = true;
-  const overTaskbarRow = row(S.overTaskbarLabel, overTaskbar.el, S.overTaskbarHint);
+  const overTaskbarRow = switchRow(overTaskbar, S.overTaskbarHint);
   overTaskbarRow.hidden = true;
-  const hideFromCaptureRow = row(S.hideFromCaptureLabel, hideFromCapture.el, [S.hideFromCaptureHint, S.hideFromCaptureNvidiaHint]);
+  const hideFromCaptureRow = switchRow(hideFromCapture, [S.hideFromCaptureHint, S.hideFromCaptureNvidiaHint]);
   hideFromCaptureRow.hidden = true;
-  const autoUpdateRow = row(S.autoUpdateLabel, autoUpdate.el, S.autoUpdateHint);
+  const autoUpdateRow = switchRow(autoUpdate, S.autoUpdateHint);
   autoUpdateRow.hidden = true;
   // the app's login item, read and written through the window's preload; absent in a browser and in a build that is not packaged
   const loginItem = root.ownerDocument.defaultView?.coopanionWindow?.loginItem;
   const launchAtLogin = ui.checkbox(S.launchAtLogin, { checked: loginItem?.get() ?? false, onChange: (on) => loginItem?.set(on) });
-  const launchAtLoginRow = row(S.launchAtLoginLabel, launchAtLogin.el);
+  const launchAtLoginRow = switchRow(launchAtLogin);
   launchAtLoginRow.hidden = !loginItem;
 
   // sections: general, how Coo behaves and is reached, how it shows on the screen, sounds, computer use;
-  // every row names its setting on the left, except one that only refines the row above it
+  // every row names its setting on the left
   habits.body.append(
     row(S.language, language, S.languageHint),
     row(S.user, user, S.userHint),
     row(S.botName, botName, S.botNameHint),
     launchAtLoginRow,
     autoUpdateRow,
-    row(S.statsLabel, statsBox, S.statsHint),
+    switchRow(stats, S.statsHint, { beside: statsDoc }),
   );
   const behavior = ui.sheet({ title: S.groupBehavior });
   behavior.body.append(
     row(S.roam, roam.el),
     row(S.wake, wake.el, wakeHint),
     row(S.self, selfMode.el, selfHint),
-    row(S.hover, hoverBox, S.hoverHint(MAX_HOVER)),
-    row(S.dblclickLabel, dblclick.el),
-    row(S.typeKeyLabel, typeKey.box, typeKey.hint),
-    row(S.throughPauseKeyLabel, throughPauseKey.box, throughPauseKey.hint),
+    wideRow(S.hover, hoverBox, S.hoverHint(MAX_HOVER)),
+    switchRow(dblclick),
+    switchRow(typeKey.toggle, typeKey.hint, { beside: typeKey.keys }),
+    switchRow(throughPauseKey.toggle, throughPauseKey.hint, { beside: throughPauseKey.keys }),
   );
   // 气泡: how Coo's bubbles and yours look and how long they stay, with a sample at the end
   const bubbles = ui.sheet({ title: S.groupBubbles });
@@ -464,10 +480,10 @@ async function mount(ctx: PageContext): Promise<void> {
     row(S.fontSize, fontSize.box, S.fontSizeHint),
     row(S.bubbleSpeed, bubbleSpeed.box, S.bubbleSpeedHint),
     row(S.sayBubbleHold, sayHold.box, S.sayBubbleHoldHint),
-    row(S.statusBubbleLabel, statusBubble.el, S.statusBubbleHint),
-    row(S.saidBubbleLabel, saidBubbles.el),
+    switchRow(statusBubble, S.statusBubbleHint),
+    switchRow(saidBubbles),
     row(S.saidBubbleHold, saidHold.box, S.saidBubbleHint),
-    row(S.previewLabel, preview.el),
+    wideRow(S.previewLabel, preview.el),
   );
   const display = ui.sheet({ title: S.groupDisplay });
   display.body.append(
@@ -475,12 +491,12 @@ async function mount(ctx: PageContext): Promise<void> {
     row(S.glow, glow.box, S.glowHint),
     row(S.fade, fade.box, S.fadeHint),
     row(S.frameRate, frameRate.el, S.frameRateHint),
-    row('', lockFps.el, S.lockFpsHint),
+    switchRow(lockFps, S.lockFpsHint),
     row(S.motion, motionBox, S.motionHint),
     hideFullscreenRow,
     overTaskbarRow,
     hideFromCaptureRow,
-    row(S.rememberLabel, remember.el, S.rememberHint),
+    switchRow(remember, S.rememberHint),
   );
   const heading = intro(ui, S.nav);
   const reading = readFeedback(root.ownerDocument, { signal, retry: () => refreshValues() });
@@ -512,16 +528,16 @@ async function mount(ctx: PageContext): Promise<void> {
   const snoreBox = ui.h('div', 'companion-rangebox');
   snoreBox.append(snore, ui.h('span', 'companion-rangeval', S.secondsUnit));
   sounds.body.append(
-    row(S.soundLabel, sound.el, S.worldScope),
+    switchRow(sound, S.worldScope),
     volumeRow,
-    row(S.soundKinds, kindBox, S.soundKindsHint),
+    wideRow(S.soundKinds, kindBox, S.soundKindsHint),
     row(S.snore, snoreBox, S.snoreHint),
-    row(S.panLabel, pan.el, S.panHint),
+    switchRow(pan, S.panHint),
   );
   /* ---------- speech ---------- */
   const speechSheet = ui.sheet({ title: S.speechTitle });
   const speech = ui.checkbox(S.speech, { onChange: (on) => { void save(KEYS.speech, on, SOUND_GROUP, speech.el); renderSpeech(); } });
-  /** A step picker with the custom number under it, shown while 自定义 is picked. */
+  /** A step picker with the custom number before it, shown while 自定义 is picked. */
   const stepPicker = (label: string, labels: Record<string, string>, levelKey: string, numKey: string, range: typeof SPEECH_PITCH, unit: string) => {
     let level = 'mid';
     const num = ui.input({ type: 'number' });
@@ -548,8 +564,8 @@ async function mount(ctx: PageContext): Promise<void> {
       if (num.value !== num.dataset.saved) { num.dataset.saved = num.value; void save(numKey, n, SOUND_GROUP, num); }
     }, { signal });
     num.addEventListener('keydown', (e) => { if (e.key === 'Enter') num.blur(); }, { signal });
-    const box = ui.h('div', 'companion-switchbox companion-steps');
-    box.append(seg.el, numBox);
+    const box = ui.h('div', 'companion-steps');
+    box.append(numBox, seg.el);
     numBox.hidden = true;
     const sync = (values: Record<string, unknown>, all = false) => {
       if (typeof values[levelKey] === 'string') { level = values[levelKey] as string; seg.setValue(level); foldTo(numBox, level === 'custom'); }
@@ -578,12 +594,12 @@ async function mount(ctx: PageContext): Promise<void> {
     }
   };
   speechSheet.body.append(
-    row(S.speechTitle, speech.el, [S.speechHint, S.worldScope]),
+    switchRow(speech, [S.speechHint, S.worldScope]),
     pitchRow,
     speedRow,
   );
-  const devices = ctx.capabilities.link ? devicesSection(ctx, row) : null;
-  const cua = cuaSection(ctx, row);
+  const devices = ctx.capabilities.link ? devicesSection(ctx, { row, wideRow, switchRow }) : null;
+  const cua = cuaSection(ctx, { row, wideRow, switchRow });
   root.append(sounds.el, bubbles.el, speechSheet.el, ...devices ? [devices.el] : [], cua.el);
 
   /* ---------- other: the OBS overlay, the context ring ---------- */
@@ -596,10 +612,8 @@ async function mount(ctx: PageContext): Promise<void> {
   const overlayUrlBox = ui.h('div', 'companion-rangebox');
   overlayUrlBox.append(overlayUrl, ui.copyButton(() => overlayUrl.value));
   overlayUrlBox.hidden = true;
-  const overlayBox = ui.h('div', 'companion-switchbox');
-  overlayBox.append(overlay.el, overlayUrlBox);
-  const ring = ui.checkbox(S.ring, { onChange: (on) => void save(RING_KEY, on, APP_GROUP, ring.el) });
-  other.body.append(row(S.overlayLabel, overlayBox, S.overlayHint), row(S.ringLabel, ring.el, S.ringHint));
+  const ring = ui.checkbox(S.ringLabel, { onChange: (on) => void save(RING_KEY, on, APP_GROUP, ring.el) });
+  other.body.append(switchRow(overlay, S.overlayHint, { beside: overlayUrlBox }), switchRow(ring, S.ringHint));
   root.append(other.el);
 
   // the page is long: tabs under its title jump to each section, as other pages' tabs switch their views
