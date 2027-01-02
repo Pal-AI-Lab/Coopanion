@@ -59,19 +59,26 @@ const readStrings = (list: unknown): unknown => {
 
 /**
  * koffi with a Steam library made of JavaScript functions: every call goes through native memory both ways, with
- * the argument types api.ts declares, as with Steam's own.
+ * the argument types api.ts declares, as with Steam's own. Only the first eight arguments do: on arm64 the rest are
+ * passed on the stack, where a koffi callback reads them from the wrong place (calls into a real library are right).
  */
+const IN_REGISTERS = 8;
 function fakeLibrary(functions: Record<string, (...args: any[]) => unknown>) {
   const called: Array<[string, ...unknown[]]> = [];
   const load = () => ({
     func: (name: string, returns: string, args: unknown[]) => {
-      const proto = koffi.proto(returns as never, args as never);
-      const pointer = koffi.register((...got: unknown[]) => {
+      const proto = koffi.proto(returns as never, args.slice(0, IN_REGISTERS) as never);
+      let others: unknown[] = [];
+      const pointer = koffi.register((...registers: unknown[]) => {
+        const got = [...registers, ...others];
         called.push([name, ...got]);
         return functions[name]?.(...got) ?? (returns === 'str' ? '' : returns === 'bool' ? true : returns === 'void' ? undefined : returns === 'void *' ? 1n : 0);
       }, koffi.pointer(proto) as never);
       onTestFinished(() => { koffi.unregister(pointer); });
-      return (...given: unknown[]) => koffi.call(pointer as never, proto as never, ...given);
+      return (...given: unknown[]) => {
+        others = given.slice(IN_REGISTERS);
+        return koffi.call(pointer as never, proto as never, ...given.slice(0, IN_REGISTERS));
+      };
     },
   });
   return { koffi: { ...koffi, load } as unknown as typeof koffi, called };
