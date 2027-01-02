@@ -94,6 +94,15 @@ describe('packs from the Workshop', () => {
     expect(problems).toEqual([]);
     expect(packs.map((p) => [p.id, p.item, p.base])).toEqual([['ws-11', '11', '/packs/ws-11/'], ['ws-12', '12', '/packs/ws-12/']]);
   });
+
+  it('of the whale keeps the id it has when it ships with the app, and gives way to the one that does', () => {
+    const shop = new Shop([]);
+    shop.put('3868549773');
+    expect(scanPacks([], [], undefined, [shop.root]).packs.map((p) => [p.id, p.item, p.base])).toEqual([['whale', '3868549773', '/packs/whale/']]);
+    const both = figurePacks([], 'en', [shop.root]);
+    expect(both.packs.filter((p) => p.id === 'whale').map((p) => p.builtin)).toEqual([true]);
+    expect(both.problems.map((p) => p.item)).toEqual(['3868549773']);
+  });
 });
 
 describe('the shelves of the discover page', () => {

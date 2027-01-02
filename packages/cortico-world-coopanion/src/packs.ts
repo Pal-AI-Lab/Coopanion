@@ -14,7 +14,7 @@
  * The embedding app names directories whose subdirectories are more packs (`packRoots`). A built-in
  * id wins over an installed pack with the same id, and `coo` is only ever the built-in one. A pack from the
  * Steam Workshop (`workshopRoots`, one directory per item, named by the item's id) goes by `ws-<item id>`
- * whatever its manifest says: authors do not agree on ids among themselves.
+ * whatever its manifest says: authors do not agree on ids among themselves. Pal AI Lab's own keep their id (`OWN_ITEMS`).
  *
  * `skin.figure` is the pack id, `skin.scheme` the picked option of each axis joined by `-` in the
  * manifest's axis order (one axis: the option id), or a preset id. Coo keeps its picks in the skin's
@@ -466,9 +466,9 @@ export function figurePacks(roots: readonly string[], language: Language = 'zh',
 
 /**
  * Pal AI Lab's own Workshop items by the id their pack has when it ships with the app, so that a look saved there
- * keeps its figure. Filled in once they are published.
+ * keeps its figure.
  */
-const OWN_ITEMS: Readonly<Record<string, string>> = {};
+const OWN_ITEMS: Readonly<Record<string, string>> = { '3868549773': 'whale' };
 /** The pack id of a Workshop item. */
 export const workshopPackId = (item: string): string => OWN_ITEMS[item] ?? `ws-${item}`;
 const ITEM_ID = /^\d{1,20}$/;

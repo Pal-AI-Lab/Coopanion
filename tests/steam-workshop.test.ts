@@ -57,12 +57,13 @@ const readStrings = (list: unknown): unknown => {
   return koffi.decode(strings as never, koffi.array('char *', count) as never);
 };
 
+const IN_REGISTERS = 8;
+
 /**
  * koffi with a Steam library made of JavaScript functions: every call goes through native memory both ways, with
  * the argument types api.ts declares, as with Steam's own. Only the first eight arguments do: on arm64 the rest are
  * passed on the stack, where a koffi callback reads them from the wrong place (calls into a real library are right).
  */
-const IN_REGISTERS = 8;
 function fakeLibrary(functions: Record<string, (...args: any[]) => unknown>) {
   const called: Array<[string, ...unknown[]]> = [];
   const load = () => ({
