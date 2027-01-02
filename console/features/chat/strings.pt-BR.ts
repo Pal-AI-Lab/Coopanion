@@ -1,5 +1,6 @@
 import type { Touch } from './index.ts';
 import type { en, stepEn } from './strings.ts';
+import { lower } from './lower.ts';
 
 export const S: Partial<typeof en> = {
   nav: 'Chat',
@@ -10,7 +11,7 @@ export const S: Partial<typeof en> = {
   connecting: 'Conectando…',
   sendDisconnected: 'Mensagem não enviada. Envie de novo quando a conexão voltar.',
   empty: (bot: string) => `Nada foi dito para ${bot} ainda.`,
-  older: 'Anteriores',
+  older: 'Mensagens anteriores',
   jumpDate: 'Ir para um momento',
   jumpTime: 'Horário',
   micDenied: 'O microfone está bloqueado: permita o Coopanion nas configurações do sistema',
@@ -22,7 +23,7 @@ export const S: Partial<typeof en> = {
   voice: 'Voz',
   idle: 'Livre',
   thinking: (bot: string) => `${bot} está pensando…`,
-  doing: (what: string) => `Agora: ${what}`,
+  doing: (what: string) => `Agora: ${lower(what)}`,
   retry: (at: string) => `O modelo não respondeu; nova tentativa às ${at}`,
   handoff: 'Organizando a conversa anterior',
   contextUsed: (used: string, limit: string) => `Cerca de ${used} / ${limit} tokens`,
@@ -58,7 +59,7 @@ export const S: Partial<typeof en> = {
 };
 
 export const STEP: Partial<typeof stepEn> = {
-  pet_cua_screenshot: 'Captura de tela', pet_cua_click: 'Clicar', pet_cua_move: 'Mover o mouse', pet_cua_drag: 'Arrastar', pet_cua_mouse_down: 'Pressionar o botão do mouse', pet_cua_mouse_up: 'Soltar o botão do mouse', pet_cua_scroll: 'Rolar', pet_cua_type: 'Digitar',
-  pet_cua_key: 'Pressionar teclas', pet_cua_windows: 'Listar janelas', pet_cua_focus: 'Trocar de janela', pet_cua_wait: 'Esperar',
-  pet_move_to: 'Andar', pet_act: 'Se mexer', pet_set: 'Ajustar as configurações', pet_quiet: 'Fazer silêncio', pet_see_self: 'Conferir a aparência',
+  pet_cua_screenshot: 'Capturando a tela', pet_cua_click: 'Clicando', pet_cua_move: 'Movendo o mouse', pet_cua_drag: 'Arrastando', pet_cua_mouse_down: 'Pressionando o botão do mouse', pet_cua_mouse_up: 'Soltando o botão do mouse', pet_cua_scroll: 'Rolando', pet_cua_type: 'Digitando',
+  pet_cua_key: 'Pressionando teclas', pet_cua_windows: 'Listando janelas', pet_cua_focus: 'Trocando de janela', pet_cua_wait: 'Esperando',
+  pet_move_to: 'Andando', pet_act: 'Mexendo-se', pet_set: 'Ajustando as configurações', pet_quiet: 'Fazendo silêncio', pet_see_self: 'Conferindo a aparência',
 };

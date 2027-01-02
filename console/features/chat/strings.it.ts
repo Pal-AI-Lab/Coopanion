@@ -1,5 +1,6 @@
 import type { Touch } from './index.ts';
 import type { en, stepEn } from './strings.ts';
+import { lower } from './lower.ts';
 
 export const S: Partial<typeof en> = {
   nav: 'Chat',
@@ -10,7 +11,7 @@ export const S: Partial<typeof en> = {
   connecting: 'Connessione…',
   sendDisconnected: 'Messaggio non inviato. Invialo di nuovo quando torna la connessione.',
   empty: (bot: string) => `Non hai ancora detto niente a ${bot}.`,
-  older: 'Precedenti',
+  older: 'Messaggi precedenti',
   jumpDate: 'Vai a un momento',
   jumpTime: 'Ora',
   micDenied: 'Il microfono è bloccato: consenti a Coopanion di usarlo nelle impostazioni di sistema',
@@ -22,7 +23,7 @@ export const S: Partial<typeof en> = {
   voice: 'Voce',
   idle: 'A riposo',
   thinking: (bot: string) => `${bot} sta pensando…`,
-  doing: (what: string) => `In corso: ${what}`,
+  doing: (what: string) => `In corso: ${lower(what)}`,
   retry: (at: string) => `Il modello non ha risposto; nuovo tentativo alle ${at}`,
   handoff: 'Riordina la conversazione precedente',
   contextUsed: (used: string, limit: string) => `Circa ${used} / ${limit} token`,

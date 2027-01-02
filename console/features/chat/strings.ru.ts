@@ -1,5 +1,6 @@
 import type { Touch } from './index.ts';
 import type { en, stepEn } from './strings.ts';
+import { lower } from './lower.ts';
 
 const pluralRules = new Intl.PluralRules('ru');
 const plural = (n: number, one: string, few: string, many: string) => {
@@ -16,7 +17,7 @@ export const S: Partial<typeof en> = {
   connecting: 'Подключение…',
   sendDisconnected: 'Сообщение не отправлено. Отправьте его ещё раз, когда соединение восстановится.',
   empty: (bot: string) => `Разговоров с ${bot} пока нет.`,
-  older: 'Ранее',
+  older: 'Более ранние сообщения',
   jumpDate: 'К моменту времени',
   jumpTime: 'Время',
   micDenied: 'Микрофон заблокирован: разрешите его Coopanion в настройках системы',
@@ -28,7 +29,7 @@ export const S: Partial<typeof en> = {
   voice: 'Голос',
   idle: 'Ожидание',
   thinking: (bot: string) => `${bot} думает…`,
-  doing: (what: string) => `Сейчас: ${what}`,
+  doing: (what: string) => `Сейчас: ${lower(what)}`,
   retry: (at: string) => `Модель не ответила; повтор в ${at}`,
   handoff: 'Прошлый разговор приводится в порядок',
   contextUsed: (used: string, limit: string) => `Около ${used} / ${limit} token`,

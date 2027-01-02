@@ -1,5 +1,6 @@
 import type { Touch } from './index.ts';
 import type { en, stepEn } from './strings.ts';
+import { lower } from './lower.ts';
 
 export const S: Partial<typeof en> = {
   nav: 'Discussion',
@@ -10,7 +11,7 @@ export const S: Partial<typeof en> = {
   connecting: 'Connexion…',
   sendDisconnected: 'Message non envoyé. Renvoyez-le une fois la connexion rétablie.',
   empty: (bot: string) => `Rien n'a encore été dit à ${bot}.`,
-  older: 'Plus ancien',
+  older: 'Messages précédents',
   jumpDate: 'Aller à un moment',
   jumpTime: 'Heure',
   micDenied: 'Le microphone est bloqué : autorisez Coopanion dans les réglages du système',
@@ -22,7 +23,7 @@ export const S: Partial<typeof en> = {
   voice: 'Voix',
   idle: 'Inactif',
   thinking: (bot: string) => `${bot} réfléchit…`,
-  doing: (what: string) => `Occupé : ${what}`,
+  doing: (what: string) => `Occupé : ${lower(what)}`,
   retry: (at: string) => `Le modèle n'a pas répondu ; nouvel essai à ${at}`,
   handoff: 'Mise en ordre de la conversation précédente',
   contextUsed: (used: string, limit: string) => `Environ ${used} / ${limit} tokens`,
@@ -58,7 +59,7 @@ export const S: Partial<typeof en> = {
 };
 
 export const STEP: Partial<typeof stepEn> = {
-  pet_cua_screenshot: "Capture d'écran", pet_cua_click: 'Clic', pet_cua_move: 'Déplacer la souris', pet_cua_drag: 'Glisser', pet_cua_mouse_down: 'Enfoncer le bouton de la souris', pet_cua_mouse_up: 'Relâcher le bouton de la souris', pet_cua_scroll: 'Défiler', pet_cua_type: 'Saisir du texte',
-  pet_cua_key: 'Appuyer sur des touches', pet_cua_windows: 'Lister les fenêtres', pet_cua_focus: 'Changer de fenêtre', pet_cua_wait: 'Attendre',
-  pet_move_to: 'Marcher', pet_act: 'Bouger', pet_set: 'Ajuster les réglages', pet_quiet: 'Rester tranquille', pet_see_self: "Vérifier l'apparence",
+  pet_cua_screenshot: "Capture d'écran", pet_cua_click: 'Clic', pet_cua_move: 'Déplacement de la souris', pet_cua_drag: 'Glissement', pet_cua_mouse_down: 'Appui sur le bouton de la souris', pet_cua_mouse_up: 'Relâchement du bouton de la souris', pet_cua_scroll: 'Défilement', pet_cua_type: 'Saisie de texte',
+  pet_cua_key: 'Appui sur des touches', pet_cua_windows: 'Liste des fenêtres', pet_cua_focus: 'Changement de fenêtre', pet_cua_wait: 'Attente',
+  pet_move_to: 'Marche', pet_act: 'Mouvement', pet_set: 'Modification des réglages', pet_quiet: 'Silence', pet_see_self: "Vérification de l'apparence",
 };

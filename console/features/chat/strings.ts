@@ -9,6 +9,7 @@ import { S as es419, STEP as es419Step } from './strings.es-419.ts';
 import { S as ptBR, STEP as ptBRStep } from './strings.pt-BR.ts';
 import { S as it, STEP as itStep } from './strings.it.ts';
 import { S as ru, STEP as ruStep } from './strings.ru.ts';
+import { lower } from './lower.ts';
 
 const zh = {
   nav: '对话',
@@ -76,7 +77,7 @@ export const en: typeof zh = {
   connecting: 'Connecting…',
   sendDisconnected: 'Message not sent. Send it again once the connection is back.',
   empty: (bot: string) => `Nothing said to ${bot} yet.`,
-  older: 'Earlier',
+  older: 'Earlier messages',
   jumpDate: 'Go to time',
   jumpTime: 'Time',
   micDenied: 'The microphone is blocked: allow Coopanion to use it in the system settings',
@@ -88,7 +89,7 @@ export const en: typeof zh = {
   voice: 'Voice',
   idle: 'Idle',
   thinking: (bot: string) => `${bot} is thinking…`,
-  doing: (what: string) => `Busy: ${what}`,
+  doing: (what: string) => `Busy: ${lower(what)}`,
   retry: (at: string) => `The model did not answer; retrying at ${at}`,
   handoff: 'Tidying up the earlier conversation',
   contextUsed: (used: string, limit: string) => `About ${used} / ${limit} tokens`,
@@ -134,9 +135,9 @@ const stepZh = {
 };
 
 export const stepEn: typeof stepZh = {
-  pet_cua_screenshot: 'Screenshot', pet_cua_click: 'Click', pet_cua_move: 'Move the mouse', pet_cua_drag: 'Drag', pet_cua_mouse_down: 'Press the mouse button', pet_cua_mouse_up: 'Release the mouse button', pet_cua_scroll: 'Scroll', pet_cua_type: 'Type',
-  pet_cua_key: 'Press keys', pet_cua_windows: 'List windows', pet_cua_focus: 'Switch window', pet_cua_wait: 'Wait',
-  pet_move_to: 'Walk', pet_act: 'Move about', pet_set: 'Adjust settings', pet_quiet: 'Keep quiet', pet_see_self: 'Check appearance',
+  pet_cua_screenshot: 'Taking a screenshot', pet_cua_click: 'Clicking', pet_cua_move: 'Moving the mouse', pet_cua_drag: 'Dragging', pet_cua_mouse_down: 'Pressing the mouse button', pet_cua_mouse_up: 'Releasing the mouse button', pet_cua_scroll: 'Scrolling', pet_cua_type: 'Typing',
+  pet_cua_key: 'Pressing keys', pet_cua_windows: 'Listing windows', pet_cua_focus: 'Switching windows', pet_cua_wait: 'Waiting',
+  pet_move_to: 'Walking', pet_act: 'Moving about', pet_set: 'Adjusting settings', pet_quiet: 'Keeping quiet', pet_see_self: 'Checking appearance',
 };
 
 /** What the person reads for a tool's name. Tools not named here (the Persona's notes and turn control, other Worlds') stay on the Console page of the advanced mode. */
