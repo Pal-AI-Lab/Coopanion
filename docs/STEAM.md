@@ -105,16 +105,15 @@ COOPANION_CHANNEL=steam STEAM_APP_ID=5892220 pnpm run build:installer
 
 Steam 库取自 npm 包 steamworks.js 0.4.0 附带的文件（SDK 1.60），打包时只留当前系统的那一个，不用这个包的代码。换新版 SDK 的库时，按它附带的 `steam_api.json` 核对 `api.ts` 的 `ACCESSORS`、`FUNCTIONS` 和 `STRUCTS`：接口版本号会变，函数的参数也可能变（1.65 的 `GetNumSubscribedItems` 多了一个参数）。
 
-`tests/steam-workshop.test.ts` 用假的 Steam 库测这三层。在 Windows 上用 Spacewar（App ID 480）连真实的 Steam 核对过连接和只读的查询：各种排序、翻页、搜索、标签、按 ID 读取，以及作者名、截图和大小；同时发 12 个查询没有被限制。用 Coopanion 自己的 App ID 还要核对：
+`tests/steam-workshop.test.ts` 用假的 Steam 库测这三层。在 Windows 上用 Spacewar（App ID 480）连真实的 Steam 核对过连接和只读的查询：各种排序、翻页、搜索、标签、按 ID 读取，以及作者名、截图和大小；同时发 12 个查询没有被限制。用 Coopanion 自己的 App ID 在 Windows 上核对过：头像和名字、列表、搜索、标签筛选，订阅、下载、换上和取消订阅，发布、更新、换封面和失败重试，订阅的作品自动更新，以及断开后 Steam 不再显示在玩。还要核对：
 
 1. Linux 和 macOS 上能否连接；
-2. 看没订阅的物品时能否下载，取消订阅后形象是否马上从形象库消失；
-3. 发布和更新，包括大的形象包，以及 Steam 要求接受协议时的提示；
+2. 看没订阅的物品时能否下载；
+3. 发布大的形象包，以及 Steam 要求接受协议时的提示；
 4. 先开 Coopanion 再开 Steam、中途退出 Steam 再打开；
-5. 用户的头像和名字，没登录和库里没有 Coopanion 时的提示，`steam://` 按钮打开的页面；
-6. 断开连接后，好友那里是否还显示正在玩 Coopanion（可能要等桌宠进程退出）。
+5. 没登录和库里没有 Coopanion 时的提示，`steam://` 按钮打开的页面。
 
-「全部」页的标签：同一组选了几个，有其中任意一个就算符合（`AddRequiredTagGroup`）；各组之间、「功能」的每一项都要满足；「角色」一次选一个。`AddRequiredTagGroup` 还没有连真实的 Steam 核对过。Steam 一页固定 50 个，「每页显示」由 `src/workshop/service.ts` 从这些页里切。
+「全部」页的标签：同一组选了几个，有其中任意一个就算符合（`AddRequiredTagGroup`）；各组之间、「功能」的每一项都要满足；「角色」一次选一个。Steam 一页固定 50 个，「每页显示」由 `src/workshop/service.ts` 从这些页里切。
 
 发布表单里点“存草稿”，或者上传没有成功，填写的内容会存成草稿：数据目录里的 `desktop-pet-workshop-drafts.json`，新作品每个形象包一份，更新每个作品一份，只在这台电脑上，发布成功后删除。
 
