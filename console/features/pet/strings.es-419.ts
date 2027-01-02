@@ -72,7 +72,7 @@ export const S: Partial<typeof en> = {
   needsTalk: 'Activa primero los sonidos “Habla”',
   needsSpeech: 'Activa primero la voz',
   needsSound: 'Activa primero los sonidos',
-  speech: 'Leer los globos en voz alta',
+  speech: 'Leer las burbujas en voz alta',
   speechHint: 'Cada carácter se dice como una sílaba corta, en lugar de los sonidos de Habla. Calla mientras Habla está desactivado.',
   speechPitch: 'Tono',
   speechSpeed: 'Velocidad',

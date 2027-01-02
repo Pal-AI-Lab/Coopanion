@@ -43,6 +43,9 @@ export interface ConfigProperty {
   /** 打开或修改后会降低安全性;标题用警示色。 */
   'x-warning'?: boolean;
   'x-options'?: string;
+  'x-labels'?: Record<string, string>;
+  'x-multiple'?: { values: string[]; max?: number };
+  'x-section'?: string;
   'x-path'?: {
     kind: 'file' | 'directory';
     extensions?: string[];
@@ -269,6 +272,42 @@ export function nameField(field: ConfigField, name: string): void {
   (node.matches('input,select,textarea') ? node : node.querySelector('input,select,textarea'))?.setAttribute('aria-label', name);
 }
 
+/** 显示值乘回倍率;去掉浮点尾数,否则 32.3 秒会存成 32299 毫秒。 */
+const stored = (value: number, scale: number): number => Number((value * scale).toPrecision(12));
+
+/** `x-multiple`:每个值一个按钮,按下即选中;选满后其余的不能再选。改动后按声明的顺序排,没改过时保持原来的顺序。 */
+function multipleField(ui: WebUi, prop: ConfigProperty, onChange: () => void): ConfigField {
+  const { values, max = values.length } = prop['x-multiple']!;
+  let picked: string[] = [];
+  const box = ui.h('div', 'multipick');
+  box.setAttribute('role', 'group');
+  const buttons = values.map((value) => {
+    const button = ui.h('button', 'multipick-item', prop['x-labels']?.[value] ?? value);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      picked = values.filter((v) => (v === value ? !picked.includes(v) : picked.includes(v)));
+      paint();
+      onChange();
+    });
+    return button;
+  });
+  const paint = (): void => buttons.forEach((button, i) => {
+    const on = picked.includes(values[i]!);
+    button.setAttribute('aria-pressed', String(on));
+    button.disabled = !on && picked.length >= max;
+  });
+  box.append(...buttons);
+  return {
+    node: box,
+    read: () => picked.join(','),
+    write: (value) => {
+      const stored = String(value ?? '').split(',').map((part) => part.trim());
+      picked = stored.filter((v, i) => values.includes(v) && stored.indexOf(v) === i).slice(0, max);
+      paint();
+    },
+  };
+}
+
 /** 渲染属性并返回存储单位的取值器；值变化经 onChange 提交。`page` 见 `ConfigViewDeps`。 */
 export function configField(
   ui: WebUi,
@@ -286,13 +325,18 @@ export function configField(
   }
 
   if (prop.type === 'string') {
+    if (prop['x-multiple']) {
+      const field = multipleField(ui, prop, changed);
+      field.write!(val);
+      return field;
+    }
     if (prop['x-options']) {
       return optionsField(ui, prop['x-options'], text(val), changed, signal);
     }
     if (Array.isArray(prop.enum)) {
       const first = prop.enum[0];
       const sel = ui.select({
-        options: prop.enum,
+        options: prop.enum.map((value) => ({ value, label: prop['x-labels']?.[value] ?? value })),
         value: val == null ? first : String(val),
         onChange: changed,
       });
@@ -320,12 +364,12 @@ export function configField(
         else num.write(Number(v) / scale);
       };
       write(val);
-      return { node: inp, read: () => (inp.value.trim() === '' ? null : num.read() * scale), write };
+      return { node: inp, read: () => (inp.value.trim() === '' ? null : stored(num.read(), scale)), write };
     }
     const num = numberInput(inp);
     const write = (v: unknown): void => num.write((Number(v) || 0) / scale);
     write(val);
-    return { node: inp, read: () => num.read() * scale, write };
+    return { node: inp, read: () => stored(num.read(), scale), write };
   }
 
   // 仅两个 number/integer 的数组可编辑，其余数组只读。
@@ -351,7 +395,7 @@ export function configField(
     wrap.append(a, ui.h('span', 'pairsep', '–'), b);
     return {
       node: wrap,
-      read: () => [Number(a.value) * scale, Number(b.value) * scale],
+      read: () => [stored(Number(a.value), scale), stored(Number(b.value), scale)],
       write,
     };
   }
@@ -624,6 +668,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
         const card = ui.sheet({ title: group.schema.title || group.id, ...(group.schema.description ? { desc: group.schema.description } : {}) });
         if (showOwner) card.el.querySelector('h3')!.appendChild(ui.h('span', 'ttag', OWNER_LABEL[group.owner] || group.owner));
         const runs: HTMLElement[] = [];
+        let lastSection = '';
         for (const entry of splitRuns(Object.entries(group.schema.properties || {}))) {
           if (!Array.isArray(entry)) {
             const runCard = ui.sheet({ title: entry.title, ...(entry.description ? { desc: entry.description } : {}) });
@@ -644,9 +689,12 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             continue;
           }
           const [path, prop] = entry;
+          const section = prop['x-section'] ?? '';
+          if (section && section !== lastSection) card.body.appendChild(ui.h('h4', 'configsection', section));
+          lastSection = section;
           const line = ui.h('div', 'configline');
           const look = configLook(path);
-          const title = look?.title ?? (prop.title || path);
+          const title = prop.title || path;
           const { row, name, notes } = optionRow(line.ownerDocument, title, [line]);
           row.classList.add('configrow');
           name.classList.toggle('warning', !!prop['x-warning']);
@@ -660,8 +708,8 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             line.appendChild(box.el);
             read = () => box.checked;
             write = (v) => box.setChecked(!!v);
-          } else if (look?.draw) {
-            const field = look.draw(ui, title, () => queueSave(group.id, line), signal);
+          } else if (look) {
+            const field = look.draw(ui, title, () => queueSave(group.id, line), signal, prop);
             field.write((values || {})[path]);
             line.appendChild(field.node);
             read = field.read;
@@ -669,6 +717,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
           } else {
             const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id, line), signal, deps.page);
             nameField(field, title);
+            if (prop['x-multiple']) { row.classList.add('is-wide'); field.node.setAttribute('aria-label', title); }
             const fieldWrap = ui.h('div', 'tfield');
             fieldWrap.appendChild(field.node);
             if (prop['x-suffix']) fieldWrap.appendChild(ui.h('span', 'tunit', prop['x-suffix']));
@@ -680,7 +729,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             // World 的配置在构造时读走:重启那个 World 即生效,不必重启进程。
             line.prepend(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
           }
-          for (const note of look?.notes ?? (prop.description ? [prop.description] : [])) notes.appendChild(ui.h('p', 'home-note', note));
+          for (const note of look?.notes ?? (prop.description?.split('\n') ?? [])) notes.appendChild(ui.h('p', 'home-note', note));
           card.body.appendChild(row);
           if (read && write) { const value = read(); readers.push({ groupId: group.id, path, read, write, saved: value, loaded: value, cold: prop['x-hot'] === false }); }
         }
