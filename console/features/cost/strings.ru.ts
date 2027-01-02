@@ -23,7 +23,7 @@ export const S: Partial<typeof en> = {
   liveRefreshTitle: (sec: number) => `Запрашивает данные каждые ${sec} с. Останавливается, когда вы уходите с этой страницы`,
   granularity: 'Детализация',
   autoCurrency: 'Валюта автоматически',
-  rateBuiltin: (date: string) => `встроенный ${date}`,
+  rateBuiltin: (date: string) => `Встроенный ${date}`,
   basisMarginal: 'Фактические расходы',
   basisEquivalent: 'По ценам API',
   ledger: 'Основа расчёта',
@@ -51,7 +51,7 @@ export const S: Partial<typeof en> = {
   unattributed: 'Без привязки',
   foldLabel: (n: number) => `Прочие (${n})`,
   cardKnownCost: 'Подытог известной стоимости',
-  unknown: 'неизвестно',
+  unknown: 'Неизвестно',
   cardCalls: 'Вызовы',
   cardAvgCost: 'В среднем за успешный вызов',
   partialMark: ' +без цены',
@@ -86,7 +86,7 @@ export const S: Partial<typeof en> = {
   callsUnit: ' выз.',
   restOmitted: '… остальное опущено',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `вызовы ${calls}, попадания ${hitRate}, рассуждение ${reasoning}`,
+    `Вызовы ${calls}, попадания ${hitRate}, рассуждение ${reasoning}`,
   tipUnpriced: (n: string) => `Вызовов без полной цены: ${n}; столбец стоимости включает только известную часть`,
   noCalls: 'В этом диапазоне нет вызовов',
 

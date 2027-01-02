@@ -220,7 +220,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   });
   exportButton.className = 'live-export';
   exportButton.append(icon(doc, 'download'), ui.h('span', null, S.exportDiagnostics));
-  sessions.appendChild(exportButton);
+  sessions.append(timeline.clock, exportButton);
 
   const composer = promptInput(doc, ctx.signal, {
     label: S.composerLabel,

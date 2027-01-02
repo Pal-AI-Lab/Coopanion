@@ -10,7 +10,7 @@ import { chatPage } from '../console/features/chat/index.ts';
 import { GAP } from '../console/base/ui/punctuation.ts';
 import { S as COMMON } from '../console/base/ui/strings.ts';
 import { S } from '../console/features/chat/strings.ts';
-import { dividerLabel } from '../console/features/chat/time.ts';
+import { dividerLabel } from '../console/base/ui/item-times.ts';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -131,7 +131,7 @@ it('the new-messages line takes the time along where a time divider would stand 
   scroll.scrollTop = 0;
   send({ t: 'item', item: say(2, 'later', 30) });
   await vi.waitFor(() => expect(thread()).toEqual(['hello', 'later']));
-  const lines = [...root.querySelectorAll('.chat-divider')];
+  const lines = [...root.querySelectorAll('.time-divider')];
   expect(lines).toHaveLength(2);
   expect(lines[1].classList.contains('new')).toBe(true);
   expect(lines[1].textContent).toBe(`${S.newLine}${GAP}${dividerLabel(Date.parse(ts(30)))}`);

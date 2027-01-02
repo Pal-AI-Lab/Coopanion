@@ -12,8 +12,6 @@ export const S: Partial<typeof en> = {
   sendDisconnected: 'Message non envoyé. Renvoyez-le une fois la connexion rétablie.',
   empty: (bot: string) => `Rien n'a encore été dit à ${bot}.`,
   older: 'Messages précédents',
-  jumpDate: 'Aller à un moment',
-  jumpTime: 'Heure',
   micDenied: 'Le microphone est bloqué : autorisez Coopanion dans les réglages du système',
   micFailed: "Impossible d'ouvrir le microphone",
   heardNothing: "Rien n'a été compris ; répétez",

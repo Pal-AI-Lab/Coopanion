@@ -40,12 +40,12 @@ export function dayTime(doc: Document, signal: AbortSignal, opts: Pick<CalendarO
   const paint = (): void => { field.value = `${pad(value.hour)}:${pad(value.minute)}`; };
   const select = (which: Part): void => { if (which === 'hour') field.setSelectionRange(0, 2); else field.setSelectionRange(3, 5); };
   // a run of steps applies where it ends
-  let settling = 0;
+  let settling: ReturnType<typeof setTimeout> | undefined;
   const pick = (wait = 0): void => {
-    window.clearTimeout(settling);
-    if (wait) settling = window.setTimeout(() => onPick({ ...value }), wait); else onPick({ ...value });
+    clearTimeout(settling);
+    if (wait) settling = setTimeout(() => onPick({ ...value }), wait); else onPick({ ...value });
   };
-  signal.addEventListener('abort', () => window.clearTimeout(settling), { once: true });
+  signal.addEventListener('abort', () => clearTimeout(settling), { once: true });
   const set = (hour: number, minute: number, next: Part | null, wait = 0): void => {
     const same = hour === value.hour && minute === value.minute;
     value = { ...value, hour, minute };

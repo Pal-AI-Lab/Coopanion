@@ -12,6 +12,8 @@ export const S: Partial<typeof en> = {
   tokens: 'Tokens',
   perPage: 'Pro Seite',
   jumpBottom: 'Nach unten',
+  jumpDate: 'Zu einem Zeitpunkt',
+  jumpTime: 'Uhrzeit',
   loading: 'Lädt…',
   refresh: 'Aktualisieren',
   unsaved: 'Ungespeichert',

@@ -36,6 +36,7 @@ import { openStream } from '../../base/stream.ts';
 import { icon, type ConsoleIconName } from '../../base/ui/icons.ts';
 import { labelled } from '../../base/ui/sheet.ts';
 import { dayTime } from '../../base/ui/day-time.ts';
+import { GAP_MS, clockKey, dayOf, dividerLabel, hoverTimes, timeDivider, timed } from '../../base/ui/item-times.ts';
 import { normalizeImage } from '../../base/ui/images.ts';
 import { promptInput } from '../../base/ui/prompt-input.tsx';
 import { actionProblem } from '../../base/ui/problem.ts';
@@ -46,7 +47,6 @@ import { requestMode } from '../mode.ts';
 import { contextGauge, contextRing, type ContextGauge, type ContextStatus } from './context.ts';
 import { dictate } from './dictate.ts';
 import { S, STEP } from './strings.ts';
-import { GAP_MS, clockKey, dayOf, dividerLabel, fullTime } from './time.ts';
 
 const PET_PAGE = 'world:desktop-pet';
 /** The switch for the context ring, a key of the desktop-pet World's group for what goes with the app. */
@@ -56,8 +56,6 @@ const RING_KEY = 'worlds.desktop-pet.contextRing';
 const CONTEXT_POLL_MS = 5000;
 /** Consecutive step rows, or touch and figure notes, past this many fold into one row. */
 const RUN_FOLD = 3;
-/** How long the pointer rests on an item before its time shows beside it; every item waits this long anew. */
-const TIME_DELAY_MS = 1000;
 /** A message sent to an idle bot is taken in at once: only one still waiting after this long shows that it waits. */
 const WAIT_SHOWN_MS = 400;
 /** Later history is read while this much of the stretch shown is left below. */
@@ -189,8 +187,8 @@ async function mount(ctx: PageContext): Promise<void> {
   const note = ui.h('div', 'chat-note-line');
   const clock = ui.h('button', 'chat-trace chat-when');
   clock.type = 'button';
-  clock.title = S.jumpDate;
-  clock.setAttribute('aria-label', S.jumpDate);
+  clock.title = COMMON.jumpDate;
+  clock.setAttribute('aria-label', COMMON.jumpDate);
   clock.append(icon(doc, 'clock'));
   const ways = ui.h('span', 'chat-ways');
   ways.append(trace, clock);
@@ -276,52 +274,7 @@ async function mount(ctx: PageContext): Promise<void> {
   ctx.lifecycle.interval(() => { if (!doc.hidden) readContext(); }, CONTEXT_POLL_MS);
 
   // ---- times: dividers between items five minutes apart or more, and an item's full time beside it on hover
-  /** Gives `el` the full time of `ms` to show beside it on hover. */
-  const timed = (el: HTMLElement, ms: number): HTMLElement => {
-    if (Number.isFinite(ms)) { el.dataset.time = fullTime(ms); el.dataset.ms = String(ms); }
-    else { delete el.dataset.time; delete el.dataset.ms; }
-    return el;
-  };
-  const dividerNode = (cls: string, text: string, ms?: number): HTMLElement => {
-    const el = ui.h('div', cls);
-    // a separator's own content is not read out
-    el.setAttribute('role', 'separator');
-    el.setAttribute('aria-label', text);
-    const label = doc.createElement(ms === undefined ? 'span' : 'time');
-    if (label instanceof HTMLTimeElement) label.dateTime = new Date(ms!).toISOString();
-    label.textContent = text;
-    el.append(label);
-    return el;
-  };
-  // the item the pointer rests on, its time shown or about to be
-  let hovered: HTMLElement | null = null;
-  let hoverTimer = 0;
-  const showTime = (el: HTMLElement): void => {
-    const beside = el.querySelector<HTMLElement>(':scope > .msg-body') ?? el;
-    let time = beside.querySelector<HTMLElement>(':scope > .chat-time');
-    if (!time) {
-      time = ui.h('span', 'chat-time');
-      time.setAttribute('aria-hidden', 'true');
-      beside.append(time);
-    }
-    time.textContent = el.dataset.time ?? '';
-    el.classList.add('show-time');
-  };
-  const hideTime = (): void => {
-    window.clearTimeout(hoverTimer);
-    hovered?.classList.remove('show-time');
-    hovered = null;
-  };
-  thread.addEventListener('pointerover', (e) => {
-    const el = (e.target as Element).closest<HTMLElement>('[data-time]');
-    if (el === hovered) return;
-    hideTime();
-    if (!el) return;
-    hovered = el;
-    hoverTimer = window.setTimeout(() => showTime(el), TIME_DELAY_MS);
-  }, { signal: ctx.signal });
-  thread.addEventListener('pointerleave', hideTime, { signal: ctx.signal });
-  ctx.signal.addEventListener('abort', () => window.clearTimeout(hoverTimer), { once: true });
+  hoverTimes(thread, ctx.signal, (el) => el.querySelector<HTMLElement>(':scope > .msg-body') ?? el);
 
   // ---- rendering
   const avatar = (): HTMLElement => {
@@ -344,7 +297,8 @@ async function mount(ctx: PageContext): Promise<void> {
   // counts the ones they have not scrolled down to and goes to the line
   let newFrom: number | null = null;
   let unseen = 0;
-  const newNode = dividerNode('chat-divider new', S.newLine);
+  const newNode = timeDivider(doc, S.newLine);
+  newNode.classList.add('new');
   /** The line's words, with the time when a time divider would stand there too. */
   const nameNew = (time: string | null): void => {
     const text = time ? `${S.newLine}${GAP}${time}` : S.newLine;
@@ -399,7 +353,7 @@ async function mount(ctx: PageContext): Promise<void> {
   const months = new Map<string, { has: Set<string>; earlier: boolean } | null>();
   const picker = dayTime(doc, ctx.signal, {
     trigger: clock,
-    labels: { title: S.jumpDate, time: S.jumpTime },
+    labels: { title: COMMON.jumpDate, time: COMMON.jumpTime },
     place: { align: 'end' },
     today: () => dayOf(new Date()),
     has: (day) => months.get(day.slice(0, 7))?.has.has(day) ?? false,
@@ -736,7 +690,7 @@ async function mount(ctx: PageContext): Promise<void> {
       flushRun();
       const label = gap ? dividerLabel(ms) : null;
       if (it.cursor === newFrom) { nameNew(label); toThread(newNode); }
-      else if (label) toThread(keep(`t:${it.cursor}`, label, () => [dividerNode('chat-divider', label, ms)])[0]);
+      else if (label) toThread(keep(`t:${it.cursor}`, label, () => [timeDivider(doc, label, ms)])[0]);
     };
     for (const it of shown) {
       if (it.kind === 'activity') {
@@ -834,7 +788,7 @@ async function mount(ctx: PageContext): Promise<void> {
       if (Number.isFinite(started) && (tailMs === null || started - tailMs >= GAP_MS)) {
         const label = dividerLabel(started);
         const sig = `${started}|${label}`;
-        if (liveDivider?.dataset.sig !== sig) { liveDivider = dividerNode('chat-divider', label, started); liveDivider.dataset.sig = sig; }
+        if (liveDivider?.dataset.sig !== sig) { liveDivider = timeDivider(doc, label, started); liveDivider.dataset.sig = sig; }
         divider = liveDivider;
       }
     } else {

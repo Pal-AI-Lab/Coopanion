@@ -12,6 +12,8 @@ export const S: Partial<typeof en> = {
   tokens: 'token',
   perPage: '1 ページの表示数',
   jumpBottom: '一番下へ',
+  jumpDate: '日時へ移動',
+  jumpTime: '時刻',
   loading: '読み込み中…',
   refresh: '更新',
   unsaved: '未保存',

@@ -11,8 +11,6 @@ export const S: Partial<typeof en> = {
   sendDisconnected: '메시지를 보내지 못했습니다. 연결이 복구되면 다시 보내세요.',
   empty: (bot: string) => `아직 ${bot}에게 한 말이 없습니다.`,
   older: '이전 대화',
-  jumpDate: '시간으로 이동',
-  jumpTime: '시간',
   micDenied: '마이크를 사용할 수 없습니다. 시스템 설정에서 Coopanion을 허용하세요',
   micFailed: '마이크를 열 수 없습니다',
   heardNothing: '알아듣지 못했습니다. 다시 말해 주세요',

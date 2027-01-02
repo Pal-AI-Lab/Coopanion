@@ -9,7 +9,7 @@
 .chat-trace { border: 0; background: none; color: var(--ink-dim); font-size: 13px; cursor: pointer; border-radius: var(--radius-sm); }
 .chat-trace:hover { background: var(--hover); color: var(--ink); }
 .chat-ways { display: inline-flex; align-items: center; gap: 4px; }
-.chat-ways > .chat-when { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; }
+.chat-ways > .chat-trace.chat-when { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; }
 .chat-when .icon { width: 16px; height: 16px; }
 .chat-when[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 
@@ -107,19 +107,16 @@
 .chat-aside > .chat-run > .run-rows { align-items: center; margin-left: 0; padding-left: 0; border-left: 0; }
 
 
-/* 时间分隔条：相隔五分钟及以上的两条之间，两边各一段短横线；“新消息”同形，用强调色，紧跟在时间下面 */
-.chat-divider { align-self: center; display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 1.5; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.chat-divider::before, .chat-divider::after { content: ''; width: 24px; border-top: 1px solid var(--line); }
-.chat-divider.new { color: var(--accent); }
-.chat-divider.new::before, .chat-divider.new::after { border-top-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+/* “新消息”和时间分隔条同形，用强调色；两个一起出现时合成一条 */
+.time-divider.new { color: var(--accent); }
+.time-divider.new::before, .time-divider.new::after { border-top-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 /* 悬停一会儿，完整时间出现在这一条旁边，和最后一行字居中：Coo 的在右边，你的在左边；不占位置，也不换行 */
-.chat-time { position: absolute; left: calc(100% + 8px); bottom: 11px; font-size: 11px; line-height: 1.65; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; user-select: none; opacity: 0; transition: opacity var(--motion-base); }
-.show-time > .chat-time, .show-time > .msg-body > .chat-time { opacity: 1; }
-.chatview .msg-body > .chat-time { left: auto; right: calc(100% + 8px); bottom: 12px; }
-.chatview .msg-body > .chat-fail ~ .chat-time { right: calc(100% + 32px); }
-.pet-bubble.ask > .chat-time { bottom: 20px; }
-.chatview .chat-pic > .chat-time { bottom: 6px; }
-.chatview .chat-note > .chat-time, .chat-activity > .fold-head > .chat-time { bottom: auto; top: 50%; transform: translateY(calc(-50% + 1px)); }
+.chatview .msg-body > .item-time { left: auto; right: calc(100% + 8px); padding-bottom: 12px; }
+.chatview .msg-body > .chat-fail ~ .item-time { right: calc(100% + 32px); }
+.pet-bubble.ask > .item-time { padding-bottom: 20px; }
+.chatview .sayrow > .item-time { bottom: 1px; }
+.chatview .chat-pic > .item-time { padding-bottom: 6px; }
+.chatview .chat-note > .item-time, .chat-activity > .fold-head > .item-time { align-items: center; padding: 2px 0 0; }
 
 /* 底部:输入框;阴影往下沿外多盖 2px，缩放不是整数倍时最后一行像素才不会漏出下面的内容 */
 .chat-dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 calc(var(--page-gutter) + 10px) 16px; pointer-events: none; background: var(--composer-fade); box-shadow: 0 2px 0 var(--paper); }

@@ -11,8 +11,6 @@ export const S: Partial<typeof en> = {
   sendDisconnected: '訊息未傳送。連線恢復後請再次傳送。',
   empty: (bot: string) => `還沒有和 ${bot} 說過話。`,
   older: '更早的對話',
-  jumpDate: '跳至時間',
-  jumpTime: '時間',
   micDenied: '無法使用麥克風，請在系統設定裡允許 Coopanion 使用',
   micFailed: '麥克風打不開',
   heardNothing: '沒有聽清，請再說一次',

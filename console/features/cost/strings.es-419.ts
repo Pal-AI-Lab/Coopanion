@@ -25,7 +25,7 @@ export const S: Partial<typeof en> = {
   liveRefreshTitle: (sec: number) => `Vuelve a consultar cada ${sec} s. Se detiene al salir de esta página`,
   granularity: 'Granularidad',
   autoCurrency: 'Moneda automática',
-  rateBuiltin: (date: string) => `integrado ${date}`,
+  rateBuiltin: (date: string) => `Integrado ${date}`,
   basisMarginal: 'Gasto real',
   basisEquivalent: 'A precio de API',
   ledger: 'Base de costo',
@@ -53,7 +53,7 @@ export const S: Partial<typeof en> = {
   unattributed: 'Sin asignar',
   foldLabel: (n: number) => `Otros ${n}`,
   cardKnownCost: 'Subtotal de costo conocido',
-  unknown: 'desconocido',
+  unknown: 'Desconocido',
   cardCalls: 'Llamadas',
   cardAvgCost: 'Promedio por llamada exitosa',
   partialMark: ' +sin precio',
@@ -88,7 +88,7 @@ export const S: Partial<typeof en> = {
   callsUnit: ' llamadas',
   restOmitted: '… resto omitido',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `llamadas ${calls}, tasa de aciertos ${hitRate}, razonamiento ${reasoning}`,
+    `Llamadas ${calls}, tasa de aciertos ${hitRate}, razonamiento ${reasoning}`,
   tipUnpriced: (n: string) => `${n} ${pl(n, 'llamada sin precio completo', 'llamadas sin precio completo')}; la barra de costo solo incluye la parte conocida`,
   noCalls: 'No hay llamadas registradas en este rango',
 

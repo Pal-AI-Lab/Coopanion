@@ -8,7 +8,7 @@ import { Lifecycle } from '../console/base/lifecycle.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 import { chatPage } from '../console/features/chat/index.ts';
 import { S } from '../console/features/chat/strings.ts';
-import { dividerLabel, fullTime } from '../console/features/chat/time.ts';
+import { dividerLabel, fullTime } from '../console/base/ui/item-times.ts';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,9 +33,9 @@ const base = local(2026, 6, 1, 10, 0);
 const min = (n) => base + n * 60_000;
 
 /** The thread's rows in order: a divider by its text, a folded run by its title, a note as `row`, a line as `say`, a message as `user`. */
-const rows = (root) => [...root.querySelectorAll('.chat-divider, .chat-run, .chat-note, .sayrow, .msg-user')]
+const rows = (root) => [...root.querySelectorAll('.time-divider, .chat-run, .chat-note, .sayrow, .msg-user')]
   .filter((el) => !el.parentElement.closest('.chat-run'))
-  .map((el) => (el.matches('.chat-divider') ? `| ${el.textContent}` : el.matches('.chat-run') ? el.querySelector('.fold-head').children[1].textContent
+  .map((el) => (el.matches('.time-divider') ? `| ${el.textContent}` : el.matches('.chat-run') ? el.querySelector('.fold-head').children[1].textContent
     : el.matches('.sayrow') ? 'say' : el.matches('.msg-user') ? 'user' : 'row'));
 
 it('dividers go before the first item and between two five minutes apart or more, ending a run and the bot\'s group; a message that waited is timed by its delivery', async () => {
