@@ -30,6 +30,8 @@
 .chatview .msg-user.waiting .msg-body { opacity: .6; }
 .chatview .msg-wait { display: flex; align-items: center; gap: 2px; }
 .chatview .msg-wait > .btn { padding-inline: 8px; }
+/* 低 1px：字面在行里偏下，叉和旁边的字对齐 */
+.chatview .msg-wait .icon { position: relative; top: 1px; }
 /* 出错的记号：实心红圆里一个叹号，原因在悬停提示里；在消息左边时和最后一行字居中 */
 .chat-fail { display: inline-grid; flex: none; color: var(--danger); border-radius: 50%; outline: none; }
 .chat-fail .icon { width: 16px; height: 16px; }
