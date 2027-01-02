@@ -100,6 +100,7 @@ export const S: Partial<typeof en> = {
   screenshotAt: (n: number) => `Screenshot ${n}`,
   license: 'Lizenz',
   licenseHint: 'Auswählen oder selbst schreiben (optional)',
+  licenseFixed: 'Die Lizenz steht im Figurenpaket und lässt sich nur mit ihm ändern',
   licenses: [
     { name: 'CC BY 4.0', means: 'ändern und weitergeben erlaubt, mit Namensnennung' },
     { name: 'CC BY-NC 4.0', means: 'ändern und weitergeben erlaubt, mit Namensnennung, nicht kommerziell' },

@@ -16,10 +16,13 @@ import { listProblem, readFeedback } from '../../../base/ui/problem.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { day, itemButton, itemCard, nothing, picture, type Kit } from './parts.ts';
+import type { Shop } from './shop.ts';
 import { S } from './strings.ts';
 
 /** A pack not on this computer and not described on Steam is downloaded to be read: above this size, or when Steam does not say, a button asks first. */
 const READ_UNASKED = 10 * 1048576;
+export const readsUnasked = (shop: Shop, item: WorkshopItemPage): boolean =>
+  shop.status.items[item.id]?.state === 'ready' || item.described || (item.bytes !== null && item.bytes <= READ_UNASKED);
 
 /** Steam's descriptions carry BBCode; the words alone are shown. */
 const plain = (text: string): string => text.replace(/\[\/?(?:b|i|u|strike|spoiler|h[1-3]|hr|list|olist|\*|url|img|quote|code|noparse|table|tr|td|th)(?:=[^\]]*)?\]/gi, '').trim();
@@ -257,8 +260,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItemPage): HTMLEleme
     note.hidden = false;
     swap(() => { head.append(strip); body.replaceChildren(frame); }, strip, frame);
   }
-  const here = shop.status.items[item.id]?.state === 'ready';
-  if (here || item.described || (item.bytes !== null && item.bytes <= READ_UNASKED)) void read();
+  if (readsUnasked(shop, item)) void read();
   else body.replaceChildren(ui.button(item.bytes === null ? S.readUnknown : S.readSize(ui.fmt.bytes(item.bytes)), { size: 'sm', onClick: () => void read() }));
   // reading it takes the mark away for the next visit, not from this one
   mark.hidden = true;

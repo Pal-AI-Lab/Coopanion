@@ -110,6 +110,7 @@ const zh = {
   screenshotAt: (n: number) => `第 ${n} 张截图`,
   license: '许可证',
   licenseHint: '选一个，或自己写（可不填）',
+  licenseFixed: '许可证写在形象包里，更换形象包时才能改',
   licenses: [
     { name: 'CC BY 4.0', means: '可以改、可以再发布，要署名' },
     { name: 'CC BY-NC 4.0', means: '可以改、可以再发布，要署名，不能商用' },
@@ -236,6 +237,7 @@ export const en: typeof zh = {
   screenshotAt: (n: number) => `Screenshot ${n}`,
   license: 'License',
   licenseHint: 'Pick one or write your own (optional)',
+  licenseFixed: 'The license is part of the figure pack; change the pack to change it',
   licenses: [
     { name: 'CC BY 4.0', means: 'may be changed and republished with credit' },
     { name: 'CC BY-NC 4.0', means: 'may be changed and republished with credit, not commercially' },

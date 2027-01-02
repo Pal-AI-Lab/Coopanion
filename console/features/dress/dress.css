@@ -75,6 +75,7 @@
 .ws-more.extension-erase:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .ws-others{padding-top:24px;border-top:1px solid var(--line)}
 .ws-others .sf-shelf-row{--gap:12px}
+.ws-form-fields input:disabled{background-color:var(--sheet-2);color:var(--ink-dim);cursor:default}
 .ws-accept{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .ws-accept[hidden],.ws-terms>a[hidden]{display:none}
 .ws-accept .icon{width:12px;height:12px}

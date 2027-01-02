@@ -100,6 +100,7 @@ export const S: Partial<typeof en> = {
   screenshotAt: (n: number) => `第 ${n} 張截圖`,
   license: '授權條款',
   licenseHint: '選一個，或自己寫（可不填）',
+  licenseFixed: '授權條款寫在形象包裡，更換形象包時才能改',
   licenses: [
     { name: 'CC BY 4.0', means: '可以改、可以再發佈，要署名' },
     { name: 'CC BY-NC 4.0', means: '可以改、可以再發佈，要署名，不能商用' },

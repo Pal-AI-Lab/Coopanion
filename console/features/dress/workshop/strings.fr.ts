@@ -100,6 +100,7 @@ export const S: Partial<typeof en> = {
   screenshotAt: (n: number) => `Capture d’écran ${n}`,
   license: 'Licence',
   licenseHint: 'Choisissez ou écrivez la vôtre (facultatif)',
+  licenseFixed: 'La licence fait partie du pack ; elle ne change qu’avec lui',
   licenses: [
     { name: 'CC BY 4.0', means: 'modification et republication permises, avec crédit' },
     { name: 'CC BY-NC 4.0', means: 'modification et republication permises, avec crédit, sans usage commercial' },

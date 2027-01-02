@@ -492,15 +492,17 @@ describe('the Workshop', () => {
 
   it('updates an item whose pack is not on this computer, its files kept', async () => {
     const mine = item('31', { title: '旧名', tags: ['Robot', 'Cartoon', 'Original', 'Everyone', 'Sounds'], preview: 'data:image/png;base64,AA==' });
-    const p = await open('#/dress/workshop?section=mine', { 'workshop.mine': () => [mine], 'workshop.publish': () => ({ account: ON, items: {}, publishing: null }) });
+    const p = await open('#/dress/workshop?section=mine', { 'workshop.mine': () => [mine], 'workshop.info': () => ({ facts: [{ id: 'license', label: '', value: 'CC BY 4.0' }], told: [], chars: 0 }), 'workshop.publish': () => ({ account: ON, items: {}, publishing: null }) });
     (await p.see('.ws-published .ws-corner')).click();
     const send = await p.see('button', S.sendUpdate);
     expect(p.router.route.query).toEqual({ section: 'mine', update: '31' });
     const which = p.find('.ws-source select');
     expect([...which.options].map((o) => o.textContent)).toEqual([S.keepFiles, '机器人 1.0.0（2.0 KB）']);
     expect(which.value).toBe('');
-    // the license is in the files that stay
-    expect(p.root.querySelector(`[placeholder="${S.licenseHint}"]`)).toBeNull();
+    // the license is in the files that stay: shown as they say it, and not to be changed
+    const license = [...p.root.querySelectorAll('.ws-form .fieldrow')].find((row) => row.textContent.startsWith(S.license)).querySelector('input');
+    await vi.waitFor(() => expect(license.value).toBe('CC BY 4.0'));
+    expect([license.disabled, license.title]).toEqual([true, S.licenseFixed]);
     // the files change, what is filled in stays
     const title = p.root.querySelector('.ws-form input:not([type=file])');
     title.value = '新名';
@@ -508,6 +510,7 @@ describe('the Workshop', () => {
     which.value = 'robot';
     which.dispatchEvent(new Event('change', { bubbles: true }));
     await vi.waitFor(() => expect(p.root.querySelector('.ws-source select')).not.toBe(which));
+    expect(p.root.querySelector(`[placeholder="${S.licenseHint}"]`).disabled).toBe(false);
     expect(p.root.querySelector('.ws-form input:not([type=file])').value).toBe('新名');
     const again = p.find('.ws-source select');
     again.value = '';

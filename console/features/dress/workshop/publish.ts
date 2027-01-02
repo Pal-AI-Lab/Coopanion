@@ -2,7 +2,8 @@
  * The publishing form: an imported pack becomes a new Workshop item, or one of the person's items is updated, its files
  * replaced by a pack's or left as they are. What is filled in can be kept as a draft, which the form takes up again.
  */
-import type { PublishDraft, PublishPack, SavedDraft } from '../../../../packages/cortico-world-coopanion/src/workshop/api.ts';
+import type { PackInfo } from '../../../../packages/cortico-world-coopanion/src/pack-info.ts';
+import type { PublishDraft, PublishPack, SavedDraft, WorkshopItemPage } from '../../../../packages/cortico-world-coopanion/src/workshop/api.ts';
 import { AGREEMENT_URL, type WorkshopItem, type WorkshopVisibility } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
 import { TAG_GROUPS, TAG_LIMITS, WORKSHOP_TAGS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-coopanion/src/workshop/tags.ts';
 import type { PageContext } from '../../../base/page.ts';
@@ -14,6 +15,7 @@ import { readFeedback } from '../../../base/ui/problem.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { scrollerOf } from '../../../../shared/ui/problem.ts';
 import { S as DRESS } from '../strings.ts';
+import { readsUnasked } from './detail.ts';
 import { cardBones, nothing, picture, type Kit } from './parts.ts';
 import { named, noted } from '../../../base/ui/punctuation.ts';
 import { S } from './strings.ts';
@@ -108,6 +110,12 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     const item = items.find((i) => i.id === goal.update);
     if (item) update(item); else page.replaceChildren(heading, nothing(kit, S.itemGone));
   }
+  /** What the item's files say of their license; undefined where that takes a large download. */
+  async function licenseOf(id: string): Promise<string | undefined> {
+    const found = await shop.call<WorkshopItemPage | null>('item', { id });
+    if (!found || !readsUnasked(shop, found)) return undefined;
+    return (await shop.call<PackInfo>('info', { id })).facts.find((f) => f.id === 'license')?.value;
+  }
   const option = (p: PublishPack) => ({ value: p.id, label: noted(`${p.name} ${p.version}`, ui.fmt.bytes(p.bytes)) });
 
   interface Packs {
@@ -136,11 +144,19 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     const source = ui.h('div', 'ws-source');
     source.append(which, add);
     const title = ui.input({ value: start.title }), description = ui.textarea({ value: start.description, rows: 6 });
-    // written into the pack, so it changes only with the files
+    // written into the pack, so it changes only with the files: where those stay, it shows what they say
     const license = ui.input({ value: held?.license ?? pack?.license ?? '', placeholder: S.licenseHint }), licenses = ui.h('datalist');
     licenses.id = 'ws-licenses';
     license.setAttribute('list', licenses.id);
     licenses.append(...S.licenses.map(({ name, means }) => { const o = ui.h('option'); o.value = name; o.label = named(name, means); return o; }));
+    if (item && !pack) {
+      license.disabled = true;
+      license.removeAttribute('list');
+      license.title = S.licenseFixed;
+      license.value = '';
+      license.placeholder = S.reading;
+      void licenseOf(item.id).catch(() => undefined).then((said) => { license.value = said ?? '—'; });
+    }
     const visibility = ui.select({ value: held?.visibility ?? item?.visibility ?? 'private', options: VISIBILITIES.map((v) => ({ value: v, label: S.visibilities[v] })) });
     const note = ui.textarea({ value: held?.changeNote ?? '', rows: 2, placeholder: S.changeNoteHint });
 
@@ -344,7 +360,7 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
       packs,
       ui.field(S.title, title), ui.field(S.description, description),
       group('character'), group('style'), group('source'), group('theme'), ...(tagsIn('feature', features).length ? [fixed()] : []), group('rating'),
-      ...(pack ? [ui.field(S.license, license), licenses] : []),
+      ...(bare ? [] : [ui.field(S.license, license), licenses]),
       ui.field(S.visibility, visibility),
       ...(item ? [ui.field(S.changeNote, note)] : []),
       terms, act,

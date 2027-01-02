@@ -100,6 +100,7 @@ export const S: Partial<typeof en> = {
   screenshotAt: (n: number) => `スクリーンショット ${n}`,
   license: 'ライセンス',
   licenseHint: '選ぶか自分で書く（省略可）',
+  licenseFixed: 'ライセンスはキャラクターパックに含まれるため、パックを差し替えるときだけ変更できます',
   licenses: [
     { name: 'CC BY 4.0', means: '改変・再配布可、クレジット必須' },
     { name: 'CC BY-NC 4.0', means: '改変・再配布可、クレジット必須、商用不可' },
