@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +19,22 @@ describe('figure packs', () => {
     const { packs, problems } = figurePacks([]);
     expect(problems).toEqual([]);
     expect(packs.map((p) => p.id)).toEqual(['coo', 'whale', 'kitten']);
+  });
+
+  it('the whale ships every texture its outfits draw, in every scheme', () => {
+    const whale = figurePacks([]).packs.find((p) => p.id === 'whale')!;
+    type Outfit = { id: string; extends?: string; parts?: Array<{ tex: string; src?: string }>; colours?: Record<string, string> };
+    const model = JSON.parse(readFileSync(join(whale.dir, 'model.json'), 'utf8')) as { schemes: Array<{ id: string }>; outfits: Outfit[]; parts: Outfit['parts'] };
+    const options = (id: string) => whale.manifest.axes.find((a) => a.id === id)!.options.map((o) => o.id);
+    expect(model.outfits.map((o) => o.id)).toEqual(options('outfit'));
+    const missing = options('scheme').flatMap((scheme) => model.outfits.flatMap((own) => {
+      const from = model.outfits.find((o) => o.id === own.extends);
+      const colours = own.colours ?? from?.colours;
+      return [...(from?.parts ?? []), ...(own.parts ?? model.parts!)]
+        .map((p) => p.src?.replace('*', String(colours?.[scheme])) ?? `${scheme === model.schemes[0]!.id ? '' : `schemes/${scheme}/`}tex/${p.tex}.png`)
+        .filter((file) => !existsSync(join(whale.dir, file)));
+    }));
+    expect(missing).toEqual([]);
   });
 
   it('refuses a pack whose files lie outside it', () => {
