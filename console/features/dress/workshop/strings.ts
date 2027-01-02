@@ -225,7 +225,7 @@ export const en: typeof zh = {
   readSize: (of: string) => `Download and read (${of})`,
   needsAgreement: (name: string) => `“${name}” is uploaded. Others can see it once you accept the Steam Workshop agreement.`,
   uploadFailed: 'Upload failed',
-  waitsForTerms: 'Terms to accept',
+  waitsForTerms: 'Accept terms',
   lacks: (what: string[]) => `Still needed: ${what.join(', ')}`,
   updateTitle: (name: string) => `Update “${name}”`,
   autoTags: 'Taken from the figure pack automatically',

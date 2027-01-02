@@ -105,7 +105,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `Herunterladen und lesen (${of})`,
   needsAgreement: (name: string) => `„${name}“ ist hochgeladen. Andere sehen es erst, wenn du die Steam-Workshop-Vereinbarung annimmst.`,
   uploadFailed: 'Hochladen fehlgeschlagen',
-  waitsForTerms: 'Zustimmung nötig',
+  waitsForTerms: 'Zustimmen',
   lacks: (what: string[]) => `Es fehlt noch: ${what.join(', ')}`,
   updateTitle: (name: string) => `„${name}“ aktualisieren`,
   autoTags: 'Automatisch aus dem Figurenpaket',

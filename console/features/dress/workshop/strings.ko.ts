@@ -105,7 +105,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `다운로드하여 보기(${of})`,
   needsAgreement: (name: string) => `‘${name}’ 업로드됨. Steam 창작마당 약관에 동의해야 다른 사람에게 보입니다.`,
   uploadFailed: '업로드 실패',
-  waitsForTerms: '약관 동의 필요',
+  waitsForTerms: '약관 동의',
   lacks: (what: string[]) => `더 필요한 항목: ${what.join(', ')}`,
   updateTitle: (name: string) => `‘${name}’ 업데이트`,
   autoTags: '캐릭터 팩에서 자동으로 가져옴',

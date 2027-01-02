@@ -105,7 +105,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `Descargar y leer (${of})`,
   needsAgreement: (name: string) => `«${name}» se subió. Los demás la verán cuando aceptes el acuerdo del Workshop de Steam.`,
   uploadFailed: 'Error al subir',
-  waitsForTerms: 'Falta aceptar',
+  waitsForTerms: 'Por aceptar',
   lacks: (what: string[]) => `Falta: ${what.join(', ')}`,
   updateTitle: (name: string) => `Actualizar «${name}»`,
   autoTags: 'Se toma del paquete automáticamente',

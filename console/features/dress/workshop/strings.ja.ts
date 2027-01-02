@@ -105,7 +105,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `ダウンロードして見る（${of}）`,
   needsAgreement: (name: string) => `「${name}」をアップロードしました。Steam ワークショップの規約に同意すると、ほかの人にも表示されます。`,
   uploadFailed: 'アップロード失敗',
-  waitsForTerms: '規約への同意が必要',
+  waitsForTerms: '規約に同意',
   lacks: (what: string[]) => `あと必要なもの：${what.join('、')}`,
   updateTitle: (name: string) => `「${name}」を更新`,
   autoTags: 'パックから自動で取得',

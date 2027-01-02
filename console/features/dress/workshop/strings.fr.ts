@@ -105,7 +105,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `Télécharger et lire (${of})`,
   needsAgreement: (name: string) => `« ${name} » est envoyée. Les autres la verront quand vous aurez accepté l'accord du Workshop Steam.`,
   uploadFailed: "Échec de l'envoi",
-  waitsForTerms: 'Accord à accepter',
+  waitsForTerms: 'À accepter',
   lacks: (what: string[]) => `Il manque : ${what.join(', ')}`,
   updateTitle: (name: string) => `Mettre à jour « ${name} »`,
   autoTags: 'Tirée automatiquement du pack',

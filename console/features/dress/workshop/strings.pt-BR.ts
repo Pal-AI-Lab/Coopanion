@@ -105,7 +105,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `Baixar e ler (${of})`,
   needsAgreement: (name: string) => `“${name}” foi enviada. Os outros só poderão vê-la depois que você aceitar o contrato da Oficina Steam.`,
   uploadFailed: 'Falha no envio',
-  waitsForTerms: 'Falta aceitar',
+  waitsForTerms: 'A aceitar',
   lacks: (what: string[]) => `Ainda falta: ${what.join(', ')}`,
   updateTitle: (name: string) => `Atualizar “${name}”`,
   autoTags: 'Obtida automaticamente do pacote',

@@ -108,7 +108,7 @@ export const S: Partial<typeof en> = {
   readSize: (of: string) => `Загрузить и прочитать (${of})`,
   needsAgreement: (name: string) => `«${name}» загружена. Другие увидят её, когда вы примете соглашение Мастерской Steam.`,
   uploadFailed: 'Не загружено',
-  waitsForTerms: 'Примите соглашение',
+  waitsForTerms: 'Соглашение',
   lacks: (what: string[]) => `Ещё нужно: ${what.join(', ')}`,
   updateTitle: (name: string) => `Обновить «${name}»`,
   autoTags: 'Берётся из пакета автоматически',
