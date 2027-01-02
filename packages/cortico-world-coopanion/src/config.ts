@@ -9,11 +9,12 @@ import { petText } from './i18n/index.ts';
 import { CUA_DEFAULTS, cuaConfigGroup, type CuaConfig } from './cua/config.ts';
 
 // TODO: remove once the Cortico this is built with declares these itself (its docs/configuration.md); an older one shows
-// the values without names, the buttons as a text box and no headings.
+// the values without names, the buttons and the language as text boxes and no headings.
 declare module 'cortico/core/config-schema.ts' {
   interface ConfigProperty {
     'x-labels'?: Record<string, string>;
     'x-multiple'?: { values: string[]; max?: number };
+    'x-suggestions'?: string[];
     'x-section'?: string;
   }
 }
@@ -296,7 +297,7 @@ export interface DesktopPetConfigSection extends WorldSection {
     serviceEnabled: boolean;
     /** Empty: by the app language (`asrEngineFor`). Earlier versions wrote `auto` here, which reads as empty. */
     engine: AsrEngine | '';
-    /** An ISO 639-1 code or `auto`; empty follows the app language. FunASR and Whisper read a code they do not take as `auto`. */
+    /** A language code or `auto`; empty follows the app language. FunASR and Whisper read a code they do not take as `auto`; the transcription service gets any as it is. */
     language: string;
     /** CPU threads for one FunASR or Whisper decode; 0 = two. */
     threads: number;
@@ -409,9 +410,9 @@ const K = `worlds.${DESKTOP_PET_ID}`;
 
 /**
  * The choices of `asr.language` and their names in `language`: the app's language, the model's own detection, then the
- * languages FunASR hears and the rest by name.
+ * languages FunASR hears and the rest by name. Any other code can be typed.
  */
-function asrLanguages(language: Language, app: string, model: string): { enum: string[]; 'x-labels': Record<string, string> } {
+function asrLanguages(language: Language, app: string, model: string): { 'x-suggestions': string[]; 'x-labels': Record<string, string> } {
   const names = new Intl.DisplayNames([language], { type: 'language' });
   const name = (code: string): string => {
     const said = names.of(code) ?? code;
@@ -420,7 +421,7 @@ function asrLanguages(language: Language, app: string, model: string): { enum: s
   const heard = [...SENSEVOICE_CODES];
   const rest = [...WHISPER_CODES].filter((code) => !SENSEVOICE_CODES.has(code)).sort((a, b) => name(a).localeCompare(name(b), language));
   const codes = [...heard, ...rest];
-  return { enum: ['', 'auto', ...codes], 'x-labels': { '': app, auto: model, ...Object.fromEntries(codes.map((code) => [code, name(code)])) } };
+  return { 'x-suggestions': ['', 'auto', ...codes], 'x-labels': { '': app, auto: model, ...Object.fromEntries(codes.map((code) => [code, name(code)])) } };
 }
 
 /** The console's config groups: the pet's own, its sounds and voice input, titled in `language` (the console's). */

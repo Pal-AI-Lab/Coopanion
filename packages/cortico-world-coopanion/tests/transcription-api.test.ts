@@ -124,6 +124,12 @@ describe('engine api', () => {
     for (const fr of sentence()) page.audio(fr);
     await expect.poll(() => seen.length, { timeout: 5000 }).toBe(2);
     expect(seen[1]!.fields).not.toHaveProperty('language');
+
+    // any other code goes as it was typed
+    cfg.asr.language = 'pt-BR';
+    for (const fr of sentence()) page.audio(fr);
+    await expect.poll(() => seen.length, { timeout: 5000 }).toBe(3);
+    expect(seen[2]!.fields).toMatchObject({ language: 'pt-BR' });
   });
 
   it("shows a failed request's status and message as the engine's state and sends nothing more (one request) until a new key starts it again", async () => {

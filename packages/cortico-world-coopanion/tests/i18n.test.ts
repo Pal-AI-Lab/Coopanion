@@ -22,7 +22,7 @@ describe('the text table of a language', () => {
       for (const { id, schema } of desktopPetConfigGroups(language)) {
         const sections: string[] = [];
         for (const [path, prop] of Object.entries(schema.properties)) {
-          for (const value of prop['x-multiple']?.values ?? prop.enum ?? []) expect(prop['x-labels']?.[value], `${language} ${path} ${value}`).toBeTruthy();
+          for (const value of prop['x-multiple']?.values ?? prop['x-suggestions'] ?? prop.enum ?? []) expect(prop['x-labels']?.[value], `${language} ${path} ${value}`).toBeTruthy();
           const section = prop['x-section'] ?? '';
           if (sections.at(-1) !== section) sections.push(section);
         }

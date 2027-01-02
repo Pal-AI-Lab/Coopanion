@@ -290,7 +290,7 @@ Whisper 每输出一个词元约 70 ms,3 秒的一句约 1 秒、8 秒的一句�
 所以只在一句收尾后识别一次:边说边重识别会让 CPU 在人说话时一直满着,定稿也要排在正在跑的那次后面。
 Whisper 对静音和底噪也会写出字(字幕署名、`[Musik]` 这类声音标注),兜底有两层:最响的 20 ms 不到 -50 dBFS 的一句不送去识别,
 识别出来的声音标注(以 `[`、`(`、`*`、`♪` 开头)和字幕署名按幻觉挡掉。
-`asr.language` 取 ISO 639-1 代码或 auto,空着时跟随应用语言;SenseVoice 认 zh、en、ja、ko、yue,Whisper 认近百种,不认的代码两者都按 auto(模型自己判断语言)。
+`asr.language` 取语言代码(ISO 639-1,粤语是 yue)或 auto,空着时跟随应用语言;SenseVoice 认 zh、en、ja、ko、yue,Whisper 认近百种,不认的代码两者都按 auto(模型自己判断语言)。
 `asr.threads` 是一次识别用的线程数,0 表示 2。
 
 `system` 起一个常驻的 PowerShell 进程(`src/asr/system-sapi.ps1`,经 `-EncodedCommand` 传入,不受执行策略影响),
@@ -301,7 +301,7 @@ Whisper 对静音和底噪也会写出字(字幕署名、`[Musik]` 这类声音�
 
 `api` 一句收尾后整句发出:16 kHz、单声道、16 位的 WAV,经 Core 的全局 `fetch`(系统代理照常生效)
 `POST {asr.api.baseUrl}/audio/transcriptions`,multipart 字段 `file`、`model`(`asr.api.model`)、`response_format=json`,
-识别语言是两个字母的代码时再带 `language`(`auto` 和 `yue` 不带);回应里的 `text` 就是这一句。
+识别语言不是 `auto` 时再带 `language`,填的代码原样传,服务不认就由它报错;回应里的 `text` 就是这一句。
 API Key 不进 config:「语音输入」面板经 `storeSecret` 存进部署 `.env` 的 `DESKTOP_PET_ASR_API_KEY`(`DESKTOP_PET_SECRETS.asrApiKey`),
 每次请求按 `secret()` 现读,没存时不带 `Authorization`;面板只看得到存没存。
 远程地址只收 https,本机和局域网可以用 http,规则与模型服务的相同(provider-coo 的 `plainRemote`)。
