@@ -31,9 +31,13 @@ export function mountAppMenu(doc: Document, button: HTMLButtonElement, signal: A
 function about(doc: Document, signal: AbortSignal): void {
   const body = doc.createElement('div');
   body.className = 'about-app';
-  const version = doc.createElement('div');
-  version.className = 'about-version';
-  version.textContent = `v${APP_VERSION}`;
+  const info = doc.createElement('div');
+  info.className = 'about-info';
+  for (const text of ['Pal AI Lab', `v${APP_VERSION}`]) {
+    const line = doc.createElement('div');
+    line.textContent = text;
+    info.append(line);
+  }
   const links = doc.createElement('div');
   links.className = 'about-links';
   for (const [text, href] of [[S.aboutSite, SITE_URL], ['GitHub', REPO_URL]] as const) {
@@ -44,6 +48,6 @@ function about(doc: Document, signal: AbortSignal): void {
     a.rel = 'noopener noreferrer';
     links.append(a);
   }
-  body.append(brandMark(doc, 'brandmark about-mark'), version, links);
+  body.append(brandMark(doc, 'brandmark about-mark'), info, links);
   dialog({ doc, host: doc.body, signal }, { title: S.menuAbout, body });
 }

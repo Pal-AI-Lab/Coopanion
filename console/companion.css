@@ -319,5 +319,5 @@ input:where([type="checkbox"], [type="radio"]):where(:not(.switch)) {
 /* ---------- 「关于 Coopanion」 ---------- */
 .about-app { display: grid; justify-items: center; gap: 12px; padding: 12px 0 4px; }
 .about-mark { width: 64px; height: 64px; }
-.about-version { color: var(--ink-soft); }
+.about-info { display: grid; justify-items: center; gap: 4px; color: var(--ink-soft); }
 .about-links { display: flex; gap: 16px; }
