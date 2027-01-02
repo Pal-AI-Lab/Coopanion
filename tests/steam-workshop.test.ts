@@ -236,8 +236,11 @@ class FakeSteam implements SteamApi {
   query(q: SteamQuery) { this.asked.push(q); return { handle: `h${this.asked.length}`, call: this.call({ count: this.found.length, total: this.found.length }) }; }
   results() { return this.found; }
   release(h: string) { this.released.push(h); }
-  subscribe(id: string) { this.mine.set(id, 1); return this.call(); }
-  unsubscribe(id: string) { this.mine.set(id, this.itemState(id) & ~1); return this.call(); }
+  /** How long after its answer Steam lists a change of subscription, in ms; 0: before it. */
+  lag = 0;
+  private list(id: string, state: number) { if (this.lag) setTimeout(() => { this.mine.set(id, state); }, this.lag); else this.mine.set(id, state); }
+  subscribe(id: string) { this.list(id, this.itemState(id) | 1); return this.call(); }
+  unsubscribe(id: string) { this.list(id, this.itemState(id) & ~1); return this.call(); }
   subscribed() { return [...this.mine].filter(([, state]) => state & 1).map(([id]) => id); }
   itemState(id: string) { return this.mine.get(id) ?? 0; }
   installFolder(id: string) { return this.itemState(id) & 4 ? `${this.folder}\\${id}` : null; }
@@ -377,6 +380,19 @@ describe('the Workshop over Steam', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(await states()).toMatchObject({ 1: 'ready' });
     expect(shop.roots()).toHaveLength(2);
+  });
+
+  it('has an item as subscribed to or not once it says so, though Steam lists it later than it answers', async () => {
+    const { steam, shop } = setUp();
+    steam.mine.set('1', 4);
+    steam.lag = 300;
+    const told: unknown[] = [];
+    const tell = async () => { told.push([shop.isSubscribed('1'), (await shop.subscriptions()).map((s) => s.id)]); };
+    void shop.subscribe('1').then(tell);
+    await vi.advanceTimersByTimeAsync(1000);
+    void shop.unsubscribe('1').then(tell);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(told).toEqual([[true, ['1']], [false, []]]);
   });
 
   it('downloads an item to look at without subscribing, once for all who ask, and gives up on one that stands still', async () => {

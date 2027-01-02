@@ -27,6 +27,8 @@ const VISIBILITY: WorkshopVisibility[] = ['public', 'friends', 'private', 'unlis
 const PAGE = 50;
 /** How long authors' names are waited for, and how long a download someone waits for may stand still. */
 const NAMES_MS = 3000, STALLED_MS = 60_000;
+/** Steam's list of what is subscribed to follows its answer some tens of ms later: how often it is looked at, and for how long. */
+const LISTED_MS = 20, LISTED_WITHIN_MS = 2000;
 /** Steam's names of the app languages. */
 const STEAM_LANGUAGE: Record<Language, string> = {
   zh: 'schinese', 'zh-Hant': 'tchinese', en: 'english', ja: 'japanese', ko: 'koreana', fr: 'french', de: 'german', 'es-419': 'latam', 'pt-BR': 'brazilian', it: 'italian', ru: 'russian',
@@ -223,12 +225,21 @@ export class SteamWorkshop implements FigureWorkshop {
 
   async subscribe(id: string): Promise<void> {
     await this.steam.call((api) => api.subscribe(id));
+    await this.listed(id, true);
     this.request(id);
   }
 
   async unsubscribe(id: string): Promise<void> {
     await this.steam.call((api) => api.unsubscribe(id));
+    await this.listed(id, false);
     this.failed.delete(id);
+  }
+
+  /** Waits until Steam's own list has the item as `subscribed`: `isSubscribed` and `subscriptions` read that. */
+  private async listed(id: string, subscribed: boolean): Promise<void> {
+    for (let waited = 0; waited < LISTED_WITHIN_MS && this.steam.connected && this.isSubscribed(id) !== subscribed; waited += LISTED_MS) {
+      await new Promise((done) => setTimeout(done, LISTED_MS));
+    }
   }
 
   /** Starts a subscribed item's download; `subscriptions` tells how it goes. */
