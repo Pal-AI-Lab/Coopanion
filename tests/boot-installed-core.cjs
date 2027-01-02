@@ -13,7 +13,7 @@ writeFileSync(join(deploy, 'config.json'), JSON.stringify({ worlds: { 'desktop-p
 
 /** What the two processes import by path (scripts/core-modules.ts ENTRIES). A module the file lacks is loaded from disk, so a start alone would not show it. */
 const ENTRIES = [
-  'core/boot.ts', 'core/prepare.ts', 'core/pet.ts', 'core/system-proxy.ts',
+  'core/boot.ts', 'core/prepare.ts', 'core/pet.ts', 'core/system-proxy.ts', 'core/steam/workshop.ts',
   'build/cortico/src/extensions/runtime.ts', 'build/cortico/src/launcher.ts', 'build/cortico/src/worlds/console/definition.ts',
   'build/cortico/bots/cormini/index.ts',
 ];

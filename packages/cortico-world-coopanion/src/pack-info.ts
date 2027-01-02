@@ -15,7 +15,7 @@ export interface PackInfo {
 }
 
 /** `m` in the app language; words the pack does not have in it are in English, for traditional Chinese in simplified. */
-export function packInfo(m: FigureManifest, language: Language): PackInfo {
+export function packInfo(m: FigureManifest, language: Language, item?: string): PackInfo {
   const t = petText(language).packInfo;
   const inWords = <T>(n: Record<string, T>): T | undefined => n[language] ?? (language === 'zh-Hant' ? n.zh : undefined) ?? n.en ?? n.zh ?? Object.values(n)[0];
   let chars = 0;
@@ -35,7 +35,7 @@ export function packInfo(m: FigureManifest, language: Language): PackInfo {
     { title: t.axes, lines: m.axes.map((a) => t.named(say(a.name), a.options.map((o) => say(o.name)).join(t.sep))) },
   ].filter((s) => s.lines.length > 0);
   const facts: PackInfo['facts'] = [
-    { id: 'id', label: 'ID', value: m.id },
+    { id: 'id', label: 'ID', value: item === undefined ? m.id : `${m.id} (${t.item} ${item})` },
     { id: 'version', label: t.version, value: m.version },
     { id: 'format', label: t.format, value: `manifest ${m.manifest}, api ${m.api}` },
     ...(m.author ? [{ id: 'author', label: t.author, value: m.author }] : []),

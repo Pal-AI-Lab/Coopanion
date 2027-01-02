@@ -314,14 +314,14 @@ export function mountWorlds(ctx: FeatureContext): void {
     name: ConsoleIconName,
     label: string,
     cls: string,
-    onClick: () => void,
+    onClick?: () => void,
   ): HTMLButtonElement {
     const btn = ui.h('button', `iobtn ${cls}`);
     btn.type = 'button';
     btn.title = label;
     btn.setAttribute('aria-label', label);
     btn.appendChild(icon(doc, name));
-    btn.addEventListener('click', onClick, { signal: ctx.signal });
+    if (onClick) btn.addEventListener('click', onClick, { signal: ctx.signal });
     return btn;
   }
 

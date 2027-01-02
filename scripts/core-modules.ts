@@ -12,7 +12,7 @@ import * as esbuild from 'esbuild';
  * built-in World Cortico finds by its directory, and the bot Coo's is built on, which the installed bot package imports.
  */
 export const ENTRIES = [
-  'core/boot.ts', 'core/prepare.ts', 'core/pet.ts', 'core/system-proxy.ts',
+  'core/boot.ts', 'core/prepare.ts', 'core/pet.ts', 'core/system-proxy.ts', 'core/steam/workshop.ts',
   'build/cortico/src/extensions/runtime.ts', 'build/cortico/src/launcher.ts', 'build/cortico/src/worlds/console/definition.ts',
   'build/cortico/bots/cormini/index.ts',
 ];

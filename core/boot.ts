@@ -46,7 +46,7 @@ function stopWithApp(): void {
 const hub = process.argv.indexOf('--hub');
 if (process.argv.includes('--pet')) {
   const { main } = await import('./pet.ts');
-  main();
+  await main();
 } else if (hub >= 0) {
   stopWithApp();
   const cli = join(CORTICO, 'src', 'link', 'hub-cli.ts');

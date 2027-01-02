@@ -10,6 +10,7 @@ export interface ActionMenu {
   link(label: string, href: string): HTMLAnchorElement;
   /** A line between two groups. */
   divide(): void;
+  close(): void;
 }
 
 /** `onOpen` runs before the menu shows, to say which entries can be used now. */
@@ -19,7 +20,7 @@ export function actionMenu(doc: Document, signal: AbortSignal, button: HTMLButto
   el.hidden = true;
   button.setAttribute('aria-haspopup', 'menu');
   button.setAttribute('aria-expanded', 'false');
-  const entries = (): HTMLElement[] => [...el.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')];
+  const entries = (): HTMLElement[] => [...el.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled):not([hidden])')];
   const close = (refocus = false): void => {
     if (el.hidden) return;
     el.hidden = true;
@@ -81,5 +82,6 @@ export function actionMenu(doc: Document, signal: AbortSignal, button: HTMLButto
       line.setAttribute('role', 'separator');
       el.append(line);
     },
+    close: () => close(),
   };
 }

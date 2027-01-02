@@ -38,6 +38,7 @@
   "axes": [
     {
       "id": "scheme",
+      "kind": "color",
       "name": {
         "zh": "配色",
         "zh-Hant": "配色",

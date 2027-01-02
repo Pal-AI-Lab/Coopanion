@@ -4,7 +4,8 @@
  * least of all), so they never open; the console's list does instead: a white rounded box under the
  * field, with the pages' thin scrollbar. A click opens it and a second click closes it; ↑/↓ move,
  * Enter picks (Space too on a select), Esc closes only the list. A select's list starts at its value;
- * a text field's shows every suggestion when opened and those containing the text while typing.
+ * a text field's shows every suggestion when opened and those containing the text while typing. A suggestion's
+ * `label` attribute is what its row says, its `value` what is filled in.
  * The page's own elements stay the source: options and datalists are read each time the list opens,
  * and a select's open list follows its options when the page replaces them (one fetched on press, say).
  * A row too long for the box ends in an ellipsis.
@@ -49,8 +50,8 @@ export function mountDropdowns(doc: Document, signal: AbortSignal): void {
   const itemsOf = (el: Field): Item[] => {
     if (isSelect(el)) return [...el.options].map(option => ({ value: option.value, label: option.label || option.text, disabled: option.disabled }));
     const list = doc.getElementById(el.getAttribute(LIST_ATTR) ?? '');
-    const values = list ? [...new Set([...list.querySelectorAll('option')].map(option => option.value).filter(Boolean))] : [];
-    return values.map(value => ({ value, label: value, disabled: false }));
+    const labels = new Map([...list?.querySelectorAll('option') ?? []].map(option => [option.value, option.getAttribute('label') || option.value]));
+    return [...labels].filter(([value]) => value).map(([value, label]) => ({ value, label, disabled: false }));
   };
   const rows = () => [...box.querySelectorAll<HTMLElement>('.combo-option')];
 
@@ -112,6 +113,8 @@ export function mountDropdowns(doc: Document, signal: AbortSignal): void {
     if (el.value === item.value && isSelect(el)) return;
     el.value = item.value;
     el.dispatchEvent(new Event('input', { bubbles: true }));
+    // the field takes that for typing and lists what contains the text
+    close();
     el.dispatchEvent(new Event('change', { bubbles: true }));
   };
   const toggle = (el: Field): void => { if (field === el) close(); else open(el); };

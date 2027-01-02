@@ -19,7 +19,7 @@
  *
  * A build is for one channel, `coopanion.channel` in the app's package.json (scripts/pack.ts): `github`
  * (the default) updates itself from the GitHub releases; `steam` is installed and updated by Steam, does
- * not run the updater, and reads figure packs from the Steam Workshop (`steam.cjs`); `portable` is the
+ * not run the updater, and has the pet's process connect to Steam for the Workshop (core/steam/); `portable` is the
  * Windows zip, which runs from wherever it is unpacked, writes nothing outside its folder but its login item,
  * and is updated by hand.
  *
@@ -253,6 +253,7 @@ const { PetHost } = require('./pet-host.cjs');
 const { configuredLanguage, systemLanguage, textOf } = require('./i18n/index.cjs');
 const { RELEASES_URL, canUpdate, relinkAutostart, startUpdater } = require('./updater.cjs');
 const { takeInstallerFailure } = require('./installer-events.cjs');
+const { workshopContentDir } = require('./steam.cjs');
 const { createSettingsWindow } = require(require.resolve('cortico-world-coopanion/host/settings-window.cjs'));
 /** Steam updates its build, and the portable one is updated by hand: only the others run the updater, and not beside a remote Core. */
 const SELF_UPDATE = !STEAM && !PORTABLE && !REMOTE && canUpdate();
@@ -592,6 +593,7 @@ app.whenReady().then(() => {
     language: () => language,
     starting: () => T().starting,
     log: (line) => core.warn(line),
+    steam: STEAM,
     loginItem: app.isPackaged && !REMOTE ? { get: () => loginItem.get(), set: (on) => { loginItem.set(on); noteAutostart(); } } : null,
     updates: SELF_UPDATE ? { step: () => updateStep && { phase: updateStep.phase, version: updateStep.version } } : null,
     // the taskbar button takes its icon and relaunch target from the running program, not from a pinned
@@ -611,8 +613,13 @@ app.whenReady().then(() => {
       type: 'warning', title: 'Coopanion', message: T().installUpdateFailed(failure.version), detail: failure.logFile,
     });
   }
-  // figure packs from the Workshop: more pack directories for the pet (core/pet.ts)
-  if (STEAM) childOptions.env.COOPANION_PACK_ROOTS = require('./steam.cjs').workshopPackRoots(BUILD.steamAppId, join(userData, 'logs')).join(delimiter);
+  // the pet's process holds the connection to Steam (core/steam/workshop.ts)
+  if (STEAM) Object.assign(childOptions.env, {
+    COOPANION_CHANNEL: 'steam',
+    COOPANION_STEAM_APP_ID: String(BUILD.steamAppId),
+    COOPANION_WORKSHOP_MODULE: join(APP_ROOT, 'core', 'steam', 'workshop.ts'),
+    COOPANION_WORKSHOP_CONTENT: workshopContentDir(BUILD.steamAppId, process.execPath, process.platform),
+  });
   buildTray();
   noteAutostart();
   void core.start();

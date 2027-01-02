@@ -17,6 +17,7 @@
   "axes": [
     {
       "id": "palette",
+      "kind": "color",
       "name": {
         "zh": "配色",
         "zh-Hant": "配色",
@@ -227,6 +228,7 @@
     },
     {
       "id": "head",
+      "kind": "head",
       "name": {
         "zh": "头顶",
         "zh-Hant": "頭頂",
@@ -389,6 +391,7 @@
     },
     {
       "id": "side",
+      "kind": "prop",
       "name": {
         "zh": "耳侧配件",
         "zh-Hant": "耳側配件",
@@ -503,6 +506,7 @@
     },
     {
       "id": "glasses",
+      "kind": "glasses",
       "name": {
         "zh": "眼镜",
         "zh-Hant": "眼鏡",
@@ -585,6 +589,7 @@
     },
     {
       "id": "neck",
+      "kind": "neck",
       "name": {
         "zh": "颈饰",
         "zh-Hant": "頸飾",

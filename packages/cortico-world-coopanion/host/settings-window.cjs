@@ -19,7 +19,7 @@
  * else is refused (403). The origin is the request's referrer: Chromium hands this handler neither the Origin
  * header nor cookies, so the Origin sent on is the referrer's and no cookie goes along. The answer streams back as it
  * arrives; a redirect comes back as it is, unfollowed. keepRemoteOut keeps the session's other traffic on this
- * machine, apart from the release check and the extension market's images, and its frames too.
+ * machine, apart from the release check and the images of the extension market and the Workshop, and its frames too.
  */
 const { BrowserWindow, app, ipcMain, net, screen, session, shell } = require('electron');
 const http = require('node:http');
@@ -44,6 +44,8 @@ const WINDOW_CSP = "script-src 'self'; object-src 'none'; base-uri 'none'; form-
 const RELEASE_CHECK = 'https://api.github.com/repos/Pal-AI-Lab/Coopanion/releases/latest';
 /** Images of the extension market: package icons and screenshots of the official index, and GitHub avatars. */
 const MARKET_IMAGES = ['https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/', 'https://avatars.githubusercontent.com/'];
+/** Images of Workshop items. */
+const WORKSHOP_IMAGES = ['https://images.steamusercontent.com/'];
 
 const refused = () => new Response(null, { status: 403 });
 const isLocal = (url) => /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(url);
@@ -94,6 +96,7 @@ function bringForward(win) {
  * @property {(line: string) => void} log
  * @property {{ get(): boolean, set(on: boolean): void } | null} [loginItem] start at login, where the window can set it
  * @property {{ step(): { phase: string, version: string } | null } | null} [updates] the updater, in an app that updates itself
+ * @property {boolean} [steam] the window shows the Steam Workshop: its items' images load, and links to the Steam client open
  * @property {Electron.AppDetailsOptions} [appDetails] Windows: the taskbar button's relaunch target
  * @property {(path: string) => { url: string, headers?: Record<string, string> } | null} [reroute] another server on this machine that answers a request the page makes of Core
  * @property {{ asked(): void, refused(): void }} [shutdown] told when the page asks Core to shut down, and when Core refused
@@ -101,7 +104,7 @@ function bringForward(win) {
  */
 
 /** Makes the window's session; call once, after the app is ready. @param {SettingsWindowOptions} options */
-function createSettingsWindow({ pageDir, icon, sizeFile, core, language, starting, log, loginItem = null, updates = null, appDetails, reroute, shutdown, onClose }) {
+function createSettingsWindow({ pageDir, icon, sizeFile, core, language, starting, log, loginItem = null, updates = null, steam = false, appDetails, reroute, shutdown, onClose }) {
   let win = null;
   /** True while a reload after Core restarted on the same address should leave unsaved edits intact. */
   let preserveUnsavedReload = false;
@@ -179,10 +182,11 @@ function createSettingsWindow({ pageDir, icon, sizeFile, core, language, startin
   ses.protocol.handle('http', serveWindow);
   /** A Core behind https has its page on that scheme too. */
   const answerHttps = () => { if (coreOrigin()?.startsWith('https:') && !ses.protocol.isProtocolHandled('https')) ses.protocol.handle('https', serveWindow); };
-  /** Requests of the session leave the machine only for Core, the release check and the market's images. */
+  const images = steam ? [...MARKET_IMAGES, ...WORKSHOP_IMAGES] : MARKET_IMAGES;
+  /** Requests of the session leave the machine only for Core, the release check and the images of the market and the Workshop. */
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, answer) => {
-    const marketImage = details.resourceType === 'image' && MARKET_IMAGES.some((prefix) => details.url.startsWith(prefix));
-    answer({ cancel: !(isLocal(details.url) || onCore(details.url) || details.url === RELEASE_CHECK || marketImage) });
+    const shopImage = details.resourceType === 'image' && images.some((prefix) => details.url.startsWith(prefix));
+    answer({ cancel: !(isLocal(details.url) || onCore(details.url) || details.url === RELEASE_CHECK || shopImage) });
   });
   /** The Core's WebSockets do not pass through serveWindow. */
   ses.webRequest.onBeforeSendHeaders({ urls: ['ws://*/*', 'wss://*/*'] }, (details, answer) => {
@@ -196,7 +200,8 @@ function createSettingsWindow({ pageDir, icon, sizeFile, core, language, startin
   function keepOnConsole(contents) {
     contents.setWindowOpenHandler(({ url }) => {
       if (onCore(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, icon } };
-      if (/^https?:/.test(url)) void shell.openExternal(url);
+      // Steam's own window and its page of the app, which the Workshop sends the person to (core/steam/workshop.ts)
+      if (/^https?:/.test(url) || (steam && /^steam:\/\/(open\/main|store\/\d+)$/.test(url))) void shell.openExternal(url);
       return { action: 'deny' };
     });
     contents.on('will-navigate', (e, url) => {

@@ -32,6 +32,11 @@ DeepSeek 女仆装二创参考 ZipZipPipe。围裙上的标志是 DeepSeek、Ope
 
 这些贴图不在本包的 AGPL 授权范围内。它们随 Coopanion 分发,想在别处使用请自行确认原设与各家标志的权利。
 
+## Steam 标志
+
+装扮页里标明来自创意工坊的图标(`web/icons.js` 的 `steam`)是照 Steam 标志的样子自己画的线条图标。
+Steam 和它的标志是 Valve Corporation 的商标，只用来标明形象来自 Steam 创意工坊，与 Valve 没有关联，也不代表其认可。
+
 ## 说话声
 
 `web/speech/zh.ogg` 与 `zh.json` 的音节由 Microsoft Edge 的朗读服务以 `zh-CN-XiaoyiNeural` 声音逐个念出,

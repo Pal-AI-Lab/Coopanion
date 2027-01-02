@@ -140,9 +140,10 @@ export function foldTo(el, open, opts) {
  * holds its content's margins (`display: flow-root`), or they come at once.
  * @param {HTMLElement} el
  * @param {number} was
+ * @param {'base' | 'slow'} [time]
  */
-export function easeHeight(el, was) {
-  const motion = growFrom(el, { h: was }, motionTiming(el));
+export function easeHeight(el, was, time = 'base') {
+  const motion = growFrom(el, { h: was }, motionTiming(el, time));
   if (motion) clipFor(el, motion);
 }
 

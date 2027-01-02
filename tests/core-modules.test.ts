@@ -15,6 +15,7 @@ async function app(): Promise<string> {
   const files: Record<string, string> = {
     'package.json': '{"type":"module"}',
     'core/boot.ts': `const { main } = await import('./pet.ts');\nawait main();\n`,
+    'core/steam/workshop.ts': 'export {};\n',
     'core/pet.ts': [
       `import { shared } from 'cortico/shared.ts';`,
       `import { named } from 'pack';`,

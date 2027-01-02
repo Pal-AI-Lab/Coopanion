@@ -12,6 +12,7 @@ const { appendFileSync, createWriteStream, existsSync, mkdirSync, renameSync, st
 const { basename, join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { coreEnvironment, lookupProxy, proxySource } = require('./core-env.cjs');
+const { logScrub } = require('./log-scrub.cjs');
 
 const CRASH_WINDOW_MS = 5 * 60_000;
 const MAX_CRASHES = 5;
@@ -94,8 +95,8 @@ class ChildHost extends EventEmitter {
       env: coreEnvironment({ ...env, ...this.nextEnv() }),
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
-    child.stdout.pipe(log, { end: false });
-    child.stderr.pipe(log, { end: false });
+    child.stdout.pipe(logScrub()).pipe(log, { end: false });
+    child.stderr.pipe(logScrub()).pipe(log, { end: false });
     let missingModule = false;
     let tail = '';
     child.stderr.on('data', (chunk) => {

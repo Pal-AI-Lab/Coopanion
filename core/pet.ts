@@ -9,8 +9,8 @@
  * process listens, and what the pet asks of the app (app/pet-host.cjs lists it).
  */
 import { existsSync, mkdirSync } from 'node:fs';
-import { delimiter, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isLanguage, type Language } from 'cortico/core/language.ts';
 import { readTextFile } from 'cortico/core/util.ts';
 import { extensionsDir, readInstalled } from 'cortico/extensions.ts';
@@ -21,7 +21,7 @@ import { webSocketLink } from 'cortico/link/transport-ws.ts';
 import { deploymentRoot, repoRoot } from 'cortico/paths.ts';
 import { nativePathPicker } from 'cortico/web/path-picker.ts';
 import type { PathPickerOptions } from 'cortico/web/shared/path-picker.ts';
-import { crashFields, desktopPetDefinition, publicExtensionName, startWindowEarly, type DesktopPetWorld, type PetApp, type ReportedCrash, type ReportedExtension, type UpdateStep } from 'cortico-world-coopanion';
+import { crashFields, desktopPetDefinition, publicExtensionName, startWindowEarly, type DesktopPetWorld, type FigureWorkshop, type PetApp, type ReportedCrash, type ReportedExtension, type UpdateStep } from 'cortico-world-coopanion';
 import { isBuiltinPackage, PET_WORLD } from './builtin-list.ts';
 import { DEPLOYMENT } from './seed.ts';
 
@@ -46,7 +46,7 @@ function reportedExtensions(): ReportedExtension[] {
 
 const exitOf = (code: unknown) => (Number.isInteger(code) ? { exitCode: code as number, signal: null } : { exitCode: null, signal: String(code).slice(0, 20) });
 
-export function main(): void {
+export async function main(): Promise<void> {
   const send = (msg: object): void => { process.send?.(msg); };
   const open = (path: string) => send({ type: 'companion:open', path });
   const deployDir = join(deploymentRoot(), DEPLOYMENT);
@@ -93,10 +93,15 @@ export function main(): void {
     // development runs point it at a local telemetry-server
     ...(process.env.COOPANION_TELEMETRY_URL ? { telemetryUrl: process.env.COOPANION_TELEMETRY_URL } : {}),
   };
+  /** The module whose `createWorkshop()` gives the 创意工坊 page its Workshop (docs/STEAM.md); without one there is no such page. */
+  const workshopModule = process.env.COOPANION_WORKSHOP_MODULE;
+  const workshop = workshopModule
+    ? ((await import(pathToFileURL(workshopModule).href)) as { createWorkshop(opts: { language(): Language; home: string }): FigureWorkshop | undefined })
+      .createWorkshop({ language: () => pet?.coreLanguage() ?? language, home: deploymentRoot() })
+    : undefined;
   const definition = desktopPetDefinition({
     app,
-    // the Steam Workshop's figure packs, from the main process (app/steam.cjs)
-    packRoots: () => (process.env.COOPANION_PACK_ROOTS ?? '').split(delimiter).filter(Boolean),
+    workshop,
     onCreate: (world) => {
       pet = world;
       world.companion?.updateStep(updateStep);

@@ -31,6 +31,19 @@ export function hostDressDialogs(doc, win) {
   };
 }
 
+/**
+ * The settings window's Workshop page: `item(id)` shows an item there, `publish(pack)` starts publishing a figure. Null when
+ * the page is not embedded there or the app has no Workshop (`?workshop=1` in the page's address says it has). The window
+ * asks for an import with `companion:import`, which calls `onImport`; `imported(ids)` tells it the packs installed.
+ */
+export function hostWorkshop(doc, win, onImport = () => {}) {
+  const origin = win.parent === win ? null : hostOrigin(doc, win);
+  if (!origin || !new URLSearchParams(win.location.search).has('workshop')) return null;
+  const post = (message) => win.parent.postMessage(message, origin);
+  win.addEventListener('message', (e) => { if (e.source === win.parent && e.origin === origin && e.data?.type === 'companion:import') onImport(); });
+  return { imported: (packs) => post({ type: 'companion:imported', packs }), item: (item) => post({ type: 'companion:workshop-item', item }), publish: (pack) => post({ type: 'companion:workshop-publish', pack }) };
+}
+
 /** The colours of the settings window the page can take, each as `--host-<name>`. */
 const COLOURS = ['on-accent', 'surface', 'text', 'muted', 'line', 'danger'];
 
