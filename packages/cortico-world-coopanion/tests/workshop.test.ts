@@ -8,7 +8,7 @@ import { featureTags, WorkshopService } from '../src/workshop/service.ts';
 import { packInfo } from '../src/pack-info.ts';
 import { readSummary, writeSummary } from '../src/workshop/summary.ts';
 import { discoverShelves, votesRank } from '../src/workshop/shelves.ts';
-import type { FigureWorkshop, WorkshopItem, WorkshopQuery, WorkshopSubmission, WorkshopSubscription } from '../src/workshop/source.ts';
+import type { FigureWorkshop, WorkshopAttitude, WorkshopItem, WorkshopQuery, WorkshopSubmission, WorkshopSubscription } from '../src/workshop/source.ts';
 
 const DAY = 86400000;
 const NOW = 400 * DAY;
@@ -28,7 +28,7 @@ const read = (raw: object): FigureManifest => {
 
 const item = (n: number, more: Partial<WorkshopItem> = {}): WorkshopItem => ({
   id: String(n), title: `Item ${n}`, description: '', author: { id: '1', name: 'Someone' }, preview: null, screenshots: [], tags: ['Everyone'],
-  created: NOW - n * DAY, updated: NOW - n * DAY, subscribers: 1000 - n, votesUp: 0, votesDown: 0, bytes: 1, url: '', visibility: 'public', ...more,
+  created: NOW - n * DAY, updated: NOW - n * DAY, subscribers: 1000 - n, votesUp: 0, votesDown: 0, favorites: 0, visitors: 0, comments: 0, bytes: 1, url: '', visibility: 'public', ...more,
 });
 
 /** A Workshop in memory over `items`: it sorts and filters as the real one is asked to, and keeps what it was asked. */
@@ -58,6 +58,16 @@ class Shop implements FigureWorkshop {
   async unsubscribe(id: string) { this.subs = this.subs.filter((s) => s.id !== id); }
   async contents(id: string) { this.downloads++; this.put(id); return join(this.root, id); }
   async mine() { return this.own; }
+  async by(author: string) { return this.all.filter((i) => i.author.id === author); }
+  said: WorkshopAttitude = { vote: null, favorite: false };
+  refuses = false;
+  private tell() { if (this.refuses) throw new Error('no'); }
+  async attitude() { return { ...this.said }; }
+  async vote(_id: string, up: boolean) { this.tell(); this.said.vote = up ? 'up' : 'down'; }
+  async favorite(_id: string, on: boolean) { this.tell(); this.said.favorite = on; }
+  async remove(id: string) { this.tell(); this.all.splice(this.all.findIndex((i) => i.id === id), 1); }
+  waits = false;
+  termsWanted() { return this.waits; }
   own: WorkshopItem[] = [];
   async publish(s: WorkshopSubmission) {
     for (const shot of s.screenshots ?? []) if ('file' in shot) this.pictures.push(readFileSync(shot.file, 'hex'));
@@ -448,5 +458,51 @@ describe('publishing a pack', () => {
     await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
     expect(publish.mock.calls.map(([sent]) => sent.item)).toEqual([undefined, '901']);
     expect((await s.publishable())[0]).toHaveProperty('item', '901');
+  });
+});
+
+describe('what the person says of an item', () => {
+  it('changes the numbers it has of it at once, each vote counted once, and nothing when it is refused', async () => {
+    const shop = new Shop([item(1, { votesUp: 4, votesDown: 1, favorites: 5 })]), s = service(shop);
+    const now = async () => { const i = (await s.item('1'))!, a = await s.attitude('1'); return [i.votesUp, i.votesDown, i.favorites, a.vote, a.favorite]; };
+    expect(await now()).toEqual([4, 1, 5, null, false]);
+    await s.vote('1', true);
+    await s.vote('1', true);
+    expect(await now()).toEqual([5, 1, 5, 'up', false]);
+    await s.vote('1', false);
+    await s.favorite('1', true);
+    expect(await now()).toEqual([4, 2, 6, 'down', true]);
+    await s.favorite('1', false);
+    shop.refuses = true;
+    await expect(s.vote('1', true)).rejects.toThrow('no');
+    expect(await now()).toEqual([4, 2, 5, 'down', false]);
+  });
+
+  it('lists the author\'s other public items, mature ones only beside a mature one', async () => {
+    const s = service(new Shop([item(1), item(2), item(3, { visibility: 'private' }), item(4, { tags: ['Mature'] }), item(5, { author: { id: '2', name: 'B' } })]));
+    expect((await s.others('1')).map((i) => i.id)).toEqual(['2']);
+    expect((await s.others('4')).map((i) => i.id)).toEqual(['1', '2']);
+  });
+
+  it('forgets a deleted item: its pack is a new one to publish and the draft of its update is gone', async () => {
+    const packs = mkdtempSync(join(tmpdir(), 'packs-')), shop = new Shop([item(900)], packs);
+    const s = service(shop, { stateFile: join(mkdtempSync(join(tmpdir(), 'state-')), 'workshop.json') });
+    await s.saveDraft({ item: '900', title: 'T', description: '', tags: [], visibility: 'public' });
+    expect(s.savedDrafts()).toHaveLength(1);
+    shop.refuses = true;
+    await expect(s.remove('900')).rejects.toThrow('no');
+    expect(s.savedDrafts()).toHaveLength(1);
+    shop.refuses = false;
+    await s.remove('900');
+    expect(s.savedDrafts()).toEqual([]);
+    expect(await s.item('900')).toBeNull();
+  });
+
+  it('drops the wait for Steam\'s terms from a finished upload once they are accepted', async () => {
+    const shop = new Shop([]), s = service(shop);
+    shop.waits = true;
+    expect((await s.status()).termsWanted).toBe(true);
+    shop.waits = false;
+    expect((await s.status()).termsWanted).toBe(false);
   });
 });

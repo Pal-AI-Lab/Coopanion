@@ -25,7 +25,7 @@ const SECTIONS: ReadonlyArray<{ id: Section; icon: ConsoleIconName }> = [{ id: '
 
 /**
  * One section; `show` is called each time the address changes while it is in front, `entered` when it just came there,
- * `again` when what it read before may be another account's or have failed for want of a connection.
+ * `again` when what it read before may be another account's, have failed for want of a connection or hold an item deleted since.
  */
 export interface Listing { show(query: Record<string, string>, entered: boolean, again: boolean): void }
 export interface WorkshopView {
@@ -40,7 +40,8 @@ export function mountWorkshop(ctx: Pick<PageContext, 'ui' | 'signal' | 'lifecycl
   /** The address without the sheet over the section, and that sheet alone. */
   const under = () => { const { item: _, publish: __, update: ___, ...rest } = router.route.query; return rest; };
   const over = () => Object.fromEntries(Object.entries(router.route.query).filter(([key]) => ['item', 'publish', 'update'].includes(key)));
-  const kit: Kit = { ui, signal, shop, importPacks, problem: actionProblem(ui, doc, signal), open: (id) => go({ ...under(), item: id }), browse: (query) => go({ section: 'all', ...query }) };
+  const gone = () => { for (const { id } of SECTIONS) stale.add(id); go(under()); };
+  const kit: Kit = { ui, signal, shop, importPacks, gone, problem: actionProblem(ui, doc, signal), open: (id) => go({ ...under(), item: id }), browse: (query) => go({ section: 'all', ...query }) };
   const publish = (goal: PublishGoal) => go({ ...under(), ...goal });
 
   const nav = ui.h('nav', 'sf-nav');

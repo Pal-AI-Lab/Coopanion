@@ -40,8 +40,8 @@ describe('the structs Steam sends', () => {
   const sizes = (platform: NodeJS.Platform) => Object.fromEntries(Object.entries(STRUCTS).map(([name, members]) => [name, koffi.sizeof(steamStruct(koffi, members, platform))]));
 
   it('are packed to 8 bytes on Windows and to 4 elsewhere', () => {
-    expect(sizes('win32')).toEqual({ Message: 24, Strings: 16, Details: 9784, 304: 16, 703: 16, 1313: 16, 1315: 16, 3401: 280, 3403: 24, 3404: 16, 3406: 24 });
-    const small = { Message: 20, Strings: 12, Details: 9772, 304: 12, 703: 16, 1313: 12, 1315: 12, 3401: 280, 3403: 16, 3404: 16, 3406: 16 };
+    expect(sizes('win32')).toEqual({ Message: 24, Strings: 16, Details: 9784, 304: 16, 703: 16, 1313: 16, 1315: 16, 3401: 280, 3403: 24, 3404: 16, 3406: 24, 3407: 16, 3408: 16, 3409: 16, 3417: 16, 3420: 20 });
+    const small = { Message: 20, Strings: 12, Details: 9772, 304: 12, 703: 16, 1313: 12, 1315: 12, 3401: 280, 3403: 16, 3404: 16, 3406: 16, 3407: 16, 3408: 16, 3409: 16, 3417: 12, 3420: 20 };
     expect(sizes('linux')).toEqual(small);
     expect(sizes('darwin')).toEqual(small);
   });
@@ -101,7 +101,7 @@ describe('calling the Steam library', () => {
         return true;
       },
       SteamAPI_ISteamUGC_GetQueryUGCPreviewURL: (_s, _h, _i, out) => { putText(out, 'https://images.steamusercontent.com/a'); return true; },
-      SteamAPI_ISteamUGC_GetQueryUGCStatistic: (_s, _h, _i, _kind, out) => { koffi.encode(out, 'uint64_t', 4321n as never); return true; },
+      SteamAPI_ISteamUGC_GetQueryUGCStatistic: (_s, _h, _i, kind, out) => { koffi.encode(out, 'uint64_t', BigInt(4320 + kind) as never); return true; },
       SteamAPI_ISteamUGC_GetQueryUGCMetadata: (_s, _h, _i, out) => { putText(out, '1:附加'); return true; },
       SteamAPI_ISteamUGC_GetQueryUGCNumAdditionalPreviews: () => 2,
       // the second one is a video
@@ -111,7 +111,7 @@ describe('calling the Steam library', () => {
     expect(steam.query({ kind: 'items', ids: [ITEM], language: 'schinese' })).toEqual({ handle: '9007199254740995', call: '77' });
     expect(steam.results('9007199254740995', 1)).toEqual([{
       id: ITEM, result: 1, app: APP, title: '雨天小猫', description: '第一行\n第二行', owner: ALICE, created: 1700000000, updated: 1700000001, visibility: 3,
-      tags: 'Girl,Anime', votesUp: 12, votesDown: 3, bytes: 6_000_000_000, subscribers: 4321, preview: 'https://images.steamusercontent.com/a', pictures: [{ at: 0, url: 'https://images.steamusercontent.com/0' }], metadata: '1:附加',
+      tags: 'Girl,Anime', votesUp: 12, votesDown: 3, bytes: 6_000_000_000, subscribers: 4323, favorites: 4321, visitors: 4326, comments: 4330, preview: 'https://images.steamusercontent.com/a', pictures: [{ at: 0, url: 'https://images.steamusercontent.com/0' }], metadata: '1:附加',
     }]);
     expect(called.find(([name]) => name.endsWith('SetLanguage'))?.slice(2)).toEqual([9007199254740995n, 'schinese']);
   });
@@ -257,13 +257,24 @@ class FakeSteam implements SteamApi {
   installedFrom(id: string) { return this.versions.get(id) ?? Number.MAX_SAFE_INTEGER; }
   downloaded() { return { done: 3, total: 9 }; }
   download(id: string) { this.requested.push(id); return true; }
+  votes = new Map<string, boolean>();
+  vote(id: string, up: boolean) { this.votes.set(id, up); return this.call(); }
+  voted(id: string) { const up = this.votes.get(id); return this.call({ item: id, up: up === true, down: up === false }); }
+  favorites: string[] = [];
+  favorite(id: string, on: boolean) { this.favorites = on ? [...this.favorites, id] : this.favorites.filter((i) => i !== id); return this.call(); }
+  /** What Steam says of its terms; on connecting it is asked, and that answer is not one of `next`. */
+  accepted = { accepted: true, needed: false };
+  private termsAsked = 0;
+  terms() { const call = `terms ${this.termsAsked++}`; this.events.push({ kind: 'answer', call, result: 1, ...this.accepted }); return call; }
+  deleted: string[] = [];
+  deleteItem(id: string) { this.deleted.push(id); return this.call(); }
   createItem() { return this.call({ item: '900', agreement: true }); }
   submit(u: SteamUpdate) { this.updates.push(u); return { handle: 'u', call: this.call() }; }
   progress() { return { stage: 3, done: 1, total: 2 }; }
   arrive(id: string, result = 1) { if (result === 1) this.mine.set(id, this.itemState(id) | 4); this.events.push({ kind: 'downloaded', item: id, result }); }
 }
 const steamItem = (id: string, more: Partial<SteamItem> = {}): SteamItem => ({
-  id, result: 1, app: APP, title: `Item ${id}`, description: '', owner: ALICE, created: 100, updated: 200, visibility: 0, tags: 'Girl,Anime', votesUp: 1, votesDown: 0, bytes: 5, subscribers: 7, preview: '', pictures: [], metadata: '', ...more,
+  id, result: 1, app: APP, title: `Item ${id}`, description: '', owner: ALICE, created: 100, updated: 200, visibility: 0, tags: 'Girl,Anime', votesUp: 1, votesDown: 0, bytes: 5, subscribers: 7, favorites: 2, visitors: 40, comments: 3, preview: '', pictures: [], metadata: '', ...more,
 });
 
 describe('the Workshop over Steam', () => {
@@ -288,7 +299,7 @@ describe('the Workshop over Steam', () => {
       total: 3,
       items: [{
         id: '1', title: 'Item 1', description: '', author: { id: ALICE, name: `name of ${ALICE}` }, preview: null, screenshots: [], tags: ['Girl', 'Anime'], created: 100_000, updated: 200_000,
-        subscribers: 7, votesUp: 1, votesDown: 0, bytes: 5, url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=1', visibility: 'unlisted',
+        subscribers: 7, votesUp: 1, votesDown: 0, favorites: 2, visitors: 40, comments: 3, bytes: 5, url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=1', visibility: 'unlisted',
       }],
     });
     await after(shop.query({ sort: 'relevance' }));
@@ -435,6 +446,38 @@ describe('the Workshop over Steam', () => {
     steam.arrive('8');
     expect(await after(again)).toBe('C:\\Steam\\content\\8');
     expect(steam.requested).toEqual(['7', '8', '8']);
+  });
+
+  it('tells how the person stands to an item, looking for it on every page of their favourites', async () => {
+    const { steam, shop, after } = setUp();
+    steam.found = Array.from({ length: 50 }, (_, i) => steamItem(String(i + 100)));
+    const query = steam.query.bind(steam);
+    steam.query = (q) => {
+      steam.next = [{ count: 50, total: 60 }];
+      if (q.kind === 'list' && q.page === 2) steam.found = [steamItem('7')];
+      return query(q);
+    };
+    expect(await after(shop.attitude('7'))).toEqual({ vote: null, favorite: true });
+    await after(shop.vote('7', false));
+    expect(await after(shop.attitude('7'))).toEqual({ vote: 'down', favorite: true });
+    await after(shop.favorite('7', true));
+    expect(steam.favorites).toEqual(['7']);
+    steam.next = [{ result: 15 }];
+    expect(await after(shop.vote('7', true))).toMatch(/\w/);
+  });
+
+  it('asks whether the terms were accepted on connecting, and again while Steam waits for that and someone looks', async () => {
+    const steam = new FakeSteam();
+    steam.accepted = { accepted: false, needed: true };
+    const { shop } = setUp(steam);
+    expect(shop.termsWanted()).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(shop.termsWanted()).toBe(true);
+    await vi.advanceTimersByTimeAsync(4000);
+    steam.accepted = { accepted: true, needed: false };
+    expect(shop.termsWanted()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(shop.termsWanted()).toBe(false);
   });
 
   it('has the items on disk without Steam', async () => {

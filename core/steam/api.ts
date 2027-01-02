@@ -64,6 +64,13 @@ const FUNCTIONS = {
   SteamAPI_ISteamUGC_GetItemDownloadInfo: ['bool', '@', 'uint64_t', 'out', 'out'],
   SteamAPI_ISteamUGC_DownloadItem: ['bool', '@', 'uint64_t', 'bool'],
 
+  SteamAPI_ISteamUGC_SetUserItemVote: ['uint64_t', '@', 'uint64_t', 'bool'],
+  SteamAPI_ISteamUGC_GetUserItemVote: ['uint64_t', '@', 'uint64_t'],
+  SteamAPI_ISteamUGC_AddItemToFavorites: ['uint64_t', '@', 'uint32_t', 'uint64_t'],
+  SteamAPI_ISteamUGC_RemoveItemFromFavorites: ['uint64_t', '@', 'uint32_t', 'uint64_t'],
+
+  SteamAPI_ISteamUGC_GetWorkshopEULAStatus: ['uint64_t', '@'],
+  SteamAPI_ISteamUGC_DeleteItem: ['uint64_t', '@', 'uint64_t'],
   SteamAPI_ISteamUGC_CreateItem: ['uint64_t', '@', 'uint32_t', 'int'],
   SteamAPI_ISteamUGC_StartItemUpdate: ['uint64_t', '@', 'uint32_t', 'uint64_t'],
   SteamAPI_ISteamUGC_SetItemTitle: ['bool', '@', 'uint64_t', 'str'],
@@ -99,6 +106,11 @@ export const STRUCTS = {
   3403: { result: 'int32_t', item: 'uint64_t', agreement: 'bool' },
   3404: { result: 'int32_t', agreement: 'bool', item: 'uint64_t' },
   3406: { app: 'uint32_t', item: 'uint64_t', result: 'int32_t' },
+  3407: { item: 'uint64_t', result: 'int32_t', added: 'bool' },
+  3408: { item: 'uint64_t', result: 'int32_t', up: 'bool' },
+  3409: { item: 'uint64_t', result: 'int32_t', up: 'bool', down: 'bool', skipped: 'bool' },
+  3417: { result: 'int32_t', item: 'uint64_t' },
+  3420: { result: 'int32_t', app: 'uint32_t', version: 'uint32_t', at: 'uint32_t', accepted: 'bool', needed: 'bool' },
 } as const satisfies Record<string | number, Record<string, string>>;
 
 const PERSON = 304, CALL_DONE = 703, SHUTDOWN = 704, DOWNLOADED = 3406;
@@ -111,7 +123,13 @@ export function steamStruct(koffi: Koffi, members: Record<string, string>, platf
 
 /** What `poll` brings: the answer to a call, a finished download, a name that arrived, or Steam closing. */
 export type SteamEvent =
-  | { kind: 'answer'; call: string; result: number; count?: number; total?: number; item?: string; agreement?: boolean }
+  | {
+    kind: 'answer'; call: string; result: number; count?: number; total?: number; item?: string; agreement?: boolean;
+    /** The person's vote on an item; neither while they have not voted. */
+    up?: boolean; down?: boolean;
+    /** Whether the person accepted the Workshop's terms, and whether Steam waits for that. */
+    accepted?: boolean; needed?: boolean;
+  }
   /** Steam gave the call up: the connection to it or its servers broke. */
   | { kind: 'lost'; call: string }
   | { kind: 'downloaded'; item: string; result: number }
@@ -121,7 +139,7 @@ export type SteamEvent =
 /** One item as a query returned it. */
 export interface SteamItem {
   id: string; result: number; app: number; title: string; description: string; owner: string; created: number; updated: number; visibility: number;
-  tags: string; votesUp: number; votesDown: number; bytes: number; subscribers: number; preview: string;
+  tags: string; votesUp: number; votesDown: number; bytes: number; subscribers: number; favorites: number; visitors: number; comments: number; preview: string;
   /** The pictures besides the card's, by their place in Steam's list, which counts videos too. */
   pictures: Array<{ at: number; url: string }>;
   /** What the item's publisher stored with it; only when asked for by id. */
@@ -131,8 +149,11 @@ export interface SteamItem {
 export type SteamQuery =
   | { kind: 'all'; order: number; page: number; /** An item has one of every set. */ tags: ReadonlyArray<readonly string[]>; text?: string; trendDays?: number; language: string }
   | { kind: 'items'; ids: readonly string[]; language: string }
-  /** Without a language: the texts in the one an update writes them in. */
-  | { kind: 'own'; page: number };
+  /**
+   * The items `person` published, or without one those the person signed in published or favourited, the newest first. Without a
+   * language: the texts in the one an update writes them in.
+   */
+  | { kind: 'list'; of: 'published' | 'favorites'; person?: string; page: number; language?: string };
 
 export interface SteamUpdate {
   item: string; title: string; description: string; visibility: number; tags: readonly string[]; contentDir?: string; previewFile?: string; changeNote?: string;
@@ -175,6 +196,13 @@ export interface SteamApi {
   downloaded(item: string): { done: number; total: number };
   /** False when Steam does not take the request. */
   download(item: string): boolean;
+  vote(item: string, up: boolean): string;
+  /** Asks how the person voted. */
+  voted(item: string): string;
+  favorite(item: string, on: boolean): string;
+  /** Asks how the person stands to the Workshop's terms. */
+  terms(): string;
+  deleteItem(item: string): string;
   createItem(): string;
   /** Starts an upload; null when Steam does not take one of the values. */
   submit(update: SteamUpdate): { handle: string; call: string } | null;
@@ -182,7 +210,11 @@ export interface SteamApi {
   progress(handle: string): { stage: number; done: number; total: number };
 }
 
-const WORKSHOP_FILE = 0, ITEMS = 0, PUBLISHED = 0, NEWEST_FIRST = 0, IMAGE = 0, UNIQUE_SUBSCRIPTIONS = 3;
+const WORKSHOP_FILE = 0, ITEMS = 0, NEWEST_FIRST = 0, IMAGE = 0;
+/** EUserUGCList. */
+const LIST = { published: 0, favorites: 5 };
+/** EItemStatistic. */
+const STATISTIC = { favorites: 1, subscribers: 3, visitors: 6, comments: 10 };
 const URL_MAX = 1024, PATH_MAX = 4096;
 /** The most bytes Steam stores as an item's metadata, the closing zero included. */
 export const METADATA_MAX = 5000;
@@ -217,8 +249,8 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
     const call = id(done.call), name = done.callback as keyof typeof STRUCTS, body = Buffer.alloc(done.size);
     const ok = fn.SteamAPI_ManualDispatch_GetAPICallResult(pipe, done.call, body, body.length, done.callback, failed);
     if (!ok || failed[0] || !(name in STRUCTS) || body.length < size(name)) return { kind: 'lost', call };
-    const { result, count, total, item, agreement } = read(name, body);
-    return { kind: 'answer', call, result, count, total, agreement, ...(item === undefined ? {} : { item: id(item) }) };
+    const { result, count, total, item, agreement, up, down, accepted, needed } = read(name, body);
+    return { kind: 'answer', call, result, count, total, agreement, up, down, accepted, needed, ...(item === undefined ? {} : { item: id(item) }) };
   };
 
   /** Removes from the last place on, so that no removal moves one still to be made. */
@@ -277,12 +309,12 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
 
     query(q) {
       const handle = q.kind === 'all' ? ugc('CreateQueryAllUGCRequestPage', q.order, ITEMS, appId, appId, q.page)
-        : q.kind === 'own' ? ugc('CreateQueryUserUGCRequest', Number(BigInt.asUintN(32, BigInt(me()))), PUBLISHED, ITEMS, NEWEST_FIRST, appId, appId, q.page)
+        : q.kind === 'list' ? ugc('CreateQueryUserUGCRequest', Number(BigInt.asUintN(32, q.person === undefined ? BigInt(me()) : big(q.person))), LIST[q.of], ITEMS, NEWEST_FIRST, appId, appId, q.page)
         : ugc('CreateQueryUGCDetailsRequest', Buffer.from(BigUint64Array.from(q.ids, big).buffer), q.ids.length);
       ugc('SetReturnLongDescription', handle, true);
       ugc('SetReturnAdditionalPreviews', handle, true);
       if (q.kind === 'items') ugc('SetReturnMetadata', handle, true);
-      if (q.kind !== 'own') ugc('SetLanguage', handle, q.language);
+      if (q.language) ugc('SetLanguage', handle, q.language);
       if (q.kind === 'all') {
         for (const set of q.tags) { if (set.length === 1) ugc('AddRequiredTag', handle, set[0]); else ugc('AddRequiredTagGroup', handle, strings(set)); }
         if (q.text) ugc('SetSearchText', handle, q.text);
@@ -292,6 +324,7 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
     },
     results(handle, count) {
       const h = big(handle), items: SteamItem[] = [];
+      const counted = (i: number, what: keyof typeof STATISTIC) => (ugc('GetQueryUGCStatistic', h, i, STATISTIC[what], number) ? long(number) : 0);
       const body = Buffer.alloc(size('Details')), url = Buffer.alloc(URL_MAX), name = Buffer.alloc(URL_MAX), number = Buffer.alloc(8), kind = Buffer.alloc(4), metadata = Buffer.alloc(METADATA_MAX + 1);
       for (let i = 0; i < count; i++) {
         if (!ugc('GetQueryUGCResult', h, i, body)) continue;
@@ -303,7 +336,7 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
         items.push({
           id: id(d.id), result: d.result, app: d.consumerApp, title: d.title, description: d.description, owner: id(d.owner), created: d.created, updated: d.updated,
           visibility: d.visibility, tags: d.tags, votesUp: d.votesUp, votesDown: d.votesDown, bytes: Number(d.totalSize) || d.fileSize,
-          subscribers: ugc('GetQueryUGCStatistic', h, i, UNIQUE_SUBSCRIPTIONS, number) ? long(number) : 0,
+          subscribers: counted(i, 'subscribers'), favorites: counted(i, 'favorites'), visitors: counted(i, 'visitors'), comments: counted(i, 'comments'),
           preview: ugc('GetQueryUGCPreviewURL', h, i, url, url.length) ? text(url) : '', pictures,
           metadata: ugc('GetQueryUGCMetadata', h, i, metadata, metadata.length) ? text(metadata) : '',
         });
@@ -334,6 +367,11 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
     },
     download: (item) => ugc('DownloadItem', big(item), true) as boolean,
 
+    vote: (item, up) => id(ugc('SetUserItemVote', big(item), up)),
+    voted: (item) => id(ugc('GetUserItemVote', big(item))),
+    favorite: (item, on) => id(ugc(on ? 'AddItemToFavorites' : 'RemoveItemFromFavorites', appId, big(item))),
+    terms: () => id(ugc('GetWorkshopEULAStatus')),
+    deleteItem: (item) => id(ugc('DeleteItem', big(item))),
     createItem: () => id(ugc('CreateItem', appId, WORKSHOP_FILE)),
     submit(u) {
       const h = ugc('StartItemUpdate', appId, big(u.item));

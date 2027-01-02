@@ -13,8 +13,9 @@ import { petText } from '../i18n/index.ts';
 import { packInfo, type PackInfo } from '../pack-info.ts';
 import { MANIFEST_FILE, nameIn, readManifest, type FigureManifest, type FigurePack, type Names, type PackProblem, type PackScan } from '../packs.ts';
 import type { PublishDraft, PublishPack, SavedDraft, WorkshopBrowse, WorkshopItemPage, WorkshopItemState, WorkshopListing, WorkshopPublishing, WorkshopStatus } from './api.ts';
+import { afterFavorite, afterVote, type Standing } from './attitude.ts';
 import { discoverShelves, votesRank, type WorkshopShelf } from './shelves.ts';
-import { WORKSHOP_PAGE, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription, type WorkshopVisibility } from './source.ts';
+import { WORKSHOP_PAGE, type FigureWorkshop, type WorkshopAttitude, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription, type WorkshopVisibility } from './source.ts';
 import { readSummary, writeSummary } from './summary.ts';
 import { TAG_GROUPS, TAG_LIMITS, tagSets, tagsIn, type TagGroup, type WorkshopTag } from './tags.ts';
 
@@ -63,6 +64,8 @@ export class WorkshopService {
   private publishing: WorkshopPublishing | null = null;
   /** The account the kept answers were given to. */
   private asked: string | undefined;
+  /** Whether Steam's terms were to be accepted when last asked. */
+  private termsWanted = false;
   /** What `publishing` uploads, kept so that a failed upload can be tried again. */
   private draft: PublishDraft | null = null;
   private saved: Saved | null = null;
@@ -158,7 +161,10 @@ export class WorkshopService {
     for (const sub of await this.source.subscriptions()) {
       items[sub.id] = this.stateOf(sub, packs, problems, worn);
     }
-    return { account, items, publishing: this.publishing };
+    const termsWanted = this.source.termsWanted();
+    if (this.termsWanted && !termsWanted && this.publishing?.state === 'done') delete this.publishing.agreementUrl;
+    this.termsWanted = termsWanted;
+    return { account, items, publishing: this.publishing, termsWanted };
   }
 
   private stateOf(sub: WorkshopSubscription, packs: FigurePack[], problems: PackProblem[], worn: string): WorkshopItemState {
@@ -169,6 +175,48 @@ export class WorkshopService {
     const hash = toldHash(pack.manifest), seen = this.memory().told[sub.id];
     if (seen === undefined) this.remember((s) => { s.told[sub.id] = hash; });
     return { ...state, pack: pack.id, ...(pack.id === worn ? { worn: true } : {}), ...(seen !== undefined && seen !== hash ? { changed: true } : {}) };
+  }
+
+  /** The public items of the same author as `id`'s, mature ones only beside a mature one. */
+  async others(id: string): Promise<WorkshopItem[]> {
+    const item = await this.oneItem(id);
+    if (!item) return [];
+    const all = await this.keep(`by ${item.author.id}`, () => this.source.by(item.author.id));
+    return all.filter((i) => i.id !== id && i.visibility === 'public' && (i.tags.includes('Everyone') || item.tags.includes('Mature')));
+  }
+
+  attitude(id: string): Promise<WorkshopAttitude> {
+    return this.keep(`attitude ${id}`, () => this.source.attitude(id));
+  }
+
+  vote(id: string, up: boolean): Promise<void> {
+    return this.say(id, () => this.source.vote(id, up), (s) => afterVote(s, up));
+  }
+
+  favorite(id: string, on: boolean): Promise<void> {
+    return this.say(id, () => this.source.favorite(id, on), (s) => afterFavorite(s, on));
+  }
+
+  /** Tells Steam, and then keeps its answers about the item as they would be now: Steam itself counts later. */
+  private async say(id: string, tell: () => Promise<void>, then: (s: Standing) => Standing): Promise<void> {
+    const [item, attitude] = await Promise.all([this.oneItem(id), this.attitude(id)]);
+    await tell();
+    if (!item) return;
+    const { vote, favorite, ...counts } = then({ ...attitude, votesUp: item.votesUp, votesDown: item.votesDown, favorites: item.favorites });
+    Object.assign(attitude, { vote, favorite });
+    Object.assign(item, counts);
+  }
+
+  /** Deletes an item of the person's from the Workshop, and forgets that its pack was published and the draft of its update. */
+  async remove(id: string): Promise<void> {
+    if (this.publishing?.state === 'uploading' && this.draft?.item === id) throw new Error(this.t.busy);
+    await this.source.remove(id);
+    this.refresh();
+    this.remember((s) => {
+      delete s.told[id];
+      for (const [pack, item] of Object.entries(s.published)) if (item === id) delete s.published[pack];
+    });
+    await this.dropDraft(draftKey({ item: id }));
   }
 
   connect(): void { this.source.connect(); }
@@ -419,7 +467,7 @@ export class WorkshopService {
 /** A license given while publishing counts for as long as the pack's manifest says what it said then. */
 const licenseKey = (p: FigurePack): string => `${p.id} ${p.manifest.license ?? ''}`;
 
-const draftKey = (d: PublishDraft): string => (d.item ? `item:${d.item}` : `pack:${d.pack}`);
+const draftKey = (d: Pick<PublishDraft, 'item' | 'pack'>): string => (d.item ? `item:${d.item}` : `pack:${d.pack}`);
 
 /** Whether two drafts say the same, whichever item they go to. */
 const sameDraft = (a: SavedDraft, b: SavedDraft | undefined): boolean => {

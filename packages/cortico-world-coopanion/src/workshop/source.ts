@@ -24,6 +24,10 @@ export interface WorkshopItem {
   subscribers: number;
   votesUp: number;
   votesDown: number;
+  favorites: number;
+  /** People who looked at its page on Steam. */
+  visitors: number;
+  comments: number;
   /** The download's size; null when the Workshop does not say. */
   bytes: number | null;
   /** The item's page on Steam. */
@@ -94,6 +98,9 @@ export interface WorkshopAccount {
   person?: { id: string; name: string; picture: string | null; url: string };
 }
 
+/** What the person said of an item. */
+export interface WorkshopAttitude { vote: 'up' | 'down' | null; favorite: boolean }
+
 export interface FigureWorkshop {
   account(): WorkshopAccount;
   /** Connects now if it can, and otherwise as soon as Steam is there; kept for the next start. */
@@ -109,12 +116,22 @@ export interface FigureWorkshop {
   items(ids: readonly string[]): Promise<WorkshopItem[]>;
   /** Does not reject: without a connection these are the items whose files are here. */
   subscriptions(): Promise<WorkshopSubscription[]>;
+  /** Up to `WORKSHOP_PAGE` of the newest items of one author. */
+  by(author: string): Promise<WorkshopItem[]>;
+  attitude(id: string): Promise<WorkshopAttitude>;
+  /** A vote can be changed, not taken back. */
+  vote(id: string, up: boolean): Promise<void>;
+  favorite(id: string, on: boolean): Promise<void>;
   subscribe(id: string): Promise<void>;
   unsubscribe(id: string): Promise<void>;
   /** The directory with an item's files, downloaded first when they are not here; subscribing is not needed. */
   contents(id: string): Promise<string>;
   /** The items the person published, private ones included. */
   mine(): Promise<WorkshopItem[]>;
+  /** Deletes an item of the person's for everybody. */
+  remove(id: string): Promise<void>;
+  /** Steam waits for the person to accept its terms (`AGREEMENT_URL`): until then nobody else sees what they publish. False while that is not known. */
+  termsWanted(): boolean;
   /**
    * `progress` hears 0–1 while the files upload, `created` the id of a new item as soon as it has one: an upload that then
    * fails is tried again as an update of it. `agreementUrl`: Steam's terms are to be accepted there before others see the item.

@@ -86,7 +86,8 @@ export function published(kit: Kit, el: HTMLElement, publish: (goal: PublishGoal
     const note = joined(S.visibilities[item.visibility], S.subscribers(ui.fmt.count(item.subscribers)));
     const terms = round('external', S.agreement, item.title, () => {
       window.open(shop.status.publishing!.agreementUrl, '_blank', 'noreferrer');
-      void shop.act('dismissPublishing').catch(() => {});
+      // where Steam tells when they are accepted, that ends it
+      if (!shop.status.termsWanted) void shop.act('dismissPublishing').catch(() => {});
     });
     const card = tile(kit, item, note, () => kit.open(item.id), terms), sub = card.querySelector<HTMLElement>('.sf-lockup-sub')!;
     shop.follow(card, () => {
@@ -118,10 +119,10 @@ export function published(kit: Kit, el: HTMLElement, publish: (goal: PublishGoal
   }
   let form = false;
   return {
-    show(query, entered) {
+    show(query, entered, again) {
       const shown = query.publish !== undefined || query.update !== undefined, closed = form && !shown;
       form = shown;
-      if (entered || closed) void read();
+      if (entered || closed || again) void read();
     },
   };
 }

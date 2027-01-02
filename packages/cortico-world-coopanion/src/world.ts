@@ -3142,6 +3142,11 @@ export class DesktopPetWorld implements World {
       case 'refresh': workshop.refresh(); return null;
       case 'item': return workshop.item(id);
       case 'info': return workshop.info(id);
+      case 'others': return workshop.others(id);
+      case 'attitude': return workshop.attitude(id);
+      case 'vote': await workshop.vote(id, raw.up === true); return null;
+      case 'favorite': await workshop.favorite(id, raw.on === true); return null;
+      case 'remove': await workshop.remove(id); return this.workshopStatus(workshop);
       case 'mine': return workshop.mine();
       case 'status': return this.workshopStatus(workshop);
       case 'connect': workshop.connect(); return this.workshopStatus(workshop);

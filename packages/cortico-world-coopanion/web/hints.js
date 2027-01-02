@@ -176,6 +176,8 @@ export function mountHints(doc, { autoClose = false, cutText = false, className 
   const show = (hint) => {
     // an element hidden or fading out since the pointer reached it has no place to show a hint beside
     if (!hint.el.isConnected || hint.el.closest('[hidden], .leaving')) return;
+    // nor over the menu that the element opened
+    if (hint.el.matches('[aria-haspopup="menu"][aria-expanded="true"]')) return;
     shown.show();
     draw(hint);
     if (hint.el.dataset.tip === hint.text) watch?.observe(hint.el, { attributes: true, attributeFilter: ['title', 'data-tip'] });

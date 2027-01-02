@@ -66,6 +66,18 @@
 .ws-detail-img{aspect-ratio:1;border-radius:var(--radius-xl)}
 .ws-author{margin:6px 0 0;font-size:var(--text-detail);color:var(--ink-dim)}
 .ws-detail-text>h1{margin:0}
+.ws-social{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-height:26px;margin-top:12px}
+.ws-social>.extension-stat{margin:0;padding:6px 8px;border-radius:var(--radius-full)}
+.ws-social>.extension-stat:first-child{margin-left:-8px}
+.ws-social .icon{width:14px;height:14px}
+.ws-talk{color:var(--ink-soft);text-decoration:none;cursor:pointer}
+.ws-talk:hover{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink)}
+.ws-more.extension-erase:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.ws-others{padding-top:24px;border-top:1px solid var(--line)}
+.ws-others .sf-shelf-row{--gap:12px}
+.ws-accept{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ws-accept[hidden],.ws-terms>a[hidden]{display:none}
+.ws-accept .icon{width:12px;height:12px}
 .ws-on-steam{font-size:var(--text-detail)}
 .ws-detail-text .msgline{margin:10px 0 0}
 .ws-detail-head>.extension-detail-control{align-items:center}

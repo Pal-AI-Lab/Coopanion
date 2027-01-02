@@ -27,7 +27,7 @@ export interface WorkshopPublishing {
   problem?: string;
 }
 
-export interface WorkshopStatus { account: WorkshopAccount; items: Record<string, WorkshopItemState>; publishing: WorkshopPublishing | null }
+export interface WorkshopStatus { account: WorkshopAccount; items: Record<string, WorkshopItemState>; publishing: WorkshopPublishing | null; /** Steam's terms are to be accepted before publishing. */ termsWanted: boolean }
 
 /**
  * 全部's query: `tags` as picked (tags.ts `tagSets`), and `page` of `size` items, up to `WORKSHOP_PAGE`, as many without it. `subscribed`

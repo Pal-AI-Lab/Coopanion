@@ -281,6 +281,7 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
       const lacks = bare ? [S.pack] : (Object.keys(TAG_LIMITS) as Picked[]).filter((g) => tagsIn(g, [...tags]).length < TAG_LIMITS[g].min).map((g) => S.groups[g]);
       if (!bare && !title.value.trim()) lacks.unshift(S.title);
       if (!bare && !cover() && !item) lacks.unshift(S.cover);
+      if (!bare && shop.status.termsWanted) lacks.push(S.acceptance);
       send.title = lacks.length ? S.lacks(lacks) : '';
       send.disabled = lacks.length > 0;
     };
@@ -318,6 +319,11 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     const terms = ui.h('p', 'ws-note ws-terms'), link = ui.h('a', null, S.agreement);
     link.href = AGREEMENT_URL; link.target = '_blank'; link.rel = 'noreferrer';
     terms.append(`${S.terms} `, link);
+    const accept = ui.h('a', 'ws-accept', S.accept);
+    accept.href = AGREEMENT_URL; accept.target = '_blank'; accept.rel = 'noreferrer';
+    accept.append(icon(doc, 'external'));
+    terms.append(accept);
+    shop.follow(terms, () => { link.hidden = shop.status.termsWanted; accept.hidden = !link.hidden; check(); });
     const act = ui.h('div', 'ws-form-act');
     act.append(send, keep);
     // not a <label> around both: the button would take its clicks

@@ -18,6 +18,8 @@ export interface Kit {
   problem(anchor: Element, why: string): void;
   /** Shows an item's page. */
   open(id: string): void;
+  /** Leaves the page of an item that was deleted, and has every list read again. */
+  gone(): void;
   /** Lets the person import packs and calls `done` with the ids of the installed ones; false while the pet's page is not up. */
   importPacks(done: (packs: string[]) => void): boolean;
   /** Shows 全部 with this query. */

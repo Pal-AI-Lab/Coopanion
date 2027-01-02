@@ -14,7 +14,7 @@ const { S: COMMON } = await import('../console/base/ui/strings.ts');
 
 const item = (id, over = {}) => ({
   id, title: `T${id}`, description: '', author: { id: '1', name: 'A' }, preview: null, screenshots: [], tags: ['Girl', 'Everyone'],
-  created: 1, updated: 2, subscribers: 3, votesUp: 4, votesDown: 1, bytes: 1000, url: `https://steam.test/${id}`, visibility: 'public', ...over,
+  created: 1, updated: 2, subscribers: 3, votesUp: 4, votesDown: 1, favorites: 5, visitors: 90, comments: 2, bytes: 1000, url: `https://steam.test/${id}`, visibility: 'public', ...over,
 });
 const PACK = { id: 'robot', name: '机器人', version: '1.0.0', bytes: 2048, title: '机器人', description: '', tags: ['Robot'], features: ['Sounds'], cover: null, license: '', notes: [] };
 const ON = { state: 'connected', optional: true, person: { id: '1', name: '纸灯笼', picture: null, url: 'https://steam.test/me' } };
@@ -29,6 +29,8 @@ async function open(address, over = {}) {
     'workshop.discover': () => ({ shelves: [{ kind: 'trend', items: [item('31')], more: { sort: 'trend' } }] }),
     'workshop.browse': () => ({ items: [item('31'), item('32')], total: 2 }),
     'workshop.item': ({ id }) => item(id),
+    'workshop.attitude': () => ({ vote: null, favorite: false }),
+    'workshop.others': () => [],
     'workshop.mine': () => [],
     'workshop.publishable': () => [PACK],
     'workshop.drafts': () => [],
@@ -404,6 +406,88 @@ describe('the Workshop', () => {
     expect(opened.mock.calls[0][0]).toBe('https://steam.test/terms');
     await vi.waitFor(() => expect(terms.hidden).toBe(true));
     opened.mockRestore();
+  });
+
+  it('keeps saying so where Steam tells of it, until it says they were accepted', async () => {
+    let waits = true;
+    const publishing = { title: '铁皮', draft: 'item:31', state: 'done', share: 1, id: '31', agreementUrl: 'https://steam.test/terms' };
+    const p = await open('#/dress/workshop?section=mine', { 'workshop.mine': () => [item('31')], 'workshop.status': () => ({ account: ON, items: {}, termsWanted: waits, publishing: { ...publishing, agreementUrl: waits ? publishing.agreementUrl : undefined } }) , 'workshop.dismissPublishing': () => ({ account: ON, items: {}, publishing: null }) });
+    await p.see('.ws-published .sf-lockup-sub', S.waitsForTerms);
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    p.root.querySelector('.ws-published .ws-card .ws-act').click();
+    opened.mockRestore();
+    expect(p.asked('workshop.dismissPublishing')).toEqual([]);
+    waits = false;
+    await vi.waitFor(() => expect(p.find('.ws-published .sf-lockup-sub', S.waitsForTerms)).toBeUndefined(), { timeout: 7000 });
+    await vi.waitFor(() => expect(p.asked('workshop.dismissPublishing').length).toBeGreaterThan(0));
+  }, 10_000);
+
+  it('does not publish before Steam\'s terms are accepted, and does once they are', async () => {
+    let waits = true;
+    const p = await open('#/dress/workshop?section=mine&publish=robot', { 'workshop.status': () => ({ account: ON, items: {}, publishing: null, termsWanted: waits }) });
+    const send = await p.see('button', S.send);
+    await vi.waitFor(() => expect(send.title).toContain(S.acceptance));
+    expect(send.disabled).toBe(true);
+    expect(p.find('.ws-terms a').textContent).toBe(S.accept);
+    waits = false;
+    await vi.waitFor(() => expect(send.title).not.toContain(S.acceptance), { timeout: 7000 });
+    expect(p.find('.ws-terms a').textContent).toBe(S.agreement);
+  }, 10_000);
+
+  it('shows a vote and a favourite at once, and takes one back that Steam refused', async () => {
+    let refuses = false;
+    const say = () => { if (refuses) throw new Error('Steam 太忙'); };
+    const p = await open('#/dress/workshop?item=31', { 'workshop.attitude': () => ({ vote: 'down', favorite: false }), 'workshop.vote': say, 'workshop.favorite': say });
+    await p.see('.ws-social .is-mine');
+    const [up, down, heart] = p.root.querySelectorAll('.ws-social button'), shown = () => [up, down, heart].map((b) => `${b.textContent}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`);
+    expect(shown()).toEqual(['4', '1*', '5']);
+    up.click();
+    await vi.waitFor(() => expect(shown()).toEqual(['5*', '0', '5']));
+    // one press is told at a time
+    const told = () => new Promise((done) => setTimeout(done, 50));
+    await told();
+    heart.click();
+    await told();
+    expect(shown()).toEqual(['5*', '0', '6*']);
+    // the same vote is not sent again: Steam takes none back
+    up.click();
+    await told();
+    refuses = true;
+    down.click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Steam 太忙'));
+    expect(shown()).toEqual(['5*', '0', '6*']);
+    expect(p.asked('workshop.favorite')).toEqual([{ id: '31', on: true }]);
+    expect(p.asked('workshop.vote')).toEqual([{ id: '31', up: true }, { id: '31', up: false }]);
+  });
+
+  it('shows the author\'s other items, and nothing in their place when there are none', async () => {
+    const p = await open('#/dress/workshop?item=31', { 'workshop.others': ({ id }) => (id === '31' ? [item('32')] : []) });
+    (await p.see('.ws-others .sf-tile-open')).click();
+    await vi.waitFor(() => expect(p.router.route.query.item).toBe('32'));
+    await vi.waitFor(() => expect(p.asked('workshop.others')).toHaveLength(2));
+    expect(p.find('.ws-others')).toBeUndefined();
+  });
+
+  it('deletes the person\'s own item once asked, and lists theirs again without it', async () => {
+    let mine = [item('31', { title: '铁皮' })];
+    const p = await open('#/dress/workshop?section=mine&item=31', { 'workshop.mine': () => mine, 'workshop.remove': () => { mine = []; return { account: ON, items: {}, publishing: null }; } });
+    await p.see('.ws-more');
+    const entries = [...document.querySelectorAll('.action-menu [role=menuitem]')].map((el) => el.textContent);
+    expect(entries).toContain(S.remove);
+    expect(entries).not.toContain(S.report);
+    [...document.querySelectorAll('.action-menu button')].find((b) => b.textContent === S.remove).click();
+    const yes = await vi.waitFor(() => { const b = document.querySelector('.modal .btn.danger, [role=alertdialog] .danger, dialog .danger'); expect(b).toBeTruthy(); return b; });
+    expect(p.asked('workshop.remove')).toEqual([]);
+    yes.click();
+    await vi.waitFor(() => expect(p.router.route.query).toEqual({ section: 'mine' }));
+    await vi.waitFor(() => expect(p.find('.ws-published .ws-card')).toBeUndefined());
+  });
+
+  it('offers to report another\'s item, not to delete it', async () => {
+    const p = await open('#/dress/workshop?item=31', { 'workshop.item': ({ id }) => item(id, { author: { id: '9', name: 'B' } }) });
+    await p.see('.ws-more');
+    const entries = [...document.querySelectorAll('.action-menu [role=menuitem]')].map((el) => el.textContent);
+    expect([entries.includes(S.report), entries.includes(S.remove)]).toEqual([true, false]);
   });
 
   it('updates an item whose pack is not on this computer, its files kept', async () => {

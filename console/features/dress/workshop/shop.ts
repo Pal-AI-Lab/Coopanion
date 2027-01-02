@@ -26,7 +26,7 @@ export interface Shop {
 
 export function createShop(lifecycle: PageLifecycle): Shop {
   const { signal } = lifecycle;
-  let status: Omit<WorkshopStatus, 'account'> & Partial<WorkshopStatus> = { items: {}, publishing: null }, known = false, trouble = '', on = false, timer = 0;
+  let status: Omit<WorkshopStatus, 'account'> & Partial<WorkshopStatus> = { items: {}, publishing: null, termsWanted: false }, known = false, trouble = '', on = false, timer = 0;
   /** Counts the starts and ends of `act`: a state read across one may be from before it. */
   let acts = 0;
   const followers = new Map<HTMLElement, { draw: () => void; seen: boolean }>();

@@ -13,7 +13,7 @@ import { mkdtemp, rm, writeFile as writeFileAsync } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { AGREEMENT_URL, companionText, type FigureWorkshop, type WorkshopAccount, type WorkshopItem, type WorkshopQuery, type WorkshopSubmission, type WorkshopSubscription, type WorkshopVisibility } from 'cortico-world-coopanion';
+import { AGREEMENT_URL, companionText, type FigureWorkshop, type WorkshopAccount, type WorkshopAttitude, type WorkshopItem, type WorkshopQuery, type WorkshopSubmission, type WorkshopSubscription, type WorkshopVisibility } from 'cortico-world-coopanion';
 import type { Language } from 'cortico/core/language.ts';
 import { openSteam, type PictureChanges, type SteamApi, type SteamItem, type SteamQuery } from './api.ts';
 import { png } from './png.ts';
@@ -32,6 +32,8 @@ const PAGE = 50;
 const NAMES_MS = 3000, STALLED_MS = 60_000;
 /** How long fetching a picture from Steam may take. */
 const PICTURE_MS = 30_000;
+/** How often Steam is asked again whether its terms were accepted, while it waits for that and someone wants to know. */
+const TERMS_MS = 3000;
 /** Steam's list of what is subscribed to follows its answer some tens of ms later: how often it is looked at, and for how long. */
 const LISTED_MS = 20, LISTED_WITHIN_MS = 2000;
 /** Steam's names of the app languages. */
@@ -72,11 +74,13 @@ export class SteamWorkshop implements FigureWorkshop {
   private readonly fetching = new Map<string, Promise<string>>();
   /** The version (`updated`) last asked for of each installed item. A new picture or text counts as one too, and brings no files. */
   private readonly renewed = new Map<string, number>();
+  /** Whether Steam waits for its terms to be accepted, as it last said, and when it was asked. */
+  private terms = { wanted: false, asked: 0 };
 
   constructor(private readonly opts: SteamWorkshopOptions) {
     this.api = opts.api;
     this.kept = readState(opts.stateFile);
-    this.steam = new SteamConnection({ api: opts.api, log: opts.log, text: () => this.text, wanted: !opts.optional || this.kept.connect === true, onConnect: () => { this.person = null; this.catchUp(); } });
+    this.steam = new SteamConnection({ api: opts.api, log: opts.log, text: () => this.text, wanted: !opts.optional || this.kept.connect === true, onConnect: () => { this.person = null; this.terms.wanted = false; this.askTerms(); this.catchUp(); } });
   }
 
   start(): this { this.steam.start(); return this; }
@@ -180,10 +184,15 @@ export class SteamWorkshop implements FigureWorkshop {
     return this.told(found.flatMap((f) => f.items));
   }
 
+  async by(author: string): Promise<WorkshopItem[]> {
+    const { items } = await this.ask({ kind: 'list', of: 'published', person: author, page: 1, language: STEAM_LANGUAGE[this.opts.language()] });
+    return this.told(items);
+  }
+
   async mine(): Promise<WorkshopItem[]> {
     const items: SteamItem[] = [];
     for (let page = 1; ; page++) {
-      const found = await this.ask({ kind: 'own', page });
+      const found = await this.ask({ kind: 'list', of: 'published', page });
       items.push(...found.items);
       if (found.count === 0 || page * PAGE >= found.total) return this.told(items);
     }
@@ -211,7 +220,7 @@ export class SteamWorkshop implements FigureWorkshop {
     return items.map((i) => ({
       id: i.id, title: i.title, description: i.description, author: { id: i.owner, name: names.get(i.owner) ?? '' },
       preview: i.preview || null, screenshots: i.pictures.map((p) => p.url), tags: i.tags.split(',').map((t) => t.trim()).filter(Boolean),
-      created: i.created * 1000, updated: i.updated * 1000, subscribers: i.subscribers, votesUp: i.votesUp, votesDown: i.votesDown, bytes: i.bytes || null,
+      created: i.created * 1000, updated: i.updated * 1000, subscribers: i.subscribers, votesUp: i.votesUp, votesDown: i.votesDown, favorites: i.favorites, visitors: i.visitors, comments: i.comments, bytes: i.bytes || null,
       url: `https://steamcommunity.com/sharedfiles/filedetails/?id=${i.id}`, visibility: VISIBILITY[i.visibility] ?? 'private',
       ...(i.metadata ? { summary: i.metadata } : {}),
     }));
@@ -242,6 +251,26 @@ export class SteamWorkshop implements FigureWorkshop {
     if (!this.steam.connected) return new Map();
     return new Map(people.filter((p) => !missing.has(p)).map((p) => [p, this.api.personName(p)]));
   }
+
+  /* ---------- what the person thinks of an item ---------- */
+
+  async attitude(id: string): Promise<WorkshopAttitude> {
+    const [{ up, down }, favorite] = await Promise.all([this.steam.call((api) => api.voted(id)), this.isFavorite(id)]);
+    return { vote: up ? 'up' : down ? 'down' : null, favorite };
+  }
+
+  /** Steam only tells it by the list of all the person's favourites. */
+  private async isFavorite(id: string): Promise<boolean> {
+    for (let page = 1; ; page++) {
+      const { items, count, total } = await this.ask({ kind: 'list', of: 'favorites', page });
+      if (items.some((i) => i.id === id)) return true;
+      if (count === 0 || page * PAGE >= total) return false;
+    }
+  }
+
+  async vote(id: string, up: boolean): Promise<void> { await this.steam.call((api) => api.vote(id, up)); }
+
+  async favorite(id: string, on: boolean): Promise<void> { await this.steam.call((api) => api.favorite(id, on)); }
 
   /* ---------- subscribing and downloading ---------- */
 
@@ -313,6 +342,22 @@ export class SteamWorkshop implements FigureWorkshop {
 
   /* ---------- publishing ---------- */
 
+  termsWanted(): boolean {
+    if (this.terms.wanted && this.steam.connected && Date.now() - this.terms.asked >= TERMS_MS) this.askTerms();
+    return this.terms.wanted;
+  }
+
+  /** Without an answer the terms hold nobody up: an upload says it too when they are still to be accepted. */
+  private askTerms(): void {
+    this.terms.asked = Date.now();
+    this.steam.call((api) => api.terms()).then(
+      ({ accepted, needed }) => { this.terms.wanted = !accepted && !!needed; },
+      (err: Error) => { this.opts.log(`whether the Workshop's terms were accepted could not be asked for: ${err.message}`); },
+    );
+  }
+
+  async remove(id: string): Promise<void> { await this.steam.call((api) => api.deleteItem(id)); }
+
   async publish(s: WorkshopSubmission, progress: (share: number) => void, created: (id: string) => void): Promise<{ id: string; agreementUrl?: string }> {
     let id = s.item, agreement = false;
     if (id === undefined) {
@@ -340,6 +385,7 @@ export class SteamWorkshop implements FigureWorkshop {
         return upload.call;
       }, true);
       agreement ||= done.agreement ?? false;
+      if (agreement) this.askTerms();
     } finally {
       clearInterval(timer);
       if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
