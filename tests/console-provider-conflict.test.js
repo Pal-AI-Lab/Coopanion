@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** A connection's editor saving after its revision moved: it retries when only the key or account moved, and asks when the saved fields did. */
+import { S as COMMON } from '../console/base/ui/strings.ts';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mountDetail } from '../console/advanced/features/providers/detail.ts';
 import { S } from '../console/advanced/features/providers/strings.ts';
@@ -40,7 +41,7 @@ async function mount({ saved, draft, server }) {
     ctx: { ui, signal: life.signal, onError: (error) => { throw error; } }, root, modules: [MODULE], saved: { name: 'a', readiness: { state: 'ready' }, ...saved }, draft,
     changed() {}, onSaved, cancelled: async () => {},
   });
-  const save = () => [...root.querySelectorAll('button')].find((b) => b.textContent === S.save).click();
+  const save = () => [...root.querySelectorAll('button')].find((b) => b.textContent === COMMON.save).click();
   return { sent, confirm, onSaved, save };
 }
 

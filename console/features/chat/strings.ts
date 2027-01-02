@@ -9,18 +9,24 @@ import { S as es419, STEP as es419Step } from './strings.es-419.ts';
 import { S as ptBR, STEP as ptBRStep } from './strings.pt-BR.ts';
 import { S as it, STEP as itStep } from './strings.it.ts';
 import { S as ru, STEP as ruStep } from './strings.ru.ts';
+import { lower } from './lower.ts';
 
 const zh = {
   nav: '对话',
   title: '对话',
-  trace: '控制台',
-  traceHint: '高级模式的「控制台」页：上下文、工具调用与原始事件',
+  trace: '高级模式',
+  traceHint: '高级模式的“控制台”页：上下文、工具调用与原始事件',
   placeholder: (bot: string) => `给 ${bot} 发消息…`,
   connecting: '正在连接…',
   sendDisconnected: '消息未发送。连接恢复后请再次发送。',
   empty: (bot: string) => `还没有和 ${bot} 说过话。`,
   older: '更早的对话',
-  jumpBottom: '↓ 回到底部',
+  micDenied: '无法使用麦克风，请在系统设置里允许 Coopanion 使用',
+  micFailed: '麦克风打不开',
+  heardNothing: '没有听清，请再说一次',
+  dictateLost: '连接断开，录音没有转成文字',
+  newLine: '新消息',
+  newCount: (n: number) => `${n} 条新消息`,
   voice: '语音',
   idle: '空闲',
   thinking: (bot: string) => `${bot} 正在思考…`,
@@ -31,15 +37,12 @@ const zh = {
   contextTokens: (used: string) => `约 ${used} token`,
   contextLimit: (limit: string) => `达到 ${limit} 时整理之前的对话`,
   contextLast: (when: string) => `上次整理：${when}`,
-  paused: '已暂停 · 消息在继续后送达',
-  queued: (bot: string) => `排队中，${bot} 完成当前步骤后查看`,
+  paused: '已暂停，消息在继续后送达',
   queuedPaused: '已暂停，继续后送达',
   sendNow: '立即发送',
   sendNowHint: (bot: string) => `中断 ${bot} 当前的操作，立即送达`,
-  withdraw: '撤回',
   withdrawHint: '撤回到输入框',
   discarded: '未送达：排队的消息已被清空',
-  imageCount: (n: number) => `[${n} 张图]`,
   ownAnswer: '自行回答…',
   send: '发送',
   computer: '操作电脑',
@@ -60,41 +63,41 @@ const zh = {
     }
   },
   /** A figure switch (`figure`), a dress switch (`dress`), or a figure that did not load. */
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你将 ${b} 更换为「${name}」` : kind === 'dress' ? `你为 ${b} 更换了装扮` : `「${name}」显示失败，已切换为 Coo`),
-  /** A figure's failure line with the reason its page gave. */
-  figureWhy: (line: string, reason: string): string => `${line}：${reason}`,
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你将 ${b} 更换为“${name}”` : kind === 'dress' ? `你为 ${b} 更换了装扮` : `“${name}”显示失败`),
 };
 
 export const en: typeof zh = {
   nav: 'Chat',
   title: 'Chat',
-  trace: 'Console',
+  trace: 'Advanced mode',
   traceHint: 'The Console page of advanced mode: context, tool calls and raw events',
   placeholder: (bot: string) => `Message ${bot}…`,
   connecting: 'Connecting…',
   sendDisconnected: 'Message not sent. Send it again once the connection is back.',
   empty: (bot: string) => `Nothing said to ${bot} yet.`,
-  older: 'Earlier',
-  jumpBottom: '↓ Back to bottom',
+  older: 'Earlier messages',
+  micDenied: 'The microphone is blocked: allow Coopanion to use it in the system settings',
+  micFailed: 'The microphone could not be opened',
+  heardNothing: 'Nothing was made out; please say it again',
+  dictateLost: 'The connection was lost, and the recording was not turned into text',
+  newLine: 'New messages',
+  newCount: (n: number) => `${n} new ${n === 1 ? 'message' : 'messages'}`,
   voice: 'Voice',
   idle: 'Idle',
   thinking: (bot: string) => `${bot} is thinking…`,
-  doing: (what: string) => `Busy: ${what}`,
+  doing: (what: string) => `Busy: ${lower(what)}`,
   retry: (at: string) => `The model did not answer; retrying at ${at}`,
   handoff: 'Tidying up the earlier conversation',
   contextUsed: (used: string, limit: string) => `About ${used} / ${limit} tokens`,
   contextTokens: (used: string) => `About ${used} tokens`,
   contextLimit: (limit: string) => `The earlier conversation is tidied up at ${limit}`,
   contextLast: (when: string) => `Last tidied up: ${when}`,
-  paused: 'Paused · messages arrive once resumed',
-  queued: (bot: string) => `Queued; ${bot} reads it after this step`,
+  paused: 'Paused, messages arrive once resumed',
   queuedPaused: 'Paused; delivered once resumed',
   sendNow: 'Send now',
   sendNowHint: (bot: string) => `Stop what ${bot} is doing and deliver it now`,
-  withdraw: 'Take back',
   withdrawHint: 'Move back to the input box',
   discarded: 'Not delivered: the queue was cleared',
-  imageCount: (n: number) => `[${n} image${n === 1 ? '' : 's'}]`,
   ownAnswer: 'Your own answer…',
   send: 'Send',
   computer: 'Using the computer',
@@ -114,9 +117,7 @@ export const en: typeof zh = {
       default: return `${b} hit the ground hard and was knocked out for a bit`;
     }
   },
-  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `You changed ${b} to ${name}` : kind === 'dress' ? `You changed ${b}'s outfit` : `${name} failed to show; switched to Coo`),
-  /** A figure's failure line with the reason its page gave. */
-  figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
+  figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `You changed ${b} to ${name}` : kind === 'dress' ? `You changed ${b}'s outfit` : `${name} failed to show`),
 };
 
 export const S = pick({
@@ -130,9 +131,9 @@ const stepZh = {
 };
 
 export const stepEn: typeof stepZh = {
-  pet_cua_screenshot: 'Screenshot', pet_cua_click: 'Click', pet_cua_move: 'Move the mouse', pet_cua_drag: 'Drag', pet_cua_mouse_down: 'Press the mouse button', pet_cua_mouse_up: 'Release the mouse button', pet_cua_scroll: 'Scroll', pet_cua_type: 'Type',
-  pet_cua_key: 'Press keys', pet_cua_windows: 'List windows', pet_cua_focus: 'Switch window', pet_cua_wait: 'Wait',
-  pet_move_to: 'Walk', pet_act: 'Move about', pet_set: 'Adjust settings', pet_quiet: 'Keep quiet', pet_see_self: 'Check appearance',
+  pet_cua_screenshot: 'Taking a screenshot', pet_cua_click: 'Clicking', pet_cua_move: 'Moving the mouse', pet_cua_drag: 'Dragging', pet_cua_mouse_down: 'Pressing the mouse button', pet_cua_mouse_up: 'Releasing the mouse button', pet_cua_scroll: 'Scrolling', pet_cua_type: 'Typing',
+  pet_cua_key: 'Pressing keys', pet_cua_windows: 'Listing windows', pet_cua_focus: 'Switching windows', pet_cua_wait: 'Waiting',
+  pet_move_to: 'Walking', pet_act: 'Moving about', pet_set: 'Adjusting settings', pet_quiet: 'Keeping quiet', pet_see_self: 'Checking appearance',
 };
 
 /** What the person reads for a tool's name. Tools not named here (the Persona's notes and turn control, other Worlds') stay on the Console page of the advanced mode. */

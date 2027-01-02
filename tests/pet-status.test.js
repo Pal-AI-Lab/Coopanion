@@ -2,11 +2,15 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, linked, previewFit, shrinkToBox, tailAt, tailLine } from '../packages/cortico-world-coopanion/web/ui.js';
-import { COO_CSS, mini, normalizeSkin, skinCss } from '../packages/cortico-world-coopanion/web/coo/coo.js';
+import { rgbOf } from '../packages/cortico-world-coopanion/web/colour.js';
+import { melts, oklab } from '../packages/cortico-world-coopanion/web/near-colour.js';
+import { PALETTES, COO_CSS, colorOf, mini, normalizeSkin, skinCss } from '../packages/cortico-world-coopanion/web/coo/coo.js';
 import { t } from '../packages/cortico-world-coopanion/web/i18n.js';
+import { joined, named } from '../packages/cortico-world-coopanion/web/punctuation.js';
 import { SIZE, scaleSlider, sizeEcho } from '../packages/cortico-world-coopanion/web/scale-slider.js';
 import { sameLook as realSameLook } from '../packages/cortico-world-coopanion/web/looks.js';
 import { restyle, springSize, swapIn, swapOut } from '../packages/cortico-world-coopanion/web/swap-motion.js';
+import { createLoadNote } from '../packages/cortico-world-coopanion/web/load-note.js';
 import { tipOf, tipWithoutNote } from '../packages/cortico-world-coopanion/web/hints.js';
 import { motionLevel, setMotionChoice, watchMotion } from '../packages/cortico-world-coopanion/web/motion-level.js';
 import { cssMs, growFrom } from '../packages/cortico-world-coopanion/web/motion-frames.js';
@@ -42,13 +46,13 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     send(data) { this.sent.push(JSON.parse(data)); }
   };
   win.deps = {
-    applyTheme: (theme) => { win.document.documentElement.dataset.theme = theme; }, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked: (text, n) => linked(text, n, win.document),
-    COO_CSS, mini, normalizeSkin, skinCss,
+    applyTheme: (theme) => { win.document.documentElement.dataset.theme = theme; }, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, PALETTES, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked: (text, n) => linked(text, n, win.document),
+    COO_CSS, colorOf, mini, normalizeSkin, skinCss, melts, oklab, rgbOf, hiddenOnWall: () => false,
     createSfx: () => ({ unlock() {}, pop() {}, alert() {}, babble() {}, blub() {}, configure() {}, set() {}, setPan() {}, listenStart() {}, listenEnd() {}, select() {}, tick() {}, ...sfx }),
     createSpeech: () => ({ configure() {}, begin() {}, reveal() { return false; }, stop() {}, active: false, ...speech }),
     textSteps: () => 1,
-    loadBody: async () => body, body,
-    t, language: () => 'zh', useLanguage: async () => {},
+    loadBody: async () => body, body, createLoadNote, nameIn: (name) => name?.zh,
+    t, joined, named, language: () => 'zh', useLanguage: async () => {},
     // the tab's stage (stage.js) is decoration the activity bubble does not depend on
     lightWall() {}, dressFloor() {}, modeButton: () => ({ show() {} }), glowColor: () => null, setGlow() {}, bindAppearance() {}, announcePainted() {},
     createMic: () => ({ start() {}, stop() {} }),
@@ -60,8 +64,8 @@ function page({ host = false, hash = '', speech = {}, sfx = {}, fetchLooks = asy
     mountHints() {}, tipOf, tipWithoutNote,
     motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide,
   };
-  win.eval(`const { applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, mini, normalizeSkin, skinCss, createSfx, createSpeech, textSteps, loadBody, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); layout(dt); }, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
-  return { ...win.page, bubble: win.document.querySelector('#bubble'), bodyChanges, doc: win.document, sockets, win };
+  win.eval(`const { joined, named, applyTheme, balancedWidth, clamp, CONTROL_GAP, f, fitsRight, holdControls, ICONS, PALETTES, layBeside, previewFit, shrinkToBox, tailAt, tailLine, linked, COO_CSS, colorOf, mini, normalizeSkin, skinCss, melts, oklab, rgbOf, hiddenOnWall, createSfx, createSpeech, textSteps, loadBody, createLoadNote, nameIn, t, language, useLanguage, lightWall, dressFloor, modeButton, glowColor, setGlow, bindAppearance, announcePainted, createMic, runFrames, fetchLooks, lookAvailable, lookPicture, sameLook, SIZE, scaleSlider, sizeEcho, restyle, springSize, swapIn, swapOut, mountHints, tipOf, tipWithoutNote, motionLevel, setMotionChoice, watchMotion, cssMs, growFrom, showHide } = window.deps;\n${source}\nbody = window.deps.body; window.page = { onOrder, openInput, openMenu, closeMenu, closeBubble, stepLend, clicksPass, stepWheel, stepSlider, stepTools, stepFade, setBottom, cursor, step: (dt) => { T += dt; stepDialog(dt); stepTalkRead(dt); stepLines(); stepStatus(); stepNote(dt); layout(dt); }, noteFigure, interactive: () => bubble.matches(UI_SELECTOR), lines: () => lines, overUi: (el) => el.matches(UI_SELECTOR), REPLIED_FADE, UNANSWERED_FADE, MAX_LINES, LINE_FADE };`);
+  return { ...win.page, bubble: win.document.querySelector('#bubble'), noteEl: win.document.querySelector('#note'), bodyChanges, doc: win.document, sockets, win };
 }
 
 describe('pet page connection', () => {
@@ -308,7 +312,7 @@ describe('activity in the shared speech bubble', () => {
     const icon = p.bubble.querySelector('svg');
     show(p, { ...read, detail: '<记忆>.md', count: 3 }); p.step(.01);
     expect(p.bubble.querySelector('svg')).toBe(icon);
-    expect(p.bubble.textContent).toBe('在看 · <记忆>.md 和另外 2 个');
+    expect(p.bubble.textContent).toBe('在看：<记忆>.md 和另外 2 个');
     expect(p.bubble.querySelector('记忆')).toBeNull();
   });
 
@@ -434,6 +438,35 @@ describe("the person's lines above Coo", () => {
     expect(up(p)).toHaveLength(1);
     p.onOrder({ t: 'listen', phase: 'heard', text: '今天天气怎么样' });
     expect(up(p)).toHaveLength(0);
+  });
+});
+
+describe('the note about a figure that is not there', () => {
+  it('comes before activity for ten seconds, gives way to it after that, and closes at a click', () => {
+    const p = page();
+    p.noteFigure('figure.failed', 'kero');
+    show(p, think); p.step(1);
+    expect(p.noteEl.textContent).toBe(t('figure.failed', { name: 'kero' }));
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([false, true]);
+    p.step(10); p.step(1);
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([true, false]);
+    show(p, null); p.step(2); p.step(1); p.step(.01);
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([false, true]);
+    p.noteEl.click(); p.step(1);
+    expect(p.noteEl.hidden).toBe(true);
+  });
+
+  it('gives way to what Coo says, and goes by itself when clicks pass through the pet', () => {
+    const p = page();
+    p.noteFigure('figure.slow', 'kero');
+    p.onOrder({ t: 'say', id: 'a', beats: [{ text: '你好' }] }); p.step(.1); p.step(.1);
+    expect([p.noteEl.hidden, p.bubble.hidden]).toEqual([true, false]);
+    for (let i = 0; i < 30 && !p.bubble.hidden; i++) p.step(1);
+    p.step(.1);
+    expect(p.noteEl.hidden).toBe(false);
+    p.onOrder({ t: 'prefs', clickThrough: true });
+    p.step(10); p.step(.1);
+    expect(p.noteEl.hidden).toBe(true);
   });
 });
 
@@ -573,6 +606,18 @@ describe('look wheel over the dress button', () => {
     over(p);
     await frames(p);
     expect([...wheel(p).children].map((b) => [b.classList.contains('worn'), b.classList.contains('on')])).toEqual([[true, false], [false, true]]);
+  });
+
+  it('puts a look saved without the newer fields on whole, so nothing of the one before stays', async () => {
+    const p = page({ fetchLooks: async () => [{ id: 'a', name: 'a', skin: { figure: 'coo', palette: 'fox' } }], sameLook: realSameLook });
+    const sent = [];
+    p.win.fetch = async (path, options) => { sent.push([path, JSON.parse(options.body)]); return { json: async () => [] }; };
+    p.onOrder({ t: 'prefs', skin: { figure: 'coo', head: 'cat', body: '#336699', headScale: 2 } });
+    dressButton(p);
+    over(p);
+    await frames(p);
+    wheel(p).children[1].dispatchEvent(new p.win.MouseEvent('pointerdown', { button: 0, bubbles: true }));
+    expect(sent).toEqual([['/api/skin', { skin: normalizeSkin({ palette: 'fox' }) }]]);
   });
 
   it('opens the row with one read when there are favourites', async () => {
@@ -931,7 +976,7 @@ describe('the computer use button', () => {
     await expect.poll(() => p.sockets.length).toBe(1);
     p.onOrder({ t: 'prefs', hoverButtons: ['cua'], cua: { on: false, confirmed: true, canOpen: true } });
     const button = p.doc.querySelector('#tools [data-action="cua"]');
-    expect(button.getAttribute('aria-label')).toBe(t('action.cuaOff'));
+    expect(button.getAttribute('aria-label')).toBe(t('action.cuaOff').replace('\n', '，'));
     button.click();
     expect(button.getAttribute('aria-pressed')).toBe('true');
     button.click();
@@ -1046,9 +1091,9 @@ describe('a countdown in the activity bubble', () => {
     const p = page();
     const pass = clock(p);
     show(p, wait); pass(0);
-    expect(p.bubble.textContent).toBe(`在等待 · ${t('status.seconds', { seconds: 3 })}`);
+    expect(p.bubble.textContent).toBe(`在等待：${t('status.seconds', { seconds: 3 })}`);
     pass(1.2);
-    expect(p.bubble.textContent).toBe(`在等待 · ${t('status.seconds', { seconds: 2 })}`);
+    expect(p.bubble.textContent).toBe(`在等待：${t('status.seconds', { seconds: 2 })}`);
     pass(2);
     expect(p.bubble.textContent).toBe('在等待');
   });
@@ -1059,7 +1104,7 @@ describe('a countdown in the activity bubble', () => {
     show(p, wait); pass(0);
     pass(1.2);
     show(p, { ...wait, count: 2 }); pass(0);
-    expect(p.bubble.textContent).toBe(`在等待 · ${t('status.seconds', { seconds: 2 })}${t('status.more', { others: 1 })}`);
+    expect(p.bubble.textContent).toBe(`在等待：${t('status.seconds', { seconds: 2 })}${t('status.more', { others: 1 })}`);
   });
 
   it('keeps the seconds out of what a screen reader hears, so it is read once', () => {
@@ -1082,7 +1127,7 @@ describe('a countdown in the activity bubble', () => {
     const pass = clock(p);
     pass(1.5);
     show(p, wait); pass(0);
-    expect(p.bubble.textContent).toBe(`在等待 · ${t('status.seconds', { seconds: 2 })}`);
+    expect(p.bubble.textContent).toBe(`在等待：${t('status.seconds', { seconds: 2 })}`);
   });
 
   it('keeps counting while a line holds the bubble', () => {
@@ -1093,7 +1138,7 @@ describe('a countdown in the activity bubble', () => {
     show(p, wait);
     pass(1.5);
     p.closeBubble(); pass(0);
-    expect(p.bubble.textContent).toBe(`在等待 · ${t('status.seconds', { seconds: 2 })}`);
+    expect(p.bubble.textContent).toBe(`在等待：${t('status.seconds', { seconds: 2 })}`);
   });
 });
 
@@ -1210,6 +1255,14 @@ describe('the right-click menu', () => {
       expect(hover.direction, `body at ${x}`).toBe(x > 900 ? 'rtl' : '');
     }
   });
+});
+
+it('puts a named tick on the button of a choice that gives it no words', () => {
+  const p = page();
+  p.onOrder({ t: 'dialog', id: 'd', text: 'Coo?', input: { kind: 'choices', value: 0, options: [{ label: 'A' }, { label: 'B' }] } });
+  p.step(.01); p.step(3); p.step(.1);
+  const ok = p.bubble.querySelector('.d-pill.primary');
+  expect([ok.textContent, !!ok.querySelector('svg'), !!ok.getAttribute('aria-label')]).toEqual(['', true, true]);
 });
 
 describe('a step that picks several cards', () => {

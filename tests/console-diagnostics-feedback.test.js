@@ -4,6 +4,7 @@ import { createConsoleUi } from '../console/base/ui/index.ts';
 import { Lifecycle } from '../console/base/lifecycle.ts';
 import { createEventsView } from '../console/advanced/features/core/events.ts';
 import { createRunlogView } from '../console/advanced/features/core/runlog.ts';
+import { S } from '../console/advanced/features/core/strings.ts';
 
 let life;
 afterEach(() => { life?.dispose(); document.body.replaceChildren(); vi.unstubAllGlobals(); });
@@ -60,4 +61,29 @@ it('shows an identical log summary and error once, with the original exception a
   expect(row.querySelector('summary').textContent).toBe('Connection refused');
   row.open = true;
   expect(row.querySelector('pre').textContent).toContain('Example stack');
+});
+
+it('copies an entry from its own row, and leaves the table alone while text in it is selected', async () => {
+  let entries = [{ ts: '2026-01-01T00:00:00Z', level: 'info', area: 'example', msg: 'First line', data: { n: 1 } }];
+  let events = [{ cursor: 1, ts: '2026-01-01T00:00:00Z', source: 'example', type: 'notice', text: 'First event' }];
+  vi.stubGlobal('fetch', async path => path === '/api/runs' ? json({ current: 'r1', runs: [{ run: 'r1' }] })
+    : path.startsWith('/api/events') ? json({ events: path.includes('from=') ? events.slice(1) : events, latest: events.length }) : json(entries));
+  const { events: eventsView, log } = setup(); await log.refresh(); await eventsView.init();
+  expect(log.el.querySelector('summary > button').title).toBe(S.copyEntry);
+
+  entries = [...entries, { ...entries[0], msg: 'Second line' }];
+  events = [...events, { ...events[0], cursor: 2, text: 'Second event' }];
+  const select = (node) => { getSelection().selectAllChildren(node); document.dispatchEvent(new Event('selectionchange')); };
+  select(log.el.querySelector('.core-log-line'));
+  log.noteLive(); await new Promise(resolve => setTimeout(resolve, 20));
+  expect(log.el.textContent).not.toContain('Second line');
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  log.el.querySelector('.core-log-line').dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  select(eventsView.el.querySelector('td.txt'));
+  await vi.waitFor(() => expect(log.el.textContent).toContain('Second line'));
+  await eventsView.poll();
+  expect(eventsView.el.textContent).not.toContain('Second event');
+  getSelection().removeAllRanges(); document.dispatchEvent(new Event('selectionchange'));
+  expect(eventsView.el.textContent).toContain('Second event');
 });

@@ -13,7 +13,7 @@ module.exports = {
   trayQuit: 'Esci',
 
   coreFailed: (times, code, logFile) => `Il Core si è chiuso ${times} volte in 5 minuti (codice di uscita ${code}) e non viene più riavviato. Se l'app è stata appena aggiornata, scegli «Esci» nel menu dell'area di notifica e riapri Coopanion. Log: ${logFile}`,
-  coreIncomplete: (url, logFile) => `Mancano dei file di Coopanion, quindi il Core non può avviarsi. Scarica il programma di installazione completo da ${url} e installalo nella stessa cartella; impostazioni, API Key, prompt e memoria restano. Log: ${logFile}`,
+  coreIncomplete: (url, logFile) => `Mancano dei file di Coopanion, quindi il Core non può avviarsi. Scarica il programma di installazione completo da ${url} e installalo nella stessa cartella. Impostazioni, API Key, prompt e memoria restano. Log: ${logFile}`,
   coreRestarting: (code) => `Il Core si è chiuso inaspettatamente (codice di uscita ${code}); riavvio tra 3 secondi`,
   petFailed: (times, code, logFile) => `L'animaletto si è chiuso ${times} volte in 5 minuti (codice di uscita ${code}) e non viene più riavviato. Riapri Coopanion per riavviarlo. Log: ${logFile}`,
   petRestarting: (code) => `L'animaletto si è chiuso inaspettatamente (codice di uscita ${code}); riavvio tra 3 secondi`,

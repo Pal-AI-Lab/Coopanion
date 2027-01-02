@@ -27,19 +27,19 @@
       },
       {
         "id": "low",
-        "label": "Thinking · fast",
+        "label": "Thinking: fast",
         "thinking": true,
         "effort": "low"
       },
       {
         "id": "high",
-        "label": "Thinking · standard",
+        "label": "Thinking: standard",
         "thinking": true,
         "effort": "high"
       },
       {
         "id": "max",
-        "label": "Thinking · deepest",
+        "label": "Thinking: deepest",
         "thinking": true,
         "effort": "max"
       }

@@ -1,7 +1,9 @@
 /** 每次面板挂载创建 WebUi，绑定 memo 命名空间、signal 与浮层宿主。 */
 
+import { openLightbox } from './lightbox.ts';
 import type { WebUiMemo, WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { esc, h } from './dom.ts';
+import { icon, type ConsoleIconName } from './icons.ts';
 import { consoleFormat } from './format.ts';
 import { kv, progress, statgrid, stat, table } from './data.ts';
 import { checkbox, field, input, segmented, select, textarea } from './fields.ts';
@@ -22,7 +24,7 @@ import {
   sheet,
 } from './sheet.ts';
 import type { Overlay, OverlayEnv } from './overlay.ts';
-import { busy, confirm, dialog, drawer, lightbox, noopDisposable, notice as noticeDialog, toast } from './overlay.ts';
+import { busy, confirm, dialog, drawer, noopDisposable, notice as noticeDialog, toast } from './overlay.ts';
 
 export interface ConsoleUiDeps {
   /** 面板局部持久化。`foldSheet` 的展开状态存这儿。 */
@@ -50,9 +52,11 @@ export function dialogEnvironment(ui: WebUi): OverlayEnv { return overlays.get(u
  * Tells the user something with a single 知道了: a confirm with nothing to choose. A ui the console did not
  * make (a test double) falls back to its confirm.
  */
-export function notice(ui: WebUi, opts: { title: string; body?: string }): Promise<void> {
+export function notice(ui: WebUi, opts: { title: string; body?: string | HTMLElement }): Promise<void> {
   const env = overlays.get(ui);
-  return env ? noticeDialog(env, opts) : ui.confirm(opts).then(() => undefined);
+  if (env) return noticeDialog(env, opts);
+  const body = typeof opts.body === 'string' ? opts.body : opts.body?.textContent ?? undefined;
+  return ui.confirm({ title: opts.title, body }).then(() => undefined);
 }
 
 export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
@@ -67,7 +71,7 @@ export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
     return liveToast ?? noopDisposable;
   };
 
-  const ui: WebUi = {
+  const ui: WebUi & { icon(name: ConsoleIconName, cls?: string): SVGSVGElement } = {
     h: (tag, cls, text) => h(doc, tag, cls, text),
     esc,
     sheet: (opts) => sheet(doc, opts),
@@ -75,6 +79,7 @@ export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
     rowbar: () => rowbar(doc),
     section: (title, description) => section(doc, title, description),
     actions: () => actions(doc),
+    icon: (name, cls) => icon(doc, name, cls),
     button: (label, opts) => button(doc, signal, label, opts),
     copyButton: (text, opts) => copyButton(env, (anchor, message) => {
       if (!signal.aborted) (copyProblem ??= actionProblem(ui, doc, signal))(anchor, message);
@@ -100,7 +105,7 @@ export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
     confirm: (opts) => confirm(env, opts),
     drawer: (title, body) => drawer(env, title, body),
     dialog: (opts) => dialog(env, opts),
-    lightbox: (src, alt) => lightbox(env, src, alt),
+    lightbox: (src, alt = '') => openLightbox(doc, [{ src, alt }], 0, signal),
     busy: (title, text) => busy(env, title, text),
     disable: (...els) => disable(els),
     fmt: consoleFormat,
@@ -110,4 +115,4 @@ export function createConsoleUi(deps: ConsoleUiDeps): WebUi {
   return ui;
 }
 
-export { shouldStick } from './log.ts';
+export { shouldStick } from './stay-bottom.ts';

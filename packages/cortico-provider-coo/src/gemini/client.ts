@@ -17,7 +17,6 @@ export interface GeminiProviderOptions {
   baseUrl: string;
   apiKey?: string;
   media?: CompatMediaOptions;
-  keepThinking?: () => boolean;
   log?: Logger;
 }
 
@@ -41,7 +40,7 @@ export class GeminiProvider extends OpenAIHttpClient {
   }
 
   protected override buildResponseBody(request: Request, options: GenerateOptions): Record<string, unknown> {
-    return geminiRequest(request, options, { media: this.opts.media, keepThinking: this.opts.keepThinking });
+    return geminiRequest(request, options, { media: this.opts.media });
   }
 
   /** The body is built whole in `buildResponseBody`. */

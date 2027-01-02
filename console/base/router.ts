@@ -172,6 +172,8 @@ export class Router {
       return;
     }
 
+    // 问的时候地址可能又变了(变更会被拨回)：答应离开，去的是当初那个地址
+    const wanted = parseHash(win.location.hash);
     const block = this.firstBlock();
     if (block) {
       this.confirming = true;
@@ -189,7 +191,8 @@ export class Router {
       }
       // 用户确认离开：拦截器归它自己的面板所有，unmount 时会解除,这里不动它。
     }
-    this.current = parseHash(win.location.hash);
+    this.current = wanted;
+    this.revertTo(wanted.raw);
     this.emit();
   }
 

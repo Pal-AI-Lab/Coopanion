@@ -13,7 +13,7 @@ module.exports = {
   trayQuit: 'Salir',
 
   coreFailed: (times, code, logFile) => `El Core se cerró ${times} veces en 5 minutos (código de salida ${code}) y ya no se reinicia. Si la app se acaba de actualizar, elige «Salir» en el menú de la bandeja y vuelve a abrir Coopanion. Registro: ${logFile}`,
-  coreIncomplete: (url, logFile) => `Faltan archivos de Coopanion, así que el Core no puede iniciarse. Descarga el instalador completo desde ${url} e instálalo en la misma carpeta; la configuración, las API Keys, los prompts y la memoria se conservan. Registro: ${logFile}`,
+  coreIncomplete: (url, logFile) => `Faltan archivos de Coopanion, así que el Core no puede iniciarse. Descarga el instalador completo desde ${url} e instálalo en la misma carpeta. La configuración, las API Keys, los prompts y la memoria se conservan. Registro: ${logFile}`,
   coreRestarting: (code) => `El Core se cerró de forma inesperada (código de salida ${code}); se reinicia en 3 segundos`,
   petFailed: (times, code, logFile) => `La mascota de escritorio se cerró ${times} veces en 5 minutos (código de salida ${code}) y ya no se reinicia. Vuelve a abrir Coopanion para iniciarla. Registro: ${logFile}`,
   petRestarting: (code) => `La mascota de escritorio se cerró de forma inesperada (código de salida ${code}); se reinicia en 3 segundos`,

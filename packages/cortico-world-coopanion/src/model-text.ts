@@ -78,6 +78,7 @@ const zh = {
   reasonUnknown: '原因不明',
   figureNow: (body: string) => `[figure] 你现在的样子:${body}。`,
   figureNote: (note: string) => `[figure] ${note}`,
+  figureNotOn: (name: string) => `${name}还没有换上。`,
   lookNow: (body: string) => `你现在的样子:${body}。`,
   /** The body as the prompt and the figure events describe it: name, looks, picked options. */
   body: (name: string, about: string, picks: string[]) => `${name},${about}${picks.length ? `(${picks.join(',')})` : ''}`,
@@ -186,7 +187,7 @@ const zh = {
   /** `pet_set`'s items, named for the bot with the parameter each is. */
   settingNames: {
     figure: '形象(figure)', scheme: '打扮(scheme)', roam: '走动(roam)', snoreSeconds: '呼噜时长(snoreSeconds)', sound: '音效(sound)',
-    scale: '大小(scale)', bubbleSize: '气泡尺寸(bubbleSize)', fontSize: '字体尺寸(fontSize)', theme: '黑白模式(theme)', hoverButtons: '悬停按钮(hoverButtons)', user: '对对方的称呼(user)',
+    scale: '大小(scale)', bubbleSize: '气泡尺寸(bubbleSize)', fontSize: '字体尺寸(fontSize)', theme: '深浅模式(theme)', hoverButtons: '悬停按钮(hoverButtons)', user: '对对方的称呼(user)',
   } as Record<SelfKey, string>,
   /** `{{pet.self}}`: the items that change at once and the ones asked first. */
   selfTiers: (user: string, direct: string[], asked: string[]) => (!asked.length ? '现在这些都直接生效。'
@@ -232,6 +233,7 @@ const en: typeof zh = {
   reasonUnknown: 'reason unknown',
   figureNow: (body) => `[figure] You now look like this: ${body}.`,
   figureNote: (note) => `[figure] ${note}`,
+  figureNotOn: (name) => `${name} is not on screen yet.`,
   lookNow: (body) => `You now look like this: ${body}.`,
   body: (name, about, picks) => `${name}, ${about}${picks.length ? ` (${picks.join(', ')})` : ''}`,
   pick: (axis, option) => `${axis}: ${option}`,
@@ -332,7 +334,7 @@ const en: typeof zh = {
   off: 'off',
   settingNames: {
     figure: 'figure', scheme: 'dress (scheme)', roam: 'walking (roam)', snoreSeconds: 'snoring time (snoreSeconds)', sound: 'sound effects (sound)',
-    scale: 'size (scale)', bubbleSize: 'bubble size (bubbleSize)', fontSize: 'text size (fontSize)', theme: 'night or day look (theme)', hoverButtons: 'hover buttons (hoverButtons)', user: 'what you call them (user)',
+    scale: 'size (scale)', bubbleSize: 'bubble size (bubbleSize)', fontSize: 'text size (fontSize)', theme: 'dark or light mode (theme)', hoverButtons: 'hover buttons (hoverButtons)', user: 'what you call them (user)',
   },
   selfTiers: (user, direct, asked) => (!asked.length ? 'Right now all of these take effect at once.'
     : !direct.length ? `Right now all of these are first asked of ${user} in a bubble.`

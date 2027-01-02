@@ -117,21 +117,21 @@ describe('the introduction asks who Coo is', () => {
   }, 10_000);
 });
 
-describe('the introduction goes back a step', () => {
+describe('the introduction goes back and forward', () => {
   it('shows the step answered before as it was answered, and keeps and counts what is answered last', async () => {
     const S = companionText('zh').guide;
     const { run, shown, chosen, dressed, tracked } = setup('zh', [
       { index: LANGUAGES.indexOf('zh') }, { index: 0 }, { text: '小明' }, { done: true }, { index: 0 }, { done: true },
       // back from the persona cards to the source, past the line after it; another source, then a persona
-      { back: true }, { index: 5 }, { done: true }, { index: PERSONAS.indexOf('winter') },
+      { move: -1 }, { index: 5 }, { done: true }, { index: PERSONAS.indexOf('winter') },
       // back from how lively to the persona cards, and another persona
-      { back: true }, { index: PERSONAS.indexOf('heart') },
+      { move: -1 }, { index: PERSONAS.indexOf('heart') },
     ]);
     await run;
-    expect(shown[0]!.back).toBeUndefined();
+    expect(shown[0]!.nav!.back.go).toBe(false);
     const sources = shown.filter((d) => d.text === S.askSource);
     expect(sources).toHaveLength(2);
-    expect(sources[1]!.back).toBe(S.back);
+    expect(sources[1]!.nav!.back).toEqual({ label: S.back, go: true });
     expect(sources[1]!.input?.kind === 'buttons' && sources[1]!.input.options.map((o) => !!o.primary)).toEqual(S.sources.map((_, i) => i === 0));
     const personas = shown.filter((d) => d.text === S.askPersona);
     expect(personas).toHaveLength(3);
@@ -140,6 +140,42 @@ describe('the introduction goes back a step', () => {
     expect(dressed).toEqual([{ figure: 'coo', palette: 'winter' }, { figure: 'coo', palette: 'heart' }]);
     expect(tracked.filter(([type]) => type === 'source' || type === 'persona'))
       .toEqual([['source', { answer: S.sources[5]![1] }], ['persona', { id: 'heart' }]]);
+  }, 10_000);
+
+  it('goes to a step reached by its dot, and forward again past what was answered without answering it again', async () => {
+    const S = companionText('zh').guide;
+    const { run, shown, chosen, saved } = setup('zh', [
+      { index: LANGUAGES.indexOf('zh') }, { index: 0 }, { text: '小明' }, { done: true }, { index: 0 }, { done: true }, { index: PERSONAS.indexOf('winter') },
+      // how lively: back to the first dot, then forward over every page to here
+      { goto: 0 }, { move: 1 }, { move: 1 }, { move: 1 }, { move: 1 }, { move: 1 },
+      // the line after an answer: back to its question, then past the line
+      { index: 2 }, { move: -1 }, { index: 2 }, { move: 1 },
+    ]);
+    await run;
+    const go = (d: PetDialog) => ({ dots: d.nav!.stops.map((s, i) => (s.go ? i : -1)).filter((i) => i >= 0), back: d.nav!.back.go, forward: d.nav!.forward.go });
+    const roam = shown.findIndex((d) => d.text === S.askRoam);
+    // as far as it was reached and no further
+    expect(go(shown[roam]!)).toEqual({ dots: [0, 1, 2], back: true, forward: false });
+    expect(go(shown[roam + 1]!)).toEqual({ dots: [1, 2, 3], back: false, forward: true });
+    expect(shown.slice(roam + 1).map((d) => d.text)).toEqual([
+      shown[0]!.text, S.hello, S.askName, S.askSource, S.askPersona, S.askRoam,
+      S.roamDone, S.askRoam, S.roamDone, S.askWake, S.closed,
+    ]);
+    const nameAgain = shown[roam + 3]!;
+    expect(nameAgain.input?.kind === 'text' && nameAgain.input.value).toBe('小明');
+    expect(chosen.persona).toBe('winter');
+    expect(saved.filter((b) => b.values?.['worlds.desktop-pet.user'])).toHaveLength(1);
+  }, 10_000);
+
+  it('goes from the language page straight to a later step by its dot', async () => {
+    const S = companionText('zh').guide;
+    const { run, shown } = setup('zh', [
+      { index: LANGUAGES.indexOf('zh') }, { index: 0 }, { text: '小明' }, { done: true }, { index: 0 }, { done: true }, { index: PERSONAS.indexOf('winter') },
+      { goto: 0 }, { goto: 3 },
+    ]);
+    await run;
+    const roam = shown.findIndex((d) => d.text === S.askRoam);
+    expect(shown.slice(roam + 1).map((d) => d.text)).toEqual([shown[0]!.text, S.askRoam, S.closed]);
   }, 10_000);
 });
 
@@ -156,7 +192,9 @@ describe('the introduction in a Cortico of the person\'s own', () => {
     await run;
     expect(shown.map((d) => d.text)).toEqual(expect.arrayContaining([S.noService, S.keySkipped, S.persona, S.finishMenu]));
     expect(shown.map((d) => d.text)).not.toContain(S.askSource);
-    expect(shown.at(-1)!.text).toBe(S.finishMenu);
+    const last = shown.at(-1)!;
+    expect(last.text).toBe(S.finishMenu);
+    expect(last.input?.kind === 'buttons' && last.input.link).toEqual({ label: S.manualLink, url: 'https://coo.palailab.org/guide/' });
     expect(opened).toEqual(['#/home', '#/dress']);
     expect(posted.filter((path) => path.startsWith('/api/providers'))).toEqual([]);
   }, 10_000);

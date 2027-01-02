@@ -17,8 +17,8 @@
     "ru": "DeepSeek-тян"
   },
   "about": {
-    "zh": "一个 Q 版鲸鱼娘,二头身,侧身朝右站;蓝色长发、头顶一根呆毛,头两侧各一只鲸鱼鳍,身后一条鲸鱼尾巴;服装是括号里选的那套:女仆装是女仆裙和印着配色对应厂商标志的围裙,冬装是戴鲸鱼兜帽、围条纹围巾的斗篷,店员装是扎单马尾、戴红色遮阳帽和耳麦、穿条纹衬衫和红裙的快餐店员制服",
-    "en": "a chibi whale girl, two heads tall, standing three-quarters on facing right; long blue hair with an ahoge, a whale fin on each side of the head, and a whale tail behind; she wears the outfit picked in brackets: the maid dress is a maid dress with an apron printed with the logo of the colour scheme's vendor, the winter outfit a cape with a whale hood and a striped scarf, and the crew uniform a fast-food crew uniform with a single ponytail, a red visor and headset, a striped shirt and a red skirt"
+    "zh": "一个 Q 版鲸鱼娘,二头身,侧身朝右站;蓝色长发、头顶一根呆毛,头两侧各一只鲸鱼鳍,身后一条鲸鱼尾巴;服装是括号里选的那套:女仆装是女仆裙和印着配色对应厂商标志的围裙,冬装是戴鲸鱼兜帽、围条纹围巾的斗篷,店员装是扎单马尾、戴红色遮阳帽和耳麦、穿条纹衬衫和红裙的快餐店员制服,圣诞装是戴鲸鱼兜帽的圣诞斗篷,兜帽上一对小鹿角,领口挂铃铛,围条纹围巾,颜色跟着配色变(红、松绿、冰蓝、姜饼棕、粉或深蓝),圣诞装·红鼻子再加一颗驯鹿的红鼻子",
+    "en": "a chibi whale girl, two heads tall, standing three-quarters on facing right; long blue hair with an ahoge, a whale fin on each side of the head, and a whale tail behind; she wears the outfit picked in brackets: the maid dress is a maid dress with an apron printed with the logo of the colour scheme's vendor, the winter outfit a cape with a whale hood and a striped scarf, the crew uniform a fast-food crew uniform with a single ponytail, a red visor and headset, a striped shirt and a red skirt, and the Christmas outfit a Christmas cape with a whale hood, small antlers, a bell at the collar and a striped scarf, its colours following the colour scheme (red, pine green, ice blue, gingerbread brown, pink or midnight blue); the Christmas outfit with a red nose adds a reindeer's red nose"
   },
   "author": "Pal-AI-Lab",
   "credits": [
@@ -192,6 +192,40 @@
             "pt-BR": "Uniforme de atendente",
             "it": "Divisa da commessa",
             "ru": "Форма сотрудницы"
+          }
+        },
+        {
+          "id": "xmas",
+          "thumb": "thumbs/xmas.png",
+          "name": {
+            "zh": "圣诞装",
+            "zh-Hant": "聖誕裝",
+            "en": "Christmas outfit",
+            "ja": "クリスマス衣装",
+            "ko": "크리스마스 의상",
+            "fr": "Tenue de Noël",
+            "de": "Weihnachtsoutfit",
+            "es-419": "Atuendo navideño",
+            "pt-BR": "Roupa de Natal",
+            "it": "Abito natalizio",
+            "ru": "Рождественский наряд"
+          }
+        },
+        {
+          "id": "xmasnose",
+          "thumb": "thumbs/xmasnose.png",
+          "name": {
+            "zh": "圣诞装·红鼻子",
+            "zh-Hant": "聖誕裝·紅鼻子",
+            "en": "Christmas outfit, red nose",
+            "ja": "クリスマス衣装・赤鼻",
+            "ko": "크리스마스 의상 · 빨간 코",
+            "fr": "Tenue de Noël, nez rouge",
+            "de": "Weihnachtsoutfit, rote Nase",
+            "es-419": "Atuendo navideño, nariz roja",
+            "pt-BR": "Roupa de Natal, nariz vermelho",
+            "it": "Abito natalizio, naso rosso",
+            "ru": "Рождественский наряд, красный нос"
           }
         }
       ]

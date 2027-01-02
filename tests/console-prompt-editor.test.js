@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { undo, redo } from '@codemirror/commands';
 import { startCompletion, currentCompletions } from '@codemirror/autocomplete';
-import { createPrefixEditor, positionInfo } from '../console/advanced/features/prompts/editor.ts';
+import { createPrefixEditor, positionInfo, references } from '../console/advanced/features/prompts/editor.ts';
 import { S } from '../console/advanced/features/prompts/strings.ts';
 
 const mounted = [];
@@ -75,6 +75,11 @@ describe('continuous prompt document', () => {
     expect(editor.canUndo()).toBe(false);
     editor.redo();
     expect(editor.view.state.doc.toString()).toBe('files.md\nnotes.md\nIdentity!');
+  });
+
+  it('takes a variable name with a dash in it as one name', () => {
+    expect(references('{{worlds.chat-room.name}} {{ user-name | you }}').map(({ name, fallback }) => [name, fallback]))
+      .toEqual([['worlds.chat-room.name', undefined], ['user-name', 'you']]);
   });
 
   it('inserts a reference token, removes it as a whole and undoes while its section is folded', () => {
@@ -167,17 +172,12 @@ describe('continuous prompt document', () => {
     expect(editor.view.state.doc.toString()).toBe(edited);
   });
 
-  it('shows the save state at the end of the caret line', () => {
+  it('draws no save state in the text', () => {
     const { editor } = mount([{ title: 'CONSTITUTION', sourceKey: 'constitution', tone: 'persona', text: 'Identity\nVoice' }]);
-    const hints = () => [...editor.view.dom.querySelectorAll('.cm-line')].map((line) => line.dataset.saveHint);
-    expect(hints()).toEqual([undefined, undefined]);
     editor.view.dispatch({ changes: { from: 14, insert: '!' }, selection: { anchor: 15 } });
-    expect(hints()).toEqual([undefined, S.saveHintDirty]);
-    editor.setSaveState('saved');
-    expect(hints()).toEqual([undefined, S.saved]);
-    // "saved" stays on the line it was saved at
-    editor.view.dispatch({ selection: { anchor: 0 } });
-    expect(hints()).toEqual([undefined, undefined]);
+    const lines = [...editor.view.dom.querySelectorAll('.cm-line')];
+    expect(lines.map((line) => line.textContent)).toEqual(['Identity', 'Voice!']);
+    expect(lines.filter((line) => 'saveHint' in line.dataset || /\bcm-save-/.test(line.className))).toEqual([]);
   });
 });
 

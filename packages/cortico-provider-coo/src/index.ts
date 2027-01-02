@@ -180,7 +180,7 @@ export const cooModule = (plan: ChatGPTPlan = chatgptPlan()) => ({
       models.map((model) => (stated(model.id) ? { ...model, contextWindow: stated(model.id) } : model));
 
     if (protocol === 'anthropic') {
-      const client = new ClaudeProvider({ baseUrl: entry.baseUrl, apiKey, keepThinking: host.keepThinking, log: host.log, media });
+      const client = new ClaudeProvider({ baseUrl: entry.baseUrl, apiKey, log: host.log, media });
       const windows = new Map<string, number | undefined>();
       return {
         ...withFallback(client), compatibilityKey,
@@ -202,7 +202,7 @@ export const cooModule = (plan: ChatGPTPlan = chatgptPlan()) => ({
     if (protocol === 'gemini') {
       const windows = new Map<string, number | undefined>();
       return {
-        ...withFallback(new GeminiProvider({ baseUrl: entry.baseUrl, apiKey, media, keepThinking: host.keepThinking, log: host.log })),
+        ...withFallback(new GeminiProvider({ baseUrl: entry.baseUrl, apiKey, media, log: host.log })),
         compatibilityKey,
         contextWindow: (model) => stated(model) ?? windows.get(model),
         listModels: async () => {
@@ -220,7 +220,7 @@ export const cooModule = (plan: ChatGPTPlan = chatgptPlan()) => ({
       contextWindow: (model) => stated(model) ?? catalog.contextWindow(model),
       compatibilityKey,
       ...withFallback(protocol === 'chat'
-        ? new VendorChat({ baseUrl: entry.baseUrl, apiKey, media, keepThinking: host.keepThinking, log: host.log, effort, syntheticReasoning: vendor?.syntheticReasoning })
+        ? new VendorChat({ baseUrl: entry.baseUrl, apiKey, media, log: host.log, effort, syntheticReasoning: vendor?.syntheticReasoning })
         : new VendorResponses({
           baseUrl: entry.baseUrl,
           apiKey,

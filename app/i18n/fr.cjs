@@ -13,7 +13,7 @@ module.exports = {
   trayQuit: 'Quitter',
 
   coreFailed: (times, code, logFile) => `Le Core s'est arrêté ${times} fois en 5 minutes (code de sortie ${code}) et n'est plus redémarré. Si l'application vient d'être mise à jour, choisissez « Quitter » dans le menu de la barre d'état, puis rouvrez Coopanion. Journal : ${logFile}`,
-  coreIncomplete: (url, logFile) => `Des fichiers de Coopanion manquent : le Core ne peut pas démarrer. Téléchargez le programme d'installation complet depuis ${url} et installez-le dans le même dossier ; les paramètres, API Keys, prompts et la mémoire sont conservés. Journal : ${logFile}`,
+  coreIncomplete: (url, logFile) => `Des fichiers de Coopanion manquent : le Core ne peut pas démarrer. Téléchargez le programme d'installation complet depuis ${url} et installez-le dans le même dossier. Les paramètres, API Keys, prompts et la mémoire sont conservés. Journal : ${logFile}`,
   coreRestarting: (code) => `Le Core s'est arrêté de façon inattendue (code de sortie ${code}) ; redémarrage dans 3 secondes`,
   petFailed: (times, code, logFile) => `Le compagnon de bureau s'est arrêté ${times} fois en 5 minutes (code de sortie ${code}) et n'est plus redémarré. Rouvrez Coopanion pour le relancer. Journal : ${logFile}`,
   petRestarting: (code) => `Le compagnon de bureau s'est arrêté de façon inattendue (code de sortie ${code}) ; redémarrage dans 3 secondes`,

@@ -17,6 +17,20 @@ describe('the text table of a language', () => {
       expect(coerceGroupValues(group, { [key]: false }, language)).toEqual({ values: { [key]: false } });
     }
   });
+  it('names every value a config setting offers, in every language, with each section in one piece', () => {
+    for (const language of LANGUAGES) {
+      for (const { id, schema } of desktopPetConfigGroups(language)) {
+        const sections: string[] = [];
+        for (const [path, prop] of Object.entries(schema.properties)) {
+          for (const value of prop['x-multiple']?.values ?? prop['x-suggestions'] ?? prop.enum ?? []) expect(prop['x-labels']?.[value], `${language} ${path} ${value}`).toBeTruthy();
+          const section = prop['x-section'] ?? '';
+          if (sections.at(-1) !== section) sections.push(section);
+        }
+        expect(new Set(sections).size, `${language} ${id}: ${sections.join(', ')}`).toBe(sections.length);
+        expect(sections[0], `${language} ${id}`).toBe('');
+      }
+    }
+  });
   it('is the one Cortico\'s pick gives, for every language', () => {
     for (const language of LANGUAGES) expect(petText(language), language).toEqual(pick(language, PET_TEXT));
   });

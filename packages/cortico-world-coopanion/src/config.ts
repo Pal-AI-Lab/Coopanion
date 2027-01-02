@@ -3,9 +3,21 @@ import type { ConfigGroup } from 'cortico/core/config-schema.ts';
 import type { Language } from 'cortico/core/language.ts';
 import type { WorldSection } from 'cortico/world.ts';
 import type { SegmentConfig } from './asr/segmenter.ts';
+import { SENSEVOICE_CODES, WHISPER_CODES } from './asr/sherpa.ts';
 import { DEFAULT_HOTKEY, DEFAULT_THROUGH_PAUSE_KEY, DEFAULT_TYPE_KEY } from './asr/hotkey.ts';
-import { capFor, petText } from './i18n/index.ts';
+import { petText } from './i18n/index.ts';
 import { CUA_DEFAULTS, cuaConfigGroup, type CuaConfig } from './cua/config.ts';
+
+// TODO: remove once the Cortico this is built with declares these itself (its docs/configuration.md); an older one shows
+// the values without names, the buttons and the language as text boxes and no headings.
+declare module 'cortico/core/config-schema.ts' {
+  interface ConfigProperty {
+    'x-labels'?: Record<string, string>;
+    'x-multiple'?: { values: string[]; max?: number };
+    'x-suggestions'?: string[];
+    'x-section'?: string;
+  }
+}
 
 export const DESKTOP_PET_ID = 'desktop-pet';
 
@@ -42,7 +54,12 @@ export interface PetSkin {
   side: string;
   glasses: string;
   neck: string;
+  /** Per accessory slot: `body`, `eye`, a colour's id or `#rrggbb` (web/coo/coo.js). */
   colors: Record<string, { main: string; acc: string }>;
+  /** Coo's body: `palette`, a colour's id or `#rrggbb`. */
+  body?: string;
+  /** The size of Coo's head piece, .5 to 2. */
+  headScale?: number;
 }
 
 /** A look the person saved on the dressing page, to switch back to from there or from the look wheel over the pet. */
@@ -280,7 +297,7 @@ export interface DesktopPetConfigSection extends WorldSection {
     serviceEnabled: boolean;
     /** Empty: by the app language (`asrEngineFor`). Earlier versions wrote `auto` here, which reads as empty. */
     engine: AsrEngine | '';
-    /** An ISO 639-1 code or `auto`; empty follows the app language. FunASR and Whisper read a code they do not take as `auto`. */
+    /** A language code or `auto`; empty follows the app language. FunASR and Whisper read a code they do not take as `auto`; the transcription service gets any as it is. */
     language: string;
     /** CPU threads for one FunASR or Whisper decode; 0 = two. */
     threads: number;
@@ -365,7 +382,7 @@ export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
   selfAdjust: 'default',
   selfAdjustCustom: { ...SELF_DEFAULT },
   skin: {
-    figure: 'coo', scheme: 'deepseek', palette: 'mint', head: 'none', side: 'none', glasses: 'none', neck: 'none',
+    figure: 'coo', scheme: 'deepseek', palette: 'mint', head: 'none', side: 'none', glasses: 'none', neck: 'none', body: 'palette', headScale: 1,
     colors: { head: { main: 'body', acc: 'eye' }, side: { main: 'eye', acc: 'eye' }, glasses: { main: 'body', acc: 'eye' }, neck: { main: 'eye', acc: 'eye' } },
   },
   looks: [],
@@ -391,10 +408,26 @@ export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
 
 const K = `worlds.${DESKTOP_PET_ID}`;
 
+/**
+ * The choices of `asr.language` and their names in `language`: the app's language, the model's own detection, then the
+ * languages FunASR hears and the rest by name. Any other code can be typed.
+ */
+function asrLanguages(language: Language, app: string, model: string): { 'x-suggestions': string[]; 'x-labels': Record<string, string> } {
+  const names = new Intl.DisplayNames([language], { type: 'language' });
+  const name = (code: string): string => {
+    const said = names.of(code) ?? code;
+    return said.charAt(0).toLocaleUpperCase(language) + said.slice(1);
+  };
+  const heard = [...SENSEVOICE_CODES];
+  const rest = [...WHISPER_CODES].filter((code) => !SENSEVOICE_CODES.has(code)).sort((a, b) => name(a).localeCompare(name(b), language));
+  const codes = [...heard, ...rest];
+  return { 'x-suggestions': ['', 'auto', ...codes], 'x-labels': { '': app, auto: model, ...Object.fromEntries(codes.map((code) => [code, name(code)])) } };
+}
+
 /** The console's config groups: the pet's own, its sounds and voice input, titled in `language` (the console's). */
 export function desktopPetConfigGroups(language: Language = 'zh'): ConfigGroup[] {
-  const c = petText(language).config;
-  const userMax = capFor(USER_MAX, language);
+  const { config: c, panel: p } = petText(language);
+  const { sections: s, options: o } = c;
   const pet: ConfigGroup = {
     id: `world:${DESKTOP_PET_ID}`,
     owner: `world:${DESKTOP_PET_ID}`,
@@ -402,41 +435,41 @@ export function desktopPetConfigGroups(language: Language = 'zh'): ConfigGroup[]
       type: 'object',
       title: c.group,
       properties: {
-        [`${K}.user`]: { type: 'string', title: c.user.title, description: c.user.description(userMax), 'x-hot': true },
-        [`${K}.roam`]: { type: 'string', title: c.roam.title, enum: ['free', 'calm', 'off'], description: c.roam.description, 'x-hot': true },
-        [`${K}.theme`]: { type: 'string', title: c.theme.title, enum: ['dark', 'light'], description: c.theme.description, 'x-hot': true },
-        [`${K}.rememberPosition`]: { type: 'boolean', title: c.rememberPosition.title, description: c.rememberPosition.description, 'x-hot': true },
-        [`${K}.hoverButtons`]: { type: 'string', title: c.hoverButtons.title, description: c.hoverButtons.description(MAX_HOVER_BUTTONS, PET_ACTIONS.join(', ')), 'x-hot': true },
-        [`${K}.doubleClickChat`]: { type: 'boolean', title: c.doubleClickChat.title, description: c.doubleClickChat.description, 'x-hot': true },
-        [`${K}.statusBubble`]: { type: 'boolean', title: c.statusBubble.title, description: c.statusBubble.description, 'x-hot': true },
-        [`${K}.saidBubbles`]: { type: 'boolean', title: c.saidBubbles.title, description: c.saidBubbles.description, 'x-hot': true },
-        [`${K}.saidBubbleHoldSec`]: { type: 'integer', title: c.saidBubbleHoldSec.title, description: c.saidBubbleHoldSec.description, minimum: 0, maximum: BUBBLE_HOLD_MAX, 'x-hot': true },
-        [`${K}.selfAdjust`]: { type: 'string', title: c.selfAdjust.title, enum: [...SELF_ADJUST], description: c.selfAdjust.description, 'x-hot': true },
-        [`${K}.window.enabled`]: { type: 'boolean', title: c.windowEnabled.title, 'x-hot': false },
-        [`${K}.window.scale`]: { type: 'number', title: c.scale.title, minimum: SCALE_MIN, maximum: SCALE_MAX, multipleOf: .05, 'x-hot': true },
-        [`${K}.window.bubbleSize`]: { type: 'number', title: c.bubbleSize.title, description: c.bubbleSize.description, minimum: BUBBLE_SIZE_MIN, maximum: BUBBLE_SIZE_MAX, multipleOf: .05, 'x-hot': true },
-        [`${K}.window.fontSize`]: { type: 'number', title: c.fontSize.title, description: c.fontSize.description, minimum: BUBBLE_SIZE_MIN, maximum: BUBBLE_SIZE_MAX, multipleOf: .05, 'x-hot': true },
-        [`${K}.window.bubbleSpeed`]: { type: 'number', title: c.bubbleSpeed.title, description: c.bubbleSpeed.description, minimum: BUBBLE_SPEED_MIN, maximum: BUBBLE_SPEED_MAX, multipleOf: .05, 'x-hot': true },
-        [`${K}.window.sayBubbleHoldSec`]: { type: 'integer', title: c.sayBubbleHoldSec.title, description: c.sayBubbleHoldSec.description, minimum: 0, maximum: BUBBLE_HOLD_MAX, 'x-hot': true },
-        [`${K}.window.glow`]: { type: 'number', title: c.glow.title, description: c.glow.description, minimum: 0, maximum: GLOW_MAX, multipleOf: 1, 'x-hot': true },
-        [`${K}.window.frameRate`]: { type: 'integer', title: c.frameRate.title, minimum: 0, description: c.frameRate.description, 'x-hot': true },
-        [`${K}.window.lockFrameRate`]: { type: 'boolean', title: c.lockFrameRate.title, description: c.lockFrameRate.description, 'x-hot': true },
-        [`${K}.window.motion`]: { type: 'string', title: c.motion.title, enum: [...MOTION_CHOICES], description: c.motion.description, 'x-hot': true },
-        [`${K}.window.fade`]: { type: 'integer', title: c.fade.title, description: c.fade.description, minimum: 0, maximum: FADE_MAX, multipleOf: FADE_STEP, 'x-suffix': '%', 'x-hot': true },
+        [`${K}.user`]: { type: 'string', title: c.user.title, 'x-hot': true },
+        [`${K}.roam`]: { type: 'string', title: c.roam.title, enum: ['free', 'calm', 'off'], 'x-hot': true, 'x-labels': o.roam },
+        [`${K}.touch.enabled`]: { type: 'boolean', title: c.touchEnabled.title, 'x-hot': true },
+        [`${K}.touch.wakeOn`]: { type: 'string', title: c.touchWakeOn.title, enum: ['none', 'poke', 'all', 'custom'], description: c.touchWakeOn.description, 'x-hot': true, 'x-labels': o.wakeOn },
+        [`${K}.selfAdjust`]: { type: 'string', title: c.selfAdjust.title, enum: [...SELF_ADJUST], description: c.selfAdjust.description, 'x-hot': true, 'x-labels': o.selfAdjust },
+        [`${K}.hoverButtons`]: { type: 'string', title: c.hoverButtons.title, description: c.hoverButtons.description(MAX_HOVER_BUTTONS), 'x-hot': true, 'x-multiple': { values: [...PET_ACTIONS], max: MAX_HOVER_BUTTONS }, 'x-labels': petText(language).consent.actions },
+        [`${K}.doubleClickChat`]: { type: 'boolean', title: c.doubleClickChat.title, 'x-hot': true },
+        [`${K}.window.bubbleSize`]: { type: 'number', title: c.bubbleSize.title, minimum: BUBBLE_SIZE_MIN, maximum: BUBBLE_SIZE_MAX, multipleOf: .05, 'x-hot': true, 'x-scale': .01, 'x-suffix': '%', 'x-section': s.bubbles },
+        [`${K}.window.fontSize`]: { type: 'number', title: c.fontSize.title, minimum: BUBBLE_SIZE_MIN, maximum: BUBBLE_SIZE_MAX, multipleOf: .05, 'x-hot': true, 'x-scale': .01, 'x-suffix': '%', 'x-section': s.bubbles },
+        [`${K}.window.bubbleSpeed`]: { type: 'number', title: c.bubbleSpeed.title, minimum: BUBBLE_SPEED_MIN, maximum: BUBBLE_SPEED_MAX, multipleOf: .05, 'x-hot': true, 'x-scale': .01, 'x-suffix': '%', 'x-section': s.bubbles },
+        [`${K}.window.sayBubbleHoldSec`]: { type: 'integer', title: c.sayBubbleHoldSec.title, description: c.sayBubbleHoldSec.description, minimum: 0, maximum: BUBBLE_HOLD_MAX, 'x-hot': true, 'x-suffix': c.snoreSeconds.suffix, 'x-section': s.bubbles },
+        [`${K}.statusBubble`]: { type: 'boolean', title: c.statusBubble.title, 'x-hot': true, 'x-section': s.bubbles },
+        [`${K}.saidBubbles`]: { type: 'boolean', title: c.saidBubbles.title, 'x-hot': true, 'x-section': s.bubbles },
+        [`${K}.saidBubbleHoldSec`]: { type: 'integer', title: c.saidBubbleHoldSec.title, description: c.saidBubbleHoldSec.description, minimum: 0, maximum: BUBBLE_HOLD_MAX, 'x-hot': true, 'x-suffix': c.snoreSeconds.suffix, 'x-section': s.bubbles },
+        [`${K}.theme`]: { type: 'string', title: c.theme.title, enum: ['dark', 'light'], 'x-hot': true, 'x-labels': o.theme, 'x-section': s.display },
+        [`${K}.window.scale`]: { type: 'number', title: c.scale.title, minimum: SCALE_MIN, maximum: SCALE_MAX, multipleOf: .05, 'x-hot': true, 'x-scale': .01, 'x-suffix': '%', 'x-section': s.display },
+        [`${K}.window.glow`]: { type: 'number', title: c.glow.title, description: c.glow.description, minimum: 0, maximum: GLOW_MAX, multipleOf: 1, 'x-suffix': 'px', 'x-hot': true, 'x-section': s.display },
+        [`${K}.window.fade`]: { type: 'integer', title: c.fade.title, description: c.fade.description, minimum: 0, maximum: FADE_MAX, multipleOf: FADE_STEP, 'x-suffix': '%', 'x-hot': true, 'x-section': s.display },
+        [`${K}.window.frameRate`]: { type: 'integer', title: c.frameRate.title, minimum: 0, description: c.frameRate.description, 'x-suffix': 'FPS', 'x-hot': true, 'x-section': s.display },
+        [`${K}.window.lockFrameRate`]: { type: 'boolean', title: c.lockFrameRate.title, 'x-hot': true, 'x-section': s.display },
+        [`${K}.window.motion`]: { type: 'string', title: c.motion.title, enum: [...MOTION_CHOICES], 'x-hot': true, 'x-labels': o.motion, 'x-section': s.display },
+        [`${K}.rememberPosition`]: { type: 'boolean', title: c.rememberPosition.title, 'x-hot': true, 'x-section': s.display },
         // only the window process on Windows can tell another program is full screen (host/electron-main.cjs `fullscreen`), reaches over the taskbar (`coverArea`) and is left out of captures; unregistered, the 「习惯」 page hides them too
         ...(process.platform === 'win32' ? {
-          [`${K}.window.hideWhenFullscreen`]: { type: 'boolean', title: c.hideWhenFullscreen.title, description: c.hideWhenFullscreen.description, 'x-hot': true },
-          [`${K}.window.passWhenFullscreen`]: { type: 'boolean', title: c.passWhenFullscreen.title, description: c.passWhenFullscreen.description, 'x-hot': true },
-          [`${K}.window.fadeWhenFullscreen`]: { type: 'boolean', title: c.fadeWhenFullscreen.title, description: c.fadeWhenFullscreen.description, 'x-hot': true },
-          [`${K}.window.fullscreenFade`]: { type: 'integer', title: c.fullscreenFade.title, minimum: 0, maximum: FADE_MAX, multipleOf: FADE_STEP, 'x-suffix': '%', 'x-hot': true },
-          [`${K}.window.overTaskbar`]: { type: 'boolean', title: c.overTaskbar.title, description: c.overTaskbar.description, 'x-hot': true },
-          [`${K}.window.hideFromCapture`]: { type: 'boolean', title: c.hideFromCapture.title, description: c.hideFromCapture.description, 'x-hot': true },
+          [`${K}.window.overTaskbar`]: { type: 'boolean', title: c.overTaskbar.title, 'x-hot': true, 'x-section': s.display },
+          [`${K}.window.hideFromCapture`]: { type: 'boolean', title: c.hideFromCapture.title, description: c.hideFromCapture.description, 'x-hot': true, 'x-section': s.display },
+          [`${K}.window.hideWhenFullscreen`]: { type: 'boolean', title: c.hideWhenFullscreen.title, 'x-hot': true, 'x-section': s.fullscreen },
+          [`${K}.window.passWhenFullscreen`]: { type: 'boolean', title: c.passWhenFullscreen.title, 'x-hot': true, 'x-section': s.fullscreen },
+          [`${K}.window.fadeWhenFullscreen`]: { type: 'boolean', title: c.fadeWhenFullscreen.title, 'x-hot': true, 'x-section': s.fullscreen },
+          [`${K}.window.fullscreenFade`]: { type: 'integer', title: c.fullscreenFade.title, minimum: 0, maximum: FADE_MAX, multipleOf: FADE_STEP, 'x-suffix': '%', 'x-hot': true, 'x-section': s.fullscreen },
         } : {}),
-        [`${K}.window.exportOverlay`]: { type: 'boolean', title: c.exportOverlay.title, description: c.exportOverlay.description, 'x-hot': true },
-        [`${K}.window.electronFile`]: { type: 'string', title: c.electronFile.title, description: c.electronFile.description, 'x-path': { kind: 'file' }, 'x-hot': false },
-        [`${K}.port`]: { type: 'integer', title: c.port.title, minimum: 1024, maximum: 65535, description: c.port.description, 'x-hot': false },
-        [`${K}.touch.enabled`]: { type: 'boolean', title: c.touchEnabled.title, description: c.touchEnabled.description, 'x-hot': true },
-        [`${K}.touch.wakeOn`]: { type: 'string', title: c.touchWakeOn.title, enum: ['none', 'poke', 'all', 'custom'], description: c.touchWakeOn.description, 'x-hot': true },
+        [`${K}.window.enabled`]: { type: 'boolean', title: c.windowEnabled.title, 'x-hot': false, 'x-section': p.window },
+        [`${K}.port`]: { type: 'integer', title: c.port.title, minimum: 1024, maximum: 65535, description: c.port.description, 'x-hot': false, 'x-section': p.window },
+        [`${K}.window.exportOverlay`]: { type: 'boolean', title: c.exportOverlay.title, description: c.exportOverlay.description, 'x-hot': true, 'x-section': p.window },
+        [`${K}.window.electronFile`]: { type: 'string', title: c.electronFile.title, description: c.electronFile.description, 'x-path': { kind: 'file' }, 'x-hot': false, 'x-section': p.window },
       },
     },
   };
@@ -450,15 +483,15 @@ export function desktopPetConfigGroups(language: Language = 'zh'): ConfigGroup[]
         [`${K}.sound`]: { type: 'boolean', title: c.sound.title, description: c.sound.description, 'x-hot': true },
         [`${K}.sounds.volume`]: { type: 'integer', title: c.volume.title, minimum: 0, maximum: 100, 'x-suffix': '%', 'x-hot': true },
         ...Object.fromEntries(SOUND_KINDS.map((kind) => [`${K}.sounds.${kind}`, {
-          type: 'boolean' as const, title: c.sounds[kind].title, ...(c.sounds[kind].description ? { description: c.sounds[kind].description } : {}), 'x-hot': true,
+          type: 'boolean' as const, title: c.sounds[kind].title, 'x-hot': true,
         }])),
         [`${K}.sounds.snoreSeconds`]: { type: 'integer', title: c.snoreSeconds.title, minimum: 0, maximum: 3600, 'x-suffix': c.snoreSeconds.suffix, description: c.snoreSeconds.description, 'x-hot': true },
-        [`${K}.sounds.panByPosition`]: { type: 'boolean', title: c.panByPosition.title, description: c.panByPosition.description, 'x-hot': true },
-        [`${K}.speech.enabled`]: { type: 'boolean', title: c.speech.title, description: c.speech.description, 'x-hot': true },
-        [`${K}.speech.pitch`]: { type: 'string', title: c.speechPitch.title, enum: [...SPEECH_LEVELS], description: c.speechPitch.description(SPEECH_PITCH_HZ.low, SPEECH_PITCH_HZ.mid, SPEECH_PITCH_HZ.high), 'x-hot': true },
-        [`${K}.speech.pitchHz`]: { type: 'integer', title: c.speechPitchHz.title, minimum: SPEECH_PITCH_MIN, maximum: SPEECH_PITCH_MAX, 'x-suffix': 'Hz', 'x-hot': true },
-        [`${K}.speech.speed`]: { type: 'string', title: c.speechSpeed.title, enum: [...SPEECH_LEVELS], description: c.speechSpeed.description(SPEECH_RATE.low, SPEECH_RATE.mid, SPEECH_RATE.high), 'x-hot': true },
-        [`${K}.speech.unitsPerSecond`]: { type: 'integer', title: c.speechRate.title, minimum: SPEECH_RATE_MIN, maximum: SPEECH_RATE_MAX, 'x-suffix': c.speechRate.suffix, 'x-hot': true },
+        [`${K}.sounds.panByPosition`]: { type: 'boolean', title: c.panByPosition.title, 'x-hot': true },
+        [`${K}.speech.enabled`]: { type: 'boolean', title: c.speech.title, description: c.speech.description, 'x-hot': true, 'x-section': s.speech },
+        [`${K}.speech.pitch`]: { type: 'string', title: c.speechPitch.title, enum: [...SPEECH_LEVELS], 'x-hot': true, 'x-labels': Object.fromEntries(SPEECH_LEVELS.map((v) => [v, v === 'custom' ? o.speechPitch[v] : `${o.speechPitch[v]} ${SPEECH_PITCH_HZ[v]} Hz`])), 'x-section': s.speech },
+        [`${K}.speech.pitchHz`]: { type: 'integer', title: c.speechPitchHz.title, minimum: SPEECH_PITCH_MIN, maximum: SPEECH_PITCH_MAX, 'x-suffix': 'Hz', 'x-hot': true, 'x-section': s.speech },
+        [`${K}.speech.speed`]: { type: 'string', title: c.speechSpeed.title, enum: [...SPEECH_LEVELS], 'x-hot': true, 'x-labels': Object.fromEntries(SPEECH_LEVELS.map((v) => [v, v === 'custom' ? o.speechSpeed[v] : `${o.speechSpeed[v]} ${SPEECH_RATE[v]} ${c.speechRate.suffix}`])), 'x-section': s.speech },
+        [`${K}.speech.unitsPerSecond`]: { type: 'integer', title: c.speechRate.title, minimum: SPEECH_RATE_MIN, maximum: SPEECH_RATE_MAX, 'x-suffix': c.speechRate.suffix, 'x-hot': true, 'x-section': s.speech },
       },
     },
   };
@@ -470,19 +503,19 @@ export function desktopPetConfigGroups(language: Language = 'zh'): ConfigGroup[]
       title: c.asrGroup,
       properties: {
         [`${K}.asr.enabled`]: { type: 'boolean', title: c.asrEnabled.title, 'x-hot': true },
-        [`${K}.asr.serviceEnabled`]: { type: 'boolean', title: c.asrServiceEnabled.title, description: c.asrServiceEnabled.description, 'x-hot': true },
-        [`${K}.asr.engine`]: { type: 'string', title: c.asrEngine.title, enum: ['', 'funasr', 'whisper', 'system', 'api'], description: c.asrEngine.description, 'x-hot': true },
+        [`${K}.asr.serviceEnabled`]: { type: 'boolean', title: c.asrServiceEnabled.title, 'x-hot': true },
+        [`${K}.asr.engine`]: { type: 'string', title: c.asrEngine.title, enum: ['', 'funasr', 'whisper', 'system', 'api'], 'x-hot': true, 'x-labels': { '': o.engineAuto, funasr: p.funasr, whisper: p.whisper, system: p.system, api: p.api } },
         [`${K}.asr.api.baseUrl`]: { type: 'string', title: c.asrApiUrl.title, description: c.asrApiUrl.description, 'x-hot': true },
-        [`${K}.asr.api.model`]: { type: 'string', title: c.asrApiModel.title, description: c.asrApiModel.description, 'x-hot': true },
-        [`${K}.asr.language`]: { type: 'string', title: c.asrLanguage.title, description: c.asrLanguage.description, 'x-hot': true },
+        [`${K}.asr.api.model`]: { type: 'string', title: c.asrApiModel.title, 'x-hot': true },
+        [`${K}.asr.language`]: { type: 'string', title: c.asrLanguage.title, ...asrLanguages(language, o.language.app, o.language.model), 'x-hot': true },
         [`${K}.asr.threads`]: { type: 'integer', title: c.asrThreads.title, minimum: 0, maximum: 16, description: c.asrThreads.description, 'x-hot': true },
-        [`${K}.asr.simplified`]: { type: 'boolean', title: c.asrSimplified.title, description: c.asrSimplified.description, 'x-hot': true },
-        [`${K}.asr.segment.thresholdDb`]: { type: 'number', title: c.thresholdDb.title, minimum: THRESHOLD_DB_MIN, maximum: THRESHOLD_DB_MAX, 'x-suffix': 'dBFS', 'x-hot': true },
-        [`${K}.asr.segment.silenceMs`]: { type: 'integer', title: c.silenceMs.title, minimum: 200, maximum: 5000, 'x-suffix': 'ms', 'x-hot': true },
-        [`${K}.asr.segment.maxUtteranceMs`]: { type: 'integer', title: c.maxUtteranceMs.title, minimum: 2000, maximum: 60000, 'x-suffix': 'ms', 'x-hot': true },
-        [`${K}.asr.recording.enabled`]: { type: 'boolean', title: c.recording.title, description: c.recording.description, 'x-hot': true },
-        [`${K}.asr.recording.transcript`]: { type: 'boolean', title: c.recordingTranscript.title, description: c.recordingTranscript.description, 'x-hot': true },
-        [`${K}.asr.recording.maxMinutes`]: { type: 'integer', title: c.recordingMaxMinutes.title, description: c.recordingMaxMinutes.description, minimum: RECORDING_MINUTES_MIN, maximum: RECORDING_MINUTES_MAX, 'x-suffix': c.recordingMaxMinutes.suffix, 'x-hot': true },
+        [`${K}.asr.simplified`]: { type: 'boolean', title: c.asrSimplified.title, 'x-hot': true },
+        [`${K}.asr.segment.thresholdDb`]: { type: 'number', title: c.thresholdDb.title, minimum: THRESHOLD_DB_MIN, maximum: THRESHOLD_DB_MAX, 'x-suffix': 'dBFS', 'x-hot': true, 'x-section': s.segment },
+        [`${K}.asr.segment.silenceMs`]: { type: 'integer', title: c.silenceMs.title, minimum: 200, maximum: 5000, multipleOf: 100, 'x-scale': 1000, 'x-suffix': c.snoreSeconds.suffix, 'x-hot': true, 'x-section': s.segment },
+        [`${K}.asr.segment.maxUtteranceMs`]: { type: 'integer', title: c.maxUtteranceMs.title, minimum: 2000, maximum: 60000, multipleOf: 100, 'x-scale': 1000, 'x-suffix': c.snoreSeconds.suffix, 'x-hot': true, 'x-section': s.segment },
+        [`${K}.asr.recording.enabled`]: { type: 'boolean', title: c.recording.title, description: c.recording.description, 'x-hot': true, 'x-section': p.sections.recording },
+        [`${K}.asr.recording.transcript`]: { type: 'boolean', title: c.recordingTranscript.title, 'x-hot': true, 'x-section': p.sections.recording },
+        [`${K}.asr.recording.maxMinutes`]: { type: 'integer', title: c.recordingMaxMinutes.title, minimum: RECORDING_MINUTES_MIN, maximum: RECORDING_MINUTES_MAX, 'x-suffix': c.recordingMaxMinutes.suffix, 'x-hot': true, 'x-section': p.sections.recording },
       },
     },
   };

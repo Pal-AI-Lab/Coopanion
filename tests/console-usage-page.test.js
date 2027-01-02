@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { calendarDay, timeOfDay } from '../console/base/ui/format.ts';
+import { S as COMMON } from '../console/base/ui/strings.ts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mountUsage } from '../console/features/cost/index.ts';
 import { S } from '../console/features/cost/strings.ts';
@@ -48,8 +50,8 @@ function mount() {
 it('keeps refresh failures and their range beside stale results until retry succeeds, without duplicate notifications', async () => {
   const { root, ui } = mount();
   await vi.waitFor(() => expect(root.textContent).toContain(S.noCalls));
-  const stale = S.stale(OFFLINE, ui.fmt.clock(new Date().toISOString()));
-  const refresh = [...root.querySelectorAll('button')].find((el) => el.textContent === S.refresh);
+  const stale = S.stale(OFFLINE, timeOfDay(Date.now()));
+  const refresh = [...root.querySelectorAll('button')].find((el) => el.textContent === COMMON.refresh);
   const notice = root.querySelector('.read-feedback');
   const results = root.querySelector('.uresults');
 
@@ -71,6 +73,31 @@ it('keeps refresh failures and their range beside stale results until retry succ
   notice.querySelector('button').click();
   await vi.waitFor(() => expect(results.classList.contains('u-stale')).toBe(false));
   expect(notice.textContent).toBe('');
+});
+
+it('shows no dates until a reading gives them, and keeps them through a later failure', async () => {
+  available = false;
+  const { root } = mount();
+  const dates = root.querySelector('.date-range').parentElement;
+  const refresh = [...root.querySelectorAll('button')].find((el) => el.textContent === COMMON.refresh);
+  await vi.waitFor(() => expect(root.textContent).toContain(OFFLINE));
+  expect(dates.hidden).toBe(true);
+  available = true;
+  refresh.click();
+  await vi.waitFor(() => expect(dates.hidden).toBe(false));
+  available = false;
+  refresh.click();
+  await vi.waitFor(() => expect(root.textContent).toContain(S.stale(OFFLINE, timeOfDay(Date.now()))));
+  expect(dates.hidden).toBe(false);
+});
+
+it('names an unlimited range from the earliest record to today', async () => {
+  usage = { ...aggregate, from: null, to: null };
+  const { root } = mount();
+  await vi.waitFor(() => expect(root.querySelector('.date-range').parentElement.hidden).toBe(false));
+  const [from, to] = [...root.querySelectorAll('.date-range-end .date-full')].map((el) => el.textContent);
+  expect(from).toBe(COMMON.earliest);
+  expect(to).toBe(calendarDay('2026-11-02'));
 });
 
 it('offers no granularity that splits the range into more than MAX_BUCKETS bars, and moves a pick that stops fitting to the finest that does', async () => {
@@ -129,13 +156,19 @@ it('splits the time series by World under the names /api/worlds gives, with mode
   model.click();
   world.click();
   expect(pressed()).toEqual(['false', 'true', 'true']);
-  await vi.waitFor(() => expect(legend()).toEqual(['QQ chats · m', `${S.unattributed} · m`]));
+  await vi.waitFor(() => expect(legend()).toEqual(['QQ chats\u2003m', `${S.unattributed}\u2003m`]));
   button(S.cardCalls).click();
   expect(world.disabled).toBe(true);
   expect(legend()).toEqual(['m']);
   button(S.metricCost).click();
   role.click();
   expect(pressed()).toEqual(['true', 'false', 'true']);
+});
+
+it('writes a week by its first and last day, with the second year only when the week crosses into it', async () => {
+  const { bucketFull, bucketLabel, bucketSpan } = await import('../console/features/cost/chart.ts');
+  expect(['2026-12-21', '2026-12-28'].map((day) => bucketFull(day, 'week'))).toEqual(['2026-12-21 — 12-27', '2026-12-28 — 2027-01-03']);
+  expect([bucketSpan('2026-12-28', 'week'), bucketSpan('2026-12-28', 'day'), bucketLabel('2026-12-28', 'week')]).toEqual(['12-28 — 01-03', '12-28', '12-28']);
 });
 
 it('draws at most as many World colours as the palette has, folding the smallest into one labelled part whose value is their sum', async () => {

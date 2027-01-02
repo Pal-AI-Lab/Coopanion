@@ -44,7 +44,6 @@ export interface ClaudeProviderOptions {
   baseUrl?: string;
   apiKey?: string;
   media?: CompatMediaOptions;
-  keepThinking?: () => boolean;
   log?: Logger;
 }
 
@@ -69,7 +68,7 @@ export class ClaudeProvider extends BaseProvider {
 
   async respond(request: Request, options: GenerateOptions = {}): Promise<Generation> {
     const origin = options.origin ?? { instance: 'coo', module: 'coo', model: request.model ?? '', compatibilityDomain: this.opts.baseUrl ?? DEFAULT_BASE_URL };
-    const { params, betas } = claudeRequest(request, options, { media: this.opts.media, keepThinking: this.opts.keepThinking });
+    const { params, betas } = claudeRequest(request, options, { media: this.opts.media });
     const streaming = Boolean(options.onEvent);
     const generationId = crypto.randomUUID();
     const attempts: ProviderAttempt[] = [];

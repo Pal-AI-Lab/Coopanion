@@ -49,11 +49,12 @@ import { SystemRecognizer, systemRecognizerSupported, type SystemRecognizerState
 import { SAMPLE_RATE, TranscriptionApi, wavFile, type TranscriptionState } from './asr/transcription-api.ts';
 import { Packer, SILENT_BELOW_DB, Segmenter, peakDb, rmsDb, type SegmentConfig, type SegmentSink, type Utterance } from './asr/segmenter.ts';
 import { comboLabel, hotkeyBadge, hotkeyLabel, parseHotkey, splitTaps, TAP_MAX_MS, watchHotkey, type HotkeyTrigger, type KeyWatcher } from './asr/hotkey.ts';
+import { Dictation } from './asr/dictation.ts';
 import { joinSpeech, looksHallucinated } from './asr/result.ts';
 import { toSimplified } from './asr/simplify.ts';
 import { estimateSeconds, parseActions, parseScript, vocabChange, vocabTable, type VocabWord } from './script.ts';
 import { Companion, companionConfigGroup, type CompanionOptions } from './companion/index.ts';
-import { ActivityGroup, ChatSockets, SELF_TYPE, chatHistory, chatItem, chatRefs, type ChatFigure } from './chat.ts';
+import { ActivityGroup, ChatSockets, SELF_TYPE, chatHistory, chatItem, chatRefs, offsetName, tsOffset, zoneOffset, type ChatFigure } from './chat.ts';
 import { ASK_OPTION_MAX, petToolDecls } from './tools.ts';
 import { COO, figurePacks, lookOf, modelName, nameIn, packFor, type FigurePack, type MoveTarget, type PackProblem, type PackScan } from './packs.ts';
 import { moveChange, moveTable, readMove } from './moves.ts';
@@ -61,6 +62,7 @@ import { Cua } from './cua/cua.ts';
 import { CUA_OFF_TOOL_DECLS } from './cua/tools.ts';
 import type { Answer } from './cua/engine-ipc.ts';
 import { PackImporter } from './pack-import.ts';
+import { packInfo, type PackInfo } from './pack-info.ts';
 import { dressTable, planSettings, sayScale, type SettingChange } from './self.ts';
 import { FIREWORKS_WORD, MODEL_TEXT, type ModelLanguage, type ModelText, type NoPortrait } from './model-text.ts';
 
@@ -91,6 +93,8 @@ const ENV_PROMPT_FILES: Record<ModelLanguage, string> = {
 const QUIET_MAX_MIN = 24 * 60;
 const FRAME_MS = 20;
 const WALK_TIMEOUT_MS = 30_000;
+/** The longest `pet_set` waits for the figure it put on: as long as the pages wait before they say it takes long (body-host.js SLOW_MS). */
+const FIGURE_WAIT_MS = 20_000;
 /**
  * How long `pet_see_self` waits for the pet page's picture. The page waits up to 400 ms for its frame and the
  * display's (web/pet-app.js), the window takes about 50 ms to copy a frame (host/overlay.cjs) and less than that
@@ -105,6 +109,12 @@ const CONFIRM_TIMEOUT_MS = 60_000;
 const CONFIRM_UNSHOWN_MS = 180_000;
 /** History events read per chat page load; the page asks for the ones before by cursor. */
 const CHAT_PAGE_EVENTS = 300;
+/** Cursors looked through at a time for a page of later history: cursors count every World's events. */
+const CHAT_SPAN = 2000;
+/** How far past the time asked for a jump looks at a time for the next thing in the chat. */
+const CHAT_JUMP_MS = [1, 30].map((days) => days * 86_400_000);
+/** A message delivered this long after it was sent gets a `delivered` record even with nothing after it, so the chat page times it by when it arrived. */
+const WAITED_MS = 5000;
 /** A message from the chat page: text cut to this, up to IMAGES_MAX images of at most IMAGE_MAX_BYTES each, as the console World takes them. */
 const CHAT_TEXT_MAX = 4000;
 /** Text cut to these: the pet's typing box, and a written answer to `pet_ask` from either page. The pages are told each cap and hold back longer text. */
@@ -163,8 +173,8 @@ export interface PetBotControls {
 
 /**
  * One step of a conversation an embedding app holds through the pet's bubble (`dialog`): Coo says
- * `text`, then shows `input`, if any, in the same bubble. `step` draws progress dots, `closable`
- * a close button, `back` a button with that label before the dots.
+ * `text`, then shows `input`, if any, in the same bubble. `step` (the one it is, of how many) draws progress dots,
+ * `closable` a close button.
  */
 export interface PetDialog {
   text: string;
@@ -173,15 +183,18 @@ export interface PetDialog {
   /** Expressions and motions (vocabulary words) played as the line starts. */
   actions?: string[];
   step?: [number, number];
+  /** The dots in order, and the arrows either side of them, which can be clicked from the line's first letter on. */
+  nav?: { stops: PetDialogStop[]; back: PetDialogStop; forward: PetDialogStop };
   closable?: boolean;
-  back?: string;
   input?: PetDialogInput;
 }
+/** `label` shows over it while it is pointed at; a click does something only with `go`. */
+export interface PetDialogStop { label: string; go: boolean }
 
 /**
  * - `buttons`: a row of buttons, answered with the index; a button's `hover` is the label it shows while pointed at or
  *   focused. `keys` shows a key cap above them, pressed `taps` times over and over, the last press held (a talk key
- *   tapped, then held).
+ *   tapped, then held). `link` opens a page in the browser and leaves the step as it is.
  * - `choices`: cards to try out before `confirm`, each with an optional level tag, a small `note` under its label, and icon (a web/ui.js
  *   `ICONS` name, or `image`, a `data:image/…` URL such as a service's logo); a card's `line` is typed when it is picked and
  *   its `motion` played (standing still, strolling, running about) until another is picked, and its `actions` (vocabulary
@@ -197,11 +210,12 @@ export interface PetDialog {
  *   shows beside the confirm button, which waits for `min`.
  * - `text`: a text box answered with the text; `secret` hides what is typed, `suggestions` are offered
  *   as the person types, `link` opens a page in the browser, `alt` is a second way out, answered as `{ alt: true }`.
+ * `choices` without `confirm` has a tick on its button, for a page that is in no language yet.
  * - `progress`: a bar the app moves with `update({ progress })`; it ends when the app closes it.
  */
 export type PetDialogInput =
-  | { kind: 'buttons'; options: Array<{ label: string; primary?: boolean; hover?: string }>; keys?: string; taps?: number }
-  | { kind: 'choices'; options: PetDialogChoice[]; more?: { label: string; icon?: string; image?: string; options: PetDialogChoice[] }; value?: number; confirm: string; list?: boolean; hint?: { text: string; mark: string; icon: string } }
+  | { kind: 'buttons'; options: Array<{ label: string; primary?: boolean; hover?: string }>; keys?: string; taps?: number; link?: { label: string; url: string } }
+  | { kind: 'choices'; options: PetDialogChoice[]; more?: { label: string; icon?: string; image?: string; options: PetDialogChoice[] }; value?: number; confirm?: string; list?: boolean; hint?: { text: string; mark: string; icon: string } }
   | { kind: 'pick'; options: PetDialogChoice[]; value?: number[]; min?: number; max: number; confirm: string }
   | { kind: 'text'; submit: string; placeholder?: string; value?: string; secret?: boolean; maxLength?: number; suggestions?: string[]; link?: { label: string; url: string }; alt?: string }
   | { kind: 'progress'; label?: string };
@@ -212,11 +226,11 @@ export type PetDialogChoice = {
 
 /**
  * How a step ended: a button or card (`index`), the cards of a `pick` (`picked`), typed text, the text box's `alt`, the close
- * button, the back button, the line read to the end with nothing to answer (`done`, also a progress step the app
+ * button, a dot (`goto`, its index), an arrow (`move`), the line read to the end with nothing to answer (`done`, also a progress step the app
  * closed), or no pet page to show it on.
  */
 export type PetDialogAnswer =
-  | { index: number } | { picked: number[] } | { text: string } | { alt: true } | { closed: true } | { back: true } | { done: true } | { unavailable: true };
+  | { index: number } | { picked: number[] } | { text: string } | { alt: true } | { closed: true } | { goto: number } | { move: 1 | -1 } | { done: true } | { unavailable: true };
 
 /** What the app changes on a step while it is up: the line, and a progress step's bar (0–1, or null while there is no telling). */
 export interface PetDialogUpdate {
@@ -346,6 +360,12 @@ function moodOf(actions: readonly string[], vocab: readonly VocabWord[]): { mood
   return { mood: { id: v.id, ...Object.fromEntries(Object.entries(v.names).flatMap(([lang, names]) => (names[0] ? [[lang, names[0]]] : []))) } };
 }
 
+/** The records among `events` about messages before `first`. */
+function refsBefore(events: readonly EventEnvelope[], first: number): ReturnType<typeof chatRefs> {
+  const { withdrawn, delivered, transcripts } = chatRefs(events);
+  return { withdrawn: withdrawn.filter((c) => c < first), delivered: delivered.filter(([c]) => c < first), transcripts: transcripts.filter(([c]) => c < first) };
+}
+
 /** Images of a chat page message: the whole batch is taken, or the reason it is not. */
 function parseChatImages(raw: unknown, user: string, s: PetText['chat'], m: ModelText): { ok: true; blobs: BlobInput[] } | { ok: false; reason: string } {
   if (raw === undefined) return { ok: true, blobs: [] };
@@ -468,6 +488,14 @@ export class DesktopPetWorld implements World {
   private holidayTold = '';
   /** The local date of the last event's time stamp; the next event on another date names its date again. */
   private stampDay = '';
+  /**
+   * The person's timezone, which everything Coo is told or asks for in local time is read in: that of
+   * the computer the pet is on, as the pet page's `hello` gives it. Until then Core's, which is from
+   * when Core started and may be another machine's.
+   */
+  private zone: string;
+  /** The UTC offset of the last time stamp, in minutes: before this run's first, that of the last event stored; null when there is none. */
+  private stampOffset: number | null = null;
   private prefsKey = '';
   private prefsTimer: NodeJS.Timeout | null = null;
   /** Where the pet window last said the pet stands, measured as `petX` is; written by `savePosition` on stop. */
@@ -475,6 +503,8 @@ export class DesktopPetWorld implements World {
   /** How far down it stands, as `petY` is measured, when the body reported one with that position. */
   private standY: number | null = null;
   private readonly voiceSockets = new Set<WorldStreamSocket>();
+  /** The recording a chat page is making for its input box; the pet's own microphone is not listened to meanwhile. */
+  private dictation: { socket: WorldStreamSocket; take: Dictation } | null = null;
   private lastLevelAt = 0;
   private readonly heard: HeardLine[] = [];
   private readonly counts = { utterances: 0, delivered: 0, dropped: 0 };
@@ -535,6 +565,7 @@ export class DesktopPetWorld implements World {
   private promptTools = '';
 
   constructor(private readonly opts: DesktopPetWorldOptions) {
+    this.zone = opts.timezone;
     this.cfg = opts.cfg;
     this.sized = { figure: this.cfg.skin.figure ?? COO, scale: this.cfg.window.scale };
     this.cua = new Cua({
@@ -552,7 +583,7 @@ export class DesktopPetWorld implements World {
     });
     this.companion = opts.companion ? new Companion(opts.companion, {
       cfg: this.cfg,
-      timezone: opts.timezone,
+      timezone: () => this.zone,
       language: () => this.appLanguage,
       modelLanguage: () => this.language,
       packs: () => this.packs(),
@@ -585,6 +616,9 @@ export class DesktopPetWorld implements World {
       packs: () => this.packs(),
       packProblems: () => this.packProblemsNow(),
       importer: this.importer ?? undefined,
+      removable: (pack) => this.importer?.removable(pack) ?? false,
+      removePack: (id) => this.removePack(id),
+      packInfo: (id) => this.packInfo(id),
       language: () => this.appLanguage,
       text: () => this.ui,
       overlay: () => this.cfg.window.exportOverlay,
@@ -598,8 +632,10 @@ export class DesktopPetWorld implements World {
   private readonly packProblems = new Set<string>();
   /** The figure (and a pack's pick, `id:scheme`) the pet page last said it shows, null before it said. */
   private figureShown: string | null = null;
-  /** The figure the page said would not run, while the skin still names it: the page shows Coo meanwhile. */
-  private figureFailed: string | null = null;
+  /** The skin last on screen as it was picked: it comes back when a figure picked after it does not load. */
+  private skinShown: PetSkin | null = null;
+  /** `pet_set` calls waiting to hear how the figure they put on came out. */
+  private readonly figureWaits = new Set<() => void>();
   /** Why each pack would not run when the pet page last loaded it, by pack id; a pack leaves when the page shows it. */
   private readonly runFailures = new Map<string, string>();
   /** Why Coo, the last stand-in, would not run on the connected page, which then shows no figure at all. */
@@ -632,16 +668,40 @@ export class DesktopPetWorld implements World {
     return scan;
   }
 
+  /** Uninstalls the pack `id`; the pet wearing it changes to Coo, and the pages ask for the packs again. */
+  private async removePack(id: string): Promise<{ removed: string } | { error: string }> {
+    const out = await this.importer?.remove(id) ?? { error: this.ui.removing.notInstalled(id) };
+    if ('error' in out) return out;
+    if (this.cfg.skin.figure === id) this.saveSkin({ ...this.cfg.skin, figure: COO });
+    this.server.broadcast({ t: 'figures' });
+    return out;
+  }
+
+  /** What the installed pack `id` holds. */
+  private packInfo(id: string): PackInfo | null {
+    const pack = this.packs().find((p) => p.id === id);
+    return pack ? packInfo(pack.manifest, this.appLanguage) : null;
+  }
+
   /** What the scan found wrong, then the packs that scanned well and would not run on the pet page. */
   private packProblemsNow(): PackProblem[] {
     const { packs, problems } = this.packScan();
     return [...problems, ...packs.flatMap((p) => { const reason = this.runFailures.get(p.id); return reason === undefined ? [] : [{ dir: p.dir, reason, loaded: false }]; })];
   }
 
-  /** The pack of the figure the skin asks for (Coo for one that is not installed); null only when even Coo's would not load. */
+  /** The pack of the figure on screen (Coo for one that is not installed); null only when even Coo's would not load. */
   private currentPack(): FigurePack | null {
-    const figure = this.cfg.skin.figure ?? COO;
-    return packFor(this.packs(), figure === this.figureFailed ? COO : figure);
+    return packFor(this.packs(), this.skinOnScreen.figure);
+  }
+  /**
+   * The skin the body on screen wears. While a figure just picked is loading, the one before it is still there, with the
+   * scheme the page last reported; with no page connected, or before its first report, the one picked.
+   */
+  private get skinOnScreen(): PetSkin {
+    const { skin } = this.cfg;
+    if (!this.server.petConnected || this.figureShown === null) return skin;
+    const [figure, scheme = ''] = this.figureShown.split(':');
+    return figure === (skin.figure ?? COO) ? skin : { ...skin, figure, scheme };
   }
   /** The words the body on screen does: its pack's vocabulary, less the words its body said it does not know. */
   private vocab(): VocabWord[] {
@@ -727,11 +787,12 @@ export class DesktopPetWorld implements World {
   }
 
   /** What the body looks like now, with its picked options. */
-  private bodyText(pack: FigurePack | null): string {
+  private bodyText(): string {
+    const pack = this.currentPack();
     if (!pack) return '';
     const { language, t } = this;
     const m = pack.manifest;
-    const scheme = lookOf(pack, this.cfg.skin);
+    const scheme = lookOf(pack, this.skinOnScreen);
     const picks = scheme.split('-');
     const preset = m.presets.find((p) => p.id === scheme);
     const chosen = m.axes.map((a, i) => {
@@ -743,8 +804,9 @@ export class DesktopPetWorld implements World {
 
   /**
    * The pet page's report of the figure it shows: a switch the bot did not see in its prompt is told
-   * after the debounce (changes in a row come as one batch); a pack that would not load (the page then
-   * shows Coo) is told at once. Either way the bot hears how the words it may use changed, the words
+   * after the debounce (changes in a row come as one batch); a pack that would not load is told at once.
+   * The page then keeps the figure on screen (`kept`), whose skin is put back in the config, or shows Coo
+   * when there is none. Either way the bot hears how the words it may use changed, the words
    * a newly loaded body says it does not know among them (`words`, the kit's bodies send it).
    */
   private onFigure(msg: PageMessage): void {
@@ -753,17 +815,22 @@ export class DesktopPetWorld implements World {
     const packs = this.packs();
     const pack = packs.find((p) => p.id === id) ?? null;
     if (msg.ok !== true) {
-      this.figureShown = COO;
-      this.figureFailed = id;
+      this.botLook = null;
+      if (msg.kept !== true) this.figureShown = COO;
+      else if (id === this.cfg.skin.figure) {
+        // a figure that stands in for a broken one was never picked: it is known by what the page reported
+        const there = this.skinOnScreen, kept = this.skinShown?.figure === there.figure ? this.skinShown! : there;
+        // the pack of the figure kept may be gone by now
+        this.saveSkin(packs.some((p) => p.id === (kept.figure ?? COO)) ? kept : { ...kept, figure: COO });
+      }
+      this.figureCameOut(id, false);
       const reason = typeof msg.reason === 'string' ? msg.reason.slice(0, 200) : this.t.reasonUnknown;
       this.runFailures.set(id, reason);
       this.log?.warn(`形象包 ${id} 没能显示:${reason}`);
       if (id === COO) this.bodyMissing = reason;
-      // the page shows Coo instead, whose words then hold too
-      const coo = packs.find((p) => p.id === COO) ?? null;
       const note = this.vocabNote();
       const name = modelName(pack?.manifest.name, id, this.language);
-      void this.push('desktop-pet.figure', 'desktop-pet.figure', this.t.figureFailed(name, reason, this.bodyText(coo), note), 'flush',
+      void this.push('desktop-pet.figure', 'desktop-pet.figure', this.t.figureFailed(name, reason, this.bodyText(), note), 'flush',
         { meta: { figure: { kind: 'failed', name: { ...pack?.manifest.name, id }, reason } } });
       return;
     }
@@ -776,17 +843,21 @@ export class DesktopPetWorld implements World {
     const problem = `形象包 ${id} 的词表里有身体不认得的词,没给 bot 用:${unknown.join('、')}`;
     if (unknown.length && !this.packProblems.has(problem)) { this.packProblems.add(problem); this.log?.warn(problem); }
     this.runFailures.delete(id);
-    if (id === this.cfg.skin.figure) this.figureFailed = null;
+    if (id === (this.cfg.skin.figure ?? COO)) this.skinShown = { ...this.cfg.skin, figure: id };
     this.bodyMissing = null;
     const shown = id === COO ? COO : `${id}:${typeof msg.scheme === 'string' ? msg.scheme : ''}`;
     this.figureShown = shown;
+    const awaited = this.figureWaits.size > 0 && shown === this.botLook;
+    this.figureCameOut(id, true);
+    // the receipt of the call that put it on says it, the words included
+    if (awaited) { this.botLook = null; return; }
     let look: string | null = null;
     // what the chat page says of a switch the person made: another figure, or another dress of the same one
     let change: ChatFigure | null = null;
     if (before !== null && before !== shown) {
       if (shown === this.botLook) this.botLook = null;
       else {
-        look = this.t.figureNow(this.bodyText(pack));
+        look = this.t.figureNow(this.bodyText());
         change = { kind: before.split(':')[0] === id ? 'dress' : 'figure', name: { ...pack?.manifest.name, id } };
       }
     }
@@ -795,11 +866,45 @@ export class DesktopPetWorld implements World {
     if (text) void this.push('desktop-pet.figure', 'desktop-pet.figure', text, 'debounce', change ? { meta: { figure: change } } : {});
   }
 
+  /** Tells the dressing pages, and the `pet_set` calls waiting for it, how the figure `id` came out on the pet page. */
+  private figureCameOut(id: string, ok: boolean): void {
+    this.server.broadcast({ t: 'figure', id, ok });
+    // a report of the figure on screen before, on its way when another was put on, ends no wait
+    if (!ok || id === (this.cfg.skin.figure ?? COO)) this.endFigureWaits();
+  }
+
+  private endFigureWaits(): void {
+    for (const done of [...this.figureWaits]) done();
+  }
+
+  /** Waits until the figure just picked is on screen or did not load, FIGURE_WAIT_MS at most; whether it is on screen. */
+  private async figureOnScreen(signal?: AbortSignal): Promise<boolean> {
+    const picked = this.cfg.skin.figure ?? COO;
+    const there = (): boolean => (this.skinOnScreen.figure ?? COO) === picked;
+    if (!there()) {
+      await new Promise<void>((resolve) => {
+        const done = (): void => {
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', done);
+          this.figureWaits.delete(done);
+          resolve();
+        };
+        const timer = setTimeout(done, FIGURE_WAIT_MS);
+        signal?.addEventListener('abort', done);
+        this.figureWaits.add(done);
+      });
+    }
+    return there();
+  }
+
   /* ---------- lifecycle ---------- */
 
   async start(host: WorldHost): Promise<void> {
     this.host = host;
     this.startCursor = await this.latestCursor() + 1;
+    const recent = await this.storedEvents({ limit: CHAT_PAGE_EVENTS });
+    const told = recent.map((e) => e.meta?.utcOffset).filter((o): o is number => typeof o === 'number').at(-1);
+    this.stampOffset = told ?? (recent.length ? tsOffset(recent.at(-1)!.ts) : null);
     this.log = host.log;
     this.cua.start(host);
     // the words and targets the prompt is rendered with, until the bot is told otherwise
@@ -887,6 +992,7 @@ export class DesktopPetWorld implements World {
     for (const w of this.walks.values()) { clearTimeout(w.timer); w.resolve(this.t.walkWorldStopped); }
     this.walks.clear();
     for (const done of [...this.portraits.values()]) done('gone');
+    this.dictation = null;
     for (const s of this.voiceSockets) s.close('stopped');
     this.voiceSockets.clear();
     this.chat.closeAll('stopped');
@@ -952,22 +1058,23 @@ export class DesktopPetWorld implements World {
   }
 
   /**
-   * A message that waited shows where the bot took it in: the steps done before that are recorded
-   * first, then a `delivered` record the history places the message at.
+   * A message that waited shows where and when the bot took it in: the steps done before that are
+   * recorded first, then a `delivered` record the history places and times the message by. One
+   * taken in at once, with nothing after it, needs none.
    */
   onEventsSettled(events: readonly EventEnvelope[], outcome: 'delivered' | 'discarded'): void {
     if (outcome === 'delivered' && events.some((e) => e.senderKey === `${HOLIDAY_TYPE}.newYear2027`)) this.fireworksOffered = true;
-    const cursors = events
-      .filter((e) => this.pendingChat.delete(e.cursor) || (e.cursor < this.startCursor && chatItem(e)?.kind === 'user'))
-      .map((e) => e.cursor);
+    const messages = events.filter((e) => this.pendingChat.delete(e.cursor) || (e.cursor < this.startCursor && chatItem(e)?.kind === 'user'));
+    const cursors = messages.map((e) => e.cursor);
     if (!cursors.length) return;
     void (async () => {
       await this.closeActivity();
       const later = this.host !== null && await this.latestCursor() > Math.max(...cursors);
-      const at = outcome === 'delivered' && later
+      const waited = messages.some((e) => Date.now() - Date.parse(e.ts) >= WAITED_MS);
+      const at = outcome === 'delivered' && (later || waited)
         ? await this.record({ kind: 'delivered', cursors }, `送达了 ${cursors.map((c) => `#${c}`).join('、')}`)
         : null;
-      this.chat.broadcast({ t: 'settled', cursors, outcome, ...(at !== null ? { at } : {}) });
+      this.chat.broadcast({ t: 'settled', cursors, outcome, ...(at ? { at: at.cursor, ts: at.ts } : {}) });
     })();
   }
 
@@ -987,6 +1094,12 @@ export class DesktopPetWorld implements World {
    * - `now { cursor }`: a pending message delivered at once, stopping what the bot is doing (`interrupt`)
    * - `withdraw { cursor }`: a pending message taken back; answered with `withdrawn { cursor }` to every page, or `notice` when it was already delivered
    * - `answer { askId, index | text }`: the open `pet_ask` answered on the page
+   * - `days { month, starts }`: which of the days beginning at `starts` have something in the chat; answered with `days { month, has, earlier }`
+   * - `at { ts }`: the history around the first thing in the chat from `ts` on; answered with `at`, a page of history with the cursor to show (`target`, null when there is nothing) and `after`, from where later history goes on (null when it reaches the newest)
+   * - `newer { after }`: the history after that cursor; answered with `newer`
+   * - `dictate { on }`, `pcm { data }`, `dictate { cancel }`: a recording for the page's input box (`onDictate`)
+   *
+   * `older`, `at` and `newer` say what they answer (`from`, `ts`): the page may have gone elsewhere meanwhile.
    *
    * `init` and `ask` frames carry the id of the question that can still be answered (`askId`, null
    * when none). `init` and `older` carry `refs`: the `withdrawn`, `delivered` and `transcript` records in that
@@ -1011,7 +1124,7 @@ export class DesktopPetWorld implements World {
       }
       case 'more': {
         if (!host || typeof msg.before !== 'number') return;
-        this.chat.send(socket, { t: 'older', ...await this.chatPage(msg.before) });
+        this.chat.send(socket, { t: 'older', from: msg.before, ...await this.chatPage(msg.before) });
         return;
       }
       case 'send': {
@@ -1047,7 +1160,119 @@ export class DesktopPetWorld implements World {
         return;
       }
       case 'answer': return this.onAnswer(msg, 'chat');
+      case 'days': {
+        const starts = Array.isArray(msg.starts) ? msg.starts.filter((n): n is number => typeof n === 'number' && Number.isFinite(n)) : [];
+        if (!host || starts.length < 2) return;
+        this.chat.send(socket, { t: 'days', month: msg.month, ...await this.chatDays(starts) });
+        return;
+      }
+      case 'at': {
+        if (!host || typeof msg.ts !== 'number' || !Number.isFinite(msg.ts)) return;
+        this.chat.send(socket, { t: 'at', ts: msg.ts, ...await this.chatAt(msg.ts) });
+        return;
+      }
+      case 'newer': {
+        if (!host || typeof msg.after !== 'number') return;
+        const { events, after } = await this.eventsAfter(msg.after);
+        this.chat.send(socket, { t: 'newer', from: msg.after, items: chatHistory(events), refs: chatRefs(events), after });
+        return;
+      }
+      case 'dictate':
+      case 'pcm': return this.onDictate(msg, socket, language);
     }
+  }
+
+  /**
+   * A recording from the chat page. `dictate { on: true }` is answered with `dictation { state: 'on', device }`, the
+   * label of the microphone chosen for the pet ('' for the system's), or with `off` and the `reason` nothing can be
+   * recognized. `dictate { on: false }` ends it and is answered with `done { text, reason? }`; `cancel` drops it.
+   */
+  private async onDictate(msg: Record<string, unknown>, socket: WorldStreamSocket, language: Language): Promise<void> {
+    const mine = this.dictation?.socket === socket ? this.dictation : null;
+    if (msg.t === 'pcm') {
+      if (!mine || typeof msg.data !== 'string') return;
+      const bytes = Buffer.from(msg.data, 'base64');
+      mine.take.push(new Int16Array(new Uint8Array(bytes).buffer, 0, bytes.length >> 1));
+      return;
+    }
+    const text = petText(language), v = text.voice;
+    if (msg.on === true) {
+      const state = this.backendState();
+      const reason = !this.cfg.asr.enabled ? text.chat.voiceOff
+        : this.cfg.asr.serviceEnabled === false ? v.serviceStopped
+          : state?.phase !== 'running' ? (state?.phase === 'starting' ? v.starting : state?.detail ?? v.notRunning) : null;
+      if (reason) { this.chat.send(socket, { t: 'dictation', state: 'off', reason }); return; }
+      if (this.dictation) this.endDictation();
+      // what the pet has heard so far goes on its way; from here on it does not listen
+      const tail = this.segmenter.flush();
+      if (tail) this.enqueue(tail);
+      this.wasSpeaking = false;
+      this.schedulePack();
+      this.dictation = {
+        socket,
+        take: new Dictation(this.cfg.asr.segment, FRAME_MS, (pcm) => this.recognizer()?.transcribe(pcm) ?? Promise.resolve({ text: '', ms: 0, error: v.notRunning })),
+      };
+      // lines being read aloud stop, as for a held talk key: they would be recorded too
+      this.server.sendPet({ t: 'talk-key', down: true });
+      const { deviceId } = this.cfg.asr.mic;
+      this.chat.send(socket, { t: 'dictation', state: 'on', device: this.devices.find((d) => d.id === deviceId)?.label ?? '' });
+      return;
+    }
+    if (!mine) {
+      // another page's recording took its place
+      if (msg.cancel !== true) this.chat.send(socket, { t: 'dictation', state: 'done', text: '' });
+      return;
+    }
+    this.endDictation();
+    if (msg.cancel === true) return;
+    const done = await mine.take.finish();
+    this.chat.send(socket, { t: 'dictation', state: 'done', text: this.simplifies ? toSimplified(done.text) : done.text, ...(done.error ? { reason: v.failedLine(done.error) } : {}) });
+  }
+
+  private endDictation(): void {
+    this.dictation = null;
+    this.server.sendPet({ t: 'talk-key', down: this.talking });
+  }
+
+  /** Which of the days between two `starts` (ms, the last one ends the last day) the chat has something on, and whether it has anything before them. */
+  private async chatDays(starts: number[]): Promise<{ has: boolean[]; earlier: boolean }> {
+    const iso = (ms: number): string => new Date(ms).toISOString();
+    const first = starts[0]!, end = starts.at(-1)!;
+    const times = (await this.storedEvents({ fromTs: iso(first), toTs: iso(end - 1) })).filter(chatItem).map((e) => Date.parse(e.ts));
+    const before = await this.storedEvents({ toTs: iso(first - 1), limit: 1 });
+    return { has: starts.slice(0, -1).map((from, i) => times.some((ms) => ms >= from && ms < starts[i + 1]!)), earlier: before.length > 0 };
+  }
+
+  /** At least a page of this World's events after `cursor`, and the cursor the ones after them follow; null when they reach the newest. */
+  private async eventsAfter(cursor: number): Promise<{ events: EventEnvelope[]; after: number | null }> {
+    const latest = await this.latestCursor();
+    const events: EventEnvelope[] = [];
+    let to = cursor;
+    while (to < latest && events.length < CHAT_PAGE_EVENTS) {
+      const from = to + 1;
+      to = Math.min(latest, to + CHAT_SPAN);
+      events.push(...await this.storedEvents({ fromCursor: from, toCursor: to }));
+    }
+    return { events, after: to < latest ? to : null };
+  }
+
+  /** The first thing in the chat from `ms` on, with a page of history before it and one after. */
+  private async chatAt(ms: number): Promise<Record<string, unknown>> {
+    const shown = (events: readonly EventEnvelope[]): number | undefined => {
+      const withdrawn = new Set(chatRefs(events).withdrawn);
+      return events.find((e) => chatItem(e) && !withdrawn.has(e.cursor))?.cursor;
+    };
+    const fromTs = new Date(ms).toISOString();
+    let target: number | undefined;
+    for (const reach of CHAT_JUMP_MS) target ??= shown(await this.storedEvents({ fromTs, toTs: new Date(ms + reach).toISOString() }));
+    target ??= shown(await this.storedEvents({ fromTs }));
+    if (target === undefined) return { target: null };
+    const before = await this.storedEvents({ limit: CHAT_PAGE_EVENTS, toCursor: target - 1 });
+    const later = await this.eventsAfter(target - 1);
+    const events = [...before, ...later.events];
+    const more = before.length === CHAT_PAGE_EVENTS;
+    const first = events[0]!.cursor;
+    return { target, items: chatHistory(events), refs: refsBefore(events, first), more, before: more ? first : null, after: later.after };
   }
 
   /**
@@ -1058,12 +1283,7 @@ export class DesktopPetWorld implements World {
     const events = await this.storedEvents({ limit: CHAT_PAGE_EVENTS, ...(before !== undefined ? { toCursor: before - 1 } : {}) });
     const more = events.length === CHAT_PAGE_EVENTS;
     const first = events[0]?.cursor ?? 0;
-    const refs = chatRefs(events);
-    return {
-      items: chatHistory(events),
-      refs: { withdrawn: refs.withdrawn.filter((c) => c < first), delivered: refs.delivered.filter(([c]) => c < first), transcripts: refs.transcripts.filter(([c]) => c < first) },
-      more, before: more ? first : null,
-    };
+    return { items: chatHistory(events), refs: refsBefore(events, first), more, before: more ? first : null };
   }
 
   /** The open question changed: pages let only the one still open be answered. */
@@ -1111,6 +1331,8 @@ export class DesktopPetWorld implements World {
       cua: this.cuaButton(),
       doubleClickChat: this.cfg.doubleClickChat,
       scale: this.cfg.window.scale,
+      // the dressing page puts another figure on at the size it last had
+      figureScales: this.cfg.figureScales,
       bubbleSize: this.cfg.window.bubbleSize,
       fontSize: this.cfg.window.fontSize,
       bubbleSpeed: this.cfg.window.bubbleSpeed,
@@ -1374,12 +1596,21 @@ export class DesktopPetWorld implements World {
     }
   }
 
+  /** The system's timezone as the pet page reads it now. */
+  private followZone(zone: string): void {
+    if (zone === this.zone) return;
+    try { new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { return; }
+    this.zone = zone;
+    this.companion?.notices?.rezone();
+  }
+
   private onPage(msg: PageMessage): void {
     switch (msg.t) {
       case 'figure': return this.onFigure(msg);
       case 'hello': {
         const s = msg.screen as { w?: unknown; h?: unknown } | undefined;
         if (s && typeof s.w === 'number' && typeof s.h === 'number') this.screen = { w: s.w, h: s.h };
+        if (typeof msg.timezone === 'string') this.followZone(msg.timezone);
         return;
       }
       case 'arrived':
@@ -1478,7 +1709,7 @@ export class DesktopPetWorld implements World {
         settle(typeof msg.index === 'number' ? { index: msg.index }
           : Array.isArray(msg.picked) ? { picked: [...new Set(msg.picked.filter((i): i is number => Number.isInteger(i) && i >= 0))].sort((a, b) => a - b) }
           : typeof msg.text === 'string' ? { text: msg.text.slice(0, 2000) }
-          : msg.alt ? { alt: true } : msg.closed ? { closed: true } : msg.back ? { back: true } : { done: true });
+          : msg.alt ? { alt: true } : msg.closed ? { closed: true } : typeof msg.goto === 'number' ? { goto: msg.goto } : msg.move === 1 || msg.move === -1 ? { move: msg.move } : { done: true });
         return;
       }
       case 'commit': return this.commitSpeech();
@@ -1588,7 +1819,7 @@ export class DesktopPetWorld implements World {
   private async tellHoliday(): Promise<void> {
     const host = this.host;
     if (!host) return;
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: this.opts.timezone }).format(new Date());
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: this.zone }).format(new Date());
     const id = (Object.keys(HOLIDAYS) as Array<keyof typeof HOLIDAYS>).find((h) => today.endsWith(HOLIDAYS[h]));
     if (!id) return;
     const senderKey = `${HOLIDAY_TYPE}.${id}`;
@@ -1605,6 +1836,7 @@ export class DesktopPetWorld implements World {
     this.companion?.presence.gone();
     this.log?.info('桌宠页面断开');
     this.holdPreRoll.length = 0;
+    this.endFigureWaits();
     this.tellDesktop();
     for (const [id, d] of this.dialogs) { d({ unavailable: true }); this.dialogs.delete(id); }
     for (const [id, w] of this.walks) { clearTimeout(w.timer); w.resolve(this.t.walkWindowGone); this.walks.delete(id); }
@@ -1687,20 +1919,26 @@ export class DesktopPetWorld implements World {
   /**
    * The person's local time an event happened, before its text: `[HH:MM] `, and `[MM-DD <weekday> HH:MM] ` for the
    * first event of a run and the first on a new date, so the bot knows the date without a clock in its prefix.
-   * The weekday is short, in the model-text language (周日, Sun).
+   * The weekday is short, in the model-text language (周日, Sun). A stamp in another UTC offset than the
+   * one before it (the timezone changed, or summer time began or ended), this run's or the last stored
+   * event's, is a full one ending in the offset: `[12-31 周四 09:00 UTC-5] `.
    */
   private stamp(now = new Date()): string {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat(this.t.dateLocale, { timeZone: this.opts.timezone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
+    const parts = Object.fromEntries(new Intl.DateTimeFormat(this.t.dateLocale, { timeZone: this.zone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
       .formatToParts(now).map((p) => [p.type, p.value]));
     const day = `${parts.year}-${parts.month}-${parts.day}`;
-    const time = shortTime(this.opts.timezone, now);
-    if (day === this.stampDay) return `[${time}] `;
+    const time = shortTime(this.zone, now);
+    const offset = zoneOffset(this.zone, now);
+    const moved = this.stampOffset !== null && offset !== this.stampOffset;
+    this.stampOffset = offset;
+    if (day === this.stampDay && !moved) return `[${time}] `;
     this.stampDay = day;
-    return `[${parts.month}-${parts.day} ${parts.weekday} ${time}] `;
+    return `[${parts.month}-${parts.day} ${parts.weekday} ${time}${moved ? ` ${offsetName(offset)}` : ''}] `;
   }
 
   /**
-   * Delivers an event to the bot. `meta` carries what the chat page shows of it; the person's
+   * Delivers an event to the bot. `meta` carries what the chat page shows of it, and the person's UTC offset for
+   * the bot's own line on when a batch came; the person's
    * messages stay pending on the page until Core reports them delivered.
    */
   private async push(
@@ -1711,7 +1949,7 @@ export class DesktopPetWorld implements World {
     if (!host) return null;
     this.companion?.onEvent(type);
     try {
-      const e = await host.pushEvent({ type, source: this.id, senderKey, ts: nowIso(this.opts.timezone), text: this.stamp() + text, ...extra }, { trigger });
+      const e = await host.pushEvent({ type, source: this.id, senderKey, ts: nowIso(this.zone), text: this.stamp() + text, ...extra, meta: { ...extra.meta, utcOffset: zoneOffset(this.zone, new Date()) } }, { trigger });
       const item = chatItem(e);
       if (!item) return e;
       const pending = item.kind === 'user' && e.contextDelivery === 'deliver';
@@ -1724,15 +1962,15 @@ export class DesktopPetWorld implements World {
     }
   }
 
-  /** Stores what the pet said or did for the chat page; never delivered to the bot. Resolves to its cursor. */
-  private async record(meta: Record<string, unknown>, text: string, blobs: BlobInput[] = []): Promise<number | null> {
+  /** Stores what the pet said or did for the chat page; never delivered to the bot. Resolves to its event. */
+  private async record(meta: Record<string, unknown>, text: string, blobs: BlobInput[] = []): Promise<EventEnvelope | null> {
     const host = this.host;
     if (!host) return null;
     try {
-      const e = await host.pushEvent({ type: SELF_TYPE, source: this.id, senderKey: SELF_TYPE, ts: nowIso(this.opts.timezone), text, meta, ...(blobs.length ? { blobs } : {}) }, { deliver: false });
+      const e = await host.pushEvent({ type: SELF_TYPE, source: this.id, senderKey: SELF_TYPE, ts: nowIso(this.zone), text, meta, ...(blobs.length ? { blobs } : {}) }, { deliver: false });
       const item = chatItem(e);
       if (item) this.chat.broadcast({ t: 'item', item });
-      return e.cursor;
+      return e;
     } catch (err) {
       this.log?.warn(`对话记录没能保存:${(err as Error).message}`);
       return null;
@@ -1963,7 +2201,7 @@ export class DesktopPetWorld implements World {
 
   private setTalking(on: boolean): void {
     if (!on || !this.holdPreRollEnabled()) this.holdPreRoll.length = 0;
-    if (this.talking === on) return;
+    if (this.talking === on || (on && this.dictation)) return;
     this.talking = on;
     this.voiceFrame({ type: 'gate', open: on });
     if (!on) this.releaseMicSoon();
@@ -2090,6 +2328,7 @@ export class DesktopPetWorld implements World {
   }
 
   private onAudio(frame: Int16Array): void {
+    if (this.dictation) return;
     if (!this.cfg.asr.enabled || !this.micWanted()) { this.holdPreRoll.length = 0; return; }
     const open = this.gateOpen();
     if (open) this.clearAudioSettleTimer();
@@ -2411,7 +2650,7 @@ export class DesktopPetWorld implements World {
       pet_move_to: (args, ctx) => this.moveTo(args, ctx),
       pet_act: (args) => this.act(args),
       pet_see_self: () => this.seeSelf(),
-      pet_set: (args) => this.setSettings(args),
+      pet_set: (args, ctx) => this.setSettings(args, ctx),
       pet_quiet: (args) => this.setQuiet(args),
       pet_cua_open_settings: async () => this.openCuaSettings(),
     };
@@ -2528,7 +2767,7 @@ export class DesktopPetWorld implements World {
     return { text };
   }
 
-  private async setSettings(args: Record<string, unknown>): Promise<ToolOutcome> {
+  private async setSettings(args: Record<string, unknown>, ctx?: ToolCallContext): Promise<ToolOutcome> {
     const t = this.t;
     if (selfAdjustMode(this.cfg.selfAdjust) === 'off') return { text: t.selfAdjustOff('pet_set', this.userName), failed: true };
     const packs = this.packs();
@@ -2570,7 +2809,9 @@ export class DesktopPetWorld implements World {
       else lines.push(t.setNotChanged(answer === 'unavailable' || answer === 'timeout' ? answer : 'no', this.userName, says(asked)));
     }
     if (mine.some((c) => c.key === 'figure' || c.key === 'scheme')) {
-      lines.push(t.lookNow(this.bodyText(this.currentPack())));
+      const figure = this.cfg.skin.figure ?? COO;
+      if (!await this.figureOnScreen(ctx?.signal)) lines.push(t.figureNotOn(modelName(packs.find((p) => p.id === figure)?.manifest.name, figure, this.language)));
+      lines.push(t.lookNow(this.bodyText()));
       const note = this.vocabNote();
       if (note) lines.push(note);
     }
@@ -2594,7 +2835,7 @@ export class DesktopPetWorld implements World {
     const until = Date.now() + minutes * 60_000;
     this.quiet = { sound, roam, until, base, timer: setTimeout(() => this.endQuiet(), minutes * 60_000) };
     this.syncPrefs();
-    return { text: t.quietUntil(shortTime(this.opts.timezone, new Date(until)), sound, roam) };
+    return { text: t.quietUntil(shortTime(this.zone, new Date(until)), sound, roam) };
   }
 
   private endQuiet(): void {
@@ -2636,7 +2877,7 @@ export class DesktopPetWorld implements World {
     if (typeof portrait === 'string') return { text: t.selfNot(portrait, PORTRAIT_TIMEOUT_MS / 1000), failed: true };
     const { png, width, height } = portrait;
     return {
-      text: t.selfSeen(width, height, this.bodyText(this.currentPack())),
+      text: t.selfSeen(width, height, this.bodyText()),
       blobs: [{ bytes: png, mime: 'image/png', name: 'self.png', fallbackText: t.selfFallback(width, height) }],
     };
   }
@@ -2653,7 +2894,7 @@ export class DesktopPetWorld implements World {
       'pet.vocab': vocabTable(this.vocab(), language),
       'pet.moves': moveTable(this.moves(), language),
       'pet.voice': this.cfg.asr.enabled ? t.on : t.off,
-      'pet.body': this.bodyText(this.currentPack()),
+      'pet.body': this.bodyText(),
       'pet.dress': dressTable(this.packs(), language),
       'pet.self': this.selfText(),
       'pet.chat': this.controls?.openChat ? t.chatPage(user) : '',
@@ -2709,7 +2950,11 @@ export class DesktopPetWorld implements World {
       invoke: (panel, method, args) => this.invoke(panel, method, args),
       stream: (panel, socket) => {
         // `chat` has no panel: the embedding app draws its chat page from this stream
-        if (panel === 'chat') { this.chat.add(socket, (msg, s) => void this.onChat(msg, s, language)); return; }
+        if (panel === 'chat') {
+          this.chat.add(socket, (msg, s) => void this.onChat(msg, s, language));
+          socket.onClose(() => { if (this.dictation?.socket === socket) this.endDictation(); });
+          return;
+        }
         if (panel !== 'voice') { socket.close('no stream'); return; }
         this.voiceSockets.add(socket);
         socket.onClose(() => this.voiceSockets.delete(socket));

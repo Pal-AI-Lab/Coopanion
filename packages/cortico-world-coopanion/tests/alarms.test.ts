@@ -24,7 +24,7 @@ describe('Alarms', () => {
   it('gives an English bot no Chinese: tool declarations, receipts, the cancel and due events', async () => {
     const HAN = /\p{Script=Han}/u;
     const now = Date.UTC(2026, 9, 5, 6, 0);
-    const alarms = new Alarms(join(mkdtempSync(join(tmpdir(), 'coo-alarms-')), 'alarms.json'), 'Asia/Shanghai', () => 'en');
+    const alarms = new Alarms(join(mkdtempSync(join(tmpdir(), 'coo-alarms-')), 'alarms.json'), () => 'Asia/Shanghai', () => 'en');
     const tools = alarms.tools(() => now);
     const run = (name: string, args: Record<string, unknown>) => tools.find((t) => t.name === name)!.handler(args, {} as never) as Promise<{ text: string }>;
     expect(JSON.stringify(tools.map(({ handler: _, ...decl }) => decl))).not.toMatch(HAN);
@@ -54,24 +54,24 @@ describe('alarm state recovery', () => {
   it.each(['', '{"next":', 'null', '{"alarms":[]}'])('recovers invalid state %j', async (content) => {
     const file = stateFile();
     writeFileSync(file, content);
-    const alarms = new Alarms(file, 'UTC');
+    const alarms = new Alarms(file, () => 'UTC');
     expect(alarms.list()).toEqual([]);
     expect(readFileSync(`${file}.bad`, 'utf8')).toBe(content);
     await alarms.tools(() => 0).find((tool) => tool.name === 'alarm_set')!.handler({ note: 'tea', in_minutes: 1 }, {} as never);
-    expect(new Alarms(file, 'UTC').list()).toEqual(alarms.list());
+    expect(new Alarms(file, () => 'UTC').list()).toEqual(alarms.list());
   });
 
   it('drops only the records that are not alarms', () => {
     const file = stateFile();
     const tea = { id: 'a2', at: 60_000, note: 'tea', daily: false, setAt: 0 };
     writeFileSync(file, JSON.stringify({ next: 3, alarms: [null, { id: 'a1', note: 'no time' }, tea] }));
-    expect(new Alarms(file, 'UTC').list().map((a) => a.note)).toEqual(['tea']);
+    expect(new Alarms(file, () => 'UTC').list().map((a) => a.note)).toEqual(['tea']);
     expect(existsSync(`${file}.bad`)).toBe(false);
   });
 
   it('delivers a due alarm once in the running process when its next save fails', async () => {
     const file = stateFile();
-    const alarms = new Alarms(file, 'UTC');
+    const alarms = new Alarms(file, () => 'UTC');
     await alarms.tools(() => 0).find((tool) => tool.name === 'alarm_set')!.handler({ note: 'tea', in_minutes: 1 }, {} as never);
     const previous = readFileSync(file, 'utf8');
     mkdirSync(`${file}.tmp`);
@@ -83,7 +83,7 @@ describe('alarm state recovery', () => {
   it('throws on a file it cannot read and leaves it in place', () => {
     const file = stateFile();
     mkdirSync(file);
-    expect(() => new Alarms(file, 'UTC')).toThrow(/EISDIR/);
+    expect(() => new Alarms(file, () => 'UTC')).toThrow(/EISDIR/);
     expect(statSync(file).isDirectory()).toBe(true);
     expect(existsSync(`${file}.bad`)).toBe(false);
   });

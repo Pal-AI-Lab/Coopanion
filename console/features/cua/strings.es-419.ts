@@ -9,7 +9,7 @@ export const S: Partial<typeof en> = {
   levels: { 'ask-each-turn': 'Cada turno', 'ask-before-acting': 'Antes de actuar', 'ask-once': 'Una vez', 'never-ask': 'Nunca' },
   levelHints: {
     'ask-each-turn': 'Pregunta en cada turno antes de mirar la pantalla o usar el mouse y el teclado por primera vez.',
-    'ask-before-acting': 'Para mirar no pregunta; pregunta en cada turno antes de usar el mouse y el teclado por primera vez.',
+    'ask-before-acting': 'Para mirar no pregunta. Pregunta en cada turno antes de usar el mouse y el teclado por primera vez.',
     'ask-once': 'Para mirar no pregunta; pregunta una vez antes de actuar y no vuelve a preguntar mientras dure el sí.',
     'never-ask': 'Nunca pregunta.',
   },
@@ -18,8 +18,6 @@ export const S: Partial<typeof en> = {
   grantBad: (min: number, max: number) => `Ingresa un número entero de ${min} a ${max}`,
   more: 'Hay más ajustes en la pestaña Configuración de la página Mascota de escritorio del modo avanzado. Las funciones que agregan otras extensiones World no dependen de estos ajustes; configúralas en la página de cada World.',
   saveFailed: (why: string) => `No se guardó: ${why}`,
-  enabledLabel: 'Usar la computadora',
-  controlLabel: 'Mouse y teclado',
   riskTitle: '¿Dejar que Coo use esta computadora?',
   riskLead: 'Al activarlo, Coo verá tu pantalla y usará tu mouse y tu teclado. ',
   riskDanger: 'Esto puede ser muy peligroso',

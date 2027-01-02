@@ -43,7 +43,7 @@ function page() {
   document.body.append(scroller);
   const tabs = sectionTabs(document, life.signal, scroller, items);
   scroller.prepend(tabs.el);
-  const current = () => tabs.el.querySelector('.pagetab.active')?.dataset.label;
+  const current = () => tabs.el.querySelector('.pagetab.active')?.textContent;
   const click = (i) => tabs.el.querySelectorAll('button')[i].click();
   return { scroller, items, tabs, current, click, scrollTo };
 }

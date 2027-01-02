@@ -1,13 +1,15 @@
 /**
  * 存储清单视图:列本页的项,落盘在内存前,每项可清除。清单由服务端声明,清除范围和结果由各项的实现决定;
- * `clearAll` 打开时多一颗一键清空,清的是服务端整张清单;确认框逐项列出受影响的存储项与归属。
+ * `clearAll` 打开时多一颗“清空全部数据”,清的是服务端整张清单;确认框逐项列出受影响的存储项，World 的带上名字。
  */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
-import { actionProblem, listProblem } from '../../../base/ui/problem.ts';
+import { errText, isAbort } from '../../../../shared/ui/errors.ts';
+import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { get, post } from '../../../base/api.ts';
+import { joined, listed } from '../../../base/ui/punctuation.ts';
 import { S } from './strings.ts';
 
 /** 一条可清除的存储部分。与 `src/core/types.ts` 的 `OwnedStoragePart` 同形(去掉两个函数)。 */
@@ -29,7 +31,7 @@ export interface StorageViewDeps {
   signal: AbortSignal;
   /** 这一处画哪些项。省略 = 全部。 */
   filter?(part: StoragePartView): boolean;
-  /** 画「一键清空全部」。 */
+  /** 画“清空全部数据”。 */
   clearAll?: boolean;
 }
 
@@ -39,28 +41,17 @@ export interface StorageView {
   load(): Promise<void>;
 }
 
-function errText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
-
-function isAbort(err: unknown): boolean {
-  return (err as { name?: unknown } | null)?.name === 'AbortError';
-}
-
 export function createStorageView(deps: StorageViewDeps): StorageView {
   const { ui, signal } = deps;
   const el = ui.h('div', 'storageview');
   const problem = actionProblem(ui, el.ownerDocument, signal);
   const body = ui.h('div', 'settings-sections');
-  const readError = ui.h('div', 'read-feedback');
-  let loaded = false;
+  const reading = readFeedback(el.ownerDocument, { signal, body, words: S.loadFailed, retry: () => load() });
   const bar = ui.actions();
-  const result = ui.msgline();
-  bar.append(result);
   bar.append(ui.h('span', 'grow'));
   const nukeBtn = deps.clearAll ? ui.button(S.nukeAll, { variant: 'danger', onClick: () => void nuke() }) : null;
   if (nukeBtn) bar.appendChild(nukeBtn);
-  el.append(readError, body, bar);
+  el.append(reading.el, body, bar);
   bar.classList.add('hidden');
 
   function row(p: StoragePartView): HTMLDivElement {
@@ -86,7 +77,6 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         : { title: S.clearTitle(p.label), body: p.note || '' },
     );
     if (!ok || signal.aborted) return;
-    result.textContent = '';
     const lock = ui.disable(btn);
     try {
       const out = await post<{ result?: string }>(
@@ -95,8 +85,9 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         { signal },
       );
       if (signal.aborted) return;
-      result.textContent = out.result || S.cleared;
       await load();
+      // a part without a figure shows nothing of having been cleared
+      if (!p.stat && out?.result) ui.toast(out.result);
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       problem(btn, S.clearFailed(errText(err)));
@@ -105,15 +96,20 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
     }
   }
 
-  /** 最近一次取回的整张清单,确认框按它列出一键清空的范围。 */
+  /** 最近一次取回的整张清单,确认框按它列出清空的范围。 */
   let everything: StoragePartView[] = [];
+  /** World id 到显示名，读不到时写 id。 */
+  let worldLabels = new Map<string, string>();
+  const withWorld = (p: StoragePartView): string => {
+    const world = /^world:(.+)$/.exec(p.owner)?.[1];
+    return joined(p.label, world && (worldLabels.get(world) ?? world));
+  };
 
   async function nuke(): Promise<void> {
     if (!nukeBtn) return;
-    const list = everything.map((p) => `· ${p.label} (${p.owner})`).join('\n');
-    const ok = await ui.confirm({ title: S.nukeTitle, body: `${S.nukeBody}\n\n${list}`, danger: true });
+    const list = everything.map(withWorld).join('\n');
+    const ok = await ui.confirm({ title: S.nukeAll, body: `${S.nukeBody}\n\n${list}`, danger: true });
     if (!ok || signal.aborted) return;
-    result.textContent = '';
     const lock = ui.disable(nukeBtn);
     try {
       const out = await post<{ results?: Array<{ owner: string; key: string; ok: boolean }> }>(
@@ -124,9 +120,9 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
       if (signal.aborted) return;
       const results = out.results || [];
       const bad = results.filter((x) => !x.ok);
-      if (bad.length) problem(nukeBtn, S.partialFailed(bad.map((x) => `${x.owner} ${x.key}`).join(',')));
-      else result.textContent = S.nukedAll(results.length);
       await load();
+      if (bad.length) problem(nukeBtn, S.partialFailed(listed(...bad.map((x) => everything.find((p) => p.owner === x.owner && p.key === x.key)?.label ?? `${x.owner} ${x.key}`))));
+      else problem(nukeBtn, S.nukedAll(results.length), 'ok');
     } catch (err) {
       if (isAbort(err) || signal.aborted) return;
       problem(nukeBtn, S.nukeFailed(errText(err)));
@@ -135,15 +131,18 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
     }
   }
 
+  if (nukeBtn) void get<{ worlds?: Array<{ id: string; label?: string }> }>('/api/worlds', { signal }).then((data) => {
+    worldLabels = new Map((data.worlds ?? []).flatMap((world) => (world.label ? [[world.id, world.label] as const] : [])));
+  }, () => {});
+
   async function load(): Promise<void> {
     try {
       const data = await get<{ parts?: StoragePartView[] }>('/api/storage', { signal });
       if (signal.aborted) return;
-      loaded = true;
-      readError.replaceChildren();
+      reading.ok();
       const all = data.parts || [];
       everything = all;
-      bar.classList.toggle('hidden', (!nukeBtn || !all.length) && !result.textContent);
+      bar.classList.toggle('hidden', !nukeBtn || !all.length);
       const parts = deps.filter ? all.filter((p) => deps.filter!(p)) : all;
       body.replaceChildren();
       if (!parts.length) {
@@ -158,13 +157,10 @@ export function createStorageView(deps: StorageViewDeps): StorageView {
         body.appendChild(card.el);
       }
     } catch (err) {
-      if (isAbort(err) || signal.aborted) return;
-      const text = S.loadFailed(errText(err));
-      if (!loaded) body.replaceChildren();
-      readError.replaceChildren(listProblem(el.ownerDocument, text, COMMON.retry, load));
+      reading.failed(err);
     }
   }
 
-  body.appendChild(ui.placeholder(S.loading));
+  body.appendChild(ui.placeholder(COMMON.loading));
   return { el, load };
 }

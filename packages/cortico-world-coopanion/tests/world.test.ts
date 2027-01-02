@@ -381,6 +381,67 @@ describe('with a pet page', () => {
     expect(await tool(world, 'pet_act').handler({ actions: ['哔哔'] }, ctx)).toMatchObject({ failed: true });
   });
 
+  /** A World with the pack `robot`, whose one word is 哔哔, and a pet page that shows Coo. */
+  async function besideRobot() {
+    const root = mkdtempSync(join(tmpdir(), 'packs-'));
+    mkdirSync(join(root, 'robot'));
+    writeFileSync(join(root, 'robot', 'figure.json'), JSON.stringify({
+      manifest: 2, api: 2, id: 'robot', name: { zh: '机器人' }, about: { zh: '一个机器人' }, entry: 'figure.js', export: 'createBody', axes: [], presets: [],
+      vocab: [{ id: 'beep', kind: 'motion', names: { zh: ['哔哔'] }, about: { zh: '哔一声' }, seconds: 1 }],
+    }));
+    const made = await mounted(undefined, { packRoots: () => [root] });
+    const page = await FakePage.open(origin(made.world)), dress = await FakePage.open(origin(made.world), 'role=dress');
+    cleanup.push(() => page.close(), () => dress.close());
+    page.send({ t: 'figure', id: 'coo', ok: true });
+    await dress.next((m) => m.t === 'figure' && m.id === 'coo');
+    return { ...made, page, dress, act: tool(made.world, 'pet_act').handler };
+  }
+
+  it('keeps the words of the figure on screen until the one picked is there', async () => {
+    const { world, page, dress, cfg, act } = await besideRobot();
+    await fetch(`${origin(world)}/api/skin`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ skin: { ...cfg.skin, figure: 'robot' } }) });
+    expect(cfg.skin.figure).toBe('robot');
+    expect(await act({ actions: ['哔哔'] }, ctx)).toMatchObject({ failed: true });
+    page.send({ t: 'figure', id: 'robot', ok: true });
+    await dress.next((m) => m.t === 'figure' && m.id === 'robot');
+    expect(await act({ actions: ['哔哔'] }, ctx)).not.toHaveProperty('failed');
+  });
+
+  it('puts the figure kept on screen back in the config when the one picked does not load', async () => {
+    const { world, page, dress, cfg, host } = await besideRobot();
+    await fetch(`${origin(world)}/api/skin`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ skin: { ...cfg.skin, figure: 'robot' }, scale: 1.5 }) });
+    page.send({ t: 'figure', id: 'robot', ok: false, kept: true, reason: 'broken' });
+    expect(await dress.next((m) => m.t === 'figure' && m.id === 'robot')).toMatchObject({ ok: false });
+    expect(cfg.skin.figure ?? 'coo').toBe('coo');
+    expect(cfg.window.scale).toBe(1);
+    expect(host.events.at(-1)!.text).toMatch(/^\[figure\] 机器人没能显示出来\(broken\),你现在是Coo/);
+  });
+
+  it('puts back Coo, not the figure that broke, when Coo stood in for that one', async () => {
+    const { world, page, dress, cfg } = await besideRobot();
+    const put = (figure: string) => fetch(`${origin(world)}/api/skin`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ skin: { ...cfg.skin, figure } }) });
+    const came = async (m: Record<string, unknown>) => { page.send({ t: 'figure', ...m }); await dress.next((x) => x.t === 'figure' && x.id === m.id); };
+    await put('robot');
+    await came({ id: 'robot', ok: true });
+    await came({ id: 'robot', ok: false });
+    await came({ id: 'coo', ok: true });
+    expect(cfg.skin.figure).toBe('robot');
+    await put('whale');
+    await came({ id: 'whale', ok: false, kept: true });
+    expect(cfg.skin.figure).toBe('coo');
+  });
+
+  it('pet_set answers once the figure it put on is there, and says when it is not', async () => {
+    const { world, page, host } = await besideRobot();
+    const put = tool(world, 'pet_set').handler({ figure: 'robot' }, ctx) as Promise<{ text: string }>;
+    await page.next((m) => m.t === 'prefs' && !!m.skin);
+    page.send({ t: 'figure', id: 'robot', ok: true, scheme: '' });
+    expect((await put).text).toContain('| beep | 哔哔 | 哔一声 |');
+    expect(host.events).toEqual([]);
+    page.send({ t: 'figure', id: 'coo', ok: true });
+    await expect.poll(() => host.events.length).toBe(1);
+  });
+
   it('merges repeated pokes into one touch event', async () => {
     const { world, host } = await mounted();
     const page = await FakePage.open(origin(world));
@@ -589,6 +650,54 @@ describe('with a pet page', () => {
     expect(host.stamps[1]).toMatch(/^\[\d\d:\d\d\] $/);
   });
 
+  it('names the UTC offset in the first stamp when it differs from the last stored event\'s, then not again', async () => {
+    const made = makeWorld();
+    const host = new FakeHost();
+    await host.pushEvent({ type: 'desktop-pet.message', source: 'desktop-pet', ts: '2026-06-01T09:00:00.000+00:00', text: 'before', meta: { via: 'chat', text: 'before' } });
+    await made.world.start(host);
+    cleanup.push(() => made.world.stop());
+    const page = await FakePage.open(origin(made.world));
+    cleanup.push(() => page.close());
+    page.send({ t: 'text', text: 'a' });
+    await expect.poll(() => host.events.length).toBe(2);
+    page.send({ t: 'text', text: 'b' });
+    await expect.poll(() => host.events.length).toBe(3);
+    // the test World keeps Asia/Shanghai time
+    expect(host.stamps[1]).toMatch(/^\[\d\d-\d\d 周. \d\d:\d\d UTC\+8\] $/);
+    expect(host.stamps[2]).toMatch(/^\[\d\d:\d\d\] $/);
+  });
+
+  it('compares the first stamp with the offset the bot was last told, which `ts` need not be in', async () => {
+    const made = makeWorld();
+    const host = new FakeHost();
+    await host.pushEvent({ type: 'desktop-pet.message', source: 'desktop-pet', ts: '2026-06-01T09:00:00.000+00:00', text: 'before', meta: { via: 'chat', text: 'before', utcOffset: 480 } });
+    await made.world.start(host);
+    cleanup.push(() => made.world.stop());
+    const page = await FakePage.open(origin(made.world));
+    cleanup.push(() => page.close());
+    page.send({ t: 'text', text: 'a' });
+    await expect.poll(() => host.events.length).toBe(2);
+    expect(host.stamps[1]).toMatch(/^\[\d\d-\d\d 周. \d\d:\d\d\] $/);
+  });
+
+  it('follows the timezone the pet page reports, naming its offset to the bot once; one that is unknown changes nothing', async () => {
+    const { world, host: followed } = await mounted();
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    const say = async (text: string, timezone?: string) => {
+      if (timezone) page.send({ t: 'hello', screen: { w: 800, h: 600 }, timezone });
+      page.send({ t: 'text', text });
+      await expect.poll(() => followed.events.map((e) => e.text).at(-1)).toContain(text);
+    };
+    await say('a');
+    await say('b', 'Pacific/Kiritimati');
+    await say('c', 'Nowhere/Nothing');
+    expect(followed.stamps[1]).toMatch(/^\[\d\d-\d\d 周. \d\d:\d\d UTC\+14\] $/);
+    expect(followed.stamps[2]).toMatch(/^\[\d\d:\d\d\] $/);
+    expect(followed.events[1]!.ts).toMatch(/\+14:00$/);
+    expect(followed.events[1]!.meta).toMatchObject({ utcOffset: 14 * 60 });
+  });
+
   it('a watching tab still sends typed text and a theme switch, which reaches the pet window', async () => {
     const { world, host, persisted } = await mounted();
     const win = await windowPage(world);
@@ -597,8 +706,10 @@ describe('with a pet page', () => {
     cleanup.push(() => tab.close());
     await tab.next((m) => m.t === 'watching');
     tab.send({ t: 'text', text: 'hi' });
-    await expect.poll(() => host.events.length).toBe(1);
-    expect(host.events[0]).toMatchObject({ type: 'desktop-pet.message', text: '[typed] 伙伴:hi' });
+    // on a holiday the World tells of it as well
+    const messages = () => host.events.filter((e) => e.type === 'desktop-pet.message');
+    await expect.poll(() => messages().length).toBe(1);
+    expect(messages()[0]).toMatchObject({ text: '[typed] 伙伴:hi' });
     const theme = DESKTOP_PET_DEFAULTS.theme === 'dark' ? 'light' : 'dark';
     tab.send({ t: 'prefs', theme });
     // the window coming onto the desktop sends a prefs of its own
@@ -758,9 +869,9 @@ describe('with a pet page', () => {
     page.send({ t: 'dialog', id: (await page.next((m) => m.t === 'dialog')).id, closed: true });
     expect(await closed.answer).toEqual({ closed: true });
 
-    const back = world.dialog({ text: '叫什么?', back: '上一步', input: { kind: 'text', submit: '好' } });
-    page.send({ t: 'dialog', id: (await page.next((m) => m.t === 'dialog')).id, back: true });
-    expect(await back.answer).toEqual({ back: true });
+    const back = world.dialog({ text: '叫什么?', input: { kind: 'text', submit: '好' } });
+    page.send({ t: 'dialog', id: (await page.next((m) => m.t === 'dialog')).id, move: -1 });
+    expect(await back.answer).toEqual({ move: -1 });
 
     // a progress step moves with update and ends when the app closes it
     const bar = world.dialog({ text: '下载中', input: { kind: 'progress' } });
@@ -937,6 +1048,66 @@ describe('chat page', () => {
       .toEqual(['帮我看看这个报错', [{ text: '看到了', mood: { id: 'happy', zh: '开心' } }]]);
   });
 
+  it('a message that waited is placed and timed where the bot took it in, live and in history', async () => {
+    const { world, host } = await mounted();
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    const chat = chatSocket(world);
+
+    // something came after it: the record places it there
+    chat.send({ t: 'send', id: 1, text: '先看这个' });
+    await expect.poll(() => chat.last('sent')).toMatchObject({ id: 1 });
+    const first = host.events.at(-1)!;
+    await tool(world, 'pet_say').handler({ script: '好' }, ctx);
+    await expect.poll(() => chat.last('item')?.item).toMatchObject({ kind: 'say' });
+    world.onEventsSettled([first], 'delivered');
+    await expect.poll(() => chat.last('settled')).toMatchObject({ cursors: [first.cursor], at: expect.any(Number), ts: expect.any(String) });
+    const placed = chat.last('settled')!;
+
+    // nothing after it, but it waited: the record still times it
+    chat.send({ t: 'send', id: 2, text: '还有这个' });
+    await expect.poll(() => chat.last('sent')).toMatchObject({ id: 2 });
+    const second = host.events.at(-1)!;
+    world.onEventsSettled([{ ...second, ts: new Date(Date.now() - 10_000).toISOString() }], 'delivered');
+    await expect.poll(() => chat.last('settled')?.cursors).toEqual([second.cursor]);
+    expect(chat.last('settled')).toMatchObject({ at: expect.any(Number), ts: expect.any(String) });
+
+    chat.send({ t: 'hello' });
+    await expect.poll(() => chat.last('init')).toBeDefined();
+    const items = chat.last('init')!.items as Array<{ kind: string; cursor: number; ts: string; at?: number }>;
+    expect(items.map((i) => i.kind)).toEqual(['say', 'user', 'user']);
+    expect(items[1]).toMatchObject({ cursor: first.cursor, at: placed.at, ts: placed.ts });
+    expect(items[2].ts).not.toBe(second.ts);
+  });
+
+  it('tells which days have something, and gives the history around a time and what comes after it', async () => {
+    const { world, host } = await mounted();
+    const chat = chatSocket(world);
+    for (const [id, text] of ['一', '二', '三'].entries()) {
+      chat.send({ t: 'send', id, text });
+      await expect.poll(() => chat.last('sent')).toMatchObject({ id });
+    }
+    const sent = host.events.filter((e) => e.type === 'desktop-pet.message');
+    expect(sent).toHaveLength(3);
+    const at = (day: number, hour = 0): number => Date.UTC(2026, 2, day, hour);
+    for (const [i, day] of [3, 5, 9].entries()) sent[i].ts = new Date(at(day, 12)).toISOString();
+
+    chat.send({ t: 'days', month: 'm', starts: [3, 4, 5, 6].map((day) => at(day)) });
+    await expect.poll(() => chat.last('days')).toEqual({ t: 'days', month: 'm', has: [true, false, true], earlier: false });
+    chat.send({ t: 'days', month: 'n', starts: [4, 5].map((day) => at(day)) });
+    await expect.poll(() => chat.last('days')).toEqual({ t: 'days', month: 'n', has: [false], earlier: true });
+
+    // a day with nothing goes on to the next that has something
+    chat.send({ t: 'at', ts: at(4) });
+    await expect.poll(() => chat.last('at')).toMatchObject({ ts: at(4), target: sent[1].cursor, after: null });
+    expect((chat.last('at')!.items as Array<{ cursor: number }>).map((i) => i.cursor)).toEqual(expect.arrayContaining(sent.map((e) => e.cursor)));
+    chat.send({ t: 'at', ts: Date.now() + 86_400_000 });
+    await expect.poll(() => chat.last('at')).toMatchObject({ target: null });
+
+    chat.send({ t: 'newer', after: sent[1].cursor });
+    await expect.poll(() => chat.last('newer')).toMatchObject({ after: null, items: [{ kind: 'user', cursor: sent[2].cursor }] });
+  });
+
   it('the pet page gets what was sent from the chat page, to show beside Coo, and closes it when it is withdrawn', async () => {
     const { world } = await mounted();
     const page = await FakePage.open(origin(world));
@@ -1040,9 +1211,28 @@ describe('chat page', () => {
     const problems = async () => (await (await fetch(`${origin(world)}/api/figures/status`)).json() as { problems: unknown[] }).problems;
 
     page.send({ t: 'figure', id: 'robot', ok: false, reason: 'broken' });
-    await expect.poll(problems).toEqual([{ dir: 'robot', reason: 'broken' }]);
+    await expect.poll(problems).toEqual([{ dir: 'robot', reason: 'broken', pack: 'robot' }]);
     page.send({ t: 'figure', id: 'robot', scheme: '', ok: true });
     await expect.poll(problems).toEqual([]);
+  });
+
+  it('shows what a pack that did not load looks like, and none of its other files', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'packs-'));
+    for (const [dir, thumb] of [['newer', 'thumb.png'], ['sly', 'figure.js'], ['outside', '../newer/thumb.png']] as const) {
+      mkdirSync(join(root, dir));
+      writeFileSync(join(root, dir, 'figure.json'), JSON.stringify({ manifest: 2, api: 99, name: { zh: '新机器人' }, author: 'Ferrite', thumb }));
+      writeFileSync(join(root, dir, 'thumb.png'), 'picture');
+      writeFileSync(join(root, dir, 'figure.js'), 'code');
+    }
+    mkdirSync(join(root, 'empty'));
+    const { world } = await mounted(undefined, { packRoots: () => [root] });
+    const { problems } = await (await fetch(`${origin(world)}/api/figures/status`)).json() as { problems: Array<{ dir: string; thumb: string | null }> };
+    const seen = (dir: string) => problems.find((p) => p.dir === dir)!;
+    expect(seen('newer')).toMatchObject({ name: { zh: '新机器人' }, author: 'Ferrite', source: 'imported', reason: expect.stringContaining('99') });
+    expect(await (await fetch(origin(world) + seen('newer').thumb)).text()).toBe('picture');
+    expect((await fetch(origin(world) + seen('sly').thumb)).status).toBe(404);
+    expect(seen('outside').thumb).toBeNull();
+    expect(seen('empty')).toMatchObject({ name: null, thumb: null });
   });
 
   it('an interrupt stops pet_move_to where the pet stands', async () => {

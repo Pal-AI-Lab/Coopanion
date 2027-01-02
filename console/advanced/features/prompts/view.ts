@@ -1,12 +1,16 @@
 /** 可编辑提示词模板的共享视图。统一管理页、core 与 provider 归属页复用同一实现。 */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
-import { actionProblem, listProblem } from '../../../base/ui/problem.ts';
+import { listed } from '../../../base/ui/punctuation.ts';
+import { labelled } from '../../../base/ui/sheet.ts';
+import { errText, isAbort } from '../../../../shared/ui/errors.ts';
+import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 
 import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get, post } from '../../../base/api.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
 import { S } from './strings.ts';
+import { savePrompt } from './tools.ts';
 import { sharedTemplate } from './titles.ts';
 import type { EnvPromptOrigin } from 'cortico/core/prefix.ts';
 
@@ -53,7 +57,7 @@ export interface PromptsView {
 function usedVarNames(template: string): string[] {
   const names: string[] = [];
   const seen = new Set<string>();
-  for (const m of template.matchAll(/\{\{\s*([\w.]+)\s*(?:\|[^}]*)?\}\}/g)) {
+  for (const m of template.matchAll(/\{\{\s*([\w.-]+)\s*(?:\|[^}]*)?\}\}/g)) {
     if (!seen.has(m[1])) { seen.add(m[1]); names.push(m[1]); }
   }
   return names;
@@ -68,9 +72,9 @@ function varWarnings(template: string, vars: readonly PromptVar[]): string[] {
   const used = new Set(usedVarNames(template));
   const out: string[] = [];
   const unknown = [...used].filter((n) => !declared.has(n));
-  if (unknown.length) out.push(S.warnUnknownVars(unknown.map((n) => `{{${n}}}`).join(S.listSep)));
+  if (unknown.length) out.push(S.warnUnknownVars(listed(...unknown.map((n) => `{{${n}}}`))));
   const unused = vars.filter((v) => !used.has(v.name)).map((v) => v.name);
-  if (unused.length) out.push(S.warnUnusedVars(unused.join(S.listSep)));
+  if (unused.length) out.push(S.warnUnusedVars(listed(...unused)));
   return out;
 }
 
@@ -112,7 +116,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
   deps.lifecycle.own(
     deps.addLeaveGuard(() => {
       const names = [...dirty.entries()].filter(([, changed]) => changed).map(([name]) => name);
-      return names.length ? S.leaveUnsavedNamed(names.join(S.listSep)) : null;
+      return names.length ? S.leaveUnsavedNamed(listed(...names)) : null;
     }),
   );
 
@@ -125,6 +129,8 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
     sheet.el.className += ' prompt-card';
     if (deps.shared?.has(doc.key)) sheet.el.querySelector('h3')!.appendChild(ui.chip(S.syncedChip, 'plain'));
     let revision = doc.revision;
+    // a text field joins lines with \n, whatever the file has
+    doc.content = doc.content.replace(/\r\n?/g, '\n');
     /** World 的环境提示词多说一句此刻读的是哪一层:保存永远落到部署层,包与 World 那两份不动。 */
     const loadedText = (): string => doc.origin === 'deployment'
       ? S.loadedFromDeployment
@@ -133,11 +139,14 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
         : doc.origin === 'module'
           ? S.loadedFromWorld
           : S.loadedFromSource;
+    /** The default is back but its text was not read yet: pressing again only reads it. */
+    let restored = false;
     const state = ui.msgline(resetResults.get(doc.key) ?? loadedText());
     resetResults.delete(doc.key);
     state.className += ' prompt-state';
-    const warn = ui.msgline('');
-    warn.className += ' prompt-warn';
+    const say = (unsaved: boolean, otherwise = loadedText()): void => labelled(state, unsaved ? COMMON.unsaved : otherwise, unsaved ? 'pencil' : null);
+    const warn = ui.msgline(''); warn.classList.add('prompt-warn');
+    warn.className += ' prompt-warn inline-status';
     const area = ui.textarea({
       value: doc.content,
       rows: 16,
@@ -145,90 +154,85 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       onInput: () => {
         const changed = area.value !== doc.content;
         dirty.set(doc.title, changed);
-        state.textContent = changed ? S.unsaved : loadedText();
+        say(changed);
         refreshWarn();
       },
       onCommit: () => void save(),
     });
-    const saveBtn = ui.button(S.saveToFile, { variant: 'primary', onClick: () => void save() });
+    const saveBtn = ui.button(COMMON.save, { variant: 'primary', onClick: () => void save() });
     const resetBtn = ui.button(S.resetToWorld, { onClick: () => void reset() });
     resetBtn.hidden = doc.origin !== 'deployment';
 
     function refreshWarn(): void {
       const msgs = varWarnings(area.value, doc.vars ?? []);
-      warn.textContent = msgs.join(S.warnSep);
-      warn.className = msgs.length ? 'msgline prompt-warn bad' : 'msgline prompt-warn';
+      warn.textContent = msgs.join('\n');
     }
 
     async function save(): Promise<void> {
       const off = ui.disable(saveBtn, area);
-      state.textContent = S.saving;
+      labelled(state, COMMON.saving);
       try {
-        const out = await post<{ error?: string; result?: string; revision?: string }>(
-          '/api/prompts',
-          { key: doc.key, content: area.value, baseRevision: revision },
-          { signal: deps.signal },
-        );
-        if (out?.error) throw new Error(out.error);
+        const out = await savePrompt(ui, doc, area.value, revision, deps.signal);
+        if (!out) { say(true); return; }
         doc.content = area.value;
-        revision = out?.revision;
+        revision = out.revision;
+        restored = false;
         // 保存永远写部署层,所以存过一次之后这份就来自部署层了。
         if (doc.origin && doc.origin !== 'deployment') {
           doc.origin = 'deployment';
           resetBtn.hidden = false;
         }
         dirty.set(doc.title, false);
-        state.textContent = S.savedResult(out?.result ?? S.saved);
+        labelled(state, S.afterReload);
       } catch (err) {
-        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        if (isAbort(err)) return;
         deps.onError(err);
-        state.textContent = area.value !== doc.content ? S.unsaved : loadedText();
-        problem(saveBtn, S.saveFailed(String((err as Error)?.message ?? err)));
+        say(area.value !== doc.content);
+        problem(saveBtn, S.saveFailed(errText(err)));
       } finally {
         off.dispose();
       }
     }
 
-    /** 删掉 bot 侧覆盖文件,整页重载:这份模板回到 World 自带的版本。 */
+    /** 删掉 bot 侧覆盖文件,只重建这一张:这份模板回到 World 自带的版本,别的模板不动。 */
     async function reset(): Promise<void> {
-      const yes = await ui.confirm({
+      const yes = restored && area.value === doc.content || await ui.confirm({
         title: S.resetTitle(doc.title),
         body: S.resetBody,
         danger: true,
       });
       if (!yes) return;
       const off = ui.disable(saveBtn, resetBtn, area);
-      state.textContent = S.resetting;
+      labelled(state, S.resetting);
       try {
-        const out = await post<{ error?: string; result?: string }>(
-          '/api/prompts/reset',
-          { key: doc.key },
-          { signal: deps.signal },
-        );
-        if (out?.error) throw new Error(out.error);
+        if (!restored) {
+          const out = await post<{ error?: string; result?: string }>('/api/prompts/reset', { key: doc.key }, { signal: deps.signal });
+          if (out?.error) throw new Error(out.error);
+          restored = true;
+        }
+        const fresh = (await get<{ prompts: PromptDoc[] }>('/api/prompts', { signal: deps.signal })).prompts.find((p) => p.key === doc.key);
+        if (!fresh) throw new Error(S.noTemplatesScoped);
         dirty.set(doc.title, false);
-        const result = out?.result ?? S.resetDone;
-        resetResults.set(doc.key, result);
-        state.textContent = result;
-        await load();
+        resetResults.set(doc.key, S.resetDone);
+        sheet.el.replaceWith(card(fresh));
       } catch (err) {
-        if ((err as { name?: string } | null)?.name === 'AbortError') return;
+        if (isAbort(err)) return;
         deps.onError(err);
-        state.textContent = area.value !== doc.content ? S.unsaved : loadedText();
-        problem(resetBtn, S.resetFailed(String((err as Error)?.message ?? err)));
+        say(area.value !== doc.content, restored ? S.resetDone : undefined);
+        problem(resetBtn, (restored ? S.resetUnread : S.resetFailed)(errText(err)));
       } finally {
         off.dispose();
       }
     }
 
     const bar = ui.actions();
-    bar.append(state, ui.h('span', 'grow'), resetBtn, saveBtn);
-    sheet.body.append(area, warn, bar);
+    bar.append(state, warn, ui.h('span', 'grow'), resetBtn, saveBtn);
+    sheet.body.append(area, bar);
     if (doc.vars?.length) {
       sheet.body.appendChild(renderVarPanel(ui, doc.vars, (name) => {
         insertAtCursor(area, `{{${name}}}`);
         dirty.set(doc.title, true);
-        state.textContent = S.unsaved;
+        say(true);
         refreshWarn();
       }));
     }
@@ -236,17 +240,15 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
     return sheet.el;
   };
 
-  const readError = ui.h('div', 'read-feedback');
+  const reading = readFeedback(el.ownerDocument, { signal: deps.signal, words: S.templatesLoadFailed, retry: () => load() });
   const resetResults = new Map<string, string>();
-  let loaded = false;
   async function load(): Promise<void> {
     try {
       const data = await get<{ prompts?: PromptDoc[] }>('/api/prompts', { signal: deps.signal });
       if (deps.signal.aborted) return;
-      loaded = true;
-      readError.replaceChildren();
+      reading.ok();
       el.replaceChildren();
-      el.append(readError); dirty.clear();
+      el.append(reading.el); dirty.clear();
       const docs = (data?.prompts ?? []).filter((doc) => !wanted || wanted.has(doc.key));
       if (!docs.length) {
         el.appendChild(ui.placeholder(wanted ? S.noTemplatesScoped : S.noTemplates));
@@ -254,12 +256,10 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       }
       for (const doc of docs) el.appendChild(card(doc));
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return;
+      if (!reading.failed(err)) return;
+      if (!reading.loaded) el.replaceChildren(reading.el);
+      else el.prepend(reading.el);
       deps.onError(err);
-      const text = S.templatesLoadFailed(String((err as Error)?.message ?? err));
-      if (!loaded) el.replaceChildren(readError);
-      else el.prepend(readError);
-      readError.replaceChildren(listProblem(el.ownerDocument, text, COMMON.retry, load));
     }
   }
 

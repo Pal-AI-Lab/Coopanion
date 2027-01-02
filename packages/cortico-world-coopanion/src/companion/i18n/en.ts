@@ -10,9 +10,9 @@ const MAC = process.platform === 'darwin';
 const en: CompanionText = {
   /** Coopanion's own settings, on the Habits page and in the advanced settings. */
   settings: {
-    autoUpdate: { title: "Automatic updates", description: "Download updates automatically and install them when you quit. Turning this off stops checks and downloads immediately and prevents downloaded updates from installing automatically." },
-    telemetry: { title: 'Anonymous usage statistics', description: 'Sends usage counts and settings, never conversations, to help improve Coopanion. The fields are listed in docs/TELEMETRY.md.' },
-    contextRing: { title: 'Context ring', description: "Shows a ring in the Chat page's input box with how far the conversation is from being tidied up." },
+    autoUpdate: { title: 'Download and install updates automatically' },
+    telemetry: { title: 'Send anonymous usage statistics', description: 'Sends counts, time used and settings; never conversations, keys or files.' },
+    contextRing: { title: 'Context ring' },
   },
 
   /** What the pet's bubble says after several model requests in a row failed. */
@@ -53,7 +53,7 @@ const en: CompanionText = {
 
   /** The settings window's colour schemes that follow the pet's figure, under 「配色方案」 on the Start page. */
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Put on when the pet changes to ${figure}'s "${preset}"`,
   },
 
@@ -126,14 +126,17 @@ const en: CompanionText = {
     personaMark: 'System prompt',
     personaOk: 'Understood',
     finish: MAC
-      ? 'All set! My icon is in the menu bar too; click it to change settings.'
+      ? 'All set! To change settings later, click my icon in the menu bar.'
       : process.platform === 'linux'
-        ? 'All set! To change settings, right-click me for the menu; if my icon is in the tray, clicking it works too.'
-        : 'All set! My icon is in the tray at the bottom right of the taskbar too; click it to change settings.',
-    finishMenu: 'All set! To change settings, right-click me for the menu.',
+        ? 'All set! To change settings later, right-click me for the menu. If my icon is in the tray, clicking it works too.'
+        : 'All set! To change settings later, click my icon in the tray at the bottom right of the taskbar.',
+    finishMenu: 'All set! To change settings later, right-click me for the menu.',
+    manualLink: 'Want to know more about me? See the user guide',
     go: 'Let\'s go',
     dress: 'Dress me up first',
-    /** The back button atop each step; the button of the speech model page once the model was downloaded in the introduction. */
+    /** What each step is for, shown over its dot, from the language page on. */
+    steps: ['Choose the language', 'Tell me your name', 'Choose my personality', 'Choose how lively I am', 'Choose when I respond to you', 'Connect a model', 'Set up voice input', 'Pick your usual buttons'],
+    /** The arrows either side of the dots; `next` is also the button of the speech model page once the model was downloaded in the introduction. */
     back: 'Back',
     next: 'Next',
     closed: 'OK, let\'s stop here. To hear my introduction again, open settings and click "Guide" on the Start page.',

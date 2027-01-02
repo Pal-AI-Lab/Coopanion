@@ -5,9 +5,9 @@ const MAC = process.platform === 'darwin';
 
 const ptBR: Translation<CompanionText> = {
   settings: {
-    autoUpdate: { title: "Atualizações automáticas", description: "Baixa atualizações automaticamente e as instala ao sair. Desativar esta opção interrompe imediatamente a busca e os downloads e impede a instalação automática de atualizações já baixadas." },
-    telemetry: { title: 'Estatísticas de uso anônimas', description: 'Envia contagens de uso e configurações, nunca conversas, para ajudar a melhorar o Coopanion. Os campos estão listados em docs/TELEMETRY.md.' },
-    contextRing: { title: 'Anel de contexto', description: 'Mostra na caixa de texto da página Chat um anel com quanto falta para organizar a conversa anterior.' },
+    autoUpdate: { title: 'Baixar e instalar atualizações automaticamente' },
+    telemetry: { title: 'Estatísticas de uso anônimas', description: 'Envia contagens, tempo de uso e configurações; nunca conversas, API Keys ou arquivos.' },
+    contextRing: { title: 'Anel de contexto' },
   },
 
   failure: {
@@ -42,7 +42,7 @@ const ptBR: Translation<CompanionText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Aplicado quando o pet muda para “${preset}” de ${figure}`,
   },
 
@@ -110,13 +110,15 @@ const ptBR: Translation<CompanionText> = {
     personaMark: 'Prompt de sistema',
     personaOk: 'Entendido',
     finish: MAC
-      ? 'Tudo pronto! Meu ícone também fica na barra de menus; clique nele para mudar as configurações.'
+      ? 'Tudo pronto! Para mudar as configurações depois, clique no meu ícone na barra de menus.'
       : process.platform === 'linux'
-        ? 'Tudo pronto! Para mudar as configurações, clique com o botão direito em mim para abrir o menu; se meu ícone estiver na bandeja, clicar nele também funciona.'
-        : 'Tudo pronto! Meu ícone também fica na bandeja, no canto inferior direito da barra de tarefas; clique nele para mudar as configurações.',
-    finishMenu: 'Tudo pronto! Para mudar as configurações, clique com o botão direito em mim para abrir o menu.',
+        ? 'Tudo pronto! Para mudar as configurações depois, clique com o botão direito em mim para abrir o menu. Se meu ícone estiver na bandeja, clicar nele também funciona.'
+        : 'Tudo pronto! Para mudar as configurações depois, clique no meu ícone na bandeja, no canto inferior direito da barra de tarefas.',
+    finishMenu: 'Tudo pronto! Para mudar as configurações depois, clique com o botão direito em mim para abrir o menu.',
+    manualLink: 'Quer saber mais sobre mim? Veja o guia de uso',
     go: 'Vamos lá',
     dress: 'Me vista primeiro',
+    steps: ['Escolher o idioma', 'Me dizer seu nome', 'Escolher minha personalidade', 'Escolher se eu me mexo muito', 'Escolher quando eu respondo', 'Conectar um modelo', 'Configurar a entrada de voz', 'Escolher seus botões de sempre'],
     back: 'Voltar',
     next: 'Próximo',
     closed: 'Certo, vamos parar por aqui. Para ouvir minha apresentação de novo, abra as configurações e clique em “Guia” na página Início.',

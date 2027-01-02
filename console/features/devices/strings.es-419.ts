@@ -2,7 +2,6 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   title: 'Otros dispositivos',
-  allowLabel: 'Conexiones',
   allow: 'Permitir que se conecten teléfonos y otras computadoras',
   allowHint: 'Un dispositivo vinculado puede leer la conversación y cambiar todos los ajustes de Coo. Agrega solo tus propios dispositivos.',
   networkHint: 'La conexión no está cifrada, así que úsala en la red de tu casa. Fuera de ella, conéctate con una herramienta cifrada como Tailscale.',

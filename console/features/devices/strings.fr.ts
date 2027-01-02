@@ -2,7 +2,6 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   title: 'Autres appareils',
-  allowLabel: 'Connexions',
   allow: 'Autoriser les téléphones et autres ordinateurs à se connecter',
   allowHint: 'Un appareil appairé peut lire la conversation et modifier tous les réglages de Coo. N’ajoutez que vos propres appareils.',
   networkHint: 'La connexion n’est pas chiffrée : utilisez-la sur votre réseau domestique. Ailleurs, passez par un outil chiffré comme Tailscale.',

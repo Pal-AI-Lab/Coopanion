@@ -67,7 +67,7 @@ export function toast(
 }
 
 /**
- * 模态确认。resolve 之后 DOM 与监听都已清干净。`body` 是节点时原样挂入;`ok` 换掉确认键的字。
+ * 模态确认。resolve 之后 DOM 与监听都已清干净。`body` 是字符串时按其中的换行分行,是节点时原样挂入;`ok` 换掉确认键的字。
  * `notice`:只是告知,只有一个「知道了」(见 notice)。
  */
 export function confirm(
@@ -80,15 +80,19 @@ export function confirm(
     // 默认答案就是 false,所以**任何**关闭路径(取消键 / Esc / 点遮罩 / 面板 abort)
     // 都会 resolve false,不必各自记得去 settle。
     let answer = false;
-    const modal = openModal(env, () => resolve(answer));
+    const giveBack = heldFocus(env.doc);
+    const modal = openModal(env, () => { giveBack(); resolve(answer); });
+    modal.el.setAttribute('aria-label', opts.title);
     const settle = (v: boolean): void => {
       answer = v;
       modal.close();
     };
 
     const doc = env.doc;
-    const { body } = modalCard(env, modal, opts.title, true);
-    if (typeof opts.body === 'string') body.appendChild(h(doc, 'div', null, opts.body));
+    const { card, head, body } = modalCard(env, modal, opts.title, true);
+    keepTab(modal, card);
+    if (opts.danger) { const mark = icon(doc, 'warning'); mark.classList.add('modal-warning'); head.prepend(mark); }
+    if (typeof opts.body === 'string') body.appendChild(h(doc, 'div', 'modal-text', opts.body));
     else if (opts.body) body.appendChild(opts.body);
 
     const bar = rowbar(doc);
@@ -121,6 +125,7 @@ export function busy(env: OverlayEnv, title: string, text?: string): Disposable 
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-busy', 'true');
+  el.setAttribute('aria-label', title);
   const layer = openLayer(env, el);
   const { body } = modalCard(env, layer, title, true);
   if (text) body.appendChild(h(doc, 'div', 'busytext', text));
@@ -129,15 +134,38 @@ export function busy(env: OverlayEnv, title: string, text?: string): Disposable 
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
 
+/** `from` 里 Tab 停得到的元素。 */
+const stops = (from: HTMLElement): HTMLElement[] =>
+  [...from.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility?.() ?? true);
+
+/** Tab 只在 `card` 里转。 */
+function keepTab(modal: Overlay, card: HTMLElement): void {
+  modal.el.addEventListener('keydown', (ev: KeyboardEvent) => {
+    if (ev.key !== 'Tab') return;
+    const all = stops(card), active = card.ownerDocument.activeElement;
+    const edge = ev.shiftKey ? all[0] : all.at(-1);
+    if (all.length && active !== edge && active !== card) return;
+    ev.preventDefault();
+    ((ev.shiftKey ? all.at(-1) : all[0]) ?? card).focus();
+  }, { signal: modal.signal });
+}
+
+/** 记下现在的焦点，返回的函数把它还回去；焦点已经在别处(上面又开了一层)时不抢。 */
+function heldFocus(doc: Document): () => void {
+  const opener = doc.activeElement as HTMLElement | null;
+  return () => {
+    if (opener?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) opener.focus({ preventScroll: true });
+  };
+}
+
 /** 居中弹窗，见 `WebUi.dialog`。 */
 export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
   if (env.signal.aborted) return { ...noopDisposable, setLocked() {} };
   const doc = env.doc;
-  const opener = doc.activeElement as HTMLElement | null;
+  const giveBack = heldFocus(doc);
   let locked = false;
   const modal = openModal(env, () => {
-    // 焦点已经在别处(上面又开了一层)时不抢回来。
-    if (opener?.isConnected && (!doc.activeElement || doc.activeElement === doc.body)) opener.focus({ preventScroll: true });
+    giveBack();
     opts.onClose?.();
   }, () => locked);
   modal.el.setAttribute('aria-label', opts.title);
@@ -155,17 +183,8 @@ export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
     card.appendChild(bar);
   }
 
-  const stops = (from: HTMLElement): HTMLElement[] =>
-    [...from.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.checkVisibility?.() ?? true);
   (stops(body)[0] ?? card).focus({ preventScroll: true });
-  modal.el.addEventListener('keydown', (ev: KeyboardEvent) => {
-    if (ev.key !== 'Tab') return;
-    const all = stops(card);
-    const edge = ev.shiftKey ? all[0] : all.at(-1);
-    if (all.length && doc.activeElement !== edge && doc.activeElement !== card) return;
-    ev.preventDefault();
-    ((ev.shiftKey ? all.at(-1) : all[0]) ?? card).focus();
-  }, { signal: modal.signal });
+  keepTab(modal, card);
 
   return {
     dispose: () => modal.close(),
@@ -176,19 +195,6 @@ export function dialog(env: OverlayEnv, opts: WebUiDialogOptions): WebUiDialog {
   };
 }
 
-/** 遮罩上居中一张图；点图或遮罩、按 Esc 都关闭。 */
-export function lightbox(env: OverlayEnv, src: string, alt = ''): Disposable {
-  if (env.signal.aborted) return noopDisposable;
-  const modal = openModal(env, () => {});
-  modal.el.className = 'modal lightbox';
-  const image = h(env.doc, 'img', 'lightbox-image');
-  image.alt = alt;
-  image.src = src;
-  modal.el.appendChild(image);
-  modal.el.addEventListener('click', () => modal.close(), { signal: modal.signal });
-  return modal;
-}
-
 /** 可关闭的抽屉；字符串正文显示为 pre.mono，节点正文直接挂入 modalbody。 */
 export function drawer(env: OverlayEnv, title: string, body: string | HTMLElement, opener?: HTMLElement): Disposable {
   if (env.signal.aborted) return noopDisposable;
@@ -196,7 +202,11 @@ export function drawer(env: OverlayEnv, title: string, body: string | HTMLElemen
   const modal = openModal(env, () => { if (!env.signal.aborted) opener?.focus({ preventScroll: true }); });
   modal.el.setAttribute('aria-label', title);
   const { head, body: bodyEl } = modalCard(env, modal, title);
-  const close = button(doc, modal.signal, S.close, { size: 'sm', onClick: () => modal.close() });
+  const close = button(doc, modal.signal, '', { size: 'sm', onClick: () => modal.close() });
+  close.classList.add('extension-icon-button');
+  close.title = S.close;
+  close.setAttribute('aria-label', S.close);
+  close.append(icon(doc, 'close'));
   head.append(close);
   bodyEl.appendChild(typeof body === 'string' ? h(doc, 'pre', 'mono', body) : body);
   if (opener) close.focus({ preventScroll: true });

@@ -5,9 +5,9 @@ const MAC = process.platform === 'darwin';
 
 const ja: Translation<CompanionText> = {
   settings: {
-    autoUpdate: { title: "自動更新", description: "更新を自動でダウンロードし、アプリ終了時にインストールします。オフにすると確認とダウンロードが直ちに止まり、ダウンロード済みの更新も自動ではインストールされません。" },
-    telemetry: { title: '匿名の利用統計', description: '会話内容を含まない利用回数と設定を送信し、Coopanion の改善に役立てます。送信する項目は docs/TELEMETRY.md に記載されています。' },
-    contextRing: { title: 'コンテキストリング', description: 'チャットページの入力欄に、以前の会話を整理するまでの残りを円で表示します。' },
+    autoUpdate: { title: '更新を自動でダウンロードしてインストール' },
+    telemetry: { title: '匿名の利用統計を送信', description: '回数、利用時間、設定を送信します。会話、Key、ファイルは送信しません。' },
+    contextRing: { title: 'コンテキストリング' },
   },
 
   failure: {
@@ -42,7 +42,7 @@ const ja: Translation<CompanionText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `ペットが ${figure} の「${preset}」に変わったときに適用`,
   },
 
@@ -110,13 +110,15 @@ const ja: Translation<CompanionText> = {
     personaMark: 'システムプロンプト',
     personaOk: 'わかった',
     finish: MAC
-      ? '準備できたよ！メニューバーにもぼくのアイコンがあるから、設定を変えたいときはそこをクリックしてね。'
+      ? '準備できたよ！あとで設定を変えたいときは、メニューバーのぼくのアイコンをクリックしてね。'
       : process.platform === 'linux'
-        ? '準備できたよ！設定を変えたいときは、ぼくを右クリックしてメニューを開いてね。トレイにぼくのアイコンがあれば、そこをクリックしてもいいよ。'
-        : '準備できたよ！タスクバー右下のトレイにもぼくのアイコンがあるから、設定を変えたいときはそこをクリックしてね。',
-    finishMenu: '準備できたよ！設定を変えたいときは、ぼくを右クリックしてメニューを開いてね。',
+        ? '準備できたよ！あとで設定を変えたいときは、ぼくを右クリックしてメニューを開いてね。トレイにぼくのアイコンがあれば、そこをクリックしてもいいよ。'
+        : '準備できたよ！あとで設定を変えたいときは、タスクバー右下のトレイにあるぼくのアイコンをクリックしてね。',
+    finishMenu: '準備できたよ！あとで設定を変えたいときは、ぼくを右クリックしてメニューを開いてね。',
+    manualLink: 'もっと知りたい？使い方を見る',
     go: 'はじめよう',
     dress: '先に着せ替えする',
+    steps: ['言語を選ぶ', '呼び名を教える', 'ぼくの性格を選ぶ', 'ぼくの活発さを選ぶ', 'ぼくが応えるタイミングを選ぶ', 'モデルをつなぐ', '音声入力を設定する', 'よく使うボタンを選ぶ'],
     back: '戻る',
     next: '次へ',
     closed: 'うん、いったんここまでにしようか。また紹介を聞きたくなったら、設定を開いて「スタート」ページの「ガイド」をクリックしてね。',

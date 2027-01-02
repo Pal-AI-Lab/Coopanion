@@ -1,7 +1,7 @@
 /**
  * An OpenAI-compatible transcription service (engine `api`): each finished sentence goes out as a
  * 16 kHz mono 16-bit WAV file in one `POST {baseUrl}/audio/transcriptions` (multipart: `file`,
- * `model`, `language` when the recognition language is a two-letter code, `response_format=json`),
+ * `model`, `language` unless the recognition language is `auto`, `response_format=json`),
  * and the reply's `text` is the result. Requests go through the global `fetch`, so the system proxy
  * Core sets up applies.
  *
@@ -31,7 +31,7 @@ export interface TranscriptionApiOptions {
   config: () => { baseUrl: string; model: string };
   /** The API Key; empty sends no Authorization header. */
   key: () => string;
-  /** ISO 639-1 or 'auto'. */
+  /** A language code, sent as it is, or 'auto', which sends none. */
   language: () => string;
   timeoutMs: () => number;
   log: Logger;
@@ -136,7 +136,7 @@ export class TranscriptionApi {
     const form = new FormData();
     form.append('file', new Blob([wavFile(pcm)], { type: 'audio/wav' }), 'speech.wav');
     form.append('model', model.trim());
-    if (/^[a-z]{2}$/.test(language)) form.append('language', language);
+    if (language && language !== 'auto') form.append('language', language);
     form.append('response_format', 'json');
     const key = this.opts.key();
     const timeoutMs = this.opts.timeoutMs();

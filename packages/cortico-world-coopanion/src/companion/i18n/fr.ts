@@ -5,9 +5,9 @@ const MAC = process.platform === 'darwin';
 
 const fr: Translation<CompanionText> = {
   settings: {
-    autoUpdate: { title: "Mises à jour automatiques", description: "Télécharge les mises à jour et les installe à la fermeture. Désactiver cette option arrête immédiatement les recherches et téléchargements et empêche l’installation automatique des mises à jour déjà téléchargées." },
-    telemetry: { title: "Statistiques d'utilisation anonymes", description: "Envoie des comptages d'utilisation et les réglages, jamais les conversations, pour aider à améliorer Coopanion. Les champs sont listés dans docs/TELEMETRY.md." },
-    contextRing: { title: 'Anneau de contexte', description: 'Affiche dans la zone de saisie de la page Discussion un anneau indiquant combien il reste avant la mise en ordre de la conversation précédente.' },
+    autoUpdate: { title: 'Télécharger et installer les mises à jour automatiquement' },
+    telemetry: { title: "Statistiques d'utilisation anonymes", description: "Envoie des comptages, le temps d'utilisation et les réglages ; jamais les conversations, les clés ni les fichiers." },
+    contextRing: { title: 'Anneau de contexte' },
   },
 
   failure: {
@@ -42,7 +42,7 @@ const fr: Translation<CompanionText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Appliqué quand le compagnon passe à « ${preset} » de ${figure}`,
   },
 
@@ -110,13 +110,15 @@ const fr: Translation<CompanionText> = {
     personaMark: 'Prompt système',
     personaOk: 'Entendu',
     finish: MAC
-      ? "Tout est prêt ! Mon icône est aussi dans la barre des menus ; clique dessus si tu veux changer les réglages."
+      ? 'Tout est prêt ! Pour changer les réglages plus tard, clique sur mon icône dans la barre des menus.'
       : process.platform === 'linux'
-        ? 'Tout est prêt ! Pour changer les réglages, fais un clic droit sur moi pour ouvrir le menu ; si mon icône est dans la zone de notification, tu peux aussi cliquer dessus.'
-        : 'Tout est prêt ! Mon icône est aussi dans la zone de notification, en bas à droite de la barre des tâches ; clique dessus si tu veux changer les réglages.',
-    finishMenu: 'Tout est prêt ! Pour changer les réglages, fais un clic droit sur moi pour ouvrir le menu.',
+        ? 'Tout est prêt ! Pour changer les réglages plus tard, fais un clic droit sur moi pour ouvrir le menu. Si mon icône est dans la zone de notification, tu peux aussi cliquer dessus.'
+        : 'Tout est prêt ! Pour changer les réglages plus tard, clique sur mon icône dans la zone de notification, en bas à droite de la barre des tâches.',
+    finishMenu: 'Tout est prêt ! Pour changer les réglages plus tard, fais un clic droit sur moi pour ouvrir le menu.',
+    manualLink: "Envie d'en savoir plus sur moi ? Lis le guide d'utilisation",
     go: "C'est parti",
     dress: "Habille-moi d'abord",
+    steps: ['Choisir la langue', 'Me dire ton nom', 'Choisir ma personnalité', 'Choisir si je bouge beaucoup', 'Choisir quand je te réponds', 'Connecter un modèle', 'Configurer la saisie vocale', 'Choisir tes boutons habituels'],
     back: 'Retour',
     next: 'Suivant',
     closed: "D'accord, on s'arrête là pour l'instant. Pour réentendre ma présentation, ouvre les paramètres et clique sur « Guide » dans la page Accueil.",

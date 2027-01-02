@@ -13,20 +13,20 @@ import { fold, measureReflow, motionLevel, resize } from '../../base/motion.ts';
 import type { PageContext } from '../../base/page.ts';
 import { confirm } from '../../base/ui/overlay.ts';
 import { actionProblem } from '../../base/ui/problem.ts';
+import { joined } from '../../base/ui/punctuation.ts';
 import { qrCode } from '../../base/ui/qr.ts';
 import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
+import type { Rows } from '../pet/index.ts';
 import { S } from './strings.ts';
 
 /** `POST /api/link/code`; `uri` is null when there is no address to put in it. */
 interface PairingCodeView { code: string; expiresAt: string; addresses: string[]; uri: string | null }
 interface DeviceRow { el: HTMLElement; paint(hub: LinkHubView): void }
-/** One row of the 「习惯」 page: the label column, the setting, what it means under it. */
-type Row = (label: string, control: HTMLElement, hint?: readonly string[]) => HTMLElement;
 
 const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 const nameOf = (hub: LinkHubView): string => deviceName({ id: hub.id, device: hub.device, app: hub.app.name });
 
-export function devicesSection(ctx: PageContext, row: Row): { el: HTMLElement } {
+export function devicesSection(ctx: PageContext, { row, wideRow, switchRow }: Rows): { el: HTMLElement } {
   const { ui, signal, lifecycle } = ctx;
   const doc = ctx.root.ownerDocument;
   const problem = actionProblem(ui, doc, signal);
@@ -35,12 +35,12 @@ export function devicesSection(ctx: PageContext, row: Row): { el: HTMLElement } 
   const sheet = ui.sheet({ title: S.title });
   const toggle = ui.checkbox(S.allow, { onChange: (on) => void setEnabled(on) });
   toggle.input.disabled = true;
-  const allowRow = row(S.allowLabel, toggle.el, [S.allowHint, S.networkHint]);
+  const allowRow = switchRow(toggle, [S.allowHint, S.networkHint]);
   /** Why no device can connect, or why the state could not be read; under the switch's hints. */
   const trouble = ui.h('p', 'home-note bad');
   trouble.setAttribute('role', 'alert');
   trouble.hidden = true;
-  allowRow.querySelector('.companion-control')!.append(trouble);
+  allowRow.querySelector('.option-notes')!.append(trouble);
 
   const create = ui.button(S.create, { onClick: () => void createCode(create) });
   const ended = ui.h('span', 'device-ended');
@@ -60,7 +60,7 @@ export function devicesSection(ctx: PageContext, row: Row): { el: HTMLElement } 
   /** What only means something while other devices may connect. */
   const opened = ui.h('div');
   opened.hidden = true;
-  opened.append(row(S.add, pairBox), row(S.paired, list));
+  opened.append(row(S.add, pairBox), wideRow(S.paired, list));
   sheet.body.append(allowRow, opened);
 
   let state: LinkStateView | null = null;
@@ -145,7 +145,7 @@ export function devicesSection(ctx: PageContext, row: Row): { el: HTMLElement } 
       shown = next;
       name.textContent = nameOf(next);
       const app = [next.app.name, next.app.version].filter(Boolean).join(' ');
-      about.textContent = [app, S.pairedOn(new Date(next.pairedAt).toLocaleDateString(locale))].filter(Boolean).join(' · ');
+      about.textContent = joined(app, S.pairedOn(new Date(next.pairedAt).toLocaleDateString(locale)));
       const names = worldNames(next);
       gives.textContent = names && S.gives(names);
       gives.hidden = !names;

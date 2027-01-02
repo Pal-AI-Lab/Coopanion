@@ -13,7 +13,7 @@ module.exports = {
   trayQuit: '結束',
 
   coreFailed: (times, code, logFile) => `Core 在 5 分鐘內結束了 ${times} 次（結束代碼 ${code}），已停止重試。如果剛剛更新過，請從系統匣選單選擇「結束」，再重新開啟 Coopanion。記錄檔：${logFile}`,
-  coreIncomplete: (url, logFile) => `Coopanion 的程式檔案不完整，Core 無法啟動。請從 ${url} 下載完整的安裝程式，安裝到原來的資料夾；設定、API Key、提示詞和記憶都會保留。記錄檔：${logFile}`,
+  coreIncomplete: (url, logFile) => `Coopanion 的程式檔案不完整，Core 無法啟動。請從 ${url} 下載完整的安裝程式，安裝到原來的資料夾。設定、API Key、提示詞和記憶都會保留。記錄檔：${logFile}`,
   coreRestarting: (code) => `Core 意外結束（結束代碼 ${code}），3 秒後重新啟動`,
   petFailed: (times, code, logFile) => `桌寵程序在 5 分鐘內結束了 ${times} 次（結束代碼 ${code}），已停止重試。再次開啟 Coopanion 可以重新啟動它。記錄檔：${logFile}`,
   petRestarting: (code) => `桌寵程序意外結束（結束代碼 ${code}），3 秒後重新啟動`,

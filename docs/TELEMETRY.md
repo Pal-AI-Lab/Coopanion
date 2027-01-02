@@ -58,7 +58,7 @@
 | `voiceInput` | 语音输入是否打开 |
 | `asrEngine` / `micMode` / `talkKey` | 识别引擎（`funasr` / `whisper` / `system` / `api`）、收音方式（按住说 / 按一下开关 / 一直听）、说话键（键名，`*2` 表示先按一下再按住） |
 | `sound` / `sounds` | 音效总开关；按类的开关（动作、互动、表情、打呼噜、说话、按钮与提示、提醒）和呼噜时长 |
-| `theme` / `scale` / `lockFrameRate` | 夜间模式、桌宠大小、静止时是否也按设定的帧率画 |
+| `theme` / `scale` / `lockFrameRate` | 深色模式、桌宠大小、静止时是否也按设定的帧率画 |
 | `hoverButtons` / `doubleClickChat` / `rememberPosition` | 悬停按钮、双击打字是否打开、是否记住位置 |
 | `userNamed` | 「称呼」是否改过默认值，只报是或否，不报名字 |
 | `cuaEnabled` / `cuaLevel` | 电脑操作是否启用、询问档位 |
@@ -89,7 +89,7 @@
 | `telemetry_disabled` / `telemetry_enabled` | | 关掉或重新打开统计 |
 | `uninstalled` | | Windows 上卸载（升级时不算）；由卸载程序发出，统计关着时不发 |
 
-`source`、`persona`、`voice_model`、`hover_buttons` 和引导里的 `model_connected` 在引导走完或被关掉时发，每种最多一条；点「上一步」回去重新回答的，发最后一次的回答。
+`source`、`persona`、`voice_model`、`hover_buttons` 和引导里的 `model_connected` 在引导走完或被关掉时发，每种最多一条；回到前面重新回答的，发最后一次的回答。
 
 `crash` 的其余字段。错误消息不发送：消息里可能有文件路径、Key 的片段或你说过的话。
 

@@ -1,10 +1,13 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
+  menuGuide: 'Guia de uso', menuChanges: 'Notas da versão', menuCommunity: 'Comunidade', menuFeedback: 'Relatar um problema',
+  menuAgreement: 'Contrato de licença', menuPrivacy: 'Privacidade', menuLicense: 'Licenças de código aberto', menuAbout: 'Sobre o Coopanion', aboutSite: 'Site',
   // advanced/features/prompts/index.ts
   button: "Apagar conversa e reiniciar",
   title: "Apagar a conversa atual e reiniciar?",
-  body: "Salva as alterações desta página, apaga o contexto da conversa atual de Coo e reinicia com o prompt do sistema atualizado. A exclusão não pode ser desfeita. Memory e a personalidade são mantidos.",
+  body: "Salva as alterações desta página, apaga o contexto da conversa atual de Coo e reinicia com o prompt do sistema atualizado. A exclusão não pode ser desfeita. A memória e a personalidade são mantidas.",
+  hint: "Salva as alterações e apaga a conversa atual; não pode ser desfeito",
   clearing: "Iniciando uma nova conversa…",
   cleared: "Nova conversa iniciada",
   // release.ts

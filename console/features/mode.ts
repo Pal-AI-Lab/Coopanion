@@ -22,7 +22,7 @@ export function writeMode(mode: ConsoleMode): void {
 
 const REQUEST = 'companion-mode-request';
 
-/** 页面请求换模式(比如「开始」页的「没找到？手动设置其他模型」):console/index.ts 收到后显示或隐藏左栏条目。 */
+/** 页面请求换模式(比如「对话」页打开「控制台」):console/index.ts 收到后显示或隐藏左栏条目。 */
 export function requestMode(mode: ConsoleMode): void {
   window.dispatchEvent(new CustomEvent<ConsoleMode>(REQUEST, { detail: mode }));
 }

@@ -27,12 +27,13 @@ async function fakeCore(answers: Record<string, (body: unknown) => unknown>) {
   const server = createServer((req, res) => {
     let text = '';
     req.on('data', (chunk) => { text += chunk; });
-    req.on('end', () => {
+    req.on('end', async () => {
       const path = req.url!.split('?')[0]!;
       const body = text ? JSON.parse(text) as unknown : undefined;
       asked.push({ path: req.url!, body, credential: req.headers.authorization });
       const answer = answers[path] as ((body: unknown) => unknown) | undefined;
-      res.writeHead(answer ? 200 : 404, { 'content-type': 'application/json' }).end(JSON.stringify(answer ? answer(body) ?? {} : { error: 'not here' }));
+      const said = await answer?.(body);
+      res.writeHead(answer ? 200 : 404, { 'content-type': 'application/json' }).end(JSON.stringify(answer ? said ?? {} : { error: 'not here' }));
     });
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -128,7 +129,8 @@ describe('without an app', () => {
     const S = companionText('en').guide;
     const lines: string[] = [];
     for (let last = ''; last !== S.finishMenu;) {
-      const { id, text, input } = await page.next((m) => m.t === 'dialog', 10_000) as { id: string; text: string; input?: { kind: string } };
+      const { id, text, input } = await page.next((m) => m.t === 'dialog', 10_000) as { id: string; text: string; input?: { kind: string; link?: { url: string } } };
+      if (text === S.finishMenu) expect(input?.link?.url).toBe('https://coo.palailab.org/guide/en/');
       lines.push(last = text);
       page.send({ t: 'dialog', id, ...(input?.kind === 'text' ? { text: 'Sam' } : input?.kind === 'pick' ? { picked: [0] } : input ? { index: 0 } : {}) });
     }
@@ -216,11 +218,15 @@ describe('with an app', () => {
 
   it('has the pet window report presence only while another device’s app is on Core, and says it in the receipt', async () => {
     const linked: { worlds: unknown[] } = { worlds: [{ id: 'handset', appWorld: true, connected: true }] };
-    const core = await fakeCore({ ...endpoint({ set: true }), '/api/link': () => linked });
+    // Core answers once the page is open: the World asks from its start, which may be before that
+    let open!: () => void;
+    const opened = new Promise<void>((done) => { open = done; });
+    const core = await fakeCore({ ...endpoint({ set: true }), '/api/link': () => opened.then(() => linked) });
     const dir = mkdtempSync(join(tmpdir(), 'pet-companion-'));
     writeFileSync(join(dir, 'guide.json'), '{}');
     const { world, page } = await started({ stateDir: dir }, new CoreHost(core.url), dir);
     expect(page.init.watchPresence).toBe(false);
+    open();
     await page.next((m) => m.t === 'prefs' && m.watchPresence === true);
     page.send({ t: 'presence', locked: true, idleSec: 30 });
     const say = world.tools().find((tool) => tool.name === 'pet_say')!;

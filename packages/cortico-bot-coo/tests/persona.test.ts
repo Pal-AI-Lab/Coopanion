@@ -176,6 +176,15 @@ describe('arranging the partner notes', () => {
   });
 });
 
+describe('the notice of a World coming and going', () => {
+  it('tells a lost connection and its return apart from a restart, with what was missed', () => {
+    const say = (event: object) => (persona().p as unknown as { worldLifecycleNotice(event: object): string }).worldLifecycleNotice({ worldId: 'phone', label: 'Phone', ...event });
+    expect(say({ kind: 'disconnected' })).toBe('[system] The World "Phone" is disconnected; its tools fail until it is back.');
+    expect(say({ kind: 'reconnected', replayed: 0, dropped: 0 })).toBe('[system] The World "Phone" is connected again.');
+    expect(say({ kind: 'reconnected', replayed: 1, dropped: 2 })).toBe('[system] The World "Phone" is connected again; 1 event from the time apart follows; 2 more could not be kept.');
+  });
+});
+
 describe('the delivery line', () => {
   it('dates every batch, spanning the earliest to the latest event whatever the delivery order', () => {
     const at = (ts: string) => ({ ts }) as never;
@@ -184,6 +193,8 @@ describe('the delivery line', () => {
       .toBe('[system] 2 new events, 2026-11-09 Mon 21:30–21:42.');
     expect(deliveryLine([at('2026-11-10T00:03:00.000+08:00'), at('2026-11-09T23:58:00.000+08:00')]))
       .toBe('[system] 2 new events, 2026-11-09 Mon 23:58 – 2026-11-10 Tue 00:03.');
+    // the person's offset, where it is known, not the one the app started in
+    expect(deliveryLine([at('2026-11-10T00:03:00.000+08:00')], -5 * 60)).toBe('[system] 1 new event, 2026-11-09 Mon 11:03.');
   });
 });
 

@@ -2,7 +2,6 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   title: 'ほかのデバイス',
-  allowLabel: '接続',
   allow: 'スマートフォンやほかのコンピューターの接続を許可',
   allowHint: 'ペアリングしたデバイスでは、会話を見たり Coo のすべての設定を変更したりできます。自分のデバイスだけを追加してください。',
   networkHint: '接続は暗号化されないため、自宅のネットワークで使ってください。外出先では Tailscale などの暗号化ツールを経由して接続してください。',

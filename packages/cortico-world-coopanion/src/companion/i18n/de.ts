@@ -5,9 +5,9 @@ const MAC = process.platform === 'darwin';
 
 const de: Translation<CompanionText> = {
   settings: {
-    autoUpdate: { title: "Automatische Updates", description: "Updates werden automatisch heruntergeladen und beim Beenden installiert. Ausschalten stoppt sofort die Suche und Downloads und verhindert die automatische Installation bereits heruntergeladener Updates." },
-    telemetry: { title: 'Anonyme Nutzungsstatistik', description: 'Sendet Nutzungszahlen und Einstellungen, nie Unterhaltungen, um Coopanion zu verbessern. Die Felder stehen in docs/TELEMETRY.md.' },
-    contextRing: { title: 'Kontextring', description: 'Zeigt im Eingabefeld der Chat-Seite einen Ring, wie weit es noch ist, bis das frühere Gespräch aufgeräumt wird.' },
+    autoUpdate: { title: 'Updates automatisch herunterladen und installieren' },
+    telemetry: { title: 'Anonyme Nutzungsstatistik', description: 'Sendet Zähler, Nutzungsdauer und Einstellungen; nie Unterhaltungen, Schlüssel oder Dateien.' },
+    contextRing: { title: 'Kontextring' },
   },
 
   failure: {
@@ -42,7 +42,7 @@ const de: Translation<CompanionText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Wird angelegt, wenn das Haustier zu „${preset}“ von ${figure} wechselt`,
   },
 
@@ -110,13 +110,15 @@ const de: Translation<CompanionText> = {
     personaMark: 'System-Prompt',
     personaOk: 'Alles klar',
     finish: MAC
-      ? 'Alles bereit! Mein Symbol ist auch in der Menüleiste; klick darauf, um Einstellungen zu ändern.'
+      ? 'Alles bereit! Um später Einstellungen zu ändern, klick auf mein Symbol in der Menüleiste.'
       : process.platform === 'linux'
-        ? 'Alles bereit! Um Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü; wenn mein Symbol im Infobereich ist, geht auch ein Klick darauf.'
-        : 'Alles bereit! Mein Symbol ist auch im Infobereich unten rechts in der Taskleiste; klick darauf, um Einstellungen zu ändern.',
-    finishMenu: 'Alles bereit! Um Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü.',
+        ? 'Alles bereit! Um später Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü. Wenn mein Symbol im Infobereich ist, geht auch ein Klick darauf.'
+        : 'Alles bereit! Um später Einstellungen zu ändern, klick auf mein Symbol im Infobereich unten rechts in der Taskleiste.',
+    finishMenu: 'Alles bereit! Um später Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü.',
+    manualLink: 'Mehr über mich? Sieh in die Anleitung',
     go: 'Los geht’s',
     dress: 'Zieh mich erst um',
+    steps: ['Sprache wählen', 'Sag mir deinen Namen', 'Meine Persönlichkeit wählen', 'Wählen, wie lebhaft ich bin', 'Wählen, wann ich dir antworte', 'Modell verbinden', 'Spracheingabe einrichten', 'Deine üblichen Knöpfe wählen'],
     back: 'Zurück',
     next: 'Weiter',
     closed: 'Okay, hören wir hier auf. Um meine Einführung noch mal zu hören, öffne die Einstellungen und klick auf der Seite Start auf „Einführung“.',

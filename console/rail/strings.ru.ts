@@ -12,9 +12,7 @@ export const S: Partial<typeof en> = {
   finishing: 'Выключение…',
   shutdownTitle: 'Выключение',
   shutdownBody: 'Процесс завершится, и соединение будет разорвано.',
-  confirmShutdownTitle: '⚠ Выключение',
-  confirmShutdownAgainTitle: '⚠⚠ Подтвердить выключение?',
-  confirmShutdownAgainBody: 'Остановить работу и завершить процесс?',
+  confirmShutdownTitle: 'Выключить?',
   stepIncomplete: 'не выполнен',
   doneShutdown: 'Выключено',
   resultLocalIncomplete: 'Локальные шаги выключения выполнены не полностью',
@@ -22,9 +20,9 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Шаги выключения выполнены; состояние не проверено',
   resultDefault: 'Шаги выключения выполнены.',
   noReceipt: (msg: string) =>
-    `Результат выключения не получен (${msg}); возможно, процесс уже завершился.`,
-  docTitle: (name: string) => `Настройки · ${name}`,
-  renameTitle: 'Нажмите, чтобы переименовать',
+    `Результат выключения не получен (${msg}). Возможно, процесс уже завершился.`,
+  docTitle: (name: string) => `Настройки: ${name}`,
+  renameTitle: 'Переименовать',
   renameFailed: (msg: string) => `Отображаемое имя не сохранено: ${msg}`,
   // avatar.ts
   changeAvatar: 'Сменить аватар Coo',

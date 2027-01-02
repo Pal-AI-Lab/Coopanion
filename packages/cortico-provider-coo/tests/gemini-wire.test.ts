@@ -34,16 +34,15 @@ describe('geminiInput', () => {
     expect(contents[4]).toEqual({ role: 'user', parts: [{ text: FILLER_USER_TEXT }] });
   });
 
-  it('puts the documented bypass signature on calls whose signature is foreign, dropped or absent', () => {
+  it('puts the documented bypass signature on calls whose signature is foreign or absent', () => {
     const foreign = turn('r1', 'OTHER', functionCall('c1', 'look', '{}'));
     foreign.forEach(entry => { entry.context.origin = { ...origin, compatibilityDomain: 'account-2' }; });
     const cases = [
-      { context: foreign, options: {} },
-      { context: turn('r1', 'SIG', functionCall('c1', 'look', '{}')), options: { keepThinking: () => false } },
-      { context: [functionCall('c1', 'look', '{}')], options: {} },
+      foreign,
+      [functionCall('c1', 'look', '{}')],
     ];
-    for (const { context, options } of cases) {
-      const { contents } = geminiInput(request, { context: [message('user', 'go'), ...context, functionResult('c1', 'ok')], origin }, options);
+    for (const context of cases) {
+      const { contents } = geminiInput(request, { context: [message('user', 'go'), ...context, functionResult('c1', 'ok')], origin });
       expect(contents[1].parts[0].thoughtSignature).toBe(BYPASS_SIGNATURE);
     }
   });

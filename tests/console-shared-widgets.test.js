@@ -56,13 +56,13 @@ describe('extension pictures', () => {
     const shots = row.querySelectorAll('.extension-gallery-shot');
     expect(shots).toHaveLength(2);
     shots[1].click();
-    const lightbox = document.querySelector('.extension-lightbox');
+    const lightbox = document.querySelector('.lightbox');
     expect(lightbox.querySelector('img').alt).toBe('二');
-    expect(lightbox.querySelector('.extension-lightbox-count').textContent).toBe('2 / 2');
-    lightbox.querySelector('.extension-lightbox-nav.is-next').click();
-    expect(lightbox.querySelector('.extension-lightbox-count').textContent).toBe('1 / 2');
+    expect(lightbox.querySelector('.lightbox-count').textContent).toBe('2 / 2');
+    lightbox.querySelector('.lightbox-nav.is-next').click();
+    expect(lightbox.querySelector('.lightbox-count').textContent).toBe('1 / 2');
     lightbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(document.querySelector('.extension-lightbox')).toBeNull();
+    expect(document.querySelector('.lightbox')).toBeNull();
   });
 });
 
@@ -178,5 +178,21 @@ describe('notice dialogs', () => {
     expect(document.querySelector('.modal')).toBeNull();
     void ui.confirm({ title: '确认？' });
     expect(buttons()).toEqual([S.cancel, S.confirm]);
+  });
+  it('keeps Tab inside a confirm and gives the focus back once it is answered', async () => {
+    const { createConsoleUi } = await import('../console/base/ui/index.ts');
+    const life = new AbortController(); lives.push(life);
+    const ui = createConsoleUi({ memo: { get: () => undefined, set: () => {} }, overlayHost: document.body, signal: life.signal, doc: document });
+    const opener = document.createElement('button'); document.body.prepend(opener); opener.focus();
+    const answer = ui.confirm({ title: '确认？' });
+    const [cancel, ok] = document.querySelectorAll('.modal .confirm-card button');
+    const tab = (shiftKey) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(ok);
+    tab(false); expect(document.activeElement).toBe(cancel);
+    tab(true); expect(document.activeElement).toBe(ok);
+    cancel.click();
+    await expect(answer).resolves.toBe(false);
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 });

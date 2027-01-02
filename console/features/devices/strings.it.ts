@@ -2,7 +2,6 @@ import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
   title: 'Altri dispositivi',
-  allowLabel: 'Connessioni',
   allow: 'Consenti a telefoni e altri computer di connettersi',
   allowHint: 'Un dispositivo abbinato può leggere la chat e modificare tutte le impostazioni di Coo. Aggiungi solo dispositivi tuoi.',
   networkHint: 'La connessione non è cifrata, quindi usala nella rete di casa. Fuori casa, connettiti con uno strumento cifrato come Tailscale.',

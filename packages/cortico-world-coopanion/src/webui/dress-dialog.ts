@@ -2,6 +2,7 @@
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { openLayer, openModal, modalCard, type OverlayEnv } from '../../../../shared/ui/modal.ts';
 import './dress-dialog.css';
+export { problemPopover } from '../../../../shared/ui/problem.ts';
 
 /** Where the dialogs open: over `host`, or through `dialog` when the panel's host has it (its styles reach nothing else outside the panel). */
 export interface DressDialogEnv extends OverlayEnv { dialog?: WebUi['dialog'] }

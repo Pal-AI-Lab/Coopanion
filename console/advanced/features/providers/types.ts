@@ -6,8 +6,8 @@ export type Detail = ReturnType<ProviderHubApi['detail']>;
 export type Module = ReturnType<ProviderHubApi['moduleList']>[number];
 export interface Editing {
   original: string | null;
-  /** `keyAddress` is the source's address when its key is in the endpoint's file, which the copy takes over. */
-  copyFrom?: { name: string; revision: string; keyAddress?: string };
+  /** The connection a copy takes its key from; `keyed` when that has one, `keyAddress` its address when the key is in its file. */
+  copyFrom?: { name: string; revision: string; keyed?: boolean; keyAddress?: string };
   name: string;
   entry: Detail['entry'];
   revision?: string;

@@ -17,7 +17,7 @@ export function createSessionTable(ui: WebUi): SessionTable {
   const sheet = ui.sheet({ title: S.sectionSessions, desc: S.sessionsDesc });
   const table = ui.table({
     head: [
-      'session',
+      S.sectionSessions,
       S.sesHeadStatus,
       S.sesHeadCalls,
       S.sesHeadInput,

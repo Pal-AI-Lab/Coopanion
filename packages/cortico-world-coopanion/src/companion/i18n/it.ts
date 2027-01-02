@@ -5,9 +5,9 @@ const MAC = process.platform === 'darwin';
 
 const it: Translation<CompanionText> = {
   settings: {
-    autoUpdate: { title: "Aggiornamenti automatici", description: "Scarica gli aggiornamenti automaticamente e li installa alla chiusura. Disattivando questa opzione, ricerca e download si interrompono subito e gli aggiornamenti già scaricati non vengono installati automaticamente." },
-    telemetry: { title: "Statistiche d'uso anonime", description: "Invia conteggi d'uso e impostazioni, mai le conversazioni, per aiutare a migliorare Coopanion. I campi sono elencati in docs/TELEMETRY.md." },
-    contextRing: { title: 'Anello del contesto', description: 'Mostra nella casella di testo della pagina Chat un anello con quanto manca al riordino della conversazione precedente.' },
+    autoUpdate: { title: 'Scarica e installa gli aggiornamenti automaticamente' },
+    telemetry: { title: "Statistiche d'uso anonime", description: "Invia conteggi, tempo d'uso e impostazioni; mai conversazioni, chiavi o file." },
+    contextRing: { title: 'Anello del contesto' },
   },
 
   failure: {
@@ -42,7 +42,7 @@ const it: Translation<CompanionText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `Applicato quando l'animaletto passa a «${preset}» di ${figure}`,
   },
 
@@ -110,13 +110,15 @@ const it: Translation<CompanionText> = {
     personaMark: 'Prompt di sistema',
     personaOk: 'Ho capito',
     finish: MAC
-      ? 'Tutto pronto! La mia icona è anche nella barra dei menu; cliccala per cambiare le impostazioni.'
+      ? 'Tutto pronto! Per cambiare le impostazioni in seguito, clicca la mia icona nella barra dei menu.'
       : process.platform === 'linux'
-        ? "Tutto pronto! Per cambiare le impostazioni, fai clic destro su di me per il menu; se la mia icona è nell'area di notifica, puoi cliccare anche quella."
-        : "Tutto pronto! La mia icona è anche nell'area di notifica, in basso a destra nella barra delle applicazioni; cliccala per cambiare le impostazioni.",
-    finishMenu: 'Tutto pronto! Per cambiare le impostazioni, fai clic destro su di me per il menu.',
+        ? "Tutto pronto! Per cambiare le impostazioni in seguito, fai clic destro su di me per il menu. Se la mia icona è nell'area di notifica, puoi cliccare anche quella."
+        : "Tutto pronto! Per cambiare le impostazioni in seguito, clicca la mia icona nell'area di notifica, in basso a destra nella barra delle applicazioni.",
+    finishMenu: 'Tutto pronto! Per cambiare le impostazioni in seguito, fai clic destro su di me per il menu.',
+    manualLink: "Vuoi sapere di più su di me? Leggi la guida all'uso",
     go: 'Andiamo',
     dress: 'Prima vestimi',
+    steps: ['Scegliere la lingua', 'Dirmi il tuo nome', 'Scegliere la mia personalità', 'Scegliere quanto sono vivace', 'Scegliere quando ti rispondo', 'Collegare un modello', "Configurare l'input vocale", 'Scegliere i pulsanti che usi di più'],
     back: 'Indietro',
     next: 'Avanti',
     closed: 'Va bene, fermiamoci qui. Per riascoltare la mia presentazione, apri le impostazioni e clicca «Guida» nella pagina Inizio.',

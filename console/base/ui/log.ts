@@ -6,27 +6,16 @@ import type {
   WebUiLogTone,
 } from 'cortico/web/shared/client-panel.ts';
 import { h } from './dom.ts';
+import { stayBottom } from './stay-bottom.ts';
 
 /** 缺省上限。四百行足够翻一阵子，又不至于让布局开始喘。 */
 const LOG_MAX_LINES = 400;
 
-/** 缺省的粘滞容差（像素）。 */
-export const LOG_STICK_PX = 24;
+/** 缺省贴底容差,与 client-panel.ts 的约定一致。 */
+const LOG_STICK_PX = 24;
 
 /** 缺省高度。给了限高才会滚，粘滞也才有意义。 */
 const LOG_MAX_HEIGHT = '240px';
-
-/** scrollTop 可能含小数，使用容差判断是否贴底。未溢出或缺少有效读数时返回 true；负容差按 0 处理。 */
-export function shouldStick(
-  scrollTop: number,
-  scrollHeight: number,
-  clientHeight: number,
-  threshold: number = LOG_STICK_PX,
-): boolean {
-  const rest = scrollHeight - clientHeight - scrollTop;
-  if (!Number.isFinite(rest)) return true;
-  return rest <= Math.max(0, threshold);
-}
 
 /** tone → class。`plain` 与不给一样落中性 `.logline`。 */
 function lineClass(tone?: WebUiLogTone): string {
@@ -36,7 +25,6 @@ function lineClass(tone?: WebUiLogTone): string {
 export function log(doc: Document, signal: AbortSignal, opts?: WebUiLogOptions): WebUiLog {
   const o = opts ?? {};
   const max = Math.max(1, Math.floor(o.max ?? LOG_MAX_LINES));
-  const threshold = o.stickThreshold ?? LOG_STICK_PX;
   const el = h(doc, 'div', o.variant === 'conversation' ? 'logview conversation' : 'logview');
   el.setAttribute('style', 'max-height:' + (o.maxHeight ?? LOG_MAX_HEIGHT));
 
@@ -54,21 +42,7 @@ export function log(doc: Document, signal: AbortSignal, opts?: WebUiLogOptions):
   };
   showEmpty();
 
-  // 初值 true:刚建出来的日志本来就在底部,第一批行必须跟着走
-  let stuck = true;
-  const scrollToEnd = (): void => {
-    el.scrollTop = el.scrollHeight;
-    stuck = true;
-  };
-  // 唯一的一条监听,随面板 signal 摘。程序化地设 scrollTop 也会派发 scroll,
-  // 那一发照样走这里重算——算出来仍是"贴着底",所以不必特意去屏蔽它。
-  el.addEventListener(
-    'scroll',
-    () => {
-      stuck = shouldStick(el.scrollTop, el.scrollHeight, el.clientHeight, threshold);
-    },
-    { signal },
-  );
+  const end = stayBottom(el, signal, { threshold: o.stickThreshold ?? LOG_STICK_PX });
 
   return {
     el,
@@ -77,7 +51,7 @@ export function log(doc: Document, signal: AbortSignal, opts?: WebUiLogOptions):
       const row = h(doc, 'div', lineClass(tone), line);
       el.appendChild(row);
       while (el.children.length > max) el.children[0].remove();
-      if (stuck) scrollToEnd();
+      end.follow();
       return row;
     },
     clear() {
@@ -85,14 +59,14 @@ export function log(doc: Document, signal: AbortSignal, opts?: WebUiLogOptions):
       empty = null;
       showEmpty();
       // 清空之后重新粘住:一个空的日志框谈不上"用户正在往上翻"
-      stuck = true;
+      end.toEnd();
     },
     get count(): number {
       return empty ? 0 : el.children.length;
     },
     get stuck(): boolean {
-      return stuck;
+      return end.stuck;
     },
-    scrollToEnd,
+    scrollToEnd: end.toEnd,
   };
 }

@@ -84,8 +84,8 @@ async function mount(loaded = true) {
   const ui = createConsoleUi({ doc: document, overlayHost: document.body, signal: life.signal, memo: { get: (_, fallback) => fallback, set() {} } });
   await petPage.mount({ root, ui, signal: life.signal, lifecycle: life, capabilities: {}, router: { navigate() {} }, onError(err) { throw err; } });
   const label = [...root.querySelectorAll('label')].find((el) => el.textContent === S.enabled);
-  const enabled = label.querySelector('input');
-  const control = [...root.querySelectorAll('label')].find((el) => el.textContent === S.control).querySelector('input');
+  const enabled = label.control;
+  const control = [...root.querySelectorAll('label')].find((el) => el.textContent === S.control).control;
   const section = label.closest('.sheet');
   const grant = section.querySelector('input[type="number"]');
   const level = (name) => [...section.querySelectorAll('button.seg')].find((el) => el.textContent === S.levels[name]);
@@ -165,7 +165,7 @@ it('asks before the computer use hover button is added, keeps a yes, and does no
   values[key('enabled')] = false;
   await mount();
   const HOVER = 'worlds.desktop-pet.hoverButtons';
-  const button = [...document.querySelectorAll('.companion-hoverbtn')].find((b) => b.title === PET.actions.cua);
+  const button = [...document.querySelectorAll('.companion-hoverbtn')].find((b) => b.textContent === PET.actions.cua);
   const answer = (ok) => [...document.querySelectorAll('.confirm-card button')].find((b) => (b.textContent === S.hoverRiskOk) === ok).click();
   button.click();
   await vi.waitFor(() => expect(document.querySelector('.confirm-card')?.textContent).toContain(S.hoverRiskTitle));

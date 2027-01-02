@@ -175,6 +175,60 @@ async function setup(text: string | ((samples: number) => string), mode: MicMode
   return { asr, world, host, page, cfg };
 }
 
+describe('dictation from the chat page', () => {
+  const chatPage = (world: DesktopPetWorld) => {
+    const frames: Array<Record<string, unknown>> = [];
+    let receive: (text: string) => void = () => {}, gone = (): void => {};
+    world.webUi().stream!('chat', {
+      open: true, close: () => {}, send: (d: string) => { frames.push(JSON.parse(d) as Record<string, unknown>); },
+      onMessage: (cb: (text: string) => void) => { receive = cb; }, onClose: (cb: () => void) => { gone = cb; },
+    });
+    return {
+      send: (m: Record<string, unknown>) => receive(JSON.stringify(m)), leave: () => gone(),
+      last: () => frames.filter((f) => f.t === 'dictation').at(-1),
+      pcm: (pieces: Int16Array[]) => { for (const fr of pieces) receive(JSON.stringify({ t: 'pcm', data: Buffer.from(fr.buffer, fr.byteOffset, fr.byteLength).toString('base64') })); },
+    };
+  };
+  const spoken = (host: FakeHost): number => host.events.filter((e) => e.type === 'desktop-pet.speech').length;
+  const say = (page: FakePage): void => { for (const fr of [...tone(900, .3), ...tone(900, 0)]) page.audio(fr); };
+
+  it('gives the text back to the page alone, and the pet does not listen meanwhile', async () => {
+    const { world, host, page } = await setup('帮我看一下');
+    const chat = chatPage(world);
+    chat.send({ t: 'dictate', on: true });
+    await expect.poll(chat.last).toMatchObject({ state: 'on' });
+    say(page);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    chat.pcm(tone(600, .3));
+    chat.send({ t: 'dictate', on: false });
+    await expect.poll(chat.last).toEqual({ t: 'dictation', state: 'done', text: '帮我看一下' });
+    expect(spoken(host)).toBe(0);
+    // and listens again afterwards
+    say(page);
+    await expect.poll(() => spoken(host), { timeout: 5000 }).toBe(1);
+  });
+
+  it.each(['cancel', 'leave'] as const)('%s drops the recording and the pet listens again', async (how) => {
+    const { world, host, page } = await setup('听到了');
+    const chat = chatPage(world);
+    chat.send({ t: 'dictate', on: true });
+    await expect.poll(chat.last).toMatchObject({ state: 'on' });
+    chat.pcm(tone(600, .3));
+    if (how === 'cancel') chat.send({ t: 'dictate', cancel: true }); else chat.leave();
+    say(page);
+    await expect.poll(() => spoken(host), { timeout: 5000 }).toBe(1);
+    expect(chat.last()).toMatchObject({ state: 'on' });
+  });
+
+  it('says why it cannot start', async () => {
+    const { world, cfg } = await setup('x');
+    cfg.asr.enabled = false;
+    const chat = chatPage(world);
+    chat.send({ t: 'dictate', on: true });
+    await expect.poll(chat.last).toMatchObject({ state: 'off', reason: expect.stringContaining('语音输入') });
+  });
+});
+
 describe('voice input', () => {
   it.each(['zh', 'fr'] as Language[])('unloads the %s recognition model when disabled and reloads it when enabled', async (language) => {
     const { cfg, world, page, asr } = await setup('hello', 'always', undefined, language);

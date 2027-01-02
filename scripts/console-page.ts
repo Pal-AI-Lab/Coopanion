@@ -49,16 +49,19 @@ export async function buildConsolePage({ out, version, channel, sourcemap }: Con
     define: {
       COOPANION_VERSION: JSON.stringify(version),
       COOPANION_CHANNEL: JSON.stringify(channel),
+      COOPANION_STEAM_APP_ID: JSON.stringify(channel === 'steam' ? process.env.STEAM_APP_ID ?? '' : ''),
       'process.env.NODE_ENV': '"production"',
     },
     logLevel: 'warning',
   });
   cpSync(join(WINDOW, 'index.html'), join(out, 'index.html'));
+  // loaded by its address (console/features/chat/dictate.ts): the page's CSP takes no script from a blob
+  cpSync(join(ROOT, 'packages', 'cortico-world-coopanion', 'web', 'mic-worklet.js'), join(out, 'mic-worklet.js'));
   // Tailwind skips git-ignored directories when it looks for class names, and `out` is in one: the sources are named
   const slash = (path: string) => relative(out, path).split(sep).join('/');
   const entry = join(out, 'tailwind.entry.css');
   writeFileSync(entry, [
-    ...['styles.css', 'features/home/home.css', 'features/chat/chat.css', 'companion.css'].map((f) => `@import "${slash(join(WINDOW, f))}";`),
+    ...['styles.css', 'features/home/home.css', 'features/chat/chat.css', 'features/dress/dress.css', 'companion.css'].map((f) => `@import "${slash(join(WINDOW, f))}";`),
     `@source "${slash(WINDOW)}";`,
     `@source "${slash(join(ROOT, 'packages', 'cortico-world-coopanion', 'src', 'webui'))}";`,
     '',

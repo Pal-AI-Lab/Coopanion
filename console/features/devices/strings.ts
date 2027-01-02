@@ -11,7 +11,6 @@ import { S as ru } from './strings.ru.ts';
 
 const zh = {
   title: '其他设备',
-  allowLabel: '连接',
   allow: '允许手机和其他电脑连接',
   allowHint: '配对过的设备可以查看对话、修改 Coo 的全部设置，请只添加你自己的设备。',
   networkHint: '连接没有加密，请在家里的网络中使用。在外面时，通过 Tailscale 这类加密工具连接。',
@@ -28,7 +27,7 @@ const zh = {
   pairTrouble: '连接不上时，请检查两台设备是否连着同一个路由器或 Wi-Fi，以及防火墙是否允许 Coopanion 接受连接。',
   pairQr: '配对二维码',
   pairEnded: '配对码已失效。',
-  pairDone: (name: string) => `已添加「${name}」`,
+  pairDone: (name: string) => `已添加“${name}”`,
   paired: '已配对',
   none: '还没有添加设备。',
   online: '已连接',
@@ -37,15 +36,14 @@ const zh = {
   /** `names`: what the device brings Coo, by name. */
   gives: (names: string) => `为 Coo 提供：${names}`,
   remove: '移除',
-  removeTitle: (name: string) => `移除「${name}」？`,
-  removeBody: (names: string) => (names ? `它为 Coo 提供的「${names}」会一起移除。` : '') + '这台设备要重新配对才能再连接。',
+  removeTitle: (name: string) => `移除“${name}”？`,
+  removeBody: (names: string) => (names ? `它为 Coo 提供的“${names}”会一起移除。` : '') + '这台设备要重新配对才能再连接。',
   loadFailed: (why: string) => `读取设备失败，正在重试：${why}`,
   failed: (why: string) => `操作失败：${why}`,
 };
 
 export const en: typeof zh = {
   title: 'Other devices',
-  allowLabel: 'Connections',
   allow: 'Let phones and other computers connect',
   allowHint: "A paired device can read the chat and change all of Coo's settings. Add only devices of your own.",
   networkHint: 'The connection is not encrypted, so use it on your home network. Elsewhere, connect through an encrypted tool such as Tailscale.',

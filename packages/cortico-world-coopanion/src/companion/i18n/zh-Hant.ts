@@ -5,9 +5,9 @@ const MAC = process.platform === 'darwin';
 
 const zhHant: Translation<CompanionText> = {
   settings: {
-    autoUpdate: { title: "自動更新", description: "自動下載並在結束應用程式時安裝更新。關閉後立即停止檢查和下載，已下載的更新也不會自動安裝。" },
-    telemetry: { title: '匿名使用統計', description: '傳送不含對話內容的使用次數與設定，幫助改進 Coopanion。欄位見 docs/TELEMETRY.md。' },
-    contextRing: { title: '上下文圓環', description: '在對話頁輸入框顯示一個圓環，表示離整理之前的對話還有多遠。' },
+    autoUpdate: { title: '自動下載和安裝更新' },
+    telemetry: { title: '傳送匿名使用統計', description: '傳送使用次數、時長和設定，不含對話內容、Key 和檔案。' },
+    contextRing: { title: '上下文圓環' },
   },
 
   failure: {
@@ -42,7 +42,7 @@ const zhHant: Translation<CompanionText> = {
   },
 
   scheme: {
-    name: (figure: string, preset: string) => `${figure} · ${preset}`,
+    name: (figure: string, preset: string) => `${figure} ${preset}`,
     note: (figure: string, preset: string) => `桌寵更換為${figure}的「${preset}」時自動換上`,
   },
 
@@ -106,17 +106,19 @@ const zhHant: Translation<CompanionText> = {
     gotIt: '知道了',
     buttons: '滑鼠停在我身上，旁邊會冒出幾個按鈕；在我身上按右鍵也是這幾個，再加上設定、暫停和結束。挑幾個你常用的吧，之後在設定裡也能改。',
     ok: '好',
-    persona: '我是什麼個性、怎麼說話，都寫在設定視窗的「系統提示詞」頁裡。想讓我換個樣子，可以去那裡改；直接告訴我也行，我自己來改。',
+    persona: '我是什麼個性、怎麼說話，都寫在設定視窗的「系統提示詞」頁裡。想讓我換個樣子，可以去那裡改。直接告訴我也行，我自己來改。',
     personaMark: '系統提示詞',
     personaOk: '明白了',
     finish: MAC
-      ? '都準備好囉！選單列裡也有我的圖示，想改設定點它就好。'
+      ? '都準備好囉！以後想改設定，點選單列裡我的圖示就好。'
       : process.platform === 'linux'
-        ? '都準備好囉！想改設定的話，在我身上按右鍵開啟選單就好；桌面的系統匣裡要是有我的圖示，點它也可以。'
-        : '都準備好囉！工作列右下角的系統匣裡也有我的圖示，想改設定點它就好。',
-    finishMenu: '都準備好囉！想改設定的話，在我身上按右鍵開啟選單就好。',
+        ? '都準備好囉！以後想改設定，在我身上按右鍵開啟選單就好。系統匣裡要是有我的圖示，點它也可以。'
+        : '都準備好囉！以後想改設定，點工作列右下角系統匣裡我的圖示就好。',
+    finishMenu: '都準備好囉！以後想改設定，在我身上按右鍵開啟選單就好。',
+    manualLink: '想多了解我？看看使用說明',
     go: '開始吧',
     dress: '先幫我換身衣服',
+    steps: ['選擇語言', '告訴我怎麼稱呼你', '選擇我的性格', '選擇我有多活潑', '選擇我什麼時候回應你', '連接大模型', '設定語音輸入', '挑選常用按鈕'],
     back: '上一步',
     next: '下一步',
     closed: '好，那先到這裡。想再聽我介紹，開啟設定，在「開始」頁點「使用導覽」。',

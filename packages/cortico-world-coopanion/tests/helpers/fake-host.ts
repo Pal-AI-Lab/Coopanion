@@ -20,7 +20,9 @@ export class FakeHost implements WorldHost {
     get: (cursor: number) => this.all.find((e) => e.cursor === cursor),
     latestCursor: () => this.all.length,
     range: (q: EventRangeQuery) => {
-      const hit = this.all.filter((e) => (!q.source || e.source === q.source) && (q.toCursor === undefined || e.cursor <= q.toCursor));
+      const hit = this.all.filter((e) => (!q.source || e.source === q.source) && (q.toCursor === undefined || e.cursor <= q.toCursor)
+        && (q.fromCursor === undefined || e.cursor >= q.fromCursor)
+        && (q.fromTs === undefined || Date.parse(e.ts) >= Date.parse(q.fromTs)) && (q.toTs === undefined || Date.parse(e.ts) <= Date.parse(q.toTs)));
       return q.limit === undefined ? hit : hit.slice(-q.limit);
     },
     around: () => [],
@@ -51,7 +53,7 @@ export class FakeHost implements WorldHost {
 
   async pushEvent(e: Parameters<WorldHost['pushEvent']>[0], opts?: PushOptions): Promise<EventEnvelope> {
     const deliver = opts?.deliver !== false;
-    const stamp = /^\[[^\]]*\d\d:\d\d\] /.exec(e.text)?.[0] ?? '';
+    const stamp = /^\[[^\]]*\d\d:\d\d(?: UTC[+-][\d:]+)?\] /.exec(e.text)?.[0] ?? '';
     const blobs = e.blobs?.map((b): BlobRef => ('bytes' in b
       ? { handle: this.logBlobs.put(b.bytes, b.mime), mime: b.mime, ...(b.name ? { name: b.name } : {}), fallbackText: b.fallbackText }
       : { handle: b.handle, mime: this.blob(b.handle)?.mime ?? 'application/octet-stream', fallbackText: b.fallbackText }));

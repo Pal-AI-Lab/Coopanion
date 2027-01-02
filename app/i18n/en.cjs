@@ -19,7 +19,7 @@ module.exports = {
   /** The Core exited too often within 5 minutes and is not restarted; shown as a notification and in an error box. */
   coreFailed: (times, code, logFile) => `The Core exited ${times} times within 5 minutes (exit code ${code}) and is no longer restarted. If the app was just updated, choose Quit in the tray menu and open Coopanion again. Log: ${logFile}`,
   /** The Core's entry or tsx is still missing after every wait (the install did not finish), so the Core is not restarted; shown as a notification and in an error box. */
-  coreIncomplete: (url, logFile) => `Coopanion's program files are incomplete, so the Core cannot start. Download the full installer from ${url} and install it into the same folder; your settings, API keys, prompts and memory are kept. Log: ${logFile}`,
+  coreIncomplete: (url, logFile) => `Coopanion's program files are incomplete, so the Core cannot start. Download the full installer from ${url} and install it into the same folder. Your settings, API keys, prompts and memory are kept. Log: ${logFile}`,
   coreRestarting: (code) => `The Core exited unexpectedly (exit code ${code}); restarting in 3 seconds`,
   petFailed: (times, code, logFile) => `The desktop pet exited ${times} times within 5 minutes (exit code ${code}) and is no longer restarted. Open Coopanion again to start it. Log: ${logFile}`,
   petRestarting: (code) => `The desktop pet exited unexpectedly (exit code ${code}); restarting in 3 seconds`,
