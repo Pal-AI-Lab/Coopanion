@@ -1629,7 +1629,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 .storageview .strow .stlabel { font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--ink); }
 .storageview .strow .stloc { display: block; margin: 2px 0 0; font: 12px/1.5 var(--mono); color: var(--ink-dim); overflow-wrap: anywhere; }
 .storageview .strow .stnote { margin-top: 4px; }
-.storageview .strow .ststat { font: 13px/1.5 var(--mono); color: var(--ink-soft); text-align: right; white-space: nowrap; }
+.storageview .strow .ststat { font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; color: var(--ink-soft); text-align: right; white-space: nowrap; }
 .storageview > .actionbar { margin-top: 16px; padding-top: 0; border-top: 0; }
 @container (max-width: 560px) {
   .storageview .strow { grid-template-columns: minmax(0, 1fr) auto; }
