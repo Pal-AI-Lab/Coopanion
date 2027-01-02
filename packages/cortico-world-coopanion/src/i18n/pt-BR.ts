@@ -448,6 +448,7 @@ const ptBR: Translation<PetText> = {
     offline: 'Ainda sem conexão',
     notSent: 'Não foi possível enviar',
     tooLate: 'Essa mensagem já foi entregue e não pode ser retirada.',
+    voiceOff: 'A entrada de voz está desativada: ative-a na página Entrada de voz',
   },
 };
 

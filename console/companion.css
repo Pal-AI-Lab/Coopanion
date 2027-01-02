@@ -238,7 +238,8 @@ body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar butt
 :is(.chatview, .liveview) > .featureintro > * { width: 100%; max-width: var(--content-width); margin-inline: auto; }
 .chatview > .featureintro > .pagedesc:last-child { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .chat-note-line { display: flex; align-items: center; gap: 12px; }
-.chat-note-line .chat-trace { margin-left: auto; padding: 0 6px; font-size: inherit; }
+.chat-note-line .chat-ways { margin-left: auto; }
+.chat-note-line .chat-trace { padding: 0 6px; font-size: inherit; }
 
 /* ---------- only what can be edited, and what was said or ran (the conversation, the run trace, code), can be selected ---------- */
 body { -webkit-user-select: none; user-select: none; }

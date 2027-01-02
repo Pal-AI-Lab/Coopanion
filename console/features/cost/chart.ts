@@ -5,7 +5,7 @@
 
 import { GAP } from '../../base/ui/punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
-import { addDays } from '../../base/ui/date-range.ts';
+import { addDays } from '../../base/ui/calendar.ts';
 import { consoleFormat } from '../../base/ui/format.ts';
 import { esc } from '../../base/ui/dom.ts';
 import { motionLevel, motionTiming } from '../../base/motion.ts';

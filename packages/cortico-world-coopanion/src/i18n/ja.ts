@@ -448,6 +448,7 @@ const ja: Translation<PetText> = {
     offline: 'まだ接続されていません',
     notSent: '送信できませんでした',
     tooLate: 'そのメッセージはもう届いているため、取り消せません。',
+    voiceOff: '音声入力がオフです：「音声入力」ページでオンにしてください',
   },
 };
 

@@ -448,6 +448,7 @@ const ko: Translation<PetText> = {
     offline: '아직 연결되지 않았습니다',
     notSent: '보내지 못했습니다',
     tooLate: '이미 전달된 메시지라 되돌릴 수 없습니다.',
+    voiceOff: '음성 입력이 꺼져 있습니다. 음성 입력 페이지에서 켜세요',
   },
 };
 

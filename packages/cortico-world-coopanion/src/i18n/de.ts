@@ -448,6 +448,7 @@ const de: Translation<PetText> = {
     offline: 'Noch nicht verbunden',
     notSent: 'Konnte nicht gesendet werden',
     tooLate: 'Diese Nachricht wurde schon zugestellt und lässt sich nicht zurückholen.',
+    voiceOff: 'Die Spracheingabe ist aus: Schalte sie auf der Seite Spracheingabe ein',
   },
 };
 

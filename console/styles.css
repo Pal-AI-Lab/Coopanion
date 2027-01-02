@@ -115,6 +115,9 @@
     --sidebar-width: 280px;
     --conversation-width: 760px;
     --content-width: 1120px;
+    /* the input box of the chat and the Console page, and what fades the page out behind it: gone below the box, whole above it */
+    --composer-width: 760px;
+    --composer-fade: linear-gradient(to top, var(--paper) 16px, color-mix(in srgb, var(--paper) 82%, transparent) 50%, transparent);
     /* 20px at the narrowest window (880px), growing evenly from there: no width where it jumps */
     --page-gutter: clamp(20px, 20px + (100vw - 880px) * .054, 44px);
     --section-gap: 28px;
@@ -935,6 +938,10 @@
   .liveband .sesscard:hover,
   .liveband .sesscard.sel { background: var(--hover); border-color: var(--line); }
   .prompt-input-host textarea:focus-visible { outline: none; }
+  /* as see-through as the pet's hover buttons (pet.css --glass); what passes behind is blurred so the text on it stays readable */
+  .prompt-input-host > form { background: color-mix(in srgb, var(--sheet) 90%, transparent); backdrop-filter: blur(6px); }
+  /* recording: the button is filled, and a ring around it follows the voice (--level, 0 to 1) */
+  .prompt-input-host button[data-voice="recording"] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); box-shadow: 0 0 0 calc(var(--level, 0) * 3px) color-mix(in srgb, var(--accent) 22%, transparent); }
   /* prompt-input.tsx markScroll: text past the field's top or bottom fades out there over about a row */
   .prompt-input-host textarea[data-more] {
     --above: 0px; --below: 0px;
@@ -945,11 +952,13 @@
   .liveview > .prompt-input-host {
     position: absolute; bottom: 0; left: 0; right: 0; z-index: var(--z-sticky);
     width: auto; margin: 0; padding: 10px calc(var(--page-gutter) + 10px) 16px;
-    background: linear-gradient(to top, var(--paper) 55%, transparent);
+    background: var(--composer-fade);
+    /* goes on below the edge: at a scale that is not whole, the last row of pixels would show what scrolls under it */
+    box-shadow: 0 2px 0 var(--paper);
     pointer-events: none;
   }
-  .liveview > .prompt-input-host > * { max-width: var(--content-width); margin-inline: auto; pointer-events: auto; }
-  .liveview > .prompt-input-host > form { position: relative; background: var(--sheet); }
+  .liveview > .prompt-input-host > * { max-width: var(--composer-width); margin-inline: auto; pointer-events: auto; }
+  .liveview > .prompt-input-host > form { position: relative; }
   .liveview .tlscroll { padding-bottom: 154px; }
 
   /* Provider 页:左侧次级菜单是供应模块清单,右侧是嵌入的控制台页宿主(页头 + 面板槽)。
@@ -2043,6 +2052,9 @@ select.field:has(> option:first-child:disabled:checked){color:var(--ink-dim)}
 .calendar-week+.calendar-week{margin-top:2px}
 .calendar-weekday{padding-bottom:4px;color:var(--ink-dim);font-size:12px;text-align:center}
 .calendar-grid:has(>.calendar-months){display:grid;align-items:stretch}
+.calendar-time{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line);color:var(--ink-dim);font-size:13px}
+.calendar-time>span:first-child{margin-right:auto}
+.calendar-time>.field{width:72px;min-width:0;text-align:center;font-variant-numeric:tabular-nums}
 .calendar-months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center}
 .calendar-month{height:40px;margin:0 2px;padding:0;overflow:hidden;border:0;border-radius:var(--radius-sm);background:none;color:var(--ink);font:13px/1 var(--sans);text-overflow:ellipsis;cursor:pointer;transition:background var(--motion-fast)}
 .calendar-month:hover{background:var(--hover)}

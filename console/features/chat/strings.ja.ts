@@ -4,13 +4,19 @@ import type { en, stepEn } from './strings.ts';
 export const S: Partial<typeof en> = {
   nav: 'チャット',
   title: 'チャット',
-  trace: 'コンソール',
+  trace: '詳細モード',
   traceHint: '詳細モードの「コンソール」ページ：コンテキスト、ツール呼び出し、生のイベント',
   placeholder: (bot: string) => `${bot} にメッセージを送信…`,
   connecting: '接続しています…',
   sendDisconnected: 'メッセージは送信されませんでした。接続が戻ったらもう一度送信してください。',
   empty: (bot: string) => `${bot} とはまだ話していません。`,
   older: '以前の会話',
+  jumpDate: '日時へ移動',
+  jumpTime: '時刻',
+  micDenied: 'マイクを使えません。システム設定で Coopanion に許可してください',
+  micFailed: 'マイクを開けませんでした',
+  heardNothing: '聞き取れませんでした。もう一度話してください',
+  dictateLost: '接続が切れたため、録音を文字にできませんでした',
   newLine: '新着メッセージ',
   newCount: (n: number) => `新着 ${n} 件`,
   voice: '音声',
@@ -24,14 +30,11 @@ export const S: Partial<typeof en> = {
   contextLimit: (limit: string) => `${limit} に達すると以前の会話を整理します`,
   contextLast: (when: string) => `前回の整理：${when}`,
   paused: '一時停止中、メッセージは再開後に届きます',
-  queued: (bot: string) => `順番待ち。${bot} はこのステップのあとに読みます`,
   queuedPaused: '一時停止中。再開後に届きます',
   sendNow: '今すぐ送信',
   sendNowHint: (bot: string) => `${bot} の今の作業を止めて、すぐに届けます`,
-  withdraw: '取り消す',
   withdrawHint: '入力欄に戻す',
   discarded: '届きませんでした：待ち行列がクリアされました',
-  imageCount: (n: number) => `[画像 ${n} 枚]`,
   ownAnswer: '自分で答える…',
   send: '送信',
   computer: 'コンピューターを操作中',
@@ -52,8 +55,6 @@ export const S: Partial<typeof en> = {
     }
   },
   figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `${b} を「${name}」に変更しました` : kind === 'dress' ? `${b} の着せ替えを変更しました` : `「${name}」を表示できませんでした`),
-  /** A figure's failure line with the reason its page gave. */
-  figureWhy: (line: string, reason: string): string => `${line}：${reason}`,
 };
 
 export const STEP: Partial<typeof stepEn> = {

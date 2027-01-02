@@ -60,7 +60,7 @@ const EXCEPTIONS: Record<string, string[]> = {
   'console/features/chat/chat.css': [
     'border-radius:14px 4px 14px 14px',
     'border-radius:4px 14px 14px 14px',
-    'padding:24px var(--page-gutter) 230px',
+    'padding:24px var(--page-gutter) calc(var(--composer-height, 86px) + 40px)',
   ],
   'console/features/cost/cost.css': ['border-radius:min(3px, 25%)'],
   'console/features/dress/dress.css': ['margin-inline:-28px'],

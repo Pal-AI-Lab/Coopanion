@@ -7,9 +7,10 @@
  * device change.
  *
  * `prefs.mic` is whether the World wants the microphone, `prefs.micDevice` the chosen deviceId or
- * '' for the default; `send(msg)` goes to the World, `sendAudio(data)` carries the worklet's chunks.
+ * '' for the default; `send(msg)` goes to the World, `sendAudio(data)` carries the worklet's chunks. The chat page
+ * records with it too (console/features/chat/dictate.ts), its `worklet` at another address.
  */
-export function createMic({ prefs, send, sendAudio }) {
+export function createMic({ prefs, send, sendAudio, worklet = '/web/mic-worklet.js' }) {
   const media = navigator.mediaDevices;
   /** null, `{ starting }` while opening, or the open capture. */
   let mic = null;
@@ -54,7 +55,7 @@ export function createMic({ prefs, send, sendAudio }) {
       if (deviceId) audio.deviceId = { exact: deviceId };
       stream = await media.getUserMedia({ audio });
       ctx = new AudioContext({ sampleRate: 16000 });
-      await ctx.audioWorklet.addModule('/web/mic-worklet.js');
+      await ctx.audioWorklet.addModule(worklet);
       // closed, or closed and opened again, while this one was opening
       if (mic !== opening) { stream.getTracks().forEach((t) => t.stop()); ctx.close(); return; }
       const node = new AudioWorkletNode(ctx, 'pet-mic');

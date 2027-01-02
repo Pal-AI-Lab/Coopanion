@@ -4,13 +4,19 @@ import type { en, stepEn } from './strings.ts';
 export const S: Partial<typeof en> = {
   nav: 'Discussion',
   title: 'Discussion',
-  trace: 'Console',
+  trace: 'Mode avancé',
   traceHint: "La page Console du mode avancé : contexte, appels d'outils et événements bruts",
   placeholder: (bot: string) => `Message à ${bot}…`,
   connecting: 'Connexion…',
   sendDisconnected: 'Message non envoyé. Renvoyez-le une fois la connexion rétablie.',
   empty: (bot: string) => `Rien n'a encore été dit à ${bot}.`,
   older: 'Plus ancien',
+  jumpDate: 'Aller à un moment',
+  jumpTime: 'Heure',
+  micDenied: 'Le microphone est bloqué : autorisez Coopanion dans les réglages du système',
+  micFailed: "Impossible d'ouvrir le microphone",
+  heardNothing: "Rien n'a été compris ; répétez",
+  dictateLost: "Connexion perdue, l'enregistrement n'a pas été converti en texte",
   newLine: 'Nouveaux messages',
   newCount: (n: number) => `${n} ${n === 1 ? 'nouveau message' : 'nouveaux messages'}`,
   voice: 'Voix',
@@ -24,14 +30,11 @@ export const S: Partial<typeof en> = {
   contextLimit: (limit: string) => `La conversation précédente est mise en ordre à ${limit}`,
   contextLast: (when: string) => `Dernière mise en ordre : ${when}`,
   paused: 'En pause, les messages arrivent à la reprise',
-  queued: (bot: string) => `En file d'attente ; ${bot} le lit après cette étape`,
   queuedPaused: 'En pause ; remis à la reprise',
   sendNow: 'Envoyer maintenant',
   sendNowHint: (bot: string) => `Interrompre ce que fait ${bot} et le remettre maintenant`,
-  withdraw: 'Reprendre',
   withdrawHint: 'Retour dans la zone de saisie',
   discarded: "Non remis : la file d'attente a été vidée",
-  imageCount: (n: number) => `[${n} image${n > 1 ? 's' : ''}]`,
   ownAnswer: 'Votre propre réponse…',
   send: 'Envoyer',
   computer: "Utilise l'ordinateur",
@@ -52,8 +55,6 @@ export const S: Partial<typeof en> = {
     }
   },
   figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Vous avez changé ${b} en ${name}` : kind === 'dress' ? `Vous avez changé la tenue de ${b}` : `${name} n’a pas pu s’afficher`),
-  /** A figure's failure line with the reason its page gave. */
-  figureWhy: (line: string, reason: string): string => `${line} : ${reason}`,
 };
 
 export const STEP: Partial<typeof stepEn> = {

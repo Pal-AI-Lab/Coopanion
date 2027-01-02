@@ -448,6 +448,7 @@ const zhHant: Translation<PetText> = {
     offline: '尚未連線',
     notSent: '傳送失敗',
     tooLate: '該訊息已送達，無法收回。',
+    voiceOff: '語音輸入未開啟，請在「語音輸入」頁開啟',
   },
 };
 

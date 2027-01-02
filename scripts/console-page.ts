@@ -55,6 +55,8 @@ export async function buildConsolePage({ out, version, channel, sourcemap }: Con
     logLevel: 'warning',
   });
   cpSync(join(WINDOW, 'index.html'), join(out, 'index.html'));
+  // loaded by its address (console/features/chat/dictate.ts): the page's CSP takes no script from a blob
+  cpSync(join(ROOT, 'packages', 'cortico-world-coopanion', 'web', 'mic-worklet.js'), join(out, 'mic-worklet.js'));
   // Tailwind skips git-ignored directories when it looks for class names, and `out` is in one: the sources are named
   const slash = (path: string) => relative(out, path).split(sep).join('/');
   const entry = join(out, 'tailwind.entry.css');

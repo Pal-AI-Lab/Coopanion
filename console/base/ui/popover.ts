@@ -6,6 +6,8 @@
 import { placeNear as place, type PlaceOptions } from 'cortico-world-coopanion/web/place.js';
 import { contentEdges } from '../../../shared/ui/content-edges.ts';
 
+export type { PlaceOptions };
+
 /** Places `box` beside `anchor`, between the sides of the page's content or of the dialog `anchor` is in. */
 export function placeNear(box: HTMLElement, anchor: Element, opts: PlaceOptions = {}): 'below' | 'above' | 'right' {
   return place(box, anchor, { within: contentEdges(anchor), ...opts });

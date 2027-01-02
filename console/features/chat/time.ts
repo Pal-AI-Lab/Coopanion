@@ -10,7 +10,8 @@ import { LANGUAGE } from '../../base/language.ts';
 export const GAP_MS = 5 * 60_000;
 
 const pad = (n: number): string => String(n).padStart(2, '0');
-const day = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** This computer's date at `d`, `YYYY-MM-DD`. */
+export const dayOf = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const clock = (d: Date): string => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 let yesterdayWord: string | null = null;
@@ -25,22 +26,22 @@ const yesterday = (): string => {
 /** This computer's date at `ms` and its timezone's offset then: shown times change when either does. */
 export function clockKey(ms: number): string {
   const d = new Date(ms);
-  return `${day(d)}|${d.getTimezoneOffset()}`;
+  return `${dayOf(d)}|${d.getTimezoneOffset()}`;
 }
 
 /** A divider's label for `ms`, against `now`. */
 export function dividerLabel(ms: number, now = Date.now()): string {
   const d = new Date(ms);
   const today = new Date(now);
-  if (day(d) === day(today)) return clock(d);
+  if (dayOf(d) === dayOf(today)) return clock(d);
   const before = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  if (day(d) === day(before)) return `${yesterday()} ${clock(d)}`;
+  if (dayOf(d) === dayOf(before)) return `${yesterday()} ${clock(d)}`;
   if (d.getFullYear() === today.getFullYear()) return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${clock(d)}`;
-  return `${day(d)} ${clock(d)}`;
+  return `${dayOf(d)} ${clock(d)}`;
 }
 
 /** The full time of `ms`, to the second. */
 export function fullTime(ms: number): string {
   const d = new Date(ms);
-  return `${day(d)} ${clock(d)}:${pad(d.getSeconds())}`;
+  return `${dayOf(d)} ${clock(d)}:${pad(d.getSeconds())}`;
 }

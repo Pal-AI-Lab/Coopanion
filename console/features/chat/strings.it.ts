@@ -4,13 +4,19 @@ import type { en, stepEn } from './strings.ts';
 export const S: Partial<typeof en> = {
   nav: 'Chat',
   title: 'Chat',
-  trace: 'Console',
+  trace: 'Modalità avanzata',
   traceHint: 'La pagina Console della modalità avanzata: contesto, chiamate agli strumenti ed eventi grezzi',
   placeholder: (bot: string) => `Scrivi a ${bot}…`,
   connecting: 'Connessione…',
   sendDisconnected: 'Messaggio non inviato. Invialo di nuovo quando torna la connessione.',
   empty: (bot: string) => `Non hai ancora detto niente a ${bot}.`,
   older: 'Precedenti',
+  jumpDate: 'Vai a un momento',
+  jumpTime: 'Ora',
+  micDenied: 'Il microfono è bloccato: consenti a Coopanion di usarlo nelle impostazioni di sistema',
+  micFailed: 'Impossibile aprire il microfono',
+  heardNothing: 'Non si è capito; ripeti',
+  dictateLost: 'Connessione persa, la registrazione non è stata convertita in testo',
   newLine: 'Nuovi messaggi',
   newCount: (n: number) => `${n} ${n === 1 ? 'nuovo messaggio' : 'nuovi messaggi'}`,
   voice: 'Voce',
@@ -24,14 +30,11 @@ export const S: Partial<typeof en> = {
   contextLimit: (limit: string) => `A ${limit} la conversazione precedente viene riordinata`,
   contextLast: (when: string) => `Ultimo riordino: ${when}`,
   paused: 'In pausa, i messaggi arrivano alla ripresa',
-  queued: (bot: string) => `In coda; ${bot} lo legge dopo questo passaggio`,
   queuedPaused: 'In pausa; consegnato alla ripresa',
   sendNow: 'Invia ora',
   sendNowHint: (bot: string) => `Interrompi ciò che ${bot} sta facendo e consegna subito`,
-  withdraw: 'Ritira',
   withdrawHint: 'Torna nella casella di testo',
   discarded: 'Non consegnato: la coda è stata svuotata',
-  imageCount: (n: number) => `[${n} ${n === 1 ? 'immagine' : 'immagini'}]`,
   ownAnswer: 'La tua risposta…',
   send: 'Invia',
   computer: 'Usa il computer',
@@ -52,8 +55,6 @@ export const S: Partial<typeof en> = {
     }
   },
   figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Hai cambiato ${b} in ${name}` : kind === 'dress' ? `Hai cambiato gli abiti di ${b}` : `Impossibile mostrare ${name}`),
-  /** A figure's failure line with the reason its page gave. */
-  figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };
 
 export const STEP: Partial<typeof stepEn> = {

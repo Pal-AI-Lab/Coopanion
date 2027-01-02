@@ -448,6 +448,7 @@ const es419: Translation<PetText> = {
     offline: 'Aún no hay conexión',
     notSent: 'No se pudo enviar',
     tooLate: 'Ese mensaje ya se entregó y no se puede retirar.',
+    voiceOff: 'La entrada de voz está desactivada: actívala en la página Entrada de voz',
   },
 };
 

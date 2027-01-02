@@ -448,6 +448,7 @@ const it: Translation<PetText> = {
     offline: 'Non ancora connesso',
     notSent: 'Invio non riuscito',
     tooLate: 'Questo messaggio è già stato consegnato e non può essere ritirato.',
+    voiceOff: 'L\'input vocale è disattivato: attivalo nella pagina Input vocale',
   },
 };
 

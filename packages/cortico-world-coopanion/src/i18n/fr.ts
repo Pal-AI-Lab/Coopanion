@@ -448,6 +448,7 @@ const fr: Translation<PetText> = {
     offline: 'Pas encore connecté',
     notSent: 'Envoi impossible',
     tooLate: 'Ce message a déjà été remis et ne peut plus être repris.',
+    voiceOff: 'La saisie vocale est désactivée : activez-la sur la page Saisie vocale',
   },
 };
 

@@ -484,5 +484,6 @@ export default {
     offline: '尚未连接',
     notSent: '发送失败',
     tooLate: '该消息已送达，无法撤回。',
+    voiceOff: '语音输入未开启，请在“语音输入”页开启',
   },
 };

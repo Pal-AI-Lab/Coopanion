@@ -1080,6 +1080,34 @@ describe('chat page', () => {
     expect(items[2].ts).not.toBe(second.ts);
   });
 
+  it('tells which days have something, and gives the history around a time and what comes after it', async () => {
+    const { world, host } = await mounted();
+    const chat = chatSocket(world);
+    for (const [id, text] of ['一', '二', '三'].entries()) {
+      chat.send({ t: 'send', id, text });
+      await expect.poll(() => chat.last('sent')).toMatchObject({ id });
+    }
+    const sent = host.events.filter((e) => e.type === 'desktop-pet.message');
+    expect(sent).toHaveLength(3);
+    const at = (day: number, hour = 0): number => Date.UTC(2026, 2, day, hour);
+    for (const [i, day] of [3, 5, 9].entries()) sent[i].ts = new Date(at(day, 12)).toISOString();
+
+    chat.send({ t: 'days', month: 'm', starts: [3, 4, 5, 6].map((day) => at(day)) });
+    await expect.poll(() => chat.last('days')).toEqual({ t: 'days', month: 'm', has: [true, false, true], earlier: false });
+    chat.send({ t: 'days', month: 'n', starts: [4, 5].map((day) => at(day)) });
+    await expect.poll(() => chat.last('days')).toEqual({ t: 'days', month: 'n', has: [false], earlier: true });
+
+    // a day with nothing goes on to the next that has something
+    chat.send({ t: 'at', ts: at(4) });
+    await expect.poll(() => chat.last('at')).toMatchObject({ ts: at(4), target: sent[1].cursor, after: null });
+    expect((chat.last('at')!.items as Array<{ cursor: number }>).map((i) => i.cursor)).toEqual(expect.arrayContaining(sent.map((e) => e.cursor)));
+    chat.send({ t: 'at', ts: Date.now() + 86_400_000 });
+    await expect.poll(() => chat.last('at')).toMatchObject({ target: null });
+
+    chat.send({ t: 'newer', after: sent[1].cursor });
+    await expect.poll(() => chat.last('newer')).toMatchObject({ after: null, items: [{ kind: 'user', cursor: sent[2].cursor }] });
+  });
+
   it('the pet page gets what was sent from the chat page, to show beside Coo, and closes it when it is withdrawn', async () => {
     const { world } = await mounted();
     const page = await FakePage.open(origin(world));

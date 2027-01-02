@@ -484,6 +484,7 @@ const en: PetText = {
     offline: 'Not connected yet',
     notSent: 'Could not send it',
     tooLate: 'That one has already been delivered and cannot be taken back.',
+    voiceOff: 'Voice input is off: turn it on on the Voice input page',
   },
 };
 

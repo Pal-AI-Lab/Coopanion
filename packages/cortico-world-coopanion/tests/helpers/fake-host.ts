@@ -20,7 +20,9 @@ export class FakeHost implements WorldHost {
     get: (cursor: number) => this.all.find((e) => e.cursor === cursor),
     latestCursor: () => this.all.length,
     range: (q: EventRangeQuery) => {
-      const hit = this.all.filter((e) => (!q.source || e.source === q.source) && (q.toCursor === undefined || e.cursor <= q.toCursor));
+      const hit = this.all.filter((e) => (!q.source || e.source === q.source) && (q.toCursor === undefined || e.cursor <= q.toCursor)
+        && (q.fromCursor === undefined || e.cursor >= q.fromCursor)
+        && (q.fromTs === undefined || Date.parse(e.ts) >= Date.parse(q.fromTs)) && (q.toTs === undefined || Date.parse(e.ts) <= Date.parse(q.toTs)));
       return q.limit === undefined ? hit : hit.slice(-q.limit);
     },
     around: () => [],

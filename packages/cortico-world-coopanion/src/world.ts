@@ -49,6 +49,7 @@ import { SystemRecognizer, systemRecognizerSupported, type SystemRecognizerState
 import { SAMPLE_RATE, TranscriptionApi, wavFile, type TranscriptionState } from './asr/transcription-api.ts';
 import { Packer, SILENT_BELOW_DB, Segmenter, peakDb, rmsDb, type SegmentConfig, type SegmentSink, type Utterance } from './asr/segmenter.ts';
 import { comboLabel, hotkeyBadge, hotkeyLabel, parseHotkey, splitTaps, TAP_MAX_MS, watchHotkey, type HotkeyTrigger, type KeyWatcher } from './asr/hotkey.ts';
+import { Dictation } from './asr/dictation.ts';
 import { joinSpeech, looksHallucinated } from './asr/result.ts';
 import { toSimplified } from './asr/simplify.ts';
 import { estimateSeconds, parseActions, parseScript, vocabChange, vocabTable, type VocabWord } from './script.ts';
@@ -108,6 +109,10 @@ const CONFIRM_TIMEOUT_MS = 60_000;
 const CONFIRM_UNSHOWN_MS = 180_000;
 /** History events read per chat page load; the page asks for the ones before by cursor. */
 const CHAT_PAGE_EVENTS = 300;
+/** Cursors looked through at a time for a page of later history: cursors count every World's events. */
+const CHAT_SPAN = 2000;
+/** How far past the time asked for a jump looks at a time for the next thing in the chat. */
+const CHAT_JUMP_MS = [1, 30].map((days) => days * 86_400_000);
 /** A message delivered this long after it was sent gets a `delivered` record even with nothing after it, so the chat page times it by when it arrived. */
 const WAITED_MS = 5000;
 /** A message from the chat page: text cut to this, up to IMAGES_MAX images of at most IMAGE_MAX_BYTES each, as the console World takes them. */
@@ -352,6 +357,12 @@ function moodOf(actions: readonly string[], vocab: readonly VocabWord[]): { mood
   return { mood: { id: v.id, ...Object.fromEntries(Object.entries(v.names).flatMap(([lang, names]) => (names[0] ? [[lang, names[0]]] : []))) } };
 }
 
+/** The records among `events` about messages before `first`. */
+function refsBefore(events: readonly EventEnvelope[], first: number): ReturnType<typeof chatRefs> {
+  const { withdrawn, delivered, transcripts } = chatRefs(events);
+  return { withdrawn: withdrawn.filter((c) => c < first), delivered: delivered.filter(([c]) => c < first), transcripts: transcripts.filter(([c]) => c < first) };
+}
+
 /** Images of a chat page message: the whole batch is taken, or the reason it is not. */
 function parseChatImages(raw: unknown, user: string, s: PetText['chat'], m: ModelText): { ok: true; blobs: BlobInput[] } | { ok: false; reason: string } {
   if (raw === undefined) return { ok: true, blobs: [] };
@@ -489,6 +500,8 @@ export class DesktopPetWorld implements World {
   /** How far down it stands, as `petY` is measured, when the body reported one with that position. */
   private standY: number | null = null;
   private readonly voiceSockets = new Set<WorldStreamSocket>();
+  /** The recording a chat page is making for its input box; the pet's own microphone is not listened to meanwhile. */
+  private dictation: { socket: WorldStreamSocket; take: Dictation } | null = null;
   private lastLevelAt = 0;
   private readonly heard: HeardLine[] = [];
   private readonly counts = { utterances: 0, delivered: 0, dropped: 0 };
@@ -976,6 +989,7 @@ export class DesktopPetWorld implements World {
     for (const w of this.walks.values()) { clearTimeout(w.timer); w.resolve(this.t.walkWorldStopped); }
     this.walks.clear();
     for (const done of [...this.portraits.values()]) done('gone');
+    this.dictation = null;
     for (const s of this.voiceSockets) s.close('stopped');
     this.voiceSockets.clear();
     this.chat.closeAll('stopped');
@@ -1077,6 +1091,12 @@ export class DesktopPetWorld implements World {
    * - `now { cursor }`: a pending message delivered at once, stopping what the bot is doing (`interrupt`)
    * - `withdraw { cursor }`: a pending message taken back; answered with `withdrawn { cursor }` to every page, or `notice` when it was already delivered
    * - `answer { askId, index | text }`: the open `pet_ask` answered on the page
+   * - `days { month, starts }`: which of the days beginning at `starts` have something in the chat; answered with `days { month, has, earlier }`
+   * - `at { ts }`: the history around the first thing in the chat from `ts` on; answered with `at`, a page of history with the cursor to show (`target`, null when there is nothing) and `after`, from where later history goes on (null when it reaches the newest)
+   * - `newer { after }`: the history after that cursor; answered with `newer`
+   * - `dictate { on }`, `pcm { data }`, `dictate { cancel }`: a recording for the page's input box (`onDictate`)
+   *
+   * `older`, `at` and `newer` say what they answer (`from`, `ts`): the page may have gone elsewhere meanwhile.
    *
    * `init` and `ask` frames carry the id of the question that can still be answered (`askId`, null
    * when none). `init` and `older` carry `refs`: the `withdrawn`, `delivered` and `transcript` records in that
@@ -1101,7 +1121,7 @@ export class DesktopPetWorld implements World {
       }
       case 'more': {
         if (!host || typeof msg.before !== 'number') return;
-        this.chat.send(socket, { t: 'older', ...await this.chatPage(msg.before) });
+        this.chat.send(socket, { t: 'older', from: msg.before, ...await this.chatPage(msg.before) });
         return;
       }
       case 'send': {
@@ -1137,7 +1157,119 @@ export class DesktopPetWorld implements World {
         return;
       }
       case 'answer': return this.onAnswer(msg, 'chat');
+      case 'days': {
+        const starts = Array.isArray(msg.starts) ? msg.starts.filter((n): n is number => typeof n === 'number' && Number.isFinite(n)) : [];
+        if (!host || starts.length < 2) return;
+        this.chat.send(socket, { t: 'days', month: msg.month, ...await this.chatDays(starts) });
+        return;
+      }
+      case 'at': {
+        if (!host || typeof msg.ts !== 'number' || !Number.isFinite(msg.ts)) return;
+        this.chat.send(socket, { t: 'at', ts: msg.ts, ...await this.chatAt(msg.ts) });
+        return;
+      }
+      case 'newer': {
+        if (!host || typeof msg.after !== 'number') return;
+        const { events, after } = await this.eventsAfter(msg.after);
+        this.chat.send(socket, { t: 'newer', from: msg.after, items: chatHistory(events), refs: chatRefs(events), after });
+        return;
+      }
+      case 'dictate':
+      case 'pcm': return this.onDictate(msg, socket, language);
     }
+  }
+
+  /**
+   * A recording from the chat page. `dictate { on: true }` is answered with `dictation { state: 'on', device }`, the
+   * label of the microphone chosen for the pet ('' for the system's), or with `off` and the `reason` nothing can be
+   * recognized. `dictate { on: false }` ends it and is answered with `done { text, reason? }`; `cancel` drops it.
+   */
+  private async onDictate(msg: Record<string, unknown>, socket: WorldStreamSocket, language: Language): Promise<void> {
+    const mine = this.dictation?.socket === socket ? this.dictation : null;
+    if (msg.t === 'pcm') {
+      if (!mine || typeof msg.data !== 'string') return;
+      const bytes = Buffer.from(msg.data, 'base64');
+      mine.take.push(new Int16Array(new Uint8Array(bytes).buffer, 0, bytes.length >> 1));
+      return;
+    }
+    const text = petText(language), v = text.voice;
+    if (msg.on === true) {
+      const state = this.backendState();
+      const reason = !this.cfg.asr.enabled ? text.chat.voiceOff
+        : this.cfg.asr.serviceEnabled === false ? v.serviceStopped
+          : state?.phase !== 'running' ? (state?.phase === 'starting' ? v.starting : state?.detail ?? v.notRunning) : null;
+      if (reason) { this.chat.send(socket, { t: 'dictation', state: 'off', reason }); return; }
+      if (this.dictation) this.endDictation();
+      // what the pet has heard so far goes on its way; from here on it does not listen
+      const tail = this.segmenter.flush();
+      if (tail) this.enqueue(tail);
+      this.wasSpeaking = false;
+      this.schedulePack();
+      this.dictation = {
+        socket,
+        take: new Dictation(this.cfg.asr.segment, FRAME_MS, (pcm) => this.recognizer()?.transcribe(pcm) ?? Promise.resolve({ text: '', ms: 0, error: v.notRunning })),
+      };
+      // lines being read aloud stop, as for a held talk key: they would be recorded too
+      this.server.sendPet({ t: 'talk-key', down: true });
+      const { deviceId } = this.cfg.asr.mic;
+      this.chat.send(socket, { t: 'dictation', state: 'on', device: this.devices.find((d) => d.id === deviceId)?.label ?? '' });
+      return;
+    }
+    if (!mine) {
+      // another page's recording took its place
+      if (msg.cancel !== true) this.chat.send(socket, { t: 'dictation', state: 'done', text: '' });
+      return;
+    }
+    this.endDictation();
+    if (msg.cancel === true) return;
+    const done = await mine.take.finish();
+    this.chat.send(socket, { t: 'dictation', state: 'done', text: this.simplifies ? toSimplified(done.text) : done.text, ...(done.error ? { reason: v.failedLine(done.error) } : {}) });
+  }
+
+  private endDictation(): void {
+    this.dictation = null;
+    this.server.sendPet({ t: 'talk-key', down: this.talking });
+  }
+
+  /** Which of the days between two `starts` (ms, the last one ends the last day) the chat has something on, and whether it has anything before them. */
+  private async chatDays(starts: number[]): Promise<{ has: boolean[]; earlier: boolean }> {
+    const iso = (ms: number): string => new Date(ms).toISOString();
+    const first = starts[0]!, end = starts.at(-1)!;
+    const times = (await this.storedEvents({ fromTs: iso(first), toTs: iso(end - 1) })).filter(chatItem).map((e) => Date.parse(e.ts));
+    const before = await this.storedEvents({ toTs: iso(first - 1), limit: 1 });
+    return { has: starts.slice(0, -1).map((from, i) => times.some((ms) => ms >= from && ms < starts[i + 1]!)), earlier: before.length > 0 };
+  }
+
+  /** At least a page of this World's events after `cursor`, and the cursor the ones after them follow; null when they reach the newest. */
+  private async eventsAfter(cursor: number): Promise<{ events: EventEnvelope[]; after: number | null }> {
+    const latest = await this.latestCursor();
+    const events: EventEnvelope[] = [];
+    let to = cursor;
+    while (to < latest && events.length < CHAT_PAGE_EVENTS) {
+      const from = to + 1;
+      to = Math.min(latest, to + CHAT_SPAN);
+      events.push(...await this.storedEvents({ fromCursor: from, toCursor: to }));
+    }
+    return { events, after: to < latest ? to : null };
+  }
+
+  /** The first thing in the chat from `ms` on, with a page of history before it and one after. */
+  private async chatAt(ms: number): Promise<Record<string, unknown>> {
+    const shown = (events: readonly EventEnvelope[]): number | undefined => {
+      const withdrawn = new Set(chatRefs(events).withdrawn);
+      return events.find((e) => chatItem(e) && !withdrawn.has(e.cursor))?.cursor;
+    };
+    const fromTs = new Date(ms).toISOString();
+    let target: number | undefined;
+    for (const reach of CHAT_JUMP_MS) target ??= shown(await this.storedEvents({ fromTs, toTs: new Date(ms + reach).toISOString() }));
+    target ??= shown(await this.storedEvents({ fromTs }));
+    if (target === undefined) return { target: null };
+    const before = await this.storedEvents({ limit: CHAT_PAGE_EVENTS, toCursor: target - 1 });
+    const later = await this.eventsAfter(target - 1);
+    const events = [...before, ...later.events];
+    const more = before.length === CHAT_PAGE_EVENTS;
+    const first = events[0]!.cursor;
+    return { target, items: chatHistory(events), refs: refsBefore(events, first), more, before: more ? first : null, after: later.after };
   }
 
   /**
@@ -1148,12 +1280,7 @@ export class DesktopPetWorld implements World {
     const events = await this.storedEvents({ limit: CHAT_PAGE_EVENTS, ...(before !== undefined ? { toCursor: before - 1 } : {}) });
     const more = events.length === CHAT_PAGE_EVENTS;
     const first = events[0]?.cursor ?? 0;
-    const refs = chatRefs(events);
-    return {
-      items: chatHistory(events),
-      refs: { withdrawn: refs.withdrawn.filter((c) => c < first), delivered: refs.delivered.filter(([c]) => c < first), transcripts: refs.transcripts.filter(([c]) => c < first) },
-      more, before: more ? first : null,
-    };
+    return { items: chatHistory(events), refs: refsBefore(events, first), more, before: more ? first : null };
   }
 
   /** The open question changed: pages let only the one still open be answered. */
@@ -2071,7 +2198,7 @@ export class DesktopPetWorld implements World {
 
   private setTalking(on: boolean): void {
     if (!on || !this.holdPreRollEnabled()) this.holdPreRoll.length = 0;
-    if (this.talking === on) return;
+    if (this.talking === on || (on && this.dictation)) return;
     this.talking = on;
     this.voiceFrame({ type: 'gate', open: on });
     if (!on) this.releaseMicSoon();
@@ -2198,6 +2325,7 @@ export class DesktopPetWorld implements World {
   }
 
   private onAudio(frame: Int16Array): void {
+    if (this.dictation) return;
     if (!this.cfg.asr.enabled || !this.micWanted()) { this.holdPreRoll.length = 0; return; }
     const open = this.gateOpen();
     if (open) this.clearAudioSettleTimer();
@@ -2819,7 +2947,11 @@ export class DesktopPetWorld implements World {
       invoke: (panel, method, args) => this.invoke(panel, method, args),
       stream: (panel, socket) => {
         // `chat` has no panel: the embedding app draws its chat page from this stream
-        if (panel === 'chat') { this.chat.add(socket, (msg, s) => void this.onChat(msg, s, language)); return; }
+        if (panel === 'chat') {
+          this.chat.add(socket, (msg, s) => void this.onChat(msg, s, language));
+          socket.onClose(() => { if (this.dictation?.socket === socket) this.endDictation(); });
+          return;
+        }
         if (panel !== 'voice') { socket.close('no stream'); return; }
         this.voiceSockets.add(socket);
         socket.onClose(() => this.voiceSockets.delete(socket));
