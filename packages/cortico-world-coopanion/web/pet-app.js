@@ -1070,11 +1070,19 @@ function dropDialogs() {
 
 function openDialog(it) {
   const d = it.d;
-  const dots = Array.isArray(d.step) ? Array.from({ length: d.step[1] }, (_, i) => `<i class="${i + 1 < d.step[0] ? 'past' : i + 1 === d.step[0] ? 'on' : ''}"></i>`).join('') : '';
-  const back = typeof d.back === 'string' && d.back ? `<button class="d-back" type="button">${esc(d.back)}</button>` : '';
-  openBubble('talk', `${d.closable ? sideColumn(t('bubble.skip'), true) : ''}${dots || back ? `<div class="d-top">${back}<span class="d-dots">${dots}</span></div>` : ''}<p class="b-text"></p><div class="d-body" hidden></div>`);
+  // the dots and arrows take a click while the line still types
+  const stop = (s, cls, inner, now = false) => `<button class="${cls}" type="button"${s ? ` data-tip="${esc(s.label)}" data-tip-side="above" data-tip-now data-tip-stay aria-label="${esc(s.label)}"` : ''}${now ? ' aria-current="step"' : ''}${s?.go ? '' : ' aria-disabled="true" tabindex="-1"'}>${inner}</button>`;
+  const dots = Array.isArray(d.step) ? Array.from({ length: d.step[1] }, (_, i) => stop(d.nav?.stops[i], `d-dot${i + 1 < d.step[0] ? ' past' : i + 1 === d.step[0] ? ' on' : ''}`, '<i></i>', i + 1 === d.step[0])).join('') : '';
+  const top = d.nav ? stop(d.nav.back, 'd-arrow', ICONS.back) + dots + stop(d.nav.forward, 'd-arrow', ICONS.forward) : dots;
+  openBubble('talk', `${d.closable ? sideColumn(t('bubble.skip'), true) : ''}${top ? `<div class="d-dots">${top}</div>` : ''}<p class="b-text"></p><div class="d-body" hidden></div>`);
   bubble.querySelector('.b-close')?.addEventListener('click', () => settleDialog(it, { closed: true }));
-  bubble.querySelector('.d-back')?.addEventListener('click', () => settleDialog(it, { back: true }));
+  if (d.nav) {
+    const click = (el, s, answer) => { if (s.go) el.addEventListener('click', () => settleDialog(it, answer)); };
+    bubble.querySelectorAll('.d-dot').forEach((dot, i) => click(dot, d.nav.stops[i], { goto: i }));
+    const [back, forward] = bubble.querySelectorAll('.d-arrow');
+    click(back, d.nav.back, { move: -1 });
+    click(forward, d.nav.forward, { move: 1 });
+  }
   for (const a of d.actions || []) acts.push(a);
   it.text = d.text || ''; it.shown = 0; it.acc = 0; it.bodyShown = false; it.readUntil = 0;
   it.marks = Array.isArray(d.marks) ? d.marks.filter((w) => typeof w === 'string') : [];
@@ -1101,6 +1109,11 @@ function showDialogInput(it) {
   if (!body) return;
   if (input.kind === 'buttons') {
     if (input.keys) body.insertAdjacentHTML('beforeend', `<div class="d-keys"><kbd class="d-key${input.taps > 1 ? ' taps' : ''}">${esc(input.keys)}</kbd>${input.taps > 1 ? `<span class="d-taps">×${Number(input.taps)}</span>` : ''}</div>`);
+    if (input.link) {
+      const links = Object.assign(document.createElement('div'), { className: 'd-links' });
+      links.appendChild(dialogLink(input.link));
+      body.appendChild(links);
+    }
     const row = Object.assign(document.createElement('div'), { className: 'd-row' });
     input.options.forEach((o, i) => row.appendChild(pill(o.label, o.primary, () => settleDialog(it, { index: i }), o.hover)));
     body.appendChild(row);
@@ -1169,7 +1182,7 @@ function showDialogInput(it) {
     const cards = Object.assign(document.createElement('div'), { className: 'd-cards pick' });
     const max = Math.max(1, Number(input.max) || 1), min = Math.max(0, Math.min(max, Number(input.min ?? 1)));
     const on = new Set((Array.isArray(input.value) ? input.value : []).filter((i) => Number.isInteger(i) && i >= 0 && i < input.options.length).slice(0, max));
-    const row = Object.assign(document.createElement('div'), { className: 'd-row d-foot-row' });
+    const row = Object.assign(document.createElement('div'), { className: 'd-row' });
     const count = Object.assign(document.createElement('span'), { className: 'd-hint' });
     const ok = pill(input.confirm, true, () => settleDialog(it, { picked: [...on].sort((a, b) => a - b) }));
     const paint = () => {
@@ -1231,12 +1244,7 @@ function showDialogInput(it) {
     body.appendChild(form);
     if (input.link || input.alt) {
       const row = Object.assign(document.createElement('div'), { className: 'd-links' });
-      if (input.link) {
-        const a = Object.assign(document.createElement('a'), { className: 'd-link', href: input.link.url, target: '_blank', rel: 'noopener' });
-        a.innerHTML = `<span></span>${ICONS.external}`;
-        a.querySelector('span').textContent = input.link.label;
-        row.appendChild(a);
-      }
+      if (input.link) row.appendChild(dialogLink(input.link));
       if (input.alt) {
         const b = Object.assign(document.createElement('button'), { type: 'button', className: 'd-alt', textContent: input.alt });
         b.addEventListener('click', () => settleDialog(it, { alt: true }));
@@ -1254,6 +1262,14 @@ function showDialogInput(it) {
   }
   body.hidden = false;
   body.querySelector('.d-send, .d-pill.primary')?.focus?.({ preventScroll: true });
+}
+
+/** A link that opens in the browser and leaves the step as it is. */
+function dialogLink(link) {
+  const a = Object.assign(document.createElement('a'), { className: 'd-link', href: link.url, target: '_blank', rel: 'noopener' });
+  a.innerHTML = `<span></span>${ICONS.external}`;
+  a.querySelector('span').textContent = link.label;
+  return a;
 }
 
 /** A button; with `hover`, that label replaces `label` while the button is pointed at or focused, and names it to screen readers. */
@@ -1301,6 +1317,7 @@ function settleDialog(it, answer) {
   takeOff('index' in answer);
   if (answer.done) { closeBubble(); return; }
   sfx.select();
+  if ('goto' in answer || 'move' in answer) { closeBubble(); return; }
   bubble.querySelectorAll('button, input').forEach((n) => { n.disabled = true; });
   if ('index' in answer) bubble.querySelectorAll('.d-pill')[answer.index]?.classList.add('chosen');
   // the chosen button shows a moment; the app's next step waits in the queue meanwhile

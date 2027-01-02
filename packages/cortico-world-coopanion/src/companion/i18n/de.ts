@@ -110,13 +110,15 @@ const de: Translation<CompanionText> = {
     personaMark: 'System-Prompt',
     personaOk: 'Alles klar',
     finish: MAC
-      ? 'Alles bereit! Mein Symbol ist auch in der Menüleiste. Klick darauf, um Einstellungen zu ändern.'
+      ? 'Alles bereit! Um später Einstellungen zu ändern, klick auf mein Symbol in der Menüleiste.'
       : process.platform === 'linux'
-        ? 'Alles bereit! Um Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü. Wenn mein Symbol im Infobereich ist, geht auch ein Klick darauf.'
-        : 'Alles bereit! Mein Symbol ist auch im Infobereich unten rechts in der Taskleiste. Klick darauf, um Einstellungen zu ändern.',
-    finishMenu: 'Alles bereit! Um Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü.',
+        ? 'Alles bereit! Um später Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü. Wenn mein Symbol im Infobereich ist, geht auch ein Klick darauf.'
+        : 'Alles bereit! Um später Einstellungen zu ändern, klick auf mein Symbol im Infobereich unten rechts in der Taskleiste.',
+    finishMenu: 'Alles bereit! Um später Einstellungen zu ändern, öffne mit einem Rechtsklick auf mich das Menü.',
+    manualLink: 'Mehr über mich? Sieh in die Anleitung',
     go: 'Los geht’s',
     dress: 'Zieh mich erst um',
+    steps: ['Sprache wählen', 'Sag mir deinen Namen', 'Meine Persönlichkeit wählen', 'Wählen, wie lebhaft ich bin', 'Wählen, wann ich dir antworte', 'Modell verbinden', 'Spracheingabe einrichten', 'Deine üblichen Knöpfe wählen'],
     back: 'Zurück',
     next: 'Weiter',
     closed: 'Okay, hören wir hier auf. Um meine Einführung noch mal zu hören, öffne die Einstellungen und klick auf der Seite Start auf „Einführung“.',

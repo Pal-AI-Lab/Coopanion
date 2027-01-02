@@ -9,7 +9,8 @@
  * may hold links; the pointer can then move into the box.
  *
  * The keyboard's focus shows a hint too, and so does a tap on something a tap does nothing else to. On an element,
- * `data-tip-side` (`above`, `right`) says where its hint goes, and `data-tip-now` shows it without the wait.
+ * `data-tip-side` (`above`, `right`) says where its hint goes, `data-tip-now` shows it without the wait, and
+ * `data-tip-stay` keeps it up while the pointer rests there, `autoClose` or not.
  */
 import { cssMs } from './motion-frames.js';
 import { placeNear } from './place.js';
@@ -179,7 +180,7 @@ export function mountHints(doc, { autoClose = false, cutText = false, className 
     draw(hint);
     if (hint.el.dataset.tip === hint.text) watch?.observe(hint.el, { attributes: true, attributeFilter: ['title', 'data-tip'] });
     // `current` stays the element, so moving within it does not bring the hint back
-    if (autoClose) timer = win.setTimeout(fade, SHOW_MS);
+    if (autoClose && !hint.el.hasAttribute('data-tip-stay')) timer = win.setTimeout(fade, SHOW_MS);
   };
   const find = (target) => {
     const own = pick?.(target);

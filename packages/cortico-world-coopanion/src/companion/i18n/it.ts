@@ -110,13 +110,15 @@ const it: Translation<CompanionText> = {
     personaMark: 'Prompt di sistema',
     personaOk: 'Ho capito',
     finish: MAC
-      ? 'Tutto pronto! La mia icona è anche nella barra dei menu. Cliccala per cambiare le impostazioni.'
+      ? 'Tutto pronto! Per cambiare le impostazioni in seguito, clicca la mia icona nella barra dei menu.'
       : process.platform === 'linux'
-        ? "Tutto pronto! Per cambiare le impostazioni, fai clic destro su di me per il menu. Se la mia icona è nell'area di notifica, puoi cliccare anche quella."
-        : "Tutto pronto! La mia icona è anche nell'area di notifica, in basso a destra nella barra delle applicazioni. Cliccala per cambiare le impostazioni.",
-    finishMenu: 'Tutto pronto! Per cambiare le impostazioni, fai clic destro su di me per il menu.',
+        ? "Tutto pronto! Per cambiare le impostazioni in seguito, fai clic destro su di me per il menu. Se la mia icona è nell'area di notifica, puoi cliccare anche quella."
+        : "Tutto pronto! Per cambiare le impostazioni in seguito, clicca la mia icona nell'area di notifica, in basso a destra nella barra delle applicazioni.",
+    finishMenu: 'Tutto pronto! Per cambiare le impostazioni in seguito, fai clic destro su di me per il menu.',
+    manualLink: "Vuoi sapere di più su di me? Leggi la guida all'uso",
     go: 'Andiamo',
     dress: 'Prima vestimi',
+    steps: ['Scegliere la lingua', 'Dirmi il tuo nome', 'Scegliere la mia personalità', 'Scegliere quanto sono vivace', 'Scegliere quando ti rispondo', 'Collegare un modello', "Configurare l'input vocale", 'Scegliere i pulsanti che usi di più'],
     back: 'Indietro',
     next: 'Avanti',
     closed: 'Va bene, fermiamoci qui. Per riascoltare la mia presentazione, apri le impostazioni e clicca «Guida» nella pagina Inizio.',

@@ -302,13 +302,19 @@ body.desk .floor{display:none}
 /* an app's conversation: one step per bubble, with the answer's controls under Coo's line */
 .d-mark{color:var(--skin-eye); font-weight:700}
 .bubble.talk{width:min(calc(318px * var(--bubble-size, 1)), calc(100vw - 20px)); max-width:none; padding:calc(12px * var(--bubble-size, 1))}
-.d-top{display:flex; align-items:center; min-height:14px; margin:-2px 0 6px}
-.d-back{margin:0 6px 0 -4px; padding:1px 4px; border:0; border-radius:var(--radius-sm); background:none; font:inherit; font-size:calc(13px * var(--bubble-font, 1)); line-height:1.3; color:var(--muted); cursor:pointer}
-.d-back:hover{color:var(--text); text-decoration:underline}
-.d-dots{display:flex; gap:4px}
-.d-dots i{width:6px; height:6px; border-radius:var(--radius-full); background:var(--line); transition:width var(--motion-slow), background var(--motion-slow)}
-.d-dots i.past{background:color-mix(in srgb, var(--skin-eye) 45%, var(--line))}
-.d-dots i.on{width:16px; background:var(--skin-eye)}
+.d-dots{display:flex; align-items:center; margin:-6px 0 2px -4px}
+/* the button around a dot is what the pointer hits: it takes in half the gap to each neighbour */
+.d-dot{padding:6px 2px; border:0; background:none; cursor:pointer}
+.d-arrow{display:grid; place-items:center; width:20px; height:20px; padding:0; border:0; border-radius:var(--radius-sm); background:none; color:var(--muted); cursor:pointer}
+.d-arrow svg{width:12px; height:12px}
+.d-arrow:is(:hover, :focus-visible):not([aria-disabled]){color:var(--text)}
+.d-arrow[aria-disabled]{opacity:.45}
+:is(.d-dot, .d-arrow)[aria-disabled]{cursor:default}
+.d-dot i{display:block; width:6px; height:6px; border-radius:var(--radius-full); background:var(--line); transition:width var(--motion-slow), background var(--motion-slow), transform var(--motion-fast) var(--motion-out)}
+.d-dot.past i{background:color-mix(in srgb, var(--skin-eye) 45%, var(--line))}
+.d-dot.on i{width:16px; background:var(--skin-eye)}
+.d-dot:is(:hover, :focus-visible) i{transform:scale(1.5)}
+.d-dot.on:is(:hover, :focus-visible) i{transform:scale(1.2, 1.5)}
 .d-body{display:flex; flex-direction:column; gap:8px; margin-top:10px}
 .d-body > *{animation:rise-in var(--motion-base) var(--motion-pop-soft) both}
 .d-body button, .d-body input{font:inherit}
@@ -372,8 +378,11 @@ body.desk .floor{display:none}
 @keyframes card-bob{40%{transform:translateY(-4px) rotate(-8deg)}}
 /* cards one per row, the icon before the label */
 .d-cards.list{grid-template-columns:1fr}
-/* a pick: four small cards to a row; at the most, the ones not picked fade until one is put out */
-.d-cards.pick{grid-template-columns:repeat(4, minmax(0, 1fr))}
+/* a pick: four small cards to a row, every row as tall as the tallest; at the most, the ones not picked fade until one is put out */
+.d-cards.pick{grid-template-columns:repeat(4, minmax(0, 1fr)); grid-auto-rows:1fr}
+.d-cards.pick .d-card{padding-inline:2px}
+.d-cards.pick .d-cardlbl{font-size:calc(12px * var(--bubble-font, 1))}
+.d-cards.pick + .d-row{align-items:center; gap:10px}
 .d-cards.pick .d-card:disabled{opacity:.45; transform:none; border-color:var(--line); cursor:default}
 .d-pill.need{opacity:.45; cursor:default}
 .d-cards.list .d-card{flex-direction:row; justify-content:center; gap:8px; padding:8px 12px; border-radius:var(--radius-md)}

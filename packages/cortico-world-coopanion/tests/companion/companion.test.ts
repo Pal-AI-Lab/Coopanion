@@ -129,7 +129,8 @@ describe('without an app', () => {
     const S = companionText('en').guide;
     const lines: string[] = [];
     for (let last = ''; last !== S.finishMenu;) {
-      const { id, text, input } = await page.next((m) => m.t === 'dialog', 10_000) as { id: string; text: string; input?: { kind: string } };
+      const { id, text, input } = await page.next((m) => m.t === 'dialog', 10_000) as { id: string; text: string; input?: { kind: string; link?: { url: string } } };
+      if (text === S.finishMenu) expect(input?.link?.url).toBe('https://coo.palailab.org/guide/en/');
       lines.push(last = text);
       page.send({ t: 'dialog', id, ...(input?.kind === 'text' ? { text: 'Sam' } : input?.kind === 'pick' ? { picked: [0] } : input ? { index: 0 } : {}) });
     }

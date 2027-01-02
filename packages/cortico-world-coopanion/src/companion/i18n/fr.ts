@@ -110,13 +110,15 @@ const fr: Translation<CompanionText> = {
     personaMark: 'Prompt système',
     personaOk: 'Entendu',
     finish: MAC
-      ? "Tout est prêt ! Mon icône est aussi dans la barre des menus. Clique dessus si tu veux changer les réglages."
+      ? 'Tout est prêt ! Pour changer les réglages plus tard, clique sur mon icône dans la barre des menus.'
       : process.platform === 'linux'
-        ? 'Tout est prêt ! Pour changer les réglages, fais un clic droit sur moi pour ouvrir le menu. Si mon icône est dans la zone de notification, tu peux aussi cliquer dessus.'
-        : 'Tout est prêt ! Mon icône est aussi dans la zone de notification, en bas à droite de la barre des tâches. Clique dessus si tu veux changer les réglages.',
-    finishMenu: 'Tout est prêt ! Pour changer les réglages, fais un clic droit sur moi pour ouvrir le menu.',
+        ? 'Tout est prêt ! Pour changer les réglages plus tard, fais un clic droit sur moi pour ouvrir le menu. Si mon icône est dans la zone de notification, tu peux aussi cliquer dessus.'
+        : 'Tout est prêt ! Pour changer les réglages plus tard, clique sur mon icône dans la zone de notification, en bas à droite de la barre des tâches.',
+    finishMenu: 'Tout est prêt ! Pour changer les réglages plus tard, fais un clic droit sur moi pour ouvrir le menu.',
+    manualLink: "Envie d'en savoir plus sur moi ? Lis le guide d'utilisation",
     go: "C'est parti",
     dress: "Habille-moi d'abord",
+    steps: ['Choisir la langue', 'Me dire ton nom', 'Choisir ma personnalité', 'Choisir si je bouge beaucoup', 'Choisir quand je te réponds', 'Connecter un modèle', 'Configurer la saisie vocale', 'Choisir tes boutons habituels'],
     back: 'Retour',
     next: 'Suivant',
     closed: "D'accord, on s'arrête là pour l'instant. Pour réentendre ma présentation, ouvre les paramètres et clique sur « Guide » dans la page Accueil.",

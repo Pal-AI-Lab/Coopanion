@@ -110,13 +110,15 @@ const es419: Translation<CompanionText> = {
     personaMark: 'Prompt del sistema',
     personaOk: 'Comprendido',
     finish: MAC
-      ? '¡Todo listo! Mi ícono también está en la barra de menús. Haz clic en él para cambiar la configuración.'
+      ? '¡Todo listo! Para cambiar la configuración más adelante, haz clic en mi ícono en la barra de menús.'
       : process.platform === 'linux'
-        ? '¡Todo listo! Para cambiar la configuración, haz clic derecho sobre mí para abrir el menú. Si mi ícono está en la bandeja, hacer clic en él también funciona.'
-        : '¡Todo listo! Mi ícono también está en la bandeja, abajo a la derecha de la barra de tareas. Haz clic en él para cambiar la configuración.',
-    finishMenu: '¡Todo listo! Para cambiar la configuración, haz clic derecho sobre mí para abrir el menú.',
+        ? '¡Todo listo! Para cambiar la configuración más adelante, haz clic derecho sobre mí para abrir el menú. Si mi ícono está en la bandeja, hacer clic en él también funciona.'
+        : '¡Todo listo! Para cambiar la configuración más adelante, haz clic en mi ícono en la bandeja, abajo a la derecha de la barra de tareas.',
+    finishMenu: '¡Todo listo! Para cambiar la configuración más adelante, haz clic derecho sobre mí para abrir el menú.',
+    manualLink: '¿Quieres saber más de mí? Mira la guía de uso',
     go: '¡Vamos!',
     dress: 'Primero vísteme',
+    steps: ['Elegir el idioma', 'Decirme tu nombre', 'Elegir mi personalidad', 'Elegir qué tan activo soy', 'Elegir cuándo te respondo', 'Conectar un modelo', 'Configurar la entrada de voz', 'Elegir tus botones habituales'],
     back: 'Atrás',
     next: 'Siguiente',
     closed: 'Bueno, lo dejamos aquí. Para volver a escuchar mi presentación, abre la configuración y haz clic en “Guía” en la página Inicio.',

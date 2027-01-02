@@ -110,13 +110,15 @@ const ptBR: Translation<CompanionText> = {
     personaMark: 'Prompt de sistema',
     personaOk: 'Entendido',
     finish: MAC
-      ? 'Tudo pronto! Meu ícone também fica na barra de menus. Clique nele para mudar as configurações.'
+      ? 'Tudo pronto! Para mudar as configurações depois, clique no meu ícone na barra de menus.'
       : process.platform === 'linux'
-        ? 'Tudo pronto! Para mudar as configurações, clique com o botão direito em mim para abrir o menu. Se meu ícone estiver na bandeja, clicar nele também funciona.'
-        : 'Tudo pronto! Meu ícone também fica na bandeja, no canto inferior direito da barra de tarefas. Clique nele para mudar as configurações.',
-    finishMenu: 'Tudo pronto! Para mudar as configurações, clique com o botão direito em mim para abrir o menu.',
+        ? 'Tudo pronto! Para mudar as configurações depois, clique com o botão direito em mim para abrir o menu. Se meu ícone estiver na bandeja, clicar nele também funciona.'
+        : 'Tudo pronto! Para mudar as configurações depois, clique no meu ícone na bandeja, no canto inferior direito da barra de tarefas.',
+    finishMenu: 'Tudo pronto! Para mudar as configurações depois, clique com o botão direito em mim para abrir o menu.',
+    manualLink: 'Quer saber mais sobre mim? Veja o guia de uso',
     go: 'Vamos lá',
     dress: 'Me vista primeiro',
+    steps: ['Escolher o idioma', 'Me dizer seu nome', 'Escolher minha personalidade', 'Escolher se eu me mexo muito', 'Escolher quando eu respondo', 'Conectar um modelo', 'Configurar a entrada de voz', 'Escolher seus botões de sempre'],
     back: 'Voltar',
     next: 'Próximo',
     closed: 'Certo, vamos parar por aqui. Para ouvir minha apresentação de novo, abra as configurações e clique em “Guia” na página Início.',

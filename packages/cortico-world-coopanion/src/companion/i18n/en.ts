@@ -126,14 +126,17 @@ const en: CompanionText = {
     personaMark: 'System prompt',
     personaOk: 'Understood',
     finish: MAC
-      ? 'All set! My icon is in the menu bar too. Click it to change settings.'
+      ? 'All set! To change settings later, click my icon in the menu bar.'
       : process.platform === 'linux'
-        ? 'All set! To change settings, right-click me for the menu. If my icon is in the tray, clicking it works too.'
-        : 'All set! My icon is in the tray at the bottom right of the taskbar too. Click it to change settings.',
-    finishMenu: 'All set! To change settings, right-click me for the menu.',
+        ? 'All set! To change settings later, right-click me for the menu. If my icon is in the tray, clicking it works too.'
+        : 'All set! To change settings later, click my icon in the tray at the bottom right of the taskbar.',
+    finishMenu: 'All set! To change settings later, right-click me for the menu.',
+    manualLink: 'Want to know more about me? See the user guide',
     go: 'Let\'s go',
     dress: 'Dress me up first',
-    /** The back button atop each step; the button of the speech model page once the model was downloaded in the introduction. */
+    /** What each step is for, shown over its dot, from the language page on. */
+    steps: ['Choose the language', 'Tell me your name', 'Choose my personality', 'Choose how lively I am', 'Choose when I respond to you', 'Connect a model', 'Set up voice input', 'Pick your usual buttons'],
+    /** The arrows either side of the dots; `next` is also the button of the speech model page once the model was downloaded in the introduction. */
     back: 'Back',
     next: 'Next',
     closed: 'OK, let\'s stop here. To hear my introduction again, open settings and click "Guide" on the Start page.',

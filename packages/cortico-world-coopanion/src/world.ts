@@ -173,8 +173,8 @@ export interface PetBotControls {
 
 /**
  * One step of a conversation an embedding app holds through the pet's bubble (`dialog`): Coo says
- * `text`, then shows `input`, if any, in the same bubble. `step` draws progress dots, `closable`
- * a close button, `back` a button with that label before the dots.
+ * `text`, then shows `input`, if any, in the same bubble. `step` (the one it is, of how many) draws progress dots,
+ * `closable` a close button.
  */
 export interface PetDialog {
   text: string;
@@ -183,15 +183,18 @@ export interface PetDialog {
   /** Expressions and motions (vocabulary words) played as the line starts. */
   actions?: string[];
   step?: [number, number];
+  /** The dots in order, and the arrows either side of them, which can be clicked from the line's first letter on. */
+  nav?: { stops: PetDialogStop[]; back: PetDialogStop; forward: PetDialogStop };
   closable?: boolean;
-  back?: string;
   input?: PetDialogInput;
 }
+/** `label` shows over it while it is pointed at; a click does something only with `go`. */
+export interface PetDialogStop { label: string; go: boolean }
 
 /**
  * - `buttons`: a row of buttons, answered with the index; a button's `hover` is the label it shows while pointed at or
  *   focused. `keys` shows a key cap above them, pressed `taps` times over and over, the last press held (a talk key
- *   tapped, then held).
+ *   tapped, then held). `link` opens a page in the browser and leaves the step as it is.
  * - `choices`: cards to try out before `confirm`, each with an optional level tag, a small `note` under its label, and icon (a web/ui.js
  *   `ICONS` name, or `image`, a `data:image/…` URL such as a service's logo); a card's `line` is typed when it is picked and
  *   its `motion` played (standing still, strolling, running about) until another is picked, and its `actions` (vocabulary
@@ -211,7 +214,7 @@ export interface PetDialog {
  * - `progress`: a bar the app moves with `update({ progress })`; it ends when the app closes it.
  */
 export type PetDialogInput =
-  | { kind: 'buttons'; options: Array<{ label: string; primary?: boolean; hover?: string }>; keys?: string; taps?: number }
+  | { kind: 'buttons'; options: Array<{ label: string; primary?: boolean; hover?: string }>; keys?: string; taps?: number; link?: { label: string; url: string } }
   | { kind: 'choices'; options: PetDialogChoice[]; more?: { label: string; icon?: string; image?: string; options: PetDialogChoice[] }; value?: number; confirm?: string; list?: boolean; hint?: { text: string; mark: string; icon: string } }
   | { kind: 'pick'; options: PetDialogChoice[]; value?: number[]; min?: number; max: number; confirm: string }
   | { kind: 'text'; submit: string; placeholder?: string; value?: string; secret?: boolean; maxLength?: number; suggestions?: string[]; link?: { label: string; url: string }; alt?: string }
@@ -223,11 +226,11 @@ export type PetDialogChoice = {
 
 /**
  * How a step ended: a button or card (`index`), the cards of a `pick` (`picked`), typed text, the text box's `alt`, the close
- * button, the back button, the line read to the end with nothing to answer (`done`, also a progress step the app
+ * button, a dot (`goto`, its index), an arrow (`move`), the line read to the end with nothing to answer (`done`, also a progress step the app
  * closed), or no pet page to show it on.
  */
 export type PetDialogAnswer =
-  | { index: number } | { picked: number[] } | { text: string } | { alt: true } | { closed: true } | { back: true } | { done: true } | { unavailable: true };
+  | { index: number } | { picked: number[] } | { text: string } | { alt: true } | { closed: true } | { goto: number } | { move: 1 | -1 } | { done: true } | { unavailable: true };
 
 /** What the app changes on a step while it is up: the line, and a progress step's bar (0–1, or null while there is no telling). */
 export interface PetDialogUpdate {
@@ -1706,7 +1709,7 @@ export class DesktopPetWorld implements World {
         settle(typeof msg.index === 'number' ? { index: msg.index }
           : Array.isArray(msg.picked) ? { picked: [...new Set(msg.picked.filter((i): i is number => Number.isInteger(i) && i >= 0))].sort((a, b) => a - b) }
           : typeof msg.text === 'string' ? { text: msg.text.slice(0, 2000) }
-          : msg.alt ? { alt: true } : msg.closed ? { closed: true } : msg.back ? { back: true } : { done: true });
+          : msg.alt ? { alt: true } : msg.closed ? { closed: true } : typeof msg.goto === 'number' ? { goto: msg.goto } : msg.move === 1 || msg.move === -1 ? { move: msg.move } : { done: true });
         return;
       }
       case 'commit': return this.commitSpeech();
