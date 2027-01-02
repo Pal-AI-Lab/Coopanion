@@ -125,8 +125,8 @@ export const S: Partial<typeof en> = {
   footStrippedPost: " token は破棄済みで、送信されません。",
   footHardPre: '入力が ',
   footHardPost: ' （モデルの入力上限：コンテキストウィンドウから出力の予約分を引いた値）を超えると、Core が強制的に引き継ぎを行います。',
-  footSoftPre: 'ペルソナのソフトしきい値：',
-  footSoftPost: (max: string) => `。段階予算 ${max}。`,
+  footSoftPre: '早めに知らせる位置：',
+  footSoftPost: (max: string) => `、コンテキスト予算 ${max}。`,
 
   // onboarding.ts
   obWho: 'Coopanion',

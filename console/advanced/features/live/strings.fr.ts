@@ -125,8 +125,8 @@ export const S: Partial<typeof en> = {
   footStrippedPost: " tokens de raisonnement passé sont exclus des requêtes.",
   footHardPre: 'Au-delà de ',
   footHardPost: " (la limite d'entrée du modèle : fenêtre de contexte moins la sortie réservée), le Core force une passation.",
-  footSoftPre: 'Seuil souple de la Persona : ',
-  footSoftPost: (max: string) => `, budget de l'étape ${max}.`,
+  footSoftPre: 'Rappel à : ',
+  footSoftPost: (max: string) => `, budget de contexte ${max}.`,
 
   // onboarding.ts
   obWho: 'Coopanion',
