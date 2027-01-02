@@ -209,6 +209,7 @@ const de: Translation<PetText> = {
     longDescription: 'Beschreibung zu lang: höchstens 8000 Byte',
     badTags: 'Die Tags sind nicht vollständig',
     noCover: 'Ein Titelbild (PNG, JPG oder GIF) unter 1 MB wird benötigt',
+    badScreenshot: 'Screenshots müssen PNG-, JPG- oder GIF-Bilder unter 1 MB sein',
   },
 
   consent: {

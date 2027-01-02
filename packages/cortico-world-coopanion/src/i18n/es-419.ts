@@ -209,6 +209,7 @@ const es419: Translation<PetText> = {
     longDescription: 'La descripción es demasiado larga: 8000 bytes como máximo',
     badTags: 'Las etiquetas no están completas',
     noCover: 'Se necesita una portada PNG, JPG o GIF de menos de 1 MB',
+    badScreenshot: 'Las capturas deben ser imágenes PNG, JPG o GIF de menos de 1 MB',
   },
 
   consent: {

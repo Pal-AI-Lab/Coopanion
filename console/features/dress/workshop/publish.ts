@@ -6,10 +6,13 @@ import type { PublishDraft, PublishPack, SavedDraft } from '../../../../packages
 import { AGREEMENT_URL, type WorkshopItem, type WorkshopVisibility } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
 import { TAG_GROUPS, TAG_LIMITS, WORKSHOP_TAGS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-coopanion/src/workshop/tags.ts';
 import type { PageContext } from '../../../base/page.ts';
+import { dragGrid } from 'cortico-world-coopanion/web/drag-grid.js';
 import { icon } from '../../../base/ui/icons.ts';
+import { openLightbox } from '../../../base/ui/lightbox.ts';
 import { normalizeImage } from '../../../base/ui/images.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
+import { scrollerOf } from '../../../../shared/ui/problem.ts';
 import { S as DRESS } from '../strings.ts';
 import { cardBones, nothing, picture, type Kit } from './parts.ts';
 import { named, noted } from '../../../base/ui/punctuation.ts';
@@ -122,6 +125,9 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     let chosenCover = held?.cover;
     /** The picture to send; null keeps the item's. */
     const cover = () => chosenCover ?? (item?.preview ? null : pack?.cover ?? null);
+    const theirs = item?.screenshots ?? [];
+    /** The item's other pictures as they stand in the form. */
+    let shots = [...held?.screenshots ?? theirs];
     const tags = new Set(withRating(start.tags));
 
     const which = ui.select({ value: pack?.id ?? '', options: from.options, onChange: async (id) => { if (await from.choose(id, current()) === false) which.value = pack!.id; } });
@@ -141,9 +147,10 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     const current = (): PublishDraft => ({
       ...(pack ? { pack: pack.id } : {}), ...(pack && license.value !== pack.license ? { license: license.value } : {}), ...(item ? { item: item.id } : {}), ...(item && note.value ? { changeNote: note.value } : {}), title: title.value, description: description.value,
       tags: [...tags], visibility: visibility.value as WorkshopVisibility, ...(chosenCover ? { cover: chosenCover } : {}),
+      ...(shots.join('\n') === theirs.join('\n') ? {} : { screenshots: [...shots] }),
     });
-    const says = (d: Pick<PublishDraft, 'title' | 'description' | 'tags' | 'pack' | 'license' | 'visibility' | 'changeNote' | 'cover'>) =>
-      JSON.stringify([d.pack ?? '', d.title, d.description, TAG_GROUPS.flatMap((g) => (g === 'feature' ? [] : tagsIn(g, d.tags))), d.visibility, d.changeNote ?? '', d.license ?? null, d.cover ?? '']);
+    const says = (d: Pick<PublishDraft, 'title' | 'description' | 'tags' | 'pack' | 'license' | 'visibility' | 'changeNote' | 'cover' | 'screenshots'>) =>
+      JSON.stringify([d.pack ?? '', d.title, d.description, TAG_GROUPS.flatMap((g) => (g === 'feature' ? [] : tagsIn(g, d.tags))), d.visibility, d.changeNote ?? '', d.license ?? null, d.cover ?? '', d.screenshots ?? theirs]);
     /** What leaving the form gives back: the draft, or what the item or the pack says. */
     const before = draft ?? own;
     const kept = says({ ...draft, pack: from.started, title: before.title, description: before.description, tags: withRating(before.tags), visibility: draft?.visibility ?? item?.visibility ?? 'private' });
@@ -174,6 +181,66 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     pickCover.setAttribute('aria-label', S.changeCover);
     pickCover.append(icon(doc, 'image'));
     pickCover.addEventListener('click', () => file.click(), { signal });
+
+    /** Under the card: the other pictures in order, each replaced or removed in place or dragged to another, and a dashed place that adds more. */
+    const grid = ui.h('div', 'ws-shots'), tiles = ui.h('div', 'ws-shot-tiles'), shotFile = ui.h('input');
+    shotFile.type = 'file'; shotFile.accept = COVER_TYPES.join(','); shotFile.hidden = true;
+    let replaced: HTMLElement | null = null;
+    const pickShots = (tile: HTMLElement | null) => { replaced = tile; shotFile.multiple = !tile; shotFile.click(); };
+    const place = (tile: HTMLElement) => [...tiles.children].indexOf(tile);
+    /** The tiles say which picture each is, in the order they stand in. */
+    const number = () => [...tiles.children].forEach((tile, i) => {
+      (tile as HTMLElement).dataset.at = String(i);
+      tile.querySelector('.ws-shot-open')!.setAttribute('aria-label', S.screenshotAt(i + 1));
+    });
+    const shotTile = (src: string): HTMLElement => {
+      const tile = ui.h('div', 'ws-shot'), look = ui.h('button', 'ws-shot-open'), img = ui.h('img'), tools = ui.h('div', 'ws-shot-tools');
+      img.src = src; img.alt = ''; img.referrerPolicy = 'no-referrer';
+      look.type = 'button';
+      look.append(img);
+      look.addEventListener('click', () => openLightbox(doc, shots.map((s) => ({ src: s, alt: '' })), place(tile), signal), { signal });
+      const tool = (name: 'image' | 'trash', label: string, run: () => void) => {
+        const b = ui.h('button', `ws-shot-tool${name === 'trash' ? ' is-danger' : ''}`);
+        b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
+        b.append(icon(doc, name));
+        b.addEventListener('click', run, { signal });
+        return b;
+      };
+      tools.append(tool('image', S.changeScreenshot, () => pickShots(tile)), tool('trash', S.dropScreenshot, () => {
+        shots.splice(place(tile), 1);
+        tile.remove(); number(); edited();
+      }));
+      tile.append(look, tools);
+      return tile;
+    };
+    const addShot = ui.h('button', 'ws-new ws-shot-add');
+    addShot.type = 'button'; addShot.title = S.addScreenshot; addShot.setAttribute('aria-label', S.addScreenshot);
+    addShot.append(icon(doc, 'plus'));
+    addShot.addEventListener('click', () => pickShots(null), { signal });
+    shotFile.addEventListener('change', async () => {
+      const files = [...shotFile.files ?? []], tile = replaced;
+      shotFile.value = '';
+      try {
+        for (const chosen of files) {
+          if (!COVER_TYPES.includes(chosen.type)) throw new Error(S.screenshotType);
+          const image = await normalizeImage(chosen, COVER), src = `data:${image.mime};base64,${image.base64}`;
+          if (!tile) { shots.push(src); tiles.append(shotTile(src)); }
+          // one removed while its new picture was read stays removed
+          else if (tile.isConnected) { shots[place(tile)] = src; tile.querySelector('img')!.src = src; }
+        }
+      } catch (err) { kit.problem(addShot, errText(err)); }
+      number(); edited();
+    }, { signal });
+    dragGrid(grid, {
+      item: (target) => (target.closest('.ws-shot-tools') ? null : target.closest<HTMLElement>('.ws-shot')),
+      key: (tile) => tile.dataset.at!,
+      scroller: () => scrollerOf(grid) ?? doc.documentElement,
+      copyClass: 'ws-shot-copy',
+      drop: (order) => { shots = order.map((at) => shots[Number(at)]!); number(); edited(); },
+    }, signal);
+    tiles.append(...shots.map(shotTile));
+    number();
+    grid.append(tiles, addShot);
 
     const group = (g: Picked) => {
       const one = TAG_LIMITS[g].max === 1, box = ui.h('fieldset', 'fieldrow ws-pick'), row = ui.h('div', 'world-catalog-categories');
@@ -273,7 +340,9 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     );
     const preview = ui.h('div', 'fieldrow');
     preview.append(ui.h('span', 'fieldlabel', S.preview), card);
-    right.append(preview, file, ...(pack?.notes.length ? [notes] : []));
+    const shotRow = ui.h('div', 'fieldrow');
+    shotRow.append(ui.h('span', 'fieldlabel', S.screenshots), grid);
+    right.append(preview, shotRow, file, shotFile, ...(pack?.notes.length ? [notes] : []));
     layout.append(left, right);
     for (const el of [title, description, license, visibility, note]) el.addEventListener('input', edited, { signal });
     drawCard(); check(); edited();

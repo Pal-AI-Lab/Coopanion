@@ -29,6 +29,8 @@ export interface WorkshopItem {
   /** The item's page on Steam. */
   url: string;
   visibility: WorkshopVisibility;
+  /** The `summary` it was published with; only `items` brings it. */
+  summary?: string;
 }
 
 export type WorkshopSort = 'trend' | 'subscribed' | 'rating' | 'newest' | 'updated' | 'relevance';
@@ -44,6 +46,7 @@ export interface WorkshopQuery {
   page?: number;
 }
 export const WORKSHOP_PAGE = 50;
+export const SUMMARY_MAX = 4999;
 /** The terms Steam asks a publisher to accept. */
 export const AGREEMENT_URL = 'https://steamcommunity.com/sharedfiles/workshoplegalagreement';
 
@@ -65,6 +68,10 @@ export interface WorkshopSubmission {
   contentDir?: string;
   /** The card's picture, a file under 1 MB; an update may leave it out to keep the item's. */
   previewFile?: string;
+  /** All of the item's other pictures in order: an address it has, or a file under 1 MB. Left out, the item keeps its own. */
+  screenshots?: Array<{ url: string } | { file: string }>;
+  /** Kept with the item and given back by `items` without a download, in place of the one before; an update may leave it out. Up to `SUMMARY_MAX` ASCII characters. */
+  summary?: string;
   title: string;
   description: string;
   tags: string[];

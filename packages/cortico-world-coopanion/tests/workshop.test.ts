@@ -1,9 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import { figurePacks, readManifest, scanPacks, type FigureManifest } from '../src/packs.ts';
 import { featureTags, WorkshopService } from '../src/workshop/service.ts';
+import { packInfo } from '../src/pack-info.ts';
+import { readSummary, writeSummary } from '../src/workshop/summary.ts';
 import { discoverShelves, votesRank } from '../src/workshop/shelves.ts';
 import type { FigureWorkshop, WorkshopItem, WorkshopQuery, WorkshopSubmission, WorkshopSubscription } from '../src/workshop/source.ts';
 
@@ -33,6 +36,9 @@ class Shop implements FigureWorkshop {
   readonly asked: WorkshopQuery[] = [];
   subs: WorkshopSubscription[] = [];
   readonly published: Array<WorkshopSubmission & { files: string[]; license?: string }> = [];
+  /** The bytes of each picture file it was handed. */
+  readonly pictures: string[] = [];
+  downloads = 0;
   constructor(readonly all: WorkshopItem[], readonly root = mkdtempSync(join(tmpdir(), 'content-'))) {}
   person = 'me';
   account() { return { state: 'connected' as const, optional: true, person: { id: this.person, name: '', picture: null, url: '' } }; }
@@ -50,10 +56,11 @@ class Shop implements FigureWorkshop {
   async subscriptions() { return this.subs; }
   async subscribe(id: string) { this.put(id); this.subs = [...this.subs, { id, state: 'ready', done: 1, total: 1 }]; }
   async unsubscribe(id: string) { this.subs = this.subs.filter((s) => s.id !== id); }
-  async contents(id: string) { this.put(id); return join(this.root, id); }
+  async contents(id: string) { this.downloads++; this.put(id); return join(this.root, id); }
   async mine() { return this.own; }
   own: WorkshopItem[] = [];
   async publish(s: WorkshopSubmission) {
+    for (const shot of s.screenshots ?? []) if ('file' in shot) this.pictures.push(readFileSync(shot.file, 'hex'));
     this.published.push({ ...s, files: s.contentDir ? readdirSync(s.contentDir) : [], ...(s.contentDir ? { license: JSON.parse(readFileSync(join(s.contentDir, 'figure.json'), 'utf8')).license } : {}) });
     return { id: '900' };
   }
@@ -257,6 +264,23 @@ describe('the Workshop service', () => {
   });
 });
 
+describe('what an item says of its pack on Steam', () => {
+  it('reads as the pack\'s own files do, in Chinese for Chinese and in English for the others', () => {
+    const m = read(manifest), text = writeSummary(m);
+    expect(text.length).toBeLessThan(5000);
+    expect(readSummary(text, 'zh', '7')).toEqual(packInfo(m, 'zh', '7'));
+    expect(readSummary(text, 'en', '7')).toEqual(packInfo(m, 'en', '7'));
+    expect(readSummary(text, 'ja', '7')).toEqual(packInfo(m, 'en', '7'));
+  });
+
+  it('is left out when it is too long, and is nothing when it is not of the right form', () => {
+    const noise = Array.from({ length: 9000 }, (_, i) => ((i * 7919) % 20000 + 0x4e00)).map((c) => String.fromCharCode(c)).join('');
+    expect(writeSummary(read({ ...manifest, about: { zh: noise, en: noise } }))).toBe('');
+    const pack = (v: unknown) => `1:${brotliCompressSync(JSON.stringify(v)).toString('base64')}`;
+    for (const text of [undefined, '', 'hello', '1:%%%', '2:abc', pack(null), pack({ en: { chars: 1, told: [{ title: 'x', lines: [1] }], facts: [] } }), pack({ en: 'x'.repeat(1024 * 1024) })]) expect(readSummary(text, 'en', '7')).toBeNull();
+  });
+});
+
 describe('publishing a pack', () => {
   const PNG = 'data:image/png;base64,iVBORw0KGgo=';
   const draft = { pack: 'robot', title: 'Robot', description: 'x', tags: ['Robot', 'Pixel', 'Original', 'Everyone', 'Outfits'], visibility: 'private' as const, cover: PNG };
@@ -358,12 +382,48 @@ describe('publishing a pack', () => {
     expect((await s.status()).publishing).toBeNull();
   });
 
+  it('uploads the other pictures in the order of the form, keeps them in the draft, and leaves an item its own when none are given', async () => {
+    const { shop, s, again } = setUp();
+    const screenshots = ['https://steam.test/b', PNG, 'https://steam.test/a'];
+    await s.saveDraft({ ...draft, screenshots: [...screenshots, 'file:///secret', 'data:text/html;base64,AA=='] });
+    expect(again().savedDrafts()).toMatchObject([{ screenshots }]);
+    await s.publish({ ...draft, item: '9', screenshots });
+    await vi.waitFor(async () => expect((await s.status()).publishing).toHaveProperty('state', 'done'));
+    expect(shop.published[0]!.screenshots).toMatchObject([{ url: 'https://steam.test/b' }, { file: expect.stringMatching(/\.png$/) }, { url: 'https://steam.test/a' }]);
+    expect(shop.pictures).toEqual(['89504e470d0a1a0a']);
+    await s.publish({ ...draft, item: '9' });
+    await vi.waitFor(() => expect(shop.published).toHaveLength(2));
+    expect(shop.published[1]).not.toHaveProperty('screenshots');
+  });
+
+  it('says on Steam what the uploaded pack holds, which an item\'s page then tells without a download', async () => {
+    const { shop, s } = setUp();
+    await s.publish({ ...draft, license: 'CC BY 4.0' });
+    await vi.waitFor(async () => expect((await s.status()).publishing).toHaveProperty('state', 'done'));
+    shop.all.push(item(900, { summary: shop.published[0]!.summary }), item(901, { summary: 'not ours' }));
+    s.refresh();
+    expect(await s.item('900')).toMatchObject({ described: true });
+    expect(await s.item('900')).not.toHaveProperty('summary');
+    const told = await s.info('900');
+    expect(shop.downloads).toBe(0);
+    expect(told.facts).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'license', value: 'CC BY 4.0' }), expect.objectContaining({ id: 'id', value: expect.stringContaining('900') })]));
+    expect(await s.item('901')).toMatchObject({ described: false });
+    await s.info('901');
+    expect(shop.downloads).toBe(1);
+    // one subscribed to is read from its own files
+    await s.subscribe('900');
+    await s.info('900');
+    expect(shop.downloads).toBe(2);
+  });
+
   it('refuses a submission Steam would not take, before anything is uploaded', async () => {
     const { shop, s } = setUp();
     await expect(s.publish({ ...draft, title: ' ' })).rejects.toThrow(/title/i);
     await expect(s.publish({ ...draft, title: '装'.repeat(43) })).rejects.toThrow(/128/);
     await expect(s.publish({ ...draft, tags: ['Robot', 'Pixel', 'Original'] })).rejects.toThrow(/tags/i);
     await expect(s.publish({ ...draft, cover: undefined })).rejects.toThrow(/cover/i);
+    await expect(s.publish({ ...draft, screenshots: [`data:image/png;base64,${Buffer.alloc(1024 * 1024).toString('base64')}`] })).rejects.toThrow(/screenshot/i);
+    await expect(s.publish({ ...draft, screenshots: ['http://steam.test/a'] })).rejects.toThrow(/screenshot/i);
     await expect(s.publish({ ...draft, pack: 'coo' })).rejects.toThrow();
     expect(shop.published).toEqual([]);
   });

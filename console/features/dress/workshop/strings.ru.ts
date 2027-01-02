@@ -79,6 +79,12 @@ export const S: Partial<typeof en> = {
   description: 'Описание',
   cover: 'Обложка',
   changeCover: 'Сменить обложку',
+  screenshots: 'Скриншоты',
+  addScreenshot: 'Добавить скриншоты',
+  changeScreenshot: 'Заменить',
+  dropScreenshot: 'Удалить',
+  screenshotType: 'Скриншоты должны быть изображениями PNG, JPG или GIF',
+  screenshotAt: (n: number) => `Скриншот ${n}`,
   license: 'Лицензия',
   licenseHint: 'Выберите или напишите свою (необязательно)',
   licenses: [

@@ -9,9 +9,9 @@ import { dragItems, moveGap, settledBox, slideIn } from './drag.js';
 /**
  * Wired once on `root`, which outlives the grids drawn in it: `item(target)` is the tile a press on `target` lifts, or
  * null (a button in it), its parent being the grid; `key(el)` a tile's key; `scroller()` what scrolls near its ends;
- * `copyClass` the lifted copy's class.
+ * `copyClass` the lifted copy's class. `signal` ends it.
  */
-export function dragGrid(root, { item, key, scroller, copyClass, drop }) {
+export function dragGrid(root, { item, key, scroller, copyClass, drop }, signal) {
   let lifted = null, grid = null, home = null, before = '';
   const items = () => [...grid.children];
   const others = () => items().filter((el) => el !== lifted);
@@ -45,5 +45,5 @@ export function dragGrid(root, { item, key, scroller, copyClass, drop }) {
       const now = lifted.getBoundingClientRect();
       slideIn(lifted, was.top - now.top, was.left - now.left);
     },
-  });
+  }, signal);
 }

@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { WorkshopItem } from 'cortico-world-coopanion';
 import { openSteam, steamStruct, STRUCTS, type SteamApi, type SteamEvent, type SteamItem, type SteamPicture, type SteamQuery, type SteamUpdate } from '../core/steam/api.ts';
-import { SteamWorkshop } from '../core/steam/workshop.ts';
+import { pictureChanges, SteamWorkshop } from '../core/steam/workshop.ts';
 
 const require = createRequire(import.meta.url);
 const { workshopContentDir } = require('../app/steam.cjs') as {
@@ -102,6 +102,7 @@ describe('calling the Steam library', () => {
       },
       SteamAPI_ISteamUGC_GetQueryUGCPreviewURL: (_s, _h, _i, out) => { putText(out, 'https://images.steamusercontent.com/a'); return true; },
       SteamAPI_ISteamUGC_GetQueryUGCStatistic: (_s, _h, _i, _kind, out) => { koffi.encode(out, 'uint64_t', 4321n as never); return true; },
+      SteamAPI_ISteamUGC_GetQueryUGCMetadata: (_s, _h, _i, out) => { putText(out, '1:附加'); return true; },
       SteamAPI_ISteamUGC_GetQueryUGCNumAdditionalPreviews: () => 2,
       // the second one is a video
       SteamAPI_ISteamUGC_GetQueryUGCAdditionalPreview: (_s, _h, _i, n, url, _l, _name, _nl, kind) => { putText(url, `https://images.steamusercontent.com/${n}`); koffi.encode(kind, 'int32_t', n); return true; },
@@ -110,7 +111,7 @@ describe('calling the Steam library', () => {
     expect(steam.query({ kind: 'items', ids: [ITEM], language: 'schinese' })).toEqual({ handle: '9007199254740995', call: '77' });
     expect(steam.results('9007199254740995', 1)).toEqual([{
       id: ITEM, result: 1, app: APP, title: '雨天小猫', description: '第一行\n第二行', owner: ALICE, created: 1700000000, updated: 1700000001, visibility: 3,
-      tags: 'Girl,Anime', votesUp: 12, votesDown: 3, bytes: 6_000_000_000, subscribers: 4321, preview: 'https://images.steamusercontent.com/a', pictures: ['https://images.steamusercontent.com/0'],
+      tags: 'Girl,Anime', votesUp: 12, votesDown: 3, bytes: 6_000_000_000, subscribers: 4321, preview: 'https://images.steamusercontent.com/a', pictures: [{ at: 0, url: 'https://images.steamusercontent.com/0' }], metadata: '1:附加',
     }]);
     expect(called.find(([name]) => name.endsWith('SetLanguage'))?.slice(2)).toEqual([9007199254740995n, 'schinese']);
   });
@@ -158,9 +159,16 @@ describe('calling the Steam library', () => {
     expect(steam.submit(update)).toEqual({ handle: '5', call: '6' });
     expect(tags).toEqual([['Girl', 'Anime and Manga']]);
     expect(called.find(([name]) => name.endsWith('SetItemContent'))?.at(-1)).toBe('C:\\包');
+    steam.submit({ ...update, metadata: '1:x', pictures: { replace: [{ at: 1, file: 'C:\\b.png' }], remove: [0, 3, 2], add: ['C:\\图.png', 'C:\\d.png'] } });
+    const last = called.slice(called.map(([name]) => name).lastIndexOf('SteamAPI_ISteamUGC_StartItemUpdate'));
+    expect(last.find(([name]) => name.endsWith('SetItemMetadata'))?.at(-1)).toBe('1:x');
+    expect(last.filter(([name]) => name.includes('ItemPreview') && !name.endsWith('SetItemPreview')).map(([name, , , ...given]) => [name.split('_').at(-1), ...given])).toEqual([
+      ['UpdateItemPreviewFile', 1, 'C:\\b.png'], ['RemoveItemPreview', 3], ['RemoveItemPreview', 2], ['RemoveItemPreview', 0], ['AddItemPreviewFile', 'C:\\图.png', 0], ['AddItemPreviewFile', 'C:\\d.png', 0],
+    ]);
+    const sent = called.filter(([name]) => name.endsWith('SubmitItemUpdate')).length;
     taken = false;
     expect(steam.submit(update)).toBeNull();
-    expect(called.filter(([name]) => name.endsWith('SubmitItemUpdate'))).toHaveLength(1);
+    expect(called.filter(([name]) => name.endsWith('SubmitItemUpdate'))).toHaveLength(sent);
   });
 
   it('takes the messages one by one and frees each, and reads the answer a finished call points to', () => {
@@ -255,7 +263,7 @@ class FakeSteam implements SteamApi {
   arrive(id: string, result = 1) { if (result === 1) this.mine.set(id, this.itemState(id) | 4); this.events.push({ kind: 'downloaded', item: id, result }); }
 }
 const steamItem = (id: string, more: Partial<SteamItem> = {}): SteamItem => ({
-  id, result: 1, app: APP, title: `Item ${id}`, description: '', owner: ALICE, created: 100, updated: 200, visibility: 0, tags: 'Girl,Anime', votesUp: 1, votesDown: 0, bytes: 5, subscribers: 7, preview: '', pictures: [], ...more,
+  id, result: 1, app: APP, title: `Item ${id}`, description: '', owner: ALICE, created: 100, updated: 200, visibility: 0, tags: 'Girl,Anime', votesUp: 1, votesDown: 0, bytes: 5, subscribers: 7, preview: '', pictures: [], metadata: '', ...more,
 });
 
 describe('the Workshop over Steam', () => {
@@ -463,5 +471,46 @@ describe('the Workshop over Steam', () => {
     expect(shares.at(-1)).toBeCloseTo(0.475);
     expect(steam.updates[1]).toMatchObject({ item: '900', visibility: 3, previewFile: 'C:\\p.png' });
     expect(await after(shop.publish(submission, () => {}, () => {}))).toHaveProperty('agreementUrl');
+  });
+
+  /** What Steam has after `changes`: replaced in place, then removed, then added at the end. */
+  const after = (had: string[], changes: ReturnType<typeof pictureChanges>) => {
+    const list: Array<string | null> = [...had], name = (w: { url: string } | { file: string }) => ('url' in w ? w.url : w.file);
+    for (const { at, file } of changes.replace) list[at] = name(file);
+    for (const at of changes.remove) list[at] = null;
+    return [...list.filter((p) => p !== null), ...changes.add.map(name)];
+  };
+
+  it('brings the pictures into any order asked for, uploading only what has to be', () => {
+    const had = ['a', 'b', 'c', 'd'], at = had.map((url, i) => ({ at: i, url }));
+    const cases: Array<[wanted: string[], uploads: number]> = [
+      [['a', 'b', 'c', 'd'], 0], [['a', 'c', 'd'], 0], [[], 0], [['a', 'b', 'c', 'd', 'X'], 1], [['a', 'X', 'c', 'd'], 1],
+      [['b', 'c', 'd', 'X'], 1], [['a', 'X', 'b', 'c', 'd'], 4], [['d', 'a', 'b', 'c'], 3], [['b', 'a', 'c', 'd'], 2], [['a', 'd', 'X'], 1], [['X'], 1],
+    ];
+    for (const [wanted, uploads] of cases) {
+      const changes = pictureChanges(at, wanted.map((w) => (had.includes(w) ? { url: w } : { file: w })));
+      expect(after(had, changes), wanted.join()).toEqual(wanted);
+      expect(changes.replace.length + changes.add.length, wanted.join()).toBe(uploads);
+    }
+    expect(pictureChanges([{ at: 1, url: 'a' }, { at: 3, url: 'b' }], [{ url: 'b' }, { url: 'gone' }])).toEqual({ replace: [], remove: [1], add: [] });
+  });
+
+  it('fetches a picture that moves from Steam to upload it where it goes, and sends nothing when it cannot', async () => {
+    const { steam, shop } = setUp();
+    steam.found = [steamItem('9', { pictures: [{ at: 0, url: 'https://steam.test/a' }, { at: 1, url: 'https://steam.test/b' }] })];
+    const files: string[] = [], submit = steam.submit.bind(steam);
+    steam.submit = (u) => { files.push(...u.pictures!.add.map((file) => readFileSync(file, 'latin1'))); return submit(u); };
+    const get = vi.fn(async (url: string) => new Response(`P${url.at(-1)}`));
+    vi.stubGlobal('fetch', get);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const swap = () => shop.publish({ item: '9', title: 'T', description: '', tags: [], visibility: 'public', screenshots: [{ url: 'https://steam.test/b' }, { url: 'https://steam.test/a' }] }, () => {}, () => {});
+    const settled = async (asked: Promise<unknown>) => { let end: unknown; asked.then((v) => { end = v; }, (err: Error) => { end = err.message; }); await vi.waitFor(async () => { await vi.advanceTimersByTimeAsync(100); expect(end).toBeDefined(); }); return end; };
+    expect(await settled(swap())).toEqual({ id: '9' });
+    expect(files).toEqual(['Pa']);
+    expect(steam.updates[0]!.pictures).toMatchObject({ replace: [], remove: [0] });
+    expect(existsSync(steam.updates[0]!.pictures!.add[0]!)).toBe(false);
+    get.mockResolvedValue(new Response('', { status: 404 }));
+    expect(await settled(swap())).toMatch(/servers/);
+    expect(steam.updates).toHaveLength(1);
   });
 });

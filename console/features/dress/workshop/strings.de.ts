@@ -76,6 +76,12 @@ export const S: Partial<typeof en> = {
   description: 'Beschreibung',
   cover: 'Titelbild',
   changeCover: 'Titelbild ändern',
+  screenshots: 'Screenshots',
+  addScreenshot: 'Screenshots hinzufügen',
+  changeScreenshot: 'Ersetzen',
+  dropScreenshot: 'Entfernen',
+  screenshotType: 'Screenshots müssen PNG-, JPG- oder GIF-Bilder sein',
+  screenshotAt: (n: number) => `Screenshot ${n}`,
   license: 'Lizenz',
   licenseHint: 'Auswählen oder selbst schreiben (optional)',
   licenses: [

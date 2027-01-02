@@ -76,6 +76,12 @@ export const S: Partial<typeof en> = {
   description: '説明',
   cover: 'カバー',
   changeCover: 'カバーを変更',
+  screenshots: 'スクリーンショット',
+  addScreenshot: 'スクリーンショットを追加',
+  changeScreenshot: '差し替え',
+  dropScreenshot: '削除',
+  screenshotType: 'スクリーンショットは PNG、JPG、GIF の画像にしてください',
+  screenshotAt: (n: number) => `スクリーンショット ${n}`,
   license: 'ライセンス',
   licenseHint: '選ぶか自分で書く（省略可）',
   licenses: [

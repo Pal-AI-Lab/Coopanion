@@ -9,11 +9,13 @@
  * files of an item only looked at are on disk too.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm, writeFile as writeFileAsync } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { AGREEMENT_URL, companionText, type FigureWorkshop, type WorkshopAccount, type WorkshopItem, type WorkshopQuery, type WorkshopSubmission, type WorkshopSubscription, type WorkshopVisibility } from 'cortico-world-coopanion';
 import type { Language } from 'cortico/core/language.ts';
-import { openSteam, type SteamApi, type SteamItem, type SteamQuery } from './api.ts';
+import { openSteam, type PictureChanges, type SteamApi, type SteamItem, type SteamQuery } from './api.ts';
 import { png } from './png.ts';
 import { SteamConnection, type SteamText } from './connection.ts';
 
@@ -28,6 +30,8 @@ const VISIBILITY: WorkshopVisibility[] = ['public', 'friends', 'private', 'unlis
 const PAGE = 50;
 /** How long authors' names are waited for, and how long a download someone waits for may stand still. */
 const NAMES_MS = 3000, STALLED_MS = 60_000;
+/** How long fetching a picture from Steam may take. */
+const PICTURE_MS = 30_000;
 /** Steam's list of what is subscribed to follows its answer some tens of ms later: how often it is looked at, and for how long. */
 const LISTED_MS = 20, LISTED_WITHIN_MS = 2000;
 /** Steam's names of the app languages. */
@@ -206,9 +210,10 @@ export class SteamWorkshop implements FigureWorkshop {
     const names = await this.names([...new Set(items.map((i) => i.owner))]);
     return items.map((i) => ({
       id: i.id, title: i.title, description: i.description, author: { id: i.owner, name: names.get(i.owner) ?? '' },
-      preview: i.preview || null, screenshots: i.pictures, tags: i.tags.split(',').map((t) => t.trim()).filter(Boolean),
+      preview: i.preview || null, screenshots: i.pictures.map((p) => p.url), tags: i.tags.split(',').map((t) => t.trim()).filter(Boolean),
       created: i.created * 1000, updated: i.updated * 1000, subscribers: i.subscribers, votesUp: i.votesUp, votesDown: i.votesDown, bytes: i.bytes || null,
       url: `https://steamcommunity.com/sharedfiles/filedetails/?id=${i.id}`, visibility: VISIBILITY[i.visibility] ?? 'private',
+      ...(i.metadata ? { summary: i.metadata } : {}),
     }));
   }
 
@@ -317,22 +322,72 @@ export class SteamWorkshop implements FigureWorkshop {
       created(id);
     }
     const item = id;
+    // read anew: an upload that failed may have changed them
+    const had = s.screenshots && s.item !== undefined ? (await this.ask({ kind: 'items', ids: [item], language: STEAM_LANGUAGE[this.opts.language()] })).items[0]?.pictures : undefined;
+    const changes = s.screenshots && pictureChanges(had ?? [], s.screenshots);
+    const dir = changes && await mkdtemp(join(tmpdir(), 'figure-pictures-'));
     let handle = '';
     const timer = setInterval(() => { if (handle && this.steam.connected) progress(uploadShare(this.api.progress(handle))); }, 200);
     try {
+      const pictures = changes && await this.pictureFiles(changes, dir!);
       const done = await this.steam.call((api) => {
         const upload = api.submit({
           item, title: s.title, description: s.description, visibility: VISIBILITY.indexOf(s.visibility), tags: s.tags,
-          contentDir: s.contentDir, previewFile: s.previewFile, changeNote: s.changeNote,
+          contentDir: s.contentDir, previewFile: s.previewFile, changeNote: s.changeNote, metadata: s.summary, pictures,
         });
         if (!upload) return '0';
         handle = upload.handle;
         return upload.call;
       }, true);
       agreement ||= done.agreement ?? false;
-    } finally { clearInterval(timer); }
+    } finally {
+      clearInterval(timer);
+      if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
     return { id: item, ...(agreement ? { agreementUrl: AGREEMENT_URL } : {}) };
   }
+
+  /** `changes` with a file for each picture; those that move are fetched from Steam into `dir`. */
+  private async pictureFiles({ replace, remove, add }: PictureChanges<Wanted>, dir: string): Promise<PictureChanges> {
+    let fetched = 0;
+    const file = async (w: Wanted): Promise<string> => {
+      if ('file' in w) return w.file;
+      const to = join(dir, `picture-${++fetched}`);
+      const bytes = await fetch(w.url, { signal: AbortSignal.timeout(PICTURE_MS) }).then(async (got) => (got.ok ? Buffer.from(await got.arrayBuffer()) : null)).catch(() => null);
+      if (!bytes) throw new Error(this.text.offline);
+      const named = `${to}.${bytes[0] === 0x89 ? 'png' : bytes[0] === 0x47 ? 'gif' : 'jpg'}`;
+      await writeFileAsync(named, bytes);
+      return named;
+    };
+    return { remove, replace: await Promise.all(replace.map(async (r) => ({ at: r.at, file: await file(r.file) }))), add: await Promise.all(add.map(file)) };
+  }
+}
+
+type Wanted = NonNullable<WorkshopSubmission['screenshots']>[number];
+
+/**
+ * How to get from the pictures an item has to those it shall have, in their order, uploading as few as can be. Steam only
+ * replaces, removes and adds at the end, so one that moves is uploaded anew where it goes. An address the item does not
+ * have is left out.
+ */
+export function pictureChanges(had: SteamItem['pictures'], asked: readonly Wanted[]): PictureChanges<Wanted> {
+  const wanted = asked.filter((w) => 'file' in w || had.some((p) => p.url === w.url));
+  const stays = (w: Wanted, place: number) => 'url' in w && w.url === had[place]!.url;
+  // uploads[i][k]: the fewest for the wanted ones from `i` on, with the places from `k` on
+  const uploads = Array.from({ length: wanted.length + 1 }, (_, i) => Array.from({ length: had.length + 1 }, () => wanted.length - i));
+  for (let i = wanted.length - 1; i >= 0; i--) for (let k = had.length - 1; k >= 0; k--) {
+    uploads[i]![k] = Math.min(uploads[i]![k + 1]!, uploads[i + 1]![k + 1]! + (stays(wanted[i]!, k) ? 0 : 1));
+  }
+  const changes: PictureChanges<Wanted> = { replace: [], remove: [], add: [] };
+  let i = 0;
+  had.forEach(({ at }, k) => {
+    const w = wanted[i];
+    if (!w || uploads[i]![k + 1]! < uploads[i + 1]![k + 1]! + (stays(w, k) ? 0 : 1)) { changes.remove.push(at); return; }
+    if (!stays(w, k)) changes.replace.push({ at, file: w });
+    i++;
+  });
+  changes.add.push(...wanted.slice(i));
+  return changes;
 }
 
 /** What is kept in `file`, without what cannot be read. */

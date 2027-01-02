@@ -328,6 +328,27 @@ describe('the Workshop', () => {
     expect(p.asked('workshop.publish')).toEqual([{ pack: 'robot', license: 'CC BY 4.0', title: '机器人', description: '', tags: expect.arrayContaining(['Robot', 'Cartoon', 'Original', 'Everyone']), visibility: 'private', cover: 'data:image/png;base64,AA==' }]);
   });
 
+  it('adds, removes and orders an item\'s other pictures, and sends them only when they changed', async () => {
+    const [A, B] = ['https://steam.test/a', 'https://steam.test/b'];
+    const mine = item('31', { tags: ['Robot', 'Cartoon', 'Original', 'Everyone'], preview: 'data:image/png;base64,AA==', screenshots: [A, B] });
+    const p = await open('#/dress/workshop?section=mine&update=31', { 'workshop.mine': () => [mine], 'workshop.saveDraft': () => {} });
+    await p.see('.ws-shot');
+    const shown = () => [...p.root.querySelectorAll('.ws-shot img')].map((i) => i.src);
+    expect(shown()).toEqual([A, B]);
+    // the second onto the first's place, where a pointer over the page's corner is
+    const second = p.root.querySelectorAll('.ws-shot')[1];
+    const point = (type, target, x) => target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: -1 }), { pointerId: 1 }));
+    point('pointerdown', second, 50); point('pointermove', window, 0); point('pointerup', window, 0);
+    expect(shown()).toEqual([B, A]);
+    expect([...p.root.querySelectorAll('.ws-shot-open')].map((b) => b.getAttribute('aria-label'))).toEqual([S.screenshotAt(1), S.screenshotAt(2)]);
+    p.router.navigate(['dress', 'workshop'], {});
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(p.router.route.query.update).toBe('31');
+    p.root.querySelectorAll('.ws-shot .is-danger')[1].click();
+    p.find('button', S.saveDraft).click();
+    await vi.waitFor(() => expect(p.asked('workshop.saveDraft')).toMatchObject([{ item: '31', screenshots: [B] }]));
+  });
+
   it('keeps what is filled in as a draft when asked to, and takes it up again', async () => {
     let kept;
     const p = await open('#/dress/workshop?section=mine&publish=robot', {

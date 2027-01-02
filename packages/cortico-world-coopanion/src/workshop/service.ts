@@ -12,9 +12,10 @@ import { readTextFile } from 'cortico/core/util.ts';
 import { petText } from '../i18n/index.ts';
 import { packInfo, type PackInfo } from '../pack-info.ts';
 import { MANIFEST_FILE, nameIn, readManifest, type FigureManifest, type FigurePack, type Names, type PackProblem, type PackScan } from '../packs.ts';
-import type { PublishDraft, PublishPack, SavedDraft, WorkshopBrowse, WorkshopItemState, WorkshopListing, WorkshopPublishing, WorkshopStatus } from './api.ts';
+import type { PublishDraft, PublishPack, SavedDraft, WorkshopBrowse, WorkshopItemPage, WorkshopItemState, WorkshopListing, WorkshopPublishing, WorkshopStatus } from './api.ts';
 import { discoverShelves, votesRank, type WorkshopShelf } from './shelves.ts';
 import { WORKSHOP_PAGE, type FigureWorkshop, type WorkshopItem, type WorkshopQuery, type WorkshopSubscription, type WorkshopVisibility } from './source.ts';
+import { readSummary, writeSummary } from './summary.ts';
 import { TAG_GROUPS, TAG_LIMITS, tagSets, tagsIn, type TagGroup, type WorkshopTag } from './tags.ts';
 
 /** How long an answer of the Workshop is shown again without asking. */
@@ -132,8 +133,15 @@ export class WorkshopService {
   }
 
   /** Null: Steam has no such item, or no longer. */
-  async item(id: string): Promise<WorkshopItem | null> {
-    return (await this.keep(`items ${id}`, () => this.source.items([id])))[0] ?? null;
+  async item(id: string): Promise<WorkshopItemPage | null> {
+    const found = await this.oneItem(id);
+    if (!found) return null;
+    const { summary, ...item } = found;
+    return { ...item, described: readSummary(summary, this.opts.language(), id) !== null };
+  }
+
+  private async oneItem(id: string): Promise<WorkshopItem | undefined> {
+    return (await this.keep(`items ${id}`, () => this.source.items([id])))[0];
   }
 
   mine(): Promise<WorkshopItem[]> {
@@ -176,8 +184,16 @@ export class WorkshopService {
     this.remember((s) => { delete s.told[id]; });
   }
 
-  /** What the item's pack holds, read from its own files; the person has then seen what it tells the bot. */
+  /**
+   * What the item's pack holds: of one subscribed to and here read from its own files, and the person has then seen what it
+   * tells the bot; of another as its summary says, or from its files, downloaded for that, when it has none.
+   */
   async info(id: string): Promise<PackInfo> {
+    if (!(await this.source.subscriptions()).some((s) => s.id === id && s.state === 'ready')) {
+      // without an answer the files may still be had
+      const told = readSummary((await this.oneItem(id).catch(() => undefined))?.summary, this.opts.language(), id);
+      if (told) return told;
+    }
     const read = readManifest(await this.source.contents(id), false, [], petText(this.opts.language()).packs);
     if (typeof read === 'string') throw new Error(read);
     if (this.memory().told[id] !== undefined) this.remember((s) => { s.told[id] = toldHash(read); });
@@ -247,6 +263,11 @@ export class WorkshopService {
     const bytes = picture ? Buffer.from(picture[2]!, 'base64') : null;
     // an update without a picture leaves the item the one it has
     if (bytes ? bytes.length >= COVER_MAX : draft.item === undefined || draft.cover !== undefined) throw new Error(this.t.noCover);
+    const shots = draft.screenshots?.map((shot) => {
+      const own = PICTURE.exec(shot), data = own && Buffer.from(own[2]!, 'base64');
+      if (data ? data.length >= COVER_MAX : !shot.startsWith('https://')) throw new Error(this.t.badScreenshot);
+      return data ? { data, type: own![1]! } : { url: shot };
+    });
 
     const license = pack && (draft.license?.trim() ?? this.licenseOf(pack));
     const state: WorkshopPublishing = { title, draft: draftKey(draft), state: 'uploading', share: 0 };
@@ -271,8 +292,15 @@ export class WorkshopService {
         // the files that stay have the features they had
         const features = pack ? featureTags(pack.manifest) : tagsIn('feature', (await this.mine()).find((i) => i.id === draft.item)?.tags ?? []);
         if (previewFile) await writeFile(previewFile, bytes!);
+        const screenshots = shots && await Promise.all(shots.map(async (shot, i) => {
+          if (!shot.data) return { url: shot.url! };
+          const file = join(dir, `screenshot-${i + 1}.${shot.type === 'jpeg' ? 'jpg' : shot.type}`);
+          await writeFile(file, shot.data);
+          return { file };
+        }));
         const done = await this.source.publish({
-          ...(draft.item === undefined ? {} : { item: draft.item }), ...(contentDir ? { contentDir } : {}), ...(previewFile ? { previewFile } : {}), title, description,
+          ...(draft.item === undefined ? {} : { item: draft.item }), ...(contentDir ? { contentDir } : {}), ...(previewFile ? { previewFile } : {}), ...(screenshots ? { screenshots } : {}),
+          ...(pack ? { summary: writeSummary({ ...pack.manifest, license: license || undefined }) } : {}), title, description,
           tags: [...tags, ...features], visibility: draft.visibility, ...(draft.changeNote?.trim() ? { changeNote: draft.changeNote.trim() } : {}),
         }, (share) => { state.share = share; }, (id) => {
           if (pack) this.remember((s) => { s.published[pack.id] = id; });
@@ -323,7 +351,8 @@ export class WorkshopService {
     this.kept()[key] = {
       key, ...(raw.pack ? { pack: text(raw.pack) } : {}), ...(raw.item ? { item: text(raw.item) } : {}), title: text(raw.title), description: text(raw.description),
       tags: TAG_GROUPS.flatMap((g) => tagsIn(g, tags)), visibility: VISIBILITIES.includes(raw.visibility) ? raw.visibility : 'private',
-      ...(raw.pack && typeof raw.license === 'string' ? { license: raw.license } : {}), ...(raw.changeNote ? { changeNote: text(raw.changeNote) } : {}), ...(PICTURE.test(raw.cover ?? '') ? { cover: raw.cover } : {}), at: this.now(),
+      ...(raw.pack && typeof raw.license === 'string' ? { license: raw.license } : {}), ...(raw.changeNote ? { changeNote: text(raw.changeNote) } : {}), ...(PICTURE.test(raw.cover ?? '') ? { cover: raw.cover } : {}),
+      ...(Array.isArray(raw.screenshots) ? { screenshots: raw.screenshots.filter((s) => typeof s === 'string' && (PICTURE.test(s) || s.startsWith('https://'))) } : {}), at: this.now(),
     };
     await this.writeDrafts();
   }

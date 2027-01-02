@@ -209,6 +209,7 @@ const ko: Translation<PetText> = {
     longDescription: '설명이 너무 깁니다(최대 8000바이트)',
     badTags: '태그를 올바르게 선택하세요',
     noCover: '1 MB 미만의 PNG, JPG 또는 GIF 표지가 필요합니다',
+    badScreenshot: '스크린샷은 1 MB 미만의 PNG, JPG 또는 GIF 이미지여야 합니다',
   },
 
   consent: {

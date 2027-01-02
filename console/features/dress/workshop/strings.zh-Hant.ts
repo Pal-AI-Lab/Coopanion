@@ -76,6 +76,12 @@ export const S: Partial<typeof en> = {
   description: '介紹',
   cover: '封面',
   changeCover: '更換封面',
+  screenshots: '截圖',
+  addScreenshot: '新增截圖',
+  changeScreenshot: '更換',
+  dropScreenshot: '刪除',
+  screenshotType: '截圖需要是 PNG、JPG 或 GIF 圖片',
+  screenshotAt: (n: number) => `第 ${n} 張截圖`,
   license: '授權條款',
   licenseHint: '選一個，或自己寫（可不填）',
   licenses: [

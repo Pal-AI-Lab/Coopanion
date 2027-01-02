@@ -234,6 +234,7 @@ const en: PetText = {
     longDescription: 'The description is too long: 8000 bytes at most',
     badTags: 'The tags are not complete',
     noCover: 'A PNG, JPG or GIF cover under 1 MB is needed',
+    badScreenshot: 'Screenshots must be PNG, JPG or GIF pictures under 1 MB',
   },
 
   /** The bubble in which the pet asks the person's consent to a change of settings: the question, its three buttons, and how each change is said */

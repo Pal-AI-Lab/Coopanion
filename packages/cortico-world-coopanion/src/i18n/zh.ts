@@ -232,6 +232,7 @@ export default {
     longDescription: '介绍太长：最多 8000 字节，约 2600 个汉字',
     badTags: '标签没有选对',
     noCover: '需要一张小于 1 MB 的 PNG、JPG 或 GIF 封面',
+    badScreenshot: '截图需要是小于 1 MB 的 PNG、JPG 或 GIF 图片',
   },
 
   /** 桌宠想改设置、要先征得同意时的气泡:问句、三个按钮,以及每项改动的说法 */

@@ -215,6 +215,7 @@ const ru: Translation<PetText> = {
     longDescription: 'Описание слишком длинное: не более 8000 байт',
     badTags: 'Теги выбраны не полностью',
     noCover: 'Нужна обложка PNG, JPG или GIF меньше 1 МБ',
+    badScreenshot: 'Скриншоты должны быть изображениями PNG, JPG или GIF меньше 1 МБ',
   },
 
   consent: {

@@ -111,6 +111,23 @@
 .ws-corner.is-danger:hover{color:var(--danger)}
 .ws-card:is(:hover,:focus-within,.is-bare)>.ws-corner{opacity:1}
 @media (hover:none){.ws-corner{opacity:1}}
+.ws-shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ws-shot-tiles{display:contents}
+.ws-shot{position:relative;aspect-ratio:16/10}
+.ws-shot.is-dragging{outline:1px dashed var(--line-strong);outline-offset:-1px;border-radius:var(--radius-md)}
+.ws-shot.is-dragging>*{visibility:hidden}
+.ws-shot-copy{position:fixed;z-index:var(--z-drag);margin:0;border-radius:var(--radius-md);box-shadow:var(--shadow-3);pointer-events:none}
+.ws-shot-open{display:block;width:100%;height:100%;padding:0;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden;background:var(--sheet-2);cursor:zoom-in}
+.ws-shot-open>img{display:block;width:100%;height:100%;object-fit:cover}
+.ws-shot-tools{position:absolute;top:4px;right:4px;display:flex;gap:4px;opacity:0;transition:opacity var(--motion-fast)}
+.ws-shot:is(:hover,:has(:focus-visible))>.ws-shot-tools{opacity:1}
+@media (hover:none){.ws-shot-tools{opacity:1}}
+.ws-shot-tool{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:var(--sheet);box-shadow:var(--shadow-1);color:var(--ink-soft);cursor:pointer;transition:color var(--motion-fast)}
+.ws-shot-tool:hover{color:var(--ink)}
+.ws-shot-tool.is-danger:hover{color:var(--danger)}
+.ws-shot-tool .icon{width:14px;height:14px}
+.ws-shot-add{aspect-ratio:16/10;min-height:0;padding:0;border-radius:var(--radius-md)}
+.ws-shot-add .icon{width:16px;height:16px}
 .ws-form{display:grid;gap:20px}
 .ws-form-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:32px;align-items:start}
 .ws-form-act{display:flex;align-items:center;gap:12px;margin-top:12px}

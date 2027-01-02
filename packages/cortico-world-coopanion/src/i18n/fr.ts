@@ -209,6 +209,7 @@ const fr: Translation<PetText> = {
     longDescription: 'Description trop longue : 8000 octets maximum',
     badTags: 'Les tags ne sont pas complets',
     noCover: 'Une couverture PNG, JPG ou GIF de moins de 1 Mo est requise',
+    badScreenshot: 'Les captures d’écran doivent être des images PNG, JPG ou GIF de moins de 1 Mo',
   },
 
   consent: {

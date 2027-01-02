@@ -209,6 +209,7 @@ const ja: Translation<PetText> = {
     longDescription: '説明が長すぎます（8000 バイトまで）',
     badTags: 'タグの選択が正しくありません',
     noCover: '1 MB 未満の PNG、JPG、GIF のカバー画像が必要です',
+    badScreenshot: 'スクリーンショットは 1 MB 未満の PNG、JPG、GIF の画像にしてください',
   },
 
   consent: {

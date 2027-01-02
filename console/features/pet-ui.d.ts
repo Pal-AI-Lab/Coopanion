@@ -107,6 +107,17 @@ declare module 'cortico-world-coopanion/web/show-hide.js' {
   export function showHide(el: HTMLElement, opts?: { enterMs?: () => number; hiddenClass?: string | null }): ShowHide;
 }
 
+declare module 'cortico-world-coopanion/web/drag-grid.js' {
+  /** Reordering a grid's tiles by dragging; `drop` gets their keys in the new order. */
+  export function dragGrid(root: HTMLElement, options: {
+    item(target: HTMLElement): HTMLElement | null;
+    key(tile: HTMLElement): string;
+    scroller(): HTMLElement;
+    copyClass: string;
+    drop(order: string[]): void;
+  }, signal?: AbortSignal): void;
+}
+
 declare module 'cortico-world-coopanion/web/drag.js' {
   export interface DragItemsOptions {
     pick(target: HTMLElement): HTMLElement | null;

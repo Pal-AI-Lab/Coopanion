@@ -209,6 +209,7 @@ const zhHant: Translation<PetText> = {
     longDescription: '介紹太長：最多 8000 位元組，約 2600 個漢字',
     badTags: '標籤沒有選對',
     noCover: '需要一張小於 1 MB 的 PNG、JPG 或 GIF 封面',
+    badScreenshot: '截圖需要是小於 1 MB 的 PNG、JPG 或 GIF 圖片',
   },
 
   consent: {

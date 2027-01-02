@@ -76,6 +76,12 @@ export const S: Partial<typeof en> = {
   description: 'Descripción',
   cover: 'Portada',
   changeCover: 'Cambiar portada',
+  screenshots: 'Capturas',
+  addScreenshot: 'Agregar capturas',
+  changeScreenshot: 'Reemplazar',
+  dropScreenshot: 'Quitar',
+  screenshotType: 'Las capturas deben ser imágenes PNG, JPG o GIF',
+  screenshotAt: (n: number) => `Captura ${n}`,
   license: 'Licencia',
   licenseHint: 'Elige una o escribe la tuya (opcional)',
   licenses: [

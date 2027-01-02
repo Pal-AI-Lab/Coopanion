@@ -1,6 +1,6 @@
 /** An item's page: its pictures, numbers and description, its button, and all that its pack tells the bot. */
 import type { PackInfo } from '../../../../packages/cortico-world-coopanion/src/pack-info.ts';
-import type { WorkshopItem } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
+import type { WorkshopItemPage } from '../../../../packages/cortico-world-coopanion/src/workshop/api.ts';
 import { TAG_GROUPS, tagsIn } from '../../../../packages/cortico-world-coopanion/src/workshop/tags.ts';
 import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { gallery } from '../../../advanced/features/extensions/gallery.ts';
@@ -13,7 +13,7 @@ import { errText } from '../../../../shared/ui/errors.ts';
 import { day, itemButton, nothing, picture, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
-/** A pack not on this computer is downloaded to be read: above this size, or when Steam does not say, a button asks first. */
+/** A pack not on this computer and not described on Steam is downloaded to be read: above this size, or when Steam does not say, a button asks first. */
 const READ_UNASKED = 10 * 1048576;
 
 /** Steam's descriptions carry BBCode; the words alone are shown. */
@@ -30,7 +30,7 @@ export function detail(kit: Kit, id: string): HTMLElement {
     head.append(ui.h('span', 'sf-bone ws-detail-img'), name);
     page.replaceChildren(head, ui.h('span', 'sf-bone ws-bone-block'));
     try {
-      const item = await shop.call<WorkshopItem | null>('item', { id });
+      const item = await shop.call<WorkshopItemPage | null>('item', { id });
       if (signal.aborted) return;
       page.replaceChildren(...item ? drawn(kit, item) : [nothing(kit, S.itemGone)]);
       reading.ok();
@@ -40,7 +40,7 @@ export function detail(kit: Kit, id: string): HTMLElement {
   return box;
 }
 
-function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
+function drawn(kit: Kit, item: WorkshopItemPage): HTMLElement[] {
   const { ui, signal, shop } = kit, doc = ui.h('div').ownerDocument;
   const head = ui.h('header', 'ws-detail-head extension-page-hero'), text = ui.h('div', 'ws-detail-text');
   const acts = ui.h('div', 'extension-detail-control'), problem = ui.msgline('', true);
@@ -109,7 +109,7 @@ function drawn(kit: Kit, item: WorkshopItem): HTMLElement[] {
 }
 
 /** 技术信息: what the pack's own files say, all of it as written; a switch beside the heading picks the part shown. */
-function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
+function technical({ ui, signal, shop }: Kit, item: WorkshopItemPage): HTMLElement {
   const box = ui.h('section', 'extension-page-section extension-page-technical'), head = ui.h('div', 'extension-page-heading-row');
   const title = ui.h('h3', 'extension-page-heading ws-tech-title', S.tech), mark = ui.pill(S.changed, 'on'), body = ui.h('div');
   const note = ui.h('span', 'ws-tech-about');
@@ -159,7 +159,7 @@ function technical({ ui, signal, shop }: Kit, item: WorkshopItem): HTMLElement {
     swap(() => { head.append(strip); body.replaceChildren(frame); }, strip, frame);
   }
   const here = shop.status.items[item.id]?.state === 'ready';
-  if (here || (item.bytes !== null && item.bytes <= READ_UNASKED)) void read();
+  if (here || item.described || (item.bytes !== null && item.bytes <= READ_UNASKED)) void read();
   else body.replaceChildren(ui.button(item.bytes === null ? S.readUnknown : S.readSize(ui.fmt.bytes(item.bytes)), { size: 'sm', onClick: () => void read() }));
   // reading it takes the mark away for the next visit, not from this one
   mark.hidden = true;

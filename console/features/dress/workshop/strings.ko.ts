@@ -76,6 +76,12 @@ export const S: Partial<typeof en> = {
   description: '설명',
   cover: '표지',
   changeCover: '표지 변경',
+  screenshots: '스크린샷',
+  addScreenshot: '스크린샷 추가',
+  changeScreenshot: '교체',
+  dropScreenshot: '삭제',
+  screenshotType: '스크린샷은 PNG, JPG, GIF 이미지여야 합니다',
+  screenshotAt: (n: number) => `스크린샷 ${n}`,
   license: '라이선스',
   licenseHint: '고르거나 직접 입력 (선택 사항)',
   licenses: [

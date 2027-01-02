@@ -45,9 +45,11 @@ const FUNCTIONS = {
   SteamAPI_ISteamUGC_SetLanguage: ['bool', '@', 'uint64_t', 'str'],
   SteamAPI_ISteamUGC_SetReturnLongDescription: ['bool', '@', 'uint64_t', 'bool'],
   SteamAPI_ISteamUGC_SetReturnAdditionalPreviews: ['bool', '@', 'uint64_t', 'bool'],
+  SteamAPI_ISteamUGC_SetReturnMetadata: ['bool', '@', 'uint64_t', 'bool'],
   SteamAPI_ISteamUGC_SendQueryUGCRequest: ['uint64_t', '@', 'uint64_t'],
   SteamAPI_ISteamUGC_GetQueryUGCResult: ['bool', '@', 'uint64_t', 'uint32_t', 'out'],
   SteamAPI_ISteamUGC_GetQueryUGCPreviewURL: ['bool', '@', 'uint64_t', 'uint32_t', 'out', 'uint32_t'],
+  SteamAPI_ISteamUGC_GetQueryUGCMetadata: ['bool', '@', 'uint64_t', 'uint32_t', 'out', 'uint32_t'],
   SteamAPI_ISteamUGC_GetQueryUGCStatistic: ['bool', '@', 'uint64_t', 'uint32_t', 'int', 'out'],
   SteamAPI_ISteamUGC_GetQueryUGCNumAdditionalPreviews: ['uint32_t', '@', 'uint64_t', 'uint32_t'],
   SteamAPI_ISteamUGC_GetQueryUGCAdditionalPreview: ['bool', '@', 'uint64_t', 'uint32_t', 'uint32_t', 'out', 'uint32_t', 'out', 'uint32_t', 'out'],
@@ -70,6 +72,10 @@ const FUNCTIONS = {
   SteamAPI_ISteamUGC_SetItemTags: ['bool', '@', 'uint64_t', 'strings', 'bool'],
   SteamAPI_ISteamUGC_SetItemContent: ['bool', '@', 'uint64_t', 'str'],
   SteamAPI_ISteamUGC_SetItemPreview: ['bool', '@', 'uint64_t', 'str'],
+  SteamAPI_ISteamUGC_SetItemMetadata: ['bool', '@', 'uint64_t', 'str'],
+  SteamAPI_ISteamUGC_AddItemPreviewFile: ['bool', '@', 'uint64_t', 'str', 'int'],
+  SteamAPI_ISteamUGC_UpdateItemPreviewFile: ['bool', '@', 'uint64_t', 'uint32_t', 'str'],
+  SteamAPI_ISteamUGC_RemoveItemPreview: ['bool', '@', 'uint64_t', 'uint32_t'],
   SteamAPI_ISteamUGC_SubmitItemUpdate: ['uint64_t', '@', 'uint64_t', 'str'],
   SteamAPI_ISteamUGC_GetItemUpdateProgress: ['int', '@', 'uint64_t', 'out', 'out'],
 } as const satisfies Record<string, readonly string[]>;
@@ -115,7 +121,11 @@ export type SteamEvent =
 /** One item as a query returned it. */
 export interface SteamItem {
   id: string; result: number; app: number; title: string; description: string; owner: string; created: number; updated: number; visibility: number;
-  tags: string; votesUp: number; votesDown: number; bytes: number; subscribers: number; preview: string; pictures: string[];
+  tags: string; votesUp: number; votesDown: number; bytes: number; subscribers: number; preview: string;
+  /** The pictures besides the card's, by their place in Steam's list, which counts videos too. */
+  pictures: Array<{ at: number; url: string }>;
+  /** What the item's publisher stored with it; only when asked for by id. */
+  metadata: string;
 }
 
 export type SteamQuery =
@@ -126,7 +136,12 @@ export type SteamQuery =
 
 export interface SteamUpdate {
   item: string; title: string; description: string; visibility: number; tags: readonly string[]; contentDir?: string; previewFile?: string; changeNote?: string;
+  metadata?: string;
+  pictures?: PictureChanges;
 }
+
+/** Changes to the pictures besides the card's, all by the places they have before any of it. */
+export interface PictureChanges<F = string> { replace: Array<{ at: number; file: F }>; remove: number[]; add: F[] }
 
 /** A picture as Steam hands it over: four bytes a pixel, from the top left. */
 export interface SteamPicture { width: number; height: number; rgba: Buffer }
@@ -169,6 +184,8 @@ export interface SteamApi {
 
 const WORKSHOP_FILE = 0, ITEMS = 0, PUBLISHED = 0, NEWEST_FIRST = 0, IMAGE = 0, UNIQUE_SUBSCRIPTIONS = 3;
 const URL_MAX = 1024, PATH_MAX = 4096;
+/** The most bytes Steam stores as an item's metadata, the closing zero included. */
+export const METADATA_MAX = 5000;
 
 export function openSteam(library: string, appId: number, koffi: Koffi = createRequire(import.meta.url)('koffi') as Koffi): SteamApi {
   // Steam reads the app from here when it did not start the app itself
@@ -203,6 +220,12 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
     const { result, count, total, item, agreement } = read(name, body);
     return { kind: 'answer', call, result, count, total, agreement, ...(item === undefined ? {} : { item: id(item) }) };
   };
+
+  /** Removes from the last place on, so that no removal moves one still to be made. */
+  const changed = (update: unknown, { replace, remove, add }: PictureChanges): boolean =>
+    replace.every(({ at, file }) => ugc('UpdateItemPreviewFile', update, at, file))
+    && [...remove].sort((a, b) => b - a).every((at) => ugc('RemoveItemPreview', update, at))
+    && add.every((file) => ugc('AddItemPreviewFile', update, file, IMAGE));
 
   const me = () => fn.SteamAPI_ISteamUser_GetSteamID(self.user) as bigint;
 
@@ -258,6 +281,7 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
         : ugc('CreateQueryUGCDetailsRequest', Buffer.from(BigUint64Array.from(q.ids, big).buffer), q.ids.length);
       ugc('SetReturnLongDescription', handle, true);
       ugc('SetReturnAdditionalPreviews', handle, true);
+      if (q.kind === 'items') ugc('SetReturnMetadata', handle, true);
       if (q.kind !== 'own') ugc('SetLanguage', handle, q.language);
       if (q.kind === 'all') {
         for (const set of q.tags) { if (set.length === 1) ugc('AddRequiredTag', handle, set[0]); else ugc('AddRequiredTagGroup', handle, strings(set)); }
@@ -268,19 +292,20 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
     },
     results(handle, count) {
       const h = big(handle), items: SteamItem[] = [];
-      const body = Buffer.alloc(size('Details')), url = Buffer.alloc(URL_MAX), name = Buffer.alloc(URL_MAX), number = Buffer.alloc(8), kind = Buffer.alloc(4);
+      const body = Buffer.alloc(size('Details')), url = Buffer.alloc(URL_MAX), name = Buffer.alloc(URL_MAX), number = Buffer.alloc(8), kind = Buffer.alloc(4), metadata = Buffer.alloc(METADATA_MAX + 1);
       for (let i = 0; i < count; i++) {
         if (!ugc('GetQueryUGCResult', h, i, body)) continue;
-        const d = read('Details', body), pictures: string[] = [];
+        const d = read('Details', body), pictures: SteamItem['pictures'] = [];
         const more = ugc('GetQueryUGCNumAdditionalPreviews', h, i) as number;
         for (let k = 0; k < more; k++) {
-          if (ugc('GetQueryUGCAdditionalPreview', h, i, k, url, url.length, name, name.length, kind) && kind.readInt32LE() === IMAGE) pictures.push(text(url));
+          if (ugc('GetQueryUGCAdditionalPreview', h, i, k, url, url.length, name, name.length, kind) && kind.readInt32LE() === IMAGE) pictures.push({ at: k, url: text(url) });
         }
         items.push({
           id: id(d.id), result: d.result, app: d.consumerApp, title: d.title, description: d.description, owner: id(d.owner), created: d.created, updated: d.updated,
           visibility: d.visibility, tags: d.tags, votesUp: d.votesUp, votesDown: d.votesDown, bytes: Number(d.totalSize) || d.fileSize,
           subscribers: ugc('GetQueryUGCStatistic', h, i, UNIQUE_SUBSCRIPTIONS, number) ? long(number) : 0,
           preview: ugc('GetQueryUGCPreviewURL', h, i, url, url.length) ? text(url) : '', pictures,
+          metadata: ugc('GetQueryUGCMetadata', h, i, metadata, metadata.length) ? text(metadata) : '',
         });
       }
       return items;
@@ -314,7 +339,8 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
       const h = ugc('StartItemUpdate', appId, big(u.item));
       const taken = ugc('SetItemTitle', h, u.title) && ugc('SetItemDescription', h, u.description) && ugc('SetItemVisibility', h, u.visibility)
         && ugc('SetItemTags', h, strings(u.tags), false) && (!u.contentDir || ugc('SetItemContent', h, u.contentDir))
-        && (!u.previewFile || ugc('SetItemPreview', h, u.previewFile));
+        && (!u.previewFile || ugc('SetItemPreview', h, u.previewFile)) && (u.metadata === undefined || ugc('SetItemMetadata', h, u.metadata))
+        && (!u.pictures || changed(h, u.pictures));
       return taken ? { handle: id(h), call: id(ugc('SubmitItemUpdate', h, u.changeNote ?? null)) } : null;
     },
     progress(handle) {

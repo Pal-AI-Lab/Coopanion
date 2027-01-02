@@ -69,6 +69,8 @@ export interface PublishDraft {
   license?: string;
   /** The card's picture as a data address; an update may leave it out to keep the item's. */
   cover?: string;
+  /** The item's other pictures in order: data addresses, and addresses the item has. Left out, an update keeps the item's and a new item has none. */
+  screenshots?: string[];
 }
 
 /**
@@ -76,5 +78,8 @@ export interface PublishDraft {
  * and when it was last kept. `cover` is the picture the person chose, or the one an upload was started with.
  */
 export interface SavedDraft extends PublishDraft { key: string; at: number }
+
+/** An item for its own page. `described`: `info` tells what its pack holds without downloading it. */
+export interface WorkshopItemPage extends Omit<WorkshopItem, 'summary'> { described: boolean }
 
 export interface WorkshopListing { items: WorkshopItem[]; total: number }
