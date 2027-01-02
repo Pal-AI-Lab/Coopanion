@@ -7,7 +7,8 @@
  * The labels stand `--tab-gap` apart at their plain size and never move. The current one grows in place into the gaps
  * beside it (`--grow`), the first only to the right; the gap leaves `CLEAR` beside the longest label when it is current.
  * A row they do not fit narrows the gap down to that before it wraps.
- * A page may append its own controls (a status line, a button) to `el` after the tabs.
+ * A page may append its own controls (a status line, a button) to `el` after the tabs; `--tab-end` is how far the last
+ * label reaches into the gap before them when it is current.
  */
 
 import { motionLevel, motionTiming } from '../motion.ts';
@@ -76,7 +77,9 @@ export function pageTabs(
     delete el.dataset.size;
     const grow = plain.map((width, i) => Math.max(0, large[i]! - width));
     tabs.forEach((t, i) => t.btn.style.setProperty('--grow', `${grow[i]}px`));
-    narrowest = CLEAR + Math.ceil(Math.max(...grow.map((by, i) => (i ? by / 2 : by))));
+    const right = grow.map((by, i) => (i ? by / 2 : by));
+    narrowest = CLEAR + Math.ceil(Math.max(...right));
+    el.style.setProperty('--tab-end', `${right.at(-1)}px`);
   };
   /** As wide a gap as lets everything in the bar share a row, between the two bounds. */
   const space = (): void => {

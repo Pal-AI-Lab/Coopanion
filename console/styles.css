@@ -1684,7 +1684,7 @@ button.extension-stat:hover { background: color-mix(in srgb, var(--accent) 14%, 
 /* A full tab bar sends the cart up beside the page title, centred on it (the 16px between them is half the cart's height); then the sections lose their icons, then close up. */
 .pagetabs[data-fit]:not([data-fit="0"])>.world-cart{position:absolute;right:0;bottom:calc(100% + .65*22px);margin:0}
 .pagetabs:is([data-fit="2"],[data-fit="3"],[data-fit="wrap"]) .sf-nav-item .icon{display:none}
-.pagetabs:is([data-fit="3"],[data-fit="wrap"]) .sf-nav{gap:0;padding-left:10px}
+.pagetabs:is([data-fit="3"],[data-fit="wrap"]) .sf-nav{--nav-clear:10px;gap:0}
 .pagetabs:is([data-fit="3"],[data-fit="wrap"]) .sf-nav-item{padding-inline:6px}
 .world-cart-button{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:var(--radius-full);background:none;color:var(--ink-soft);font:inherit;cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
 .world-cart-button .icon{width:20px;height:20px}

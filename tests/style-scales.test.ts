@@ -41,6 +41,7 @@ const EXCEPTIONS: Record<string, string[]> = {
     'margin-top:-17px',
     'margin-top:-30px',
     'margin:1.75px 0',
+    'margin:8px 0 0 calc(var(--nav-clear) + var(--tab-end,0px) - var(--tab-gap,28px))',
     'padding-left:1.4em',
     'padding:.1em .35em',
     'padding:0 .12em 0 .04em',
