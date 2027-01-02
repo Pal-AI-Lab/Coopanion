@@ -85,9 +85,6 @@
 .ws-tech-frame li{padding:4px 0;overflow-wrap:anywhere}
 
 /* 我发布的 and the publishing form */
-/* what Steam asks for after an upload */
-.ws-asks{display:grid;gap:8px;margin-bottom:20px}
-.ws-asks[hidden]{display:none}
 /* the first card is the way to the form: dashed, as what is not published yet */
 .ws-new{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:180px;padding:12px;border:1px dashed var(--line-strong);border-radius:var(--radius-lg);background:none;color:var(--ink-soft);cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
 .ws-new:hover{background:var(--hover);color:var(--ink)}
@@ -99,7 +96,10 @@
 /* the second line is as high with a button beside it, or a reason of two lines, as without */
 .ws-published .sf-tile-foot{grid-template-rows:auto 36px}
 .ws-published .sf-lockup-sub{align-self:center}
-.ws-draft.is-failed .sf-lockup-sub{grid-column:1/-1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.5;white-space:normal;color:var(--danger)}
+.ws-draft.is-failed .sf-lockup-sub{color:var(--danger)}
+.ws-card .sf-lockup-sub.ws-caution{color:var(--warn)}
+.ws-care{display:inline-grid;margin-left:4px;vertical-align:-2px;color:var(--warn)}
+.ws-care .icon{width:14px;height:14px}
 .ws-sending{position:absolute;inset:0 0 auto;z-index:2;display:grid;place-items:center;aspect-ratio:1;background:color-mix(in srgb,var(--sheet) 45%,transparent);pointer-events:none}
 .ws-plate{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--sheet);box-shadow:var(--shadow-1)}
 .ws-plate>.ws-share{--spinner:36px}
@@ -132,10 +132,9 @@
 .ws-form-layout{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:32px;align-items:start}
 .ws-form-act{display:flex;align-items:center;gap:12px;margin-top:12px}
 .ws-form-act>.btn{flex:none}
-.ws-missing{min-width:0;overflow:hidden;font-size:var(--text-detail);text-overflow:ellipsis;white-space:nowrap}
 .ws-form-side{position:sticky;top:0;display:grid;gap:10px;justify-items:start}
 .ws-form-side>.fieldrow{width:100%}
-.ws-note{margin:6px 0 0;padding:0;list-style:none;font-size:var(--text-detail);line-height:1.5;color:var(--ink-dim)}
+.ws-note{margin:6px 0 0;font-size:var(--text-detail);line-height:1.5;color:var(--ink-dim)}
 .ws-caution{color:var(--warn)}
 .ws-terms{margin-top:16px}
 .ws-form-fields select.field{width:100%}

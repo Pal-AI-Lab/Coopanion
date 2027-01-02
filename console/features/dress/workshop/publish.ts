@@ -274,9 +274,6 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
       return box;
     };
 
-    // beside the button, in a line of its own height: what it says moves nothing
-    const missing = ui.h('span', 'ws-caution ws-missing');
-    missing.setAttribute('role', 'status');
     const send = ui.button(item ? S.sendUpdate : S.send, { variant: 'primary', onClick: () => void submit() });
     /** What is still missing; the World checks again. */
     const check = () => {
@@ -284,7 +281,7 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
       const lacks = bare ? [S.pack] : (Object.keys(TAG_LIMITS) as Picked[]).filter((g) => tagsIn(g, [...tags]).length < TAG_LIMITS[g].min).map((g) => S.groups[g]);
       if (!bare && !title.value.trim()) lacks.unshift(S.title);
       if (!bare && !cover() && !item) lacks.unshift(S.cover);
-      missing.textContent = lacks.length ? S.lacks(lacks) : '';
+      send.title = lacks.length ? S.lacks(lacks) : '';
       send.disabled = lacks.length > 0;
     };
     title.addEventListener('input', check, { signal });
@@ -317,17 +314,25 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     keep.disabled = bare;
     if (bare) keep.title = S.lacks([S.pack]);
 
-    const notes = ui.h('ul', 'ws-note ws-caution');
-    notes.append(...(pack?.notes ?? []).map((line) => ui.h('li', null, line)));
     const left = ui.h('div', 'ws-form-fields'), right = ui.h('aside', 'ws-form-side'), layout = ui.h('div', 'ws-form-layout');
     const terms = ui.h('p', 'ws-note ws-terms'), link = ui.h('a', null, S.agreement);
     link.href = AGREEMENT_URL; link.target = '_blank'; link.rel = 'noreferrer';
     terms.append(`${S.terms} `, link);
     const act = ui.h('div', 'ws-form-act');
-    act.append(send, keep, missing);
+    act.append(send, keep);
     // not a <label> around both: the button would take its clicks
     const packs = ui.h('div', 'fieldrow');
-    packs.append(ui.h('span', 'fieldlabel', S.pack), source);
+    const packLabel = ui.h('span', 'fieldlabel', S.pack);
+    if (pack?.notes.length) {
+      const care = ui.h('span', 'ws-care');
+      care.tabIndex = 0;
+      care.setAttribute('role', 'img');
+      care.title = pack.notes.join('\n');
+      care.setAttribute('aria-label', care.title);
+      care.append(icon(doc, 'warning'));
+      packLabel.append(care);
+    }
+    packs.append(packLabel, source);
     which.setAttribute('aria-label', S.pack);
     left.append(
       packs,
@@ -342,7 +347,7 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     preview.append(ui.h('span', 'fieldlabel', S.preview), card);
     const shotRow = ui.h('div', 'fieldrow');
     shotRow.append(ui.h('span', 'fieldlabel', S.screenshots), grid);
-    right.append(preview, shotRow, file, shotFile, ...(pack?.notes.length ? [notes] : []));
+    right.append(preview, shotRow, file, shotFile);
     layout.append(left, right);
     for (const el of [title, description, license, visibility, note]) el.addEventListener('input', edited, { signal });
     drawCard(); check(); edited();

@@ -315,7 +315,7 @@ describe('the Workshop', () => {
     });
     const send = await p.see('button', S.send);
     expect(send.disabled).toBe(true);
-    expect(p.root.querySelector('.ws-missing').textContent).toBe(S.lacks([S.groups.style, S.groups.source]));
+    expect(p.find('button', S.send).title).toBe(S.lacks([S.groups.style, S.groups.source]));
     const fixed = p.find('.ws-pick button', S.tags.Sounds);
     expect([fixed.disabled, fixed.getAttribute('aria-pressed')]).toEqual([true, 'true']);
     const license = p.root.querySelector(`.ws-form [placeholder="${S.licenseHint}"]`);
@@ -387,8 +387,23 @@ describe('the Workshop', () => {
     await p.see('.ws-draft .sf-lockup-sub', S.uploadingShare(42));
     expect(p.root.querySelector('.ws-draft .sf-tile-open').disabled).toBe(true);
     publishing = { ...publishing, state: 'failed', problem: '空间不够' };
-    await p.see('.ws-draft.is-failed .sf-lockup-sub', '空间不够');
+    await p.see('.ws-draft.is-failed .sf-lockup-sub', S.uploadFailed);
+    expect(p.root.querySelector('.ws-draft.is-failed .sf-lockup-sub').title).toBe('空间不够');
     expect(p.root.querySelector('.ws-draft .ws-act').hidden).toBe(false);
+  });
+
+  it('says on the item\'s card that Steam wants its terms accepted, until they were opened', async () => {
+    let publishing = { title: '铁皮', draft: 'item:31', state: 'done', share: 1, id: '31', agreementUrl: 'https://steam.test/terms' };
+    const status = () => ({ account: ON, items: {}, publishing });
+    const p = await open('#/dress/workshop?section=mine', { 'workshop.mine': () => [item('31'), item('32')], 'workshop.status': status, 'workshop.dismissPublishing': () => { publishing = null; return status(); } });
+    await p.see('.ws-published .sf-lockup-sub', S.waitsForTerms);
+    const [terms, other] = p.root.querySelectorAll('.ws-published .ws-card .ws-act');
+    expect([terms.hidden, other.hidden]).toEqual([false, true]);
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+    terms.click();
+    expect(opened.mock.calls[0][0]).toBe('https://steam.test/terms');
+    await vi.waitFor(() => expect(terms.hidden).toBe(true));
+    opened.mockRestore();
   });
 
   it('updates an item whose pack is not on this computer, its files kept', async () => {
@@ -427,7 +442,7 @@ describe('the Workshop', () => {
     frame.dispatchEvent(new Event('load'));
     const none = await p.see('.ws-source select');
     expect([none.disabled, none.selectedOptions[0].textContent]).toEqual([true, S.noPacks]);
-    expect([p.find('button', S.send).disabled, p.find('button', S.saveDraft).disabled, p.find('.ws-missing').textContent]).toEqual([true, true, S.lacks([S.pack])]);
+    expect([p.find('button', S.send).disabled, p.find('button', S.saveDraft).disabled, p.find('button', S.send).title]).toEqual([true, true, S.lacks([S.pack])]);
     const words = p.root.querySelector('.ws-form textarea');
     words.value = '我写的介绍';
     words.dispatchEvent(new Event('input', { bubbles: true }));

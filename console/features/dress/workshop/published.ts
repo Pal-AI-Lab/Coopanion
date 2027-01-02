@@ -1,11 +1,10 @@
 /**
  * 我发布的: the way to the publishing form, the drafts and the person's own items, private ones included, as
- * cards, the newest first. A draft being uploaded shows how far it is, or why it failed, on its card; what Steam asks for
- * after an upload stands over the cards.
+ * cards, the newest first. A draft being uploaded shows how far it is, or that it failed, on its card; what Steam asks for
+ * after an upload stands on the item's.
  */
 import type { PublishPack, SavedDraft } from '../../../../packages/cortico-world-coopanion/src/workshop/api.ts';
 import type { WorkshopItem } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
-import { fold } from '../../../base/motion.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
@@ -19,26 +18,16 @@ import { S } from './strings.ts';
 /** `publish` opens the form. */
 export function published(kit: Kit, el: HTMLElement, publish: (goal: PublishGoal) => void): Listing {
   const { ui, signal, shop, problem } = kit, doc = el.ownerDocument;
-  const asks = ui.h('div', 'ws-asks'), list = ui.h('div', 'ws-grid');
-  asks.setAttribute('role', 'status');
-  asks.hidden = true;
+  const list = ui.h('div', 'ws-grid');
   const reading = readFeedback(doc, { signal, body: list, retry: () => read() });
-  el.append(asks, reading.el, list);
+  el.append(reading.el, list);
 
   let uploading = false;
-  shop.follow(asks, () => {
+  shop.follow(list, () => {
     const now = shop.status.publishing;
     if (uploading && now?.state !== 'uploading') void read();
     uploading = now?.state === 'uploading';
-    const done = () => void shop.act('dismissPublishing').catch(() => {});
-    if (now?.state !== 'done') { if (!asks.hidden) fold(asks, false); return; }
-    // the item is among the cards: nothing more to say unless Steam wants its terms accepted
-    if (!now.agreementUrl) { done(); return; }
-    const acts = ui.h('div', 'rowbar'), link = ui.h('a', null, S.agreement);
-    link.href = now.agreementUrl; link.target = '_blank'; link.rel = 'noreferrer';
-    acts.append(link, ui.button(S.dismiss, { size: 'sm', onClick: done }));
-    asks.replaceChildren(ui.msgline(S.needsAgreement(now.title)), acts);
-    if (asks.hidden) fold(asks, true);
+    if (now?.state === 'done' && !now.agreementUrl) void shop.act('dismissPublishing').catch(() => {});
   });
 
   const round = (name: ConsoleIconName, label: string, title: string, go: (button: HTMLButtonElement) => void, cls = 'extension-get ws-act') => {
@@ -87,14 +76,26 @@ export function published(kit: Kit, el: HTMLElement, publish: (goal: PublishGoal
       retry.hidden = !failed;
       card.classList.toggle('is-failed', failed);
       if (sending) ring.style.setProperty('--ws-share', `${own.share * 100}%`);
-      sub.textContent = sending ? S.uploadingShare(Math.floor(own.share * 100)) : failed ? own.problem || S.uploadFailed(title) : kind;
+      sub.textContent = sending ? S.uploadingShare(Math.floor(own.share * 100)) : failed ? S.uploadFailed : kind;
+      sub.title = failed ? own.problem ?? '' : '';
     });
     return card;
   }
 
   function itemCard(item: WorkshopItem): HTMLElement {
     const note = joined(S.visibilities[item.visibility], S.subscribers(ui.fmt.count(item.subscribers)));
-    const card = tile(kit, item, note, () => kit.open(item.id));
+    const terms = round('external', S.agreement, item.title, () => {
+      window.open(shop.status.publishing!.agreementUrl, '_blank', 'noreferrer');
+      void shop.act('dismissPublishing').catch(() => {});
+    });
+    const card = tile(kit, item, note, () => kit.open(item.id), terms), sub = card.querySelector<HTMLElement>('.sf-lockup-sub')!;
+    shop.follow(card, () => {
+      const now = shop.status.publishing, waits = now?.state === 'done' && !!now.agreementUrl && now.id === item.id;
+      terms.hidden = !waits;
+      sub.textContent = waits ? S.waitsForTerms : note;
+      sub.title = waits ? S.needsAgreement(item.title) : '';
+      sub.classList.toggle('ws-caution', waits);
+    });
     card.append(round('pencil', S.update, item.title, () => publish({ update: item.id }), 'ws-corner'));
     return card;
   }
@@ -109,7 +110,7 @@ export function published(kit: Kit, el: HTMLElement, publish: (goal: PublishGoal
       if (mine !== reads || signal.aborted) return;
       const cards = [
         ...drafts.sort((a, b) => b.at - a.at).map((d) => draftCard(packs.find((p) => p.id === d.pack), d, items.find((i) => i.id === d.item))),
-        ...[...items].sort((a, b) => b.created - a.created).map(itemCard),
+        ...items.filter((i) => i.title).sort((a, b) => b.created - a.created).map(itemCard),
       ];
       list.replaceChildren(newCard(), ...cards);
       reading.ok();
