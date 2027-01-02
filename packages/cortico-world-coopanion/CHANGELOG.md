@@ -108,7 +108,7 @@
 - `web/hints.js` has `explain(el, heading, text)`: a hint of a heading over a text, whose `[words](https://…)` are links the pointer can reach, in the box of the plain hints. The keyboard's focus shows any hint, and so does a tap on something a tap does nothing else to; `data-tip-focus` is gone. Every hint goes when the page's hash changes.
 - Times the bot is given or asks for are in the timezone of the computer the pet is on, as it is now: the pet page reports it (`hello` has `timezone`), so a change while the app runs counts at once. The first event after the UTC offset changed names the new one, `[12-31 周四 09:00 UTC-5]`, and a daily alarm moves to the same clock time there. The bot's events carry the offset in `meta.utcOffset`, in minutes.
 - `chat` stream: `settled` and `refs.delivered` carry the time a message that waited was taken in, and that message's `ts` in the history is that time. One that waited 5 seconds or more gets a `delivered` record even with nothing after it.
-
+- The World's config page is in sections (bubbles, display, full screen, pet window, speech, sentence breaks, recording, screenshots), every choice has a name instead of its code, the hover buttons and the recognition language are picked from a list, sizes are in per cent and waits in seconds. Names match the 习惯 page; help is left only where a setting needs it (what 0 means, limits, privacy and safety). The keys and the values stored are the same. It uses Cortico's `x-labels`, `x-multiple` and `x-section`; a Cortico without them shows the codes, a text box and no sections.
 
 ## 0.2.0
 

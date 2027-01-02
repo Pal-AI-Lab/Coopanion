@@ -5,9 +5,9 @@ const MAC = process.platform === 'darwin';
 
 const de: Translation<CompanionText> = {
   settings: {
-    autoUpdate: { title: "Automatische Updates", description: "Updates werden automatisch heruntergeladen und beim Beenden installiert. Ausschalten stoppt sofort die Suche und Downloads und verhindert die automatische Installation bereits heruntergeladener Updates." },
-    telemetry: { title: 'Anonyme Nutzungsstatistik', description: 'Sendet Nutzungszahlen und Einstellungen, nie Unterhaltungen, um Coopanion zu verbessern. Die Felder stehen in docs/TELEMETRY.md.' },
-    contextRing: { title: 'Kontextring', description: 'Zeigt im Eingabefeld der Chat-Seite einen Ring, wie weit es noch ist, bis das frühere Gespräch aufgeräumt wird.' },
+    autoUpdate: { title: 'Updates automatisch herunterladen und installieren' },
+    telemetry: { title: 'Anonyme Nutzungsstatistik', description: 'Sendet Zähler, Nutzungsdauer und Einstellungen; nie Unterhaltungen, Schlüssel oder Dateien.' },
+    contextRing: { title: 'Kontextring' },
   },
 
   failure: {

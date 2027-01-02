@@ -6,9 +6,9 @@ const MAC = process.platform === 'darwin';
 export default {
   /** 「习惯」页与高级设置里 Coopanion 自己的设置项 */
   settings: {
-    autoUpdate: { title: "自动更新", description: "自动下载并在退出时安装更新。关闭后立即停止检查和下载，已下载的更新也不会自动安装。" },
-    telemetry: { title: '匿名使用统计', description: '发送不含对话内容的使用次数与设置，帮助改进 Coopanion。字段见 docs/TELEMETRY.md。' },
-    contextRing: { title: '上下文圆环', description: '在对话页输入框显示一个圆环，表示离整理之前的对话还有多远。' },
+    autoUpdate: { title: '自动下载和安装更新' },
+    telemetry: { title: '发送匿名使用统计', description: '发送使用次数、时长和设置，不含对话内容、Key 和文件。' },
+    contextRing: { title: '上下文圆环' },
   },
 
   /** 连续几次请求模型失败后,桌宠气泡里的说明 */

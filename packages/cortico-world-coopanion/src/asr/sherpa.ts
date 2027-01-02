@@ -61,7 +61,7 @@ export interface SherpaModelKind {
 }
 
 /** Languages SenseVoice names; anything else is left to its own detection. */
-const SENSEVOICE_CODES = new Set(['zh', 'en', 'ja', 'ko', 'yue']);
+export const SENSEVOICE_CODES: ReadonlySet<string> = new Set(['zh', 'en', 'ja', 'ko', 'yue']);
 
 /** FunASR's SenseVoiceSmall. A 3 s sentence decodes in about 0.1 s on two threads, so the repeated decodes stay well inside real time. */
 export const SENSEVOICE: SherpaModelKind = {
@@ -75,7 +75,7 @@ export const SENSEVOICE: SherpaModelKind = {
  * The languages Whisper's multilingual models up to medium take. sherpa-onnx ends the process when
  * a decode is given any other code, so anything else goes in empty: Whisper then detects it.
  */
-const WHISPER_CODES = new Set((
+export const WHISPER_CODES: ReadonlySet<string> = new Set((
   'en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th ur hr bg lt la mi ml cy sk te '
   + 'fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps '
   + 'tk nn mt sa lb my bo tl mg as tt haw ln ha ba jw su'

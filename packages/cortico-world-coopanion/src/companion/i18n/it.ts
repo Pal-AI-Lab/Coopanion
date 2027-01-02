@@ -5,9 +5,9 @@ const MAC = process.platform === 'darwin';
 
 const it: Translation<CompanionText> = {
   settings: {
-    autoUpdate: { title: "Aggiornamenti automatici", description: "Scarica gli aggiornamenti automaticamente e li installa alla chiusura. Disattivando questa opzione, ricerca e download si interrompono subito e gli aggiornamenti già scaricati non vengono installati automaticamente." },
-    telemetry: { title: "Statistiche d'uso anonime", description: "Invia conteggi d'uso e impostazioni, mai le conversazioni, per aiutare a migliorare Coopanion. I campi sono elencati in docs/TELEMETRY.md." },
-    contextRing: { title: 'Anello del contesto', description: 'Mostra nella casella di testo della pagina Chat un anello con quanto manca al riordino della conversazione precedente.' },
+    autoUpdate: { title: 'Scarica e installa gli aggiornamenti automaticamente' },
+    telemetry: { title: "Statistiche d'uso anonime", description: "Invia conteggi, tempo d'uso e impostazioni; mai conversazioni, chiavi o file." },
+    contextRing: { title: 'Anello del contesto' },
   },
 
   failure: {

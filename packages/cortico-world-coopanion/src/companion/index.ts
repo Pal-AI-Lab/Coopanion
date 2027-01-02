@@ -71,8 +71,8 @@ export function companionConfigGroup(language: Language, app: PetApp | undefined
       title: 'Coopanion',
       properties: {
         [`${K}.telemetry`]: { type: 'boolean', title: s.telemetry.title, description: s.telemetry.description, 'x-hot': true },
-        [`${K}.contextRing`]: { type: 'boolean', title: s.contextRing.title, description: s.contextRing.description, 'x-hot': true },
-        ...(app?.selfUpdate ? { [`${K}.autoUpdate`]: { type: 'boolean', title: s.autoUpdate.title, description: s.autoUpdate.description, 'x-hot': true } } : {}),
+        [`${K}.contextRing`]: { type: 'boolean', title: s.contextRing.title, 'x-hot': true },
+        ...(app?.selfUpdate ? { [`${K}.autoUpdate`]: { type: 'boolean', title: s.autoUpdate.title, 'x-hot': true } } : {}),
       },
     },
   };

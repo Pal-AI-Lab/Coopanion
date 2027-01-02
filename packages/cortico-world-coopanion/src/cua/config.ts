@@ -2,6 +2,7 @@
 import type { ConfigGroup } from 'cortico/core/config-schema.ts';
 import type { Language } from 'cortico/core/language.ts';
 import { cuaText } from './i18n/index.ts';
+import { petText } from '../i18n/index.ts';
 
 /**
  * When the person is asked before the bot uses the computer, from strictest to loosest:
@@ -62,6 +63,7 @@ const K = 'worlds.desktop-pet.cua';
 /** The console's config group, titled in `language` (the console's). */
 export function cuaConfigGroup(language: Language = 'zh'): ConfigGroup {
   const c = cuaText(language).config;
+  const seconds = petText(language).config.snoreSeconds.suffix;
   return {
     id: 'world:desktop-pet:cua',
     owner: 'world:desktop-pet',
@@ -71,17 +73,17 @@ export function cuaConfigGroup(language: Language = 'zh'): ConfigGroup {
       properties: {
         [`${K}.enabled`]: { type: 'boolean', title: c.enabled.title, 'x-hot': true },
         [`${K}.risksConfirmed`]: { type: 'boolean', title: c.risksConfirmed.title, description: c.risksConfirmed.description, 'x-hot': true, 'x-warning': true },
-        [`${K}.control`]: { type: 'boolean', title: c.control.title, description: c.control.description, 'x-hot': true },
-        [`${K}.permission`]: { type: 'string', title: c.permission.title, enum: [...PERMISSION_LEVELS], 'x-hot': true, description: c.permission.description },
-        [`${K}.grantMinutes`]: { type: 'integer', title: c.grantMinutes.title, minimum: 1, maximum: 1440, 'x-suffix': c.grantMinutes.suffix, description: c.grantMinutes.description, 'x-hot': true },
+        [`${K}.control`]: { type: 'boolean', title: c.control.title, 'x-hot': true },
+        [`${K}.permission`]: { type: 'string', title: c.permission.title, enum: [...PERMISSION_LEVELS], 'x-hot': true, description: c.permission.description, 'x-labels': c.levels },
+        [`${K}.grantMinutes`]: { type: 'integer', title: c.grantMinutes.title, minimum: 1, maximum: 1440, 'x-suffix': c.grantMinutes.suffix, 'x-hot': true },
         [`${K}.skipTerminalAsk`]: { type: 'boolean', title: c.skipTerminalAsk.title, description: c.skipTerminalAsk.description, 'x-hot': true, 'x-warning': true },
-        [`${K}.userIdleMs`]: { type: 'integer', title: c.userIdleMs.title, minimum: 0, maximum: 30000, 'x-suffix': 'ms', description: c.userIdleMs.description, 'x-hot': true },
-        [`${K}.maxYieldWaitMs`]: { type: 'integer', title: c.maxYieldWaitMs.title, minimum: 0, maximum: 120000, 'x-suffix': 'ms', description: c.maxYieldWaitMs.description, 'x-hot': true },
-        [`${K}.screenshot.maxWidth`]: { type: 'integer', title: c.maxWidth.title, minimum: 320, maximum: 3840, 'x-suffix': 'px', 'x-hot': true },
-        [`${K}.screenshot.maxHeight`]: { type: 'integer', title: c.maxHeight.title, minimum: 240, maximum: 2160, 'x-suffix': 'px', 'x-hot': true },
-        [`${K}.screenshot.quality`]: { type: 'integer', title: c.quality.title, minimum: 30, maximum: 95, 'x-hot': true },
-        [`${K}.screenshot.afterAction`]: { type: 'boolean', title: c.afterAction.title, 'x-hot': true },
-        [`${K}.screenshot.settleMs`]: { type: 'integer', title: c.settleMs.title, minimum: 0, maximum: 5000, 'x-suffix': 'ms', 'x-hot': true },
+        [`${K}.userIdleMs`]: { type: 'integer', title: c.userIdleMs.title, minimum: 0, maximum: 30000, multipleOf: 100, 'x-scale': 1000, 'x-suffix': seconds, 'x-hot': true },
+        [`${K}.maxYieldWaitMs`]: { type: 'integer', title: c.maxYieldWaitMs.title, minimum: 0, maximum: 120000, multipleOf: 100, 'x-scale': 1000, 'x-suffix': seconds, description: c.maxYieldWaitMs.description, 'x-hot': true },
+        [`${K}.screenshot.maxWidth`]: { type: 'integer', title: c.maxWidth.title, minimum: 320, maximum: 3840, 'x-suffix': 'px', 'x-hot': true, 'x-section': c.screenshots },
+        [`${K}.screenshot.maxHeight`]: { type: 'integer', title: c.maxHeight.title, minimum: 240, maximum: 2160, 'x-suffix': 'px', 'x-hot': true, 'x-section': c.screenshots },
+        [`${K}.screenshot.quality`]: { type: 'integer', title: c.quality.title, minimum: 30, maximum: 95, 'x-suffix': '%', 'x-hot': true, 'x-section': c.screenshots },
+        [`${K}.screenshot.afterAction`]: { type: 'boolean', title: c.afterAction.title, 'x-hot': true, 'x-section': c.screenshots },
+        [`${K}.screenshot.settleMs`]: { type: 'integer', title: c.settleMs.title, minimum: 0, maximum: 5000, multipleOf: 100, 'x-scale': 1000, 'x-suffix': seconds, 'x-hot': true, 'x-section': c.screenshots },
       },
     },
   };
