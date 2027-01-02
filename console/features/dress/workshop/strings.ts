@@ -112,8 +112,11 @@ const zh = {
   licenseHint: '选一个，或自己写（可不填）',
   licenseFixed: '许可证写在形象包里，更换形象包时才能改',
   licenses: [
+    { name: 'CC0 1.0', means: '随便使用，不用署名' },
     { name: 'CC BY 4.0', means: '可以改、可以再发布，要署名' },
+    { name: 'CC BY-SA 4.0', means: '可以改、可以再发布，要署名，改过的要用同样的许可证' },
     { name: 'CC BY-NC 4.0', means: '可以改、可以再发布，要署名，不能商用' },
+    { name: 'CC BY-NC-SA 4.0', means: '可以改、可以再发布，要署名，不能商用，改过的要用同样的许可证' },
     { name: 'CC BY-NC-ND 4.0', means: '只能原样分享，要署名，不能商用' },
     { name: '保留所有权利', means: '不能改，也不能再发布' },
   ],
@@ -239,8 +242,11 @@ export const en: typeof zh = {
   licenseHint: 'Pick one or write your own (optional)',
   licenseFixed: 'The license is part of the figure pack; change the pack to change it',
   licenses: [
+    { name: 'CC0 1.0', means: 'free for any use, without credit' },
     { name: 'CC BY 4.0', means: 'may be changed and republished with credit' },
+    { name: 'CC BY-SA 4.0', means: 'may be changed and republished with credit, under the same license' },
     { name: 'CC BY-NC 4.0', means: 'may be changed and republished with credit, not commercially' },
+    { name: 'CC BY-NC-SA 4.0', means: 'may be changed and republished with credit, not commercially, under the same license' },
     { name: 'CC BY-NC-ND 4.0', means: 'may only be shared unchanged with credit, not commercially' },
     { name: 'All rights reserved', means: 'may not be changed or republished' },
   ],

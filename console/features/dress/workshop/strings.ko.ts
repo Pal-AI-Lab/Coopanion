@@ -102,8 +102,11 @@ export const S: Partial<typeof en> = {
   licenseHint: '고르거나 직접 입력 (선택 사항)',
   licenseFixed: '라이선스는 캐릭터 팩에 들어 있어 팩을 바꿀 때만 변경할 수 있습니다',
   licenses: [
+    { name: 'CC0 1.0', means: '자유롭게 이용 가능, 저작자 표시 불필요' },
     { name: 'CC BY 4.0', means: '수정 및 재배포 가능, 저작자 표시' },
+    { name: 'CC BY-SA 4.0', means: '수정 및 재배포 가능, 저작자 표시, 수정본도 같은 라이선스' },
     { name: 'CC BY-NC 4.0', means: '수정 및 재배포 가능, 저작자 표시, 상업적 이용 불가' },
+    { name: 'CC BY-NC-SA 4.0', means: '수정 및 재배포 가능, 저작자 표시, 상업적 이용 불가, 수정본도 같은 라이선스' },
     { name: 'CC BY-NC-ND 4.0', means: '그대로 공유만 가능, 저작자 표시, 상업적 이용 불가' },
     { name: '모든 권리 보유', means: '수정과 재배포 불가' },
   ],

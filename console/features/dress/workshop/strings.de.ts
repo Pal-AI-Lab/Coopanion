@@ -102,8 +102,11 @@ export const S: Partial<typeof en> = {
   licenseHint: 'Auswählen oder selbst schreiben (optional)',
   licenseFixed: 'Die Lizenz steht im Figurenpaket und lässt sich nur mit ihm ändern',
   licenses: [
+    { name: 'CC0 1.0', means: 'frei nutzbar, ohne Namensnennung' },
     { name: 'CC BY 4.0', means: 'ändern und weitergeben erlaubt, mit Namensnennung' },
+    { name: 'CC BY-SA 4.0', means: 'ändern und weitergeben erlaubt, mit Namensnennung, unter gleicher Lizenz' },
     { name: 'CC BY-NC 4.0', means: 'ändern und weitergeben erlaubt, mit Namensnennung, nicht kommerziell' },
+    { name: 'CC BY-NC-SA 4.0', means: 'ändern und weitergeben erlaubt, mit Namensnennung, nicht kommerziell, unter gleicher Lizenz' },
     { name: 'CC BY-NC-ND 4.0', means: 'nur unverändert teilen, mit Namensnennung, nicht kommerziell' },
     { name: 'Alle Rechte vorbehalten', means: 'weder ändern noch weitergeben' },
   ],

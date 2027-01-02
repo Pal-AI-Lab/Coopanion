@@ -102,8 +102,11 @@ export const S: Partial<typeof en> = {
   licenseHint: 'Elige una o escribe la tuya (opcional)',
   licenseFixed: 'La licencia es parte del paquete; solo cambia al cambiarlo',
   licenses: [
+    { name: 'CC0 1.0', means: 'uso libre, sin crédito' },
     { name: 'CC BY 4.0', means: 'se puede modificar y republicar, con crédito' },
+    { name: 'CC BY-SA 4.0', means: 'se puede modificar y republicar, con crédito, con la misma licencia' },
     { name: 'CC BY-NC 4.0', means: 'se puede modificar y republicar, con crédito y sin uso comercial' },
+    { name: 'CC BY-NC-SA 4.0', means: 'se puede modificar y republicar, con crédito y sin uso comercial, con la misma licencia' },
     { name: 'CC BY-NC-ND 4.0', means: 'solo compartir sin cambios, con crédito y sin uso comercial' },
     { name: 'Todos los derechos reservados', means: 'no se puede modificar ni republicar' },
   ],

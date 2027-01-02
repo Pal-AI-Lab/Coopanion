@@ -102,8 +102,11 @@ export const S: Partial<typeof en> = {
   licenseHint: '選ぶか自分で書く（省略可）',
   licenseFixed: 'ライセンスはキャラクターパックに含まれるため、パックを差し替えるときだけ変更できます',
   licenses: [
+    { name: 'CC0 1.0', means: '自由に利用可、クレジット不要' },
     { name: 'CC BY 4.0', means: '改変・再配布可、クレジット必須' },
+    { name: 'CC BY-SA 4.0', means: '改変・再配布可、クレジット必須、改変版も同じライセンス' },
     { name: 'CC BY-NC 4.0', means: '改変・再配布可、クレジット必須、商用不可' },
+    { name: 'CC BY-NC-SA 4.0', means: '改変・再配布可、クレジット必須、商用不可、改変版も同じライセンス' },
     { name: 'CC BY-NC-ND 4.0', means: '改変せずに共有のみ可、クレジット必須、商用不可' },
     { name: '無断転載・改変禁止', means: '改変も再配布も不可' },
   ],

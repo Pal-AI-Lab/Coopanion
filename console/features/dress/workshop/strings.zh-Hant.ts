@@ -102,8 +102,11 @@ export const S: Partial<typeof en> = {
   licenseHint: '選一個，或自己寫（可不填）',
   licenseFixed: '授權條款寫在形象包裡，更換形象包時才能改',
   licenses: [
+    { name: 'CC0 1.0', means: '隨意使用，不用署名' },
     { name: 'CC BY 4.0', means: '可以改、可以再發佈，要署名' },
+    { name: 'CC BY-SA 4.0', means: '可以改、可以再發佈，要署名，改過的要用同樣的授權條款' },
     { name: 'CC BY-NC 4.0', means: '可以改、可以再發佈，要署名，不能商用' },
+    { name: 'CC BY-NC-SA 4.0', means: '可以改、可以再發佈，要署名，不能商用，改過的要用同樣的授權條款' },
     { name: 'CC BY-NC-ND 4.0', means: '只能原樣分享，要署名，不能商用' },
     { name: '保留所有權利', means: '不能改，也不能再發佈' },
   ],
