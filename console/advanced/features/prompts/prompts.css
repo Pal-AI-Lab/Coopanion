@@ -70,10 +70,10 @@
     gap: 2px;
     box-sizing: border-box;
     min-height: 24px;
-    padding: 4px 8px 4px 10px;
+    padding: 4px 10px;
     border: 0;
+    border-right: 4px solid var(--section-line, var(--section-color));
     border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-    box-shadow: inset -4px 0 0 var(--section-line, var(--section-color));
     text-align: left;
     cursor: pointer;
     background: var(--sheet-3);
