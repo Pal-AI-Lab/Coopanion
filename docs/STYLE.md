@@ -261,6 +261,7 @@ Coo 的身体和形象包不归这三档管。
 | 下拉框 | `ui.select`，展开的列表自动换成公用的 | `console/base/ui/fields.ts`、`dropdown.ts` |
 | 设置行和开关 | `optionRow`、`asSwitch` | `shared/ui/setting-row.ts` |
 | 选日期范围 | `dateRange` | `console/base/ui/date-range.ts` |
+| 选某一天的某个时间 | `dayTime` | `console/base/ui/day-time.ts` |
 | 改名输入框 | `renameIn` | `web/rename.js` |
 | 选颜色 | `colourPicker`，颜色换算用 `colour.js` | `web/colour-picker.js`、`web/colour.js` |
 | 搜索 | `matchesText` | `web/search.js` |
