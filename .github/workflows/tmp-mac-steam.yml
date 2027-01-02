@@ -1,0 +1,49 @@
+name: tmp mac steam crash
+
+on:
+  pull_request:
+    paths: ['.github/workflows/tmp-mac-steam.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  crash:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - run: corepack enable
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build:cortico
+      - name: Each test by itself, with the koffi we have and the newest
+        run: |
+          one() { for t in "are packed to 8" "reads an item as Steam" "reads the picture of" "asks for one tag by itself" "hands over the tags of an upload" "takes the messages one by one" "the Workshop over Steam"; do
+            if pnpm exec vitest run tests/steam-workshop.test.ts -t "$t" > out.txt 2>&1; then echo "$1 OK    $t"; else echo "$1 FAIL  $t"; grep -aE "Error|exited|signal" out.txt | head -5; fi
+          done; }
+          one 3.3.1
+          for v in 3.3.8 3.6.0; do
+            mkdir -p "$RUNNER_TEMP/k$v" && (cd "$RUNNER_TEMP/k$v" && npm init -y >/dev/null && npm i --no-audit --no-fund koffi@$v >/dev/null)
+            rm node_modules/koffi && ln -s "$RUNNER_TEMP/k$v/node_modules/koffi" node_modules/koffi
+            one $v
+          done
+      - name: Where it crashed
+        if: always()
+        run: |
+          sleep 20
+          ls -la ~/Library/Logs/DiagnosticReports || true
+          node -e '
+            const fs=require("fs"),d=process.env.HOME+"/Library/Logs/DiagnosticReports/";
+            for(const f of fs.readdirSync(d).filter(f=>f.endsWith(".ips")).slice(0,4)){
+              const s=fs.readFileSync(d+f,"utf8"),j=JSON.parse(s.slice(s.indexOf("\n")+1));
+              console.log("==",f,JSON.stringify(j.exception),JSON.stringify(j.termination));
+              const t=j.threads.find(t=>t.triggered)||j.threads[0];
+              for(const r of t.frames.slice(0,30)) console.log(" ",(j.usedImages[r.imageIndex]||{}).name,r.symbol||r.imageOffset,r.symbolLocation||"");
+            }'
