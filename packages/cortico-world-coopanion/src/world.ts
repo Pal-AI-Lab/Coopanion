@@ -53,7 +53,7 @@ import { joinSpeech, looksHallucinated } from './asr/result.ts';
 import { toSimplified } from './asr/simplify.ts';
 import { estimateSeconds, parseActions, parseScript, vocabChange, vocabTable, type VocabWord } from './script.ts';
 import { Companion, companionConfigGroup, type CompanionOptions } from './companion/index.ts';
-import { ActivityGroup, ChatSockets, SELF_TYPE, chatHistory, chatItem, chatRefs, type ChatFigure } from './chat.ts';
+import { ActivityGroup, ChatSockets, SELF_TYPE, chatHistory, chatItem, chatRefs, offsetName, tsOffset, zoneOffset, type ChatFigure } from './chat.ts';
 import { ASK_OPTION_MAX, petToolDecls } from './tools.ts';
 import { COO, figurePacks, lookOf, modelName, nameIn, packFor, type FigurePack, type MoveTarget, type PackProblem, type PackScan } from './packs.ts';
 import { moveChange, moveTable, readMove } from './moves.ts';
@@ -108,6 +108,8 @@ const CONFIRM_TIMEOUT_MS = 60_000;
 const CONFIRM_UNSHOWN_MS = 180_000;
 /** History events read per chat page load; the page asks for the ones before by cursor. */
 const CHAT_PAGE_EVENTS = 300;
+/** A message delivered this long after it was sent gets a `delivered` record even with nothing after it, so the chat page times it by when it arrived. */
+const WAITED_MS = 5000;
 /** A message from the chat page: text cut to this, up to IMAGES_MAX images of at most IMAGE_MAX_BYTES each, as the console World takes them. */
 const CHAT_TEXT_MAX = 4000;
 /** Text cut to these: the pet's typing box, and a written answer to `pet_ask` from either page. The pages are told each cap and hold back longer text. */
@@ -472,6 +474,14 @@ export class DesktopPetWorld implements World {
   private holidayTold = '';
   /** The local date of the last event's time stamp; the next event on another date names its date again. */
   private stampDay = '';
+  /**
+   * The person's timezone, which everything Coo is told or asks for in local time is read in: that of
+   * the computer the pet is on, as the pet page's `hello` gives it. Until then Core's, which is from
+   * when Core started and may be another machine's.
+   */
+  private zone: string;
+  /** The UTC offset of the last time stamp, in minutes: before this run's first, that of the last event stored; null when there is none. */
+  private stampOffset: number | null = null;
   private prefsKey = '';
   private prefsTimer: NodeJS.Timeout | null = null;
   /** Where the pet window last said the pet stands, measured as `petX` is; written by `savePosition` on stop. */
@@ -539,6 +549,7 @@ export class DesktopPetWorld implements World {
   private promptTools = '';
 
   constructor(private readonly opts: DesktopPetWorldOptions) {
+    this.zone = opts.timezone;
     this.cfg = opts.cfg;
     this.sized = { figure: this.cfg.skin.figure ?? COO, scale: this.cfg.window.scale };
     this.cua = new Cua({
@@ -556,7 +567,7 @@ export class DesktopPetWorld implements World {
     });
     this.companion = opts.companion ? new Companion(opts.companion, {
       cfg: this.cfg,
-      timezone: opts.timezone,
+      timezone: () => this.zone,
       language: () => this.appLanguage,
       modelLanguage: () => this.language,
       packs: () => this.packs(),
@@ -875,6 +886,9 @@ export class DesktopPetWorld implements World {
   async start(host: WorldHost): Promise<void> {
     this.host = host;
     this.startCursor = await this.latestCursor() + 1;
+    const recent = await this.storedEvents({ limit: CHAT_PAGE_EVENTS });
+    const told = recent.map((e) => e.meta?.utcOffset).filter((o): o is number => typeof o === 'number').at(-1);
+    this.stampOffset = told ?? (recent.length ? tsOffset(recent.at(-1)!.ts) : null);
     this.log = host.log;
     this.cua.start(host);
     // the words and targets the prompt is rendered with, until the bot is told otherwise
@@ -1027,22 +1041,23 @@ export class DesktopPetWorld implements World {
   }
 
   /**
-   * A message that waited shows where the bot took it in: the steps done before that are recorded
-   * first, then a `delivered` record the history places the message at.
+   * A message that waited shows where and when the bot took it in: the steps done before that are
+   * recorded first, then a `delivered` record the history places and times the message by. One
+   * taken in at once, with nothing after it, needs none.
    */
   onEventsSettled(events: readonly EventEnvelope[], outcome: 'delivered' | 'discarded'): void {
     if (outcome === 'delivered' && events.some((e) => e.senderKey === `${HOLIDAY_TYPE}.newYear2027`)) this.fireworksOffered = true;
-    const cursors = events
-      .filter((e) => this.pendingChat.delete(e.cursor) || (e.cursor < this.startCursor && chatItem(e)?.kind === 'user'))
-      .map((e) => e.cursor);
+    const messages = events.filter((e) => this.pendingChat.delete(e.cursor) || (e.cursor < this.startCursor && chatItem(e)?.kind === 'user'));
+    const cursors = messages.map((e) => e.cursor);
     if (!cursors.length) return;
     void (async () => {
       await this.closeActivity();
       const later = this.host !== null && await this.latestCursor() > Math.max(...cursors);
-      const at = outcome === 'delivered' && later
+      const waited = messages.some((e) => Date.now() - Date.parse(e.ts) >= WAITED_MS);
+      const at = outcome === 'delivered' && (later || waited)
         ? await this.record({ kind: 'delivered', cursors }, `送达了 ${cursors.map((c) => `#${c}`).join('、')}`)
         : null;
-      this.chat.broadcast({ t: 'settled', cursors, outcome, ...(at !== null ? { at } : {}) });
+      this.chat.broadcast({ t: 'settled', cursors, outcome, ...(at ? { at: at.cursor, ts: at.ts } : {}) });
     })();
   }
 
@@ -1451,12 +1466,21 @@ export class DesktopPetWorld implements World {
     }
   }
 
+  /** The system's timezone as the pet page reads it now. */
+  private followZone(zone: string): void {
+    if (zone === this.zone) return;
+    try { new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { return; }
+    this.zone = zone;
+    this.companion?.notices?.rezone();
+  }
+
   private onPage(msg: PageMessage): void {
     switch (msg.t) {
       case 'figure': return this.onFigure(msg);
       case 'hello': {
         const s = msg.screen as { w?: unknown; h?: unknown } | undefined;
         if (s && typeof s.w === 'number' && typeof s.h === 'number') this.screen = { w: s.w, h: s.h };
+        if (typeof msg.timezone === 'string') this.followZone(msg.timezone);
         return;
       }
       case 'arrived':
@@ -1665,7 +1689,7 @@ export class DesktopPetWorld implements World {
   private async tellHoliday(): Promise<void> {
     const host = this.host;
     if (!host) return;
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: this.opts.timezone }).format(new Date());
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: this.zone }).format(new Date());
     const id = (Object.keys(HOLIDAYS) as Array<keyof typeof HOLIDAYS>).find((h) => today.endsWith(HOLIDAYS[h]));
     if (!id) return;
     const senderKey = `${HOLIDAY_TYPE}.${id}`;
@@ -1765,20 +1789,26 @@ export class DesktopPetWorld implements World {
   /**
    * The person's local time an event happened, before its text: `[HH:MM] `, and `[MM-DD <weekday> HH:MM] ` for the
    * first event of a run and the first on a new date, so the bot knows the date without a clock in its prefix.
-   * The weekday is short, in the model-text language (周日, Sun).
+   * The weekday is short, in the model-text language (周日, Sun). A stamp in another UTC offset than the
+   * one before it (the timezone changed, or summer time began or ended), this run's or the last stored
+   * event's, is a full one ending in the offset: `[12-31 周四 09:00 UTC-5] `.
    */
   private stamp(now = new Date()): string {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat(this.t.dateLocale, { timeZone: this.opts.timezone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
+    const parts = Object.fromEntries(new Intl.DateTimeFormat(this.t.dateLocale, { timeZone: this.zone, year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
       .formatToParts(now).map((p) => [p.type, p.value]));
     const day = `${parts.year}-${parts.month}-${parts.day}`;
-    const time = shortTime(this.opts.timezone, now);
-    if (day === this.stampDay) return `[${time}] `;
+    const time = shortTime(this.zone, now);
+    const offset = zoneOffset(this.zone, now);
+    const moved = this.stampOffset !== null && offset !== this.stampOffset;
+    this.stampOffset = offset;
+    if (day === this.stampDay && !moved) return `[${time}] `;
     this.stampDay = day;
-    return `[${parts.month}-${parts.day} ${parts.weekday} ${time}] `;
+    return `[${parts.month}-${parts.day} ${parts.weekday} ${time}${moved ? ` ${offsetName(offset)}` : ''}] `;
   }
 
   /**
-   * Delivers an event to the bot. `meta` carries what the chat page shows of it; the person's
+   * Delivers an event to the bot. `meta` carries what the chat page shows of it, and the person's UTC offset for
+   * the bot's own line on when a batch came; the person's
    * messages stay pending on the page until Core reports them delivered.
    */
   private async push(
@@ -1789,7 +1819,7 @@ export class DesktopPetWorld implements World {
     if (!host) return null;
     this.companion?.onEvent(type);
     try {
-      const e = await host.pushEvent({ type, source: this.id, senderKey, ts: nowIso(this.opts.timezone), text: this.stamp() + text, ...extra }, { trigger });
+      const e = await host.pushEvent({ type, source: this.id, senderKey, ts: nowIso(this.zone), text: this.stamp() + text, ...extra, meta: { ...extra.meta, utcOffset: zoneOffset(this.zone, new Date()) } }, { trigger });
       const item = chatItem(e);
       if (!item) return e;
       const pending = item.kind === 'user' && e.contextDelivery === 'deliver';
@@ -1802,15 +1832,15 @@ export class DesktopPetWorld implements World {
     }
   }
 
-  /** Stores what the pet said or did for the chat page; never delivered to the bot. Resolves to its cursor. */
-  private async record(meta: Record<string, unknown>, text: string, blobs: BlobInput[] = []): Promise<number | null> {
+  /** Stores what the pet said or did for the chat page; never delivered to the bot. Resolves to its event. */
+  private async record(meta: Record<string, unknown>, text: string, blobs: BlobInput[] = []): Promise<EventEnvelope | null> {
     const host = this.host;
     if (!host) return null;
     try {
-      const e = await host.pushEvent({ type: SELF_TYPE, source: this.id, senderKey: SELF_TYPE, ts: nowIso(this.opts.timezone), text, meta, ...(blobs.length ? { blobs } : {}) }, { deliver: false });
+      const e = await host.pushEvent({ type: SELF_TYPE, source: this.id, senderKey: SELF_TYPE, ts: nowIso(this.zone), text, meta, ...(blobs.length ? { blobs } : {}) }, { deliver: false });
       const item = chatItem(e);
       if (item) this.chat.broadcast({ t: 'item', item });
-      return e.cursor;
+      return e;
     } catch (err) {
       this.log?.warn(`对话记录没能保存:${(err as Error).message}`);
       return null;
@@ -2674,7 +2704,7 @@ export class DesktopPetWorld implements World {
     const until = Date.now() + minutes * 60_000;
     this.quiet = { sound, roam, until, base, timer: setTimeout(() => this.endQuiet(), minutes * 60_000) };
     this.syncPrefs();
-    return { text: t.quietUntil(shortTime(this.opts.timezone, new Date(until)), sound, roam) };
+    return { text: t.quietUntil(shortTime(this.zone, new Date(until)), sound, roam) };
   }
 
   private endQuiet(): void {

@@ -33,6 +33,7 @@ export interface ChatFigure { kind: 'figure' | 'dress' | 'failed'; name: Record<
 /** One beat of a `pet_say`: its text and the first expression played in it, by its id and its name in each language. */
 export interface SayBeat { text: string; mood?: Record<string, string> }
 
+/** `ts` is when the item came into the chat: for a message that waited, when the bot took it in. */
 export type ChatItem =
   | { kind: 'user'; cursor: number; ts: string; via: 'chat' | 'bubble' | 'voice'; text: string; images?: WireImage[]; at?: number }
   | { kind: 'answer'; cursor: number; ts: string; askId: string; index?: number; text?: string; dismissed?: true }
@@ -105,8 +106,28 @@ export function chatItem(e: EventEnvelope): ChatItem | null {
   }
 }
 
-/** Messages recorded as withdrawn, where messages that waited were delivered (message cursor → record cursor), and transcripts of recordings (message cursor → text). */
-export interface ChatRefs { withdrawn: number[]; delivered: Array<[number, number]>; transcripts: Array<[number, string]> }
+/** A UTC offset in minutes as Coo's time stamps name it: `UTC+8`, `UTC-5`, `UTC+5:30`. */
+export function offsetName(minutes: number): string {
+  const abs = Math.abs(minutes);
+  return `UTC${minutes < 0 ? '-' : '+'}${Math.floor(abs / 60)}${abs % 60 ? `:${String(abs % 60).padStart(2, '0')}` : ''}`;
+}
+
+/** The UTC offset of `zone` at `at`, in minutes. */
+export function zoneOffset(zone: string, at: Date): number {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? '';
+  const m = /([+-])(\d{2}):?(\d{2})?/.exec(name);
+  return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
+}
+
+/** The UTC offset an ISO time was written with, in minutes; null when it names none. */
+export function tsOffset(ts: string): number | null {
+  const m = /(?:Z|([+-])(\d{2}):(\d{2}))$/.exec(ts);
+  if (!m) return null;
+  return m[1] ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+
+/** Messages recorded as withdrawn, where and when messages that waited were delivered (message cursor → record cursor, record time), and transcripts of recordings (message cursor → text). */
+export interface ChatRefs { withdrawn: number[]; delivered: Array<[number, number, string]>; transcripts: Array<[number, string]> }
 
 /** The `withdrawn` and `delivered` records among `events`. */
 export function chatRefs(events: readonly EventEnvelope[]): ChatRefs {
@@ -115,7 +136,7 @@ export function chatRefs(events: readonly EventEnvelope[]): ChatRefs {
     const m = (e.meta ?? {}) as Meta;
     if (e.type !== SELF_TYPE) continue;
     if (m.kind === 'withdrawn' && typeof m.cursor === 'number') refs.withdrawn.push(m.cursor);
-    if (m.kind === 'delivered' && Array.isArray(m.cursors)) for (const c of m.cursors) if (typeof c === 'number') refs.delivered.push([c, e.cursor]);
+    if (m.kind === 'delivered' && Array.isArray(m.cursors)) for (const c of m.cursors) if (typeof c === 'number') refs.delivered.push([c, e.cursor, e.ts]);
     if (m.kind === 'transcript' && typeof m.cursor === 'number' && typeof m.text === 'string') refs.transcripts.push([m.cursor, m.text]);
   }
   return refs;
@@ -123,13 +144,13 @@ export function chatRefs(events: readonly EventEnvelope[]): ChatRefs {
 
 /**
  * The chat items among `events`, in the order the bot met them: a message that waited stands where
- * its `delivered` record is, with `at` set to that record's cursor. Messages later recorded as
+ * its `delivered` record is, with `at` set to that record's cursor and `ts` to its time. Messages later recorded as
  * withdrawn are left out; a recording later transcribed shows its transcript.
  */
 export function chatHistory(events: readonly EventEnvelope[]): ChatItem[] {
   const refs = chatRefs(events);
   const withdrawn = new Set(refs.withdrawn);
-  const deliveredAt = new Map(refs.delivered);
+  const deliveredAt = new Map(refs.delivered.map(([c, at, ts]) => [c, { at, ts }]));
   const transcripts = new Map(refs.transcripts);
   const waiting = new Map<number, ChatItem[]>();
   const out: ChatItem[] = [];
@@ -140,9 +161,9 @@ export function chatHistory(events: readonly EventEnvelope[]): ChatItem[] {
     if (!found) continue;
     const transcript = transcripts.get(e.cursor);
     const item = found.kind === 'user' && transcript !== undefined ? { ...found, text: transcript } : found;
-    const at = deliveredAt.get(e.cursor);
-    if (at === undefined || item.kind !== 'user') { out.push(item); continue; }
-    waiting.set(at, [...waiting.get(at) ?? [], { ...item, at }]);
+    const delivered = deliveredAt.get(e.cursor);
+    if (delivered === undefined || item.kind !== 'user') { out.push(item); continue; }
+    waiting.set(delivered.at, [...waiting.get(delivered.at) ?? [], { ...item, ...delivered }]);
   }
   return out;
 }

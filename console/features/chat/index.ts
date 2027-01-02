@@ -7,6 +7,9 @@
  * and the person's notes never share a run.
  * Messages the bot has not taken in yet wait above the composer, where they can be sent at once
  * (`interrupt`) or taken back.
+ * Items five minutes apart or more have a time divider between them (time.ts), which also ends a run;
+ * resting the pointer on an item shows its full time beside it. The bot's lines that come while the
+ * person reads further up are marked by a new-messages line and counted on the button to the bottom.
  *
  * Everything shown comes from the World's stream (packages/cortico-world-coopanion/src/chat.ts);
  * the phase line is Core's RunPhase as the World passes it on. The ring in the composer shows while
@@ -36,6 +39,7 @@ import { intro } from '../intro.ts';
 import { requestMode } from '../mode.ts';
 import { contextGauge, contextRing, type ContextGauge, type ContextStatus } from './context.ts';
 import { S, STEP } from './strings.ts';
+import { GAP_MS, clockKey, dividerLabel, fullTime } from './time.ts';
 
 const PET_PAGE = 'world:desktop-pet';
 /** The switch for the context ring, a key of the desktop-pet World's group for what goes with the app. */
@@ -45,11 +49,14 @@ const RING_KEY = 'worlds.desktop-pet.contextRing';
 const CONTEXT_POLL_MS = 5000;
 /** Consecutive step rows, or touch and figure notes, past this many fold into one row. */
 const RUN_FOLD = 3;
+/** How long the pointer rests on an item before its time shows beside it; every item waits this long anew. */
+const TIME_DELAY_MS = 1000;
 
 interface WireImage { ref: string; mime: string; name?: string }
 interface SayBeat { text: string; mood?: Record<string, string> }
 export interface Touch { kind: string; count: number; woke: boolean; crashed: boolean }
-interface Refs { withdrawn?: number[]; delivered?: Array<[number, number]>; transcripts?: Array<[number, string]> }
+interface Refs { withdrawn?: number[]; delivered?: Array<[number, number, string]>; transcripts?: Array<[number, string]> }
+/** `ts` is when the item came into the chat: for a message that waited, when the bot took it in. */
 type ChatItem =
   | { kind: 'user'; cursor: number; ts: string; via: 'chat' | 'bubble' | 'voice'; text: string; images?: WireImage[]; at?: number }
   | { kind: 'answer'; cursor: number; ts: string; askId: string; index?: number; text?: string; dismissed?: true }
@@ -62,6 +69,9 @@ type UserItem = Extract<ChatItem, { kind: 'user' }>;
 /** A step row (`steps` > 0), or a touch or figure note (`steps` 0), with its node's cache key. */
 interface RunRow { key: string; cursor: number; steps: number; node: HTMLElement }
 interface RunPhase { state: 'idle' | 'delivering' | 'model' | 'tools' | 'backoff' | 'handoff'; running: readonly string[]; retryAt?: string }
+
+/** When an item came into the thread: a step row from its first step. */
+const when = (it: ChatItem): number => Date.parse(it.ts) - (it.kind === 'activity' ? it.ms : 0);
 
 const stepLabel = (name: string): string => STEP[name] ?? name;
 const shownSteps = (steps: readonly string[]): string[] => steps.filter((s) => s in STEP);
@@ -125,11 +135,11 @@ async function mount(ctx: PageContext): Promise<void> {
   const discarded = new Set<number>();
   /** Withdrawn messages, where waiting messages were delivered and transcripts of recordings, from the history loaded so far; applied to earlier pages. */
   const withdrawnRefs = new Set<number>();
-  const deliveredRefs = new Map<number, number>();
+  const deliveredRefs = new Map<number, { at: number; ts: string }>();
   const transcriptRefs = new Map<number, string>();
   const takeRefs = (refs: Refs | undefined): void => {
     for (const c of refs?.withdrawn ?? []) withdrawnRefs.add(c);
-    for (const [c, at] of refs?.delivered ?? []) deliveredRefs.set(c, at);
+    for (const [c, at, ts] of refs?.delivered ?? []) deliveredRefs.set(c, { at, ts });
     for (const [c, text] of refs?.transcripts ?? []) transcriptRefs.set(c, text);
   };
   /** What this page sent, by the id it gave, then by cursor: a withdrawn message comes back as typed. */
@@ -176,12 +186,12 @@ async function mount(ctx: PageContext): Promise<void> {
       }
       const id = nextSend++;
       sentById.set(id, { text, images });
+      readAll();
       stream.send(JSON.stringify({ t: 'send', id, text, images: images.map((i) => ({ mime: i.mime, base64: i.base64, name: i.name })) }));
       return true;
     },
   });
-  const jump = ui.button('', { size: 'sm' });
-  labelled(jump, COMMON.jumpBottom, 'arrow-down');
+  const jump = ui.button('', { size: 'sm', onClick: () => jumpDown() });
   jump.classList.add('chat-jump', 'hidden');
   dock.append(jump, queueBox, composer.el);
   view.append(top, scroll, dock);
@@ -217,6 +227,53 @@ async function mount(ctx: PageContext): Promise<void> {
   };
   ctx.lifecycle.interval(() => { if (!doc.hidden) readContext(); }, CONTEXT_POLL_MS);
 
+  // ---- times: dividers between items five minutes apart or more, and an item's full time beside it on hover
+  /** Gives `el` the full time of `ms` to show beside it on hover. */
+  const timed = (el: HTMLElement, ms: number): HTMLElement => {
+    if (Number.isFinite(ms)) el.dataset.time = fullTime(ms);
+    else delete el.dataset.time;
+    return el;
+  };
+  const dividerNode = (cls: string, text: string, ms?: number): HTMLElement => {
+    const el = ui.h('div', cls);
+    // a separator's own content is not read out
+    el.setAttribute('role', 'separator');
+    el.setAttribute('aria-label', text);
+    const label = doc.createElement(ms === undefined ? 'span' : 'time');
+    if (label instanceof HTMLTimeElement) label.dateTime = new Date(ms!).toISOString();
+    label.textContent = text;
+    el.append(label);
+    return el;
+  };
+  // the item the pointer rests on, its time shown or about to be
+  let hovered: HTMLElement | null = null;
+  let hoverTimer = 0;
+  const showTime = (el: HTMLElement): void => {
+    let time = el.querySelector<HTMLElement>(':scope > .chat-time');
+    if (!time) {
+      time = ui.h('span', 'chat-time');
+      time.setAttribute('aria-hidden', 'true');
+      el.append(time);
+    }
+    time.textContent = el.dataset.time ?? '';
+    el.classList.add('show-time');
+  };
+  const hideTime = (): void => {
+    window.clearTimeout(hoverTimer);
+    hovered?.classList.remove('show-time');
+    hovered = null;
+  };
+  thread.addEventListener('pointerover', (e) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-time]');
+    if (el === hovered) return;
+    hideTime();
+    if (!el) return;
+    hovered = el;
+    hoverTimer = window.setTimeout(() => showTime(el), TIME_DELAY_MS);
+  }, { signal: ctx.signal });
+  thread.addEventListener('pointerleave', hideTime, { signal: ctx.signal });
+  ctx.signal.addEventListener('abort', () => window.clearTimeout(hoverTimer), { once: true });
+
   // ---- rendering
   const avatar = (): HTMLElement => {
     const a = ui.h('span', 'chat-avatar');
@@ -229,7 +286,35 @@ async function mount(ctx: PageContext): Promise<void> {
     return a;
   };
 
-  const { near: nearBottom, toEnd: toBottom } = stayBottom(scroll, ctx.signal, { jump });
+  const { near: nearBottom, toEnd: toBottom } = stayBottom(scroll, ctx.signal);
+
+  // ---- new messages: the bot's lines and questions that come while the person reads further up. A
+  // line marks the first of them until the person sends something or answers; the button below
+  // counts the ones they have not scrolled down to and goes to the line
+  let newFrom: number | null = null;
+  let unseen = 0;
+  const newNode = dividerNode('chat-divider new', S.newLine);
+  const paintJump = (): void => {
+    if (nearBottom()) unseen = 0;
+    const text = unseen ? S.newCount(unseen) : COMMON.jumpBottom;
+    if (jump.textContent !== text) labelled(jump, text, 'arrow-down');
+    jump.classList.toggle('hidden', nearBottom());
+  };
+  const jumpDown = (): void => {
+    const line = newNode.isConnected ? newNode.getBoundingClientRect().top - scroll.getBoundingClientRect().top : -1;
+    if (unseen && line > 0) scroll.scrollTop += line - 12;
+    else toBottom();
+    unseen = 0;
+    paintJump();
+  };
+  /** A line or question of the bot's came: new while the person is not at the bottom. One coming after they caught up moves the line to it. */
+  const arrived = (it: ChatItem): void => {
+    if ((it.kind !== 'say' && it.kind !== 'ask') || nearBottom()) return;
+    if (!unseen || newFrom === null) newFrom = it.cursor;
+    unseen++;
+  };
+  const readAll = (): void => { newFrom = null; unseen = 0; };
+  scroll.addEventListener('scroll', paintJump, { signal: ctx.signal });
 
   // whether the last render kept the thread at the bottom; a thumbnail that loads after it grows the thread
   let stuck = false;
@@ -244,7 +329,7 @@ async function mount(ctx: PageContext): Promise<void> {
   };
 
   const userNode = (it: UserItem): HTMLElement => {
-    const el = ui.h('div', 'msg-user');
+    const el = timed(ui.h('div', 'msg-user'), when(it));
     el.append(...(it.images ?? []).map(thumb));
     if (it.text) el.append(ui.h('div', 'bubble', it.text));
     if (it.via === 'voice') el.append(ui.h('span', 'via', S.voice));
@@ -253,7 +338,7 @@ async function mount(ctx: PageContext): Promise<void> {
   };
 
   const askNode = (it: Extract<ChatItem, { kind: 'ask' }>, open: boolean): HTMLElement => {
-    const box = ui.h('div', 'pet-bubble ask');
+    const box = timed(ui.h('div', 'pet-bubble ask'), when(it));
     const question = ui.h('p', 'b-text');
     question.append(linked(it.question));
     box.append(question);
@@ -266,7 +351,7 @@ async function mount(ctx: PageContext): Promise<void> {
       b.append(ui.h('kbd', null, String(i + 1)), ui.h('span', null, label));
       if (answer) b.classList.add(answer.index === i ? 'chosen' : 'dim');
       b.disabled = !open;
-      b.addEventListener('click', () => stream.send(JSON.stringify({ t: 'answer', askId: it.askId, index: i })), { signal: ctx.signal });
+      b.addEventListener('click', () => { readAll(); stream.send(JSON.stringify({ t: 'answer', askId: it.askId, index: i })); }, { signal: ctx.signal });
       opts.append(b);
     });
     if (it.own || answer?.text) {
@@ -306,7 +391,7 @@ async function mount(ctx: PageContext): Promise<void> {
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const v = input.value.trim();
-        if (v && !over()) stream.send(JSON.stringify({ t: 'answer', askId: it.askId, text: v }));
+        if (v && !over()) { readAll(); stream.send(JSON.stringify({ t: 'answer', askId: it.askId, text: v })); }
       }, { signal: ctx.signal });
       opts.append(form);
     }
@@ -333,11 +418,13 @@ async function mount(ctx: PageContext): Promise<void> {
     return li;
   });
 
-  const activityNode = (key: string, steps: readonly string[], meta: string, running: boolean): HTMLElement => {
+  const activityNode = (key: string, steps: readonly string[], meta: string, running: boolean, ms: number): HTMLElement => {
     const ol = ui.h('ol', 'fold-body');
     ol.append(...stepItems(steps));
-    return foldRow(running ? 'chat-activity live' : 'chat-activity', key,
+    const row = foldRow(running ? 'chat-activity live' : 'chat-activity', key,
       [running ? ui.h('span', 'spinner') : ui.h('span', 'chev'), icon(doc, activityIcon(steps)), ui.h('span', null, activityTitle(steps)), ui.h('span', 'meta', meta)], ol);
+    timed(row.querySelector<HTMLElement>(':scope > .fold-head')!, ms);
+    return row;
   };
 
   /**
@@ -379,9 +466,11 @@ async function mount(ctx: PageContext): Promise<void> {
     return row;
   };
 
-  /** The live row in place: its icon, title, meta and steps, so an open row stays open as steps come. */
-  const fillActivity = (row: HTMLElement, steps: readonly string[], meta: string): void => {
-    const [, mark, title, note] = row.querySelector(':scope > .fold-head')!.children;
+  /** The live row in place: its icon, title, meta, time and steps, so an open row stays open as steps come. */
+  const fillActivity = (row: HTMLElement, steps: readonly string[], meta: string, ms: number): void => {
+    const head = row.querySelector<HTMLElement>(':scope > .fold-head')!;
+    timed(head, ms);
+    const [, mark, title, note] = head.children;
     mark.replaceWith(icon(doc, activityIcon(steps)));
     title.textContent = activityTitle(steps);
     note.textContent = meta;
@@ -400,6 +489,9 @@ async function mount(ctx: PageContext): Promise<void> {
   let dotsNode: HTMLElement | null = null;
   let emptyNode: HTMLElement | null = null;
   let tailRow: HTMLElement | null = null;
+  /** When the thread's last item came, for the live row to have a divider of its own five minutes after it or more. */
+  let tailMs: number | null = null;
+  let liveDivider: HTMLElement | null = null;
 
   /** Lays the thread out again: the bot's consecutive lines and steps share one avatar. */
   const render = (): void => {
@@ -460,14 +552,30 @@ async function mount(ctx: PageContext): Promise<void> {
       }
       run = [];
     };
+    // before the first item and between two five minutes apart or more, a time divider; before the
+    // first of the bot's lines the person has not read, the new-messages line. Both end any run and group
+    let lastMs: number | null = null;
+    const mark = (it: ChatItem): void => {
+      const ms = when(it);
+      const gap = Number.isFinite(ms) && (lastMs === null || ms - lastMs >= GAP_MS);
+      if (Number.isFinite(ms)) lastMs = Math.max(lastMs ?? ms, ms);
+      if (!gap && it.cursor !== newFrom) return;
+      flushRun();
+      if (gap) {
+        const label = dividerLabel(ms);
+        toThread(keep(`t:${it.cursor}`, label, () => [dividerNode('chat-divider', label, ms)])[0]);
+      }
+      if (it.cursor === newFrom) toThread(newNode);
+    };
     for (const it of shown) {
       if (it.kind === 'activity') {
         const steps = shownSteps(it.steps);
         if (!steps.length) continue;
+        mark(it);
         if (run.length && !run[0].steps) flushRun();
         const key = `s:${it.cursor}`;
         const meta = S.seconds(Math.max(1, Math.round(it.ms / 1000)));
-        const [node] = keep(key, `${steps.join()}|${meta}`, () => [activityNode(String(it.cursor), steps, meta, false)]);
+        const [node] = keep(key, `${steps.join()}|${meta}`, () => [activityNode(String(it.cursor), steps, meta, false, when(it))]);
         run.push({ key, cursor: it.cursor, steps: steps.length, node });
         continue;
       }
@@ -477,9 +585,10 @@ async function mount(ctx: PageContext): Promise<void> {
         // a figure that did not load was not the person's doing: shown alone, never counted in a run
         // of theirs. A fall goes with the touches around it
         const mine = it.kind === 'touch' || it.figure.kind !== 'failed';
+        mark(it);
         const key = `n:${it.cursor}`;
         const [note] = keep(key, text, () => {
-          const n = ui.h('div', 'chat-note');
+          const n = timed(ui.h('div', 'chat-note'), when(it));
           n.append(icon(doc, it.kind === 'touch' ? 'tap' : mine ? 'shirt' : 'alert'), ui.h('span', null, text));
           return [n];
         });
@@ -488,21 +597,27 @@ async function mount(ctx: PageContext): Promise<void> {
         run.push({ key, cursor: it.cursor, steps: 0, node: note });
         continue;
       }
+      mark(it);
       flushRun();
       if (it.kind === 'user') {
-        const sig = JSON.stringify([it.text, it.images?.map((i) => i.ref), it.via, discarded.has(it.cursor)]);
+        const sig = JSON.stringify([it.ts, it.text, it.images?.map((i) => i.ref), it.via, discarded.has(it.cursor)]);
         toThread(keep(`u:${it.cursor}`, sig, () => [userNode(it)])[0]);
       } else if (it.kind === 'say') {
         toCoo(String(it.cursor), ...keep(`y:${it.cursor}`, '', () => [
           ...it.beats.map((beat) => {
-            const row = ui.h('div', 'sayrow');
+            const row = timed(ui.h('div', 'sayrow'), when(it));
             const said = ui.h('div', 'pet-bubble say');
             said.append(linked(beat.text));
             row.append(said);
             if (beat.mood) row.append(ui.h('span', 'mood', localName(beat.mood)));
             return row;
           }),
-          ...(it.images ?? []).map(thumb),
+          // a picture is wrapped so its time has somewhere to go
+          ...(it.images ?? []).map(thumb).map((img) => {
+            const pic = timed(ui.h('div', 'chat-pic'), when(it));
+            pic.append(img);
+            return pic;
+          }),
         ]));
       } else if (it.kind === 'ask') {
         const key = `q:${it.askId}`;
@@ -522,6 +637,7 @@ async function mount(ctx: PageContext): Promise<void> {
     lastGroup = last ? list[list.length - 1].lastElementChild as HTMLElement : null;
     lastNodes = last?.els ?? [];
     historyEmpty = shown.length === 0;
+    tailMs = lastMs;
     renderTail(stick);
     // a question whose box was rebuilt while its answer was being typed gets the caret back
     if (caret && !focused!.isConnected) {
@@ -538,10 +654,19 @@ async function mount(ctx: PageContext): Promise<void> {
     const current = phase?.state === 'tools' ? shownSteps(phase.running).at(-1) : undefined;
     const meta = liveSteps.length > 1 && current ? stepLabel(current) : '';
     let node: HTMLElement | null = null;
+    // steps that start five minutes or more after the last item get a divider, and a row of their own under it
+    let divider: HTMLElement | null = null;
     if (liveSteps.length) {
-      if (liveNode) fillActivity(liveNode, liveSteps, meta);
-      else liveNode = activityNode('live', liveSteps, meta, true);
+      const started = live!.startedAt;
+      if (liveNode) fillActivity(liveNode, liveSteps, meta, started);
+      else liveNode = activityNode('live', liveSteps, meta, true, started);
       node = liveNode;
+      if (Number.isFinite(started) && (tailMs === null || started - tailMs >= GAP_MS)) {
+        const label = dividerLabel(started);
+        const sig = `${started}|${label}`;
+        if (liveDivider?.dataset.sig !== sig) { liveDivider = dividerNode('chat-divider', label, started); liveDivider.dataset.sig = sig; }
+        divider = liveDivider;
+      }
     } else {
       liveNode = null;
       if (!paused && busy()) {
@@ -551,20 +676,23 @@ async function mount(ctx: PageContext): Promise<void> {
       }
     }
     const after: HTMLElement[] = [];
-    if (node && !lastGroup) {
+    if (divider) after.push(divider);
+    const own = node && (!lastGroup || divider);
+    if (own) {
       tailRow ??= ui.h('div', 'msg-coo');
       if (!tailRow.childElementCount) tailRow.append(avatar(), ui.h('div', 'coo-body'));
-      place(tailRow.lastElementChild!, [node]);
+      place(tailRow.lastElementChild!, [node!]);
       after.push(tailRow);
     } else if (!node && historyEmpty && !live) {
       emptyNode ??= ui.h('div', 'placeholder chat-empty');
       emptyNode.textContent = S.empty(bot);
       after.push(emptyNode);
     }
-    if (lastGroup) place(lastGroup, node ? [...lastNodes, node] : lastNodes);
+    if (lastGroup) place(lastGroup, node && !own ? [...lastNodes, node] : lastNodes);
     place(thread, [...threadNodes, ...after]);
     stuck = stick;
     if (stick) toBottom();
+    paintJump();
   };
 
   /** Closing, the queue keeps its last rows until it has folded. */
@@ -652,9 +780,9 @@ async function mount(ctx: PageContext): Promise<void> {
             const height = scroll.scrollHeight;
             for (const it of (f.items as ChatItem[]) ?? []) {
               if (withdrawnRefs.has(it.cursor)) continue;
-              const at = deliveredRefs.get(it.cursor);
+              const delivered = deliveredRefs.get(it.cursor);
               const text = transcriptRefs.get(it.cursor);
-              addItem(it.kind === 'user' ? { ...it, ...(at !== undefined ? { at } : {}), ...(text !== undefined ? { text } : {}) } : it);
+              addItem(it.kind === 'user' ? { ...it, ...delivered, ...(text !== undefined ? { text } : {}) } : it);
             }
             takeRefs(f.refs as Refs | undefined);
             sortItems();
@@ -668,6 +796,7 @@ async function mount(ctx: PageContext): Promise<void> {
             const it = f.item as ChatItem;
             // the steps that ran live come back as this row: it stays open if the live row was
             if (it.kind === 'activity' && expanded.delete('live')) expanded.add(String(it.cursor));
+            arrived(it);
             addItem(it, f.pending === true); sortItems(); refresh(); return;
           }
           case 'sent': {
@@ -686,7 +815,10 @@ async function mount(ctx: PageContext): Promise<void> {
           case 'settled': {
             for (const c of (f.cursors as number[]) ?? []) {
               const it = items.get(c);
-              if (typeof f.at === 'number') { deliveredRefs.set(c, f.at); if (it?.kind === 'user') it.at = f.at; }
+              if (typeof f.at === 'number' && typeof f.ts === 'string') {
+                deliveredRefs.set(c, { at: f.at, ts: f.ts });
+                if (it?.kind === 'user') { it.at = f.at; it.ts = f.ts; }
+              }
               pending.delete(c);
               sentByCursor.delete(c);
               if (f.outcome === 'discarded') discarded.add(c);
@@ -736,6 +868,13 @@ async function mount(ctx: PageContext): Promise<void> {
       },
     },
   }));
+
+  // past midnight the dividers say yesterday for what was today; in another timezone every shown time is another
+  let shownClock = clockKey(Date.now());
+  ctx.lifecycle.interval(() => {
+    const now = clockKey(Date.now());
+    if (now !== shownClock) { shownClock = now; cache.clear(); render(); }
+  }, 60_000);
 
   syncPhase();
   void get<{ groups?: Array<{ group: { id: string }; values?: Record<string, unknown> }> }>('/api/config', { signal: ctx.signal }).then((d) => {

@@ -105,6 +105,9 @@
 - `POST /api/figures/import/install` answers 409 with `{ conflicts: [id, …] }` when a chosen pack's id is installed or `figures/<id>/` exists, and then changes no file and keeps the staged import. The same request with the same `token` and `replace: [id, …]` naming every conflicting id replaces them. An install without conflicts takes no new field. Once an install passes these checks its token is spent.
 - A dialog's `choices` may leave out `confirm`: its button is then a tick, as on the introduction's language page. The tick and the cross on a pasted picture are the shared icons.
 - `web/hints.js` has `explain(el, heading, text)`: a hint of a heading over a text, whose `[words](https://…)` are links the pointer can reach, in the box of the plain hints. The keyboard's focus shows any hint, and so does a tap on something a tap does nothing else to; `data-tip-focus` is gone. Every hint goes when the page's hash changes.
+- Times the bot is given or asks for are in the timezone of the computer the pet is on, as it is now: the pet page reports it (`hello` has `timezone`), so a change while the app runs counts at once. The first event after the UTC offset changed names the new one, `[12-31 周四 09:00 UTC-5]`, and a daily alarm moves to the same clock time there. The bot's events carry the offset in `meta.utcOffset`, in minutes.
+- `chat` stream: `settled` and `refs.delivered` carry the time a message that waited was taken in, and that message's `ts` in the history is that time. One that waited 5 seconds or more gets a `delivered` record even with nothing after it.
+
 
 ## 0.2.0
 

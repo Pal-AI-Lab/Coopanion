@@ -15,14 +15,17 @@
 .chat-older { align-self: center; }
 
 /* 使用者:右侧浅色气泡,右上角尖;Coo 的气泡与它镜像。所有气泡都带一圈很淡的外阴影 */
-.chatview .msg-user { align-self: flex-end; max-width: 78%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.chatview .msg-user { align-self: flex-end; max-width: min(78%, calc(100% - var(--chat-time-room))); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .chatview .msg-user .bubble { background: var(--bubble-bg); color: var(--bubble-ink); border-radius: 14px 4px 14px 14px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.65; box-shadow: var(--chat-bubble-shadow); }
-.chatview { --chat-bubble-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 3px 10px -4px color-mix(in srgb, var(--ink) 14%, transparent); --chat-coo-bg: #fff; }
+/* --chat-time-room: 悬停时间在气泡旁边占的宽度 */
+.chatview { --chat-time-room: 124px; --chat-bubble-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 3px 10px -4px color-mix(in srgb, var(--ink) 14%, transparent); --chat-coo-bg: #fff; }
 :root[data-color-mode="dark"] .chatview { --chat-coo-bg: var(--sheet-2); }
 .chatview .msg-user .via { font-size: 12px; color: var(--ink-dim); }
 /* beside the message, which keeps its height when its delivery fails */
 .chatview .msg-user { position: relative; }
 .chatview .msg-user .via.bad { position: absolute; right: calc(100% + 8px); bottom: 0; width: max-content; max-width: 120px; text-align: right; color: var(--danger); }
+.chatview .chat-pic { position: relative; max-width: calc(100% - var(--chat-time-room)); }
+.chatview .chat-pic > .chat-thumb { display: block; }
 .chat-thumb { max-width: 220px; max-height: 160px; border-radius: var(--radius-md); border: 1px solid var(--line); object-fit: cover; cursor: zoom-in; }
 
 /* 桌宠:头像 + 一拍一个气泡,左上角尖,其余圆角,白底无描边 */
@@ -30,8 +33,10 @@
 .chat-avatar { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; overflow: hidden; background: var(--sheet-3); margin-top: 1px; font: 600 13px/1 var(--sans); }
 .chat-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .chatview .coo-body { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.chatview .sayrow { display: flex; align-items: flex-end; gap: 8px; min-width: 0; max-width: 100%; }
+.chatview .sayrow { position: relative; display: flex; align-items: flex-end; gap: 8px; min-width: 0; max-width: calc(100% - var(--chat-time-room)); }
 .pet-bubble { position: relative; max-width: min(520px, 100%); padding: 10px 12px; border-radius: 4px 14px 14px 14px; background: var(--chat-coo-bg); color: var(--ink); font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; box-shadow: var(--chat-bubble-shadow); }
+/* 上限写成定值：带百分比的上限不计入一行的内容宽度，长句的那一行会比气泡宽，时间就离开气泡 */
+.chatview .sayrow > .pet-bubble { max-width: 520px; min-width: 0; }
 .pet-bubble.say { width: max-content; white-space: pre-wrap; word-break: break-word; }
 .chatview .sayrow .mood { flex: none; font-size: 12px; color: var(--ink-dim); border: 1px solid var(--line); border-radius: var(--radius-full); padding: 0 8px; margin-bottom: 4px; }
 
@@ -43,7 +48,7 @@
 @keyframes chat-bob { 50% { transform: translateY(-3px); } }
 
 /* 提问:pet.css 的 .b-opt / .b-own */
-.pet-bubble.ask { width: min(340px, 100%); padding-bottom: 12px; }
+.pet-bubble.ask { width: min(340px, 100% - var(--chat-time-room)); padding-bottom: 12px; }
 .pet-bubble .b-text { white-space: pre-wrap; }
 .pet-bubble a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .pet-bubble .b-opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
@@ -64,8 +69,8 @@
 .pet-bubble .b-opt.dim, .pet-bubble .b-own.dim { opacity: .45; }
 
 /* 两句话之间做过的事:一行小字,宽度随内容,展开是缩进的步骤列表 */
-.chat-activity { align-self: flex-start; max-width: 100%; font-size: 13px; color: var(--ink-dim); }
-.chat-activity > .fold-head { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px 2px 4px; border: 0; border-radius: var(--radius-md); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.chat-activity { align-self: flex-start; max-width: calc(100% - var(--chat-time-room)); font-size: 13px; color: var(--ink-dim); }
+.chat-activity > .fold-head { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px 2px 4px; border: 0; border-radius: var(--radius-md); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .chat-activity > .fold-head:hover { background: var(--hover); color: var(--ink-soft); }
 .chat-activity .meta:empty { display: none; }
 .chat-activity ol { margin: 0; padding: 2px 0 2px 20px; list-style: none; font-size: 13px; line-height: 1.65; }
@@ -73,20 +78,38 @@
 .chat-activity .icon, .chatview .chat-note .icon { width: 14px; height: 14px; flex: none; }
 .chat-activity.live > .fold-head { color: var(--ink-soft); }
 /* Coo 连续的多行步骤，或你连续的多条动作，折成一行；展开是左边一条竖线串起的各行 */
+/* 折叠段已经给时间留了位置，段里的行不再各留一份 */
+.chat-run .run-rows > .chat-activity { max-width: 100%; }
 .chat-run .run-rows { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 2px 8px; padding-left: 8px; border-left: 1.5px solid var(--line-2); }
 /* 你的动作(摸头、戳、换装扮、换形象):一行小字，单条和折叠段都居中；折叠段展开后各行在标题下居中，标题不动 */
-.chatview .chat-note { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
+.chatview .chat-note { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
 .chat-aside { align-self: stretch; display: flex; justify-content: center; }
 .chat-aside > .chat-run { display: flex; flex-direction: column; align-items: center; }
+/* 居中的动作右边要放得下时间，左右各留一份 */
+.chat-aside > .chat-note, .chat-aside > .chat-run { max-width: calc(100% - 2 * var(--chat-time-room)); }
 .chat-aside > .chat-run > .run-rows { align-items: center; margin-left: 0; padding-left: 0; border-left: 0; }
 
+
+/* 时间分隔条：相隔五分钟及以上的两条之间，两边各一段短横线；“新消息”同形，用强调色，紧跟在时间下面 */
+.chat-divider { align-self: center; display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 1.5; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chat-divider::before, .chat-divider::after { content: ''; width: 24px; border-top: 1px solid var(--line); }
+.chat-divider.new { color: var(--accent); }
+.chat-divider.new::before, .chat-divider.new::after { border-top-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.chat-divider + .chat-divider.new { margin-top: -10px; }
+/* 悬停一会儿，完整时间出现在这一条旁边，和心情标签里的字在同一条线上：Coo 的在右边，你的在左边；不占位置，也不换行 */
+.chat-time { position: absolute; left: calc(100% + 8px); bottom: 6px; font-size: 11px; line-height: 1.65; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; user-select: none; opacity: 0; transition: opacity var(--motion-base); }
+.show-time > .chat-time { opacity: 1; }
+.chatview .msg-user > .chat-time { left: auto; right: calc(100% + 8px); }
+/* “未送达”已经在气泡左边，时间排在它上面 */
+.chatview .msg-user > .via.bad ~ .chat-time { bottom: 20px; }
+.chatview .chat-note > .chat-time, .chat-activity > .fold-head > .chat-time { bottom: auto; top: 50%; transform: translateY(-50%); }
 
 /* 底部:排队条 + 输入框 */
 .chat-dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 calc(var(--page-gutter) + 10px) 16px; pointer-events: none; background: linear-gradient(to top, var(--paper) 55%, transparent); }
 .chat-dock > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; pointer-events: auto; }
 .chat-dock .prompt-input-host { width: 100%; margin-top: 0; }
-/* 「回到底部」是块级，才按 .chat-dock > * 的左右 auto 外边距居中 */
-.chat-dock > .chat-jump { display: block; margin-bottom: 10px; background: var(--paper); box-shadow: var(--shadow-2); }
+/* 宽度随内容，才按 .chat-dock > * 的左右 auto 外边距居中；箭头和文字排成一行 */
+.chat-dock > .chat-jump { display: flex; width: fit-content; margin-bottom: 10px; background: var(--paper); box-shadow: var(--shadow-2); }
 .chat-queue:empty { display: none; }
 .chat-dock > .chat-queue { max-width: calc(var(--content-width) - 28px); }
 .chat-queue { width: calc(100% - 28px); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--sheet-2); overflow: hidden; }

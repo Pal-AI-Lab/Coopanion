@@ -88,7 +88,8 @@ export interface NoticeSource {
 
 /** What the World gives its `AppNotices`. */
 export interface NoticeOptions {
-  timezone: string;
+  /** The person's timezone, read at each use. */
+  timezone: () => string;
   /** The model-text language, read at each use. */
   language: () => ModelLanguage;
   /** The pet page is connected, so Coo can answer in its bubble. */
@@ -475,9 +476,12 @@ export class AppNotices {
       if (!alarm) throw new Error(`no alarm ${JSON.stringify(args[0])}`);
       this.host?.pushDeferred({ type: NOTICE_EVENTS.alarmCancelled, origin: 'internal', render: () => this.alarms.cancelledText(alarm) }, { trigger: 'debounce' });
     } else if (method !== 'list') throw new Error(`no method ${method}`);
-    return { timezone: this.world.timezone, alarms: this.alarms.list() };
+    return { timezone: this.world.timezone(), alarms: this.alarms.list() };
   }
   tools(): ToolDef[] { return this.alarms.tools(); }
+
+  /** The person's timezone changed. */
+  rezone(): void { this.alarms.rezone(); }
 
   start(host: WorldHost): void {
     this.host = host;

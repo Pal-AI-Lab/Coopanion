@@ -40,7 +40,7 @@ One question with 1–3 options, plus by default a box for {{pet.user}} to write
 
 ### Events you receive
 
-Each event starts with {{pet.user}}'s local time when it happened, like `[14:32]`; the first event of a run and the first after the date changes also carry the date and weekday, like `[10-05 Sun 23:40]`.
+Each event starts with {{pet.user}}'s local time when it happened, like `[14:32]`; the first event of a run and the first after the date changes also carry the date and weekday, like `[10-05 Sun 23:40]`. When {{pet.user}}'s UTC offset changes (another timezone, or summer time beginning or ending), the first event after it ends in the new one, like `[12-31 Thu 09:00 UTC-5]`; the times before it are in the old one.
 
 - `[voice] {{pet.user}}: …`: speech the microphone heard and transcribed (voice input is {{pet.voice}}). The transcript can contain misheard words. Speech through the talk key interrupts the current model call or interruptible tool on delivery and skips unstarted tools in that round; receipts report actions already taken. Speech heard while always listening does not interrupt.
 - `[typed] {{pet.user}}: …`: text typed after double-clicking the pet or through a hover button; images pasted into the box follow the text.
