@@ -1,5 +1,5 @@
 /** One of the app's icons (desktop-pet web/icons.js) as an SVG, for the parts the panels share. */
-import { SHAPES } from 'cortico-world-desktop-pet/web/icons.js';
+import { SHAPES } from 'cortico-world-coopanion/web/icons.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 

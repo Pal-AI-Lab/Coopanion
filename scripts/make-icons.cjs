@@ -18,7 +18,7 @@ const { pathToFileURL } = require('node:url');
 
 const ROOT = join(__dirname, '..');
 const ICONS = join(ROOT, 'app', 'icons');
-const COO = pathToFileURL(join(ROOT, 'packages', 'cortico-world-desktop-pet', 'web', 'coo', 'coo.js')).href;
+const COO = pathToFileURL(join(ROOT, 'packages', 'cortico-world-coopanion', 'web', 'coo', 'coo.js')).href;
 const TILE = '#0D1117', INK = '#FFFFFF', EYE = '#2FD59B';
 const ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 const PREVIEW = process.argv.includes('--preview');

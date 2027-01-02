@@ -4,13 +4,19 @@ import type { en, stepEn } from './strings.ts';
 export const S: Partial<typeof en> = {
   nav: 'Chat',
   title: 'Chat',
-  trace: 'Konsole',
+  trace: 'Erweiterter Modus',
   traceHint: 'Die Seite „Konsole“ im erweiterten Modus: Kontext, Tool-Aufrufe und Rohereignisse',
   placeholder: (bot: string) => `Nachricht an ${bot}…`,
   connecting: 'Verbinde…',
   sendDisconnected: 'Nachricht nicht gesendet. Sende sie erneut, sobald die Verbindung wieder steht.',
   empty: (bot: string) => `Noch nichts zu ${bot} gesagt.`,
-  older: 'Früher',
+  older: 'Frühere Nachrichten',
+  micDenied: 'Das Mikrofon ist gesperrt: Erlaube es Coopanion in den Systemeinstellungen',
+  micFailed: 'Das Mikrofon ließ sich nicht öffnen',
+  heardNothing: 'Nichts verstanden; bitte noch einmal',
+  dictateLost: 'Verbindung unterbrochen, die Aufnahme wurde nicht in Text umgewandelt',
+  newLine: 'Neue Nachrichten',
+  newCount: (n: number) => `${n} ${n === 1 ? 'neue Nachricht' : 'neue Nachrichten'}`,
   voice: 'Stimme',
   idle: 'Im Leerlauf',
   thinking: (bot: string) => `${bot} denkt nach…`,
@@ -21,15 +27,12 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `Etwa ${used} Tokens`,
   contextLimit: (limit: string) => `Bei ${limit} wird das frühere Gespräch aufgeräumt`,
   contextLast: (when: string) => `Zuletzt aufgeräumt: ${when}`,
-  paused: 'Pausiert · Nachrichten kommen nach dem Fortsetzen an',
-  queued: (bot: string) => `In der Warteschlange; ${bot} liest es nach diesem Schritt`,
+  paused: 'Pausiert, Nachrichten kommen nach dem Fortsetzen an',
   queuedPaused: 'Pausiert; wird nach dem Fortsetzen zugestellt',
   sendNow: 'Jetzt senden',
   sendNowHint: (bot: string) => `Unterbrich, was ${bot} gerade tut, und stell es sofort zu`,
-  withdraw: 'Zurückholen',
   withdrawHint: 'Zurück ins Eingabefeld',
   discarded: 'Nicht zugestellt: Die Warteschlange wurde geleert',
-  imageCount: (n: number) => `[${n} ${n === 1 ? 'Bild' : 'Bilder'}]`,
   ownAnswer: 'Eigene Antwort…',
   send: 'Senden',
   computer: 'Bedient den Computer',
@@ -50,8 +53,6 @@ export const S: Partial<typeof en> = {
     }
   },
   figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Du hast ${b} auf ${name} umgestellt` : kind === 'dress' ? `Du hast das Outfit von ${b} geändert` : `${name} konnte nicht angezeigt werden`),
-  /** A figure's failure line with the reason its page gave. */
-  figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };
 
 export const STEP: Partial<typeof stepEn> = {

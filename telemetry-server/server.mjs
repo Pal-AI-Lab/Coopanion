@@ -1,5 +1,5 @@
 /**
- * Receives Coopanion's anonymous usage statistics (core/telemetry.ts, fields in docs/TELEMETRY.md)
+ * Receives Coopanion's anonymous usage statistics (the desktop pet's src/companion/telemetry.ts, fields in docs/TELEMETRY.md)
  * and answers the operator's summary (stats.mjs, in a worker thread). No dependencies: Node's built-in SQLite.
  *
  * - `POST /v1/report`: an install's queued events and its day records. Events are kept once per

@@ -2,9 +2,9 @@
  * The publishing form: an imported pack becomes a new Workshop item, or one of the person's items is updated, its files
  * replaced by a pack's or left as they are. What is filled in can be kept as a draft, which the form takes up again.
  */
-import type { PublishDraft, PublishPack, SavedDraft } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
-import { AGREEMENT_URL, type WorkshopItem, type WorkshopVisibility } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
-import { TAG_GROUPS, TAG_LIMITS, WORKSHOP_TAGS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
+import type { PublishDraft, PublishPack, SavedDraft } from '../../../../packages/cortico-world-coopanion/src/workshop/api.ts';
+import { AGREEMENT_URL, type WorkshopItem, type WorkshopVisibility } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
+import { TAG_GROUPS, TAG_LIMITS, WORKSHOP_TAGS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-coopanion/src/workshop/tags.ts';
 import type { PageContext } from '../../../base/page.ts';
 import { icon } from '../../../base/ui/icons.ts';
 import { normalizeImage } from '../../../base/ui/images.ts';
@@ -12,6 +12,7 @@ import { readFeedback } from '../../../base/ui/problem.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { S as DRESS } from '../strings.ts';
 import { cardBones, nothing, picture, type Kit } from './parts.ts';
+import { named, noted } from '../../../base/ui/punctuation.ts';
 import { S } from './strings.ts';
 
 type Picked = Exclude<TagGroup, 'feature'>;
@@ -104,7 +105,7 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     const item = items.find((i) => i.id === goal.update);
     if (item) update(item); else page.replaceChildren(heading, nothing(kit, S.itemGone));
   }
-  const option = (p: PublishPack) => ({ value: p.id, label: `${p.name} ${p.version} · ${ui.fmt.bytes(p.bytes)}` });
+  const option = (p: PublishPack) => ({ value: p.id, label: noted(`${p.name} ${p.version}`, ui.fmt.bytes(p.bytes)) });
 
   interface Packs {
     options: Array<{ value: string; label: string }>;
@@ -133,7 +134,7 @@ export function publishForm(kit: Kit, goal: PublishGoal, router: PageContext['ro
     const license = ui.input({ value: held?.license ?? pack?.license ?? '', placeholder: S.licenseHint }), licenses = ui.h('datalist');
     licenses.id = 'ws-licenses';
     license.setAttribute('list', licenses.id);
-    licenses.append(...S.licenses.map(({ name, means }) => { const o = ui.h('option'); o.value = name; o.label = `${name} · ${means}`; return o; }));
+    licenses.append(...S.licenses.map(({ name, means }) => { const o = ui.h('option'); o.value = name; o.label = named(name, means); return o; }));
     const visibility = ui.select({ value: held?.visibility ?? item?.visibility ?? 'private', options: VISIBILITIES.map((v) => ({ value: v, label: S.visibilities[v] })) });
     const note = ui.textarea({ value: held?.changeNote ?? '', rows: 2, placeholder: S.changeNoteHint });
 

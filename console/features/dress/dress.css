@@ -2,7 +2,7 @@
 .featureslot-dress{scrollbar-gutter:auto;padding:0}
 .featureslot-dress>.featureintro{width:calc(100% - 2 * (var(--page-gutter) + 10px));margin-bottom:0}
 .dress-mine,.dress-workshop{--world-inset:max(calc(var(--page-gutter) + 10px),calc((100cqw - var(--content-width)) / 2));display:flex;flex:1;flex-direction:column;max-width:none}
-/* 28px wider than the content on both sides, where the page keeps its shelf's arrows (packages/cortico-world-desktop-pet/web/dress.css main) */
+/* 28px wider than the content on both sides, where the page keeps its shelf's arrows (packages/cortico-world-coopanion/web/dress.css main) */
 .companion-dressframe{flex:0 1 clamp(600px,74vh,790px);width:calc(100% + 56px);margin-inline:-28px;min-height:0;border:0;background:transparent}
 .dress-workshop{position:relative;min-height:0;container:console-content/inline-size}
 .dress-workshop .ws-published{padding-top:24px}

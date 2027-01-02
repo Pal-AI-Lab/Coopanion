@@ -2,7 +2,7 @@
  * 「装扮」: two tabs. 我的装扮 is the desktop-pet World's dressing page in a frame (mine.ts); 创意工坊 (workshop/)
  * finds, installs and publishes figures, and is there only when the World says its app lends it a Workshop (the Steam
  * build). The tab, and where one is in the Workshop, are in the address. Saving a look recolours the settings window
- * (core/console-theme.ts writes the deployment's theme.json); while this page is open it reads that record every
+ * (the World's src/companion/theme.ts writes the deployment's colours); while this page is open it reads that record every
  * `THEME_POLL_MS` and applies it when the scheme or mode differs from what the window shows.
  */
 import { invokePanel } from '../../base/api.ts';

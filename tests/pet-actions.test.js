@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createPet, FACES, KIT_EXPRESSIONS, KIT_MOTIONS, STAND } from '../packages/cortico-world-desktop-pet/web/kit/body.js';
-import { cooFigure, defaultSkin, figure } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
-import { createKittenBody } from '../packages/cortico-world-desktop-pet/web/kitten/figure.js';
-import { createSfx } from '../packages/cortico-world-desktop-pet/web/sound.js';
-import { haloRect, readLayout, readTouch, touchGate } from '../packages/cortico-world-desktop-pet/web/body-host.js';
+import { createPet, FACES, KIT_EXPRESSIONS, KIT_MOTIONS, STAND } from '../packages/cortico-world-coopanion/web/kit/body.js';
+import { cooFigure, defaultSkin, figure } from '../packages/cortico-world-coopanion/web/coo/coo.js';
+import { createKittenBody } from '../packages/cortico-world-coopanion/web/kitten/figure.js';
+import { createSfx } from '../packages/cortico-world-coopanion/web/sound.js';
+import { haloRect, readLayout, readTouch, touchGate } from '../packages/cortico-world-coopanion/web/body-host.js';
 
-const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
+const PKG = new URL('../packages/cortico-world-coopanion/', import.meta.url);
 const vocabOf = (pack) => JSON.parse(readFileSync(new URL(`web/${pack}/figure.json`, PKG), 'utf8')).vocab;
 
 /** A pet with no page under it: the elements and the sound only take calls. */

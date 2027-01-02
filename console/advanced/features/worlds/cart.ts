@@ -1,9 +1,10 @@
 /**
- * The cart at the right end of the World page's tabs: the Worlds downloaded since the process started, which wait for
- * its restart. The count sits in a small grey circle right of the icon; pointing at it opens the list, and a click keeps it open until the
- * pointer goes elsewhere and is pressed, or Escape. Each card has the package's icon, its name, its description and
+ * The cart at the right end of the World page's tabs: the Worlds downloaded and not installed yet. The count sits in a
+ * small grey circle right of the icon; pointing at it opens the list, and a click keeps it open until the pointer goes
+ * elsewhere and is pressed, or Escape. Each card has the package's icon, its name, its description and
  * a trash button that removes the download at once (nothing of it runs yet, so there is nothing to confirm).
  */
+import { noted } from '../../../base/ui/punctuation.ts';
 import type { FeatureContext } from '../feature.ts';
 import { icon } from '../../../base/ui/icons.ts';
 import { overflowPopover } from '../../../base/ui/overflow-popover.ts';
@@ -73,7 +74,7 @@ export function pendingCart(
     count.hidden = !items.length;
     button.classList.toggle('has-items', items.length > 0);
     button.setAttribute('aria-label', S.cartLabel(items.length));
-    title.textContent = items.length ? `${S.cartTitle} · ${items.length}` : S.cartTitle;
+    title.textContent = items.length ? noted(S.cartTitle, String(items.length)) : S.cartTitle;
     if (same && list.childElementCount) return;
     // A card that goes with focus in it hands focus on first, to the next card's trash button or the list: a focused
     // element that leaves the page takes focus out of the popup, which closes it.
@@ -87,7 +88,7 @@ export function pendingCart(
     }
     const nodes = items.map(item => { let node = cards.get(item.name); if (!node || node.querySelector('.world-cart-name')!.textContent !== item.label) { node?.remove(); node = card(item); cards.set(item.name, node); } return node; });
     // Cards in place stay put: taking a focused one out of the page, even for a moment, closes the popup.
-    if (!nodes.length) list.replaceChildren(ui.h('p', 'empty-line world-cart-empty', S.cartEmpty));
+    if (!nodes.length) list.replaceChildren(ui.h('p', 'empty-line world-cart-empty', S.cartLabel(0)));
     else {
       list.querySelector('.world-cart-empty')?.remove();
       nodes.forEach((node, i) => { if (list.children[i] !== node) list.insertBefore(node, list.children[i] ?? null); });

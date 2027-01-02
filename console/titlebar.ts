@@ -3,6 +3,7 @@ import { drawIcon } from '../shared/ui/icon.ts';
 import { getThemeStudio } from './base/theme/studio.ts';
 import { readThemeColor } from './base/theme/palette.ts';
 import { S as THEME } from './base/theme/strings.ts';
+import { mountAppMenu } from './features/about.ts';
 import { mountRelease } from './features/release.ts';
 import { L } from './strings.ts';
 import { problemPopover } from './base/ui/problem.ts';
@@ -39,12 +40,14 @@ export function createTitlebar(doc: Document, toggle: HTMLButtonElement, signal:
   };
   const back = button(L.goBack, 'chevron-left', () => win.history.back());
   const forward = button(L.goForward, 'chevron-right', () => win.history.forward());
+  const menu = button(L.menu, 'menu', () => {});
+  mountAppMenu(doc, menu, signal);
   const problem = problemPopover(doc, signal);
   const appearance = button('', 'moon', () => {
     const studio = getThemeStudio();
     studio.setMode(studio.appearance === 'dark' ? 'light' : 'dark', error => { if (error !== null) problem.show(appearance, SCHEMES.saveFailed(error)); });
   });
-  actions.append(back, forward, toggle, appearance);
+  actions.append(back, forward, menu, toggle, appearance);
   const release = doc.createElement('div');
   release.className = 'companion-titlebar-release';
   actions.append(release);

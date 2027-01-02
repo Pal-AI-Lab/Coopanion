@@ -71,7 +71,7 @@
 
 **分组和边框**
 
-- 分隔线只画在两组之间，表格首尾不画。
+- 两组之间画整条线；设置行之间画淡线，两头不到内容区边缘。表格首尾不画线。
 - 普通按钮不加外框和底色，框里不再套框。不用左竖边装饰卡片和输入框；表示归属、层级或当前位置的竖线可以用。
 - 压在图片和桌面上的字和按钮，自带一层底或一圈边，放在最亮、最暗、最花的底上都看得清。
 - 能折叠的地方都用同一个箭头：收起时朝右，展开时朝下。
@@ -96,6 +96,7 @@
 - 同一个东西全软件只用一个名字，同一信息一页只出现一次。
 - 费用、隐私、不能恢复的后果和开关管不到的范围，都要写明。
 - 说明很短的可以放在控件右侧，长的放下方，看页面的具体情况。标题下面尽量不加说明。
+- 页面上不擅自加说明、提示和备注。觉得需要时，先把原文给用户看，同意了再加。
 
 **长度**
 
@@ -106,10 +107,13 @@
 
 - 中文用全角标点，中英文之间空一格，金额用货币符号。
 - 简体中文的引号用“”，繁体中文用「」。能不加引号就不加。
+- 不用“·”。几项数据用逗号或间距隔开，名称和状态之间用冒号，补充内容放进括号。
+- “；”只用在并列的分句或列举的各项之间，两句话用句号分开。
 
 **悬停提示**
 
 - 用来写图标按钮的名字、被截断的全文、不能用的原因、失败的原因。
+- 只有一句话时不带标题；要解释一个名字或状态时，标题写名字，下面写说明。两种用同一个框。
 - 写得短，不写“点击后会……”。全软件一个样式，有最大尺寸，超出就省略。
 
 ### 控件和操作
@@ -152,7 +156,7 @@
 - 持续的失败状态只写几个字，如“无法打开”，原因放在它的悬停提示里。键盘停到上面、触屏点一下也会出现。
 - 先写用户能看懂的一句话，原始错误码和文字跟在后面。退出码用十进制，界面和日志一样。
 - 圆圈图标表示出错，三角图标表示要小心。
-- 同一个意思只画一个图标，设置窗口和桌宠都从 `packages/cortico-world-desktop-pet/web/icons.js` 取。
+- 同一个意思只画一个图标，设置窗口和桌宠都从 `packages/cortico-world-coopanion/web/icons.js` 取。
 - 没有生效的设置显示原来的值；没有保存成功的内容留着，并标明未保存。
 - 状态、预览、示例和数字都来自真实的情况，一处变了处处跟着变；没有内容时不编来填满。
 
@@ -178,7 +182,7 @@ Coo 的身体和形象包不归这三档管。
 
 ### 数值
 
-数值从档位里取，变量定义在 `packages/cortico-world-desktop-pet/web/tokens.css`；`--section-gap`、`--page-gutter`、`--text-detail` 只有设置窗口用，在 `console/styles.css`。没有合适的先换相邻的一档；确实需要例外时，加进 `tests/style-scales.test.ts` 的例外清单；这项测试查间距、字号、圆角、层级和时长。
+数值从档位里取，变量定义在 `packages/cortico-world-coopanion/web/tokens.css`；`--section-gap`、`--page-gutter`、`--text-detail` 只有设置窗口用，在 `console/styles.css`。没有合适的先换相邻的一档；确实需要例外时，加进 `tests/style-scales.test.ts` 的例外清单；这项测试查间距、字号、圆角、层级和时长。
 
 **档位**
 
@@ -203,7 +207,7 @@ Coo 的身体和形象包不归这三档管。
 | 位置 | 数值 |
 |---|---|
 | 标题栏或页签的横线到第一块内容 | 24px |
-| 设置行 | 左边名称宽 120px，上下各 12px |
+| 设置行 | 名称和说明在左，控件靠右边缘，上下各 12px；放不下时控件换到名称下面，开关仍在右边 |
 | 组标题到第一项、字段之间 | 10px |
 | 控件到它的说明 | 6px |
 | 一组的最后一项到分隔线 | 12px |
@@ -230,7 +234,7 @@ Coo 的身体和形象包不归这三档管。
 
 ### 共用的零件
 
-有现成的就用，不另写一份。`web/` 指 `packages/cortico-world-desktop-pet/web/`，设置窗口、桌宠页和装扮页都能用；`shared/ui/` 设置窗口和扩展面板能用；`console/` 只给设置窗口用。`ui.` 开头的，设置窗口的页面和扩展面板都能直接调用。
+有现成的就用，不另写一份。`web/` 指 `packages/cortico-world-coopanion/web/`，设置窗口、桌宠页和装扮页都能用；`shared/ui/` 设置窗口和扩展面板能用；`console/` 只给设置窗口用。`ui.` 开头的，设置窗口的页面和扩展面板都能直接调用。
 
 **滚动和展开**
 
@@ -255,8 +259,9 @@ Coo 的身体和形象包不归这三档管。
 | 一行放不下时逐级让位 | `fitRow`，页签用 `pageTabs` 的 `giveWay` | `console/base/ui/fit-row.ts` |
 | 分段按钮 | `ui.segmented` | `console/base/ui/fields.ts`，样式 `.seg` |
 | 下拉框 | `ui.select`，展开的列表自动换成公用的 | `console/base/ui/fields.ts`、`dropdown.ts` |
-| 设置行和开关 | `settingRow`、`asSwitch` | `shared/ui/setting-row.ts` |
+| 设置行和开关 | `optionRow`、`asSwitch` | `shared/ui/setting-row.ts` |
 | 选日期范围 | `dateRange` | `console/base/ui/date-range.ts` |
+| 选某一天的某个时间 | `dayTime` | `console/base/ui/day-time.ts` |
 | 改名输入框 | `renameIn` | `web/rename.js` |
 | 选颜色 | `colourPicker`，颜色换算用 `colour.js` | `web/colour-picker.js`、`web/colour.js` |
 | 搜索 | `matchesText` | `web/search.js` |
@@ -265,8 +270,9 @@ Coo 的身体和形象包不归这三档管。
 
 | 要做的 | 用哪个 | 位置 |
 |---|---|---|
-| 悬停提示 | 给元素写 `title`，自动换成公用的样式 | `web/hints.js` |
+| 悬停提示 | 一句话写 `title`，标题加说明用 `explain` | `web/hints.js` |
 | 弹层 | 定位 `placeNear`，关闭 `dismissable` | `web/place.js`、`console/base/ui/popover.ts` |
+| 按钮打开的菜单 | `actionMenu` | `console/base/ui/menu.ts` |
 | 对话框 | 确认 `ui.confirm`，其他 `openModal` | `shared/ui/modal.ts` |
 | 看大图 | `openLightbox` | `console/base/ui/lightbox.ts` |
 | 短暂提示 | `ui.toast` | `console/base/ui/overlay.ts` |

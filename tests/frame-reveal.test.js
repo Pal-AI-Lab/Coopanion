@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { petFrame } from '../packages/cortico-world-desktop-pet/src/webui/pet-frame.ts';
+import { petFrame } from '../packages/cortico-world-coopanion/src/webui/pet-frame.ts';
 
 function fixture() {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1:17788/' });

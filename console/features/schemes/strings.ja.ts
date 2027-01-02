@@ -7,7 +7,7 @@ export const S: Partial<typeof en> = {
   colorAria: (label: string) => `${label}の色`,
   shade: '彩度と明度',
   hue: '色相',
-  previewing: '● プレビュー中（未保存）',
+  previewing: 'プレビュー中（未保存）',
   resetPreview: 'プレビューを破棄',
   deleteTitle: (name: string) => `「${name}」を削除しますか？`,
   deleteBody: 'ライトとダークの両方の色が削除されます。元に戻せません。',

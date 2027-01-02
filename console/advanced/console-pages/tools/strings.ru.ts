@@ -7,17 +7,17 @@ const plural = (n: number, one: string, few: string, many: string) => {
 };
 
 export const S: Partial<typeof en> = {
-  ioGroup: (name: string | undefined) => `Инструменты World · ${name}`,
-  groupCore: 'Встроенные действия · core',
-  groupPersona: 'Инструменты памяти / файлов · Персона',
+  ioGroup: (name: string | undefined) => `Инструменты World: ${name}`,
+  groupCore: 'Встроенные действия: core',
+  groupPersona: 'Инструменты памяти / файлов: Персона',
   noDescription: '(нет описания инструмента)',
   paramCount: (n: number) => `${n} ${plural(n, 'параметр', 'параметра', 'параметров')}`,
   paramHeadPath: 'Путь',
   paramHeadType: 'Тип',
   paramHeadConstraint: 'Ограничение',
   paramHeadDesc: 'Описание',
-  required: 'обязательный',
-  optional: 'необязательный',
+  required: 'Обязательный',
+  optional: 'Необязательный',
   noParams: 'Этот инструмент не объявляет параметров',
   copySchema: 'Копировать схему',
   fullSchema: 'Полный JSON Schema',

@@ -2,7 +2,7 @@
  * 横着滚的一排两头的翻页竖条(storefront.css 的 `.sf-edge-arrow`):货架、头图，详情页的标签条和「全部」页的类别条共用。
  */
 import { icon } from '../../../../base/ui/icons.ts';
-import { strip } from 'cortico-world-desktop-pet/web/strip.js';
+import { strip } from 'cortico-world-coopanion/web/strip.js';
 import { S } from './strings.ts';
 
 /** `.extension-strip` 两头渐隐的宽度，px(console/styles.css)。 */

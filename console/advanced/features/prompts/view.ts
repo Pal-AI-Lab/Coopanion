@@ -1,6 +1,8 @@
 /** 可编辑提示词模板的共享视图。统一管理页、core 与 provider 归属页复用同一实现。 */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
+import { listed } from '../../../base/ui/punctuation.ts';
+import { labelled } from '../../../base/ui/sheet.ts';
 import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 
@@ -55,7 +57,7 @@ export interface PromptsView {
 function usedVarNames(template: string): string[] {
   const names: string[] = [];
   const seen = new Set<string>();
-  for (const m of template.matchAll(/\{\{\s*([\w.]+)\s*(?:\|[^}]*)?\}\}/g)) {
+  for (const m of template.matchAll(/\{\{\s*([\w.-]+)\s*(?:\|[^}]*)?\}\}/g)) {
     if (!seen.has(m[1])) { seen.add(m[1]); names.push(m[1]); }
   }
   return names;
@@ -70,9 +72,9 @@ function varWarnings(template: string, vars: readonly PromptVar[]): string[] {
   const used = new Set(usedVarNames(template));
   const out: string[] = [];
   const unknown = [...used].filter((n) => !declared.has(n));
-  if (unknown.length) out.push(S.warnUnknownVars(unknown.map((n) => `{{${n}}}`).join(S.listSep)));
+  if (unknown.length) out.push(S.warnUnknownVars(listed(...unknown.map((n) => `{{${n}}}`))));
   const unused = vars.filter((v) => !used.has(v.name)).map((v) => v.name);
-  if (unused.length) out.push(S.warnUnusedVars(unused.join(S.listSep)));
+  if (unused.length) out.push(S.warnUnusedVars(listed(...unused)));
   return out;
 }
 
@@ -114,7 +116,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
   deps.lifecycle.own(
     deps.addLeaveGuard(() => {
       const names = [...dirty.entries()].filter(([, changed]) => changed).map(([name]) => name);
-      return names.length ? S.leaveUnsavedNamed(names.join(S.listSep)) : null;
+      return names.length ? S.leaveUnsavedNamed(listed(...names)) : null;
     }),
   );
 
@@ -142,7 +144,8 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
     const state = ui.msgline(resetResults.get(doc.key) ?? loadedText());
     resetResults.delete(doc.key);
     state.className += ' prompt-state';
-    const warn = ui.msgline('');
+    const say = (unsaved: boolean, otherwise = loadedText()): void => labelled(state, unsaved ? COMMON.unsaved : otherwise, unsaved ? 'pencil' : null);
+    const warn = ui.msgline(''); warn.classList.add('prompt-warn');
     warn.className += ' prompt-warn inline-status';
     const area = ui.textarea({
       value: doc.content,
@@ -151,7 +154,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       onInput: () => {
         const changed = area.value !== doc.content;
         dirty.set(doc.title, changed);
-        state.textContent = changed ? COMMON.unsaved : loadedText();
+        say(changed);
         refreshWarn();
       },
       onCommit: () => void save(),
@@ -162,15 +165,15 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
 
     function refreshWarn(): void {
       const msgs = varWarnings(area.value, doc.vars ?? []);
-      warn.textContent = msgs.join(S.warnSep);
+      warn.textContent = msgs.join('\n');
     }
 
     async function save(): Promise<void> {
       const off = ui.disable(saveBtn, area);
-      state.textContent = COMMON.saving;
+      labelled(state, COMMON.saving);
       try {
         const out = await savePrompt(ui, doc, area.value, revision, deps.signal);
-        if (!out) { state.textContent = COMMON.unsaved; return; }
+        if (!out) { say(true); return; }
         doc.content = area.value;
         revision = out.revision;
         restored = false;
@@ -180,11 +183,11 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
           resetBtn.hidden = false;
         }
         dirty.set(doc.title, false);
-        state.textContent = S.afterReload;
+        labelled(state, S.afterReload);
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        state.textContent = area.value !== doc.content ? COMMON.unsaved : loadedText();
+        say(area.value !== doc.content);
         problem(saveBtn, S.saveFailed(errText(err)));
       } finally {
         off.dispose();
@@ -200,7 +203,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       });
       if (!yes) return;
       const off = ui.disable(saveBtn, resetBtn, area);
-      state.textContent = S.resetting;
+      labelled(state, S.resetting);
       try {
         if (!restored) {
           const out = await post<{ error?: string; result?: string }>('/api/prompts/reset', { key: doc.key }, { signal: deps.signal });
@@ -215,7 +218,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       } catch (err) {
         if (isAbort(err)) return;
         deps.onError(err);
-        state.textContent = area.value !== doc.content ? COMMON.unsaved : restored ? S.resetDone : loadedText();
+        say(area.value !== doc.content, restored ? S.resetDone : undefined);
         problem(resetBtn, (restored ? S.resetUnread : S.resetFailed)(errText(err)));
       } finally {
         off.dispose();
@@ -229,7 +232,7 @@ export function createPromptsView(deps: PromptsViewDeps): PromptsView {
       sheet.body.appendChild(renderVarPanel(ui, doc.vars, (name) => {
         insertAtCursor(area, `{{${name}}}`);
         dirty.set(doc.title, true);
-        state.textContent = COMMON.unsaved;
+        say(true);
         refreshWarn();
       }));
     }

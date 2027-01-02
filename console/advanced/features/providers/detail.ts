@@ -1,3 +1,4 @@
+import { joined } from '../../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { connectionTest } from '../../../base/ui/connection-test.ts';
 import { actionProblem } from '../../../base/ui/problem.ts';
@@ -7,6 +8,7 @@ import { get, post } from '../../../base/api.ts';
 import { Lifecycle } from '../../../base/lifecycle.ts';
 import { configField, nameField, type ConfigGroup } from '../config/view.ts';
 import { validateProviderName } from '../../lib/providers/name.ts';
+import { leavesOrigin, originOf } from '../../lib/providers/origin.ts';
 import { connectionPath, type Detail, type Editing, type ListedModel, type Module } from './types.ts';
 import { pricingEditor } from './pricing.ts';
 import { measureReflow } from '../../../base/motion.ts';
@@ -38,7 +40,7 @@ type Check = () => { el: HTMLElement; message: string } | null;
 type Spec = NonNullable<Detail['entry']['spec']>;
 export const sameEntry = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a save would write; `raw` only carries field text and never reaches the server. */
-export const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue });
+export const snapshot = (editing: Editing) => JSON.stringify({ name: editing.name, entry: editing.entry, secretValue: editing.secretValue, moveSecret: editing.moveSecret });
 /** Numbers the model inputs' suggestion lists, whose ids must be unique in the document. */
 let modelLists = 0;
 /** The type field's value for a ChatGPT plan, which is Coo Pet Provider's module at the plan's base URL. */
@@ -76,6 +78,11 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   let panelHost: ReturnType<NonNullable<FeatureContext['consolePageHost']>> | null = null;
   /** The model field's way of showing a spec a module panel changed. */
   let syncSpec: (() => void) | null = null;
+  /** The address the stored key belongs to; null when no key is in the endpoint's file. */
+  const keyAddress = saved ? (saved.secretConfigured === 'file' ? saved.entry.baseUrl : null) : editing.copyFrom?.keyAddress ?? null;
+  const keyMoves = () => keyAddress !== null && leavesOrigin(keyAddress, editing.entry.baseUrl);
+  /** The key field's way of following the address. */
+  let syncKey: (() => void) | null = null;
   /** The cost field's way of showing the module's price of the model and address the form now holds. */
   let refreshPrices: (() => void) | null = null;
   /** The module's own prices for what the form holds, read again when the model or the address changes. */
@@ -129,7 +136,8 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   const keyOwner = () => (!saved && editing.copyFrom && editing.entry.secret && !editing.secretValue ? editing.copyFrom.name : identity);
   const prefix = `providers.${identity}.`;
   /** The probe, the model list and the module's panels run on what the form holds, key included, before anything is saved. */
-  const draftBody = () => ({ entry: editing.entry, ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
+  const keyBody = () => ({ ...(editing.secretValue ? { secretValue: editing.secretValue } : {}), ...(editing.moveSecret ? { moveSecret: true } : {}) });
+  const draftBody = () => ({ entry: editing.entry, ...keyBody() });
   /** The module's groups with the entries this connection has: a ChatGPT plan is signed in where the others take an address and a key. */
   const groupsOf = (module: Module, schema: Parameters<typeof layoutOf>[1]) => layoutOf(module, schema)
     .map(group => ({ ...group, items: group.items.filter(item => inEditor(editing.entry, item)) })).filter(group => group.items.length);
@@ -270,14 +278,27 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   function frameworkField(body: HTMLElement, box: HTMLElement, name: ConnectionField, module: Module, spec: Spec, framework: Schema) {
     switch (name) {
       case 'baseUrl':
-        field(body, 'baseUrl', S.url, editing.entry.baseUrl, value => { editing.entry.baseUrl = value; pricesChanged(); defaultsChanged(); }, value => {
+        field(body, 'baseUrl', S.url, editing.entry.baseUrl, value => {
+          // the choice to send the stored key was made for the origin the form held then
+          if (originOf(value) !== originOf(editing.entry.baseUrl)) delete editing.moveSecret;
+          editing.entry.baseUrl = value; syncKey?.(); pricesChanged(); defaultsChanged();
+        }, value => {
           try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? null : S.required; } catch { return S.required; }
         });
         return;
       case 'key': {
-        const key = field(body, 'key', S.key, editing.secretValue, value => { editing.secretValue = value; }, undefined, 'password');
+        const key = field(body, 'key', S.key, editing.secretValue, value => { editing.secretValue = value; syncKey?.(); }, value => !value && keyMoves() && !editing.moveSecret ? S.required : null, 'password');
+        const keep = ui.checkbox(S.keepKey, { checked: editing.moveSecret, onChange: on => { if (on) editing.moveSecret = true; else delete editing.moveSecret; syncKey?.(); errors.get('key')?.(); change(); } });
+        const moved = ui.h('div', 'connection-key-moved'); moved.append(ui.h('p', 'tdesc', S.keyMoved), keep.el); body.append(moved);
         const kept = saved ? saved.secretConfigured !== 'none' : editing.copyFrom?.keyed;
-        key.placeholder = kept ? '••••••••' : S.keyEmpty;
+        syncKey = () => {
+          const moves = keyMoves();
+          moved.hidden = !moves || !!editing.secretValue;
+          keep.setChecked(editing.moveSecret === true);
+          if (!moves) key.setAttribute('aria-invalid', 'false');
+          key.placeholder = kept && (!moves || editing.moveSecret) ? '••••••••' : S.keyEmpty;
+        };
+        syncKey();
         return;
       }
       case 'secret':
@@ -348,11 +369,11 @@ export async function mountDetail(options: Options): Promise<DetailController> {
   /** The probe sends one request with what the form holds; an address, when the form has one, and a model must be there first. */
   async function test(button: HTMLButtonElement) {
     const model = form.querySelector<HTMLInputElement>('.connection-model-row input');
-    const failed = errors.get('baseUrl')?.() ?? (model && !model.value.trim() ? { el: model, message: S.required } : null);
+    const failed = errors.get('baseUrl')?.() ?? errors.get('key')?.() ?? (model && !model.value.trim() ? { el: model, message: S.required } : null);
     if (failed) { const fold = failed.el.closest('details'); if (fold) fold.open = true; failed.el.focus(); problem(failed.el, failed.message); return; }
     await tested.run(button, async () => {
       const result = await post<{ ok: boolean; status: number | null; elapsedMs: number; model?: string; error?: string; hint?: string }>(connectionPath(keyOwner()) + '/test', draftBody(), opts);
-      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.ok ? null : failedTest(result, isChatGPT(editing.entry.kind, editing.entry.baseUrl) ? cooText(LANGUAGE).chatgpt.signedOut : undefined), detail: [`HTTP ${result.status ?? '—'}`, result.model].filter(Boolean).join(' · ') };
+      return { ok: result.ok, ms: Math.round(result.elapsedMs), why: result.ok ? null : failedTest(result, isChatGPT(editing.entry.kind, editing.entry.baseUrl) ? cooText(LANGUAGE).chatgpt.signedOut : undefined), detail: joined(`HTTP ${result.status ?? '—'}`, result.model) };
     });
   }
   /** Each group by its type and id: after a type change the old groups leave and the new ones come in, as the lists do. */
@@ -369,7 +390,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     if (gen !== rendering || lifecycle.disposed) return;
     defaultPrices = prices;
     const reflow = animate ? measureReflow(form, '.connection-step', stepKey) : null;
-    disposePanels(); unsetChoices.clear(); syncSpec = null; syncImages = null; refreshPrices = null; contextInput = windowNote = outputNote = null;
+    disposePanels(); unsetChoices.clear(); syncKey = null; syncSpec = null; syncImages = null; refreshPrices = null; contextInput = windowNote = outputNote = null;
     errors.clear(); form.replaceChildren();
     const identityCard = ui.sheet({ title: S.basic }); identityCard.el.classList.add('connection-identity'); form.append(identityCard.el);
     const basic = identityCard.body;
@@ -480,7 +501,7 @@ export async function mountDetail(options: Options): Promise<DetailController> {
     // the source of a copy only gives it its key; a typed key, or a source without one, needs none
     const keySource = () => (editing.copyFrom && editing.copyFrom.keyed !== false && !editing.secretValue ? { copyFrom: { name: editing.copyFrom.name, revision: editing.copyFrom.revision } } : {});
     // goes on when the editor is left meanwhile, so what the server saved does not stay a draft here
-    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editedEntry(editing.entry), expectedRevision: editing.revision, ...keySource(), ...(editing.secretValue ? { secretValue: editing.secretValue } : {}) });
+    const send = () => post<Detail>(saved ? connectionPath(saved.name) + '/save' : '/api/providers', { name: editing.name, entry: editedEntry(editing.entry), expectedRevision: editing.revision, ...keySource(), ...keyBody() });
     try {
       let result: Detail, sent = structuredClone(editing);
       try { result = await send(); } catch (error) {

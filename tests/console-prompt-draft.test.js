@@ -95,3 +95,45 @@ describe('composer scrolling', () => {
     expect(textarea.dataset.more).toBe('above');
   });
 });
+
+describe('voice input', () => {
+  const voiced = () => {
+    const calls = [], sent = [];
+    const page = new AbortController();
+    pages.push(page);
+    let input;
+    act(() => { input = promptInput(document, page.signal, { images: { max: 8 }, onSubmit: (text) => { sent.push(text); }, voice: { start: () => calls.push('start'), finish: (send) => calls.push(send), cancel: () => calls.push('cancel') } }); });
+    document.body.append(input.el);
+    return { input, textarea: input.el.querySelector('textarea'), calls, sent, submit: () => act(async () => input.sendButton.click()) };
+  };
+
+  it('the send button records while the box is empty and sends once it is not', async () => {
+    const { input, textarea, calls, sent, submit } = voiced();
+    await submit();
+    expect(calls).toEqual(['start']);
+    await type(textarea, 'hi');
+    await submit();
+    expect(calls).toEqual(['start']);
+    expect(sent).toEqual(['hi']);
+    expect(input.voiceButton).not.toBeNull();
+    expect(open().input.voiceButton).toBeNull();
+  });
+
+  it('while recording one button keeps the text, the other sends it, and Escape drops it', async () => {
+    const { input, textarea, calls, sent, submit } = voiced();
+    await act(async () => input.setVoice('recording'));
+    await act(async () => input.voiceButton.click());
+    await submit();
+    await act(async () => { input.voiceButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(calls).toEqual([false, true, 'cancel']);
+
+    await act(async () => input.setVoice('idle'));
+    await act(async () => input.dictated('look at', false));
+    await act(async () => input.dictated('this', false));
+    expect(textarea.value).toBe('look at this');
+    // the text comes in the same turn as the end of the recording
+    await act(async () => { input.setVoice('working'); });
+    await act(async () => { input.setVoice('idle'); input.dictated('now', true); });
+    expect(sent).toEqual(['look at this now']);
+  });
+});

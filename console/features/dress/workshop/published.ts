@@ -3,8 +3,8 @@
  * cards, the newest first. A draft being uploaded shows how far it is, or why it failed, on its card; what Steam asks for
  * after an upload stands over the cards.
  */
-import type { PublishPack, SavedDraft } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
-import type { WorkshopItem } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
+import type { PublishPack, SavedDraft } from '../../../../packages/cortico-world-coopanion/src/workshop/api.ts';
+import type { WorkshopItem } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
 import { fold } from '../../../base/motion.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
@@ -13,6 +13,7 @@ import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { Listing } from './index.ts';
 import type { PublishGoal } from './publish.ts';
 import { cardBones, tile, type Kit } from './parts.ts';
+import { joined, named } from '../../../base/ui/punctuation.ts';
 import { S } from './strings.ts';
 
 /** `publish` opens the form. */
@@ -45,7 +46,7 @@ export function published(kit: Kit, el: HTMLElement, publish: (goal: PublishGoal
     button.type = 'button';
     button.append(icon(doc, name));
     button.title = label;
-    button.setAttribute('aria-label', `${label} · ${title}`);
+    button.setAttribute('aria-label', named(label, title));
     button.addEventListener('click', () => go(button), { signal });
     return button;
   };
@@ -92,7 +93,7 @@ export function published(kit: Kit, el: HTMLElement, publish: (goal: PublishGoal
   }
 
   function itemCard(item: WorkshopItem): HTMLElement {
-    const note = `${S.visibilities[item.visibility]} · ${S.subscribers(ui.fmt.count(item.subscribers))}`;
+    const note = joined(S.visibilities[item.visibility], S.subscribers(ui.fmt.count(item.subscribers)));
     const card = tile(kit, item, note, () => kit.open(item.id));
     card.append(round('pencil', S.update, item.title, () => publish({ update: item.id }), 'ws-corner'));
     return card;

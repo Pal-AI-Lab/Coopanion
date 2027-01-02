@@ -25,7 +25,8 @@
     "llm"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "cortico": ">=0.3.0"
   },
   "main": "./src/index.ts",
   "cortico": {

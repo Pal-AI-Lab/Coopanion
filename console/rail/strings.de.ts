@@ -20,8 +20,8 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Schritte zum Herunterfahren ausgeführt; Zustand nicht geprüft',
   resultDefault: 'Schritte zum Herunterfahren ausgeführt.',
   noReceipt: (msg: string) =>
-    `Kein Ergebnis des Herunterfahrens erhalten (${msg}); der Prozess ist möglicherweise beendet.`,
-  docTitle: (name: string) => `Einstellungen · ${name}`,
+    `Kein Ergebnis des Herunterfahrens erhalten (${msg}). Der Prozess ist möglicherweise beendet.`,
+  docTitle: (name: string) => `Einstellungen: ${name}`,
   renameTitle: 'Umbenennen',
   renameFailed: (msg: string) => `Anzeigename nicht gespeichert: ${msg}`,
   // avatar.ts

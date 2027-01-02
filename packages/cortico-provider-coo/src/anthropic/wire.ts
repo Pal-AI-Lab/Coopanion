@@ -115,7 +115,7 @@ export interface ClaudeInput {
 }
 
 /** The whole context as Claude `system` text and `messages`. */
-export function claudeInput(request: Request, options: GenerateOptions, opts: { media?: CompatMediaOptions; keepThinking?: () => boolean; replayThinking?: boolean } = {}): ClaudeInput {
+export function claudeInput(request: Request, options: GenerateOptions, opts: { media?: CompatMediaOptions; replayThinking?: boolean } = {}): ClaudeInput {
   const model = request.model ?? options.nativeSpec?.model ?? '';
   const system = request.instructions ? [request.instructions] : [];
   type Turn = { role: 'user' | 'assistant'; blocks: ContentBlockParam[]; results: ToolResultParam[]; group?: string };
@@ -166,7 +166,6 @@ export function claudeInput(request: Request, options: GenerateOptions, opts: { 
       const sealed = typeof item.encrypted_content === 'string' ? item.encrypted_content : '';
       // With thinking off the API takes no thinking blocks back, so none are sent.
       if (!sealed || opts.replayThinking === false || !sameOrigin(entry, options, model)) continue;
-      if (!entry.context.head && opts.keepThinking?.() === false) continue;
       turn.blocks.push(sealed.startsWith(REDACTED_PREFIX)
         ? { type: 'redacted_thinking', data: sealed.slice(REDACTED_PREFIX.length) }
         : { type: 'thinking', thinking: itemText(item as any), signature: sealed });
@@ -262,7 +261,7 @@ export interface ClaudeBody {
  * breakpoint follows the conversation's last block, so each request reads the prefix the previous
  * one wrote. Sampling parameters are not sent: current models reject non-default values.
  */
-export function claudeRequest(request: Request, options: GenerateOptions, opts: { media?: CompatMediaOptions; keepThinking?: () => boolean } = {}): ClaudeBody {
+export function claudeRequest(request: Request, options: GenerateOptions, opts: { media?: CompatMediaOptions } = {}): ClaudeBody {
   const spec = requestSpec(request, options);
   const { thinking, effort, betas } = thinkingParams(spec);
   const { system, messages } = claudeInput(request, options, { ...opts, replayThinking: thinking?.type === 'adaptive' });

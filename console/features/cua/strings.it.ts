@@ -9,7 +9,7 @@ export const S: Partial<typeof en> = {
   levels: { 'ask-each-turn': 'Ogni turno', 'ask-before-acting': 'Prima di agire', 'ask-once': 'Una volta', 'never-ask': 'Mai' },
   levelHints: {
     'ask-each-turn': 'Chiede a ogni turno prima di guardare lo schermo o usare mouse e tastiera per la prima volta.',
-    'ask-before-acting': 'Per guardare non chiede; chiede a ogni turno prima di usare mouse e tastiera per la prima volta.',
+    'ask-before-acting': 'Per guardare non chiede. Chiede a ogni turno prima di usare mouse e tastiera per la prima volta.',
     'ask-once': 'Per guardare non chiede; chiede una volta prima di agire, poi non più finché vale il sì.',
     'never-ask': 'Non chiede mai.',
   },
@@ -18,8 +18,6 @@ export const S: Partial<typeof en> = {
   grantBad: (min: number, max: number) => `Inserisci un numero intero da ${min} a ${max}`,
   more: 'Altre impostazioni sono nella scheda Configurazione della pagina Animaletto da desktop, in modalità avanzata. Le funzioni aggiunte da altre estensioni World non dipendono da queste impostazioni; impostale nella pagina di ogni World.',
   saveFailed: (why: string) => `Non salvato: ${why}`,
-  enabledLabel: 'Usare il computer',
-  controlLabel: 'Mouse e tastiera',
   riskTitle: 'Lasciare che Coo usi questo computer?',
   riskLead: 'Una volta attivato, Coo osserverà il tuo schermo e userà mouse e tastiera. ',
   riskDanger: 'Può essere molto pericoloso',

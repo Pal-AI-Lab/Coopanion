@@ -149,13 +149,13 @@ it('each selector writes each property in one place', () => {
   expect(pages.flatMap((files) => writtenTwice(files.flatMap((file) => rulesOf(readFileSync(file, 'utf8'), file))))).toEqual([]);
 });
 
-const PET = 'packages/cortico-world-desktop-pet';
-/** The settings window's sheets in the order scripts/stage.ts loads them, each after what it imports. */
+const PET = 'packages/cortico-world-coopanion';
+/** The settings window's sheets in the order scripts/console-page.ts loads them, each after what it imports. */
 function inOrder(file: string): string[] {
   const imports = [...readFileSync(file, 'utf8').matchAll(/@import "(\.[^"]+\.css)"/g)].map((m) => posix.join(posix.dirname(file), m[1]!));
   return [...imports.flatMap(inOrder), file];
 }
-const loaded = [...readFileSync('scripts/stage.ts', 'utf8').match(/\.\.\.(\['styles\.css'[^\]]*\])/)![1]!.matchAll(/'([^']+)'/g)].flatMap((m) => inOrder(`console/${m[1]}`));
+const loaded = [...readFileSync('scripts/console-page.ts', 'utf8').match(/\.\.\.(\['styles\.css'[^\]]*\])/)![1]!.matchAll(/'([^']+)'/g)].flatMap((m) => inOrder(`console/${m[1]}`));
 
 it('a rule for a narrow window comes after the general one', () => {
   expect(loaded).toContain('console/companion.css');

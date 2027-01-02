@@ -59,9 +59,14 @@ export function calendarDay(day: string, year = true): string {
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB'];
 
 export const consoleFormat: WebUiFormat = {
-  /** **满 10000 才转 k**（9999 仍是 9999，不是 10.0k） */
+  /** 不到 10000 原样写，再往上用 k、M、B；单位按舍入后的数选，不会出现 1000.0k。 */
   count(n) {
-    return n == null ? '—' : n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n);
+    if (n == null) return '—';
+    if (n < 10000) return String(n);
+    const k = (n / 1000).toFixed(1);
+    if (Number(k) < 1000) return k + 'k';
+    const m = Math.round(n / 10_000) / 100;
+    return m < 1000 ? m + 'M' : Math.round(n / 10_000_000) / 100 + 'B';
   },
 
   /** `1.2 MB`，1024 进制；null 给空串（不是 `—`） */

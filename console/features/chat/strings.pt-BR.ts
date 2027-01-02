@@ -1,35 +1,39 @@
 import type { Touch } from './index.ts';
 import type { en, stepEn } from './strings.ts';
+import { lower } from './lower.ts';
 
 export const S: Partial<typeof en> = {
   nav: 'Chat',
   title: 'Chat',
-  trace: 'Console',
+  trace: 'Modo avançado',
   traceHint: 'A página Console do modo avançado: contexto, chamadas de ferramentas e eventos brutos',
   placeholder: (bot: string) => `Mensagem para ${bot}…`,
   connecting: 'Conectando…',
   sendDisconnected: 'Mensagem não enviada. Envie de novo quando a conexão voltar.',
   empty: (bot: string) => `Nada foi dito para ${bot} ainda.`,
-  older: 'Anteriores',
+  older: 'Mensagens anteriores',
+  micDenied: 'O microfone está bloqueado: permita o Coopanion nas configurações do sistema',
+  micFailed: 'Não foi possível abrir o microfone',
+  heardNothing: 'Não deu para entender; repita',
+  dictateLost: 'A conexão caiu e a gravação não foi convertida em texto',
+  newLine: 'Novas mensagens',
+  newCount: (n: number) => `${n} ${n === 1 ? 'nova mensagem' : 'novas mensagens'}`,
   voice: 'Voz',
   idle: 'Livre',
   thinking: (bot: string) => `${bot} está pensando…`,
-  doing: (what: string) => `Agora: ${what}`,
+  doing: (what: string) => `Agora: ${lower(what)}`,
   retry: (at: string) => `O modelo não respondeu; nova tentativa às ${at}`,
   handoff: 'Organizando a conversa anterior',
   contextUsed: (used: string, limit: string) => `Cerca de ${used} / ${limit} tokens`,
   contextTokens: (used: string) => `Cerca de ${used} tokens`,
   contextLimit: (limit: string) => `Ao chegar a ${limit}, a conversa anterior é organizada`,
   contextLast: (when: string) => `Organizada pela última vez: ${when}`,
-  paused: 'Em pausa · as mensagens chegam ao retomar',
-  queued: (bot: string) => `Na fila; ${bot} lê depois desta etapa`,
+  paused: 'Em pausa, as mensagens chegam ao retomar',
   queuedPaused: 'Em pausa; entregue ao retomar',
   sendNow: 'Enviar agora',
   sendNowHint: (bot: string) => `Interromper o que ${bot} está fazendo e entregar agora`,
-  withdraw: 'Retirar',
   withdrawHint: 'De volta para a caixa de texto',
   discarded: 'Não entregue: a fila foi esvaziada',
-  imageCount: (n: number) => `[${n} ${n === 1 ? 'imagem' : 'imagens'}]`,
   ownAnswer: 'Sua própria resposta…',
   send: 'Enviar',
   computer: 'Usando o computador',
@@ -50,12 +54,10 @@ export const S: Partial<typeof en> = {
     }
   },
   figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Você mudou ${b} para ${name}` : kind === 'dress' ? `Você trocou a roupa de ${b}` : `Falha ao exibir ${name}`),
-  /** A figure's failure line with the reason its page gave. */
-  figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };
 
 export const STEP: Partial<typeof stepEn> = {
-  pet_cua_screenshot: 'Captura de tela', pet_cua_click: 'Clicar', pet_cua_move: 'Mover o mouse', pet_cua_drag: 'Arrastar', pet_cua_mouse_down: 'Pressionar o botão do mouse', pet_cua_mouse_up: 'Soltar o botão do mouse', pet_cua_scroll: 'Rolar', pet_cua_type: 'Digitar',
-  pet_cua_key: 'Pressionar teclas', pet_cua_windows: 'Listar janelas', pet_cua_focus: 'Trocar de janela', pet_cua_wait: 'Esperar',
-  pet_move_to: 'Andar', pet_act: 'Se mexer', pet_set: 'Ajustar as configurações', pet_quiet: 'Fazer silêncio', pet_see_self: 'Conferir a aparência',
+  pet_cua_screenshot: 'Capturando a tela', pet_cua_click: 'Clicando', pet_cua_move: 'Movendo o mouse', pet_cua_drag: 'Arrastando', pet_cua_mouse_down: 'Pressionando o botão do mouse', pet_cua_mouse_up: 'Soltando o botão do mouse', pet_cua_scroll: 'Rolando', pet_cua_type: 'Digitando',
+  pet_cua_key: 'Pressionando teclas', pet_cua_windows: 'Listando janelas', pet_cua_focus: 'Trocando de janela', pet_cua_wait: 'Esperando',
+  pet_move_to: 'Andando', pet_act: 'Mexendo-se', pet_set: 'Ajustando as configurações', pet_quiet: 'Fazendo silêncio', pet_see_self: 'Conferindo a aparência',
 };

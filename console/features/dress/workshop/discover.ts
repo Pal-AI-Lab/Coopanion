@@ -1,11 +1,12 @@
 /** 发现: shelves the World works out from the Workshop's numbers (src/workshop/shelves.ts), nothing picked by hand. */
-import type { ShelfKind, WorkshopShelf } from '../../../../packages/cortico-world-desktop-pet/src/workshop/shelves.ts';
-import type { WorkshopItem } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
+import type { ShelfKind, WorkshopShelf } from '../../../../packages/cortico-world-coopanion/src/workshop/shelves.ts';
+import type { WorkshopItem } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
 import { shelfOf } from '../../../advanced/features/extensions/storefront/shelf.ts';
 import { keepScroll } from '../../../base/places.ts';
 import { readFeedback } from '../../../base/ui/problem.ts';
 import type { Listing } from './index.ts';
 import { cardBones, day, itemCard, itemRow, nothing, type Kit } from './parts.ts';
+import { joined } from '../../../base/ui/punctuation.ts';
 import { S } from './strings.ts';
 
 const RANKED_ROWS = 3;
@@ -19,7 +20,7 @@ export function discover(kit: Kit, el: HTMLElement): Listing {
 
   /** The first shelf's cards are the large ones, with their authors. */
   function card(kind: ShelfKind, item: WorkshopItem): HTMLElement {
-    if (kind === 'trend') return itemCard(kit, item, [item.author.name, S.subscribers(ui.fmt.count(item.subscribers))].filter(Boolean).join(' · '));
+    if (kind === 'trend') return itemCard(kit, item, joined(item.author.name, S.subscribers(ui.fmt.count(item.subscribers))));
     return itemCard(kit, item, kind === 'new' ? day(item.created, true) : kind === 'updated' ? day(item.updated, true) : undefined);
   }
   function shelf({ kind, tag, items, more: next }: WorkshopShelf): HTMLElement {

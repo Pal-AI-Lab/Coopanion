@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: 'Einstellungen', marketTab: 'Erweiterungsmarkt',
+  settingsTab: 'Einstellungen', marketTab: 'Weitere Anbietertypen',
   pageTitle: 'Modellanbieter', navLabel: 'Modellanbieter', navGroup: 'Core', create: 'Neue Anbieterkarte', newName: 'Unbenannter Anbieter',
   empty: 'Noch keine Modellanbieter', emptyHint: 'Füge einen Modellanbieter hinzu, damit Coo antworten kann.',
   activate: 'Als aktuellen Anbieter festlegen', active: 'Aktuelles Modell', missing: 'Aktueller Modellanbieter fehlt: ',
@@ -13,8 +13,10 @@ export const S: Partial<typeof en> = {
   restartPending: "Die Anbietertypen haben sich geändert; starte den Prozess neu, um sie zu übernehmen.",
   test: 'Verbindung testen',
   keyEmpty: 'API Key eingeben', fetchModels: 'Modellliste abrufen', noModels: 'Der Dienst hat keine Modelle geliefert.',
+  keyMoved: "Schema, Host oder Port der Adresse haben sich geändert; der gespeicherte Schlüssel wird nicht dorthin gesendet. Gib ihn erneut ein oder wähle „Gespeicherten Schlüssel verwenden“.",
+  keepKey: 'Gespeicherten Schlüssel verwenden',
   reasoning: 'Denkaufwand', temperature: 'Temperatur', maxTokens: 'Max. Ausgabe-Tokens', context: 'Kontextlimit', tier: 'Servicestufe', images: 'Bilder akzeptieren', yes: 'Ja', no: 'Nein',
-  catalogNoWindow: 'Die Modellliste nennt kein Kontextfenster für dieses Modell; trage es laut Dokumentation des Anbieters ein.',
+  catalogNoWindow: 'Die Modellliste nennt kein Kontextfenster für dieses Modell. Trage es laut Dokumentation des Anbieters ein.',
   catalogMaxOutput: (tokens: number) => `Die Modellliste nennt eine maximale Ausgabe von ${tokens} Tokens.`,
   secret: 'Umgebungsvariable für Zugangsdaten',
   changedElsewhere: 'Dieser Anbieter wurde anderswo geändert', overwrite: "Seine Konfiguration hat sich geändert, nachdem du mit der Bearbeitung begonnen hast. Klicke auf Bestätigen, um sie durch deine Änderungen zu ersetzen, oder auf Abbrechen, um vorerst nicht zu speichern.",
@@ -23,7 +25,7 @@ export const S: Partial<typeof en> = {
   chooseModule: 'Wähle einen Anbietertyp', invalidNumber: 'Gib eine Zahl im erlaubten Bereich ein.',
   contextAboveOutput: 'Das Kontextlimit muss größer als die max. Ausgabe-Tokens sein.',
   required: 'Pflichtfeld.', jsonObject: 'Gib ein gültiges JSON-Objekt ein.', jsonArray: 'Gib ein gültiges JSON-Array ein.',
-  unsaved: 'Als Entwurf behalten; wird beim Speichern geschrieben.',
+  unsaved: 'Als Entwurf behalten. Wird beim Speichern geschrieben.',
   deleteConfirm: 'Diesen Anbieter und alle Dateien in seinem Verzeichnis löschen?', referenced: 'Dieser Anbieter wird von diesen Bots verwendet und kann nicht gelöscht werden: ',
   pricingTitle: 'Preise',
   rateCached: 'Cache-Treffer / Mio. Tokens',

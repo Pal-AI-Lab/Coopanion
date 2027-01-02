@@ -21,7 +21,7 @@ export const S: Partial<typeof en> = {
   resultDefault: 'シャットダウン手順を実行しました。',
   noReceipt: (msg: string) =>
     `シャットダウンの結果を受信できませんでした（${msg}）。プロセスは既に終了している可能性があります。`,
-  docTitle: (name: string) => `設定 · ${name}`,
+  docTitle: (name: string) => `設定：${name}`,
   renameTitle: '名前を変更',
   renameFailed: (msg: string) => `表示名を保存できませんでした：${msg}`,
   // avatar.ts

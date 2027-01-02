@@ -23,6 +23,7 @@ async function mount(entries, active) {
   const ready = (entry) => entry.secret ? true : signedIn;
   const reply = (path, body) => {
     const own = entries[active];
+    if (path === '/api/webui/manifest') return { providers: [{ id: 'llm:coo' }] };
     if (path === '/api/status') return { modelConnection: { name: active, ready: ready(own), model: own.spec.model, module: own.kind, moduleTitle: 'Coo', baseUrl: own.baseUrl } };
     if (path === '/api/providers') return { providers: Object.entries(entries).map(([name, e]) => ({ name, module: e.kind, model: e.spec.model, baseUrl: e.baseUrl, readiness: { state: ready(e) ? 'ready' : 'runtime-unavailable' } })) };
     if (path.includes(`/panels/${SIGN_IN_PANEL}/`)) { if (path.endsWith('/signOut')) signedIn = false; if (path.endsWith('/signIn')) waiting = true; return { url: 'https://auth.example', phase: waiting ? 'waiting' : 'idle', signedIn, name: 'Ann', email: 'ann@example.com' }; }

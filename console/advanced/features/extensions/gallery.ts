@@ -5,7 +5,7 @@
  */
 import { openLightbox, roundButton, type LightboxImage } from '../../../base/ui/lightbox.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
-import { strip } from 'cortico-world-desktop-pet/web/strip.js';
+import { strip } from 'cortico-world-coopanion/web/strip.js';
 import { S } from './strings.ts';
 
 const MARKDOWN_IMAGE = /!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)/g;

@@ -56,6 +56,21 @@ async function mount() {
   const open = async (n) => { card(n).click(); await sleep(); };
   return { root, card, field, type, button, open };
 }
+it('a read of the list that answers after a newer one is not shown', async () => {
+  const p = await mount();
+  let release; const read = globalThis.fetch;
+  // the periodic read is held back with the list as it was; the save below reads the list again
+  vi.stubGlobal('fetch', async (path, init) => {
+    const answer = await read(path, init);
+    if (path === '/api/providers' && init.method === 'GET' && !release) await new Promise((done) => { release = done; });
+    return answer;
+  });
+  await vi.waitFor(() => expect(release).toBeDefined(), { timeout: 8000 });
+  p.type(S.model, 'newer'); p.button(COMMON.save).click();
+  await wait(() => expect(store.get('a').rev).toBe(2)); await sleep();
+  release(); await sleep();
+  expect(p.card('a').textContent).toContain('newer');
+}, 15000);
 it('an edit takes back a test result, and one still running is not shown', async () => {
   const p = await mount(); p.button(S.test).click();
   await wait(() => expect(p.root.querySelector('.connection-test').textContent).toContain('200'));

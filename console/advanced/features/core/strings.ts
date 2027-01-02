@@ -51,7 +51,7 @@ const zh = {
   copyEntry: '复制这一条',
 
   // sessions.ts
-  sessionsDesc: '本次进程内各会话的 token 用量与缓存命中，重启后从零计数；已结束的临时会话只保留最近 8 个。跨重启的统计见“用量与成本”。',
+  sessionsDesc: '本次进程内各会话的 token 用量与缓存命中，重启后从零计数。已结束的临时会话只保留最近 8 个。跨重启的统计见“用量与成本”。',
   sesHeadStatus: '状态',
   sesHeadCalls: '调用',
   sesHeadInput: '输入 token',
@@ -75,8 +75,8 @@ export const en: typeof zh = {
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: 'Sessions',
   sectionEvents: 'Events',
-  chipDelivered: 'delivered ',
-  chipRoundsPre: 'this batch ',
+  chipDelivered: 'Delivered ',
+  chipRoundsPre: 'This batch ',
   chipRoundsPost: ' rounds',
   subConfig: 'Config',
   configEmpty: 'Core has no tunable settings.',
@@ -113,8 +113,8 @@ export const en: typeof zh = {
   sesHeadOutput: 'Output tokens',
   sesHeadMsgs: 'Messages',
   noSessions: 'No sessions yet',
-  running: 'not ended',
-  ended: 'ended',
+  running: 'Not ended',
+  ended: 'Ended',
 };
 
 export const S = pick({

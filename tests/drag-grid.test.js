@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { setMotionChoice } from '../packages/cortico-world-desktop-pet/web/motion-level.js';
-import { motionTiming } from '../packages/cortico-world-desktop-pet/web/motion-frames.js';
-import { dragGrid } from '../packages/cortico-world-desktop-pet/web/drag-grid.js';
+import { setMotionChoice } from '../packages/cortico-world-coopanion/web/motion-level.js';
+import { motionTiming } from '../packages/cortico-world-coopanion/web/motion-frames.js';
+import { dragGrid } from '../packages/cortico-world-coopanion/web/drag-grid.js';
 
 /**
  * The dressing page's favourites in a window at `level`: tiles of 80×90px, 8px apart, three to a line, laid out by their

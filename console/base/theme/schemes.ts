@@ -3,7 +3,7 @@
  * 与 Core 存下的 theme.json 同一形状；token 的标签在 registry.ts。
  */
 
-import { parseHex } from 'cortico-world-desktop-pet/web/colour.js';
+import { parseHex } from 'cortico-world-coopanion/web/colour.js';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 

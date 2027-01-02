@@ -4,13 +4,19 @@ import type { en, stepEn } from './strings.ts';
 export const S: Partial<typeof en> = {
   nav: '對話',
   title: '對話',
-  trace: '控制台',
+  trace: '進階模式',
   traceHint: '進階模式的「控制台」頁：上下文、工具呼叫與原始事件',
   placeholder: (bot: string) => `給 ${bot} 傳訊息…`,
   connecting: '正在連線…',
   sendDisconnected: '訊息未傳送。連線恢復後請再次傳送。',
   empty: (bot: string) => `還沒有和 ${bot} 說過話。`,
   older: '更早的對話',
+  micDenied: '無法使用麥克風，請在系統設定裡允許 Coopanion 使用',
+  micFailed: '麥克風打不開',
+  heardNothing: '沒有聽清，請再說一次',
+  dictateLost: '連線中斷，錄音沒有轉成文字',
+  newLine: '新訊息',
+  newCount: (n: number) => `${n} 則新訊息`,
   voice: '語音',
   idle: '閒置',
   thinking: (bot: string) => `${bot} 正在思考…`,
@@ -21,15 +27,12 @@ export const S: Partial<typeof en> = {
   contextTokens: (used: string) => `約 ${used} token`,
   contextLimit: (limit: string) => `達到 ${limit} 時整理之前的對話`,
   contextLast: (when: string) => `上次整理：${when}`,
-  paused: '已暫停 · 訊息在繼續後送達',
-  queued: (bot: string) => `排隊中，${bot} 完成目前步驟後查看`,
+  paused: '已暫停，訊息在繼續後送達',
   queuedPaused: '已暫停，繼續後送達',
   sendNow: '立即傳送',
   sendNowHint: (bot: string) => `打斷 ${bot} 正在做的這一步，馬上送達`,
-  withdraw: '收回',
   withdrawHint: '退回輸入框',
   discarded: '沒有送達：排隊的訊息被清空了',
-  imageCount: (n: number) => `[${n} 張圖]`,
   ownAnswer: '自行回答…',
   send: '傳送',
   computer: '操作電腦',
@@ -50,8 +53,6 @@ export const S: Partial<typeof en> = {
     }
   },
   figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `你將 ${b} 更換為「${name}」` : kind === 'dress' ? `你為 ${b} 更換了裝扮` : `「${name}」顯示失敗`),
-  /** A figure's failure line with the reason its page gave. */
-  figureWhy: (line: string, reason: string): string => `${line}：${reason}`,
 };
 
 export const STEP: Partial<typeof stepEn> = {

@@ -1,5 +1,5 @@
 /** A long text on a package's or a Workshop item's page: folded at a fixed height (storefront.css `.extension-page-fold`), with a switch under it when there is more. */
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { resize } from '../../../base/motion.ts';
 import { S } from './strings.ts';

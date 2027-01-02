@@ -2,7 +2,7 @@
  * The 气泡 section's sample: Coo's bubbles without the figure, drawn, placed and handled as the pet page does
  * (pet.css `.bubble`, `.heard`, `.status`; pet-app.js `place`, `placeLines`, `stepDialog`, `stepLines`; ui.js `tailAt`)
  * in the settings window's colors, Coo's tail pointing down to where its head would be. 播放示例 and the clock sit
- * under the frame; the frame has one height for every size and language, the bubbles centred in it.
+ * beside the frame; the frame has one height for every size and language, the bubbles centred in it.
  * At rest it shows a line of yours and Coo's reply; 「播放示例」 plays one exchange: your line, what Coo is doing,
  * then the reply typed and held line by line, each bubble leaving when its hold runs out. As on the pet, a click
  * closes a bubble (Coo's whole reply, or your line) and the pointer on Coo's line holds it once it is written.
@@ -11,7 +11,7 @@
  * holds are read when the sample plays.
  */
 
-import { balancedWidth, clamp, ICONS, tailAt, tailLine } from 'cortico-world-desktop-pet/web/ui.js';
+import { balancedWidth, clamp, ICONS, tailAt, tailLine } from 'cortico-world-coopanion/web/ui.js';
 import { motionLevel } from '../../base/motion.ts';
 import { icon } from '../../base/ui/icons.ts';
 import { S } from './strings.ts';

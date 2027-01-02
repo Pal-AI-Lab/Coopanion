@@ -1,5 +1,5 @@
 /** The bot's avatar at the rail's foot: GET `/api/avatar` shows it, a click picks an image, crops it to a square and POSTs it as PNG. */
-import { valueSlider } from 'cortico-world-desktop-pet/web/scale-slider.js';
+import { valueSlider } from 'cortico-world-coopanion/web/scale-slider.js';
 import { errText, isAbort } from '../../shared/ui/errors.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { actionProblem } from '../base/ui/problem.ts';

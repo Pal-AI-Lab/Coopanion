@@ -1,12 +1,12 @@
 /**
  * Serves the settings window's page in a browser, beside the operator's own Coopanion:
  *
- * 1. A Core of this checkout on port 17790, with its own deployment home in the system temp
+ * 1. A Core of this checkout on port 17980, with its own deployment home in the system temp
  *    directory (`coopanion-console-test/`, seeded as a new install on the first run and kept
- *    after that), telemetry off, no pet window, and figures that show in Claude's browser pane
- *    too (plain-figure-frame.ts).
+ *    after that), telemetry off, the desktop pet's process beside it without its window, and figures that show in
+ *    Claude's browser pane too (plain-figure-frame.ts).
  * 2. `build/console` under `/coopanion/` on port 17791, every other request (HTTP and WebSocket)
- *    forwarded to that Core with the Core's origin, as app/main.cjs `serveWindow` does for the
+ *    forwarded to that Core with the Core's origin, as `serveWindow` of the pet package's host/settings-window.cjs does for the
  *    settings window; the page gets the deployment's language as settings-preload.cjs gives it,
  *    or the one in its `?lang=` query.
  *
@@ -31,7 +31,7 @@ const option = (name: string): string | undefined => {
 };
 const DATA = resolve(option('--data') ?? join(tmpdir(), 'coopanion-console-test'));
 const HOME = join(DATA, 'home');
-const CORE_PORT = Number(option('--port') ?? 17790);
+const CORE_PORT = Number(option('--port') ?? 17980);
 const PAGE_PORT = CORE_PORT + 1;
 const CORE_ORIGIN = `http://127.0.0.1:${CORE_PORT}`;
 const WINDOW_DIR = join(ROOT, 'build', 'console');
@@ -52,17 +52,18 @@ seed(HOME, 'zh');
 const config = JSON.parse(readFileSync(configFile, 'utf8'));
 if (fresh) {
   config.web = { ...config.web, port: CORE_PORT };
-  config.companion = { ...config.companion, telemetry: false };
+  config.worlds['desktop-pet'].telemetry = false;
   writeFileSync(configFile, JSON.stringify(config, null, 2) + '\n');
 }
 const language: string = config.language ?? 'zh';
 
 mkdirSync(join(DATA, 'extensions'), { recursive: true });
-const core = spawn(process.execPath, ['--import', 'tsx', '--import', pathToFileURL(join(ROOT, 'scripts', 'plain-figure-frame.ts')).href, join(ROOT, 'core', 'boot.ts')], {
+const child = (...args: string[]) => spawn(process.execPath, ['--import', 'tsx', '--import', pathToFileURL(join(ROOT, 'scripts', 'plain-figure-frame.ts')).href, join(ROOT, 'core', 'boot.ts'), ...args], {
   cwd: ROOT,
-  stdio: 'inherit',
+  stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
   env: {
     ...process.env,
+    CORTICO_SUPERVISED: '1',
     CORTICO_HOME: HOME,
     CORTICO_EXTENSIONS_DIR: join(DATA, 'extensions'),
     // the pet window command exits at once, so no second pet appears
@@ -71,8 +72,13 @@ const core = spawn(process.execPath, ['--import', 'tsx', '--import', pathToFileU
     COOPANION_SYSTEM_LANGUAGE: language,
   },
 });
-core.on('exit', (code) => { console.error(`Core exited (${code})`); process.exit(code ?? 1); });
-const stop = () => { core.kill(); process.exit(0); };
+const core = child(), pet = child('--pet');
+core.on('message', (msg: { type?: string; port?: number; token?: string | null }) => {
+  if (msg.type === 'cortico:started') pet.send({ type: 'companion:core', core: { url: `http://127.0.0.1:${msg.port}`, token: msg.token ?? null } });
+});
+for (const [name, one] of [['Core', core], ['The pet', pet]] as const) one.on('exit', (code) => { console.error(`${name} exited (${code})`); process.exit(code ?? 1); });
+// each stops by itself once the channel to it closes
+const stop = () => process.exit(0);
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
 process.on('disconnect', stop);

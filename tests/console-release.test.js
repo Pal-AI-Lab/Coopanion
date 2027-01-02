@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mountRelease } from '../console/features/release.ts';
 import { S } from '../console/features/strings.ts';
 
-/** The preload's bridge in a build that updates itself (app/settings-preload.cjs), driven by the test. */
+/** The preload's bridge in a build that updates itself (the pet package's host/settings-preload.cjs), driven by the test. */
 function updater(first) {
   const listeners = new Set();
   window.coopanionUpdate = {

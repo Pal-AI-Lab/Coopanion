@@ -34,7 +34,8 @@ async function exercise(mode: 'clean' | 'hung' | 'console' | 'installing' | 'ins
       }
       if (msg.type === 'test:exit') process.exit(0);
     });
-    process.send({ type: 'companion:ready', port: 1, dataDir: process.cwd() });
+    process.send({ type: 'cortico:ready', dataDir: process.cwd() });
+    process.send({ type: 'cortico:started', port: 1, token: null });
   `);
   writeFileSync(join(root, 'drive.cjs'), `
     const { once } = require('node:events');

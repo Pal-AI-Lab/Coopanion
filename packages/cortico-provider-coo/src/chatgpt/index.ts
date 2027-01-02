@@ -96,7 +96,6 @@ export function chatgptPlan(service: ChatGPTService = CHATGPT_SERVICE, stateRoot
           baseUrl: service.api,
           log: host.log,
           media,
-          keepThinking: host.keepThinking,
           reasoningReplay: 'encrypted',
         }, { effort: (model) => effortOf(CHATGPT, site, model) }, account, host.log), { media, contextOverflow: isContextOverflow, log: host.log }),
         handlesRefusedAttachments: true,

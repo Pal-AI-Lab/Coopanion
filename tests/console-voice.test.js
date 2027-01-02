@@ -3,12 +3,12 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
-import { DESKTOP_PET_DEFAULTS } from '../packages/cortico-world-desktop-pet/src/config.ts';
-import { DesktopPetWorld } from '../packages/cortico-world-desktop-pet/src/world.ts';
-import { petText } from '../packages/cortico-world-desktop-pet/src/i18n/index.ts';
-import bundle from '../packages/cortico-world-desktop-pet/src/webui/client.ts';
-import { FakeHost } from '../packages/cortico-world-desktop-pet/tests/helpers/fake-host.ts';
-import { FakePage } from '../packages/cortico-world-desktop-pet/tests/helpers/page.ts';
+import { DESKTOP_PET_DEFAULTS } from '../packages/cortico-world-coopanion/src/config.ts';
+import { DesktopPetWorld } from '../packages/cortico-world-coopanion/src/world.ts';
+import { petText } from '../packages/cortico-world-coopanion/src/i18n/index.ts';
+import bundle from '../packages/cortico-world-coopanion/src/webui/client.ts';
+import { FakeHost } from '../packages/cortico-world-coopanion/tests/helpers/fake-host.ts';
+import { FakePage } from '../packages/cortico-world-coopanion/tests/helpers/page.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 
 // Node environment with a window of its own: under the jsdom environment Vite rewrites the World's
@@ -69,7 +69,7 @@ async function mount({ engine = 'funasr', on = false, apiUrl = '', mode = 'alway
   const stop = [...root.querySelectorAll('button')].find((b) => b.textContent === t.stop);
   const enabled = root.querySelector('input[role="switch"]');
   /** The row a name stands on, by its text. */
-  const row = (name) => [...root.querySelectorAll('.setting-row')].find((r) => r.querySelector('.setting-label').textContent === name);
+  const row = (name) => [...root.querySelectorAll('.option-row')].find((r) => r.querySelector('.option-name').textContent === name);
   return { start, stop, enabled, row, t, Event: window.Event };
 }
 
@@ -105,9 +105,9 @@ it('offers both 启动 and 停止 when the recognition service failed, and only 
   expect(world.voiceState().serviceEnabled).toBe(false);
 });
 
-it('says beside the switch that the microphone stays open only while it does', async () => {
+it('says under the switch that the microphone stays open only while it does', async () => {
   const { row, t, page } = await mountWithPage({ on: true, mode: 'toggle' });
-  const words = () => row(t.voiceLabel).querySelector('.pet-side').textContent;
+  const words = () => row(t.enable).querySelector('.pet-side').textContent;
   const mic = async (state, shown) => {
     page.send({ t: 'mic', state });
     await vi.waitFor(() => expect(world.voiceState().mic.state).toBe(state));

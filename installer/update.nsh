@@ -58,7 +58,7 @@ Function IdentifyInstallation
   ${If} $0 == $INSTDIR
   ${OrIf} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
   ${OrIf} ${FileExists} "$INSTDIR\${UNINSTALL_FILENAME}"
-  ${OrIf} ${FileExists} "$INSTDIR\resources\app\core\companion.ts"
+  ${OrIf} ${FileExists} "$INSTDIR\resources\app\core\boot.ts"
   ${OrIf} ${FileExists} "$INSTDIR\data\home\companion\deployment.json"
     StrCpy $ownsPreviousFiles 1
   ${EndIf}

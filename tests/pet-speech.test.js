@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_LAG, VOICE_GAP, VoiceClock } from '../packages/cortico-world-desktop-pet/web/speech.js';
+import { MAX_LAG, VOICE_GAP, VoiceClock } from '../packages/cortico-world-coopanion/web/speech.js';
 
 describe('speech', () => {
   it('keeps the silence after a pause mark when the voice is behind the text', () => {

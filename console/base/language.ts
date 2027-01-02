@@ -1,5 +1,5 @@
 /**
- * The settings window's language. The Electron preload (app/settings-preload.cjs) writes the app
+ * The settings window's language. The Electron preload (the pet package's host/settings-preload.cjs) writes the app
  * language to `cortico.console.language` in localStorage before the page loads; without it (a
  * plain browser) the browser's language is used. Strings are picked when a module loads, so a
  * change of language reloads the window. Every request and WebSocket handshake carries it back.
@@ -87,4 +87,9 @@ export function languageHeaders(): Record<string, string> {
 /** A WebSocket path with the language attached (the handshake cannot carry headers). */
 export function withLanguage(path: string): string {
   return `${path}${path.includes('?') ? '&' : '?'}${LANGUAGE_QUERY}=${LANGUAGE}`;
+}
+
+/** The name to show for something declared with one label and, optionally, one per language. */
+export function labelOf(declared: { label?: string; labels?: Partial<Record<Language, string>> }): string | undefined {
+  return declared.labels?.[LANGUAGE] || declared.label;
 }

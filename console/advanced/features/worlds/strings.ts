@@ -21,9 +21,8 @@ const zh = {
   renameGroup: "重命名分组",
   deleteGroup: "删除分组（扩展保留）",
   pendingNote: "以上扩展状态需重启进程后生效",
-  cartLabel: (n: number) => n ? `等待重启的 World：${n} 个` : "没有等待重启的 World",
-  cartTitle: "已下载，重启后生效",
-  cartEmpty: "从扩展市场下载的 World 会先放在这里，重启进程后才开始运行。",
+  cartLabel: (n: number) => n ? `等待安装的 World：${n} 个` : "没有等待安装的 World",
+  cartTitle: "已下载，等待安装",
   cartRemove: "移除",
   updateAvailable: (from: string, to: string) => `有更新：${from} → ${to}`,
   updatePendingRestart: (from: string, to: string) => `重启进程后生效 ${from} → ${to}`,
@@ -41,7 +40,7 @@ const zh = {
   visibilityTitle: (name: string, visible: boolean) => visible ? `对 Coo 显示“${name}”？` : `对 Coo 隐藏“${name}”？`,
   visibilityBody: (visible: boolean): string => visible
     ? "显示后，Coo 可以使用这个 World 提供的工具和信息，并收到它发来的消息。更改会立即用于当前对话，聊天记录不受影响。"
-    : "隐藏后，Coo 将看不到这个 World 提供的工具和信息，也不再收到它发来的消息；这个 World 本身仍会继续运行。更改会立即用于当前对话，聊天记录不受影响。",
+    : "隐藏后，Coo 将看不到这个 World 提供的工具和信息，也不再收到它发来的消息。这个 World 本身仍会继续运行。更改会立即用于当前对话，聊天记录不受影响。",
   deactivateTitle: (name: string) => `停用“${name}”？`,
   deactivateBody: "停用后，该 World 会立即停止运行，它提供的工具和环境信息将不再提供给 Coo。",
   restartTitle: (name: string) => `重启“${name}”？`,
@@ -65,8 +64,19 @@ const zh = {
   importTitle: '导入分组',
   importBody: '文件里的分组和顺序会替换现在的分组和顺序。',
   importNotJson: '这个文件不是有效的 JSON，没有导入',
-  importedMissing: (n: number) => `已导入分组；其中 ${n} 个扩展在这台电脑上还没安装，安装后会回到原来的位置`,
+  importedMissing: (n: number) => `已导入分组，其中 ${n} 个扩展在这台电脑上还没安装，安装后会回到原来的位置`,
   importFailed: (msg: string) => `导入分组失败：${msg}`,
+  /** A World whose code runs on another device (`device` is its name). */
+  onDevice: (device: string) => `在“${device}”上`,
+  /** 应用连着另一台机器上的 Core 时,装在那台机器上的 World */
+  onCoreMachine: '在运行 Core 的那台机器上',
+  stateOffline: '离线',
+  offlineNote: (device: string) => `“${device}”连接后，才能使用这个 World 的工具和操作。`,
+  uninstallOnDevice: (device: string) => `它装在“${device}”上，请在那台设备上卸载。`,
+  takeOff: '从列表移除',
+  takeOffTitle: (name: string) => `从列表移除“${name}”？`,
+  takeOffBody: (device: string) => `“${device}”上如果还装着它，下次连接时会重新出现。`,
+  takeOffFailed: (msg: string) => `移除失败：${msg}`,
 };
 
 export const en: typeof zh = {
@@ -81,9 +91,8 @@ export const en: typeof zh = {
   renameGroup: "Rename group",
   deleteGroup: "Delete group (keeps extensions)",
   pendingNote: "The extension states above take effect after the process restarts.",
-  cartLabel: (n: number) => n ? `Worlds waiting for a restart: ${n}` : "No Worlds waiting for a restart",
-  cartTitle: "Downloaded, starts after a restart",
-  cartEmpty: "Worlds you download from the market wait here until the process restarts.",
+  cartLabel: (n: number) => n ? `Worlds waiting to be installed: ${n}` : "No Worlds waiting to be installed",
+  cartTitle: "Downloaded, waiting to be installed",
   cartRemove: "Remove",
   updateAvailable: (from: string, to: string) => `Update available: ${from} → ${to}`,
   updatePendingRestart: (from: string, to: string) => `Takes effect after a process restart ${from} → ${to}`,
@@ -100,8 +109,8 @@ export const en: typeof zh = {
   toggleFailed: (msg: string) => `Toggle failed: ${msg}`,
   visibilityTitle: (name: string, visible: boolean) => visible ? `Show "${name}" to Coo?` : `Hide "${name}" from Coo?`,
   visibilityBody: (visible: boolean): string => visible
-    ? "Coo will be able to use this World’s tools and information and receive its messages. The change applies to the current conversation right away; the chat history stays."
-    : "Coo will no longer see this World’s tools and information or receive its messages; the World itself keeps running. The change applies to the current conversation right away; the chat history stays.",
+    ? "Coo will be able to use this World’s tools and information and receive its messages. The change applies to the current conversation right away. The chat history stays."
+    : "Coo will no longer see this World’s tools and information or receive its messages. The World itself keeps running. The change applies to the current conversation right away. The chat history stays.",
   deactivateTitle: (name: string) => `Disable "${name}"?`,
   deactivateBody: "The World stops running immediately, and its tools and context are no longer available to Coo.",
   restartTitle: (name: string) => `Restart "${name}"?`,
@@ -125,8 +134,17 @@ export const en: typeof zh = {
   importTitle: 'Import groups',
   importBody: 'The groups and order in the file replace the current ones.',
   importNotJson: 'This file is not valid JSON; nothing was imported',
-  importedMissing: (n: number) => `Groups imported; ${n} ${n === 1 ? 'extension is' : 'extensions are'} not installed on this computer and will return to ${n === 1 ? 'its' : 'their'} place once installed`,
+  importedMissing: (n: number) => `Groups imported. ${n} ${n === 1 ? 'extension is' : 'extensions are'} not installed on this computer and will return to ${n === 1 ? 'its' : 'their'} place once installed`,
   importFailed: (msg: string) => `Failed to import groups: ${msg}`,
+  onDevice: (device: string) => `On ${device}`,
+  onCoreMachine: 'On the machine that runs the Core',
+  stateOffline: 'Offline',
+  offlineNote: (device: string) => `This World's tools and actions work once ${device} connects.`,
+  uninstallOnDevice: (device: string) => `Installed on ${device}; uninstall it there.`,
+  takeOff: 'Remove from the list',
+  takeOffTitle: (name: string) => `Remove "${name}" from the list?`,
+  takeOffBody: (device: string) => `If it is still installed on ${device}, it comes back the next time that device connects.`,
+  takeOffFailed: (msg: string) => `Could not remove it: ${msg}`,
 };
 
 export const S = pick({

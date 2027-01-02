@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: 'Configurações', marketTab: 'Mercado de extensões',
+  settingsTab: 'Configurações', marketTab: 'Mais tipos de provedor',
   pageTitle: 'Provedores de modelos', navLabel: 'Provedores de modelos', navGroup: 'Core', create: 'Novo cartão de provedor', newName: 'Provedor sem nome',
   empty: 'Ainda não há provedores de modelos', emptyHint: 'Adicione um provedor de modelos para que Coo possa responder.',
   activate: 'Definir como provedor atual', active: 'Modelo atual', missing: 'O provedor de modelos atual não existe: ',
@@ -13,8 +13,10 @@ export const S: Partial<typeof en> = {
   restartPending: "Os tipos de provedor mudaram; reinicie o processo para aplicá-los.",
   test: 'Testar conexão',
   keyEmpty: 'Digite a API Key', fetchModels: 'Buscar lista de modelos', noModels: 'O serviço não retornou modelos.',
+  keyMoved: "O esquema, o host ou a porta do endereço mudou, então a chave salva não é enviada para lá. Digite-a de novo ou marque “Usar a chave salva”.",
+  keepKey: 'Usar a chave salva',
   reasoning: 'Esforço de raciocínio', temperature: 'Temperatura', maxTokens: 'Máximo de tokens de saída', context: 'Limite de contexto', tier: 'Nível de serviço', images: 'Aceitar imagens', yes: 'Sim', no: 'Não',
-  catalogNoWindow: 'A lista de modelos não informa a janela de contexto deste modelo; preencha com base na documentação do provedor.',
+  catalogNoWindow: 'A lista de modelos não informa a janela de contexto deste modelo. Preencha com base na documentação do provedor.',
   catalogMaxOutput: (tokens: number) => `A lista de modelos informa uma saída máxima de ${tokens} tokens.`,
   secret: 'Variável de ambiente da credencial',
   changedElsewhere: 'Este provedor foi alterado em outro lugar', overwrite: "A configuração mudou depois que você começou a editar. Clique em Confirmar para substituí-la pelas suas alterações, ou em Cancelar para não salvar por enquanto.",
@@ -23,7 +25,7 @@ export const S: Partial<typeof en> = {
   chooseModule: 'Escolha um tipo de provedor', invalidNumber: 'Digite um número dentro do intervalo permitido.',
   contextAboveOutput: 'O limite de contexto deve ser maior que o máximo de tokens de saída.',
   required: 'Obrigatório.', jsonObject: 'Digite um objeto JSON válido.', jsonArray: 'Digite um array JSON válido.',
-  unsaved: 'Guardado como rascunho; gravado ao salvar.',
+  unsaved: 'Guardado como rascunho. Gravado ao salvar.',
   deleteConfirm: 'Excluir este provedor e todos os arquivos do diretório dele?', referenced: 'Este provedor é usado por estes bots e não pode ser excluído: ',
   pricingTitle: 'Preços',
   rateCached: 'Acerto de cache / M tokens',

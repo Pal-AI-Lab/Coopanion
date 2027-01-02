@@ -5,6 +5,7 @@
  * 这一版不做个性化：每个用户看到的货架相同，只由市场列表、下载统计与编辑内容(editorial.ts)决定。
  * 页面和榜单类型记在路由里(`section`、`chart`),返回与刷新都回到原处。
  */
+import { GAP, joined } from '../../../../base/ui/punctuation.ts';
 import { dateTime } from '../../../../base/ui/format.ts';
 import { backButton } from '../../../../base/ui/back.ts';
 import { icon, type ConsoleIconName } from '../../../../base/ui/icons.ts';
@@ -175,7 +176,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   let feed: Feed = EMPTY_FEED;
   /** 编辑内容读到了(或确定读不到)没有；没读到前地址里的文章先不当作找不到 */
   let feedRead = false;
-  /** 上次画货架时的数据；变了才重画，只是安装状态变了时只换安装按钮。 */
   /** 上次画的是哪一份：栏目、榜单、错误与列表(列表换了才是新的一份，统计跟着列表算)。编辑内容到了另外强制重画。 */
   let drawn: readonly unknown[] = [];
   /** 这次进发现页抽好的头图(打乱后最多 HERO_MAX 张);重画时沿用，离开市场或换到别的栏目再回来时重抽。`from` 是抽的时候在上的那些 */
@@ -228,8 +228,6 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /**
    * 图片或视频(按扩展名),加载完成前是占位底色(高动态时带微光),加载后淡入；`fallback` 是主图加载不上时换用的图片。视频静音循环，由 `playMedia` 决定播不播。
    * `onShown(primary)` 在显示出来时调用，`primary` 表示显示的是 `src` 而不是 `fallback`。
-   */
-  /**
    * `lazyVideo`:视频先不下载，换到它(`preload` 改成 auto)或开始播时才取。`tint` 是加载前垫的底色(见 `tint`),
    * `first` 是首屏最显眼的那张，马上、优先取。
    */
@@ -304,12 +302,16 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       if (hit && !slot.contains(doc.activeElement)) slot.replaceChildren(access!.control(hit, () => slot.querySelector('.extension-get')));
     }
   }
+  /** 卡片上名字下面的那句话：包的简介。 */
+  function about(hit: ListedHit, cls: string) {
+    return ui.h('span', cls, hit.description);
+  }
   /** 一行：图标、名字、一句话，点开详情；右边是安装按钮。`rank` 给出时名字前写名次。 */
   function lockup(hit: ListedHit, rank?: number, meta?: string) {
     const row = ui.h('div', 'sf-lockup'); if (rank) row.dataset.rank = String(rank);
     const main = ui.h('button', 'sf-lockup-main'); main.type = 'button';
     const text = ui.h('span', 'sf-lockup-text');
-    text.append(ui.h('span', 'sf-lockup-name', title(hit)), ui.h('span', 'sf-lockup-sub', meta ?? hit.description));
+    text.append(ui.h('span', 'sf-lockup-name', title(hit)), meta ? ui.h('span', 'sf-lockup-sub', meta) : about(hit, 'sf-lockup-sub'));
     main.append(...rank ? [ui.h('span', 'sf-lockup-rank', String(rank))] : [], access!.avatar(hit), text);
     main.addEventListener('click', () => access!.open(hit), { signal });
     row.append(main, getSlot(hit));
@@ -457,7 +459,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const slide = ui.h('article', 'sf-hero');
       // 封面到之前，毛玻璃先用封面左下角(文字所在)的底色
       if (entry.posterColors?.[2]) slide.style.setProperty('--sf-hero-tint', entry.posterColors[2]);
-      const open = ui.h('button', 'card-open sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', name ? `${entry.title} · ${name}` : entry.title); open.dataset.story = entry.id;
+      const open = ui.h('button', 'card-open sf-hero-open'); open.type = 'button'; open.setAttribute('aria-label', joined(entry.title, name)); open.dataset.story = entry.id;
       open.addEventListener('click', () => openStory(entry.id, 'hero'), { signal });
       const copy = ui.h('div', 'sf-hero-copy');
       copy.append(ui.h('span', 'sf-hero-eyebrow', labelOf(entry)), ui.h('h2', 'sf-hero-title', entry.title), ui.h('p', 'sf-hero-sub', entry.subtitle));
@@ -495,16 +497,16 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     return stage;
   }
   /**
-   * 这次进发现页显示的头图：在上的开发者头图(挂的扩展要在市场列表里)打乱顺序、最多 HERO_MAX 张，同一次进来里重画不变；
-   * 一张都没有时是内置的兜底头图。
-   */
-  /**
    * 稿子挂在谁名下：挂扩展的要在列表里(`hit`,署名与安装用它),不挂扩展的要有作者(`author`);都不成时不显示。
    */
   const attach = (story: { package?: string; author?: PostAuthor }, named: Map<string, ListedHit>): { hit: ListedHit } | { author: PostAuthor } | undefined => {
     if (story.package) { const hit = named.get(story.package); return hit && { hit }; }
     return story.author && { author: story.author };
   };
+  /**
+   * 这次进发现页显示的头图：在上的开发者头图(挂的扩展要在市场列表里)打乱顺序、最多 HERO_MAX 张，同一次进来里重画不变；
+   * 一张都没有时是内置的兜底头图。
+   */
   function liveHeroes(named: Map<string, ListedHit>): HeroEntry[] {
     const live = feed.heroes.filter(entry => attach(entry, named));
     const from = live.map(entry => entry.id).sort().join(' ');
@@ -515,9 +517,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /** 稿子的署名：挂扩展的是扩展，不挂的是作者。 */
   const byline = (item: { hit?: ListedHit; author?: PostAuthor }) => (item.hit ? title(item.hit) : item.author?.name ?? '');
   const bylineAvatar = (item: { hit?: ListedHit; author?: PostAuthor }) => (item.hit ? access!.avatar(item.hit) : access!.avatarImage(item.author?.avatar));
-  /** 「正在发生」的条目：卡片和文章共用。 */
-  /** 挂扩展的有 `hit`(署名与安装用它),不挂扩展的稿子有 `author`。 */
-  /** `label` 是眉题(编辑挂的类型,没有时是介绍、活动),卡片、头图与文章里都显示它。 */
+  /**
+   * 「正在发生」的条目：卡片和文章共用。挂扩展的有 `hit`(署名与安装用它),不挂扩展的稿子有 `author`。
+   * `label` 是眉题(编辑挂的类型,没有时是介绍、活动),卡片、头图与文章里都显示它。
+   */
   interface Happening { id: string; hit?: ListedHit; author?: PostAuthor; kind: HappeningKind; label: string; title: string; body: string; note?: string; cover?: string; coverColors?: string[]; article: ArticleBlock[] }
   /** 眉题的文字:兜底头图自带的，编辑挂的类型，认不出或没挂时是稿子的种类。 */
   const labelOf = (entry: { kind: HappeningKind; eyebrow?: string; label?: string }) =>
@@ -543,9 +546,9 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     }
     return out;
   }
-  /** 卡片上不放安装按钮：点开先读文章，文章里再装。 */
   /** 稿子用自己的封面；最近更新的条目用包的第一张截图。 */
   const itemCover = (item: Happening, cls: string) => (item.cover || !item.hit ? picture(item.cover ?? '', cls, { tint: item.coverColors }) : cover(item.hit, cls));
+  /** 卡片上不放安装按钮：点开先读文章，文章里再装。 */
   function storyCard(item: Happening) {
     const card = ui.h('article', 'sf-story');
     const open = ui.h('button', 'card-open sf-story-open'); open.type = 'button'; open.setAttribute('aria-label', item.title); open.dataset.story = item.id;
@@ -660,7 +663,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const by = ui.h(hit ? 'button' : 'div', 'sf-article-by');
     if (by instanceof win.HTMLButtonElement) by.type = 'button';
     const who = ui.h('span', 'sf-article-who');
-    who.append(ui.h('span', 'sf-article-app', byline(item)), ui.h('span', 'sf-article-meta', [hit?.author, item.note, S.readingTime(readingMinutes(words))].filter(Boolean).join(' · ')));
+    who.append(ui.h('span', 'sf-article-app', byline(item)), ui.h('span', 'sf-article-meta', [hit?.author, item.note, S.readingTime(readingMinutes(words))].filter(Boolean).join(GAP)));
     by.append(bylineAvatar(item), who);
     if (hit) { by.addEventListener('click', () => access!.open(hit), { signal }); line.append(by, getSlot(hit)); }
     else line.append(by);
@@ -675,7 +678,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
       const open = ui.h('button', 'card-open sf-article-card-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
       open.addEventListener('click', () => access!.open(hit), { signal });
       const text = ui.h('div', 'sf-article-card-text');
-      text.append(ui.h('span', 'sf-article-card-label', S.inThisStory), ui.h('strong', 'sf-article-card-name', title(hit)), ui.h('p', 'sf-article-card-desc', hit.description));
+      text.append(ui.h('span', 'sf-article-card-label', S.inThisStory), ui.h('strong', 'sf-article-card-name', title(hit)), about(hit, 'sf-article-card-desc'));
       card.append(open, access!.avatar(hit), text, getSlot(hit));
       end.append(card);
     }
@@ -832,7 +835,7 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
     const open = ui.h('button', 'card-open sf-tile-open'); open.type = 'button'; open.setAttribute('aria-label', title(hit));
     open.addEventListener('click', () => access!.open(hit), { signal });
     const foot = ui.h('div', 'sf-tile-foot');
-    const name = ui.h('span', 'sf-lockup-name', title(hit)), desc = ui.h('span', 'sf-lockup-sub', hit.description);
+    const name = ui.h('span', 'sf-lockup-name', title(hit)), desc = about(hit, 'sf-lockup-sub');
     const text = ui.h('span', 'sf-lockup-text'); text.append(name, desc);
     foot.append(access!.avatar(hit), text, getSlot(hit));
     tile.append(cover(hit, 'sf-tile-img'), open, foot);
@@ -943,10 +946,10 @@ export function mountStorefront({ ui, signal, lifecycle, router }: Pick<FeatureC
   /** 榜单的一张卡：左上角名次，正中大图标、名字、两行简介，底下安装；整张点开详情。 */
   function rankCard(hit: ListedHit, rank: number) {
     const card = ui.h('article', 'sf-rank-card'); card.dataset.rank = String(rank);
-    const open = ui.h('button', 'card-open sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', `${rank} · ${title(hit)}`);
+    const open = ui.h('button', 'card-open sf-rank-open'); open.type = 'button'; open.setAttribute('aria-label', joined(String(rank), title(hit)));
     open.addEventListener('click', () => access!.open(hit), { signal });
     // 名字后面跟认证标，悬停它看说明
-    const name = ui.h('span', 'sf-rank-name', title(hit)), desc = ui.h('span', 'sf-rank-desc', hit.description);
+    const name = ui.h('span', 'sf-rank-name', title(hit)), desc = about(hit, 'sf-rank-desc');
     const head = ui.h('span', 'sf-rank-head'); head.append(name);
     if (hit.certified) head.append(access!.certifiedMark());
     card.append(open, ui.h('span', 'sf-rank-no', String(rank)), access!.avatar(hit), head, desc, getSlot(hit));

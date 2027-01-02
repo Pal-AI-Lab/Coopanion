@@ -15,7 +15,7 @@
     "resolveJsonModule": true,
     "noEmit": true,
     // at run time the staged Cortico's module hook resolves the same prefix
-    "paths": { "cortico/*": ["./vendor/cortico/src/*"] }
+    "paths": { "cortico/bots/*": ["./vendor/cortico/bots/*"], "cortico/*": ["./vendor/cortico/src/*"] }
   },
   "include": ["core/**/*.ts", "scripts/**/*.ts", "packages/cortico-provider-coo/**/*.ts", "packages/cortico-bot-coo/**/*.ts", "tests/**/*.ts"],
   "exclude": ["node_modules", "build", "dist", "vendor", "packages/cortico-provider-coo/src/webui/**"]

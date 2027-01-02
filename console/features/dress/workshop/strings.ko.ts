@@ -1,4 +1,4 @@
-import type { WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
+import type { WorkshopTag } from '../../../../packages/cortico-world-coopanion/src/workshop/tags.ts';
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
@@ -10,7 +10,7 @@ export const S: Partial<typeof en> = {
   tags: {
     Girl: '소녀', Boy: '소년', 'Animal Ears': '동물 귀', Animal: '동물', Creature: '환상 생물', Robot: '로봇', Object: '사물', 'Other Character': '기타 캐릭터',
     Anime: '애니메이션풍', Chibi: '치비', Cartoon: '카툰', Pixel: '픽셀', 'Hand-drawn': '손그림', Realistic: '사실적', Minimal: '미니멀', '3D': '3D',
-    Original: '오리지널', Game: '게임', 'Anime and Manga': '애니·만화', 'Virtual Artist': '버추얼 아티스트', 'Film and TV': '영화·TV', Meme: '밈', 'Other Source': '기타 출처',
+    Original: '오리지널', Game: '게임', 'Anime and Manga': '애니 및 만화', 'Virtual Artist': '버추얼 아티스트', 'Film and TV': '영화 및 TV', Meme: '밈', 'Other Source': '기타 출처',
     Cute: '귀여움', Cool: '멋짐', Funny: '웃김', Elegant: '우아함', Dark: '어두움', Fantasy: '판타지', 'Sci-Fi': 'SF', Traditional: '전통', Everyday: '일상', Festive: '기념일',
     Outfits: '여러 의상', Colours: '여러 색상', Sounds: '효과음', 'Special Moves': '전용 동작', 'Window Play': '창 상호작용',
     Everyone: '전체 이용가', Mature: '성인',
@@ -79,8 +79,8 @@ export const S: Partial<typeof en> = {
   license: '라이선스',
   licenseHint: '고르거나 직접 입력 (선택 사항)',
   licenses: [
-    { name: 'CC BY 4.0', means: '수정·재배포 가능, 저작자 표시' },
-    { name: 'CC BY-NC 4.0', means: '수정·재배포 가능, 저작자 표시, 상업적 이용 불가' },
+    { name: 'CC BY 4.0', means: '수정 및 재배포 가능, 저작자 표시' },
+    { name: 'CC BY-NC 4.0', means: '수정 및 재배포 가능, 저작자 표시, 상업적 이용 불가' },
     { name: 'CC BY-NC-ND 4.0', means: '그대로 공유만 가능, 저작자 표시, 상업적 이용 불가' },
     { name: '모든 권리 보유', means: '수정과 재배포 불가' },
   ],

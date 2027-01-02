@@ -1,4 +1,4 @@
-import type { WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
+import type { WorkshopTag } from '../../../../packages/cortico-world-coopanion/src/workshop/tags.ts';
 import type { en } from './strings.ts';
 
 const pluralRules = new Intl.PluralRules('ru');

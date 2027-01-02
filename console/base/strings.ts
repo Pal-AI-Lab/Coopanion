@@ -13,11 +13,16 @@ const zh = {
   noReply: 'Core 没有回应',
   httpStatus: (status: number, snippet: string) => `HTTP ${status}：${snippet}`,
   notJson: (status: number, snippet: string) => `Core 的回复无法读取（HTTP ${status}）：${snippet}`,
+  /** Names a device after a preposition too: "on this computer". */
+  thisComputer: '这台电脑',
+  unnamedDevice: '未命名的设备',
 };
 export const en: typeof zh = {
   noReply: 'Core did not respond',
   httpStatus: (status: number, snippet: string) => `HTTP ${status}: ${snippet}`,
   notJson: (status: number, snippet: string) => `Could not read Core’s reply (HTTP ${status}): ${snippet}`,
+  thisComputer: 'this computer',
+  unnamedDevice: 'Unnamed device',
 };
 export const S = pick({
   zh, en, 'zh-Hant': zhHant, ja, ko, fr, de, 'es-419': es419, 'pt-BR': ptBR, it, ru,

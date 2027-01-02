@@ -1,5 +1,5 @@
 /** What the Workshop's lists and its detail page share: an item's picture, card and button, the empty list and days. */
-import type { WorkshopItem } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
+import type { WorkshopItem } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import { hintCut } from '../../../advanced/features/extensions/storefront/shelf.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
@@ -7,6 +7,7 @@ import { calendarDay } from '../../../base/ui/format.ts';
 import { COO_FACE_NAMES, cooFigure, icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import type { Shop } from './shop.ts';
+import { named } from '../../../base/ui/punctuation.ts';
 import { S } from './strings.ts';
 
 export interface Kit {
@@ -69,7 +70,7 @@ export function itemButton({ ui, signal, shop, problem }: Kit, item: Pick<Worksh
     }
     const label = act === 'downloading' ? share === null ? S.downloading : S.downloadingShare(Math.floor(share * 100)) : act === 'failed' ? COMMON.retry : S[act];
     button.title = act === 'failed' && at?.problem ? `${label}\n${at.problem}` : label;
-    button.setAttribute('aria-label', `${label} · ${item.title}`);
+    button.setAttribute('aria-label', named(label, item.title));
     button.disabled = act === 'downloading';
   };
   button.addEventListener('click', () => {

@@ -3,6 +3,8 @@
  * revert, save, clearing the conversation, applying the prompt to it) and the variables of one template. Each page adds
  * its own buttons and lays the parts out.
  */
+import { listed, noted } from '../../../base/ui/punctuation.ts';
+import { labelled } from '../../../base/ui/sheet.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
@@ -43,7 +45,7 @@ export async function savePrompt(ui: WebUi, doc: Pick<PromptDoc, 'key' | 'title'
 
 export interface PromptToolbar {
   el: HTMLElement;
-  say(text: string): void;
+  say(text: string, mark?: ConsoleIconName): void;
   /** Saves, unless the conversation is under way with the prompt. */
   save(): void;
   /** Sets which buttons work, from what the page reports. */
@@ -62,7 +64,7 @@ export function toolButton(ui: WebUi, mark: ConsoleIconName, name: string, onCli
 export function setTool(button: HTMLButtonElement, mark: ConsoleIconName, name: string, keys?: string): void {
   button.replaceChildren(icon(button.ownerDocument, mark));
   button.setAttribute('aria-label', name);
-  button.title = keys ? `${name} · ${keys}` : name;
+  button.title = noted(name, keys);
 }
 
 export function promptToolbar(deps: {
@@ -112,7 +114,7 @@ export function promptToolbar(deps: {
   }
   el.append(actions);
 
-  const say = (text: string): void => { status.textContent = text; };
+  const say = (text: string, mark?: ConsoleIconName): void => labelled(status, text, mark);
   const controls = (): void => {
     for (const button of actions.querySelectorAll<HTMLButtonElement>('button')) button.disabled = busy;
     save.disabled = revert.disabled = busy || deps.saving() || !deps.changed();
@@ -200,7 +202,7 @@ export function variableTool(ui: WebUi, doc: Document, name: ConsoleIconName, te
 }
 
 export interface VariableColumn {
-  /** Holds the heading, the help line, the list and the warning; empty of the first three without variables. */
+  /** Holds the heading, the list and the warning; empty of the first two without variables. */
   el: HTMLElement;
   /** Adds a button beside the heading, which shows for it even without variables. */
   addTool(tool: HTMLElement): void;
@@ -226,7 +228,7 @@ export function variableColumn(deps: {
   const el = ui.h('div', 'prefix-vars');
   const heading = ui.h('div', 'prompt-vars-heading');
   const title = ui.h('span', 'prompt-vars-title', S.variablesTitle);
-  title.title = S.variablesTitle;
+  if (source.vars?.length) title.title = S.insertHint;
   const tools = ui.h('span', 'prompt-vars-tools');
   heading.append(title, tools);
   const list = ui.h('div', 'prompt-variable-list');
@@ -238,7 +240,7 @@ export function variableColumn(deps: {
     const used = new Set(references(text).map((r) => r.name));
     for (const [name, chip] of chips) chip.classList.toggle('varchip-unused', !used.has(name));
     const unknown = [...used].filter((name) => current(name)?.value === undefined);
-    warning.textContent = unknown.length ? S.warnUnknownVars(unknown.join(S.listSep)) : '';
+    warning.textContent = unknown.length ? S.warnUnknownVars(listed(...unknown)) : '';
   };
   /** Reads the values again, so a preview shows what they are now. */
   async function refresh(anchor: HTMLElement): Promise<void> {
@@ -270,7 +272,7 @@ export function variableColumn(deps: {
     preview.classList.add('prompt-preview-toggle');
     preview.setAttribute('aria-pressed', 'false');
     tools.append(preview);
-    el.append(heading, ui.h('p', 'prompt-help', S.insertHint), list);
+    el.append(heading, list);
   }
   for (const variable of source.vars ?? []) {
     /** Where the caret was before the first press of a double click moved the focus. */

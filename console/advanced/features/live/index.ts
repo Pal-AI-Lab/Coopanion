@@ -25,6 +25,7 @@ import {
   loopOf,
   str,
   type RunPhase,
+  sessionsOf,
   type SessionStat,
   type StatusSnapshot,
   type ToolSchemaDoc,
@@ -219,7 +220,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
   });
   exportButton.className = 'live-export';
   exportButton.append(icon(doc, 'download'), ui.h('span', null, S.exportDiagnostics));
-  sessions.appendChild(exportButton);
+  sessions.append(timeline.clock, exportButton);
 
   const composer = promptInput(doc, ctx.signal, {
     label: S.composerLabel,
@@ -375,7 +376,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         // 先记说话人再铺时间线:头像占位圆的首字在画气泡时就定了。
         setStatus((f.status as StatusSnapshot | null) ?? null);
         timeline.rebuild(state.messages, { head: state.head });
-        setSessions(arr<SessionStat>(f.sessions));
+        setSessions(sessionsOf(f.sessions));
         state.phase = loopOf(state.status).phase ?? null;
         syncActivity();
         break;
@@ -414,7 +415,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         syncActivity();
         break;
       case 'sessions':
-        setSessions(arr<SessionStat>(f.sessions));
+        setSessions(sessionsOf(f.sessions));
         break;
       case 'sys':
         // 服务端明说通道不可用:别再画"连接中",也别让 fork 轮询留着。
@@ -464,7 +465,7 @@ function mountLive(ctx: FeatureContext, env: SocketEnv): Disposable | void {
         lifecycle: ctx.lifecycle,
         env,
         onFrame: (f) => {
-          if (f.t === 'sessions') setSessions(arr<SessionStat>(f.sessions));
+          if (f.t === 'sessions') setSessions(sessionsOf(f.sessions));
         },
         onNet: setNet,
         onError: (err) => ctx.onError(err),

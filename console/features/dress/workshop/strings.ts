@@ -1,5 +1,5 @@
 /** The words of 创意工坊, the Workshop's tags among them: Steam holds the tags by their English names. */
-import type { WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
+import type { WorkshopTag } from '../../../../packages/cortico-world-coopanion/src/workshop/tags.ts';
 import { pick } from '../../../base/language.ts';
 import { S as zhHant } from './strings.zh-Hant.ts';
 import { S as ja } from './strings.ja.ts';

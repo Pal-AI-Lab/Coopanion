@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
-const tokens = readFileSync('packages/cortico-world-desktop-pet/web/tokens.css', 'utf8');
+const tokens = readFileSync('packages/cortico-world-coopanion/web/tokens.css', 'utf8');
 const scale = (name: string): Set<number> => {
   const list = new RegExp(`\\b${name} ([\\d ]+)`).exec(tokens.replace(/\s*\n\s*/g, ' '));
   return new Set(list![1]!.trim().split(/\s+/).map(Number));
@@ -41,6 +41,7 @@ const EXCEPTIONS: Record<string, string[]> = {
     'margin-top:-17px',
     'margin-top:-30px',
     'margin:1.75px 0',
+    'margin:8px 0 0 calc(var(--nav-clear) + var(--tab-end,0px) - var(--tab-gap,28px))',
     'padding-left:1.4em',
     'padding:.1em .35em',
     'padding:0 .12em 0 .04em',
@@ -60,7 +61,7 @@ const EXCEPTIONS: Record<string, string[]> = {
   'console/features/chat/chat.css': [
     'border-radius:14px 4px 14px 14px',
     'border-radius:4px 14px 14px 14px',
-    'padding:24px var(--page-gutter) 230px',
+    'padding:24px var(--page-gutter) calc(var(--composer-height, 86px) + 40px)',
   ],
   'console/features/cost/cost.css': ['border-radius:min(3px, 25%)'],
   'console/features/dress/dress.css': ['margin-inline:-28px', 'padding-bottom:56px'],
@@ -89,16 +90,16 @@ const EXCEPTIONS: Record<string, string[]> = {
     'padding:3px 10px',
     'padding:56px 84px 24px',
   ],
-  'packages/cortico-world-desktop-pet/src/webui/style.css': [
+  'packages/cortico-world-coopanion/src/webui/style.css': [
     'margin:12px -28px 0',
     'transition:width .08s linear',
   ],
-  'packages/cortico-world-desktop-pet/web/dress.css': [
+  'packages/cortico-world-coopanion/web/dress.css': [
     'margin-right:-5px',
     'padding:0 28px',
     'padding:1.25px',
   ],
-  'packages/cortico-world-desktop-pet/web/pet.css': [
+  'packages/cortico-world-coopanion/web/pet.css': [
     'animation-duration:var(--hold, .5s) !important',
     'animation:dress-wiggle .5s ease-in-out',
     'animation:hold-ring var(--hold, .5s) linear forwards',

@@ -12,7 +12,7 @@ async function through(...chunks: Array<string | Buffer>): Promise<string> {
   return Buffer.concat(await scrub.toArray()).toString('utf8');
 }
 
-describe('what Core writes into core.log', () => {
+describe('what the Core and the pet write into their logs', () => {
   it('has no Steam account id, wherever a chunk ends', async () => {
     const line = `Caching Steam ID:  ${ID} [API loaded no]\n`;
     for (let at = 0; at <= line.length; at++) expect(await through(line.slice(0, at), line.slice(at))).toBe('Caching Steam ID:  [Steam ID] [API loaded no]\n');

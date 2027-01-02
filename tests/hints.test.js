@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { DELAY_MS, LEAVE_MS, SHOW_MS, mountHints, tipOf, tipWithoutNote } from '../packages/cortico-world-desktop-pet/web/hints.js';
+import { DELAY_MS, LEAVE_MS, SHOW_MS, explain, mountHints, tipOf, tipWithoutNote } from '../packages/cortico-world-coopanion/web/hints.js';
 
 describe('hover hints on the pet pages', () => {
   let win;
@@ -51,14 +51,69 @@ describe('hover hints on the pet pages', () => {
     expect(dress.hasAttribute('aria-description')).toBe(false);
   });
 
-  it('names an element that asks for it when the keyboard gets there', () => {
+  it('puts a heading over an explanation, and drops both once the element has a plain title', () => {
+    const { size, box, over, out } = page();
+    explain(size, 'Large', 'Takes more room');
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    expect(box.innerHTML).toBe('<b>Large</b><span>Takes more room</span>');
+    expect(size.getAttribute('aria-description')).toBe('Takes more room');
+    out(size); vi.advanceTimersByTime(LEAVE_MS);
+    size.title = 'Size';
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    expect(box.innerHTML).toBe('Size');
+  });
+
+  it('keeps a hint with links while the pointer is in it, and passes the wheel on', () => {
+    const wheel = vi.fn();
+    const { size, box, over, out } = page({ wheel });
+    explain(size, '', 'See [the page](https://example.com/a) first');
+    const link = () => box.querySelector('a');
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    expect(link().href).toBe('https://example.com/a');
+    expect(box.textContent).toBe('See the page first');
+    out(size, win.document.body); over(box, win.document.body);
+    vi.advanceTimersByTime(1000);
+    expect(box.hidden).toBe(false);
+    link().dispatchEvent(new win.Event('pointerdown', { bubbles: true }));
+    expect(box.hidden).toBe(false);
+    link().dispatchEvent(new win.Event('wheel', { bubbles: true, cancelable: true }));
+    expect(wheel).toHaveBeenCalledWith(size, expect.anything());
+    expect(box.hidden).toBe(true);
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    out(size, win.document.body); vi.advanceTimersByTime(1000);
+    expect(box.hidden).toBe(true);
+  });
+
+  it('goes when the window shows another page', () => {
+    const { size, box, over } = page();
+    over(size); vi.advanceTimersByTime(DELAY_MS);
+    win.dispatchEvent(new win.Event('hashchange'));
+    expect(box.hidden).toBe(true);
+  });
+
+  it('shows for the keyboard, not for a focus the pointer gave', () => {
     const { size, dress, box } = page();
-    dress.dataset.tipFocus = '';
+    size.matches = () => false; dress.matches = (s) => s === ':focus-visible';
     size.focus(); vi.advanceTimersByTime(DELAY_MS);
     expect(box.hidden).toBe(true);
     dress.focus(); vi.advanceTimersByTime(DELAY_MS);
     expect(box.textContent).toBe('装扮');
     dress.blur(); vi.advanceTimersByTime(LEAVE_MS);
+    expect(box.hidden).toBe(true);
+  });
+
+  it('shows at once on a tap that does nothing else, and goes with the next touch', () => {
+    const { size, box } = page();
+    const mark = win.document.createElement('span'); mark.dataset.tip = '在平板上'; win.document.body.append(mark);
+    const tap = (el) => {
+      el.dispatchEvent(new win.MouseEvent('pointerdown', { bubbles: true })); el.dispatchEvent(new win.MouseEvent('pointerup', { bubbles: true }));
+      el.dispatchEvent(Object.assign(new win.MouseEvent('click', { bubbles: true }), { pointerType: 'touch' }));
+    };
+    tap(size);
+    expect(box.hidden).toBe(true);
+    tap(mark);
+    expect([box.hidden, box.textContent]).toEqual([false, '在平板上']);
+    tap(size);
     expect(box.hidden).toBe(true);
   });
 
@@ -133,30 +188,30 @@ describe('hover hints on the pet pages', () => {
 });
 
 describe('hint text of the pet buttons in every language', () => {
-  const dir = new URL('../packages/cortico-world-desktop-pet/web/i18n/', import.meta.url);
+  const dir = new URL('../packages/cortico-world-coopanion/web/i18n/', import.meta.url);
   const codes = readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -3));
   const tables = {};
   beforeAll(async () => {
     const zh = (await import(new URL('zh.js', dir).href)).default, en = (await import(new URL('en.js', dir).href)).default;
     for (const c of codes) tables[c] = { ...(c === 'zh-Hant' ? zh : en), ...(await import(new URL(`${c}.js`, dir).href)).default };
   });
-  // the labels whose part after ' · ' says what a click does; the hint keeps what comes before
+  // the labels whose second line says what a click does; the hint keeps the first
   const SWITCHES = ['action.voiceOff', 'action.voiceNotReady', 'action.voiceOn', 'action.roam', 'action.themeDark', 'action.themeLight', 'action.soundOn', 'action.soundOff'];
   const PLAIN = ['action.chat', 'action.chatDoubleClick', 'action.dress', 'action.worlds'];
 
   it('covers the eleven app languages', () => { expect(codes).toHaveLength(11); });
 
-  it('cuts a switch label at its one dot, keeping the name and the state', () => {
+  it('cuts a switch label at its one line break, keeping the name and the state', () => {
     for (const c of codes) for (const key of SWITCHES) {
       const label = tables[c][key];
-      expect(label.split('·'), `${c} ${key}`).toHaveLength(2);
+      expect(label.split('\n'), `${c} ${key}`).toHaveLength(2);
       const tip = tipOf(label);
       expect(tip.length, `${c} ${key}`).toBeGreaterThan(0);
       expect(label.startsWith(tip), `${c} ${key}`).toBe(true);
     }
   });
 
-  it('keeps a label with no dot whole, and the hide button without its closing note', () => {
+  it('keeps a label of one line whole, and the hide button without its closing note', () => {
     for (const c of codes) {
       for (const key of PLAIN) expect(tipOf(tables[c][key]), `${c} ${key}`).toBe(tables[c][key].trim());
       const hide = tables[c]['action.hide'], tip = tipWithoutNote(hide);

@@ -4,9 +4,9 @@
  * tags picked will do, and the features are asked for together.
  * What is picked and the page are in the address, so coming back finds them.
  */
-import type { WorkshopBrowse, WorkshopListing } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
-import type { WorkshopSort } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
-import { WORKSHOP_TAGS, TAG_GROUPS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
+import type { WorkshopBrowse, WorkshopListing } from '../../../../packages/cortico-world-coopanion/src/workshop/api.ts';
+import type { WorkshopSort } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
+import { WORKSHOP_TAGS, TAG_GROUPS, tagsIn, type TagGroup, type WorkshopTag } from '../../../../packages/cortico-world-coopanion/src/workshop/tags.ts';
 import { edgeArrows, revealChip, STRIP_FADE } from '../../../advanced/features/extensions/storefront/edges.ts';
 import { wheelToList } from '../../../advanced/features/extensions/catalog-wheel.ts';
 import { S as MARKET } from '../../../advanced/features/extensions/strings.ts';

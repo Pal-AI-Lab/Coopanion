@@ -1,6 +1,8 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
+  menuGuide: 'Anleitung', menuChanges: 'Versionshinweise', menuCommunity: 'Community', menuFeedback: 'Problem melden',
+  menuAgreement: 'Nutzungsvertrag', menuPrivacy: 'Datenschutz', menuLicense: 'Open-Source-Lizenzen', menuAbout: 'Über Coopanion', aboutSite: 'Website',
   // advanced/features/prompts/index.ts
   button: "Gespräch neu starten",
   title: "Aktuelles Gespräch löschen und neu starten?",

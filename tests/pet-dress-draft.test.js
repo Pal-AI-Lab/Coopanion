@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { createDraft } from '../packages/cortico-world-desktop-pet/web/dress-draft.js';
-import { NOTHING, picksOf, randomSkin, slotsOf, wearPack } from '../packages/cortico-world-desktop-pet/web/picks.js';
-import { hslToHsv, hsvToHsl, hsvToRgb, parseHex, rgbToHsv } from '../packages/cortico-world-desktop-pet/web/colour.js';
-import { colourPicker } from '../packages/cortico-world-desktop-pet/web/colour-picker.js';
-import { cooFigure, headTop, mini, normalizeSkin, skinVars, wear } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
+import { createDraft } from '../packages/cortico-world-coopanion/web/dress-draft.js';
+import { NOTHING, picksOf, randomSkin, slotsOf, wearPack } from '../packages/cortico-world-coopanion/web/picks.js';
+import { hslToHsv, hsvToHsl, hsvToRgb, parseHex, rgbToHsv } from '../packages/cortico-world-coopanion/web/colour.js';
+import { colourPicker } from '../packages/cortico-world-coopanion/web/colour-picker.js';
+import { cooFigure, headTop, mini, normalizeSkin, skinVars, wear } from '../packages/cortico-world-coopanion/web/coo/coo.js';
 
 const coo = (palette) => normalizeSkin({ figure: 'coo', palette });
 const names = (...ids) => ids.map((id) => ({ id, name: { zh: id } }));

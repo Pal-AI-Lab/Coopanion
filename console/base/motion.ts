@@ -1,8 +1,8 @@
 /** Motion helpers shared by the settings window's pages. */
-import { motionLevel } from 'cortico-world-desktop-pet/web/motion-level.js';
+import { motionLevel } from 'cortico-world-coopanion/web/motion-level.js';
 
-import { clipFor, fold, foldTo } from 'cortico-world-desktop-pet/web/fold.js';
-import { motionTiming } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { clipFor, fold, foldTo } from 'cortico-world-coopanion/web/fold.js';
+import { motionTiming } from 'cortico-world-coopanion/web/motion-frames.js';
 
 export { fold, motionLevel, motionTiming, foldTo };
 

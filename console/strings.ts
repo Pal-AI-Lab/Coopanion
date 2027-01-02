@@ -12,8 +12,9 @@ import { L as ru } from './strings.ru.ts';
 const zh = {
   collapseSidebar: '折叠侧栏', expandSidebar: '展开侧栏',
   goBack: '后退', goForward: '前进',
-  trace: '控制台', integrations: '接入', personaMemory: '人格与记忆', diagnostics: '诊断',
-  toAdvanced: '高级模式', toAdvancedHint: "显示模型供应商、人格、记忆与诊断",
+  menu: '菜单',
+  trace: '控制台', personaMemory: '人格与记忆', diagnostics: '诊断',
+  toAdvanced: '高级模式', toAdvancedHint: "显示人格、记忆与诊断",
   toNormal: '回到普通模式', toNormalHint: "显示桌宠与 World 扩展页面",
   /** feature 挂载抛错时那张错误卡的标题 */
   featureLoadFailed: (label: string) => `“${label}”加载失败`,
@@ -24,8 +25,9 @@ const zh = {
 export const en: typeof zh = {
   collapseSidebar: 'Collapse sidebar', expandSidebar: 'Expand sidebar',
   goBack: 'Back', goForward: 'Forward',
-  trace: 'Console', integrations: 'Integrations', personaMemory: 'Persona & Memory', diagnostics: 'Troubleshooting',
-  toAdvanced: 'Advanced mode', toAdvancedHint: "Show model providers, Persona, Memory and diagnostics",
+  menu: 'Menu',
+  trace: 'Console', personaMemory: 'Persona & Memory', diagnostics: 'Troubleshooting',
+  toAdvanced: 'Advanced mode', toAdvancedHint: "Show Persona, Memory and diagnostics",
   toNormal: 'Back to normal mode', toNormalHint: "Show pet and World extension pages",
   featureLoadFailed: (label: string) => `"${label}" failed to load`,
   running: 'Running', paused: 'Paused',

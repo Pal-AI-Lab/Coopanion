@@ -5,7 +5,7 @@
  * step (and optionally on the last text part). It is recorded as the `encrypted_content` of the
  * response's reasoning Item and re-attached on replay to the first function call of that model turn,
  * else to its last text part. A model turn with a function call and no usable signature (history
- * from another endpoint or model, or dropped by `keepThinking`) carries `BYPASS_SIGNATURE`, the
+ * from another endpoint or model) carries `BYPASS_SIGNATURE`, the
  * value Gemini documents for history it did not generate.
  */
 import { createResponse, type OutputItem, type Request, type Response, type StreamEvent } from 'cortico/protocol/open-responses/index.ts';
@@ -115,7 +115,7 @@ export interface GeminiInput {
  * user turn. A reasoning Item contributes only its signature, and only when its recorded origin
  * matches this request.
  */
-export function geminiInput(request: Request, options: GenerateOptions, opts: { media?: CompatMediaOptions; keepThinking?: () => boolean } = {}): GeminiInput {
+export function geminiInput(request: Request, options: GenerateOptions, opts: { media?: CompatMediaOptions } = {}): GeminiInput {
   const systems = request.instructions ? [request.instructions] : [];
   const contents: GeminiContent[] = [];
   const names = new Map<string, string>();
@@ -157,7 +157,6 @@ export function geminiInput(request: Request, options: GenerateOptions, opts: { 
     if (item.type === 'reasoning') {
       const target = modelTurn(entry);
       if (!item.encrypted_content) continue;
-      if (!entry.context.head && opts.keepThinking?.() === false) continue;
       const owner = entry.context.origin;
       const current = options.origin;
       if (!owner || !current || owner.instance !== current.instance || owner.module !== current.module
@@ -218,7 +217,7 @@ function toolConfig(choice: Request['tool_choice']): Record<string, unknown> | u
 }
 
 /** The inner `GenerateContentRequest`; function parameters pass through as JSON Schema. */
-export function geminiRequest(request: Request, options: GenerateOptions, opts: { media?: CompatMediaOptions; keepThinking?: () => boolean } = {}): Record<string, unknown> {
+export function geminiRequest(request: Request, options: GenerateOptions, opts: { media?: CompatMediaOptions } = {}): Record<string, unknown> {
   const spec = requestSpec(request, options);
   const generationConfig: Record<string, unknown> = { thinkingConfig: thinkingConfig(spec) };
   // Gemini 3 deprecates the sampling parameters; only 2.x models receive them.

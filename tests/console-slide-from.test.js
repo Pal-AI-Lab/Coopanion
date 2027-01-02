@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { setMotionChoice } from '../packages/cortico-world-desktop-pet/web/motion-level.js';
+import { setMotionChoice } from '../packages/cortico-world-coopanion/web/motion-level.js';
 import { slideFrom } from '../console/base/motion.ts';
 
 /** An element in a window at `level` whose animate() calls are recorded. */

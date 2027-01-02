@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import type { WorkshopItem } from 'cortico-world-desktop-pet';
+import type { WorkshopItem } from 'cortico-world-coopanion';
 import { openSteam, steamStruct, STRUCTS, type SteamApi, type SteamEvent, type SteamItem, type SteamPicture, type SteamQuery, type SteamUpdate } from '../core/steam/api.ts';
 import { SteamWorkshop } from '../core/steam/workshop.ts';
 

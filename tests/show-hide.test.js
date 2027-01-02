@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { setMotionChoice } from '../packages/cortico-world-desktop-pet/web/motion-level.js';
-import { showHide } from '../packages/cortico-world-desktop-pet/web/show-hide.js';
+import { setMotionChoice } from '../packages/cortico-world-coopanion/web/motion-level.js';
+import { showHide } from '../packages/cortico-world-coopanion/web/show-hide.js';
 
 function box(level = 'high', opts) {
   const { window } = new JSDOM('<!doctype html><html><body><div hidden></div></body></html>', { pretendToBeVisual: true });

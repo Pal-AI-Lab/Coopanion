@@ -3,10 +3,11 @@
  * 按后端 owner 分组并保留装配顺序，前端不维护具体 World 名单；复制由 ui.copyButton 处理。
  */
 
+import { joined } from '../../../base/ui/punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
 import type { ToolSchemaDoc } from '../../features/live/protocol.ts';
 import { estimateTokens } from '../../lib/protocol/open-responses/tokens.ts';
-import { foldText, searchTerms } from 'cortico-world-desktop-pet/web/search.js';
+import { foldText, searchTerms } from 'cortico-world-coopanion/web/search.js';
 import { S } from './strings.ts';
 
 /** schema 节点的类型名。联合/枚举/组合都给一个能读的词,不返回空。 */
@@ -141,7 +142,9 @@ function toolSchemaCard(ui: WebUi, schema: ToolSchemaDoc): CardEntry {
   const rawText = JSON.stringify(schema, null, 2);
   const tools = ui.h('div', 'schema-raw-tools');
   tools.appendChild(ui.copyButton(() => rawText, { label: S.copySchema }));
-  raw.append(ui.h('summary', null, S.fullSchema), tools, ui.h('pre', 'mono', rawText));
+  const rawHead = ui.h('summary', 'fold-bare');
+  rawHead.append(ui.h('span', 'chev'), S.fullSchema);
+  raw.append(rawHead, tools, ui.h('pre', 'mono', rawText));
   body.appendChild(raw);
   card.appendChild(body);
 
@@ -193,7 +196,7 @@ export function createToolsView(ui: WebUi): ToolsView {
         }
       }
       sec.el.classList.toggle('hidden', shown === 0);
-      sec.count.textContent = `${S.toolCount(shown)} · ${S.toolTokens(ui.fmt.count(tokens))}`;
+      sec.count.textContent = joined(S.toolCount(shown), S.toolTokens(ui.fmt.count(tokens)));
     }
   }
 

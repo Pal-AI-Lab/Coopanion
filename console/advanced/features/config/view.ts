@@ -7,7 +7,7 @@
  */
 
 import { S as COMMON } from '../../../base/ui/strings.ts';
-import { asSwitch, settingRow } from '../../../../shared/ui/setting-row.ts';
+import { asSwitch, optionRow } from '../../../../shared/ui/setting-row.ts';
 import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../../base/ui/problem.ts';
 
@@ -15,7 +15,8 @@ import type { WebUi, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get, pickPath, post } from '../../../base/api.ts';
 import { LANGUAGE } from '../../../base/language.ts';
 import type { Lifecycle } from '../../../base/lifecycle.ts';
-import { icon } from '../../../base/ui/icons.ts';
+import { icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
+import { labelled } from '../../../base/ui/sheet.ts';
 import { configLook } from '../../../features/pet/config-look.ts';
 import { S } from './strings.ts';
 import { MOTION_GROUP, MOTION_KEY, useMotionChoice } from '../../../base/motion-choice.ts';
@@ -42,6 +43,10 @@ export interface ConfigProperty {
   /** 打开或修改后会降低安全性;标题用警示色。 */
   'x-warning'?: boolean;
   'x-options'?: string;
+  'x-labels'?: Record<string, string>;
+  'x-multiple'?: { values: string[]; max?: number };
+  'x-suggestions'?: string[];
+  'x-section'?: string;
   'x-path'?: {
     kind: 'file' | 'directory';
     extensions?: string[];
@@ -179,6 +184,7 @@ function pathField(
   current: string,
   onChange: () => void,
   signal: AbortSignal,
+  page?: string,
 ): ConfigField {
   const spec = prop['x-path']!;
   const input = ui.input({ type: 'text', value: current, onChange });
@@ -194,6 +200,7 @@ function pathField(
         currentPath: input.value.trim() || undefined,
         recommendedDir: spec.recommendedDir,
         extensions: spec.extensions,
+        page,
       }, signal ? { signal } : undefined).then((selected) => {
         if (!selected || signal?.aborted) return;
         input.value = selected;
@@ -266,13 +273,79 @@ export function nameField(field: ConfigField, name: string): void {
   (node.matches('input,select,textarea') ? node : node.querySelector('input,select,textarea'))?.setAttribute('aria-label', name);
 }
 
-/** 渲染属性并返回存储单位的取值器；值变化经 onChange 提交。 */
+/** 显示值乘回倍率;去掉浮点尾数,否则 32.3 秒会存成 32299 毫秒。 */
+const stored = (value: number, scale: number): number => Number((value * scale).toPrecision(12));
+
+/** `x-multiple`:每个值一个按钮,按下即选中;选满后其余的不能再选。改动后按声明的顺序排,没改过时保持原来的顺序。 */
+function multipleField(ui: WebUi, prop: ConfigProperty, onChange: () => void): ConfigField {
+  const { values, max = values.length } = prop['x-multiple']!;
+  let picked: string[] = [];
+  const box = ui.h('div', 'multipick');
+  box.setAttribute('role', 'group');
+  const buttons = values.map((value) => {
+    const button = ui.h('button', 'multipick-item', prop['x-labels']?.[value] ?? value);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      picked = values.filter((v) => (v === value ? !picked.includes(v) : picked.includes(v)));
+      paint();
+      onChange();
+    });
+    return button;
+  });
+  const paint = (): void => buttons.forEach((button, i) => {
+    const on = picked.includes(values[i]!);
+    button.setAttribute('aria-pressed', String(on));
+    button.disabled = !on && picked.length >= max;
+  });
+  box.append(...buttons);
+  return {
+    node: box,
+    read: () => picked.join(','),
+    write: (value) => {
+      const stored = String(value ?? '').split(',').map((part) => part.trim());
+      picked = stored.filter((v, i) => values.includes(v) && stored.indexOf(v) === i).slice(0, max);
+      paint();
+    },
+  };
+}
+
+let suggestLists = 0;
+/**
+ * `x-suggestions`:能选也能填的输入框。显示候选值的名字,存的是值;填的是某个候选的名字或值就算选了它,其余原样存。
+ * 候选列表是 base/ui/dropdown.ts(`<input list>`),输入时按文字筛选。
+ */
+function suggestField(ui: WebUi, prop: ConfigProperty, onChange: () => void): ConfigField {
+  const items = prop['x-suggestions']!.map((value) => ({ value, name: prop['x-labels']?.[value] ?? value }));
+  const list = ui.h('datalist');
+  list.id = `config-suggestions-${++suggestLists}`;
+  list.append(...items.map(({ name }) => Object.assign(ui.h('option'), { value: name })));
+  const inp = ui.input({ type: 'text' });
+  inp.setAttribute('list', list.id);
+  let settled = '';
+  const read = (): string => {
+    const typed = inp.value.trim(), folded = typed.toLowerCase();
+    return (items.find(({ name }) => name.toLowerCase() === folded) ?? items.find(({ value }) => value.toLowerCase() === folded))?.value ?? typed;
+  };
+  const write = (value: unknown): void => {
+    const stored = value == null ? '' : String(value);
+    inp.value = settled = items.find((item) => item.value === stored)?.name ?? stored;
+  };
+  inp.addEventListener('change', () => { write(read()); onChange(); });
+  // 点进来时选中现有的文字,直接打字就是重新填
+  inp.addEventListener('click', () => { if (inp.value === settled) inp.select(); });
+  const node = ui.h('div', 'suggestfield');
+  node.append(inp, list);
+  return { node, read, write };
+}
+
+/** 渲染属性并返回存储单位的取值器；值变化经 onChange 提交。`page` 见 `ConfigViewDeps`。 */
 export function configField(
   ui: WebUi,
   prop: ConfigProperty,
   val: unknown,
   onChange: () => void,
   signal: AbortSignal,
+  page?: string,
 ): ConfigField {
   const changed = onChange;
   const text = (v: unknown): string => (v == null ? '' : String(v));
@@ -282,20 +355,30 @@ export function configField(
   }
 
   if (prop.type === 'string') {
+    if (prop['x-multiple']) {
+      const field = multipleField(ui, prop, changed);
+      field.write!(val);
+      return field;
+    }
+    if (prop['x-suggestions']) {
+      const field = suggestField(ui, prop, changed);
+      field.write!(val);
+      return field;
+    }
     if (prop['x-options']) {
       return optionsField(ui, prop['x-options'], text(val), changed, signal);
     }
     if (Array.isArray(prop.enum)) {
       const first = prop.enum[0];
       const sel = ui.select({
-        options: prop.enum,
+        options: prop.enum.map((value) => ({ value, label: prop['x-labels']?.[value] ?? value })),
         value: val == null ? first : String(val),
         onChange: changed,
       });
       return { node: sel, read: () => sel.value, write: (v) => { sel.value = v == null ? first : String(v); } };
     }
     if (prop['x-path']) {
-      return pathField(ui, prop, text(val), changed, signal);
+      return pathField(ui, prop, text(val), changed, signal, page);
     }
     const inp = ui.input({ type: 'text', value: text(val), onChange: changed });
     return { node: inp, read: () => inp.value, write: (v) => { inp.value = text(v); } };
@@ -316,12 +399,12 @@ export function configField(
         else num.write(Number(v) / scale);
       };
       write(val);
-      return { node: inp, read: () => (inp.value.trim() === '' ? null : num.read() * scale), write };
+      return { node: inp, read: () => (inp.value.trim() === '' ? null : stored(num.read(), scale)), write };
     }
     const num = numberInput(inp);
     const write = (v: unknown): void => num.write((Number(v) || 0) / scale);
     write(val);
-    return { node: inp, read: () => num.read() * scale, write };
+    return { node: inp, read: () => stored(num.read(), scale), write };
   }
 
   // 仅两个 number/integer 的数组可编辑，其余数组只读。
@@ -347,7 +430,7 @@ export function configField(
     wrap.append(a, ui.h('span', 'pairsep', '–'), b);
     return {
       node: wrap,
-      read: () => [Number(a.value) * scale, Number(b.value) * scale],
+      read: () => [stored(Number(a.value), scale), stored(Number(b.value), scale)],
       write,
     };
   }
@@ -418,6 +501,8 @@ export interface ConfigViewDeps {
    * （框架自己的）。取舍放在调用方，视图本身不认识任何一个 owner。
    */
   filter?(group: ConfigGroup): boolean;
+  /** 所在的页;选路径时随请求发出,World 装在别的设备上时选择框弹在那台设备上。 */
+  page?: string;
   /** 一条也不剩时说什么。默认那句是给设置页的措辞。 */
   emptyText?: string;
   /** 是否显示组的 owner 标签。 */
@@ -493,9 +578,9 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
   /** 最近一次保存失败的组：页上的取值 config.json 里没有，状态行显示未保存，直到该组保存成功或重新载入。 */
   const unsaved = new Set<string>();
 
-  function setMsg(text: string, tone?: 'hint' | 'bad'): void {
-    msg.textContent = text;
+  function setMsg(text: string, tone?: 'hint' | 'bad', mark?: ConsoleIconName): void {
     msg.className = 'msgline';
+    labelled(msg, text, tone === 'bad' ? 'alert' : mark);
     if (tone === 'hint') msg.classList.add('is-hint');
     if (tone === 'bad') msg.classList.add('bad');
   }
@@ -520,7 +605,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
       paintPending();
       if (unsaved.size) setMsg(COMMON.unsaved, 'bad');
       else if (readers.every((r) => sameValue(r.saved, r.loaded))) setMsg(S.autoSaves, 'hint');
-      else setMsg(S.saved);
+      else setMsg(S.saved, undefined, 'check');
       void refresh(anchor);
       deps.onSaved?.();
     } catch (err) {
@@ -618,6 +703,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
         const card = ui.sheet({ title: group.schema.title || group.id, ...(group.schema.description ? { desc: group.schema.description } : {}) });
         if (showOwner) card.el.querySelector('h3')!.appendChild(ui.h('span', 'ttag', OWNER_LABEL[group.owner] || group.owner));
         const runs: HTMLElement[] = [];
+        let lastSection = '';
         for (const entry of splitRuns(Object.entries(group.schema.properties || {}))) {
           if (!Array.isArray(entry)) {
             const runCard = ui.sheet({ title: entry.title, ...(entry.description ? { desc: entry.description } : {}) });
@@ -627,7 +713,7 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
               const cell = ui.h('label', 'configcell');
               const name = ui.h('span', 'configcell-name', keyName(key));
               if (name.textContent !== key) name.appendChild(ui.h('span', 'en', key));
-              const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id, field.node), signal);
+              const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id, field.node), signal, deps.page);
               cell.append(name, field.node);
               if (prop['x-suffix']) cell.appendChild(ui.h('span', 'tunit', prop['x-suffix']));
               if (prop['x-hot'] === false) cell.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
@@ -638,31 +724,35 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
             continue;
           }
           const [path, prop] = entry;
+          const section = prop['x-section'] ?? '';
+          if (section && section !== lastSection) card.body.appendChild(ui.h('h4', 'configsection', section));
+          lastSection = section;
           const line = ui.h('div', 'configline');
           const look = configLook(path);
-          const title = look?.title ?? (prop.title || path);
-          const { row, label, control } = settingRow(line.ownerDocument, title, line);
+          const title = prop.title || path;
+          const { row, name, notes } = optionRow(line.ownerDocument, title, [line]);
           row.classList.add('configrow');
-          label.classList.toggle('warning', !!prop['x-warning']);
+          name.classList.toggle('warning', !!prop['x-warning']);
           let read: (() => ConfigValue) | null;
           let write: ((value: unknown) => void) | null;
           if (prop.type === 'boolean') {
-            const box = ui.checkbox(look?.beside ?? '', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, line) });
-            box.input.setAttribute('aria-label', look?.beside ?? title);
+            const box = ui.checkbox('', { checked: !!(values || {})[path], onChange: () => queueSave(group.id, line) });
+            box.input.id = name.htmlFor = `config-${path}`;
             asSwitch(box.input);
-            line.classList.add('companion-switchbox');
+            row.classList.add('is-switch');
             line.appendChild(box.el);
             read = () => box.checked;
             write = (v) => box.setChecked(!!v);
-          } else if (look?.draw) {
-            const field = look.draw(ui, title, () => queueSave(group.id, line), signal);
+          } else if (look) {
+            const field = look.draw(ui, title, () => queueSave(group.id, line), signal, prop);
             field.write((values || {})[path]);
             line.appendChild(field.node);
             read = field.read;
             write = field.write;
           } else {
-            const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id, line), signal);
+            const field = configField(ui, prop, (values || {})[path], () => queueSave(group.id, line), signal, deps.page);
             nameField(field, title);
+            if (prop['x-multiple']) { row.classList.add('is-wide'); field.node.setAttribute('aria-label', title); }
             const fieldWrap = ui.h('div', 'tfield');
             fieldWrap.appendChild(field.node);
             if (prop['x-suffix']) fieldWrap.appendChild(ui.h('span', 'tunit', prop['x-suffix']));
@@ -672,9 +762,9 @@ export function createConfigView(deps: ConfigViewDeps): ConfigView {
           }
           if (prop['x-hot'] === false) {
             // World 的配置在构造时读走:重启那个 World 即生效,不必重启进程。
-            line.appendChild(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
+            line.prepend(ui.h('span', 'ttag', group.owner.startsWith('world:') ? S.restartWorld : S.restartProcess));
           }
-          for (const note of look?.notes ?? (prop.description ? [prop.description] : [])) control.appendChild(ui.h('p', 'home-note', note));
+          for (const note of look?.notes ?? (prop.description?.split('\n') ?? [])) notes.appendChild(ui.h('p', 'home-note', note));
           card.body.appendChild(row);
           if (read && write) { const value = read(); readers.push({ groupId: group.id, path, read, write, saved: value, loaded: value, cold: prop['x-hot'] === false }); }
         }

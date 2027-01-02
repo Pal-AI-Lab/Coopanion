@@ -13,7 +13,7 @@ it('keeps a page\'s availability note when its panel replaces everything in its 
   const reason = 'Fixture World is not signed in.';
   const host = new ConsolePageHost({
     doc: document, root, overlayHost: document.body,
-    loader: { resolvePanel: async () => ({ mount: (ctx) => { ctx.root.replaceChildren(ctx.ui.h('div', 'fixture-panel', 'Fixture panel')); } }) },
+    loader: { resolvePanel: async () => ({ mount: (ctx) => { ctx.root.replaceChildren(ctx.ui.h('div', 'fixture-panel', 'Fixture panel')); } }), useStyle: () => ({ dispose() {} }) },
     router: { navigate() {}, addLeaveGuard: () => ({ dispose() {} }) },
     fetchManifest: async () => ({
       protocolVersion: CONSOLE_PROTOCOL_VERSION,
@@ -39,7 +39,7 @@ it('keeps a page\'s availability note when its panel replaces everything in its 
 /** A page host over one page whose manifest entry the test rewrites between fetches. */
 const pageHost = (root, page, mount = () => {}) => new ConsolePageHost({
   doc: document, root, overlayHost: document.body,
-  loader: { resolvePanel: async () => ({ mount }) },
+  loader: { resolvePanel: async () => ({ mount }), useStyle: () => ({ dispose() {} }) },
   router: { navigate() {}, addLeaveGuard: () => ({ dispose() {} }) },
   fetchManifest: async () => ({ protocolVersion: CONSOLE_PROTOCOL_VERSION, framework: { capabilities: { config: true } }, providers: [page()] }),
   memo: { get: (_, fallback) => fallback, set() {} },
@@ -73,6 +73,32 @@ it('refetches the manifest on entering a page, then refresh() replaces changed h
   expect(root.querySelector('.providertabs')).toBe(tabs);
   expect(mounts).toBe(1);
   expect(navChanges).toBe(1);
+  host.unmount();
+});
+
+it('sends the page with a path request from a panel and from the page\'s settings', async () => {
+  const picks = [];
+  const group = { id: 'worlds.fixture', owner: 'world:fixture', schema: { title: 'Fixture', properties: { 'worlds.fixture.folder': { type: 'string', title: 'Folder', 'x-path': { kind: 'directory' } } } } };
+  vi.stubGlobal('fetch', async (path, options) => {
+    if (path === '/api/path-picker') { picks.push(JSON.parse(options.body)); return new Response(JSON.stringify({ path: null })); }
+    if (path === '/api/config') return new Response(JSON.stringify({ groups: [{ group, values: { 'worlds.fixture.folder': '' } }] }));
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  const root = document.createElement('div');
+  document.body.append(root);
+  let panel;
+  const host = pageHost(root, () => ({
+    id: 'world:fixture', kind: 'world', label: 'Fixture World', availability: 'active', configGroups: ['worlds.fixture'],
+    panels: [{ id: 'main', title: 'Main' }], client: { js: 'fixture.js' },
+  }), (ctx) => { panel = ctx; });
+  await host.load();
+  await host.show('world:fixture', 'main');
+  expect(await panel.pickPath({ kind: 'file' })).toBeNull();
+  await host.show('world:fixture', '~config');
+  await vi.waitFor(() => expect(root.querySelector('.pathpick')).not.toBeNull());
+  root.querySelector('.pathpick').click();
+  await vi.waitFor(() => expect(picks).toHaveLength(2));
+  expect(picks).toMatchObject([{ kind: 'file', page: 'world:fixture' }, { kind: 'directory', page: 'world:fixture' }]);
   host.unmount();
 });
 

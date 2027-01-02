@@ -1,4 +1,4 @@
-/* 桌宠几页(开始、习惯(含电脑操作)、装扮、语音输入)与模式开关。页面标题与内容宽度同「系统提示词」,在 companion.css。只用控制台已有的颜色变量。 */
+/* 桌宠几页(开始、习惯(含其他设备、电脑操作)、装扮、语音输入)与模式开关。页面标题与内容宽度同「系统提示词」,在 companion.css。只用控制台已有的颜色变量。 */
 .home-note { margin: 6px 0 0; }
 .home-link { font-size: 13px; color: var(--accent); }
 /* 供应商:两行带标志的按钮。左列是行名,第二行折行后与冒号右边第一个按钮的左端对齐;选中的点亮 */
@@ -28,53 +28,77 @@
 .sheet h3 > .pill { margin-left: 10px; vertical-align: 2px; font-weight: 400; }
 
 /* 「习惯」「装扮」页 */
-/* 开关:一项设置的开与关(左栏写着是哪一项);勾选框只用于多选 */
-.setting-control > .check, .companion-switchbox > .check { gap: 10px; font-size: 14px; }
 .companion-checks .check > input, .companion-popup .check > input { width: 18px; height: 18px; }
-/* 开关下面跟着的一行(OBS 画面的地址) */
-.companion-switchbox > .companion-rangebox { margin-top: 8px; }
-.companion-switchbox > .companion-rangebox > input { flex: 1; max-width: 320px; }
-/* 说话声的音高、语速:档位下面是自定义的数值,只在选中「自定义」时出现 */
-.companion-steps > .companion-rangebox > input[type=number] { flex: none; width: 96px; }
-/* 台词和输入气泡的停留时间：秒数跟在「固定」右边的同一行，和下拉框中线对齐；下拉框没有可对的文字基线，
-   左栏名称顶端对齐后下移 9px((40px 的框 - 22px 的一行)/2),对着框的中线 */
-.companion-steps.companion-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.companion-steps.companion-inline > .companion-rangebox { margin-top: 0; padding-top: 0; }
-.setting-row:has(.companion-inline) { align-items: start; }
-.setting-row:has(.companion-inline) > .setting-label { padding-top: 10px; }
+/* OBS 画面的地址 */
+.option-control > .companion-rangebox > input:not([type=number]) { width: 280px; max-width: 100%; }
+/* 靠右的控件：档位、下拉框和它自定义的数值排一行，数值在前面，选项不因为数值出现而移位；单位和数值贴着右边 */
+.option-control > .companion-steps { display: flex; align-items: center; gap: 12px; }
+.option-control .slider-value { text-align: right; }
+.option-control > input { width: 280px; max-width: 100%; }
 /* 打字键读不了时，说明换成原因 */
 .home-note.bad { color: var(--danger); }
-/* 大小、外发光的滑杆没有文字基线:顶端对齐,和左栏名称同在第一行的中线上;下面的说明不影响它 */
-.setting-row:has(.pet-scale) { align-items: start; }
-.setting-control > .slider-row { min-height: 22px; }
-/* 悬停按钮的第一行是图标:左栏名称对着图标的中线 */
-.setting-row:has(.companion-hoverpick) { align-items: start; }
-.setting-row:has(.companion-hoverpick) > .setting-label { padding-top: 10px; }
-.setting-control > input { width: 100%; max-width: 320px; }
-.companion-rangebox { display: flex; align-items: center; gap: 12px; padding-top: 4px; }
-.companion-rangeval { min-width: 44px; font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.companion-rangebox > input[type=number] { width: 96px; }
+.companion-rangebox { display: flex; align-items: center; gap: 12px; }
+.companion-rangeval { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.companion-rangebox > input[type=number] { flex: none; width: 96px; }
 /* 音效:每类一个勾选框,一行放不下就折行 */
 .companion-checks { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .companion-checks .check { font-size: 14px; }
+/* 全屏时:一项一行,说明在右边对齐成一列 */
+.companion-checklines { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 24px; align-items: center; }
+.companion-checklines > .home-note { margin: 0; }
+.companion-checklines > .slider-row { grid-column: 2; }
+@media (max-width: 640px) { .companion-checklines { grid-template-columns: minmax(0, 1fr); } .companion-checklines > .slider-row { grid-column: 1; } }
 /* 悬停按钮:每个动作一个圆形开关,选中的点亮 */
 /* every button one column wide whatever its name, so they stand evenly apart in every language; a name takes up to two
    balanced lines under its icon (the button's tooltip has it whole), and the room for two keeps the icons in a row level */
-.companion-hoverpick { display: grid; grid-template-columns: repeat(auto-fill, 84px); gap: 12px 8px; padding-top: 2px; }
-.companion-hoverbtn { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 84px; border: 0; background: none; color: var(--ink-soft); font: inherit; cursor: pointer; }
+.companion-hoverpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 12px 8px; padding-top: 2px; }
+.companion-hoverbtn { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; border: 0; background: none; color: var(--ink-soft); font: inherit; cursor: pointer; }
 .companion-hoverbtn svg { box-sizing: content-box; width: 20px; height: 20px; padding: 10px; border-radius: 50%; border: 1.5px dashed var(--line-2); transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast); }
 .companion-hoverbtn:hover:not(:disabled) svg { border-color: var(--ink-dim); color: var(--ink); }
 .companion-hoverbtn.on svg { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .companion-hoverbtn.on .companion-hoverlbl { color: var(--ink); }
 .companion-hoverbtn:disabled { opacity: .45; cursor: default; }
-/* 按钮随标签加宽到 96px;日文、韩文只在空格处折行,不把一个词拆成两行 */
+/* 日文、韩文只在空格处折行,不把一个词拆成两行 */
 .companion-hoverlbl {
   min-height: 2.6em; font-size: 12px; line-height: 1.3; text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-/* 统计开关后面的说明链接,与开关文字隔开 */
-.companion-switchbox:has(> .companion-statsdoc) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .companion-statsdoc { line-height: 1.65; }
+
+/* 「其他设备」:配对码一行是按钮,生成后换成二维码、码和地址,占一整行;行高随内容变化(motion.ts resize) */
+.option-row:has(.device-card:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+.option-row:has(.device-card:not([hidden])) > .option-control { display: block; }
+.device-create, .device-card { display: flex; }
+.device-create[hidden], .device-card[hidden], .device-about[hidden] { display: none; }
+.device-create { flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.device-ended { font-size: 13px; color: var(--ink-soft); }
+.device-card { flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; }
+/* 生成后焦点落在整块上,好让 Tab 接着进去;它自己不能操作,不画框 */
+.device-card:focus-visible { outline: none; }
+/* 白边是二维码的一部分,深色页面上也留着 */
+.device-card > .qrcode { flex: none; border-radius: var(--radius-md); box-shadow: 0 0 0 1px var(--line); }
+.device-card-text { flex: 1 1 280px; min-width: 0; }
+.device-help { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.device-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; align-items: baseline; margin: 12px 0; }
+.device-facts > dt { font-size: 13px; color: var(--ink-soft); }
+.device-facts > dd { display: grid; gap: 6px; margin: 0; }
+.device-facts > dd > .home-note { margin: 0; }
+.device-facts:first-child { margin-top: 0; }
+.device-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.device-copy > code { font: 13px/1.6 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+/* 六位码三位一组;读屏和复制仍是连着的六位 */
+.device-code { display: inline-flex; gap: 10px; font: 600 22px/1.2 var(--mono); letter-spacing: .06em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.device-life { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.device-countdown { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.device-list { display: grid; }
+.device-none { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-dim); }
+.device-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.device-row:first-child { padding-top: 0; border-top: 0; }
+.device-name { font-size: 14px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.device-about { font-size: 12px; line-height: 1.55; color: var(--ink-soft); overflow-wrap: anywhere; }
+.device-status { white-space: nowrap; }
+/* 窄窗口:连没连着和「移除」换到名称下面一行 */
+@media (max-width: 640px) { .device-row { grid-template-columns: minmax(0, 1fr) auto; } .device-info { grid-column: 1 / -1; } }
 
 /* 左栏分组之间不画分隔线,只留间距 */
 .navgroup + .navgroup { border-top: 0; padding-top: 0; }
@@ -90,22 +114,16 @@
 /* 第一行:在用的供应商、「测试连接」和测试结果排在一行,结果太长时在它自己的起点下换行 */
 .home-vendors.home-current { flex-wrap: nowrap; }
 .home-current > .btn { flex: none; }
-/* a long name (a service set up in the advanced mode, a long model id) is cut short, not 「测试连接」 */
+/* a long name (a service with a name of its own, a long model id) is cut short, not 「测试连接」 */
 .home-current > .home-vendor { flex: 0 1 auto; min-width: 0; }
 .home-current > .home-vendor > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 开关那一行:开关没有文字基线,按基线对齐时会比左栏高一截;改为顶端对齐,开关与左栏名称同在第一行的中线上 */
-.setting-row:has(> .setting-control > .check:first-child),
-.setting-row:has(> .setting-control > .companion-switchbox:first-child),
-.setting-row:has(> .setting-control > div:first-child > .check:first-child) { align-items: start; }
-
-/* 「动态效果」那一行:分段控件和「跟随系统」开关并排,彼此垂直居中;整行仍按文字基线和左栏名称对齐(分段控件有文字基线) */
-.companion-switchbox.companion-motion { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
-.setting-row:has(> .setting-control > .companion-switchbox.companion-motion:first-child) { align-items: baseline; }
+/* 「动态效果」:分段控件和「跟随系统」开关并排;开关在最右,和别的行的开关对齐 */
+.companion-motion { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
+.companion-motion > .check { flex-direction: row-reverse; gap: 10px; font-size: 14px; }
 /* 「气泡」最后一行的示例:限宽,不随页面拉满;最宽是舞台(bubble-preview.ts STAGE_PX,写在 --pv-stage)加边框 */
-.setting-row:has(.bubble-preview) { align-items: start; }
-.bubble-preview { width: min(100%, calc(var(--pv-stage, 440px) + 2px)); }
-.bubble-preview-frame { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md);
+.bubble-preview { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.bubble-preview-frame { position: relative; flex: none; width: min(100%, calc(var(--pv-stage, 440px) + 2px)); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md);
   background: radial-gradient(circle, color-mix(in srgb, var(--ink) 8%, transparent) 1px, transparent 1.5px) 0 0 / 14px 14px, var(--sheet-2); }
 .bubble-preview-stage {
   --pv-surface: var(--sheet); --pv-ink: var(--ink); --pv-eye: var(--accent);
@@ -115,8 +133,8 @@
   position: absolute; left: 0; top: 0; overflow: hidden;
   transform: scale(var(--pv-scale, 1)); transform-origin: 0 0; font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; color: var(--pv-ink);
 }
-/* 播放示例和计时在框的下方,框里只有气泡 */
-.bubble-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+/* 播放示例和计时在框外,挨着框的右下角;放不下时换到框的下方 */
+.bubble-preview-bar { display: flex; align-items: center; gap: 8px; }
 .bubble-preview-play { display: inline-flex; align-items: center; gap: 6px; }
 .bubble-preview-play svg { width: 14px; height: 14px; }
 .bubble-preview-clock { font: 11px/1 var(--mono); color: var(--ink-dim); font-variant-numeric: tabular-nums; }

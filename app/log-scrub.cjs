@@ -1,6 +1,6 @@
 /**
- * Core's output on its way into core.log, with Steam account ids left out: Steam's library prints the id of the account it
- * connects as (core/steam/), and people send the log along with a problem.
+ * A child process's output on its way into its log, with Steam account ids left out: Steam's library prints the id of the
+ * account it connects as (core/steam/), and people send the log along with a problem.
  */
 const { Transform } = require('node:stream');
 

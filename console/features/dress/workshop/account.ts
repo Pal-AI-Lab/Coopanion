@@ -1,6 +1,6 @@
 /** The connection to Steam on this page: what stands in for the Workshop without one, and the account at the tabs' right end. */
 import { errText } from '../../../../shared/ui/errors.ts';
-import { popMenu } from '../../../base/ui/menu.ts';
+import { actionMenu } from '../../../base/ui/menu.ts';
 import { nothing, type Kit } from './parts.ts';
 import { S } from './strings.ts';
 
@@ -34,14 +34,14 @@ export function accountButton(kit: Kit): HTMLButtonElement {
   button.type = 'button';
   face.setAttribute('aria-hidden', 'true');
   button.append(face, name);
-  const menu = popMenu(button, signal, () => {
+  const menu = actionMenu(button.ownerDocument, signal, button, { align: 'end', onOpen: () => {
     leave.hidden = !shop.account?.optional;
     // an upload goes through the connection
     leave.disabled = shop.status.publishing?.state === 'uploading';
     leave.title = leave.disabled ? S.stillUploading : '';
-  });
-  menu.add('external', S.profile, () => { const url = shop.account?.person?.url; if (url) button.ownerDocument.defaultView!.open(url, '_blank', 'noopener'); });
-  const leave = menu.add('close', S.disconnect, () => { shop.act('disconnect').catch((err) => problem(button, errText(err))); });
+  } });
+  const profile = menu.link(S.profile, '');
+  const leave = menu.action(S.disconnect, () => { shop.act('disconnect').catch((err) => problem(button, errText(err))); });
   let shown = '';
   shop.follow(button, () => {
     const person = shop.account?.person, now = JSON.stringify(person ?? null);
@@ -49,6 +49,7 @@ export function accountButton(kit: Kit): HTMLButtonElement {
     if (now === shown) return;
     shown = now;
     name.textContent = person?.name ?? '';
+    profile.href = person?.url ?? '';
     button.title = person ? S.connectedAs(person.name) : '';
     button.setAttribute('aria-label', button.title);
     if (person?.picture) {

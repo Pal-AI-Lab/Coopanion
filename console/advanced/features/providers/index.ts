@@ -1,3 +1,4 @@
+import { named } from '../../../base/ui/punctuation.ts';
 import { errText } from '../../../../shared/ui/errors.ts';
 import { actionProblem, listProblem, readFeedback } from '../../../base/ui/problem.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
@@ -201,10 +202,10 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
       // one mark: a problem first, then unsaved edits, then current (a tick) or the way to make a ready connection current
       const drafted = isNew || drafts.has(identity);
       const mode = readiness !== 'ready' && readiness !== 'draft' ? 'problem' : drafted ? 'draft' : active ? 'current' : 'connect';
-      const label = mode === 'problem' ? [S.readiness[readiness] ?? readiness, ...item.readiness.reason ? [item.readiness.reason] : []].join(' · ') : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
+      const label = mode === 'problem' ? item.readiness.reason ? named(S.readiness[readiness] ?? readiness, item.readiness.reason) : S.readiness[readiness] ?? readiness : mode === 'draft' ? S.readiness.draft : mode === 'current' ? S.active : S.activate;
       if (node.state.dataset.mode !== mode) {
         node.state.dataset.mode = mode;
-        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : ['⇄']);
+        node.state.replaceChildren(...mode === 'draft' ? [icon(doc, 'pencil')] : mode === 'current' ? [icon(doc, 'check')] : mode === 'problem' ? ['!'] : [icon(doc, 'swap')]);
       }
       node.state.title = label; node.state.setAttribute('aria-label', label);
       node.copy.hidden = isNew;
@@ -236,7 +237,7 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     const source = await get<Detail>(connectionPath(identity), opts);
     const used = [...state.providers, ...newDrafts.values()].map(item => item.name);
     const name = freeName(((validateProviderName(source.name) ? 'Connection' : source.name) + '-Copy').slice(0, 56), used);
-    await addNew({ original: null, copyFrom: { name: source.name, revision: source.revision, keyed: source.secretConfigured !== 'none' }, name, entry: structuredClone(source.entry), secretValue: '', raw: {} });
+    await addNew({ original: null, copyFrom: { name: source.name, revision: source.revision, keyed: source.secretConfigured !== 'none', ...(source.secretConfigured === 'file' ? { keyAddress: source.entry.baseUrl } : {}) }, name, entry: structuredClone(source.entry), secretValue: '', raw: {} });
   }
   /** Puts a new card on top and opens it. */
   async function addNew(draft: Editing): Promise<void> {
@@ -257,7 +258,13 @@ async function mountConnections(ctx: FeatureContext, restartNotice: HTMLElement)
     await refresh();
     if (selected === identity) await select(fallback(), true);
   }
-  async function refresh() { state = await get<HubState>('/api/providers', opts); if (ctx.signal.aborted) return; reading.ok(); paint(); }
+  /** Counts the reads of the list; one that a later read overtook is not shown. */
+  let reads = 0;
+  async function refresh() {
+    const own = ++reads, read = await get<HubState>('/api/providers', opts);
+    if (ctx.signal.aborted || own !== reads) return;
+    state = read; reading.ok(); paint();
+  }
   async function select(identity: string, force = false): Promise<void> {
     if (!force && identity === selected) return;
     const scrollTop = identity === selected ? detailRoot.scrollTop : 0;

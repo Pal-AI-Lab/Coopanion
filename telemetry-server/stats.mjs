@@ -34,7 +34,7 @@ export function stats(db) {
     sources: all(`SELECT COALESCE(source, 'unanswered') AS source, COUNT(*) AS n FROM installs GROUP BY 1 ORDER BY n DESC`),
     versions: all(`SELECT version, COUNT(*) AS n FROM installs WHERE last_seen >= datetime('now', '-14 days') GROUP BY version ORDER BY n DESC`),
     platforms: all(`SELECT os, arch, COUNT(*) AS n FROM installs GROUP BY os, arch ORDER BY n DESC`),
-    // 0.1.10 counts every failed try in `failed`, retries and cut-off tries included, and sends no `aborted` or `failedStatus`
+    // 0.1.10 counts every failed try in `failed`, retries and cut-off tries included, and sends no `aborted` or `failedStatus`; 0.3.0 and later send none of the three
     models: all(`
       SELECT ${VENDOR_LABEL} AS vendor, model,
         COUNT(DISTINCT install_id) AS installs, SUM(calls) AS calls, SUM(failed) AS failed, SUM(aborted) AS aborted,

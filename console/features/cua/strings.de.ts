@@ -9,7 +9,7 @@ export const S: Partial<typeof en> = {
   levels: { 'ask-each-turn': 'Jede Runde', 'ask-before-acting': 'Vor dem Handeln', 'ask-once': 'Einmal', 'never-ask': 'Nie' },
   levelHints: {
     'ask-each-turn': 'Fragt jede Runde, bevor Coo zum ersten Mal auf den Bildschirm schaut oder Maus und Tastatur benutzt.',
-    'ask-before-acting': 'Schauen ohne Nachfrage; fragt jede Runde, bevor Coo zum ersten Mal Maus und Tastatur benutzt.',
+    'ask-before-acting': 'Schauen ohne Nachfrage. Fragt jede Runde, bevor Coo zum ersten Mal Maus und Tastatur benutzt.',
     'ask-once': 'Schauen ohne Nachfrage; fragt einmal vor dem Handeln, danach nicht mehr, solange das Ja gilt.',
     'never-ask': 'Fragt nie.',
   },
@@ -18,8 +18,6 @@ export const S: Partial<typeof en> = {
   grantBad: (min: number, max: number) => `Gib eine ganze Zahl von ${min} bis ${max} ein`,
   more: 'Weitere Einstellungen findest du im erweiterten Modus auf der Seite Desktop-Haustier im Tab Konfiguration. Von anderen World-Erweiterungen ergänzte Funktionen betreffen diese Einstellungen nicht; stelle sie auf der Seite der jeweiligen World ein.',
   saveFailed: (why: string) => `Nicht gespeichert: ${why}`,
-  enabledLabel: 'Computer verwenden',
-  controlLabel: 'Maus und Tastatur',
   riskTitle: 'Coo diesen Computer bedienen lassen?',
   riskLead: 'Wenn das an ist, sieht Coo deinen Bildschirm und bedient Maus und Tastatur. ',
   riskDanger: 'Das kann sehr gefährlich sein',

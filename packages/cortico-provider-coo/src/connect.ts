@@ -87,10 +87,16 @@ export async function currentConnection(call: WebUiCall): Promise<Connection> {
   return { ready: !!mc?.ready, vendor: at?.vendor ?? null, region: at?.region ?? null, model: mc?.model ?? '' };
 }
 
+/** Core has this package's module, without which it takes no endpoint of these services. True when Core did not say. */
+export async function moduleLoaded(call: WebUiCall): Promise<boolean> {
+  const manifest = await call<{ providers: Array<{ id: string }> }>('/api/webui/manifest').catch(() => null);
+  return !manifest || manifest.providers.some((page) => page.id === `llm:${COO_MODULE}`);
+}
+
 /** Why a test failed: what to do about it, then the service's own words. `signedOut` says it for a ChatGPT plan refused with 401, which has no key to check. */
 export function failedTest(r: { error?: string; status?: number | null; hint?: string }, signedOut?: string): string {
   const hint = r.status === 401 && signedOut || r.hint;
-  return [hint, r.error].filter(Boolean).join(' · ') || `HTTP ${r.status ?? '?'}`;
+  return [hint, r.error].filter(Boolean).join('\u2003') || `HTTP ${r.status ?? '?'}`;
 }
 
 /** Tests the endpoint `name` as it is saved; `signedOut` as in `failedTest`. */

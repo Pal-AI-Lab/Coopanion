@@ -1,6 +1,6 @@
 /** The Workshop as this page sees it: the World's `workshop.*` methods, and how the subscribed items stand. */
-import type { WorkshopStatus } from '../../../../packages/cortico-world-desktop-pet/src/workshop/api.ts';
-import type { WorkshopAccount } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
+import type { WorkshopStatus } from '../../../../packages/cortico-world-coopanion/src/workshop/api.ts';
+import type { WorkshopAccount } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
 import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import { invokePanel } from '../../../base/api.ts';
 import type { PageLifecycle } from '../../../base/page.ts';

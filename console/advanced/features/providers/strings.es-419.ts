@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: 'Configuración', marketTab: 'Mercado de extensiones',
+  settingsTab: 'Configuración', marketTab: 'Más tipos de proveedor',
   pageTitle: 'Proveedores de modelos', navLabel: 'Proveedores de modelos', navGroup: 'Core', create: 'Nueva tarjeta de proveedor', newName: 'Proveedor sin nombre',
   empty: 'Aún no hay proveedores de modelos', emptyHint: 'Agrega un proveedor de modelos para que Coo pueda responder.',
   activate: 'Usar como proveedor actual', active: 'Modelo actual', missing: 'Falta el proveedor de modelos actual: ',
@@ -13,8 +13,10 @@ export const S: Partial<typeof en> = {
   restartPending: "Los tipos de proveedor cambiaron; reinicia el proceso para aplicarlos.",
   test: 'Probar conexión',
   keyEmpty: 'Ingresa la API Key', fetchModels: 'Obtener lista de modelos', noModels: 'El servicio no devolvió modelos.',
+  keyMoved: "Cambió el esquema, el host o el puerto de la dirección, así que la clave guardada no se envía ahí. Vuelve a ingresarla o marca «Usar la clave guardada».",
+  keepKey: 'Usar la clave guardada',
   reasoning: 'Esfuerzo de razonamiento', temperature: 'Temperatura', maxTokens: 'Máximo de tokens de salida', context: 'Límite de contexto', tier: 'Nivel de servicio', images: 'Aceptar imágenes', yes: 'Sí', no: 'No',
-  catalogNoWindow: 'La lista de modelos no indica la ventana de contexto de este modelo; complétala según la documentación del proveedor.',
+  catalogNoWindow: 'La lista de modelos no indica la ventana de contexto de este modelo. Complétala según la documentación del proveedor.',
   catalogMaxOutput: (tokens: number) => `La lista de modelos indica una salida máxima de ${tokens} tokens.`,
   secret: 'Variable de entorno de la credencial',
   changedElsewhere: 'Este proveedor se cambió en otro lugar', overwrite: "Su configuración cambió después de que empezaste a editar. Haz clic en Confirmar para reemplazarla con tus cambios, o en Cancelar para no guardar por ahora.",
@@ -23,7 +25,7 @@ export const S: Partial<typeof en> = {
   chooseModule: 'Elige un tipo de proveedor', invalidNumber: 'Ingresa un número dentro del rango permitido.',
   contextAboveOutput: 'El límite de contexto debe ser mayor que el máximo de tokens de salida.',
   required: 'Obligatorio.', jsonObject: 'Ingresa un objeto JSON válido.', jsonArray: 'Ingresa un arreglo JSON válido.',
-  unsaved: 'Guardado como borrador; se escribe al guardar.',
+  unsaved: 'Guardado como borrador. Se escribe al guardar.',
   deleteConfirm: '¿Eliminar este proveedor y todos los archivos de su directorio?', referenced: 'Estos bots usan este proveedor, así que no se puede eliminar: ',
   pricingTitle: 'Precios',
   rateCached: 'Acierto de caché / M tokens',

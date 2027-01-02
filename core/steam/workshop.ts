@@ -10,9 +10,8 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import { AGREEMENT_URL, type FigureWorkshop, type WorkshopAccount, type WorkshopItem, type WorkshopQuery, type WorkshopSubmission, type WorkshopSubscription, type WorkshopVisibility } from 'cortico-world-desktop-pet';
+import { AGREEMENT_URL, companionText, type FigureWorkshop, type WorkshopAccount, type WorkshopItem, type WorkshopQuery, type WorkshopSubmission, type WorkshopSubscription, type WorkshopVisibility } from 'cortico-world-coopanion';
 import type { Language } from 'cortico/core/language.ts';
-import { coreText } from '../i18n/index.ts';
 import { openSteam, type SteamApi, type SteamItem, type SteamQuery } from './api.ts';
 import { png } from './png.ts';
 import { SteamConnection, type SteamText } from './connection.ts';
@@ -73,7 +72,7 @@ export class SteamWorkshop implements FigureWorkshop {
 
   start(): this { this.steam.start(); return this; }
 
-  private get text(): SteamText { return coreText(this.opts.language()).steam; }
+  private get text(): SteamText { return companionText(this.opts.language()).steam; }
 
   /* ---------- the connection ---------- */
 

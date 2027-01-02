@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dismissable, placeNear } from '../console/base/ui/popover.ts';
-import { PLACE_EDGE, PLACE_GAP } from '../packages/cortico-world-desktop-pet/web/place.js';
-import { renameIn } from '../packages/cortico-world-desktop-pet/web/rename.js';
+import { PLACE_EDGE, PLACE_GAP } from '../packages/cortico-world-coopanion/web/place.js';
+import { renameIn } from '../packages/cortico-world-coopanion/web/rename.js';
 
 let life;
 beforeEach(() => { life = new AbortController(); document.body.replaceChildren(); });

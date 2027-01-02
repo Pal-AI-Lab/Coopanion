@@ -3,10 +3,10 @@
  * Steam was closed and opened: the app may start at login, before Steam does. `disconnect` ends it until `connect`.
  * While it lasts, Steam's answers are fetched, often while someone waits for one.
  */
-import type { CoreText } from '../i18n/index.ts';
+import type { CompanionText } from 'cortico-world-coopanion';
 import type { SteamApi, SteamEvent } from './api.ts';
 
-export type SteamText = CoreText['steam'];
+export type SteamText = CompanionText['steam'];
 type Answer = Extract<SteamEvent, { kind: 'answer' }>;
 
 /** How often Steam is asked for news: with a call to answer, a name or a download on its way, neither, and for a Steam that is not there. */

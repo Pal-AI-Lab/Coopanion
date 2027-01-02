@@ -11,7 +11,7 @@ import { motionLevel, motionTiming } from '../../base/motion.ts';
 import { groundColor } from './chart.ts';
 import { S as COMMON } from '../../base/ui/strings.ts';
 import { S } from './strings.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import type { UsageTip } from './tooltip.ts';
 import type { UsageDailyTokens } from './types.ts';
 

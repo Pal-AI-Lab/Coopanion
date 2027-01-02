@@ -4,7 +4,7 @@ import { createServer, ServerResponse, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
-const WEB = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
+const WEB = new URL('../packages/cortico-world-coopanion/', import.meta.url);
 const source = readFileSync(new URL('web/body-host.js', WEB), 'utf8');
 const { writeHead, end } = ServerResponse.prototype;
 let server: Server, at = '';

@@ -1,6 +1,8 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
+  menuGuide: 'Руководство', menuChanges: 'Что нового', menuCommunity: 'Сообщество', menuFeedback: 'Сообщить о проблеме',
+  menuAgreement: 'Лицензионное соглашение', menuPrivacy: 'Конфиденциальность', menuLicense: 'Лицензии открытого ПО', menuAbout: 'О Coopanion', aboutSite: 'Сайт',
   // advanced/features/prompts/index.ts
   button: "Начать разговор заново",
   title: "Очистить текущий разговор и начать заново?",

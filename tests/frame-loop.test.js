@@ -1,7 +1,7 @@
 // The pet page's frame loop (web/frame-loop.js) on simulated displays: display refreshes come at the refresh rate,
 // with the refresh's time; timers fire when due, or later when said so.
 import { describe, expect, it } from 'vitest';
-import { MAX_GAP, MAX_STEP, runFrames, stepsFor } from '../packages/cortico-world-desktop-pet/web/frame-loop.js';
+import { MAX_GAP, MAX_STEP, runFrames, stepsFor } from '../packages/cortico-world-coopanion/web/frame-loop.js';
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 

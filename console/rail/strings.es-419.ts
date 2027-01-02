@@ -20,8 +20,8 @@ export const S: Partial<typeof en> = {
   resultUnverified: 'Pasos de apagado ejecutados; estado sin verificar',
   resultDefault: 'Pasos de apagado ejecutados.',
   noReceipt: (msg: string) =>
-    `No se recibió el resultado del apagado (${msg}); es posible que el proceso haya terminado.`,
-  docTitle: (name: string) => `Configuración · ${name}`,
+    `No se recibió el resultado del apagado (${msg}). Es posible que el proceso haya terminado.`,
+  docTitle: (name: string) => `Configuración: ${name}`,
   renameTitle: 'Cambiar nombre',
   renameFailed: (msg: string) => `No se guardó el nombre visible: ${msg}`,
   // avatar.ts

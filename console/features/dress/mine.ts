@@ -1,8 +1,8 @@
 /**
- * 我的装扮: the desktop-pet World's dressing page (packages/cortico-world-desktop-pet/web/dress.js), in a frame as wide
+ * 我的装扮: the desktop-pet World's dressing page (packages/cortico-world-coopanion/web/dress.js), in a frame as wide
  * as the page's content and its margins. Its dialogs are drawn here, those of an import another page asks for too, and it asks to have a Workshop item shown or a figure published.
  */
-import { petFrame } from '../../../packages/cortico-world-desktop-pet/src/webui/pet-frame.ts';
+import { petFrame } from '../../../packages/cortico-world-coopanion/src/webui/pet-frame.ts';
 import type { PageContext } from '../../base/page.ts';
 import { dialogEnvironment } from '../../base/ui/index.ts';
 import { readFeedback } from '../../base/ui/problem.ts';

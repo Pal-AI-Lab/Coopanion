@@ -1,16 +1,18 @@
 /** Both World views keep the same avatar nodes and row geometry. */
+import { named } from '../../../base/ui/punctuation.ts';
 import { S as COMMON } from '../../../base/ui/strings.ts';
-import { renameIn } from 'cortico-world-desktop-pet/web/rename.js';
+import { renameIn } from 'cortico-world-coopanion/web/rename.js';
 import { errText, isAbort } from '../../../../shared/ui/errors.ts';
 import { pageIdFor } from '../../../base/protocol.ts';
 import type { WebUiBadge, WebUiLamp, WebUiLink } from 'cortico/web/shared/webui-protocol.ts';
 import { get, post } from '../../../base/api.ts';
+import { deviceName, remoteWorlds, watchLink, type RemoteWorldView } from '../../../base/link.ts';
 import { PROVIDER_ROUTE } from '../../console-pages/host.ts';
 import { markReturn, navHidden, setNavHidden, setNavOrder } from '../../../base/world-nav.ts';
 import { actionProblem, problemPopover, listProblem } from '../../../base/ui/problem.ts';
 import { brandMark, icon, type ConsoleIconName } from '../../../base/ui/icons.ts';
 import { lampRow, subscribeLamps } from '../../../base/ui/lamp.ts';
-import { popMenu } from '../../../base/ui/menu.ts';
+import { actionMenu } from '../../../base/ui/menu.ts';
 import { pageIntro } from '../../../base/ui/page.ts';
 import { atWidth } from '../../../base/ui/fit-row.ts';
 import { pageTabs } from '../../../base/ui/page-tabs.ts';
@@ -29,13 +31,15 @@ import { foldText, searchTerms } from '../extensions/search.ts';
 import { mountStorefront } from '../extensions/storefront/index.ts';
 import { pageSheet } from '../extensions/storefront/sheet.ts';
 import { pendingCart, type PendingCart } from './cart.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { recalledRoute, rememberRoute } from '../../../base/places.ts';
 
 /** Where the 扩展市场 tab was left (base/places.ts). */
 const MARKET_PLACE = 'world:market';
 
 const worldPageId = (id: string) => pageIdFor('world', id);
+/** The icon of a World on another device, which that device sent with its declaration. */
+const linkIconUrl = (world: RemoteWorldView) => `/api/link/worlds/${encodeURIComponent(world.id)}/icon?v=${encodeURIComponent(world.package.version)}`;
 /** Row controls, left to right. */
 const ACTION_SLOTS = ['sidebar', 'remove', 'visibility', 'power'] as const;
 /** Controls outside the action columns. */
@@ -78,14 +82,18 @@ export function mountWorlds(ctx: FeatureContext): void {
   const canToggleVisibility = ctx.capabilities.worldVisibility === true;
   const canActivate = ctx.capabilities.worldActivation === true;
   const canBrowse = ctx.capabilities.extensions === true;
+  const canLink = ctx.capabilities.link === true;
   let worlds: WorldView[] = [], extensions: readonly ExtensionView[] = [];
   let selected = '', current = '', generation = 0, focusRequested = false;
   let market: ExtensionController | undefined;
   const recent: string[] = [];
   /** The package just installed from the market, landing in the rail on its next render. */
   let arrival: { key: string } | undefined;
-  let worldsReady = !ctx.capabilities.worlds, extensionsReady = !canBrowse, layoutReady = false;
-  /** The extension list arrived, so a World without a package is built in. */
+  let worldsReady = !ctx.capabilities.worlds, extensionsReady = !canBrowse, layoutReady = false, linkReady = !canLink;
+  /** Worlds that other devices bring in, by World id. */
+  let remote: ReadonlyMap<string, RemoteWorldView> = new Map();
+  const remoteOf = (item: WorldLibraryItem) => item.extension || !item.world ? undefined : remote.get(item.world.id);
+  /** The extension list arrived, so a World without a package and not on another device is built in. */
   let extensionsListed = false;
   /** Installed packages with an update, by name, as the market last reported them. */
   let updatable: ReadonlyMap<string, { installedVersion: string; latestVersion: string }> = new Map();
@@ -145,26 +153,25 @@ export function mountWorlds(ctx: FeatureContext): void {
   search.setAttribute('aria-label', S.filterByName);
   const stateFilter = ui.select({ value: 'all', options: [
     { value: 'all', label: S.allStates }, { value: 'attached', label: S.modeAttached }, { value: 'running', label: S.modeRunning },
-    { value: 'inactive', label: S.modeOff }, { value: 'pending', label: E.statePendingRestart }, { value: 'failed', label: E.stateFailed },
+    { value: 'offline', label: S.stateOffline }, { value: 'inactive', label: S.modeOff }, { value: 'pending', label: E.statePendingRestart }, { value: 'failed', label: E.stateFailed },
   ], onChange: value => { filterState = value; applyFilter(true); } });
   const newGroup = ui.button('', { size: 'sm', onClick: () => createGroup() });
   newGroup.classList.add('world-new-group'); newGroup.append(icon(doc, 'plus'), ui.h('span', '', S.newGroup));
-  const menuButton = iconButton('more', S.groupMenu, 'world-group-menu-button');
+  const menuButton = iconButton('more', S.groupMenu, 'world-group-menu-button', () => {});
   tools.append(search, stateFilter, newGroup, menuButton);
   const outcome = actionProblem(ui, doc, signal);
   readyHeading.after(tools);
-  const groupMenu = popMenu(menuButton, signal, () => {
+  const picker = doc.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json';
+  picker.addEventListener('change', () => { const file = picker.files?.[0]; picker.value = ''; if (file) void importGroups(file); }, { signal });
+  const groupMenu = actionMenu(doc, signal, menuButton, { align: 'end', onOpen: () => {
     // A layout that could not be read has nothing to export; importing one replaces it. Without both
     // lists, what is installed is unknown.
     const listFailed = listErrors.has('layout') || listErrors.has('worlds') || listErrors.has('extensions');
     exportItem.disabled = savedText === undefined || !worldsReady || !extensionsListed || listFailed;
     exportItem.title = !exportItem.disabled ? '' : listFailed ? S.exportListFailed : S.exportReading;
-  });
-  groupMenu.el.classList.add('world-group-menu');
-  const picker = doc.createElement('input'); picker.type = 'file'; picker.accept = '.json,application/json';
-  picker.addEventListener('change', () => { const file = picker.files?.[0]; picker.value = ''; if (file) void importGroups(file); }, { signal });
-  const exportItem = groupMenu.add('download', S.exportGroups, exportGroups);
-  groupMenu.add('folder-open', S.importGroups, () => picker.click());
+  } });
+  const exportItem = groupMenu.action(S.exportGroups, exportGroups, 'download');
+  groupMenu.action(S.importGroups, () => picker.click(), 'folder-open');
   const noMatches = ui.h('p', 'world-no-matches', S.noMatches); noMatches.hidden = true; readyGroup.append(noMatches);
   const groupNodes = new Map<string, { el: HTMLElement; head: HTMLElement; name: HTMLElement; count: HTMLElement; list: HTMLElement }>();
   const catalog = ui.h('div', 'world-pane world-market');
@@ -191,7 +198,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (next === 'mine' && catalog.contains(doc.activeElement)) tabs.el.querySelector<HTMLButtonElement>('[aria-current=page]')?.focus();
     if (next === 'mine' && focusRequested) focusSelected();
     catalog.hidden = next !== 'market';
-    // The cart belongs to the market: My World lists the downloads waiting for a restart itself.
+    // The cart belongs to the market: My World lists the same downloads itself.
     cart?.showIn(next === 'market');
     market?.activate();
   };
@@ -211,7 +218,7 @@ export function mountWorlds(ctx: FeatureContext): void {
     onChange: items => { extensions = items; extensionsReady = true; extensionsListed = true; listError('extensions', ''); render(); void load(); },
     onLoadError: text => { extensionsReady = true; listError('extensions', text); render(); },
     onUpdates: next => { updatable = next; render(); },
-    reveal: name => { const item = worldLibrary(worlds, extensions, recent).find(entry => entry.key === name); if (item) reveal(item); },
+    reveal: name => { const item = worldLibrary(worlds, extensions, recent).find(entry => entry.key === name || remoteOf(entry)?.package.name === name); if (item) reveal(item); },
     onRemoved: name => {
       if (!signal.aborted) forget(name);
       else if (win.dispatchEvent(new CustomEvent(REMOVED_EVENT, { detail: name, cancelable: true }))) void forgetStored(name);
@@ -219,7 +226,19 @@ export function mountWorlds(ctx: FeatureContext): void {
     onAdded: name => { const previous = recent.indexOf(name); if (previous >= 0) recent.splice(previous, 1); recent.unshift(name); selected = name; arrival = { key: name }; railList.scrollTop = 0; },
   }, detailSheet.page);
   if (store && market) store.connect(market.access);
-  // The cart at the tabs' right end: the Worlds downloaded since the process started, waiting for its restart.
+  if (canLink) void watchLink(doc, lifecycle, {
+    onState: state => {
+      const next = new Map(remoteWorlds(state).map(world => [world.id, world]));
+      // A World that a device just brought in, or took away, is not in the list read before it.
+      const relisted = linkReady && (next.size !== remote.size || [...next.keys()].some(id => !remote.has(id)));
+      remote = next; linkReady = true;
+      market?.setRemote([...next.values()]);
+      if (relisted) { void load(); void ctx.refreshNav?.().catch(ctx.onError); } else render();
+    },
+    // Only the first read holds the page back; a later one that fails leaves the devices as last read.
+    onError: error => { if (linkReady) return; ctx.onError(error); linkReady = true; render(); },
+  }).refresh();
+  // The cart at the tabs' right end: the Worlds downloaded and not installed yet.
   if (market) {
     const owner = market;
     cart = pendingCart(ctx, doc, { remove: (name, anchor) => owner.remove(name, anchor, { ask: false }), details: name => owner.details(name) });
@@ -277,6 +296,19 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (drifted && !signal.aborted) await reloadPrefix(m.id);
   }
 
+  /** Takes a World of an unconnected device off this Core. */
+  async function takeOff(world: RemoteWorldView, label: string): Promise<void> {
+    if (changingWorlds.has(world.id) || !await ui.confirm({ title: S.takeOffTitle(label), body: S.takeOffBody(deviceName(world.hub)), danger: true }) || signal.aborted) return;
+    changingWorlds.add(world.id); problems.hide();
+    let problem: string | undefined;
+    try { await post(`/api/link/worlds/${encodeURIComponent(world.id)}/remove`, undefined, { signal }); }
+    catch (error) { if (signal.aborted) return; problem = S.takeOffFailed(errText(error)); }
+    finally { changingWorlds.delete(world.id); }
+    void ctx.refreshNav?.().catch(ctx.onError);
+    await load();
+    if (problem !== undefined) worldProblem(world.id, 'remove', problem);
+  }
+
   const slot = (name: ControlSlot, button: HTMLButtonElement) => { button.dataset.slot = name; return button; };
   function iconButton(
     name: ConsoleIconName,
@@ -294,15 +326,21 @@ export function mountWorlds(ctx: FeatureContext): void {
   }
 
 
+  function avatarSrc(item: WorldLibraryItem): string {
+    const elsewhere = remoteOf(item);
+    if (elsewhere) return linkIconUrl(elsewhere);
+    return item.extension?.icon ? iconUrl(item.extension.name, item.extension.installedVersion ?? item.extension.version) : '';
+  }
   /**
    * Packages without an icon, or whose icon fails to load, show the Cortico mark. While the icon loads the box draws nothing
    * (`data-state="loading"`, styles.css) but keeps its place and stays clickable.
    */
   function avatar(item: WorldLibraryItem): HTMLElement {
-    const box = ui.h('span', 'world-avatar');
+    const box = ui.h('span', 'world-avatar'), src = avatarSrc(item);
+    box.dataset.src = src;
     const fallback = () => { delete box.dataset.state; box.classList.add('is-default'); box.replaceChildren(brandMark(doc)); };
-    if (item.extension?.icon) {
-      const img = ui.h('img'); img.alt = ''; img.draggable = false; img.src = iconUrl(item.extension.name, item.extension.installedVersion ?? item.extension.version);
+    if (src) {
+      const img = ui.h('img'); img.alt = ''; img.draggable = false; img.src = src;
       if (!(img.complete && img.naturalWidth)) box.dataset.state = 'loading';
       img.addEventListener('load', () => { delete box.dataset.state; }, { once: true, signal });
       img.addEventListener('error', fallback, { once: true, signal }); box.append(img);
@@ -323,7 +361,8 @@ export function mountWorlds(ctx: FeatureContext): void {
   }
   /** An avatar opens its package's extension info, as the name beside it does; a World with no package shows its row. */
   function select(item: WorldLibraryItem) {
-    if (item.extension && market) market.details(item.extension.name); else reveal(item);
+    const name = item.extension?.name ?? remoteOf(item)?.package.name;
+    if (name && market) market.details(name); else reveal(item);
   }
   function reveal(item: WorldLibraryItem) {
     selected = item.key; focusRequested = true;
@@ -591,6 +630,9 @@ export function mountWorlds(ctx: FeatureContext): void {
         node.addEventListener('click', () => { const current = worldLibrary(worlds, extensions, recent).find(entry => entry.key === own.dataset.key); if (current) select(current); }, { signal });
         node.dataset.key = item.key; railNodes.set(item.key, node);
       }
+      // An updated package has a new icon, and a World that moved here from another device has this computer's.
+      const face = node.querySelector<HTMLElement>('.world-avatar')!;
+      if (face.dataset.src !== avatarSrc(item)) face.replaceWith(avatar(item));
       node.setAttribute('aria-label', item.label); node.title = item.label; node.setAttribute('aria-current', item.key === selected ? 'true' : 'false');
       const row = worldRow(item);
       let entry = node.parentElement;
@@ -622,26 +664,35 @@ export function mountWorlds(ctx: FeatureContext): void {
     host.dataset.lamps = signature;
     host.replaceChildren(...lamps.map(lamp => {
       const reading = ui.h('span', 'world-signal');
-      const text = `${lamp.label} · ${lamp.hint || UI.lamp[lamp.state]}`;
+      const text = named(lamp.label, lamp.hint || UI.lamp[lamp.state]);
       reading.title = text; reading.append(lampRow(doc, [lamp]), ui.h('span', '', text)); return reading;
     }));
     host.hidden = !lamps.length;
   }
   function worldRow(item: WorldLibraryItem): HTMLElement {
     const row = ui.h('article', 'world-blade'); row.dataset.key = item.key; row.tabIndex = -1;
-    const { world: m, extension: pack } = item;
+    const { world: m, extension: pack } = item, elsewhere = remoteOf(item), device = elsewhere && deviceName(elsewhere.hub);
+    const packageName = pack?.name ?? elsewhere?.package.name;
     const pending = needsRestart(item);
     const active = m ? m.status === 'active' : pack?.enabled === true;
     const hiddenFromAgent = m ? m.visible === false : pack?.hidden === true;
     const failed = pack?.state === 'failed' || m?.status === 'missing';
-    row.dataset.state = pack?.state === 'removed' ? 'removed' : pending ? 'pending' : failed ? 'failed' : active ? hiddenFromAgent ? 'running' : 'attached' : 'inactive';
+    const offline = !pending && !failed && !!elsewhere && !elsewhere.connected;
+    row.dataset.state = pending ? 'pending' : failed ? 'failed' : offline ? 'offline' : active ? hiddenFromAgent ? 'running' : 'attached' : 'inactive';
     const identity = ui.h('div', 'world-blade-identity');
     const heading = ui.h('h3');
     // The name opens the package's extension info, as the avatar does.
-    if (pack && market) {
+    if (packageName && market) {
       const owner = market, details = ui.h('button', 'world-name', item.label) as HTMLButtonElement; details.type = 'button';
-      details.addEventListener('click', () => owner.details(pack.name), { signal }); heading.append(details);
+      details.addEventListener('click', () => owner.details(packageName), { signal }); heading.append(details);
     } else heading.append(ui.h('span', 'world-name', item.label));
+    // Where it runs, when that is not with this app: an icon after the name, the device on hover.
+    const where = elsewhere ? S.onDevice(device!) : pack?.place === 'core' ? S.onCoreMachine : '';
+    if (where) {
+      const place = ui.h('span', 'world-place'); place.title = where; place.tabIndex = 0;
+      place.setAttribute('role', 'img'); place.setAttribute('aria-label', where);
+      place.append(icon(doc, 'monitor')); heading.append(place);
+    }
     // An installed update waits for the restart, which its icon offers; an available one shows beside
     // the name and opens the same page, where the update is.
     if (pack && market && updatePending(item)) {
@@ -653,31 +704,31 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
     identity.append(heading, ui.h('code', '', m?.id ?? pack?.worldId ?? pack?.name ?? item.key));
     const signals = ui.h('div', 'world-blade-signals');
-    const state = pending ? pack?.state === 'removed' ? E.stateRemoved : E.stateInstalledPendingRestart : failed ? E.stateFailed : active ? hiddenFromAgent ? S.modeRunning : S.modeAttached : S.modeOff;
-    if (m?.status === 'active') {
+    const state = pending ? E.stateInstalledPendingRestart : failed ? E.stateFailed : offline ? S.stateOffline : active ? hiddenFromAgent ? S.modeRunning : S.modeAttached : S.modeOff;
+    // While its device is away, the state says so and no reading is current.
+    if (m?.status === 'active' && !offline) {
       const lamps = ui.h('span', 'world-signals'); paintSignals(lamps, m.lamps ?? []); signals.append(lamps); lampNodes.set(worldPageId(m.id), lamps);
     }
     if (m?.prefixDrifted) signals.append(ui.pill(S.prefixPending));
     // Left to right: sidebar, uninstall, agent visibility, power.
     const actions = ui.h('div', 'world-blade-actions');
-    if (pack && market && m?.status === 'active') {
+    if ((pack && market || elsewhere) && m?.status === 'active') {
       // Whether the active World has its own entry in the sidebar; kept in this window's storage.
       const hidden = navHidden(win).has(worldPageId(m.id));
       actions.append(slot('sidebar', iconButton(hidden ? 'radio-off' : 'radio-on', hidden ? S.showInSidebar : S.hideFromSidebar, hidden ? '' : 'iobtn-visible', () => { setNavHidden(win, worldPageId(m.id), !hidden); render(); })));
     }
-    // An unavailable uninstall stays visible, greyed, with the reason on hover.
-    if (pack?.state !== 'removed') {
-      const owner = market, key = item.key;
-      const reason = removalBlockReason(pack, m ? m.status === 'active' || changingWorlds.has(m.id) : pack?.enabled) || (!owner ? E.remove : '');
-      const remove = slot('remove', iconButton('trash', E.remove, 'iobtn-remove', () => { if (!reason && pack && owner) void owner.remove(pack.name, () => railList.querySelector(`.world-blade[data-key="${CSS.escape(key)}"] .iobtn-remove`)); }));
-      if (reason) { remove.setAttribute('aria-disabled', 'true'); remove.title = reason; remove.setAttribute('aria-label', `${E.remove}: ${reason}`); }
-      actions.append(remove);
-    }
+    // An unavailable uninstall stays visible, greyed, with the reason on hover. A World on another device is uninstalled
+    // there; while that device is away it can be taken off here.
+    const owner = market, key = item.key;
+    const reason = elsewhere ? S.uninstallOnDevice(device!) : removalBlockReason(pack, m ? m.status === 'active' || changingWorlds.has(m.id) : pack?.enabled) || (!owner ? E.remove : '');
+    const remove = slot('remove', iconButton('trash', E.remove, 'iobtn-remove', () => { if (!reason && pack && owner) void owner.remove(pack.name, () => railList.querySelector(`.world-blade[data-key="${CSS.escape(key)}"] .iobtn-remove`)); }));
+    if (reason) { remove.setAttribute('aria-disabled', 'true'); remove.title = reason; remove.setAttribute('aria-label', `${E.remove}: ${reason}`); }
+    actions.append(elsewhere && !elsewhere.connected ? slot('remove', iconButton('trash', S.takeOff, 'iobtn-remove', () => void takeOff(elsewhere, item.label))) : remove);
     const configure = (id: string) => { markReturn(win, worldPageId(id)); router.navigate([PROVIDER_ROUTE, worldPageId(id)]); };
     if (m && !pending && !failed) {
       const runtime: HTMLButtonElement[] = [];
       // Built-in Worlds stay on and visible; their off switches are greyed with the reason.
-      const builtin = pack ? !!pack.builtin : extensionsListed;
+      const builtin = pack ? !!pack.builtin : extensionsListed && !elsewhere;
       const locked = (button: HTMLButtonElement) => { button.setAttribute('aria-disabled', 'true'); button.title = S.builtinAlwaysOn; button.setAttribute('aria-label', `${button.getAttribute('aria-label')}: ${S.builtinAlwaysOn}`); return button; };
       if (m.status === 'active' && builtin) {
         if (canToggleVisibility) runtime.push(m.visible === false
@@ -698,17 +749,14 @@ export function mountWorlds(ctx: FeatureContext): void {
     if (m) {
       row.classList.add('is-configurable');
       row.dataset.world = m.id;
-      row.addEventListener('click', event => { if (!(event.target as Element).closest('button, a')) configure(m.id); }, { signal });
+      // A state or a device mark that has a hint is only read.
+      row.addEventListener('click', event => { if (!(event.target as Element).closest('button, a, .world-state[tabindex], .world-place')) configure(m.id); }, { signal });
     }
-    // A load failure reads as its state; the reason opens in the error popover beside it.
-    let stateNode: HTMLElement = ui.h('span', 'world-state', state);
-    if (failed || m?.envPromptError) {
-      const reason = m?.envPromptError || m?.reason || pack?.reason || S.missingReasonDefault;
-      const button = ui.h('button', 'world-state world-state-problem') as HTMLButtonElement; button.type = 'button';
-      button.append(icon(doc, 'alert'), ui.h('span', '', state)); button.setAttribute('aria-label', `${state}: ${reason}`);
-      button.addEventListener('click', event => { event.stopPropagation(); problems.show(() => railList.querySelector(`.world-blade[data-key="${CSS.escape(item.key)}"] .world-state-problem`), reason); }, { signal });
-      stateNode = button;
-    }
+    // Why it failed to load, could not read its prompt or is out of reach is the hint on its state.
+    const why = m?.envPromptError || (failed ? m?.reason || pack?.reason || S.missingReasonDefault : offline ? S.offlineNote(device!) : '');
+    const stateNode = ui.h('span', 'world-state', state);
+    if (why) { stateNode.title = why; stateNode.tabIndex = 0; stateNode.setAttribute('role', 'note'); stateNode.setAttribute('aria-label', named(state, why)); }
+    if (m?.envPromptError) stateNode.classList.add('is-warned');
     row.append(identity, stateNode, signals, actions);
     return row;
   }
@@ -813,13 +861,13 @@ export function mountWorlds(ctx: FeatureContext): void {
     }
   }
   function render(): void {
-    if (!worldsReady || !extensionsReady || !layoutReady || signal.aborted) return;
+    if (!worldsReady || !extensionsReady || !layoutReady || !linkReady || signal.aborted) return;
     // A row or group being dragged keeps the list as it is; the drop renders it again.
     if (readyList.querySelector('.is-dragging')) return;
     const items = worldLibrary(worlds, extensions, recent);
     readyList.querySelector('.placeholder')?.remove();
     lampNodes.clear(); renderRail(items); fitStateColumn();
-    cart?.update(items.filter(item => item.extension && needsRestart(item) && item.extension.state !== 'removed').map(item => ({
+    cart?.update(items.filter(needsRestart).map(item => ({
       name: item.extension!.name, label: item.label,
       description: item.extension!.metadata?.description ?? item.extension!.description ?? '',
       avatar: () => avatar(item),

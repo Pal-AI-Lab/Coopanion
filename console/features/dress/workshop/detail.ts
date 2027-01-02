@@ -1,8 +1,8 @@
 /** An item's page: its pictures, numbers and description, its button, and all that its pack tells the bot. */
-import type { PackInfo } from '../../../../packages/cortico-world-desktop-pet/src/pack-info.ts';
-import type { WorkshopItem } from '../../../../packages/cortico-world-desktop-pet/src/workshop/source.ts';
-import { TAG_GROUPS, tagsIn } from '../../../../packages/cortico-world-desktop-pet/src/workshop/tags.ts';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import type { PackInfo } from '../../../../packages/cortico-world-coopanion/src/pack-info.ts';
+import type { WorkshopItem } from '../../../../packages/cortico-world-coopanion/src/workshop/source.ts';
+import { TAG_GROUPS, tagsIn } from '../../../../packages/cortico-world-coopanion/src/workshop/tags.ts';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { gallery } from '../../../advanced/features/extensions/gallery.ts';
 import { longText } from '../../../advanced/features/extensions/long-text.ts';
 import { edgeArrows, STRIP_FADE } from '../../../advanced/features/extensions/storefront/edges.ts';

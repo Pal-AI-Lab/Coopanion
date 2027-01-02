@@ -28,7 +28,7 @@ async function mount(values, on) {
   }));
   const root = document.createElement('div'); document.body.append(root);
   const ui = createConsoleUi({ doc: document, overlayHost: document.body, signal: life.signal, memo: { get: (_k, fallback) => fallback, set() {} } });
-  await petPage.mount({ ui, root, signal: life.signal, lifecycle: life, router: { navigate() {} }, onError(e) { throw e; } });
+  await petPage.mount({ ui, root, signal: life.signal, lifecycle: life, capabilities: {}, router: { navigate() {} }, onError(e) { throw e; } });
   const seg = (label) => [...root.querySelectorAll('button.seg')].find((b) => b.textContent === label);
   return { root, seg, poll: () => poll() };
 }

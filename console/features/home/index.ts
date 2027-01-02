@@ -10,8 +10,8 @@
  * saved in the endpoint editor is shown and tested here and never written. ChatGPT is signed in instead:
  * its pick shows the account in place of the model and key boxes, with a way to sign out, and the button
  * opens the sign-in in the system browser (features/chatgpt) unless an account is signed in already, then
- * connects the plan the same way. The link to other model services asks, in the normal mode, before it
- * switches to the advanced mode, where the model pages are. 「我的桌宠」 says
+ * connects the plan the same way. The link to other model services opens the model providers page. While
+ * Core has no Coo Pet Provider module (a plain Cortico without its package) the card says so and has that link alone, beside the service in use. 「我的桌宠」 says
  * whether the pet is on the desktop, shows it live (the pet page in a tab, which draws its own wall,
  * floor and night/day button), and under it hides it, shows it and opens the dressing page. Voice
  * input and computer use have their own pages (features/voice, features/cua); 「使用向导」 at the top
@@ -20,19 +20,19 @@
  * the console already uses. Styles are in home.css, which scripts/stage.ts adds to the console stylesheet.
  */
 
+import { withModel } from '../../base/ui/punctuation.ts';
 import { errText } from '../../../shared/ui/errors.ts';
 import { actionProblem, readFeedback } from '../../base/ui/problem.ts';
 import { invokePanel } from '../../base/api.ts';
 import { LANGUAGE } from '../../base/language.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { intro } from '../intro.ts';
-import { petFrame } from '../../../packages/cortico-world-desktop-pet/src/webui/pet-frame.ts';
+import { petFrame } from '../../../packages/cortico-world-coopanion/src/webui/pet-frame.ts';
 import { schemesCard } from '../schemes/index.ts';
 import { CHATGPT_TEXT, openInBrowser } from '../chatgpt/index.ts';
 import { signInReason } from 'cortico-provider-coo/src/strings.ts';
-import { readMode, requestMode } from '../mode.ts';
 import {
-  chatgptAccount, connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, ownEndpoint, readEndpoints, readStatus, regionsOf, signOutChatGPT, siteOf,
+  chatgptAccount, connectChatGPT, connectVendor, consoleCall, defaultRegion, locate, localized, moduleLoaded, ownEndpoint, readEndpoints, readStatus, regionsOf, signOutChatGPT, siteOf,
   testEndpoint, VENDOR_ICONS, vendorName, vendorsFor, type OwnEndpoint, type Region, type SignInState, type Status, type Vendor,
 } from './model.ts';
 import { connectionTest, type TestResult } from '../../base/ui/connection-test.ts';
@@ -102,7 +102,8 @@ async function mount(ctx: PageContext): Promise<void> {
   /** The second row: every other service, the ones behind 「更多」 once unfolded. */
   const otherBox = ui.h('div', 'home-vendors');
   const picker = ui.h('div', 'home-picker');
-  picker.append(ui.h('span', 'home-pickerlabel', S.connectedLabel), currentBox, ui.h('span', 'home-pickerlabel', S.choicesLabel), otherBox);
+  const choicesLabel = ui.h('span', 'home-pickerlabel', S.choicesLabel);
+  picker.append(ui.h('span', 'home-pickerlabel', S.connectedLabel), currentBox, choicesLabel, otherBox);
   const keyInput = ui.input({});
   keyInput.type = 'password';
   keyInput.autocomplete = 'off';
@@ -159,17 +160,16 @@ async function mount(ctx: PageContext): Promise<void> {
   /** Puts the service in use on the first row and the rest on the second; the picked one is lit. */
   const placeVendors = () => {
     const current = active.vendor;
-    const label = (v: Vendor) => (v === current && active.model ? `${vendorName(v, LANGUAGE)} · ${active.model}` : vendorName(v, LANGUAGE));
     vendorButtons.forEach((b, i) => {
       const v = listed[i]!;
       const name = b.lastElementChild;
-      if (name) name.textContent = label(v);
+      name?.replaceChildren(...withModel(root.ownerDocument, vendorName(v, LANGUAGE), v === current ? active.model : null));
       b.classList.toggle('on', v === vendor);
     });
     if (current) fill(currentBox, [vendorButtons[listed.indexOf(current)]!, test, tested.status]);
     else if (elsewhere) {
       const b = elsewhereButton ??= vendorButton('', '');
-      b.lastElementChild!.textContent = elsewhere.model ? `${elsewhere.title} · ${elsewhere.model}` : elsewhere.title;
+      b.lastElementChild!.replaceChildren(...withModel(root.ownerDocument, elsewhere.title, elsewhere.model));
       b.classList.add('on');
       b.disabled = true;
       fill(currentBox, [b, test, tested.status]);
@@ -210,16 +210,8 @@ async function mount(ctx: PageContext): Promise<void> {
   };
   pickVendor(vendor);
   const need = ui.h('p', 'home-note', S.modelNeed(vendorName(shown[0]!, LANGUAGE)));
-  // in the normal mode it asks before switching to the advanced mode, where the endpoint editor is
   const otherLink = ui.h('a', 'home-link', S.otherProvider);
   otherLink.href = '#/providers';
-  otherLink.addEventListener('click', async (e) => {
-    if (readMode() === 'advanced') return;
-    e.preventDefault();
-    if (!await ui.confirm({ title: S.toAdvancedTitle, body: S.toAdvancedBody })) return;
-    requestMode('advanced');
-    ctx.router.navigate(['providers']);
-  }, opts);
   const links = ui.rowbar();
   links.classList.add('home-links');
   links.append(quota, getKey, regionLink, started.status, ui.h('span', 'grow'), otherLink);
@@ -257,6 +249,8 @@ async function mount(ctx: PageContext): Promise<void> {
   /* ---------- behaviour ---------- */
   let status: Status | null = null;
   let vendorShown = false;
+  /** Core lacks the module the services listed here are connected through. */
+  let noModule = false;
 
   const renderStatus = (st: Status) => {
     const mc = st.modelConnection, was = status?.modelConnection;
@@ -270,7 +264,7 @@ async function mount(ctx: PageContext): Promise<void> {
     active = { vendor: current, region: at?.region ?? null, model: mc?.model ?? '' };
     elsewhere = ready && !current && mc ? { title: mc.moduleTitle, model: mc.model ?? '' } : null;
     // the boxes start on the service in use, once, unless one was picked before
-    if (!vendorShown && current) { vendorShown = true; pickVendor(current); }
+    if (!vendorShown && current && !noModule) { vendorShown = true; pickVendor(current); }
     else { placeVendors(); showOwn(); }
   };
 
@@ -372,6 +366,12 @@ async function mount(ctx: PageContext): Promise<void> {
   /* ---------- color scheme ---------- */
   root.append(schemesCard(ctx, S.schemeTitle));
 
+  if (!await moduleLoaded(call)) {
+    need.textContent = S.noModule;
+    otherLink.textContent = S.toProviders;
+    for (const el of [choicesLabel, otherBox, keyRow, quota, getKey, regionLink]) el.remove();
+    noModule = true;
+  }
   await Promise.all([refreshModel(), refreshPet()]);
   // with none of the services in use, the boxes take the first one's saved model
   if (!active.vendor) pickVendor(vendor, region);

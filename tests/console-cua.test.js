@@ -84,8 +84,8 @@ async function mount(loaded = true) {
   const ui = createConsoleUi({ doc: document, overlayHost: document.body, signal: life.signal, memo: { get: (_, fallback) => fallback, set() {} } });
   await petPage.mount({ root, ui, signal: life.signal, lifecycle: life, capabilities: {}, router: { navigate() {} }, onError(err) { throw err; } });
   const label = [...root.querySelectorAll('label')].find((el) => el.textContent === S.enabled);
-  const enabled = label.querySelector('input');
-  const control = [...root.querySelectorAll('label')].find((el) => el.textContent === S.control).querySelector('input');
+  const enabled = label.control;
+  const control = [...root.querySelectorAll('label')].find((el) => el.textContent === S.control).control;
   const section = label.closest('.sheet');
   const grant = section.querySelector('input[type="number"]');
   const level = (name) => [...section.querySelectorAll('button.seg')].find((el) => el.textContent === S.levels[name]);

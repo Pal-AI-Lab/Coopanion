@@ -6,14 +6,18 @@
  * workspace with it (`snapshot` in persona.ts).
  */
 import { join } from 'node:path';
+import cormini, { type CorminiConfig } from 'cortico/bots/cormini/index.ts';
+import { contextStageConfigGroup } from 'cortico/bots/cormini/persona/config.ts';
 import type { BotDefinition, BotParts } from 'cortico/bot.ts';
 import type { LoadedConfig } from 'cortico/core/config.ts';
+import { resolveLanguage } from 'cortico/core/language.ts';
 import type { World } from 'cortico/core/types.ts';
-import { cormini, type CorminiConfig } from './cormini.ts';
-import { coopanionPersona, type CoopanionPersona } from './persona.ts';
+import { roundsConfigGroup } from './config.ts';
+import { CoopanionPersona } from './persona.ts';
+import { seedPersona } from './personas.ts';
 
-export { coopanionPersona, type CoopanionPersona } from './persona.ts';
-export { AVATAR_FILE, PERSONAS, applyPersona, followLanguage, personaFile, personaOf, seedPersona, type PersonaId } from './personas.ts';
+export { CoopanionPersona } from './persona.ts';
+export { AVATAR_FILE, PERSONAS, applyPersona, followLanguage, personaFile, personaOf, seedPersona, SELF_PANEL, type PersonaId, type SelfDescriptions } from './personas.ts';
 
 /** Coo's config: Cormini's keys, with the defaults below. */
 export type CooConfig = CorminiConfig;
@@ -25,14 +29,15 @@ export const CONSOLE_PORT = 17788;
 /** The app's version, as the Electron main process passes it; `dev` in a development run. */
 const APP_VERSION = process.env.COOPANION_VERSION ?? 'dev';
 
-const base = await cormini();
-const Persona = coopanionPersona(base.Cormini);
-
 // Cormini's own build with Coo's Persona class; the workspace is snapshotted before Coo can write to it
 function build(loaded: LoadedConfig<CooConfig>, worlds: World[]): CooParts {
   const cfg = loaded.config;
-  const persona = new Persona({
+  const language = () => resolveLanguage(cfg.language);
+  // before the Persona, which gives a workspace without a self-description Cormini's
+  seedPersona(loaded.memoryDir, language());
+  const persona = new CoopanionPersona({
     memoryDir: loaded.memoryDir,
+    language,
     context: () => cfg.context,
     rounds: { ...cfg.rounds },
     worlds,
@@ -46,20 +51,21 @@ function build(loaded: LoadedConfig<CooConfig>, worlds: World[]): CooParts {
     onStart: () => persona.startRhythm(),
     onStop: () => persona.stopRhythm(),
     webUi: {
-      configGroups: (language) => [base.contextGroup(language)],
+      configGroups: (language) => [contextStageConfigGroup('coo', language), roundsConfigGroup(language)],
       status: () => ({ context: { maxTokens: cfg.context.maxTokens, softRatio: cfg.context.softRatio } }),
     },
   };
 }
 
 const definition = {
-  ...base.definition,
+  ...cormini,
   id: 'coo',
+  basedOn: 'cormini',
   // the console, the desktop pet, and the World the app speaks to Coo through
   declares: ['console', 'desktop-pet'],
   // Cormini's tools under the same names; the memory differs by PARTNER.md and the version history
   describe: {
-    tools: base.definition.describe?.tools ?? [],
+    tools: cormini.describe?.tools ?? [],
     memory: {
       form: {
         zh: '工作区目录里的文本文件,有 Git 时每次改动存为一个版本;CONSTITUTION.md、PARTNER.md 与文件清单进系统前缀,其余按需用文件工具读写。',
@@ -68,13 +74,13 @@ const definition = {
     },
   },
   defaults: () => ({
-    ...base.definition.defaults(),
+    ...cormini.defaults(),
     displayName: DISPLAY_NAME,
     web: { port: CONSOLE_PORT, theme: 'mint' },
     // Cormini's 6/12 end a computer-use task partway through; 20/40 are the caps the desktop-pet
     // e2e harnesses give their persona
     rounds: { soft: 20, hard: 40 },
-    context: { ...base.definition.defaults().context, maxTokens: 128_000, keepRatio: 0.25 },
+    context: { ...cormini.defaults().context, maxTokens: 128_000, keepRatio: 0.25 },
   }),
   build,
 } satisfies BotDefinition<CooConfig>;

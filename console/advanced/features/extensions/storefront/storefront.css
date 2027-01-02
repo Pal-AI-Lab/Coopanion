@@ -2,7 +2,8 @@
 .world-workspace[data-view=market] .world-library{visibility:hidden}
 
 /* 切换条：页签「扩展市场」右边的一组小页签，只在扩展市场出现 */
-.sf-nav{align-self:flex-start;display:flex;align-items:center;gap:2px;margin:8px 0 0 -10px;padding-left:16px;position:relative}
+.sf-nav{align-self:flex-start;display:flex;align-items:center;gap:2px;--nav-clear:16px;margin:8px 0 0 calc(var(--nav-clear) + var(--tab-end,0px) - var(--tab-gap,28px));padding-left:var(--nav-clear);position:relative}
+/* the line stands as far from the market tab's label as from the first section */
 .sf-nav::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--line-2)}
 .sf-nav-item{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--radius-full);background:none;color:var(--ink-soft);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color var(--motion-fast),color var(--motion-fast)}
 .sf-nav-item .icon{flex:none;width:16px;height:16px}

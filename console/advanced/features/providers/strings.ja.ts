@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: '設定', marketTab: '拡張マーケット',
+  settingsTab: '設定', marketTab: 'その他のプロバイダーの種類',
   pageTitle: 'モデルプロバイダー', navLabel: 'モデルプロバイダー', navGroup: 'Core', create: '新しいプロバイダーカード', newName: '名前のないプロバイダー',
   empty: 'モデルプロバイダーはまだありません', emptyHint: 'モデルプロバイダーを追加すると Coo が返答できるようになります。',
   activate: '現在のプロバイダーに設定', active: '現在のモデル', missing: '現在のモデルプロバイダーが存在しません。設定での参照：',
@@ -13,6 +13,8 @@ export const S: Partial<typeof en> = {
   restartPending: "プロバイダーの種類が変更されました。プロセスを再起動すると反映されます。",
   test: '接続をテスト',
   keyEmpty: 'API Key を入力', fetchModels: 'モデル一覧を取得', noModels: 'サービスからモデルが返されませんでした。',
+  keyMoved: "アドレスのスキーム、ホスト、ポートのいずれかが変わったため、保存済みのキーは新しいアドレスに送りません。入力し直すか、「保存済みのキーを使う」にチェックを入れてください。",
+  keepKey: '保存済みのキーを使う',
   reasoning: '推論の強さ', temperature: '温度', maxTokens: '最大出力 token 数', context: 'コンテキスト上限', tier: 'サービス階層', images: '画像を受け付ける', yes: 'はい', no: 'いいえ',
   catalogNoWindow: 'モデル一覧にこのモデルのコンテキスト上限が記載されていません。プロバイダーのドキュメントを参照して入力してください。',
   catalogMaxOutput: (tokens: number) => `モデル一覧に記載された最大出力は ${tokens} token です。`,

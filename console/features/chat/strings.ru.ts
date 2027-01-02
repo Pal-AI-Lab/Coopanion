@@ -1,5 +1,6 @@
 import type { Touch } from './index.ts';
 import type { en, stepEn } from './strings.ts';
+import { lower } from './lower.ts';
 
 const pluralRules = new Intl.PluralRules('ru');
 const plural = (n: number, one: string, few: string, many: string) => {
@@ -10,32 +11,35 @@ const plural = (n: number, one: string, few: string, many: string) => {
 export const S: Partial<typeof en> = {
   nav: 'Чат',
   title: 'Чат',
-  trace: 'Консоль',
+  trace: 'Расширенный режим',
   traceHint: 'Страница «Консоль» в расширенном режиме: контекст, вызовы инструментов и исходные события',
   placeholder: (bot: string) => `Сообщение для ${bot}…`,
   connecting: 'Подключение…',
   sendDisconnected: 'Сообщение не отправлено. Отправьте его ещё раз, когда соединение восстановится.',
   empty: (bot: string) => `Разговоров с ${bot} пока нет.`,
-  older: 'Ранее',
+  older: 'Более ранние сообщения',
+  micDenied: 'Микрофон заблокирован: разрешите его Coopanion в настройках системы',
+  micFailed: 'Не удалось открыть микрофон',
+  heardNothing: 'Не удалось разобрать; повторите',
+  dictateLost: 'Соединение прервалось, запись не преобразована в текст',
+  newLine: 'Новые сообщения',
+  newCount: (n: number) => `${n} ${plural(n, 'новое сообщение', 'новых сообщения', 'новых сообщений')}`,
   voice: 'Голос',
   idle: 'Ожидание',
   thinking: (bot: string) => `${bot} думает…`,
-  doing: (what: string) => `Сейчас: ${what}`,
+  doing: (what: string) => `Сейчас: ${lower(what)}`,
   retry: (at: string) => `Модель не ответила; повтор в ${at}`,
   handoff: 'Прошлый разговор приводится в порядок',
   contextUsed: (used: string, limit: string) => `Около ${used} / ${limit} token`,
   contextTokens: (used: string) => `Около ${used} token`,
   contextLimit: (limit: string) => `При ${limit} прошлый разговор приводится в порядок`,
   contextLast: (when: string) => `В последний раз приведён в порядок: ${when}`,
-  paused: 'На паузе · сообщения дойдут после продолжения',
-  queued: (bot: string) => `В очереди; ${bot} прочитает после этого шага`,
+  paused: 'На паузе, сообщения дойдут после продолжения',
   queuedPaused: 'На паузе; будет доставлено после продолжения',
   sendNow: 'Отправить сейчас',
   sendNowHint: (bot: string) => `Прервать то, что делает ${bot}, и доставить сейчас`,
-  withdraw: 'Забрать',
   withdrawHint: 'Вернуть в поле ввода',
   discarded: 'Не доставлено: очередь очищена',
-  imageCount: (n: number) => `[${n} ${plural(n, 'изображение', 'изображения', 'изображений')}]`,
   ownAnswer: 'Свой ответ…',
   send: 'Отправить',
   computer: 'Работа с компьютером',
@@ -56,8 +60,6 @@ export const S: Partial<typeof en> = {
     }
   },
   figure: (kind: string, name: string, b: string): string => (kind === 'figure' ? `Вы заменили ${b} на ${name}` : kind === 'dress' ? `Вы сменили наряд ${b}` : `Не удалось показать ${name}`),
-  /** A figure's failure line with the reason its page gave. */
-  figureWhy: (line: string, reason: string): string => `${line}: ${reason}`,
 };
 
 export const STEP: Partial<typeof stepEn> = {

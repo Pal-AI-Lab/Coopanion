@@ -3,9 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { createLoadNote } from '../packages/cortico-world-desktop-pet/web/load-note.js';
+import { createLoadNote } from '../packages/cortico-world-coopanion/web/load-note.js';
 
-const read = (file) => readFileSync(new URL(`../packages/cortico-world-desktop-pet/web/${file}`, import.meta.url), 'utf8');
+const read = (file) => readFileSync(new URL(`../packages/cortico-world-coopanion/web/${file}`, import.meta.url), 'utf8');
 const between = (text, from, to) => {
   const a = text.indexOf(from), b = text.indexOf(to, a);
   if (a < 0 || b < 0) throw new Error(`section not found: ${from}`);

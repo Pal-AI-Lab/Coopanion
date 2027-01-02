@@ -54,7 +54,6 @@
 .ucomp .compsw { width: 9px; height: 9px; border-radius: var(--radius-xs); }
 .ucomp .compamt { font-family: var(--mono); color: var(--ink); }
 .ucomp .comppct { font-family: var(--mono); }
-.ufoot { margin: 12px 0 0; color: var(--ink-dim); font-size: 12px; }
 
 /* Token 活跃度 */
 .uactivity { --cell: 12px; --gap: 3px; position: relative; display: grid; gap: 6px; }
@@ -116,8 +115,6 @@
 :where(:root[data-motion="low"]) { .uchart .bars, .uchart > .bspot .bseg { transition: none; } }
 .uchart .axis { stroke: var(--line-2); stroke-width: 1; }
 .uchart .glabel, .uchart .vlabel { fill: var(--ink-soft); font: var(--text-detail) var(--mono); }
-.unote { margin: 6px 0 0; }
-.unote:empty { display: none; }
 
 @container console-content (max-width: 720px) {
   .ucomp .compleg { column-gap: 6px; }

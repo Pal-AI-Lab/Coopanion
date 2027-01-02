@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Parts of the desktop pet's panels in the settings window: a note cut short, and the frame of the pet's own pages. */
 import { afterEach, expect, it, vi } from 'vitest';
-import { sideNote } from '../packages/cortico-world-desktop-pet/src/webui/rows.ts';
-import { petFrame } from '../packages/cortico-world-desktop-pet/src/webui/pet-frame.ts';
-import { DELAY_MS, mountHints } from '../packages/cortico-world-desktop-pet/web/hints.js';
+import { sideNote } from '../packages/cortico-world-coopanion/src/webui/rows.ts';
+import { petFrame } from '../packages/cortico-world-coopanion/src/webui/pet-frame.ts';
+import { DELAY_MS, mountHints } from '../packages/cortico-world-coopanion/web/hints.js';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 
 const life = new AbortController();

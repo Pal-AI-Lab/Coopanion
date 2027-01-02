@@ -84,13 +84,13 @@ if (PORTABLE && process.platform !== 'win32') {
   process.exit(1);
 }
 const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as Record<string, unknown> & { version: string };
-const WORKSPACE = ['cortico-world-desktop-pet', 'cortico-provider-coo', 'cortico-bot-coo'];
+const WORKSPACE = ['cortico-world-coopanion', 'cortico-provider-coo', 'cortico-bot-coo'];
 /**
- * Runtime dependencies: Core (express, ws, undici for the per-host system proxy), the TypeScript loader, pnpm for extension installs, the updater
+ * Runtime dependencies: Core (express, ws, bonjour-service for finding it from other devices, undici for the per-host system proxy), the TypeScript loader, pnpm for extension installs, the updater
  * (app/updater.cjs, not in the portable build) or for Steam the package with its library (core/steam/), and the workspace packages' own.
  */
 const DEPS: Record<string, string> = {
-  express: '^4.22.3', ws: '^8.21.3', undici: '7.29.1', tsx: '^4.23.15', pnpm: '11.28.6',
+  express: '^4.22.3', ws: '^8.21.3', 'bonjour-service': '^1.4.4', undici: '7.29.1', tsx: '^4.23.15', pnpm: '11.28.6',
   ...STEAM ? { 'steamworks.js': '0.4.0' } : PORTABLE ? {} : { 'electron-updater': '^6.8.9' },
 };
 for (const name of WORKSPACE) {
@@ -163,7 +163,7 @@ cpSync(join(ROOT, 'docs', 'releases'), join(OUT, 'docs', 'releases'), { recursiv
 cpSync(join(ROOT, 'build', 'cortico'), join(OUT, 'build', 'cortico'), { recursive: true, filter: (src) => !src.endsWith('.map') && skip(join(ROOT, 'build', 'cortico'))(src) });
 // the settings window (app/main.cjs serves it)
 cpSync(join(ROOT, 'build', 'console'), join(OUT, 'build', 'console'), { recursive: true, filter: (src) => !src.endsWith('.map') });
-// the built-in extension packages' tarballs (core/companion.ts installs them into the extensions directory)
+// the built-in extension packages' tarballs (core/prepare.ts installs them into the extensions directory)
 cpSync(join(ROOT, 'build', 'builtin-packages'), join(OUT, 'build', 'builtin-packages'), { recursive: true });
 writeFileSync(join(OUT, 'package.json'), JSON.stringify({
   name: rootPkg.name, productName: rootPkg.productName, version: rootPkg.version, description: rootPkg.description,
@@ -181,7 +181,7 @@ if (STEAM) {
   for (const dir of ['win64', 'linux64', 'osx']) if (dir !== own) rmSync(join(dist, dir), { recursive: true, force: true });
   for (const file of readdirSync(join(dist, own))) if (!/^(lib)?steam_api(64)?\.(dll|so|dylib)$/.test(file)) rmSync(join(dist, own, file));
 }
-/** The native packages the Core loads, for the target platform and one architecture: esbuild (tsx), koffi (computer use, Steam), sherpa-onnx (speech). */
+/** The native packages the Core and the pet load, for the target platform and one architecture: esbuild (tsx), koffi (computer use, Steam), sherpa-onnx (speech). */
 const native = (arch: string) => [`@esbuild/${process.platform}-${arch}`, `@koromix/koffi-${process.platform}-${arch}`, `sherpa-onnx-${process.platform === 'win32' ? 'win' : process.platform}-${arch}`];
 if (UNIVERSAL) {
   // npm installs one architecture's native packages; the other's come from the same lock file, installed beside
@@ -200,8 +200,9 @@ const list = (name: string) => {
 };
 if (UNIVERSAL) native(OTHER_ARCH).forEach(list);
 for (const name of WORKSPACE) {
-  const from = join(ROOT, 'packages', name);
-  cpSync(from, join(OUT, 'node_modules', name), { recursive: true, filter: skip(from) });
+  const from = join(ROOT, 'packages', name), page = join(from, 'dist', 'console');
+  // the page the pet's npm package carries (pack-extensions.ts); the app has its own in build/console
+  cpSync(from, join(OUT, 'node_modules', name), { recursive: true, filter: (src) => src !== page && skip(from)(src) });
   list(name);
 }
 writeFileSync(join(OUT, 'package.json'), JSON.stringify(manifest, null, 2));

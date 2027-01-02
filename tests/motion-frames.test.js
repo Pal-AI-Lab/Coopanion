@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { setMotionChoice } from '../packages/cortico-world-desktop-pet/web/motion-level.js';
-import { approachShare, cssMs, growFrom, tween, typeOut } from '../packages/cortico-world-desktop-pet/web/motion-frames.js';
+import { setMotionChoice } from '../packages/cortico-world-coopanion/web/motion-level.js';
+import { approachShare, cssMs, growFrom, tween, typeOut } from '../packages/cortico-world-coopanion/web/motion-frames.js';
 
 const at = (level) => { const win = new JSDOM('<!doctype html><html></html>').window; setMotionChoice(win, level); return win; };
 

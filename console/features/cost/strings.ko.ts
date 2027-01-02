@@ -76,11 +76,7 @@ export const S: Partial<typeof en> = {
   sectionBreakdown: '세부 내역',
   less: '적음',
   more: '많음',
-  compUnpriced: (n: string) => `호출 ${n}회는 현재 비용 기준에서 가격이 완전히 산정되지 않아 비용에는 알려진 부분만 포함됩니다.`,
   stale: (err: string, at: string) => `새로 고치지 못했습니다: ${err}. 아래는 ${at}에 가져온 결과입니다.`,
-  billingHint: '요청 시점의 가격 스냅숏으로 집계합니다. ' +
-    '합계에는 실패, 선점, 진단 요청이 포함되며 통화와 비용 기준은 따로 합산합니다.',
-  unknownUsage: (n: string) => ` 요청 ${n}건은 사용량 또는 캐시 구성이 불완전합니다.`,
   ledgerError: (pending: number, error: string) => ` 원장 저장 오류, ${pending}건 기록 대기: ${error}`,
   loadFailed: (msg: string) => '사용량을 불러오지 못했습니다: ' + msg,
 
@@ -88,12 +84,9 @@ export const S: Partial<typeof en> = {
   total: '합계',
   totalPrefix: '합계 ',
   callsUnit: '회',
-  weekShort: (s: string) => s + ' 주',
-  weekFull: (bucket: string) => bucket + ' 시작 · 주',
-  monthFull: (bucket: string) => bucket + ' · 월',
   restOmitted: '… 나머지 생략',
   tipFoot: (calls: string, hitRate: string, reasoning: string) =>
-    `호출 ${calls} · 적중률 ${hitRate} · 추론 ${reasoning}`,
+    `호출 ${calls}, 적중률 ${hitRate}, 추론 ${reasoning}`,
   tipUnpriced: (n: string) => `${n}회는 가격이 완전히 산정되지 않아 비용 막대에는 알려진 부분만 들어 있습니다`,
   noCalls: '이 범위에는 호출 기록이 없습니다',
 

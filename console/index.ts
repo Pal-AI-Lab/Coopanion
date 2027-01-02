@@ -1,10 +1,10 @@
 /**
  * The settings window: Coopanion's own front end, which talks to Core only through the WebUI HTTP
  * API (tests/console-api.test.ts locks the routes). The Electron main process serves this build
- * under `/coopanion/` on Core's own origin (app/main.cjs), so requests and WebSockets are same-origin.
+ * under `/coopanion/` on Core's own origin (the pet package's host/settings-window.cjs), so requests and WebSockets are same-origin.
  *
- * Normal mode includes pet pages, prompts, usage, chat and World extensions with their pages.
- * Advanced mode also lists model providers, Persona, Memory and diagnostics. Manifest pages mount
+ * Normal mode includes pet pages, prompts, usage, chat, model providers and World extensions with their pages.
+ * Advanced mode also lists Persona, Memory and diagnostics. Manifest pages mount
  * through the panel contract. Switching modes filters the rail and keeps the open page.
  *
  * The colour scheme is painted from the last record this window saw before anything renders, then
@@ -22,7 +22,7 @@ import { Router, type Route } from './base/router.ts';
 import type { SocketLike } from './base/stream.ts';
 import { wsUrlOf } from './base/websocket.ts';
 import { applyStoredTheme, disposeThemeStudio } from './base/theme/studio.ts';
-import { watchMotion } from 'cortico-world-desktop-pet/web/motion-level.js';
+import { watchMotion } from 'cortico-world-coopanion/web/motion-level.js';
 import { applyCachedMotion, loadMotionChoice } from './base/motion-choice.ts';
 import { fetchTheme } from './base/theme/storage.ts';
 import { createConsoleUi } from './base/ui/index.ts';
@@ -62,7 +62,7 @@ interface Entry {
   icon?: ConsoleIconName;
   /** Listed in the normal mode too. */
   basic: boolean;
-  group: 'primary' | 'world-root' | 'integrations' | 'diagnostics';
+  group: 'primary' | 'world-root' | 'diagnostics';
   needsAny?: readonly string[];
   page?: Page;
   feature?: FrameworkFeature;
@@ -78,8 +78,7 @@ const fromFeature = (feature: FrameworkFeature, group: Entry['group'], basic = f
 export const ENTRIES: readonly Entry[] = [
   fromPage(homePage), fromPage(petPage), fromPage(dressPage), fromPage(voicePage),
   fromFeature(promptsFeature, 'primary', true), fromPage(usagePage), fromPage(chatPage),
-  // 模型供应商 keeps the providers page's own name
-  fromFeature(providersFeature, 'integrations'),
+  fromFeature(providersFeature, 'primary', true),
   fromFeature(traceFeature, 'diagnostics'), fromFeature(coreFeature, 'diagnostics'),
   fromFeature(worldsFeature, 'world-root', true),
 ];
@@ -109,8 +108,19 @@ export function boot(doc: Document = document): Disposable {
   const router = new Router({ win: window, confirmLeave: (message) => confirm({ doc, host: doc.body, signal: life.signal }, { title: UI.unsavedTitle, body: message, danger: true, ok: UI.leave }), onError });
   const loader = new ConsolePageLoader({
     importModule: (url: string) => import(/* @vite-ignore */ url),
-    styleHost: doc.head,
-    createLink: () => doc.createElement('link'),
+    fetchText: async (url: string) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    },
+    createStyle: (css: string, baseUrl: string) => {
+      const sheet = new CSSStyleSheet({ baseURL: new URL(baseUrl, location.href).href });
+      sheet.replaceSync(css);
+      return {
+        attach: () => { doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet]; },
+        detach: () => { doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((other) => other !== sheet); },
+      };
+    },
     log: (msg: string, detail?: unknown) => console.warn('[console]', msg, detail ?? ''),
   });
   const hostDeps = {
@@ -141,7 +151,7 @@ export function boot(doc: Document = document): Disposable {
 
   const available = (e: Entry) => !e.needsAny?.length || e.needsAny.some((k) => capabilities[k] === true);
   const item = (e: Entry): NavItem => ({ label: e.label, ...(e.icon ? { icon: e.icon } : {}), segments: [e.route], basic: e.basic });
-  /** The rail's groups: the pages, the World tree, 接入, 人格与记忆, 诊断. Only active pages of the manifest are listed. */
+  /** The rail's groups: the pages, the World tree, 人格与记忆, 诊断. Only active pages of the manifest are listed. */
   const renderNav = (): void => {
     const entries = ENTRIES.filter(available);
     const listed = ready ? host.pages.filter((p) => p.availability === 'active') : [];
@@ -153,7 +163,6 @@ export function boot(doc: Document = document): Disposable {
     const groups: NavGroup[] = [
       { kind: 'primary', label: '', items: of('primary') },
       { kind: 'world-tree', label: R.groupWorlds, items: of('world-root'), modules: pages('world') },
-      { kind: 'framework', label: L.integrations, items: of('integrations') },
       { kind: 'persona', label: L.personaMemory, items: [...pages('persona', 'bot'), ...pages('memory', 'folder-open')] },
       { kind: 'framework', label: L.diagnostics, items: of('diagnostics') },
     ];
@@ -222,16 +231,16 @@ export function boot(doc: Document = document): Disposable {
     rail.setRoute(route);
     if (!ready) return;
     const head = route.segments[0];
-    if (head === 'extensions' && (mode === 'advanced' || route.segments[1] !== 'provider')) {
+    if (head === 'extensions') {
       router.replace([route.segments[1] === 'provider' ? 'providers' : 'world'], { view: 'market' }); return;
     }
+    // a model module's page is a section of 模型供应商
+    if (head === PROVIDER_ROUTE && route.segments[1]?.startsWith('llm:')) { router.replace(['providers']); return; }
     const entry = ENTRIES.find((e) => e.route === head);
     // an empty route, and in the normal mode a page it does not list, open 开始 without a history entry
     const worldPage = head === PROVIDER_ROUTE && host.pages.some((page) => page.id === route.segments[1] && page.kind === 'world');
     const reachable = mode === 'advanced' ? head === PROVIDER_ROUTE || !!entry : !!entry?.basic || worldPage;
     if (!head || !reachable) { router.replace([HOME]); return; }
-    // a model module's page is a section of 模型供应商
-    if (head === PROVIDER_ROUTE && route.segments[1]?.startsWith('llm:')) { router.replace(['providers']); return; }
     if (head === PROVIDER_ROUTE) {
       unmount();
       const pageId = route.segments[1];

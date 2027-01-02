@@ -51,7 +51,7 @@ async function open(address, over = {}) {
   const router = new Router({ win: window, confirmLeave: async () => false, onError: (err) => { throw err; } });
   lifecycle.own(router.start());
   await dressPage.mount({ ui, root, lifecycle, signal: lifecycle.signal, router, route: router.route, capabilities: {}, onError() {} });
-  const find = (sel, text) => [...root.querySelectorAll(sel)].find((el) => !el.closest('[hidden]') && (text === undefined || (el.classList.contains('ws-act') ? el.getAttribute('aria-label').split(' · ')[0] : el.textContent.trim()) === text));
+  const find = (sel, text) => [...root.querySelectorAll(sel)].find((el) => !el.closest('[hidden]') && (text === undefined || (el.classList.contains('ws-act') ? el.getAttribute('aria-label').split(/：|: /)[0] : el.textContent.trim()) === text));
   const see = (sel, text) => vi.waitFor(() => { const el = find(sel, text); expect(el, `${sel} ${text ?? ''}`).toBeTruthy(); return el; });
   return { root, router, find, see, asked: (method) => calls.filter(([m]) => m === method).map(([, arg]) => arg) };
 }
@@ -125,7 +125,7 @@ describe('the Workshop', () => {
     await vi.waitFor(() => expect(p.asked('workshop.mine')).toHaveLength(1));
 
     me.click();
-    [...document.querySelectorAll('.pop-menu button')].find((b) => b.textContent === S.disconnect).click();
+    [...document.querySelectorAll('.action-menu button')].find((b) => b.textContent === S.disconnect).click();
     await p.see('.ws-gate .btn', S.connecting.off.action);
     expect(p.find('.ws-account')).toBeUndefined();
   }, 10000);
@@ -377,7 +377,7 @@ describe('the Workshop', () => {
     const send = await p.see('button', S.sendUpdate);
     expect(p.router.route.query).toEqual({ section: 'mine', update: '31' });
     const which = p.find('.ws-source select');
-    expect([...which.options].map((o) => o.textContent)).toEqual([S.keepFiles, '机器人 1.0.0 · 2.0 KB']);
+    expect([...which.options].map((o) => o.textContent)).toEqual([S.keepFiles, '机器人 1.0.0（2.0 KB）']);
     expect(which.value).toBe('');
     // the license is in the files that stay
     expect(p.root.querySelector(`[placeholder="${S.licenseHint}"]`)).toBeNull();

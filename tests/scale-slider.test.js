@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sizeEcho } from '../packages/cortico-world-desktop-pet/web/scale-slider.js';
+import { sizeEcho } from '../packages/cortico-world-coopanion/web/scale-slider.js';
 
 describe('sizes heard back from the World', () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }); });

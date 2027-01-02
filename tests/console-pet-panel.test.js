@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import bundle from '../packages/cortico-world-desktop-pet/src/webui/client.ts';
-import { petText } from '../packages/cortico-world-desktop-pet/src/i18n/index.ts';
+import bundle from '../packages/cortico-world-coopanion/src/webui/client.ts';
+import { petText } from '../packages/cortico-world-coopanion/src/i18n/index.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 
 const t = petText('zh').panel;

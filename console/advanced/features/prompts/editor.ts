@@ -7,7 +7,7 @@ import {
 } from '@codemirror/commands';
 import { selectNextOccurrence } from '@codemirror/search';
 import { acceptCompletion, autocompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
-import { cssMs } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs } from 'cortico-world-coopanion/web/motion-frames.js';
 import { icon } from '../../../base/ui/icons.ts';
 import { createFind, findExtension, findUnits, REPLACE_KEY } from './find.ts';
 import type { PromptVar } from './view.ts';
@@ -68,7 +68,7 @@ const blockHeaders = Facet.define<boolean, boolean>({ combine: (values) => value
 export const VARIABLE_DRAG_TYPE = 'application/x-coopanion-prompt-variable';
 
 export function references(text: string): Array<{ name: string; from: number; to: number; token: string; fallback?: string }> {
-  return [...text.matchAll(/\{\{\s*([\w.]+)\s*(?:\|([^}]*))?\}\}/g)].map((m) => ({
+  return [...text.matchAll(/\{\{\s*([\w.-]+)\s*(?:\|([^}]*))?\}\}/g)].map((m) => ({
     name: m[1], from: m.index!, to: m.index! + m[0].length, token: m[0], fallback: m[2]?.trim(),
   }));
 }
@@ -276,17 +276,17 @@ const codeOnly = new Set<Command>([selectParentSyntax, toggleComment, toggleBloc
 
 /** After `{{`, offers the variables the caret's section declares; picking one completes the reference. */
 function variableCompletions(context: CompletionContext): CompletionResult | null {
-  const typed = context.matchBefore(/\{\{\s*[\w.]*$/);
+  const typed = context.matchBefore(/\{\{\s*[\w.-]*$/);
   if (!typed) return null;
   const blocks = context.state.field(blockField);
   const block = blocks[sectionAt(blocks, context.pos)];
   if (!block?.block.sourceKey || block.collapsed || !block.block.vars?.length) return null;
-  const from = context.pos - /[\w.]*$/.exec(typed.text)![0].length;
+  const from = context.pos - /[\w.-]*$/.exec(typed.text)![0].length;
   const line = context.state.doc.lineAt(context.pos);
   const closed = /^\s*\}\}/.test(line.text.slice(context.pos - line.from));
   return {
     from,
-    validFor: /^[\w.]*$/,
+    validFor: /^[\w.-]*$/,
     options: block.block.vars.map((v) => ({ label: v.name, info: v.description, apply: closed ? v.name : `${v.name}}}` })),
   };
 }

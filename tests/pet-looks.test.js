@@ -1,14 +1,14 @@
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { PetServer } from '../packages/cortico-world-desktop-pet/src/server.ts';
-import { createDraft } from '../packages/cortico-world-desktop-pet/web/dress-draft.js';
-import { createFavourites } from '../packages/cortico-world-desktop-pet/web/dress-looks.js';
-import { normalizeSkin } from '../packages/cortico-world-desktop-pet/web/coo/coo.js';
-import { lookPicture } from '../packages/cortico-world-desktop-pet/web/looks.js';
-import { t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
+import { PetServer } from '../packages/cortico-world-coopanion/src/server.ts';
+import { createDraft } from '../packages/cortico-world-coopanion/web/dress-draft.js';
+import { createFavourites } from '../packages/cortico-world-coopanion/web/dress-looks.js';
+import { normalizeSkin } from '../packages/cortico-world-coopanion/web/coo/coo.js';
+import { lookPicture } from '../packages/cortico-world-coopanion/web/looks.js';
+import { t } from '../packages/cortico-world-coopanion/web/i18n.js';
 
-const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
+const PKG = new URL('../packages/cortico-world-coopanion/', import.meta.url);
 const look = (id, palette) => ({ id, name: id, skin: { figure: 'coo', palette } });
 const cleanup = [];
 afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close(); });

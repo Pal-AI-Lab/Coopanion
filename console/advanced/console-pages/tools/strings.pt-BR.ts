@@ -1,17 +1,17 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  ioGroup: (name: string | undefined) => `Ferramentas de World · ${name}`,
-  groupCore: 'Ações nativas · core',
-  groupPersona: 'Ferramentas de memória / arquivos · Persona',
+  ioGroup: (name: string | undefined) => `Ferramentas de World: ${name}`,
+  groupCore: 'Ações nativas: core',
+  groupPersona: 'Ferramentas de memória / arquivos: Persona',
   noDescription: '(sem descrição da ferramenta)',
   paramCount: (n: number) => `${n} ${n === 1 ? 'parâmetro' : 'parâmetros'}`,
   paramHeadPath: 'Caminho',
   paramHeadType: 'Tipo',
   paramHeadConstraint: 'Restrição',
   paramHeadDesc: 'Descrição',
-  required: 'obrigatório',
-  optional: 'opcional',
+  required: 'Obrigatório',
+  optional: 'Opcional',
   noParams: 'Esta ferramenta não declara parâmetros',
   copySchema: 'Copiar esquema',
   fullSchema: 'JSON Schema completo',

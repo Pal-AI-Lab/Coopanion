@@ -12,9 +12,8 @@ export const S: Partial<typeof en> = {
   renameGroup: "Переименовать группу",
   deleteGroup: "Удалить группу (расширения останутся)",
   pendingNote: "Состояние расширений выше вступит в силу после перезапуска процесса.",
-  cartLabel: (n: number) => n ? `Worlds ждут перезапуска: ${n}` : "Нет Worlds, ждущих перезапуска",
-  cartTitle: "Загружены, заработают после перезапуска",
-  cartEmpty: "Worlds, загруженные из магазина, ждут здесь перезапуска процесса.",
+  cartLabel: (n: number) => n ? `Worlds ждут установки: ${n}` : "Нет Worlds, ждущих установки",
+  cartTitle: "Загружены, ждут установки",
   cartRemove: "Удалить",
   updateAvailable: (from: string, to: string) => `Доступно обновление: ${from} → ${to}`,
   updatePendingRestart: (from: string, to: string) => `Заработает после перезапуска процесса ${from} → ${to}`,
@@ -31,8 +30,8 @@ export const S: Partial<typeof en> = {
   toggleFailed: (msg: string) => `Не удалось переключить: ${msg}`,
   visibilityTitle: (name: string, visible: boolean) => visible ? `Показать «${name}» Coo?` : `Скрыть «${name}» от Coo?`,
   visibilityBody: (visible: boolean): string => visible
-    ? "Coo сможет пользоваться инструментами и сведениями этого World и получать его сообщения. Изменение сразу применится к текущему разговору; история чата сохранится."
-    : "Coo больше не будет видеть инструменты и сведения этого World и получать его сообщения; сам World продолжит работать. Изменение сразу применится к текущему разговору; история чата сохранится.",
+    ? "Coo сможет пользоваться инструментами и сведениями этого World и получать его сообщения. Изменение сразу применится к текущему разговору. История чата сохранится."
+    : "Coo больше не будет видеть инструменты и сведения этого World и получать его сообщения. Сам World продолжит работать. Изменение сразу применится к текущему разговору. История чата сохранится.",
   deactivateTitle: (name: string) => `Отключить «${name}»?`,
   deactivateBody: "World сразу прекратит работу, а его инструменты и сведения о контексте перестанут быть доступны Coo.",
   restartTitle: (name: string) => `Перезапустить «${name}»?`,
@@ -58,4 +57,13 @@ export const S: Partial<typeof en> = {
   importNotJson: 'Этот файл не является корректным JSON; ничего не импортировано',
   importedMissing: (n: number) => `Группы импортированы. Не установлено на этом компьютере расширений: ${n}; после установки они вернутся на свои места`,
   importFailed: (msg: string) => `Не удалось импортировать группы: ${msg}`,
+  onDevice: (device: string) => `На ${device}`,
+  onCoreMachine: 'На компьютере с Core',
+  stateOffline: 'Не в сети',
+  offlineNote: (device: string) => `Инструменты и действия этого World заработают, когда ${device} подключится.`,
+  uninstallOnDevice: (device: string) => `Установлен на ${device}; удалите его на том устройстве.`,
+  takeOff: 'Убрать из списка',
+  takeOffTitle: (name: string) => `Убрать «${name}» из списка?`,
+  takeOffBody: (device: string) => `Если он ещё установлен на ${device}, то появится снова при следующем подключении.`,
+  takeOffFailed: (msg: string) => `Не удалось убрать: ${msg}`,
 };

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMic } from '../packages/cortico-world-desktop-pet/web/mic.js';
+import { createMic } from '../packages/cortico-world-coopanion/web/mic.js';
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 

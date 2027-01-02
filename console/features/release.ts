@@ -1,10 +1,10 @@
 /** Title-bar version link and update status. Native builds use the updater bridge;
- * other builds check GitHub. Steam manages its own updates.
+ * other builds check GitHub, but for the ones Steam or the extension market updates.
  */
 import { APP_CHANNEL, APP_VERSION } from '../app-version.ts';
+import { REPO_URL } from './about.ts';
 import { S } from './strings.ts';
 
-const REPO_URL = 'https://github.com/Pal-AI-Lab/Coopanion';
 const RELEASES_URL = `${REPO_URL}/releases/latest`;
 
 /** 更新器的一步(app/updater.cjs)。 */
@@ -26,14 +26,16 @@ function versionParts(version: string): number[] | null {
   return match ? match.slice(1).map(Number) : null;
 }
 
+/** 预发布版(`0.3.0-beta.1`)低于同号的正式版。 */
 function isNewer(latest: string, current: string): boolean {
+  const [release, prerelease] = current.split(/-(.*)/s);
   const left = versionParts(latest);
-  const right = versionParts(current);
+  const right = versionParts(release!);
   if (!left || !right) return false;
   for (let i = 0; i < 3; i++) {
     if (left[i] !== right[i]) return left[i]! > right[i]!;
   }
-  return false;
+  return prerelease !== undefined;
 }
 
 /** Share one release check across mounts. */
@@ -80,7 +82,7 @@ export function mountRelease(doc: Document, container: Element, signal: AbortSig
   const repo = link(doc, 'companion-version', `v${APP_VERSION} - GitHub`, REPO_URL);
   repo.title = S.repoHint;
   container.appendChild(repo);
-  if (APP_CHANNEL === 'steam') return;
+  if (APP_CHANNEL !== 'github') return;
   const status = doc.createElement('div');
   status.className = 'companion-update';
   status.setAttribute('role', 'status');

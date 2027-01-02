@@ -10,7 +10,7 @@
  * and a select's open list follows its options when the page replaces them (one fetched on press, say).
  * A row too long for the box ends in an ellipsis.
  */
-import { matchesText } from 'cortico-world-desktop-pet/web/search.js';
+import { matchesText } from 'cortico-world-coopanion/web/search.js';
 import { placeNear } from './popover.ts';
 
 const LIST_ATTR = 'data-combo-list';

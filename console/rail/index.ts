@@ -9,7 +9,8 @@
  * page, with a backdrop that folds it again. Pause and resume, shutting down and renaming go to Core
  * through `/api/run/*` and `/api/config`.
  */
-import { renameIn } from 'cortico-world-desktop-pet/web/rename.js';
+import { joined, named } from '../base/ui/punctuation.ts';
+import { renameIn } from 'cortico-world-coopanion/web/rename.js';
 import { errText, isAbort } from '../../shared/ui/errors.ts';
 import type { WebUiMemo, WebUi } from 'cortico/web/shared/client-panel.ts';
 import { actionProblem } from '../base/ui/problem.ts';
@@ -27,7 +28,7 @@ import { L } from '../strings.ts';
 import { createAvatarControl } from './avatar.ts';
 import { S } from './strings.ts';
 import { fold, motionLevel, motionTiming, slideFrom, steadiest } from '../base/motion.ts';
-import { cssMs, tween } from 'cortico-world-desktop-pet/web/motion-frames.js';
+import { cssMs, tween } from 'cortico-world-coopanion/web/motion-frames.js';
 
 const COLLAPSED_KEY = 'companion.sidebar.collapsed';
 const DEFAULT_NAME = 'bot';
@@ -235,18 +236,24 @@ export function createRail(deps: RailDeps): Rail {
    * from another page returns there, and the link points there too.
    */
   const placeScope = (segments: readonly string[]): string => `rail:${segments.join('/')}`;
+  /** The entry last brought into view, once per change of page: the list scrolls when it is longer than the window. */
+  let shown: HTMLElement | null = null;
   const applyRoute = (): void => {
+    let current: HTMLElement | null = null;
     for (const entry of entries) {
       const { item, segments } = entry;
       const on = !!route && segments.every((s, i) => route!.segments[i] === s);
       item.classList.toggle('active', on);
       if (on) {
+        current = item;
         item.setAttribute('aria-current', 'page');
         rememberRoute(win, placeScope(segments), route!);
       } else item.removeAttribute('aria-current');
       entry.place = recalledRoute(win, placeScope(segments), segments);
       item.href = entry.place ? buildHash(entry.place.segments, entry.place.query) : buildHash(segments);
     }
+    if (current && current !== shown) current.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    shown = current;
   };
 
   /** How long an entry takes to fade in or out when the mode changes (companion.css `.companion-enter`, `.companion-leave`). */
@@ -402,7 +409,7 @@ export function createRail(deps: RailDeps): Rail {
       const steps = out?.steps ?? [];
       const localComplete = out?.localComplete ?? steps.every((step) => step.ok);
       const externalUnverified = (out?.externalChecks ?? []).some((check) => check.status !== 'verified-ended');
-      const lines = steps.map((s) => `${s.label} · ${(s.elapsedMs / 1000).toFixed(1)}s${s.ok ? '' : ` — ${s.detail ?? S.stepIncomplete}`}`);
+      const lines = steps.map((s) => named(s.label, joined(`${(s.elapsedMs / 1000).toFixed(1)}s`, !s.ok && (s.detail ?? S.stepIncomplete))));
       void notice(ui, {
         title: !localComplete ? S.resultLocalIncomplete
           : externalUnverified ? S.resultExternalUnverified

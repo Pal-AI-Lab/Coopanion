@@ -21,7 +21,7 @@ export const S: Partial<typeof en> = {
   resultDefault: '종료 단계를 실행했습니다.',
   noReceipt: (msg: string) =>
     `종료 결과를 받지 못했습니다(${msg}). 프로세스가 이미 종료되었을 수 있습니다.`,
-  docTitle: (name: string) => `설정 · ${name}`,
+  docTitle: (name: string) => `설정: ${name}`,
   renameTitle: '이름 변경',
   renameFailed: (msg: string) => `표시 이름을 저장하지 못했습니다: ${msg}`,
   // avatar.ts
@@ -31,7 +31,7 @@ export const S: Partial<typeof en> = {
   cropPreview: '아바타 자르기 미리 보기',
   zoomAria: '아바타 확대/축소',
   zoom: '확대/축소',
-  note: "드래그로 위치 조정, 휠이나 슬라이더로 확대·축소.",
+  note: "드래그로 위치 조정, 휠이나 슬라이더로 확대, 축소.",
   cancel: '취소',
   save: '아바타 저장',
   cropTitle: '아바타 자르기',

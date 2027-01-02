@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { scaleSlider } from '../packages/cortico-world-desktop-pet/web/scale-slider.js';
+import { scaleSlider } from '../packages/cortico-world-coopanion/web/scale-slider.js';
 
 const thumb = '.ps-thumb', main = '.ps-main';
 

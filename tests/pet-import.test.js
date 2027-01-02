@@ -6,14 +6,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { strToU8, zipSync } from 'fflate';
 import { LANGUAGES } from 'cortico/core/language.ts';
-import { PetServer } from '../packages/cortico-world-desktop-pet/src/server.ts';
-import { PackImporter } from '../packages/cortico-world-desktop-pet/src/pack-import.ts';
-import { figurePacks } from '../packages/cortico-world-desktop-pet/src/packs.ts';
-import { localDressDialogs } from '../packages/cortico-world-desktop-pet/src/webui/dress-dialog.ts';
-import { createImporter } from '../packages/cortico-world-desktop-pet/web/dress-import.js';
-import { t } from '../packages/cortico-world-desktop-pet/web/i18n.js';
+import { PetServer } from '../packages/cortico-world-coopanion/src/server.ts';
+import { PackImporter } from '../packages/cortico-world-coopanion/src/pack-import.ts';
+import { figurePacks } from '../packages/cortico-world-coopanion/src/packs.ts';
+import { localDressDialogs } from '../packages/cortico-world-coopanion/src/webui/dress-dialog.ts';
+import { createImporter } from '../packages/cortico-world-coopanion/web/dress-import.js';
+import { t } from '../packages/cortico-world-coopanion/web/i18n.js';
 
-const PKG = new URL('../packages/cortico-world-desktop-pet/', import.meta.url);
+const PKG = new URL('../packages/cortico-world-coopanion/', import.meta.url);
 const FIXTURE = fileURLToPath(new URL('tests/fixtures/api2-pack/', PKG));
 const cleanup = [];
 const outside = globalThis.fetch;
@@ -124,7 +124,7 @@ describe('figure import confirmation', () => {
   it('provides the replacement and uninstall prompts in every app language', async () => {
     const keys = ['import.replaceTitle', 'import.replaceText', 'import.replace', ...['remove', 'unsubscribe'].flatMap((what) => ['title', 'lead', 'go', 'failed'].map((k) => `${what}.${k}`))];
     for (const language of LANGUAGES) {
-      const { default: text } = await import(`../packages/cortico-world-desktop-pet/web/i18n/${language}.js`);
+      const { default: text } = await import(`../packages/cortico-world-coopanion/web/i18n/${language}.js`);
       for (const key of keys) expect(text[key], `${language}: ${key}`).toEqual(expect.any(String));
     }
   });

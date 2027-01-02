@@ -1,7 +1,7 @@
 /** The pictures a prompt box takes: fitted as the pet's typing box fits them (web/fit-image.js), with what went wrong in words. */
 
 import type { WebUiImageAttachment, WebUiPromptImagesOptions } from 'cortico/web/shared/client-panel.ts';
-import { fitImage, IMAGE_BYTES, IMAGE_EDGE, IMAGE_MIMES, ImageProblem } from 'cortico-world-desktop-pet/web/fit-image.js';
+import { fitImage, IMAGE_BYTES, IMAGE_EDGE, IMAGE_MIMES, ImageProblem } from 'cortico-world-coopanion/web/fit-image.js';
 import { S } from './strings.ts';
 
 export { IMAGE_MIMES };

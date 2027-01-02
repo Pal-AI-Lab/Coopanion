@@ -1,6 +1,8 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
+  menuGuide: "Guida all'uso", menuChanges: 'Note di versione', menuCommunity: 'Community', menuFeedback: 'Segnala un problema',
+  menuAgreement: 'Contratto di licenza', menuPrivacy: 'Privacy', menuLicense: 'Licenze open source', menuAbout: 'Informazioni su Coopanion', aboutSite: 'Sito web',
   // advanced/features/prompts/index.ts
   button: "Cancella conversazione e ricomincia",
   title: "Cancellare la conversazione attuale e ricominciare?",

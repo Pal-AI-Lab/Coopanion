@@ -1,6 +1,6 @@
 /**
  * 「电脑操作」, a section of the 「习惯」 page (features/pet): the desktop-pet World's computer use in the
- * normal mode, in the page's rows (its label column, then the setting). Each row writes its key of the
+ * normal mode, in the page's rows (features/pet `Rows`). Each row writes its key of the
  * computer-use config group through `/api/config` (only the keys shown here are sent). Yielding to the
  * person and screenshot sizes stay on the desktop-pet World's page in the advanced mode.
  *
@@ -16,6 +16,7 @@ import { get, setConfig } from '../../base/api.ts';
 import type { PageContext } from '../../base/page.ts';
 import { buildHash, parseHash } from '../../base/router.ts';
 import { confirm } from '../../base/ui/overlay.ts';
+import type { Rows } from '../pet/index.ts';
 import { S } from './strings.ts';
 import { foldTo } from '../../base/motion.ts';
 
@@ -65,13 +66,11 @@ const GRANT_MAX = 1440;
 interface ConfigEntry { group: { id: string }; values?: Record<string, unknown> }
 
 
-/** One row of the 「习惯」 page: the label column, the setting, an optional note under it. */
-type Row = (label: string, control: HTMLElement, hint?: HTMLElement | string) => HTMLElement;
 /**
- * The section follows saved values from the page's config polling; `row` is the page's. `confirmHoverButton` is for the
+ * The section follows saved values from the page's config polling; `rows` are the page's. `confirmHoverButton` is for the
  * hover button picker: true at once once the risks were confirmed, else after a yes to the dialog, which it keeps.
  */
-export function cuaSection(ctx: PageContext, row: Row): { el: HTMLElement; sync(values: Record<string, unknown>): void; confirmHoverButton(): Promise<boolean> } {
+export function cuaSection(ctx: PageContext, { row, switchRow }: Rows): { el: HTMLElement; sync(values: Record<string, unknown>): void; confirmHoverButton(): Promise<boolean> } {
   const { ui, signal } = ctx;
   const opts = { signal };
 
@@ -122,8 +121,8 @@ export function cuaSection(ctx: PageContext, row: Row): { el: HTMLElement; sync(
 
   const grantRow = row(S.grant, grantBox);
   sheet.body.append(
-    row(S.enabledLabel, enabled.el),
-    row(S.controlLabel, control.el, S.controlHint),
+    switchRow(enabled),
+    switchRow(control, S.controlHint),
     row(S.permission, level.el, levelHint),
     grantRow,
   );

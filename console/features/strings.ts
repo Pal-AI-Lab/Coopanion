@@ -10,10 +10,13 @@ import { S as it } from './strings.it.ts';
 import { S as ru } from './strings.ru.ts';
 
 const zh = {
+  /** The title bar's menu and the about dialog. */
+  menuGuide: '使用说明', menuChanges: '更新记录', menuCommunity: '社区', menuFeedback: '反馈问题',
+  menuAgreement: '用户协议', menuPrivacy: '隐私说明', menuLicense: '开源许可', menuAbout: '关于 Coopanion', aboutSite: '官网',
   // advanced/features/prompts/index.ts
   button: "清空对话并重开",
   title: "清空当前对话并重开？",
-  body: "将先保存本页修改，再清空 Coo 当前对话的上下文，使用更新后的系统提示词重新开始。清空无法撤销；记忆和人设保留。",
+  body: "将先保存本页修改，再清空 Coo 当前对话的上下文，使用更新后的系统提示词重新开始。清空无法撤销，记忆和人设保留。",
   hint: "保存修改并清空当前对话，无法撤销",
   clearing: "正在开始新对话…",
   cleared: "已开始新对话",
@@ -30,6 +33,8 @@ const zh = {
 };
 
 export const en: typeof zh = {
+  menuGuide: 'User guide', menuChanges: 'Release notes', menuCommunity: 'Community', menuFeedback: 'Report a problem',
+  menuAgreement: 'License agreement', menuPrivacy: 'Privacy', menuLicense: 'Open source licenses', menuAbout: 'About Coopanion', aboutSite: 'Website',
   // advanced/features/prompts/index.ts
   button: "Clear conversation and restart",
   title: "Clear the current conversation and restart?",

@@ -1,7 +1,7 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  settingsTab: 'Impostazioni', marketTab: 'Mercato estensioni',
+  settingsTab: 'Impostazioni', marketTab: 'Altri tipi di provider',
   pageTitle: 'Provider di modelli', navLabel: 'Provider di modelli', navGroup: 'Core', create: 'Nuova scheda del provider', newName: 'Provider senza nome',
   empty: 'Ancora nessun provider di modelli', emptyHint: "Aggiungi un provider di modelli perché Coo possa rispondere.",
   activate: 'Imposta come provider attuale', active: 'Modello attuale', missing: 'Provider di modelli attuale mancante: ',
@@ -13,8 +13,10 @@ export const S: Partial<typeof en> = {
   restartPending: "I tipi di provider sono cambiati; riavvia il processo per applicarli.",
   test: 'Testa connessione',
   keyEmpty: 'Inserisci la API Key', fetchModels: 'Recupera elenco modelli', noModels: 'Il servizio non ha restituito modelli.',
+  keyMoved: "Lo schema, l'host o la porta dell'indirizzo è cambiato: la chiave salvata non viene inviata lì. Inseriscila di nuovo o seleziona «Usa la chiave salvata».",
+  keepKey: 'Usa la chiave salvata',
   reasoning: 'Sforzo di ragionamento', temperature: 'Temperatura', maxTokens: 'Token massimi in uscita', context: 'Limite di contesto', tier: 'Livello di servizio', images: 'Accetta immagini', yes: 'Sì', no: 'No',
-  catalogNoWindow: "L'elenco dei modelli non indica una finestra di contesto per questo modello; inseriscila dalla documentazione del provider.",
+  catalogNoWindow: "L'elenco dei modelli non indica una finestra di contesto per questo modello. Inseriscila dalla documentazione del provider.",
   catalogMaxOutput: (tokens: number) => `L'elenco dei modelli indica un output massimo di ${tokens} token.`,
   secret: 'Variabile di ambiente delle credenziali',
   changedElsewhere: 'Questo provider è stato modificato altrove', overwrite: "La sua configurazione è cambiata dopo l'inizio della modifica. Fai clic su Conferma per sostituirla con le tue modifiche, oppure su Annulla per non salvare per ora.",
@@ -23,7 +25,7 @@ export const S: Partial<typeof en> = {
   chooseModule: 'Scegli un tipo di provider', invalidNumber: "Inserisci un numero nell'intervallo consentito.",
   contextAboveOutput: 'Il limite di contesto deve essere maggiore dei token massimi in uscita.',
   required: 'Obbligatorio.', jsonObject: 'Inserisci un oggetto JSON valido.', jsonArray: 'Inserisci un array JSON valido.',
-  unsaved: 'Conservato come bozza; scritto al salvataggio.',
+  unsaved: 'Conservato come bozza. Scritto al salvataggio.',
   deleteConfirm: 'Eliminare questo provider e tutti i file nella sua directory?', referenced: 'Questo provider è usato da questi bot e non può essere eliminato: ',
   pricingTitle: 'Prezzi',
   rateCached: 'Hit della cache / Mln token',

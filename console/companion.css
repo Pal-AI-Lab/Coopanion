@@ -25,6 +25,9 @@ body.companion-sidebar {
   display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 6px; border: 0; border-radius: var(--radius-sm);
   background: transparent; cursor: pointer; app-region: no-drag;
 }
+/* While its menu is open the bar takes presses, so one on it closes the menu instead of starting a drag. */
+.companion-titlebar:has([aria-haspopup="menu"][aria-expanded="true"]) { app-region: no-drag; }
+.companion-titlebar button[aria-haspopup="menu"][aria-expanded="true"],
 .companion-titlebar button:hover:enabled { background: var(--hover); color: var(--ink); }
 .companion-titlebar button:disabled { opacity: .45; cursor: default; }
 .companion-titlebar button > svg { width: 20px; height: 20px; }
@@ -34,9 +37,10 @@ body.companion-sidebar {
   font-size: 11px; line-height: 1.5; white-space: nowrap;
 }
 /* On macOS the divider lines up with the expanded sidebar's border. Where the buttons start depends on
-   the window controls, so the space before it is worked out from the same start: four 32px buttons and
-   their 2px gaps come first. */
-.companion-titlebar[data-platform="darwin"] .companion-titlebar-release { margin-left: max(8px, calc(var(--rail-width) - 1px - var(--titlebar-actions-left) - 4 * (32px + 2px))); }
+   the window controls, so the space before it is worked out from the same start. Five 32px buttons just fit
+   in front of it, without gaps. */
+.companion-titlebar[data-platform="darwin"] .companion-titlebar-actions { gap: 0; }
+.companion-titlebar[data-platform="darwin"] .companion-titlebar-release { margin-left: max(0px, calc(var(--rail-width) - 1px - var(--titlebar-actions-left) - 5 * 32px)); }
 /* Dialogs and the picture viewer cover the page, not the title bar: the system's window controls sit over
    the bar and no overlay reaches them, so the bar stays as it is, still dragging the window. Its own
    buttons wait while one is open. */
@@ -234,12 +238,13 @@ body.companion-sidebar:has(> .modal, > .lightbox[open]) .companion-titlebar butt
 :is(.chatview, .liveview) > .featureintro > * { width: 100%; max-width: var(--content-width); margin-inline: auto; }
 .chatview > .featureintro > .pagedesc:last-child { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .chat-note-line { display: flex; align-items: center; gap: 12px; }
-.chat-note-line .chat-trace { margin-left: auto; padding: 0 6px; font-size: inherit; }
+.chat-note-line .chat-ways { margin-left: auto; }
+.chat-note-line .chat-trace { padding: 0 6px; font-size: inherit; }
 
 /* ---------- only what can be edited, and what was said or ran (the conversation, the run trace, code), can be selected ---------- */
 body { -webkit-user-select: none; user-select: none; }
 input, textarea, [contenteditable]:not([contenteditable="false"]), [contenteditable]:not([contenteditable="false"]) *,
-.chat-thread .bubble, .pet-bubble.say, .pet-bubble .b-text, .tlscroll, pre, code {
+.chat-thread .bubble, .pet-bubble.say, .pet-bubble .b-text, .tlscroll, :is(.core-events, .core-log) td, pre, code {
   -webkit-user-select: text; user-select: text;
 }
 
@@ -310,3 +315,9 @@ input:where([type="checkbox"], [type="radio"]):where(:not(.switch)) {
 .cua-risk-lead { margin: 0 0 10px; color: var(--ink); }
 .cua-risks { margin: 0 0 12px; padding-left: 1.3em; list-style: disc; display: flex; flex-direction: column; gap: 6px; color: var(--danger); line-height: 1.5; }
 .cua-risk-note { margin: 0 0 12px; }
+
+/* ---------- 「关于 Coopanion」 ---------- */
+.about-app { display: grid; justify-items: center; gap: 12px; padding: 12px 0 4px; }
+.about-mark { width: 64px; height: 64px; }
+.about-info { display: grid; justify-items: center; gap: 4px; color: var(--ink-soft); }
+.about-links { display: flex; gap: 16px; }

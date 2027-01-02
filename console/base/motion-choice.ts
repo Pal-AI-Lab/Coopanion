@@ -3,7 +3,7 @@
  * which the pet's pages get through their prefs. The window paints from the copy in localStorage before anything
  * renders, then takes the config's value; the 「习惯」 page changes it (console/features/pet).
  */
-import { setMotionChoice, type MotionChoice } from 'cortico-world-desktop-pet/web/motion-level.js';
+import { setMotionChoice, type MotionChoice } from 'cortico-world-coopanion/web/motion-level.js';
 import { get, type RequestOptions } from './api.ts';
 
 export const MOTION_GROUP = 'world:desktop-pet';

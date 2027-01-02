@@ -1,17 +1,17 @@
 import type { en } from './strings.ts';
 
 export const S: Partial<typeof en> = {
-  ioGroup: (name: string | undefined) => `World-Tools · ${name}`,
-  groupCore: 'Native Aktionen · core',
-  groupPersona: 'Gedächtnis-/Datei-Tools · Persona',
+  ioGroup: (name: string | undefined) => `World-Tools: ${name}`,
+  groupCore: 'Native Aktionen: core',
+  groupPersona: 'Gedächtnis-/Datei-Tools: Persona',
   noDescription: '(keine Tool-Beschreibung)',
   paramCount: (n: number) => `${n} Parameter`,
   paramHeadPath: 'Pfad',
   paramHeadType: 'Typ',
   paramHeadConstraint: 'Einschränkung',
   paramHeadDesc: 'Beschreibung',
-  required: 'erforderlich',
-  optional: 'optional',
+  required: 'Erforderlich',
+  optional: 'Optional',
   noParams: 'Dieses Tool deklariert keine Parameter',
   copySchema: 'Schema kopieren',
   fullSchema: 'Vollständiges JSON-Schema',

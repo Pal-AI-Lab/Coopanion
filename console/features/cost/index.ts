@@ -5,6 +5,8 @@
  * 柱图由 chart.ts 提供，活跃度格子图由 activity.ts 提供。
  */
 
+import { GAP, joined } from '../../base/ui/punctuation.ts';
+import { labelOf } from '../../base/language.ts';
 import { S as COMMON } from '../../base/ui/strings.ts';
 import type { WebUi, WebUiSheet, Disposable } from 'cortico/web/shared/client-panel.ts';
 import { get } from '../../base/api.ts';
@@ -16,7 +18,7 @@ import { getThemeStudio } from '../../base/theme/studio.ts';
 import type { Page, PageContext } from '../../base/page.ts';
 import { intro as pageIntro } from '../intro.ts';
 import { ACTIVITY_CONTEXT_DAYS, renderActivity } from './activity.ts';
-import { bucketLabel, renderChart } from './chart.ts';
+import { bucketSpan, renderChart } from './chart.ts';
 import { U_TYPES, themeColorResolver } from './labels.ts';
 import { bucketFits, MAX_BUCKETS, rangeDays, usageQuery } from './range.ts';
 import { createUsageState } from './state.ts';
@@ -193,8 +195,7 @@ export function mountUsage(ctx: PageContext): void {
   fitRow(headActions(ui, overview, ledger), ctx.signal, { steps: 5, parts: 'h3, .urate > *, .uledger > .ulabel, .uledger > select' });
   const cards = ui.h('div', 'ukpis');
   const compBox = ui.h('div', 'ucomp');
-  const billingNote = ui.h('p', 'muted ufoot');
-  overview.body.append(cards, compBox, billingNote);
+  overview.body.append(cards, compBox);
 
   // ---- Token 活跃度 ---------------------------------------------------------
   const activity = ui.sheet({ title: S.sectionActivity });
@@ -259,10 +260,9 @@ export function mountUsage(ctx: PageContext): void {
   });
   const mainLegend = ui.h('div', 'chart-legend');
   const mainBox = ui.h('div', 'uchart');
-  const mainNote = ui.h('p', 'muted unote');
   const chartCtrls = ui.h('div', 'uctrls');
   chartCtrls.append(group(ui, S.granularity, bucketSeg.el), group(ui, S.split, splitWrap, sortBox.el));
-  trend.body.append(chartCtrls, mainLegend, mainBox, mainNote);
+  trend.body.append(chartCtrls, mainLegend, mainBox);
 
   // ---- 分组明细：同一时刻显示一张 -------------------------------------------
   const breakdown = ui.sheet({ title: S.sectionBreakdown });
@@ -318,8 +318,6 @@ export function mountUsage(ctx: PageContext): void {
       { ...state.data, byWorld: labeledWorlds(state.data) },
       { metric: state.metric, dims: state.splitDims, sort: state.sortByShare },
     );
-    const unpriced = state.data.totals?.unpricedCalls || 0;
-    mainNote.textContent = state.metric === 'cost' && unpriced > 0 ? S.compUnpriced(consoleFormat.count(unpriced)) : '';
   }
 
   function renderCards(d: UsageAggregate): void {
@@ -355,13 +353,13 @@ export function mountUsage(ctx: PageContext): void {
       {
         k: S.cardCalls, v: consoleFormat.count(calls),
         unit: failed > 0
-          ? `${S.cardFailed} ${S.failedCalls(consoleFormat.count(failed))} · ${S.burned(consoleFormat.count((f.promptTokens || 0) + (f.completionTokens || 0)))}`
+          ? joined(`${S.cardFailed} ${S.failedCalls(consoleFormat.count(failed))}`, S.burned(consoleFormat.count((f.promptTokens || 0) + (f.completionTokens || 0))))
           : '',
       },
       { k: S.cardInput, v: consoleFormat.count(t.promptTokens || 0), unit: S.hitRate(consoleFormat.percent(t.cacheHitRate)) },
       { k: S.cardOutput, v: consoleFormat.count(t.completionTokens || 0), unit: S.reasoningShare(consoleFormat.percent(rShare)) },
       { k: S.cardAvgCost, v: okCalls ? costValue(ui, avgCost, successful, cur, 3) : '—', full: okCalls ? costText(avgCost, successful, cur, 3) : '', unit: okCalls ? S.approxTok(consoleFormat.count(Math.round(avgTok))) : '' },
-      { k: S.cardPeak, v: peak ? costValue(ui, peak.cost || 0, peak, cur) : '—', full: peak ? costText(peak.cost || 0, peak, cur) : '', unit: peak ? bucketLabel(peak.bucket, d.bucket || 'day') : '' },
+      { k: S.cardPeak, v: peak ? costValue(ui, peak.cost || 0, peak, cur) : '—', full: peak ? costText(peak.cost || 0, peak, cur) : '', unit: peak ? bucketSpan(peak.bucket, d.bucket || 'day') : '' },
     ];
     cards.replaceChildren(...items.map((item) => {
       const el = ui.stat(item);
@@ -399,7 +397,7 @@ export function mountUsage(ctx: PageContext): void {
       seg.style.width = (p.val / total) * 100 + '%';
       seg.style.background = p.color;
       const it = ui.h('span', 'compitem');
-      const tipHtml = `<div class="tt-h">${esc(p.label)}</div><div class="tt-tot">${consoleFormat.money(p.val, cur)} · ${consoleFormat.percent(p.val / total)}</div>`;
+      const tipHtml = `<div class="tt-h">${esc(p.label)}</div><div class="tt-tot">${consoleFormat.money(p.val, cur)}${GAP}${consoleFormat.percent(p.val / total)}</div>`;
       seg.addEventListener('mouseenter', () => { focus(seg, it); tip.show(tipHtml, p.label); }, { signal: ctx.signal });
       seg.addEventListener('mousemove', (ev) => tip.move(ev), { signal: ctx.signal });
       seg.addEventListener('mouseleave', () => { focus(null, null); tip.hide(); }, { signal: ctx.signal });
@@ -498,8 +496,6 @@ export function mountUsage(ctx: PageContext): void {
       renderRateSource(d.rateSources?.[shown]);
     }
     foldTo(rateBox, rate !== undefined, { axis: 'x' });
-    billingNote.textContent = S.billingHint +
-      (d.totals?.unknownUsageCalls ? S.unknownUsage(consoleFormat.count(d.totals.unknownUsageCalls)) : '');
     renderRange(d);
     renderNotes();
     resize(overview.body, () => { renderCards(d); renderComposition(d); });
@@ -552,7 +548,7 @@ export function mountUsage(ctx: PageContext): void {
         { signal: ctx.signal },
       );
       if (ctx.signal.aborted || mine !== generation) return;
-      state.data = d;
+      state.data = { ...d, byRole: (d.byRole ?? []).map((group) => ({ ...group, label: labelOf(group) })) };
       loadedAt = timeOfDay(Date.now());
       results.classList.remove('u-stale');
       reading.ok();

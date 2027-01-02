@@ -12,8 +12,8 @@ export const S: Partial<typeof en> = {
   pageOf: (page: number, pages: number, more: boolean) => `${page} / ${pages}${more ? '+' : ''}`,
   sectionSessions: 'Сессии',
   sectionEvents: 'События',
-  chipDelivered: 'доставлено ',
-  chipRoundsPre: 'этот пакет: ',
+  chipDelivered: 'Доставлено ',
+  chipRoundsPre: 'Этот пакет: ',
   chipRoundsPost: ' раундов',
   subConfig: 'Конфигурация',
   configEmpty: 'У Core нет настраиваемых параметров.',
@@ -42,7 +42,7 @@ export const S: Partial<typeof en> = {
   copyEntry: 'Копировать запись',
 
   // sessions.ts
-  sessionsDesc: 'Расход token и попадания в кэш по каждой сессии этого процесса. После перезапуска счёт начинается с нуля; из завершённых временных сессий хранятся только 8 последних. Историю между перезапусками см. в разделе «Расход и затраты».',
+  sessionsDesc: 'Расход token и попадания в кэш по каждой сессии этого процесса. После перезапуска счёт начинается с нуля. Из завершённых временных сессий хранятся только 8 последних. Историю между перезапусками см. в разделе «Расход и затраты».',
   sesHeadStatus: 'Состояние',
   sesHeadCalls: 'Вызовы',
   sesHeadInput: 'Входные token',
@@ -50,6 +50,6 @@ export const S: Partial<typeof en> = {
   sesHeadOutput: 'Выходные token',
   sesHeadMsgs: 'Сообщения',
   noSessions: 'Сессий пока нет',
-  running: 'не завершена',
-  ended: 'завершена',
+  running: 'Не завершена',
+  ended: 'Завершена',
 };

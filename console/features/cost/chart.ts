@@ -3,7 +3,9 @@
  * 组合、取值、配色、格式化和桶标签均为独立导出的纯函数；renderChart 仅操作自身创建的 SVG。
  */
 
+import { GAP } from '../../base/ui/punctuation.ts';
 import type { WebUi } from 'cortico/web/shared/client-panel.ts';
+import { addDays } from '../../base/ui/calendar.ts';
 import { consoleFormat } from '../../base/ui/format.ts';
 import { esc } from '../../base/ui/dom.ts';
 import { motionLevel, motionTiming } from '../../base/motion.ts';
@@ -196,7 +198,7 @@ export function compId(comp: UsageComposite): string {
 
 /** 组合的显示名。要 `d` 是因为角色/模型的人话名只能从数据里取（见 `dimKeyLabel`）。 */
 export function compLabel(d: UsageAggregate, comp: UsageComposite): string {
-  return comp.length ? comp.map((c) => partLabel(d, c)).join(' · ') : S.total;
+  return comp.length ? comp.map((c) => partLabel(d, c)).join(GAP) : S.total;
 }
 
 /**
@@ -275,9 +277,9 @@ export function fmtMetric(v: number, metric: UsageMetric, cur?: string): string 
   return consoleFormat.count(Math.round(v)) + ` ${COMMON.tokens}`;
 }
 
-/** 纵轴刻度：比读数短一截，不带单位。 */
-export function fmtAxis(v: number, metric: UsageMetric): string {
-  if (metric === 'cost') return v.toFixed(2);
+/** 纵轴刻度：比读数短一截，不带单位。最大刻度 `top` 不到 100 的成本写两位小数，其余和 token 一样缩写。 */
+export function fmtAxis(v: number, metric: UsageMetric, top = v): string {
+  if (metric === 'cost' && top < 100) return v.toFixed(2);
   return consoleFormat.count(Math.round(v));
 }
 
@@ -287,21 +289,27 @@ export function cacheRateOf(p: UsageAccum): number | null {
   return d > 0 ? (p.cacheHitTokens || 0) / d : null;
 }
 
-/** 横轴上的短标签。 */
+/** 横轴上的短标签；周写它的第一天。 */
 export function bucketLabel(bucket: string, unit: UsageBucketUnit): string {
   if (unit === 'minute') return bucket.slice(11, 16);
   if (unit === 'hour') return bucket.slice(11, 13) + 'h';
-  if (unit === 'week') return S.weekShort(bucket.slice(5));
   if (unit === 'month') return bucket.slice(0, 7);
   return bucket.slice(5);
 }
 
-/** tooltip 抬头上的完整标签。 */
+/** 单独出现时的短标签：周写起止，只写第一天会被当成一天。 */
+export function bucketSpan(bucket: string, unit: UsageBucketUnit): string {
+  return unit === 'week' ? `${bucket.slice(5)} — ${addDays(bucket, 6).slice(5)}` : bucketLabel(bucket, unit);
+}
+
+/** tooltip 抬头上的完整标签；周跨年时两头都带年份。 */
 export function bucketFull(bucket: string, unit: UsageBucketUnit): string {
   if (unit === 'minute') return bucket.replace('T', ' ');
   if (unit === 'hour') return bucket.replace('T', ' ') + ':00';
-  if (unit === 'week') return S.weekFull(bucket);
-  if (unit === 'month') return S.monthFull(bucket);
+  if (unit === 'week') {
+    const last = addDays(bucket, 6);
+    return `${bucket} — ${last.slice(0, 4) === bucket.slice(0, 4) ? last.slice(5) : last}`;
+  }
   return bucket;
 }
 
@@ -338,7 +346,7 @@ export function uTipHtml(
       const v = compVal(p, comp, o.metric);
       s += `<div class="tt-cur"><span class="tt-sw" style="background:${colorOf[o.curId]}"></span>`
         + `<span class="tt-l">${esc(compLabel(d, comp))}</span>`
-        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)} · ${pctOf(v)}%</span></div>`;
+        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)}${GAP}${pctOf(v)}%</span></div>`;
     }
   }
   s += `<div class="tt-tot">${o.stacked ? S.totalPrefix : ''}${fmtMetric(total, o.metric, o.cur)}</div>`;
@@ -356,7 +364,7 @@ export function uTipHtml(
       const cur = o.curId && cid === o.curId ? ' cur' : '';
       s += `<div class="tt-row${cur}"><span class="tt-sw" style="background:${colorOf[cid]}"></span>`
         + `<span class="tt-l">${esc(compLabel(d, comp))}</span>`
-        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)} · ${pctOf(v)}%</span></div>`;
+        + `<span class="tt-v">${fmtMetric(v, o.metric, o.cur)}${GAP}${pctOf(v)}%</span></div>`;
       if (!comp.some((c) => c.keys)) continue;
       const members = expandComposite(comp)
         .map((m) => ({ m, v: compVal(p, m, o.metric) }))
@@ -368,7 +376,7 @@ export function uTipHtml(
           break rows;
         }
         s += `<div class="tt-row tt-sub"><span></span><span class="tt-l">${esc(compLabel(d, m))}</span>`
-          + `<span class="tt-v">${fmtMetric(mv, o.metric, o.cur)} · ${pctOf(mv)}%</span></div>`;
+          + `<span class="tt-v">${fmtMetric(mv, o.metric, o.cur)}${GAP}${pctOf(mv)}%</span></div>`;
       }
     }
   }
@@ -509,7 +517,7 @@ export function renderChart(deps: ChartDeps, d: UsageAggregate, opts: ChartOptio
   if (!(max > 0)) max = 1;
   // Four intervals need at least one cent each to keep two-decimal labels distinct.
   if (metric === 'cost') max = Math.max(max, 0.04);
-  const scale = [0, 1, 2, 3, 4].map((i) => fmtAxis((max * i) / 4, metric));
+  const scale = [0, 1, 2, 3, 4].map((i) => fmtAxis((max * i) / 4, metric, max));
   const padL = Math.max(PAD_L_MIN, Math.ceil(Math.max(...scale.map((l) => l.length)) * VLABEL_CH) + 6);
   const step = (W - padL - PAD_R) / series.length;
   const bw = Math.max(1, Math.min(40, step * 0.6));

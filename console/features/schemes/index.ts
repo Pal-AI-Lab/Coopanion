@@ -12,9 +12,10 @@ import {
   type ThemePalette,
 } from '../../base/theme/registry.ts';
 import { getThemeStudio, type ThemeSaved, type ThemeSnapshot } from '../../base/theme/studio.ts';
-import { colourPicker } from 'cortico-world-desktop-pet/web/colour-picker.js';
+import { colourPicker } from 'cortico-world-coopanion/web/colour-picker.js';
 import { dismissable, placeNear } from '../../base/ui/popover.ts';
 import { icon, type ConsoleIconName } from '../../base/ui/icons.ts';
+import { labelled } from '../../base/ui/sheet.ts';
 import { S } from './strings.ts';
 import { actionProblem } from '../../base/ui/problem.ts';
 
@@ -140,7 +141,7 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
         el.setAttribute('aria-label', label);
         el.append(colourPicker({
           hex: draft[token.key] ?? '#000000', label, shadeLabel: S.shade, hueLabel: S.hue,
-          onInput: (value) => { draft[token.key] = value; show(value); drafts.set(draftKey(), draft); studio.preview(draft); state.textContent = S.previewing; },
+          onInput: (value) => { draft[token.key] = value; show(value); drafts.set(draftKey(), draft); studio.preview(draft); labelled(state, S.previewing, 'eye'); },
         }));
         doc.body.append(el);
         pop = { el, cell };
@@ -161,7 +162,8 @@ export function schemesCard(ctx: PageContext, title: string): HTMLElement {
   state.setAttribute('role', 'status');
 
   const showState = (snap: ThemeSnapshot) => {
-    state.textContent = drafts.has(draftKey(snap)) || names.has(snap.scheme.id) ? S.previewing : snap.scheme.builtin ? S.builtinHint : S.customHint;
+    if (drafts.has(draftKey(snap)) || names.has(snap.scheme.id)) labelled(state, S.previewing, 'eye');
+    else labelled(state, snap.scheme.builtin ? S.builtinHint : S.customHint);
   };
 
   const resetBtn = ui.button(S.resetPreview, {
@@ -268,25 +270,25 @@ function specimen(ctx: PageContext): HTMLElement {
   const { ui } = ctx;
   const box = ui.h('div', 'theme-specimen');
 
-  // USER 组:内容列在前、记号栏在后(镜像)
+  // 内部系统文本:内容列在前、记号栏在后(镜像)
   const world = ui.h('div', 'grp r usergrp');
   const worldCol = ui.h('div', 'gcol r');
-  const worldHead = ui.h('div', 'ghead');
-  worldHead.append(ui.h('span', 'meta ordinal', '#1'), ui.h('span', 'badge', 'USER'));
   const worldBubble = ui.h('div', 'world');
   worldBubble.appendChild(ui.h('div', 'world-line', '[system] 2 new events arrived.'));
-  worldCol.append(worldHead, worldBubble);
+  worldCol.append(worldBubble);
+  const worldSide = ui.h('div', 'gside');
   const worldGutter = ui.h('div', 'gutter');
-  worldGutter.appendChild(ui.h('span', 'glyph', '>_'));
-  world.append(worldCol, worldGutter);
+  worldGutter.appendChild(icon(box.ownerDocument, 'terminal'));
+  worldSide.append(worldGutter, ui.h('span', 'meta ordinal', '#1'));
+  world.append(worldCol, worldSide);
 
-  // ASSISTANT 组:头像栏 + 内容列
+  // bot 的一组:头像栏 + 内容列
   const turn = ui.h('div', 'tcard turn grp');
+  const side = ui.h('div', 'gside');
   const avatar = ui.h('div', 'gutter avatar');
   avatar.appendChild(ui.h('span', 'avatar-fallback', 'B'));
   const turnCol = ui.h('div', 'gcol');
-  const turnHead = ui.h('div', 'ghead turnhead');
-  turnHead.append(ui.h('span', 'badge', 'ASSISTANT'), ui.h('span', 'meta ordinal', '#2'));
+  side.append(avatar, ui.h('span', 'meta ordinal', '#2'));
   const think = ui.h('div', 'think');
   think.append(
     ui.h('div', 'think-label', S.thinkLabel),
@@ -294,8 +296,8 @@ function specimen(ctx: PageContext): HTMLElement {
   );
   const monolog = ui.h('div', 'monolog');
   monolog.appendChild(ui.h('div', 'monolog-body', S.monologBody));
-  turnCol.append(turnHead, think, monolog);
-  turn.append(avatar, turnCol);
+  turnCol.append(think, monolog);
+  turn.append(side, turnCol);
 
   const chart = ui.h('div', 'theme-chart-preview');
   chart.setAttribute('aria-label', S.chartAria);

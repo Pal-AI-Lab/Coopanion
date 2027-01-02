@@ -126,6 +126,6 @@ export function categoryArt(doc: Document, id: CatalogCategory) {
     + '<linearGradient id="{u}g23" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="k2"/><stop offset="1" class="k3"/></linearGradient>'
     + '</defs>';
   // 内容是这个文件里写死的图，不含外来的东西
-  svg.innerHTML = (defs + (ART[id] ?? ART.other!)).replaceAll('{u}', uid);
+  svg.innerHTML = (defs + (Object.hasOwn(ART, id) ? ART[id]! : ART.other!)).replaceAll('{u}', uid);
   return svg;
 }

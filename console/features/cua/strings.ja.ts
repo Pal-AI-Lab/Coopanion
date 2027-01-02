@@ -18,8 +18,6 @@ export const S: Partial<typeof en> = {
   grantBad: (min: number, max: number) => `${min} から ${max} までの整数を入力してください`,
   more: 'その他の設定は詳細モードの「デスクトップペット」ページの「設定」タブにあります。ほかの World 拡張が追加した機能はここの設定の影響を受けません。各 World のページで設定してください。',
   saveFailed: (why: string) => `保存できませんでした：${why}`,
-  enabledLabel: 'コンピューターの使用',
-  controlLabel: 'マウスとキーボード',
   riskTitle: 'Coo にこのコンピューターを操作させますか？',
   riskLead: 'オンにすると、Coo があなたの画面を見て、マウスとキーボードを操作します。',
   riskDanger: 'これは非常に危険な場合があります',
