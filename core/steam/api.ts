@@ -155,6 +155,8 @@ export interface SteamApi {
   subscribed(): string[];
   itemState(item: string): number;
   installFolder(item: string): string | null;
+  /** When the version installed was published, in seconds; 0 when it is not installed. */
+  installedFrom(item: string): number;
   downloaded(item: string): { done: number; total: number };
   /** False when Steam does not take the request. */
   download(item: string): boolean;
@@ -296,6 +298,10 @@ export function openSteam(library: string, appId: number, koffi: Koffi = createR
     installFolder(item) {
       const folder = Buffer.alloc(PATH_MAX);
       return ugc('GetItemInstallInfo', big(item), Buffer.alloc(8), folder, folder.length, Buffer.alloc(4)) ? text(folder) || null : null;
+    },
+    installedFrom(item) {
+      const folder = Buffer.alloc(PATH_MAX), at = Buffer.alloc(4);
+      return ugc('GetItemInstallInfo', big(item), Buffer.alloc(8), folder, folder.length, at) ? at.readUInt32LE() : 0;
     },
     downloaded(item) {
       const done = Buffer.alloc(8), total = Buffer.alloc(8);

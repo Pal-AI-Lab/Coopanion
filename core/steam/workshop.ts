@@ -4,7 +4,8 @@
  * is installed in, which holds a directory per item, in `COOPANION_WORKSHOP_CONTENT`.
  *
  * Steam downloads what is subscribed to by itself; items missing or out of date are asked for on connecting, which
- * makes it do so at once. Without Steam the items on disk still load, those subscribed to when it was last there: the
+ * makes it do so at once. Of a new version it learns only at times, and not while the app runs, so one that an answer
+ * about the item tells of is asked for as well. Without Steam the items on disk still load, those subscribed to when it was last there: the
  * files of an item only looked at are on disk too.
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -65,6 +66,8 @@ export class SteamWorkshop implements FigureWorkshop {
   /** Downloads that failed, with why, until they are asked for again or arrive. */
   private readonly failed = new Map<string, string>();
   private readonly fetching = new Map<string, Promise<string>>();
+  /** The version (`updated`) last asked for of each installed item. A new picture or text counts as one too, and brings no files. */
+  private readonly renewed = new Map<string, number>();
 
   constructor(private readonly opts: SteamWorkshopOptions) {
     this.api = opts.api;
@@ -151,6 +154,8 @@ export class SteamWorkshop implements FigureWorkshop {
       if (folder) this.elsewhere.add(dirname(folder));
       if (!(state & INSTALLED) || state & NEEDS_UPDATE) { this.request(id); asked++; }
     }
+    // the answer tells of new versions
+    if (items.length) this.items(items).catch((err: Error) => { this.opts.log(`new versions of the subscribed items could not be asked for: ${err.message}`); });
     this.opts.log(`${items.length} subscribed Workshop items, ${asked} asked for download; folders: ${this.roots().join(', ')}`);
   }
 
@@ -197,6 +202,7 @@ export class SteamWorkshop implements FigureWorkshop {
 
   /** Steam's items as the pages have them, with their authors' names, which Steam fetches when they are strangers. */
   private async told(items: SteamItem[]): Promise<WorkshopItem[]> {
+    this.renew(items);
     const names = await this.names([...new Set(items.map((i) => i.owner))]);
     return items.map((i) => ({
       id: i.id, title: i.title, description: i.description, author: { id: i.owner, name: names.get(i.owner) ?? '' },
@@ -204,6 +210,17 @@ export class SteamWorkshop implements FigureWorkshop {
       created: i.created * 1000, updated: i.updated * 1000, subscribers: i.subscribers, votesUp: i.votesUp, votesDown: i.votesDown, bytes: i.bytes || null,
       url: `https://steamcommunity.com/sharedfiles/filedetails/?id=${i.id}`, visibility: VISIBILITY[i.visibility] ?? 'private',
     }));
+  }
+
+  /** Asks for the installed items that have a newer version. */
+  private renew(items: SteamItem[]): void {
+    if (!this.steam.connected) return;
+    for (const { id, updated } of items) {
+      const state = this.api.itemState(id);
+      if (!(state & SUBSCRIBED) || !(state & INSTALLED) || updated <= this.api.installedFrom(id) || this.renewed.get(id) === updated) continue;
+      this.renewed.set(id, updated);
+      this.request(id);
+    }
   }
 
   private async names(people: string[]): Promise<Map<string, string>> {

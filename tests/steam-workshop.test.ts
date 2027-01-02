@@ -244,6 +244,9 @@ class FakeSteam implements SteamApi {
   subscribed() { return [...this.mine].filter(([, state]) => state & 1).map(([id]) => id); }
   itemState(id: string) { return this.mine.get(id) ?? 0; }
   installFolder(id: string) { return this.itemState(id) & 4 ? `${this.folder}\\${id}` : null; }
+  /** When the installed version of each item was published; one not in it has the newest. */
+  versions = new Map<string, number>();
+  installedFrom(id: string) { return this.versions.get(id) ?? Number.MAX_SAFE_INTEGER; }
   downloaded() { return { done: 3, total: 9 }; }
   download(id: string) { this.requested.push(id); return true; }
   createItem() { return this.call({ item: '900', agreement: true }); }
@@ -380,6 +383,22 @@ describe('the Workshop over Steam', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(await states()).toMatchObject({ 1: 'ready' });
     expect(shop.roots()).toHaveLength(2);
+  });
+
+  it('asks for the new version of a subscribed item that an answer tells of, once for each', async () => {
+    const steam = new FakeSteam();
+    steam.mine = new Map([['1', 1 | 4], ['2', 1 | 4], ['3', 4]]);
+    steam.versions = new Map([['1', 150], ['2', 200], ['3', 150]]);
+    steam.found = ['1', '2', '3'].map((id) => steamItem(id, { updated: 200 }));
+    const { shop, after } = setUp(steam);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(steam.requested).toEqual(['1']);
+    await after(shop.items(['1']));
+    expect(steam.requested).toEqual(['1']);
+    steam.arrive('1');
+    steam.found = [steamItem('1', { updated: 300 })];
+    await after(shop.query({ sort: 'newest' }));
+    expect(steam.requested).toEqual(['1', '1']);
   });
 
   it('has an item as subscribed to or not once it says so, though Steam lists it later than it answers', async () => {
